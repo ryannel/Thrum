@@ -4352,7 +4352,7 @@ unfinished feature work.
 | `SIM-2D` | C1b-1: the keyed random function returns the same draw for different keys, and the 3D conformance corpus is two cases | Planned on 13 December as `SIM-2D` WP5 to WP9, [staged by owner](SIM-2D/DESIGN.md#the-keyed-draw-takes-every-bit-of-its-key-wp5-to-wp9) and not one landing: WP5 corrects the function and moves no caller's numbers, then WP6 moves the reference crowd, WP7 `SIM-3D`'s seeded corpus, WP8 `NPC`'s scenes and WP9 `NAVIGATION`'s random point, each with its retained values, and WP9 deletes the old function. Games on the SDK keep their digests. `NPC` WP4 is building in files WP5 and WP8 touch |
 | `CONTENT-LOOP` | R3-1: the live mesh arena reserves about 4 GiB of vertices and 4 GiB of indices on the default Mac profile | The top finding of the review |
 | `AUDIO` | AU1-1: a lost Mac output device is never reopened | Planned 13 December as `AUDIO` WP6, with the part of the medium AU1-3 that let the fault pass its test. Unchanged on main since the review |
-| `CLOUDS` | CL3-1 (a moving camera rebuilds the whole Sun path every other frame with placed shapes on) and CL1-1 (a weather ramp turns sparse refresh off) | WP46 and WP47 changed these files |
+| `CLOUDS` | CL3-1 (a moving camera rebuilds the whole Sun path every other frame with placed shapes on) and CL1-1 (a weather ramp turns sparse refresh off) | Planned on 13 December as `CLOUDS` WP49 for CL3-1, [a changed placed map ages the Sun's path](CLOUDS/DESIGN.md#a-changed-placed-map-ages-the-suns-path-and-never-refills-it-wp49), then WP50 and WP51 for CL1-1, [a global change is judged across the refresh cycle](CLOUDS/DESIGN.md#a-global-change-is-judged-across-the-refresh-cycle-wp50-and-wp51), for weather and then the Sun. Both findings stand on main: WP46 and WP47 changed the files and not the faults |
 | `GAME-SDK` | Saved data is never lost or fatal: G1b-3, G1b-2 with G2c-1, and A1a-1 | |
 | | Saves and settings leave the tick and the render thread: G1b-1 with G2c-3 | After the row above |
 | | A type's identity and a binding are checked, not spelt: S3a-1, G2a-1 with S3a-2 | Changes every save and wire schema identity once |
@@ -4388,7 +4388,7 @@ WP36 in progress. None of their items changed.
 | After `SIM-2D` WP4 | `GAME-SDK` WP46 | It copies the profile that work package changes |
 | After `GATE-TIME` WP38, in this order | `GATE-TIME` WP43, WP44, WP45, WP46, WP47, then WP39 to WP42 | All are in `tools/xtask`, where one builder works at a time. WP46 must precede WP40 |
 | After `WATERS` WP36 | `WATERS` WP41, then WP37 | WP36's builder holds `water_cost.py`; WP37 is the next work package to take a cost record |
-| After `CLOUDS` WP47 | `CLOUDS` WP48, then WP29 | The same, for `cloud_cost.py` |
+| After `CLOUDS` WP47 | `CLOUDS` WP48, then WP49 to WP51, then WP29 | The same, for `cloud_cost.py`; WP49 to WP51 are round two's, in files WP47's builder holds |
 
 Two pairs meet in a file and rebase: `GATE-TIME` WP44 and `TEST-SUPPORT` WP9 both clear lint warnings in
 `crates/thrum/src/game/play/hosted.rs`, and `MESH-SHADING` WP4, `MATCH-HOSTING` WP8 and `GATE-TIME` WP47 each

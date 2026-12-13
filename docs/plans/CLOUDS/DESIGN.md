@@ -4117,3 +4117,89 @@ A timing still fails nothing by its size: the 1.00 ms cloud cost and the 8.33 ms
 as tripwires, as the plan's assumptions say. A record taken before WP48 keeps the text it has, marked as
 written by the script. `WATERS` WP41 makes the same change to `scripts/water_cost.py`; the two scripts share
 no code today and WP48 does not merge them.
+
+## A changed placed map ages the Sun's path and never refills it (WP49)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december),
+finding CL3-1, which stands on main: `crates/thrum-clouds/src/sun_path.rs` has not changed since the review.
+
+**The fault.** The placed map holds, for each placed cloud, the weight of its volume form, which falls with
+distance from the camera across the placed range ([placed volumes](#placed-volumes)), and its slot, which
+follows the order of distance. Both change on any frame the camera moves, so the map is written again. When
+that happens on a frame at a repeated tick, the Sun's path refills all three levels: every row of every
+window, the most the product can cost. A game that ticks at 60 Hz and draws at 120 has a repeated tick every
+other frame, so walking with placed clouds on pays the full refill on half its frames. A frame that advances
+the tick takes the same change with no refill. The refill came in on 24 November for a paused world, where
+the strips never turn and a changed form would otherwise keep its old shade for good.
+
+**The rule.** A changed placed map makes rows stale. It never refills a level.
+
+- **While the world runs**, the rotating strip refreshes stale rows within the level's maximum age, as it does
+  for cloud that has evolved. That is the lag the Sun's path already states. The weight moves by a few
+  thousandths over a level's age at walking speed, and both forms are bounded by the same footprint.
+- **At a repeated tick**, live or paused, a frame may write a strip while any row is older than the last change
+  to the placed map, and no more rows of a level than one tick's strip. Once every row is newer than the
+  change it writes none. A paused world therefore reaches the current forms in the frames one turn of the
+  strips takes and then costs nothing, and a running world's repeated-tick frames are bounded by what its
+  advancing frames already pay.
+- **What still refills a level in its frame:** a reset, a lease change, a Sun jump over the bound and a moved
+  window, as today. A capture frame keeps today's behaviour, because it cannot advance state and has to show
+  the current forms, so no exact baseline moves.
+
+How stale rows are tracked and which rows a strip takes are the builder's. The shade a receiver reads is
+unchanged in meaning: [the Sun's path](#the-suns-path-one-optical-depth-product) integrates the forms that
+are drawn, with the map's weights, and its refresh cadence bounds the lag.
+
+**Proof.** The schedule is CPU logic and is tested with no device (WP49.1). The one GPU test is the paused
+fixture of 24 November, changed to wait for the strips: a device alone shows the submitted field reaching the
+fresh one (WP49.2). No inspection: placed clouds are off in the valley unless a cloud store is named, and
+nothing about the product's contents changes once the strips have turned.
+
+## A global change is judged across the refresh cycle (WP50 and WP51)
+
+Added 13 December 2026 from the same review, finding CL1-1, which stands on main: WP46 and WP47 changed
+`layer.rs` around the triggers and not the triggers.
+
+**The fault.** At refresh stride `s` the sky traces one texel in `s²` each frame and the resolve carries the
+rest, so a retained sample is up to `s² − 1` submissions old. A change to the whole sky at once (coverage or
+cloud type moving to a new target, or the Sun moving) makes old samples disagree with fresh ones, which shows
+as a lattice. Two triggers answer that today by tracing every texel, and in the sparse sky by dropping the
+history as well:
+
+- Coverage or type differing by one bit from the last frame. The weather moves toward its target on every
+  tick for the whole response, 5 s in the proving ground, so one weather command costs four times the trace
+  at stride two, and sixteen at stride four, for seconds. Its cost was never recorded.
+- The Sun differing from the last frame by a fixed amount. A lattice builds over a cycle of `s²` frames and
+  not over one, so the same threshold is too late at stride four and its meaning changes with the frame rate.
+
+**The rule.** One measure for every global input: the change between the oldest submission the refresh cycle
+still holds and this frame. Weather time is already judged this way (`weather_history_current`); coverage,
+type and the Sun join it, and no trigger compares two neighbouring frames.
+
+The response is graded, the cheapest first:
+
+1. **Within the tolerance**, nothing: the selected stride, and history carried.
+2. **Over it, while the change is continuous**, history is corrected or bounded and never dropped: a retained
+   sample is held to the range of the fresh samples around it, as the resolve already does for a sample that
+   fails its coherence test, and may be rescaled first for a change that is the same factor everywhere, as it
+   already is for a change of storage scale. The trace stays at the selected stride.
+3. **A full trace with history dropped** is for a discontinuity: a reset, a cut, a capture frame, a jump in
+   weather or in the time of day, and the cases the visible layer already names (stops at every pixel, an
+   extent smaller than the stride). The stride returns within one refresh cycle.
+
+The tolerances are the builder's, set by eye in the scenes the inspections name and stated in the evidence.
+A full trace kept for any continuous change is a recorded exception: WP50.3 or WP51.2 names it and what it
+costs. Shipped temporal cloud renderers run weather changes and a moving Sun at one texel in sixteen a frame
+on this arrangement ([Guerrilla on *Horizon Zero Dawn*](https://www.guerrilla-games.com/read/nubis-authoring-real-time-volumetric-cloudscapes-with-the-decima-engine),
+[Hillaire on Frostbite](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf)).
+
+**Two work packages.** WP50 puts the decision on the cycle and carries it for weather, the case a player
+causes. WP51 moves the Sun onto the same decision and carries it through the low-Sun descent, whose trigger
+WP39 added to protect that look. Each has its own scenes to judge, and the second changes only what the Sun
+needs.
+
+**Proof.** The decision is CPU logic, tested with no device (WP50.1, WP51.1). The look is judged on Metal at
+stride two against a stride-one frame of the same tick (WP50.2, WP51.2), and the cost is counted in rays
+traced a frame, which a shared GPU cannot blur, with frame time beside it as a tripwire (WP50.3). Chrome has
+no item: the decision and the resolve are the same code on both targets, and WP32's valley inspections
+judge the integrated sky there.

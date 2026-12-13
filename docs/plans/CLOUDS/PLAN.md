@@ -144,11 +144,21 @@ Take WP47.1's before arms first, on WP46's merged build. The 12 December diagnos
 
 ## WP48 A cloud cost tripwire that trips is answered by what its builder found, and never by the script
 
-[The design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp48) gives the rule.
+[Rule](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp48)
+
+## WP49 Moving the camera no longer refills the Sun path under placed clouds
+
+[Rule](DESIGN.md#a-changed-placed-map-ages-the-suns-path-and-never-refills-it-wp49)
+
+## WP50 A weather change keeps the sky's sparse refresh
+
+[Rule](DESIGN.md#a-global-change-is-judged-across-the-refresh-cycle-wp50-and-wp51)
+
+## WP51 A moving Sun keeps the sky's sparse refresh
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
-Integrate WP43–47 with the current tree and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
+Integrate WP43–51 and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
 
 ## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 

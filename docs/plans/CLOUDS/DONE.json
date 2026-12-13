@@ -2629,6 +2629,105 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP49",
+      "name": "Moving the camera no longer refills the Sun path under placed clouds",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "As steady as the shadow update of a shipped open-world game: moving the camera never makes one frame pay for the whole cloud shadow product.",
+      "items": [
+        {
+          "id": "WP49.1",
+          "statement": "A change to the placed map alone never refills a level of the Sun's path outside a capture frame. Cases that drive the schedule the engine runs, with no device, show: (1) two seconds of a 60 Hz tick drawn at 120 frames a second, the placed map changing on every frame: no frame writes every row of a level, a frame at a repeated tick writes at most as many rows of a level as one tick's strip, and every row is rewritten within its level's maximum age; (2) a paused world where the placed map changes once: frames at the repeated tick go on writing strips until every row is newer than the change, within the frames a full turn of the strips takes, and then write none; (3) a paused world with nothing changed writes none; (4) a lease change, a Sun jump over the bound, a moved window and a reset each still refill in their frame. Guard: tests in `thrum-clouds` that ask for no GPU and whose names contain `placed_rows`.",
+          "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --lib placed_rows 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
+          "ask": "Do the `placed_rows` cases drive the same schedule `SunPath` runs each frame, and not a copy of it? Outside a capture frame, is there any path left by which a changed placed map alone, at a repeated tick, writes every row of a level?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP49.2",
+          "statement": "On Metal, in a paused world, a camera move that turns a placed cloud from its volume form to its column form leaves the ground field byte-equal to a fresh submission at the new camera once the strips have gone round, and no frame on the way writes every row; a camera that then stays still writes nothing; a move that shifts the Sun's windows still refills them in its frame. A device alone shows that the submitted field reaches the fresh one, which is the stale shade the full refill was added to prevent. Guard: the GPU test in `thrum-clouds` whose name contains `paused_camera`, on the fixture it has today.",
+          "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --tests paused_camera 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP50",
+      "name": "A weather change keeps the sky's sparse refresh",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
+      "items": [
+        {
+          "id": "WP50.1",
+          "statement": "Whether a frame traces in full or drops its history for changed coverage or cloud type is decided by the change across the submissions the refresh cycle still holds, never by two frames differing. Cases on that decision, with no device, show: (1) steady weather traces at the selected stride and keeps its history; (2) the proving ground's weather change, coverage and type moving to a new target over its 5 s response on a 60 Hz tick, at refresh stride two, drawn at 60 and at 120 frames a second: every frame traces at stride two and keeps its history; (3) clear to overcast in one tick traces in full and drops history in that submission, and the stride is back within one refresh cycle; (4) one per-tick change that stays sparse at stride two is over the tolerance on a longer cycle, and two sequences with the same change across the cycle decide alike however many ticks they split it into. Guard: tests in `thrum-clouds` that ask for no GPU and whose names contain `refresh_cycle`.",
+          "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --lib refresh_cycle 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP50.2",
+          "statement": "On Metal at refresh stride two, the valley sky goes from fair to overcast and back over the game's 5 s response with no lattice, ghost or pop, and matches a full trace of the same tick.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two at 2 m in the WP38 fair noon framing, with the camera still and again in the WP38 pan. Change the weather from fair to overcast, hold, and back to fair, each over the game's 5 s response. Retain one frame from the middle of each change beside a frame of the same tick and camera traced at stride one. 1. Seen whole, does the sky thicken and clear as one continuous sky? 2. During each change, is there no 2x2 or 4x4 lattice, checkerboard or stipple on a cloud body, a margin or the clear sky between? 3. Do margins grow and recede without a trailing, doubled or lagging edge? 4. Is there no pop or flash in the first or last frames of a change? 5. In the two matched pairs, is every bank of the stride-one frame present with the same outline, opacity and light? Retain the unmarked takes with form digest and effective settings.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP50.3",
+          "statement": "A record from one release run of the 2 m window at 67% and stride two gives the rays traced a frame and the whole-frame GPU time for the steady fair sky, the 5 s change to overcast and the steady sky after it, on the build before this work package and on this one. Record: the measurement of the fault the review left unmeasured, and of its fix.",
+          "ask": "Does the record give, for the build before and the build after, the rays traced a frame and the whole-frame GPU time in the steady fair sky, through the 5 s change and in the steady sky after it, with machine load and the selections that ran? After, are the rays traced a frame through the change the same as in the steady sky? Before, does the record show what the change cost? Where any frame after still traces in full for changing weather, does the record say which and what it costs?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP51",
+      "name": "A moving Sun keeps the sky's sparse refresh",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
+      "items": [
+        {
+          "id": "WP51.1",
+          "statement": "Whether a frame traces in full or drops its history for a moved Sun is decided by the Sun's change across the submissions the refresh cycle still holds, by WP50's rule, never by two frames differing. Cases on that decision, with no device, show: (1) the Sun at 1x, at noon and at 5 degrees, at strides two and four, drawn at 60 and at 120 frames a second: every frame traces at the selected stride and keeps its history; (2) a jump in the time of day traces in full and drops history in that submission, and the stride is back within one refresh cycle; (3) two Sun sequences with the same change across the cycle decide alike however many frames they split it into, and a Sun rate that stays sparse at stride two is over the tolerance on stride four's longer cycle. Guard: tests in `thrum-clouds` that ask for no GPU and whose names contain `sun_cycle`.",
+          "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --lib sun_cycle 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP51.2",
+          "statement": "On Metal at refresh stride two, the low-Sun descent and a day lapse through sunset show no lattice or stale light, and the evidence says what each cost in rays.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the WP39 low-Sun descent and in a 60x lapse from mid-afternoon to after sunset, in the valley's fair sky. Retain one frame at 10 degrees and one at 3 degrees of the descent beside a frame of the same tick and camera traced at stride one. 1. Seen whole, does the light move across the sky as one continuous sunset? 2. Is there no 2x2 lattice, checkerboard or stipple of stale colour or brightness on a cloud body, a margin or the sky? 3. Do lit shoulders and sheltered recesses stay distinct, with no bank lagging the others in colour? 4. Is there no pop or flash when the response to the moving Sun starts or stops? 5. In the two matched pairs, is every bank of the stride-one frame present with the same outline, opacity and light? Retain the unmarked takes with form digest and effective settings, and for each take the rays traced a frame and which response ran at each solar elevation.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP29",
       "name": "The stable, detailed valley sky runs at gameplay cost",
       "status": "in_progress",
