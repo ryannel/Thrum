@@ -6757,7 +6757,7 @@ measurement or a collapse:
 
 ## The work packages
 
-The original release outline follows. WP46–WP56 cover the review fixes. WP57–WP73 follow those fixes before WP4. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP57–WP84 are the first feature work after the fixes, behind round one. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -6780,7 +6780,7 @@ WP4.2, which moved to WP28.1.
 **4 December, the next outside game.** The earlier SDK work through WP7 keeps its place. WP15 supplies the
 pad adapter. WP18 uses the live Mac, Chrome and simulator shells after WP7. Its exported-site proof
 belongs with WP27, which still waits for hosted play. The 3D foundations WP4, WP14, WP16 and WP17
-precede WP26 in the outline. WP4 sits unparked after WP73 with all its recorded `depends_on` waits intact. This orders the earlier SDK
+precede WP26 in the outline. WP4 sits unparked after the valley packages with all its recorded `depends_on` waits intact. This orders the earlier SDK
 promises so the post-exit [racer work](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) can reuse
 them while MATCH-HOSTING is held. SPLIT-SCREEN WP4 integrates the public SDK's camera, level and
 frame-function interfaces with the region and guided-move providers. Its WP5 implements view-local shake on the
@@ -6839,7 +6839,7 @@ each capture by its own two ticks and fraction.
 | WP7 | The iPhone simulator: `thrum run --ios`, with its restart on a saved source file, and [touch on a screen](#touch-on-a-screen), with the drawn stick and buttons there and on a touch screen in Chrome; and the simulator's game on [the dev link](#the-dev-link), with [the tools page](#the-tools-page) beside it | `GAME-UI:WP6` |
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP7, for the simulator output |
-| WP57–WP73 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
+| WP57–WP84 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
 | WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, and a 3D character run ahead against the level in a rehearsed match | `SIM-3D`, whose work packages are Done |
@@ -8174,6 +8174,38 @@ thrum shot after --trace walk.run --patch cut.json --observe all --message-forma
 thrum shot restored --trace walk.run --patch after/undo.json --observe all --message-format json
 ```
 
+**Provisional valley trials (13 December).** Use these values in independent SDK fixtures and WP74
+example requests. They are project data. Preserve the earlier snapshot, the frozen V1 fixture and checks.
+Do not require the valley checkout, prescribe limits for other projects or advertise a supported revision.
+
+- WP76 budgets the first 16 m cell at 8,192 records, 512 KiB placement bytes and 256 shapes.
+  Mac allows 96 MiB mesh, 64 MiB texture and 8 MiB uploads/frame. Chrome allows 64 MiB mesh,
+  48 MiB compressed textures and 4 MiB uploads/frame. Charge actual fallback bytes against the limit.
+  Deduplicate mesh, texture and total mip payload separately over admitted products. Mips included
+  in texture bytes are a breakdown. Predict cool and warm uploads separately, then measure in WP77.
+  Use project-supplied derivatives and dependency keys for Douglas fir spray. An alpha edge edit
+  changes the needle mask, coverage-preserving mips, baked distant silhouette atlas, target encodings
+  and downstream fingerprints while fixed UVs and pivot preserve geometry. Bark roughness alone
+  changes bark ORM and affected profiles, preserving colour atlas, meshes, collision and placements.
+- WP77 starts Trail at x/z (23,18) m, eye 1.65 m above ground, yaw −16°, pitch −4°, linear exposure
+  1.09 with auto off. Terrain, habitat and environment seeds are 731, 17971 and 409. Hold local
+  forward/right m/s and yaw degrees/s (positive −Z toward +X) at (1.8,0,0) from tick 0 and
+  (0,0,18) from tick 60 at 60 Hz. Sample after both listed ticks. WP80 picks the visible surface
+  first. Return pixel, sample, world ray origin and hit, instance, primitive, actual LOD and ambiguity.
+  A second pick through water can wait.
+- WP78 and WP81–WP82 use string IDs preserving all decimal digits. Protect crown, pool, rim,
+  windfall and canopy with their descendants. Editable elder (8171163347848179019) at (27.5,19.65)
+  changes from fir-2 to stump-0, horizontal disc radius 0.6281 to 0.40 m. Add fallen/elder
+  (9667889052886018936), a disc of radius 0.28 m swept from (27.5,20.55) to (27.5,24.35).
+  For avatar radius 0.24 m, (28.24,19.65) goes blocked to free, (27.5,22) free to blocked,
+  and the centre stays blocked. Use independent XZ distance tests as oracle for actual movement.
+  Cinder Reach binds protected canopy (3989928049215792638), parasol-3 at (16.7,13.2), with
+  its own materials, wind and placements through the same schema.
+- Season cycles from spring in [0,1). Wetness, snow coverage, growth (seedling to mature) and damage
+  (intact to broken) use [0,1]. Wind is world velocity in m/s. Material, sway and cosmetic damage
+  leave solids intact. Only an explicit stage swap or cut changes them together with the visible state.
+  The adapter decides thresholds.
+
 **Discovery and preflight (WP74–WP76, after WP65).** Try the calls first with disposable consumers.
 Version the machine report and provide schema, units, examples, compatibility failures and recovery
 in the SDK book. Emit one result even on a content error, keep progress on stderr. Inspect from a
@@ -8237,15 +8269,32 @@ family, representation, residency, effective tier and fallback. Ground resolves 
 Keep notes by author ID with original world point and revision. Re-query by ID after a layout change,
 report removal, and reject mismatched image, table or generation even if draw slots have been reused.
 
+**Close inspection (WP74, WP79–WP80).** A saved shot can name an instance, eye and target in
+asset-local metres, world near distance in metres, vertical FOV, extent and a bounded pixel rectangle
+around the projected target. Resolve the committed root, pivot, scale and yaw once per sample. Transform
+both points by the actual model matrix before wind, use world up and record both spaces. Reject missing
+IDs, degenerate views and nonpositive or nonfinite near planes or ones clipping the target. Preserve
+the near plane through projection, culling, depth reconstruction and playback. Compare a context shot
+with a second submission filtering geometry and casters to that instance, keeping camera, light, exposure,
+tick, residency and detail selection fixed. Reset histories independently. Retain the intact scene.
+
+For each rectangle count winning covered samples by instance, source primitive and actual distance
+product, including both contributors during a transition. Identify baked products honestly where no
+original triangle survives. Keep main and Sun results distinct. Project the same join into the light
+view and return caster depth, coverage and primitive IDs with pass-specific LOD, wind phase and frame.
+Show synchronized crops across wind and a real detail change (vary the diagnostic detail bias at fixed
+pose, record actual choices). A visible gap is content evidence. Hidden or unresolved samples cannot
+certify contact. Bound copies to requested regions and frames. No per-frame scan when disabled.
+
 **Reversible changes (WP78, WP81–WP82).** Preview a versioned project delta against a base root
-and prior edit revision. Resolve one ID, family membership or a half-open world box of roots once,
-including nonresident records. Freeze sorted unique IDs, checking protected IDs, exclusions, transforms,
+and prior edit revision. Resolve one ID, family membership or a half-open [min,max) world XZ box of roots once,
+including nonresident records. Ignore crown-only crossings. Expand children with parents, skip protected subtrees in bulk with a reason per skipped ID and reject direct protected edits. Freeze sorted unique eligible IDs, checking exclusions, transforms,
 references and capacity before any change. Use WP71 bindings and CONTENT-LOOP WP14's overlap index.
 Report old and new bounds, affected cells, product dependencies, fixed pieces, caster and reflected
 view invalidations. Keep predicted work separate from observed changed draws, shadow and reflection
 samples and collision hits. A preview never mutates the scene.
 
-The game supplies shared season, growth, damage, wetness and wind values and sparse overrides.
+The game supplies shared season, growth, damage, wetness, snow coverage and wind values and sparse overrides.
 Resolve override before shared value, clearing restores inheritance. Use the committed ENVIRONMENT
 sample for ambient wind and wetness where present. The project maps state to explicit variants,
 materials, wind response and solids. Record rule-visible state in world identity and replay at the
@@ -8254,7 +8303,7 @@ The SDK returns a receipt with the exact prior values including absent overrides
 to the resulting revision. The inverse carries or references the forward delta so a fresh process
 can reconstruct its parent. Reject stale undo without overwriting a newer edit.
 
-For a cut, suppress one tree and introduce distinct project IDs for stump and log in one edit.
+For a cut, replace the tree in place by its stump under the same ID and add a distinct log ID in one edit.
 Use CONTENT-LOOP WP15–WP18 for demand, staging, commit before movement, stale completion rejection,
 eviction, re-entry and submitted detail. Until ready retain the previous complete state or close entry.
 Refresh old and new bounds together across collision, direct draw, casters and reflected views,
@@ -8279,10 +8328,39 @@ files. Link actual deliveries before releasing the corresponding integration pac
 | SIM-3D | Confirm grouped fixed-piece replacement and queries at one admission boundary. Supply any missing atomic support behind CONTENT-LOOP. |
 | T2-CAPTURE | Associate opt-in layer readbacks and validity with the submitted frame, including discard, resize and device loss. |
 | COOKED-DRAW, TERRAIN, VEGETATION | Supply visible IDs, surface and normal observations for their respective geometry with actual coverage and distance selection. VEGETATION also consumes changes to instance state in direct, caster and reflected draws. |
+| VEGETATION | For the close pair expose actually submitted per-instance primitive and LOD contributions, transition weights and applied wind phase per main and Sun pass. Support pinned selection for isolation and a controlled detail switch. |
+| T2-CAPTURE, ATMOSPHERE | Associate the light projection and bounded Sun depth, caster ID and coverage samples with the main submission. |
 | CULLING, ATMOSPHERE | Refresh affected visibility and caster bounds, Sun coverage and shadow observations including the distant caster map. |
 | APPLE-PRESENTATION | Expose motion validity and output-to-render sample mapping for active reconstruction recipes. |
 | SCENE-VIEWS, WATERS | Refresh affected secondary views and their casters. WATERS supplies wet coverage and effective reflection contributions, including history invalidation. |
 | ENVIRONMENT, CREATOR | Supply any missing committed ambient samples and measured profiler rows respectively. |
+
+### Local ground after the uniform grid proof
+
+WP83–WP84 extend the converter manifest after WP65 and the river and planting proofs. WP58 accepts
+one spacing for the whole field. Keep that field unchanged. For a separate revision supply optional
+rectangles by minimum base cell x/z and positive cell counts w,h with uniform subdivision r of 2 or 4.
+Each contains (rw+1) by (rh+1) absolute heights in the base encoding and order, spacing divided by r.
+Use 00–11 fine triangles. Require disjoint interiors, in-bounds extents and perimeter heights matching
+base triangle interpolation rounded to binary32. Merge edits across a shared edge in authoring when
+the edge itself needs displacement. Retain base class, weight and cosmetic relief sampling throughout.
+
+Cook once before tile partition. Replace covered faces, splitting adjoining edges at the union of
+boundary samples and triangulating each affected neighbour triangle within its original plane.
+Use common edge vertices and one normal per shared vertex across tiles. No overlapping base collider.
+For refined catalogs use SIM-3D fixed triangle meshes by tile from those same faces and index by base
+cell for ground lookup. Keep the existing Heightfield path without patches. Include canonical sorted
+patch data and triangulation version in solid, rules and dependent product keys. Publish on restart.
+Draw, caster, planting, walk and contact use those triangles. Sample them for the river solve and
+check wet coverage against them, refining the solve or refusing unresolved folds as in WP66.
+Resolve a pick to base cell and patch subcell where applicable. Admit matching tile generations before
+crossing under CONTENT-LOOP WP16, retaining support or closing entry while absent. Keep bed and solved
+chart pinned to the same catalog through eviction. No automatic return to coarse heights.
+
+Budget 2(r²−1) extra faces per refined cell plus edge splits. Check counts and byte limits before
+allocation. Index only occupied cells, reuse unchanged tile products outside the normal and edge
+neighbourhood and measure collision build, query, cook, solve, upload and resident costs against base.
+Prototype conversion and a seam query with the WP74 clients before settling the manifest.
 
 ### Consumer acceptance after SDK proof
 

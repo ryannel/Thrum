@@ -2346,7 +2346,7 @@
       "items": [
         {
           "id": "WP74.1",
-          "statement": "Run two disposable client programs against a signature sketch and sample JSON. One diagnoses a failed material and compares two cooks. The other follows a mark pixel to an ID, previews a cut and requests replay and undo. Include unsupported observation and stale revision responses. Record friction in LOG for planner resolution before adoption. This proves call shape only.",
+          "statement": "Run two disposable client programs against a signature sketch and sample JSON. Use the design\u2019s provisional trials. One converts a patch, queries a seam and compares a failed material and two cooks. The other follows a Trail pixel to an ID, restores a local close pair, previews elder\u2019s cut and requests replay and undo. Include unsupported observation and stale revision responses. Record friction in LOG for planner resolution before adoption. This proves call shape only.",
           "check": "python3 scripts/sdk_landscape.py agent_examples cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2393,7 +2393,7 @@
       "items": [
         {
           "id": "WP76.1",
-          "statement": "Run preview and real cook on both targets with a bad material alongside a valid changed product, a missing reference, unsupported attribute and exceeded cell and target budgets. Verify source, primitive, cell, target, limits and units where applicable. Require nonzero on each failure and unchanged published root and bytes. Exercise permitted fallback, shared cost counted once and stale promotion refusal.",
+          "statement": "Run preview and real cook on both targets with a bad material alongside a valid changed product, a missing reference, unsupported attribute and the provisional cell and target budgets. Test exact limits and lower each to one below observed use. Reconcile separate deduplicated mesh, texture and mip totals, cool and warm upload estimates and actual uncompressed fallback excess. Require all offending source IDs and cells. Verify source, primitive, cell, target, limits and units where applicable. Require nonzero on each failure and unchanged published root and bytes. Exercise permitted fallback, shared cost counted once and stale promotion refusal.",
           "check": "python3 scripts/sdk_landscape.py preflight cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2404,7 +2404,7 @@
         },
         {
           "id": "WP76.2",
-          "statement": "From an empty store and again warm, preview a shared material edit, a removal and an identical rebuild. Compare reported changed, reused and removed sets with independently decoded before and after manifests from real cooks. Verify both dependent products, unchanged collision and unrelated material. A successful preview also leaves the original publication intact.",
+          "statement": "From an empty store and again warm, preview the trial spray alpha and bark roughness edits separately with the design\u2019s exact changed and preserved products and fingerprints, a removal and an identical rebuild. Compare reported changed, reused and removed sets with independently decoded before and after manifests from real cooks. Verify both dependent products, unchanged collision and unrelated material. A successful preview also leaves the original publication intact.",
           "check": "python3 scripts/sdk_landscape.py product_diff cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2646,7 +2646,7 @@
       "items": [
         {
           "id": "WP77.1",
-          "statement": "From the installed command run a named mark and a timed input recording twice. Match initial progress, seeds, weather, exposure, simulation time, committed digests, actual cameras, effective settings, target, frame hashes against their own artifacts and submissions against T2. Compare repeated held output using WP64 controls. Change one input tick and verify divergence. Reconcile measured intervals with WP73 and distinguish capture overhead. Preserve live saves.",
+          "statement": "From the installed command run a named mark and the provisional Trail trace twice. Independently integrate held inputs and check post-tick 0 and 60 poses and exposure. Compare cool and warm per-frame upload bytes to actual transfers and report trial budget excess separately from estimates. Match initial progress, seeds, weather, exposure, simulation time, committed digests, actual cameras, effective settings, target, frame hashes against their own artifacts and submissions against T2. Compare repeated held output using WP64 controls. Change one input tick and verify divergence. Reconcile measured intervals with WP73 and distinguish capture overhead. Preserve live saves.",
           "check": "python3 scripts/sdk_landscape.py observe mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2655,7 +2655,7 @@
         },
         {
           "id": "WP77.2",
-          "statement": "From the installed command run a named mark and a timed input recording twice. Match initial progress, seeds, weather, exposure, simulation time, committed digests, actual cameras, effective settings, target, frame hashes against their own artifacts and submissions against T2. Compare repeated held output using WP64 controls. Change one input tick and verify divergence. Reconcile measured intervals with WP73 and distinguish capture overhead. Preserve live saves.",
+          "statement": "From the installed command run a named mark and the provisional Trail trace twice. Independently integrate held inputs and check post-tick 0 and 60 poses and exposure. Compare cool and warm per-frame upload bytes to actual transfers and report trial budget excess separately from estimates. Match initial progress, seeds, weather, exposure, simulation time, committed digests, actual cameras, effective settings, target, frame hashes against their own artifacts and submissions against T2. Compare repeated held output using WP64 controls. Change one input tick and verify divergence. Reconcile measured intervals with WP73 and distinguish capture overhead. Preserve live saves.",
           "check": "python3 scripts/sdk_landscape.py observe web",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -2690,7 +2690,7 @@
         },
         {
           "id": "WP78.2",
-          "statement": "Check a tree removal and two insertions, inherited values, overrides and clearing for season, growth, damage, wetness and wind against a second family. Round-trip the planned inverse including absent values. Refuse duplicate or unknown IDs, protected bulk selection, exclusion, stale base, nonfinite transform and over-capacity replacement atomically.",
+          "statement": "Preview the trial elder replacement and fallen/elder insertion. Verify half-open XZ edges, a crown-only crossing, child following, all five protected names and their children skipped with individual reasons, and fixed eligible IDs. Test inherited values, overrides and clearing at the design\u2019s state endpoints, season wrap and signed world wind against Cinder Reach. Round-trip the planned inverse including absent values. Refuse duplicate or unknown IDs, direct protected edit, exclusion, stale base, nonfinite transform and over-capacity replacement atomically.",
           "check": "python3 scripts/sdk_landscape.py patch_validate cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2699,6 +2699,69 @@
       ],
       "depends_on": [
         "CONTENT-LOOP:WP14"
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP83",
+      "name": "A project cooks finer ground across a tile edge",
+      "status": "not_started",
+      "quality_bar": "One decoded surface agrees with independent patch triangles and fixed collision within WP59 precision.",
+      "items": [
+        {
+          "id": "WP83.1",
+          "statement": "Document and cook 2\u00d7 and 4\u00d7 patches spanning a tile edge and touching at mixed rates. Compare base-only output with WP59. Check edge incidence, shared normals, both diagonally divided halves, base fields, ground queries, downward hits and fixed collision against independent triangles at interiors, corners and both sides of seams. Reject overlap, out-of-bounds, invalid rate, overflow, nonfinite and mismatched perimeter without publication. Reorder then edit one patch and verify rule identity, dependent bed and tile invalidation, distant reuse and design cost counts.",
+          "check": "python3 scripts/sdk_landscape.py local_ground cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do collision and draw consume the same partitioned faces with the covered base faces removed?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "SIM-3D:WP3",
+        "CONTENT-LOOP:WP16"
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP84",
+      "name": "A walk returns to the same refined bank after eviction",
+      "status": "not_started",
+      "quality_bar": "WP72 root contact and WP68 dry and wet ground continuity across refined tile edges.",
+      "items": [
+        {
+          "id": "WP84.1",
+          "statement": "On an independent patched bank, cross a worn path by a trunk and boulder, reverse, evict and return. Delay the next tile and verify closed entry then first admitted movement. Compare root and rock anchors, foot heights and swept contacts, submitted ground and Sun caster triangles and solved wet and dry probes with WP83 faces and catalog generation. Lower a bed patch and check changed depth and chart identity on restart. Reject unresolved folded coverage. Record base and refined costs from the design.",
+          "check": "python3 scripts/sdk_landscape.py local_walk mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch the crossing and return at speed and step the admission frames. 1. Does the bank retain WP72 contact and WP68 shoreline continuity? 2. Do trunk, boulder and their shadows stay grounded without a seam or jump? 3. Does the water meet the same rut after return?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP84.2",
+          "statement": "On an independent patched bank, cross a worn path by a trunk and boulder, reverse, evict and return. Delay the next tile and verify closed entry then first admitted movement. Compare root and rock anchors, foot heights and swept contacts, submitted ground and Sun caster triangles and solved wet and dry probes with WP83 faces and catalog generation. Lower a bed patch and check changed depth and chart identity on restart. Reject unresolved folded coverage. Record base and refined costs from the design.",
+          "check": "python3 scripts/sdk_landscape.py local_walk web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch the crossing and return at speed and step the admission frames. 1. Does the bank retain WP72 contact and WP68 shoreline continuity? 2. Do trunk, boulder and their shadows stay grounded without a seam or jump? 3. Does the water meet the same rut after return?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "depends_on": [
+        "CONTENT-LOOP:WP18",
+        "SIM-3D:WP4"
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
@@ -2736,11 +2799,11 @@
       "id": "WP80",
       "name": "An agent follows a pixel back to the authored instance",
       "status": "parked",
-      "quality_bar": "Identity survives draw reordering, streaming and distance changes. World points reproject to the recorded samples.",
+      "quality_bar": "Identity survives draw reordering, streaming and distance changes. World points reproject to the recorded samples. The valley\u2019s sections.jpg middle view exposes daylight at a separated join that the flanking views hide. neck.jpg shows continuous contact. Use independent split and attached controls.",
       "items": [
         {
           "id": "WP80.1",
-          "statement": "Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
+          "statement": "At both Trail samples verify pixel, sample, world ray origin, hit, winning primitive, actual LOD and ambiguity against submitted records. Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Check a refined cell resolves to its patch and subcell. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
           "check": "python3 scripts/sdk_landscape.py pixel_source mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2752,7 +2815,7 @@
         },
         {
           "id": "WP80.2",
-          "statement": "Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
+          "statement": "At both Trail samples verify pixel, sample, world ray origin, hit, winning primitive, actual LOD and ambiguity against submitted records. Use the public pick at an interior pool pixel above a known submerged cell and on nearby exposed gravel. Require the water surface point with the authored reach key and source hash, and the gravel point with its terrain cell, respectively. Check a refined cell resolves to its patch and subcell. Pick overlapping same-mesh instances through a leaf hole and on covered foliage at two distances and a scaled viewport. Check points against known surface landmarks and reprojection with origin and jitter. Match instance author ID, source hash, mesh, material, residency, tier and fallback to actual bindings. Reorder and move the instance, resolve by ID, then remove it. Distinguish sky, ambiguous edge, invalid coordinate and stale table.",
           "check": "python3 scripts/sdk_landscape.py pixel_source web",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -2761,9 +2824,33 @@
           "ask": "Does the pick use coverage and depth from the same submitted main view and retain the original table through readback?",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP80.3",
+          "statement": "Restore the trial canopy by ID under translation, yaw and scale with local eye and target, 0.51 m grazing distance and 0.01 m near plane. Reopen after reorder and a root move. Compare actual projections and paired context and isolated crops across two distinct wind phases and a detail switch including transition. Independently tally winning primitive samples against main and Sun depth and IDs, actual LOD contributions and wind records. Include a context occluder, hidden primitive, attached control and resolvable split in both projections. Refuse missing ID, coincident points and clipping near plane.",
+          "check": "python3 scripts/sdk_landscape.py close_join mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch the paired sequences at speed and inspect full-size join and caster crops. 1. Does the grazing view distinguish the opening from continuous contact as in the two references? 2. Does isolation remove the occluder without moving the join? 3. Can you follow contact through sway and the switch in each pass without mistaking hidden samples for a seal?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP80.4",
+          "statement": "Restore the trial canopy by ID under translation, yaw and scale with local eye and target, 0.51 m grazing distance and 0.01 m near plane. Reopen after reorder and a root move. Compare actual projections and paired context and isolated crops across two distinct wind phases and a detail switch including transition. Independently tally winning primitive samples against main and Sun depth and IDs, actual LOD contributions and wind records. Include a context occluder, hidden primitive, attached control and resolvable split in both projections. Refuse missing ID, coincident points and clipping near plane.",
+          "check": "python3 scripts/sdk_landscape.py close_join web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch the paired sequences at speed and inspect full-size join and caster crops. 1. Does the grazing view distinguish the opening from continuous contact as in the two references? 2. Does isolation remove the occluder without moving the join? 3. Can you follow contact through sway and the switch in each pass without mistaking hidden samples for a seal?",
+          "verdict": "",
+          "review": ""
         }
       ],
-      "park_reason": "Release with WP79 and the output sample mapping from APPLE-PRESENTATION.",
+      "park_reason": "Link WP79, APPLE-PRESENTATION sample mapping and the VEGETATION and Sun close inspection deliveries in the design before release.",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
     },
@@ -2775,7 +2862,7 @@
       "items": [
         {
           "id": "WP81.1",
-          "statement": "Apply and undo ID, family and region edits at a recorded tick. Verify overrides, clearing and rule-visible digests. Cut a tree into stump and log, evict, restore, query all three sites on first admission, undo from a fresh process and repeat. Check sibling, delayed stale completion, stale inverse and failed insertion with no partial state.",
+          "statement": "Apply and undo ID, family and region edits at a recorded tick. Verify overrides, clearing and rule-visible digests. Apply the exact elder disc and swept-disc trial with frozen selection. Compare the three stated avatar results and IDs before, after, on first admission after eviction and after fresh-process undo and re-entry. Verify exact prior bindings and child state. Check sibling, delayed stale completion, stale inverse and failed insertion with no partial state.",
           "check": "python3 scripts/sdk_landscape.py patch_commit cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2800,7 +2887,7 @@
       "items": [
         {
           "id": "WP82.1",
-          "statement": "Use the documented inspect, pick, preview, patch, replay and undo loop on one pin. Compare tree, stump and log IDs, collision probes, changed caster and reflected-only samples against matched before, return after actual eviction and restored submissions. Verify the edit fork and its repeated committed states, actual bounds and affected products. Change each shared input with an overridden sibling and check the project-selected render bindings. Rebind a second biome without engine edits. Record the three field sizes, candidates, uploads, staging, layer bytes and interval costs. Verify unrelated products are retained without reupload for a local edit under stable demand.",
+          "statement": "Use the documented inspect, pick, preview, patch, replay and undo loop on one pin. For the trial elder cut compare preserved stump ID, added log ID, all three avatar collision outcomes, changed caster and reflected-only samples against matched before, return after actual eviction and restored submissions. Verify the edit fork and its repeated committed states, actual bounds and affected products. Change each shared input with an overridden sibling and check the project-selected render bindings. Verify cosmetic edits preserve solids and an explicit stage swap updates them on the visible commit. Rebind the trial Cinder Reach canopy, materials, wind and placements without engine edits. Record the three field sizes, candidates, uploads, staging, layer bytes and interval costs. Verify unrelated products are retained without reupload for a local edit under stable demand.",
           "check": "python3 scripts/sdk_landscape.py patch_replay mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2809,7 +2896,7 @@
         },
         {
           "id": "WP82.2",
-          "statement": "Use the documented inspect, pick, preview, patch, replay and undo loop on one pin. Compare tree, stump and log IDs, collision probes, changed caster and reflected-only samples against matched before, return after actual eviction and restored submissions. Verify the edit fork and its repeated committed states, actual bounds and affected products. Change each shared input with an overridden sibling and check the project-selected render bindings. Rebind a second biome without engine edits. Record the three field sizes, candidates, uploads, staging, layer bytes and interval costs. Verify unrelated products are retained without reupload for a local edit under stable demand.",
+          "statement": "Use the documented inspect, pick, preview, patch, replay and undo loop on one pin. For the trial elder cut compare preserved stump ID, added log ID, all three avatar collision outcomes, changed caster and reflected-only samples against matched before, return after actual eviction and restored submissions. Verify the edit fork and its repeated committed states, actual bounds and affected products. Change each shared input with an overridden sibling and check the project-selected render bindings. Verify cosmetic edits preserve solids and an explicit stage swap updates them on the visible commit. Rebind the trial Cinder Reach canopy, materials, wind and placements without engine edits. Record the three field sizes, candidates, uploads, staging, layer bytes and interval costs. Verify unrelated products are retained without reupload for a local edit under stable demand.",
           "check": "python3 scripts/sdk_landscape.py patch_replay web",
           "target": "chrome-webgpu",
           "builder_result": "open",

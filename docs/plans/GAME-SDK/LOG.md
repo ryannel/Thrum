@@ -1752,3 +1752,11 @@
 - 2026-12-13 GAME-SDK design review at `78c4209f987d`, Must Fix 1. WP79–WP80 use submitted visible
   water coverage to pair the surface point with V04's frozen reach key and source hash. WP80.1 and
   WP80.2 check the public pick over a submerged cell and on exposed gravel on Mac and Chrome.
+- 2026-12-13 Lead relaying the owner’s priority, “its needs come first among feature work, behind round one”.
+  “Fold what's missing into the V11–V13 work packages, or into the capture ones.” WP74 and WP80 cover the
+  grazing join. VEGETATION and Sun capture requests remain with the lead. The gap was in content.
+- 2026-12-13 “Keep the agreed base field and the V1 checks unchanged.” Proposed separate absolute height
+  patches in sdk-questions.md. WP83–WP84 cook and follow the common surface after the first terrain proof.
+- 2026-12-13 “They are provisional authoring values for the valley scene, not engine requirements.”
+  V11–V13 trial inputs settle visible-first picks, root selection, protected skips and persistence through
+  eviction. The stump keeps elder’s ID. WP74–WP82 use independent data and leave the earlier snapshot alone.
