@@ -2905,3 +2905,8 @@
 - 2026-12-13 Suggestion 5 taken: every command in the checks of WP46.2, WP47.1 and WP48.2 sets `THRUM_REQUIRE_GPU=1`, so a skipped device cannot read as a pass. Suggestions 1 to 4 and 6 are left: the wake bound stays with WP37's lens entry, and the fine level's step and lead at speed are the builder's inside case (6).
 
 - 2026-12-13 River Bend, owner playtest “glassy” (valley handoff). “The water keeps readable dark forest reflections and warm Sun reflections.” “Roughening the water until the reflection disappears fails the case.” WP49 adds graded receivers after WP36 and WP41 using RIVERS WP16. WP17 in RIVERS judges the combined result.
+
+- 2026-12-13 [RIVERS design review](../../../.orchestrate/evidence/RIVERS/design-review.md) Must Fix 1.
+  WP49 now shares the motion review with RIVERS WP17, including the off-screen bank comparison at both winds.
+  Keep player-speed videos. Before crops or diagnostics, compare the full takes and Godot opening
+  at 1× or across every frame in presentation timestamp order. Record the method and its limits.

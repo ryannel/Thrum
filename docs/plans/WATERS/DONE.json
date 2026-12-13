@@ -2795,7 +2795,7 @@
       "depends_on": [
         "RIVERS:WP16"
       ],
-      "quality_bar": "Red Dead Redemption 2 for running water seen at player speed. Match the first four seconds of the owner's Godot river-bend.mp4 for changing ripple breakup with dark forest and warm light still readable. Judge the full moving view at 1\u00d7. The clip sets no wind calibration.",
+      "quality_bar": "Red Dead Redemption 2 for running water seen at player speed. Match the first four seconds of the owner's Godot river-bend.mp4 for changing ripple breakup with dark forest and warm light still readable. The clip sets no wind calibration. Keep player-speed videos and the full view. Before crops or diagnostics, compare the complete takes and Godot opening at game size by 1\u00d7 playback or by reviewing every submitted frame and every reference frame in presentation timestamp order. Record the method and its limits. Sampled frames cannot establish motion.",
       "items": [
         {
           "id": "WP49.1",
@@ -2810,7 +2810,7 @@
         {
           "id": "WP49.2",
           "statement": "The graded bend reflects off-screen scenery with the portable mirror path. Include a mirror-off control, the two wind settings and WP34's joined mouth regression pan. Record: Mac Metal video, replay inputs, submitted frames and cost tripwires under recorded load.",
-          "inspect": "Watch the walking-height pan up and down across the horizon and back at both winds, then the joined mouth. 1. Does this look like a shipped high-end river in motion? 2. Does the identified dark bank and tree group remain recognizable and attached while its source leaves the main frame and reflected footprint stays visible? 3. Does wind break up the image while retaining forest, sky gaps and warm Sun? 4. Are both pans free of dark stripes, double images, abrupt sky substitutions and snaps at handovers? Verify the off-screen interval against source framing and submitted mirror slots.",
+          "inspect": "Use the quality bar's playback or complete timestamped frame review for the walking-height horizon pan and return at 0.72 and 1.65 m/s, then the joined mouth. 1. Does this look like a shipped high-end river in motion? 2. At both winds, can you recognize the same dark bank and trees in the reflection and see them stay anchored while their source is off screen and their reflected footprint remains visible? 3. Does wind break up the image while retaining forest, sky gaps and warm Sun? 4. Are both pans free of dark stripes, double images, abrupt sky substitutions and snaps at handovers? Verify the off-screen interval against source framing and submitted mirror slots.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -2820,7 +2820,7 @@
         {
           "id": "WP49.3",
           "statement": "The graded bend reflects off-screen scenery with the portable mirror path. Include a mirror-off control, the two wind settings and WP34's joined mouth regression pan. Record: Hardware Chrome WebGPU video, replay inputs, submitted frames and cost tripwires under recorded load.",
-          "inspect": "Watch the walking-height pan up and down across the horizon and back at both winds, then the joined mouth. 1. Does this look like a shipped high-end river in motion? 2. Does the identified dark bank and tree group remain recognizable and attached while its source leaves the main frame and reflected footprint stays visible? 3. Does wind break up the image while retaining forest, sky gaps and warm Sun? 4. Are both pans free of dark stripes, double images, abrupt sky substitutions and snaps at handovers? Verify the off-screen interval against source framing and submitted mirror slots.",
+          "inspect": "Use the quality bar's playback or complete timestamped frame review for the walking-height horizon pan and return at 0.72 and 1.65 m/s, then the joined mouth. 1. Does this look like a shipped high-end river in motion? 2. At both winds, can you recognize the same dark bank and trees in the reflection and see them stay anchored while their source is off screen and their reflected footprint remains visible? 3. Does wind break up the image while retaining forest, sky gaps and warm Sun? 4. Are both pans free of dark stripes, double images, abrupt sky substitutions and snaps at handovers? Verify the off-screen interval against source framing and submitted mirror slots.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",

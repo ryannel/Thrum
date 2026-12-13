@@ -795,12 +795,12 @@
       "depends_on": [
         "WATERS:WP49"
       ],
-      "quality_bar": "Red Dead Redemption 2 for running water seen at player speed. Match the first four seconds of the owner's Godot river-bend.mp4 for changing ripple breakup with dark forest and warm light still readable. Judge the full moving view at 1\u00d7. The clip sets no wind calibration.",
+      "quality_bar": "Red Dead Redemption 2 for running water seen at player speed. Match the first four seconds of the owner's Godot river-bend.mp4 for changing ripple breakup with dark forest and warm light still readable. The clip sets no wind calibration. Keep player-speed videos and the full view. Before crops or diagnostics, compare the complete takes and Godot opening at game size by 1\u00d7 playback or by reviewing every submitted frame and every reference frame in presentation timestamp order. Record the method and its limits. Sampled frames cannot establish motion.",
       "items": [
         {
           "id": "WP17.1",
           "statement": "At the same River Bend, deliver a fixed four-second walking-height take at each wind and a separate horizon pan and return, using the surveyed SDK path and shipping reconstruction. Pair with a held-time control and record downstream direction, shallow and pool probes and mirror selection. Record: Mac Metal video, replay inputs, submitted frames and cost tripwires under recorded load.",
-          "inspect": "Watch the full fixed videos and pans at 1\u00d7 against the Godot opening before reading diagnostics. 1. Would the moving bend pass beside Red Dead Redemption 2's rivers? 2. Can you point downstream from the traveling surface detail alone with the camera still, matching the survey? 3. Do small ripples keep changing without pulsing, skating or freezing? 4. Are shallows visibly busier than calmer pools? 5. Through both winds and the pan do broken dark forest, bright sky gaps and warm Sun reflections stay legible even as trees leave the frame? Fail glassy water, uniform noise or roughness that erases the reflection.",
+          "inspect": "Use the quality bar's playback or complete timestamped frame review for the fixed takes and horizon pans against the Godot opening. 1. Would the moving bend pass beside Red Dead Redemption 2's rivers? 2. Can you point downstream from the traveling surface detail alone with the camera still, matching the survey? 3. Do small ripples keep changing without pulsing, skating or freezing? 4. Are shallows visibly busier than calmer pools? 5. Through both winds and the pan do broken dark forest, bright sky gaps and warm Sun reflections stay legible even as trees leave the frame? Fail glassy water, uniform noise or roughness that erases the reflection.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -810,7 +810,7 @@
         {
           "id": "WP17.2",
           "statement": "At the same River Bend, deliver a fixed four-second walking-height take at each wind and a separate horizon pan and return, using the surveyed SDK path and shipping reconstruction. Pair with a held-time control and record downstream direction, shallow and pool probes and mirror selection. Record: Hardware Chrome WebGPU video, replay inputs, submitted frames and cost tripwires under recorded load.",
-          "inspect": "Watch the full fixed videos and pans at 1\u00d7 against the Godot opening before reading diagnostics. 1. Would the moving bend pass beside Red Dead Redemption 2's rivers? 2. Can you point downstream from the traveling surface detail alone with the camera still, matching the survey? 3. Do small ripples keep changing without pulsing, skating or freezing? 4. Are shallows visibly busier than calmer pools? 5. Through both winds and the pan do broken dark forest, bright sky gaps and warm Sun reflections stay legible even as trees leave the frame? Fail glassy water, uniform noise or roughness that erases the reflection.",
+          "inspect": "Use the quality bar's playback or complete timestamped frame review for the fixed takes and horizon pans against the Godot opening. 1. Would the moving bend pass beside Red Dead Redemption 2's rivers? 2. Can you point downstream from the traveling surface detail alone with the camera still, matching the survey? 3. Do small ripples keep changing without pulsing, skating or freezing? 4. Are shallows visibly busier than calmer pools? 5. Through both winds and the pan do broken dark forest, bright sky gaps and warm Sun reflections stay legible even as trees leave the frame? Fail glassy water, uniform noise or roughness that erases the reflection.",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",

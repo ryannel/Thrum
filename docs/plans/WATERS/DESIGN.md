@@ -2075,8 +2075,9 @@ historical evidence only. Keep external assets local and replay instructions in 
 Pitch across the horizon and back while water stays visible. Mark a bank and tree group and
 the interval their source exits the main view while their reflected location stays in frame.
 Record slot heights, coverage, frame, selection and mirror costs alongside the controls.
-Judge the moving image before the diagnostics. See [RIVERS](../RIVERS/DESIGN.md#river-bend-in-motion-wp17)
-for the fixed take and references.
+Use the [shared motion review](../RIVERS/DESIGN.md#river-bend-in-motion-wp17) for both winds and
+the joined mouth. Check that the same reflected bank stays recognizable as wind rises from
+0.72 to 1.65 m/s, including the off-screen interval. RIVERS WP17 adds the fixed take.
 
 #### The graded channel mouth (WP34)
 

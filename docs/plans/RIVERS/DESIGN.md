@@ -619,7 +619,12 @@ and fetches. A uniform roughness increase hides both the direction and the bank.
 Use the [same replay as WATERS](../WATERS/DESIGN.md#river-bend-mirrors-wp49).
 Judge the first four seconds of the Godot clip for the shifting bright centre between dark
 banks, the Thrum still for the rejected smooth image and Red Dead Redemption 2 for running water.
-The prototype's wind is art-directed. Compare full-speed video at game size on both targets.
+The prototype's wind is art-directed. For WATERS WP49 and RIVERS WP17, retain player-speed
+videos on Mac Metal and hardware Chrome WebGPU with presentation timestamps for every submitted
+frame. Before crops or diagnostics, the independent reviewer compares each complete take with
+the four-second Godot opening at game size, full frame. Either play both at 1× or review every
+submitted frame and every frame of the opening in presentation timestamp order. Record the
+method and its limits. Samples alone cannot show continuous travel, freezing or pulsing.
 Record revision, preset, resolution, water times, shallow and pool positions, depths, currents,
 gains and downstream screen direction. Compare frame and water pass times with registration
 off/on under the project's tripwires. Counts and pixel changes alone cannot pass the look.

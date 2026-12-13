@@ -745,3 +745,8 @@
   stage path (`metallib::Preparation`) would remove that wait for all of them.
 
 - 2026-12-13 River Bend, owner playtest “glassy” (valley handoff). “Downstream movement is legible.” “Small ripples keep changing.” “Shallows are more disturbed and pools are calmer.” WP16 addresses the confirmed missing registration and silent inactivity. WP17 judges motion after WATERS WP49.
+
+- 2026-12-13 [RIVERS design review](../../../.orchestrate/evidence/RIVERS/design-review.md) Must Fix 1.
+  WP17.1 and WP17.2 now accept a complete sequence review on Metal and hardware Chrome, as does WATERS WP49.
+  Keep player-speed videos. Before crops or diagnostics, compare the full takes and Godot opening
+  at 1× or across every frame in presentation timestamp order. Record the method and its limits.
