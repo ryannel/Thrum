@@ -1621,8 +1621,8 @@
           "statement": "A loaded replay on this Mac runs three device cases through `./dev gpu-tests`' own runner under the shared `gpu` lock, while processes outside the run keep at least three runnable threads for each processor: `thrum-clouds::it` `between_centres_gpu::anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`, `thrum-clouds` `shade::tests::reader_knob_selects_the_formation_walk_in_the_submitted_view` and `water-scene::governor_gpu` `water_governor_steps_down_and_recovers_without_changing_queries`. In each of three loaded runs the command exits 0 or 75 and never 1, and each exit 75 names its case and the measured value. In a quiet control run it exits 0 with every case passing its first attempt. The record lists each script suite or guard that the kept `workspace-tests` logs of 5 to 12 December show failing on its own wait or time limit, with its owning module. `ORCHESTRATE.md`'s hourly `gpu-tests` incidents and the matching rows of `CONTRIBUTING.md` state the three verdicts. Record: the four runs' logs with the load during each, in the evidence folder.",
           "ask": "From the logs: was the outside load at least three runnable threads a processor through each loaded run? Did each loaded run exit 0 or 75, with the case and the measured value named at every 75, and did the quiet control pass every case first time? Read the runner: can a run in which any case failed an assertion exit 75? Do `ORCHESTRATE.md` and `CONTRIBUTING.md` give the three verdicts as the design does?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP37/record.md",
           "verdict": "",
           "review": ""
         }

@@ -664,7 +664,7 @@
   A pass passes the run; stopped again on a busy Mac the command exits 75 naming the case and value; on a quiet Mac,
   or with any assertion or runner error, it exits 1. `long-tests` now exits 75 without a device, as `gpu-tests`
   does. `gpu-tests --case '<binary-id> <case>'` replays exact device cases. Verified: the 26 `load_verdict` fixture
-  tests; three loaded replays (42 spinning processes on 14 processors) exited 75, 0, 0, each 75 naming
+  tests; three loaded replays (42 spinning processes on 14 processors) exited 75, 0, 0 and a quiet control 0 with every case first time, the 75 naming
   `water_governor_steps_down…` at 76.8 runnable threads. The reader-knob case was renamed by CLOUDS WP46; the replay
   ran `heaped_knobs_reach_the_submitted_recording`. No kept `workspace-tests` record of 5–12 Dec shows a script
   suite failing on its own wait (only tails survive); `sim2d_profile.py check` exit 120 (7 runs) is listed for
