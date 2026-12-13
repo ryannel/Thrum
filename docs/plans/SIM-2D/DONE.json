@@ -383,7 +383,7 @@
     {
       "id": "WP4",
       "name": "The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "As strict as a lockstep engine's determinism lint: what could differ between two processes is refused where it is written, in the base crate as in a rule package.",
       "items": [
@@ -395,8 +395,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP4/WP4.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP4-review.md"
         },
         {
           "id": "WP4.2",
@@ -405,8 +405,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP4/WP4.2.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP4-review.md"
         }
       ],
       "failed_reviews": 0,

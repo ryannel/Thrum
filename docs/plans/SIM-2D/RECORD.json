@@ -543,7 +543,34 @@
     },
     "WP4": {
       "definitions": "5202a8c9fcc3b1b8ccc08b06db97fabc30b5fde1144044d5cdb7681c552d609d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "29fe5c731f162c7a783b6f1081811d78a93b7198",
+          "review": ".orchestrate/evidence/SIM-2D/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass"
+          },
+          "summary": "WP4 passes both items. The base crate takes the same six builds as the rule packages, and its four registry exemptions preserve match identity and allocation testing. Independent Mac probes confirmed the new refusals reach integration tests and that the build script still takes the profile lints.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 36132,
+            "cached": 376832,
+            "output": 3284,
+            "turns": 1
+          },
+          "at": "2026-12-13T14:56:09Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 1 Must Fix find",
@@ -575,6 +602,13 @@
           "output": 31443,
           "turns": 8
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "29fe5c731f162c7a783b6f1081811d78a93b7198",
+        "review": ".orchestrate/evidence/SIM-2D/WP4-review.md",
+        "checked": "194396181e5d729d6638ad7ef9bf445495ccdf07",
+        "at": "2026-12-13T14:56:09Z"
       }
     },
     "WP5": {
