@@ -42,6 +42,11 @@ const SPOT_CLEARANCE: f32 = 3.0;
 /// How far back from the waterline a drinking spot stands: a body's radius, so the head reaches
 /// over the water.
 const SPOT_BACK: f32 = 0.5;
+/// Share of its walking speed a member steps down the bank or back up it at.
+const STEP_PACE: f32 = 0.75;
+/// How near the approach a member on its way to a spot below the mesh starts its step down.
+const APPROACH_REACH: f32 = 1.0;
+
 /// Half the width of the lane kept clear of places inland from each drinking spot, so a member
 /// walks to the water past no one standing.
 const LANE: f32 = 1.5;
@@ -438,10 +443,22 @@ fn walk(level: &FixedLevel, foot: Vector3, motion: Vector3) -> Vector3 {
 
 /// A member's arrivals: at the approach it steps down, back on the mesh it takes its route on,
 /// and still at its place or spot it stands.
-fn arrive_or_stand(mesh: &mut NavMesh, animal: &mut Animal, speed: Number) {
+///
+/// `climbing` holds the approaches members are backing up to: one waits at such an approach
+/// until the climber has passed.
+fn arrive_or_stand(mesh: &mut NavMesh, animal: &mut Animal, speed: Number, climbing: &[Vector3]) {
     let arrived = matches!(animal.next, Some(Next::Arrived | Next::NoWay { .. }));
-    if !animal.down && arrived && animal.errand.is_some_and(|e| e.approach.is_some()) {
-        // At the approach: the route is over, and it steps down to the spot.
+    let at_approach = animal
+        .errand
+        .and_then(|e| e.approach)
+        .is_some_and(|approach| {
+            (arrived || across(animal.foot, approach) <= num(APPROACH_REACH))
+                && !climbing.contains(&approach)
+        });
+    if !animal.down && animal.backing.is_none() && at_approach {
+        // At the approach: the route is over, and it steps down to the spot. The approach is
+        // on the mesh's edge, which avoidance keeps a body's centre back from, so near it is
+        // there.
         animal.down = true;
         mesh.clear_route(animal.id);
         return;
@@ -1047,6 +1064,7 @@ impl Herd {
 
         mark(Phase::Walk);
         let fixed = valley.fixed(self.log_closed);
+        let climbing: Vec<Vector3> = self.animals.iter().filter_map(|a| a.backing).collect();
         for (i, animal) in self.animals.iter_mut().enumerate() {
             if animal.standing {
                 animal.velocity = Vector3::ZERO;
@@ -1098,7 +1116,7 @@ impl Herd {
                     continue;
                 }
             }
-            arrive_or_stand(&mut self.mesh, animal, speed);
+            arrive_or_stand(&mut self.mesh, animal, speed, &climbing);
         }
         self.counts = counts;
     }
@@ -1222,7 +1240,13 @@ impl Herd {
         if let Some(to) = me.stepping() {
             // A careful step down the bank or back up it.
             let target = Vector3::new(to.x, me.foot.y, to.z);
-            let wanted = flat(arrive(me.foot, target, speed / n(2), Number::ONE, dt()));
+            let wanted = flat(arrive(
+                me.foot,
+                target,
+                speed * num(STEP_PACE),
+                Number::ONE,
+                dt(),
+            ));
             return flat(limits(tuning).apply(me.velocity, wanted));
         }
         let list = self.pass.list(i);

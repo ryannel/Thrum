@@ -57,6 +57,9 @@ const NO_HEADWAY: u64 = 300;
 const SHUNNED: u64 = 1_800;
 /// How far a deer goes to drink.
 const DRINK_REACH: i32 = 30;
+/// How much farther than its nearest drinking spot a deer walks to another: one farther still
+/// is not worth crossing the herd for, and the deer waits for its own instead.
+const FARTHER: i32 = 8;
 /// Seeds for thirst and tiredness.
 const SEED: u64 = 0x5455_524e_0004;
 
@@ -432,13 +435,12 @@ impl Turns {
             let held: Vec<SpotRef> = self.spots.held_by(me).collect();
             let animal = &herd.animals()[i];
             for &spot in held.iter().filter(|&&spot| Some(spot) != wanted) {
-                // Given back once it has stepped off and climbed back up the bank, so the next
-                // never walks into it.
-                if animal.backing.is_none()
-                    && self
-                        .spots
-                        .pose(spot)
-                        .is_none_or(|(place, _)| across(place, animal.foot) > num(STEPPED_OFF))
+                // Given back once it has stepped off, so the next never walks into it; the next
+                // waits at the approach while it climbs past.
+                if self
+                    .spots
+                    .pose(spot)
+                    .is_none_or(|(place, _)| across(place, animal.foot) > num(STEPPED_OFF))
                 {
                     self.spots.release(spot, me);
                     freed |= self.spots.tags(spot).is_some_and(|t| t.carries(WATER));
@@ -637,6 +639,21 @@ fn score_deer(
             Curve::falling(hundredths(30), hundredths(90)),
         )
         .by("grass", hundredths(70), Curve::plain());
+    let nearest = (0..FIRST_PERCH)
+        .filter_map(|k| {
+            spots.pose(SpotRef {
+                owner: Owner::Piece(k),
+                index: 0,
+            })
+        })
+        .map(|(place, _)| across(place, foot))
+        .fold(n(DRINK_REACH), Number::min);
+    // At its spot it drinks rather than goes to it.
+    let there = at.filter(|&spot| {
+        spots
+            .pose(spot)
+            .is_some_and(|(place, _)| across(place, foot) <= num(AT_SPOT))
+    });
     let mut free = 0;
     for k in 0..FIRST_PERCH {
         let question = Find::nearest(me, WATER, foot, n(DRINK_REACH)).of(Owner::Piece(k));
@@ -650,8 +667,12 @@ fn score_deer(
                         .holder(SpotRef { owner, index: 1 })
                         .is_some_and(|holder| holder != me))
         };
-        if let Some(found) = spots.find(&question, refuse) {
-            free += 1;
+        if let Some(found) = spots
+            .find(&question, refuse)
+            .filter(|found| Some(found.spot) != there)
+        {
+            let farther = across(found.place, foot) - nearest;
+            free += u32::from(farther < n(FARTHER));
             let _ = scoring
                 .score(GO)
                 .about(About::Spot(found.spot))
@@ -661,16 +682,13 @@ fn score_deer(
                     Curve::rising(hundredths(30), hundredths(90)),
                 )
                 .by(
-                    "distance",
-                    across(found.place, foot),
-                    Curve::falling(Number::ZERO, n(DRINK_REACH)),
+                    "farther than the nearest spot",
+                    farther,
+                    Curve::falling(Number::ZERO, n(FARTHER)),
                 );
         }
     }
-    if let Some(spot) = at
-        && let Some((place, _)) = spots.pose(spot)
-        && across(place, foot) <= num(AT_SPOT)
-    {
+    if let Some(spot) = there {
         let _ = scoring.score(DRINK).about(About::Spot(spot)).by(
             "still thirsty",
             thirst,
@@ -700,7 +718,7 @@ fn score_deer(
             thirst,
             Curve::rising(hundredths(40), hundredths(90)),
         )
-        .by("all spots taken", taken, Curve::plain());
+        .by("near spots taken", taken, Curve::plain());
 }
 
 /// A bird's candidates: circle, or perch on the nearest free perch or the one it holds.
