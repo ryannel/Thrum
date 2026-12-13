@@ -576,7 +576,7 @@
         {
           "verdict": "fail",
           "commit": "51a099206793a86ae961f5e730a80528e3e6ba6b",
-          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review-2.md",
           "items": {
             "WP8.1": "pass",
             "WP8.2": "pass",
@@ -607,6 +607,41 @@
             "turns": 1
           },
           "at": "2026-12-13T18:04:33Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "77e8ba125583598bb63b9a728eddcddff87ca328",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Decoded generation list omits a corridor tile and hides its rebuild",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails because a one-byte change to a saved route can hide a rebuild of the tile under the walker. The walker keeps following the stale corridor even while that tile is unavailable. All five listed proofs pass and the four earlier Must Fixes are resolved.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 46326,
+            "cached": 670592,
+            "output": 4302,
+            "turns": 1
+          },
+          "at": "2026-12-13T20:07:39Z"
         }
       ],
       "authorised": {

@@ -727,7 +727,7 @@
     {
       "id": "WP8",
       "name": "A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: a route at rest asks for no search, and no bytes given to the decoder can make the route pass panic, the same on every device.",
       "items": [
         {
@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "At 6af3b4458, 36 Mac tests passed. No held outcome repeats a served search at rest. The request, held path, mesh change flag, progress and passed count round-trip. See gate-repair.md for the code inspection. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.1.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -770,8 +770,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "At 6af3b4458, five Mac tests passed including invalid crossing indices, corridor entries and passed counts. The unchanged route waits until opening. See gate-repair.md and gate-after.log for the 9,352 cases. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.2.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -800,8 +800,8 @@
             "examples/trek-routes/"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "At 6af3b4458, 13 Mac tests passed. Development and release matched vectors and both treks. Both changed digests failed at tick 61. See notes.md for the retained files. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.3.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -830,8 +830,8 @@
             "examples/trek-routes/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": "At 6af3b4458, Chrome Wasm matched the vectors and both treks, including rewind. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.4.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -860,17 +860,17 @@
             "examples/trek-routes/"
           ],
           "target": "ios-sim",
-          "builder_result": "pass",
-          "evidence": "At 6af3b4458, iPhone simulator matched the vectors and both treks, including rewind. Function only. .orchestrate/evidence/NAVIGATION/WP8/gate-WP8.5.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         }
       ],
-      "failed_reviews": 2,
+      "failed_reviews": 3,
       "failed_reviews_with_repeat": 0,
       "findings": [
         {
-          "name": "Decoded crossing index zero bypasses a shut nav gate",
+          "name": "Decoded generation list omits a corridor tile and hides its rebuild",
           "repeat": false
         }
       ]
