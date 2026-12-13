@@ -254,6 +254,21 @@ impl Body {
         at: Published,
         ground: Option<Arc<dyn Ground>>,
     ) -> Self {
+        let mut body = Self::unposed(locomotion, entity, base, dt, tick, at);
+        body.ground = ground.map(Shared);
+        (body.current.feet, body.current.fit) = body.plant(locomotion, &body.current.clone());
+        body.previous = body.current.clone();
+        body
+    }
+
+    fn unposed(
+        locomotion: &Locomotion,
+        entity: u64,
+        base: Mat4,
+        dt: f32,
+        tick: u64,
+        at: Published,
+    ) -> Self {
         // A collapsed placement has no inverse for grounding or stride conversion.
         // Pose in unit space at its origin, leaving the draw transform to the caller.
         let base = if base.determinant() == 0.0 {
@@ -316,7 +331,7 @@ impl Body {
                 fit: Fit::default(),
             },
             scratch: Default::default(),
-            ground: ground.map(Shared),
+            ground: None,
         };
         let phase = if doing.is_some() {
             0.0
@@ -325,7 +340,6 @@ impl Body {
         };
         body.current.phase = phase;
         body.current.reached = phase;
-        (body.current.feet, body.current.fit) = body.plant(locomotion, &body.current.clone());
         body.previous = body.current.clone();
         body
     }
@@ -599,6 +613,10 @@ impl Body {
 
     /// Advance by one published tick to `next`.
     pub fn advance(&mut self, locomotion: &Locomotion, next: Published) {
+        self.step::<true>(locomotion, next);
+    }
+
+    fn step<const POSE: bool>(&mut self, locomotion: &Locomotion, next: Published) {
         let set = locomotion.set();
         let now = self.current.clone();
         let tick = now.tick + 1;
@@ -655,37 +673,39 @@ impl Body {
                 (LoopRole::Idle, None) => self.idle_phase(locomotion, playing, tick),
                 _ => self.offset,
             };
-            // Record the difference between the pose shown at this tick and the new loop's.
-            // Each rate is measured over the last part of a tick, so it is the rate shown at
-            // the change rather than the tick's average.
-            let since = now.transition.as_ref().map(|t| {
-                let at = self.ticks_since(t.start, tick, 0.0);
-                (at, at - RATE_SHARE * self.dt)
-            });
-            let advance = self.advance_of(locomotion, playing, distance, turn);
-            let dt = RATE_SHARE * self.dt;
-            let [old, old_before, new, new_before] = &mut self.scratch;
-            sample(locomotion, now.playing, reached, old);
-            sample(
-                locomotion,
-                now.playing,
-                reached - RATE_SHARE * (reached - now.phase),
-                old_before,
-            );
-            if let (Some(t), Some((at, before))) = (&now.transition, since) {
-                t.apply(at, old);
-                t.apply(before, old_before);
+            if POSE {
+                // Record the difference between the pose shown at this tick and the new loop's.
+                // Each rate is measured over the last part of a tick, so it is the rate shown at
+                // the change rather than the tick's average.
+                let since = now.transition.as_ref().map(|t| {
+                    let at = self.ticks_since(t.start, tick, 0.0);
+                    (at, at - RATE_SHARE * self.dt)
+                });
+                let advance = self.advance_of(locomotion, playing, distance, turn);
+                let dt = RATE_SHARE * self.dt;
+                let [old, old_before, new, new_before] = &mut self.scratch;
+                sample(locomotion, now.playing, reached, old);
+                sample(
+                    locomotion,
+                    now.playing,
+                    reached - RATE_SHARE * (reached - now.phase),
+                    old_before,
+                );
+                if let (Some(t), Some((at, before))) = (&now.transition, since) {
+                    t.apply(at, old);
+                    t.apply(before, old_before);
+                }
+                sample(locomotion, playing, phase, new);
+                sample(
+                    locomotion,
+                    playing,
+                    phase - RATE_SHARE * advance,
+                    new_before,
+                );
+                transition = Some(Arc::new(Transition::record(
+                    tick, dt, old, old_before, new, new_before,
+                )));
             }
-            sample(locomotion, playing, phase, new);
-            sample(
-                locomotion,
-                playing,
-                phase - RATE_SHARE * advance,
-                new_before,
-            );
-            transition = Some(Arc::new(Transition::record(
-                tick, dt, old, old_before, new, new_before,
-            )));
             phase
         };
         let bend_goal = (rate * BEND_SECONDS).clamp(-1.0, 1.0);
@@ -706,7 +726,9 @@ impl Body {
             feet: now.feet,
             fit: now.fit,
         };
-        (snapshot.feet, snapshot.fit) = self.plant(locomotion, &snapshot);
+        if POSE {
+            (snapshot.feet, snapshot.fit) = self.plant(locomotion, &snapshot);
+        }
         self.previous = std::mem::replace(&mut self.current, snapshot);
     }
 
@@ -1394,5 +1416,53 @@ impl<F: Fn(u64) -> Published> Animator<F> {
     #[must_use]
     pub fn locomotion(&self) -> &Locomotion {
         &self.locomotion
+    }
+}
+
+/// A clip and its phase between two published ticks, before procedural layers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClipPhase {
+    /// Index in the rig's ordered loops.
+    pub clip: usize,
+    /// Position within that loop or one-shot.
+    pub phase: f32,
+}
+
+/// The same tick decisions as a near body, without evaluating any joints.
+pub struct Playback(Body);
+
+impl Playback {
+    /// Start on the same published sample as a near body.
+    #[must_use]
+    pub fn new(
+        locomotion: &Locomotion,
+        entity: u64,
+        base: Mat4,
+        dt: f32,
+        tick: u64,
+        at: Published,
+    ) -> Self {
+        Self(Body::unposed(locomotion, entity, base, dt, tick, at))
+    }
+
+    /// Consume one committed tick, even on frames skipped by the view.
+    pub fn advance(&mut self, locomotion: &Locomotion, next: Published) {
+        self.0.step::<false>(locomotion, next);
+    }
+
+    /// The clip shown during the last interval, including the part before a gait change.
+    #[must_use]
+    pub fn sample(&self, locomotion: &Locomotion, alpha: f32) -> ClipPhase {
+        let from = &self.0.previous;
+        let phase = from.phase + (self.0.current.reached - from.phase) * alpha.clamp(0.0, 1.0);
+        let phase = if locomotion.set().loops()[from.playing].role() == LoopRole::Once {
+            phase.clamp(0.0, ONCE_END)
+        } else {
+            phase.rem_euclid(1.0)
+        };
+        ClipPhase {
+            clip: from.playing,
+            phase,
+        }
     }
 }
