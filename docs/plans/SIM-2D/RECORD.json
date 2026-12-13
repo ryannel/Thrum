@@ -549,7 +549,33 @@
         "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 1 Must Fix find",
         "at": "2026-12-13T09:27:09Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "15a86cdcad11457aa9225bc9f5f0a5cbd6ccd079",
+        "checked": "194396181e5d729d6638ad7ef9bf445495ccdf07",
+        "at": "2026-12-13T14:53:19Z",
+        "host": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "observed": {
+          "model": "gpt-6.2-sol",
+          "effort": "medium"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 115292,
+          "cached": 8786560,
+          "output": 31443,
+          "turns": 8
+        },
+        "session_usage": {
+          "input": 115292,
+          "cached": 8786560,
+          "output": 31443,
+          "turns": 8
+        }
+      }
     },
     "WP5": {
       "definitions": "786046c0e873585fad987919b0020a12e0faeef91a10aa7fe9a83bc7a476ec3d",

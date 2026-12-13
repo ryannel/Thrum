@@ -383,7 +383,7 @@
     {
       "id": "WP4",
       "name": "The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "As strict as a lockstep engine's determinism lint: what could differ between two processes is refused where it is written, in the base crate as in a rule package.",
       "items": [
