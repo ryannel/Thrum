@@ -1,39 +1,24 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "bc401cfc395ece559d5679a0147733fd4c87e632",
-    "hash": "642c23796b56502d0042770914c7d33a5ecfa37dbb479458a4b8079c8e768bee",
+    "commit": "51691495994a8a026e53659f1bc45984fd740529",
+    "hash": "33e2b8119a0fecd2e5c16f5d90480f0ccccd9382596c6a0c1e55d44444886102",
     "by": "review",
-    "host": "claude",
+    "host": "antigravity",
     "model": "claude-opus-5-5",
     "effort": "medium",
-    "observed": {
-      "model": "claude-opus-5-5"
-    },
-    "cli": "2.1.319 (Claude Code)",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 34327,
-      "cached": 253824,
-      "output": 3562,
-      "cost_usd": 0.396565,
+      "input": 0,
+      "cached": 2203507,
+      "output": 26072,
       "turns": 1
     },
-    "at": "2026-12-13T11:06:33Z",
-    "items_owed": [
-      "WP47",
-      "WP48",
-      "WP49",
-      "WP50",
-      "WP51",
-      "WP52",
-      "WP53",
-      "WP54",
-      "WP55",
-      "WP56"
-    ]
+    "at": "2026-12-13T11:40:53Z"
   },
   "work_packages": {
     "WP1": {
@@ -7004,6 +6989,41 @@
         "turns": 1
       },
       "at": "2026-12-13T10:35:24Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-63.md",
+      "commit": "bc401cfc395ece559d5679a0147733fd4c87e632",
+      "hash": "642c23796b56502d0042770914c7d33a5ecfa37dbb479458a4b8079c8e768bee",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 34327,
+        "cached": 253824,
+        "output": 3562,
+        "cost_usd": 0.396565,
+        "turns": 1
+      },
+      "at": "2026-12-13T11:06:33Z",
+      "items_owed": [
+        "WP47",
+        "WP48",
+        "WP49",
+        "WP50",
+        "WP51",
+        "WP52",
+        "WP53",
+        "WP54",
+        "WP55",
+        "WP56"
+      ]
     }
   ],
   "decisions": [
