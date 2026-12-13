@@ -21,7 +21,10 @@
       "cost_usd": 0.770905,
       "turns": 1
     },
-    "at": "2026-12-12T08:48:16Z"
+    "at": "2026-12-12T08:48:16Z",
+    "items_owed": [
+      "WP10"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1114,6 +1117,15 @@
         "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-revie",
         "at": "2026-12-12T08:45:05Z"
       }
+    },
+    "WP10": {
+      "definitions": "8b0456a77c678e38377c3e68d2da443db8254e7661af46c566da8498db802020",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
+        "at": "2026-12-13T11:32:14Z"
+      }
     }
   },
   "tasks": [
@@ -1180,11 +1192,15 @@
     {
       "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-review.md) asked for changes with 2 Must Fix findings, and the RAY-TRACING design review found Must Fix findings too; a WATERS-only planner could not settle them because they need both modules' files (WATERS DESIGN 'Where it runs', WP39.1 and the radiance-at-a-hit interface; RAY-TRACING's plan). Resolve both reviews' findings together so WATERS and RAY-TRACING designs pass review. The owner's 12 Dec decisions still stand: 120 Hz target, 30 fps floor, expensive quality kept as settings not deleted, ray-traced water reflections tried under that rule, particles placed where the planner judges best. Do not run anything that opens windows or creates virtual displays.",
       "at": "2026-12-12T08:45:05Z"
+    },
+    {
+      "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
+      "at": "2026-12-13T11:32:14Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T08:45:05Z"
+    "at": "2026-12-13T11:32:14Z"
   },
   "design_history": [
     {
