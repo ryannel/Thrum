@@ -21,7 +21,10 @@
       "output": 3515,
       "turns": 1
     },
-    "at": "2026-12-02T10:46:06Z"
+    "at": "2026-12-02T10:46:06Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -712,6 +715,16 @@
         "checked": "9e2e2375096d93429e1118fc027ccbfdce7e63ef",
         "at": "2026-12-02T16:51:29Z"
       }
+    },
+    "WP7": {
+      "definitions": "b920f828feb6a257efb15eac931c62ff8bfdfc3452608f9445bd36637e235a54",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The workspace-tests main check is intermittent on test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict, which ",
+        "at": "2026-12-13T17:43:07Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -786,11 +799,15 @@
     {
       "task": "The design review of BASELINE-GUARD at .orchestrate/evidence/BASELINE-GUARD/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-02T10:42:41Z"
+    },
+    {
+      "task": "The workspace-tests main check is intermittent on test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict, which BASELINE-GUARD WP6 owns. Commit bf79042d626d passed it at 18:06 CET and failed it at 18:37 CET with no change in between, while machine load was about 100 on 14 cores. The failure reads 'fixture did not reach expected scheduler state', and verify.log says 'fixture never released checkpoint 44'. The log is .git/orchestrate/main-checks/workspace-tests/logs/20261213-183751-bf79042d626d-75633-764.stderr in /Users/ryannel/Workspace/thrum. WP6 has already widened the timing once (bc9d87616). Plan a fix that makes the test's verdict depend on the scheduler's states and events, not on wall-clock time, so it gives the same result under full load. It must still catch the scheduling faults it exists for. Keep it to one small work package.",
+      "at": "2026-12-13T17:43:07Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-02T10:42:41Z"
+    "host": "codex",
+    "at": "2026-12-13T17:43:07Z"
   },
   "design_history": [
     {
