@@ -1018,7 +1018,57 @@
     },
     "WP12": {
       "definitions": "ca3953252423f0888dc2dd91078f0b2ec1b321eeb6661b3f977d2a5e9150f6b5",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "a58dde025cb5a73a0d1310e6e31d3f5069b8d771",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md",
+          "items": {
+            "WP12.1": "fail",
+            "WP12.2": "fail",
+            "WP12.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Ray tracing launch accepts a partial HEAD on retry",
+              "item": "WP12.1",
+              "repeat": false
+            },
+            {
+              "name": "Exit sweep trials reuse stores from failed preparation",
+              "item": "WP12.1",
+              "repeat": false
+            },
+            {
+              "name": "Host lifecycle accepts failed Mac preparation as complete",
+              "item": "WP12.1",
+              "repeat": false
+            },
+            {
+              "name": "Replacing a golden pin in place leaves the action key unchanged",
+              "item": "WP12.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP12 fails because three proof paths accept stores left by a failed cook, and a golden hash can be refreshed without invalidating the old action. The one-shot command itself reported all failures, preserved good products and gave SDK callers the expected version 1 JSON across four cycles.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 71939,
+            "cached": 1382528,
+            "output": 6250,
+            "turns": 1
+          },
+          "at": "2026-12-13T18:21:01Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) cooked its own s",

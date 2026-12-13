@@ -617,7 +617,7 @@
     {
       "id": "WP12",
       "name": "A cook that fails says so, and a changed cooker never serves an old product",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "As trustworthy as a build system's action cache, such as Bazel's: the key is everything that decides the output, a failed action is a failed build, and a stale hit cannot happen by forgetting.",
       "items": [
         {
@@ -626,10 +626,10 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cook_exit/)'",
           "ask": "Read each caller of `thrum-cook cook` under `scripts/`: can any of them record a proof, or draw from a reused store, after a cook that reported a failed asset?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/WP12.1.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md"
         },
         {
           "id": "WP12.2",
@@ -637,10 +637,10 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-cook --no-tests=fail -E 'test(/cooker_identity/)'",
           "ask": "Is any part of the key still a hand-typed copy of a version the lockfile also states? Pick two product kinds: would a change to what the cooker writes for each fail its golden test until that kind's version and pin move together? Does each golden test take about a second or less, on the smallest fixture that shows its kind?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/WP12.2.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md"
         },
         {
           "id": "WP12.3",
@@ -649,12 +649,34 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/WP12.3.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Ray tracing launch accepts a partial HEAD on retry",
+          "item": "WP12.1",
+          "repeat": false
+        },
+        {
+          "name": "Exit sweep trials reuse stores from failed preparation",
+          "item": "WP12.1",
+          "repeat": false
+        },
+        {
+          "name": "Host lifecycle accepts failed Mac preparation as complete",
+          "item": "WP12.1",
+          "repeat": false
+        },
+        {
+          "name": "Replacing a golden pin in place leaves the action key unchanged",
+          "item": "WP12.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP13",
