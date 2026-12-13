@@ -329,3 +329,9 @@
   the sea and cloud passes. WP2 included live edits to entity rows. WP3 judged edits after TAAU.
   G5 left CAS garbage collection, layered EAC volumes, parameter products and iPhone volume encoding
   outside its gate. WP5–WP9 and WP11 now link directly to their recorded reviews.
+
+- 2026-12-13 Built WP12. One-shot cooks report failed assets and exit 1 after publishing the
+  successful products. The cloud and environment proof scripts rerun the incremental cook before
+  using a scratch store. Action keys use the locked library versions, container format and kind
+  version. On the Mac, the CLI and all 11 kind goldens passed, and a pre-WP12 store recooked once
+  before reusing its new actions. [Evidence](../../../.orchestrate/evidence/CONTENT-LOOP/WP12/README.md)
