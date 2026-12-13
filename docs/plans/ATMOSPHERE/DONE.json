@@ -1365,14 +1365,14 @@
       "id": "WP23",
       "name": "A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed",
       "status": "not_started",
-      "quality_bar": "A fix for a fault no scene shows yet: a scene that turns on the sky overlay and a Sun path together prepares and draws, and the next feature to take a number already in use fails a CPU test in the merge check, not a device hours later.",
+      "quality_bar": "Clouds, ground fog and underwater caustics draw together on Metal. A collision fails on CPU before device creation and tells the contributor which two features claim the slot.",
       "items": [
         {
           "id": "WP23.1",
-          "statement": "The forward light group's binding numbers are one table with a distinct number for each binding, and the build or a CPU test fails when two entries share a number. The composed-source registry holds the forward scene and the secondary scene each in five more variants: overlay lighting, overlay lighting with haze, a Sun path, wetness, and overlay lighting with a Sun path and wetness together. Each of the ten validates, and in each every group-1 binding carries the number the table gives it. The light group's layout entries for the combined variant hold no number twice. Guard: CPU tests named `light_group_binding`, and the registry's reflection test.",
+          "statement": "The forward light group has one binding table. A deliberate duplicate in the CPU check reports group 1, slot 30, ATMOSPHERE chart lighting and WATERS Sun-path mapping together. Both the combined layout and composed WGSL agree with the table and contain no duplicates. Forward and secondary sources each validate for overlay, overlay with haze, Sun path, wetness and all three features together. Guard: light_group_binding CPU tests including the diagnostic and the registry reflection test.",
           "target": "mac-metal",
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/light_group_binding/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-render --test wgsl_records --no-tests=fail",
-          "ask": "1. Is the table the only place a forward light-group number is chosen: does every layout entry and every WGSL declaration of group 1 either take its number from the table or get compared with it by a test? 2. With the Sun path's mapping and the chart lighting given one number again, which test fails for the Rust layout and which for the composed WGSL? 3. Did any binding other than one of those two change its number, and if so why?",
+          "ask": "1. Does every forward light-group layout entry and WGSL declaration take its number from the table or have a test comparing it with that table? 2. Where does a collision in each representation identify both owners before validation can discard a duplicate? 3. Is WATERS Sun-path mapping the only slot that moved, consistently through admission, layout, bound resource and shader?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1380,12 +1380,51 @@
         },
         {
           "id": "WP23.2",
-          "statement": "On Metal a scene with the sky overlay and a Sun-path provider both on prepares and draws a frame with no device or validation error. Guard: a device test named `sky_overlay_with_sun_path`, un-ignored and under a minute.",
+          "statement": "On offscreen Metal the same small scene with cloud overlay, haze and ground medium prepares and submits a frame both without and with a mapped caustic Sun path. The combined draw binds both lighting products with no device validation error. Only a device exercises the actual pipeline and resource bindings together. Guard: sky_overlay_with_sun_path device test under a minute.",
           "target": "mac-metal",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/sky_overlay_with_sun_path/)' --no-tests=fail --test-threads 1",
           "lock": "gpu",
           "builder_result": "open",
           "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP25",
+      "name": "Ground fog softens a wooded ridge without showing a second Sun in front of it",
+      "status": "not_started",
+      "quality_bar": "The owner’s low-Sun forest cue at the shipped-game standard of Red Dead Redemption 2’s morning mist. Lit mist fades softly between trees, shaded mist retains depth and the solar disk belongs to open sky.",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "With fixed nonzero fog and a finite opaque receiver, changing terrain visibility from open to fully blocked removes the direct fog response while preserving extinction and diffuse fog. A lit foreground interval still contributes in front of a shaded receiver. Only the device exercises the production shader’s filtered visibility and integration to depth. Guard: small offscreen ground_fog_sun_visibility test in an existing render test binary.",
+          "target": "mac-metal",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/ground_fog_sun_visibility/)' --no-tests=fail --test-threads 1",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP25.2",
+          "statement": "The engine ridge reproduces the compact spot before repair and isolates the light that formed it. The repair preserves the shared ground band and view volume. Record: matched scene-linear profiles through the spot, term controls and before/after GPU times for the affected passes with fog on and off.",
+          "target": "mac-metal",
+          "ask": "1. Which light term creates the peak, and which control removes it at fixed density and exposure? 2. Do the sampled terrain visibility and accumulated direct light agree with the blocked and open paths to the Sun at foreground points? 3. Where is the finite receiver cut off, and how does the repair avoid counting terrain shadow or cloud attenuation twice? 4. What changed in pass cost on each Mac recipe, including the clear case?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP25.3",
+          "statement": "At low Sun, fog can brighten softly in front of trees without painting a solar disk over opaque land. Record: matched T2 offscreen stills and realtime sequences on both Mac recipes with Shade, ground fog and the registered Water caustic provider active together.",
+          "target": "mac-metal",
+          "inspect": "Compare the engine ridge at 1× and in motion with the morning mist reference. Look at fog off and on, then move across the crest into open sky and back. 1. Does the forest in mist as a whole pass for a shipped high-end game? 2. With the Sun hidden, is the hillside free of a compact luminous disk or hard halo? 3. Does light in exposed mist fade into the trees while shaded mist still separates the trunks in depth? 4. Does the real disk emerge only through open sky, with no flash, lingering spot or jump on return?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

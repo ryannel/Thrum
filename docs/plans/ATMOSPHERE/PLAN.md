@@ -66,10 +66,17 @@ Keep separate controls for the two transitions. Hand the night and low-Sun selec
 
 ## WP23 A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed
 
-Code-review finding GAP2-2. Move one of the two numbers at 30 and leave every other binding where it is.
+After track 12 round one, take the owner's valley findings in order WP23, WP25, then resume with WP24.
+WP23 also closes GAP2-2. Move WATERS' mapping off 30 and leave every other number in place.
 Name the CPU tests `light_group_binding…` and the device test `sky_overlay_with_sun_path…`, which the checks
 select. `sun_path.rs` is `WATERS`' and `wetness.rs` is `PUDDLES`': change only where each gets its number.
 [Binding table](DESIGN.md#one-table-for-the-forward-light-groups-bindings-wp23)
+
+## WP25 Ground fog softens a wooded ridge without showing a second Sun in front of it
+
+Use a fresh engine scene and the production Shade contribution. Keep the private report, probe, assets and
+captures out of tests, qualification and Git. Name the small device test `ground_fog_sun_visibility`.
+[Low Sun in ground fog](DESIGN.md#low-sun-in-ground-fog-wp25)
 
 ## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
 

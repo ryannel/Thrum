@@ -30,6 +30,7 @@ ambient occlusion to the default path".
 [One table for the forward light group's bindings](#one-table-for-the-forward-light-groups-bindings-wp23)
 governs WP23 and [the reflection prefilter](#the-reflection-prefilter-wp24) governs WP24, both added on
 13 December for the code review's two must-fix findings in this module.
+[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25 between those two packages.
 
 **The owner's bar, 17 November 2026:** "Ok let's lower the bar." Thrum is a game engine, and the aim is the most
 plausible result as fast as possible, not physical accuracy. Rendering work is judged against its inspection list at
@@ -3161,22 +3162,26 @@ constants in `light.rs`, `atmosphere/ground_band.rs`, `atmosphere/overlay.rs`, `
 Two features chose 30: the Sun path's mapping record (`WATERS` WP16) and the sky overlay's chart lighting
 (WP12). A scene that turns on both, through `SkyGame::with_sky_overlay` and `SkyGame::with_sun_path`, builds a
 layout with two entries at 30 and a shader with two variables at 30, and its preparation ends in a wgpu
-validation error. No example combines them yet; clouds over water lit from below the surface is the next scene
-that would. Nothing caught it because the composed-source registry (`composed_sources()`, which the CPU
+validation error. The owner's external valley reproduced this on offscreen Metal at scene preparation,
+in the synthetic directional and clustered sources. The same scene draws without the Sun path.
+Nothing caught it because the composed-source registry (`composed_sources()`, which the CPU
 reflection test `tests/wgsl_records.rs` validates with naga) composes the forward scene only with clear
 lighting, no Sun path and no wetness.
 
 **Mechanism.**
 
 - **One table.** Every binding number of the forward light group is an entry of one table in `thrum-render`,
-  and the table refuses two entries with one number when it is compiled or in a CPU test. A layout entry or a
-  WGSL declaration of group 1 takes its number from the table, or a test compares it with the table. Which of
-  the two the builder uses for the static WGSL files is theirs to choose.
-- **One number moves.** Either the Sun path's mapping or the chart lighting takes a free number. Every other
-  binding keeps its number, so only the shaders of scenes with that one feature change their source. Their
-  shader records are refreshed in the landing as for any deliberate shader change; no pixel changes.
+  with the module and resource name beside each number. Check raw claims before collecting by slot or
+  validating with naga. Compare the layout and shader declarations against those names and numbers.
+  Duplicate diagnostics identify group, slot and both claimants, even when the second would overwrite the
+  first. Exercise that failure with the original pair at 30 in a CPU test selected at merge.
+- **One number moves.** Keep ATMOSPHERE chart lighting at 30 and reflection tags at 31. Give WATERS'
+  `sun_path.rs` mapping a free slot from the table for its limit check, layout, bind entry and WGSL.
+  The water provider and mapping record stay unchanged. Refresh affected shader records in the landing.
+  No pixel change is intended.
 - **The registry composes the variants that add bindings.** The forward scene and the secondary scene are each
-  composed with overlay lighting, overlay lighting with haze, a Sun path, wetness, and all three together.
+  composed with overlay lighting, overlay lighting with haze, a Sun path, wetness, and all three together
+  with haze and a ground band.
   That is ten sources and not the full product with the existing atmosphere, cloud and shadow axes: each
   feature's bindings are the same whatever those axes hold, so one variant with the feature on and one with all
   on is what a collision needs.
@@ -3194,6 +3199,45 @@ GAP2-5 is about a record's layout, not its number. The other bind groups are out
 
 **How it is proved.** WP23.1 is CPU work in the merge check's tier: the table, the registry and the reflection
 test. WP23.2 is one small device test that prepares and draws the combined scene, the fault itself.
+
+## Low Sun in ground fog (WP25)
+
+A wooded hillside must hide the solar disk. Light can still reach mist between the eye and the hill.
+That mist should glow softly where lit and fade into the trees. The compact orange spot in the owner's
+13 December comparison reads as a second Sun and fails that cue. A hit on the eye ray alone cannot
+establish which droplets lie in shadow.
+
+**Trace before changing the light.** The current renderer already tests terrain. CLOUDS supplies extinction,
+the directional droplet kernel and diffuse light, plus a ground band with terrain visibility. In
+`volume_medium_visibility` the band replaces the cascades inside its support and blends to them at the edge.
+`medium_shadow` samples three points per interval. In `joint_step` that visibility weights only direct
+medium light. A coarse partially lit sample times a narrow forward peak can look like a disk. That is a
+hypothesis until separated from a sky leak or a real opening toward the Sun.
+
+Build a small independent offscreen scene with a cooked opaque ridge, trees, water and Shade, including
+the combined WP23 path. In the proving ground register `Water::sun_path_provider()` through
+`SkyGame::with_sun_path` alongside `with_sky_overlay(Some(air))` and live ground fog. Keep the
+renderer-only tests independent of the water and cloud crates. Use a low Sun roughly four degrees up,
+a ridge a few hundred metres away and a shallow bank of fog. Align the eye ray with the hidden Sun, then clear the crest. Hold exposure,
+weather, clock and camera fixed between comparisons. Match the terrain surface supplied to Shade to the
+mesh. Start with fog off and on, then keep extinction fixed and isolate direct fog light, diffuse light
+and the sky beam separately. Compare the centre and flanks before presentation, with fresh and settled
+history. Trace visibility from contributing intervals toward the Sun against the known ridge, including
+the band apron and cascade fallback. Compare a fully sheltered bank with one lit through a gap.
+
+**Repair the first wrong term.** Keep the sky beam on sky rays and integrate to the opaque hit, including
+only the foreground fraction of the last interval. Where terrain visibility leaks, resolve it over the
+fog-bearing part of the interval using the existing band and cascade support. Where genuinely lit
+forward scatter aliases to a spot, average the visible direct contribution over the cell's angular
+footprint before reconstruction. Preserve diffuse light and transmission in shade. Avoid a second shadow
+factor, a mask based on the receiver's shadow, a brightness cap or a change to authored density.
+Keep work local to affected volume cells, reuse current products and measure pass times against the
+same scene. No new full-screen march or frame readback. If the supplied band or kernel itself is wrong,
+record the isolated producer case for CLOUDS before changing its semantics. The view volume and finite
+aerial read remain ATMOSPHERE's responsibility.
+
+Use only engine-owned controls and captures for proof. Review the moving view against the existing
+Red Dead Redemption 2 mist bar, with the owner's soft fade into forest as the deciding cue.
 
 ## The reflection prefilter (WP24)
 

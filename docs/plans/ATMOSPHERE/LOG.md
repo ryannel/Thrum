@@ -1666,3 +1666,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   WP22. No medium finding joins: R5b-2, GAP2-5 and R5a-6 have their own causes.
   [Binding table](DESIGN.md#one-table-for-the-forward-light-groups-bindings-wp23) ·
   [Reflection prefilter](DESIGN.md#the-reflection-prefilter-wp24)
+- 2026-12-13 Owner's external valley, offscreen Metal at `7f67d5af3`. Reproduced the slot 30 failure
+  and both fog comparison frames. After track 12 round one, WP23 covers GAP2-2 with both owners named,
+  then WP25 isolates and repairs the apparent Sun in ground fog before WP24. Terrain visibility already
+  enters the volume, so the cause stays open pending the engine controls. Private inputs stay diagnostic only.
