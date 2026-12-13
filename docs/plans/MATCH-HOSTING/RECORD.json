@@ -18,7 +18,10 @@
       "output": 64283,
       "turns": 1
     },
-    "at": "2026-12-08T23:34:37Z"
+    "at": "2026-12-08T23:34:37Z",
+    "items_owed": [
+      "WP8"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -537,6 +540,15 @@
         "task": "Plan the next work packages of module MATCH-HOSTING, up to WP3: write their items in its done-when file. Its plan names ",
         "at": "2026-12-08T22:23:54Z"
       }
+    },
+    "WP8": {
+      "definitions": "ef39f584a525bdc37cfff24e99117cfa489242fefc67696c24ad17058a0118f4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
+        "at": "2026-12-13T08:42:38Z"
+      }
     }
   },
   "tasks": [
@@ -571,11 +583,15 @@
     {
       "task": "Plan the next work packages of module MATCH-HOSTING, up to WP3: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
       "at": "2026-12-08T22:23:54Z"
+    },
+    {
+      "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with the same data in result.json; refuted.md and uncertain.md hold what didn't survive). It was taken at revision 038917660. Every finding there was confirmed by an independent verifier: 64 must fix, 261 medium and 236 nitpick.\n\nThe outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work. Bring in a medium finding where it shares the fix or the root cause with a must-fix; the rest of the medium tier is a later round. In the plan, say how you grouped the must-fix items, and name any you judged not worth fixing, with the reason.\n\nAbout a third of the must-fix tier is about Thrum's guardrails rather than engine code: merge and main checks whose verdicts depend on machine load, configurations no check compiles (iOS, the SDK's Chrome code, feature-gated tests, the shipped creation_off path), test selection that misses the tests reading changed data, and cost scripts that write their own justification for overruns. Those decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature building to get them in. GATE-TIME already has delivery-efficiency work planned that overlaps some of this; reconcile with it rather than duplicate it. Findings located in orchestrate itself (GAP3-1, GAP3-2, GAP3-3, merge --no-check) aren't Thrum's to fix and have gone to the orchestrate maintainers; leave them out.\n\nThe findings are evidence from a frozen revision. Main has moved since, and some may already be fixed or changed shape.\n\nWhen you finish, say whether feature building should pause while this lands, which work packages it would wait for, and how much of the fix work can run in parallel without builders colliding.\n\nThe failure mode to avoid is any one agent given so much that it trades depth for turn time. That applies to you, with 64 findings across about 20 crates, and to the work packages you write: each should be something a builder can finish and prove properly in one session.",
+      "at": "2026-12-13T08:42:38Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-08T22:23:54Z"
+    "at": "2026-12-13T08:42:38Z"
   },
   "design_history": [
     {

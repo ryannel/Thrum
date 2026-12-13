@@ -21,7 +21,10 @@
       "output": 3080,
       "turns": 1
     },
-    "at": "2026-12-04T19:35:11Z"
+    "at": "2026-12-04T19:35:11Z",
+    "items_owed": [
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -244,6 +247,15 @@
         "checked": "abffdf2529572eee59a574a5e22d33f8e85c4656",
         "at": "2026-11-24T21:12:18Z"
       }
+    },
+    "WP6": {
+      "definitions": "3b98cf6539fcde74169ef36ed684b417063cdc456cab87b1674f658b1c383bfc",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
+        "at": "2026-12-13T08:42:38Z"
+      }
     }
   },
   "tasks": [
@@ -286,11 +298,15 @@
     {
       "task": "Builders are blocking on the \"no exact baseline moves\" item. About 60 open items across 18 modules (CLOUDS WP7.9, RAY-TRACING WP4.10, SESSION WP5.10, WATERS WP13.13, RENDER-2D WP3.11 and WP3.13, GAME-SPLIT, GAME-UI, PUDDLES, RIVERS, SWARM, SHOWCASE and others) check with `python3 scripts/exact_baselines.py verify`, which without --full delegates to `agent_loop.py main-check exact-images`; orchestrate refuses any item check that invokes main-check, so each of those work packages blocks (CLOUDS WP7 and RAY-TRACING WP4 have, and REPO-RULES WP5 already had its copy removed). Fix this once for the whole project rather than per module.\n\nThe lead's assumption, which the owner can overturn: the registered main-branch check `exact-images` (ORCHESTRATE.md) already guards that no baseline moves after every merge, and the owner wants fast merges with long proofs on main, not in each work package. So remove these items where nothing else in the work package depends on them, or replace them with something the work package can show before the merge, such as a check that it changed no registered baseline or comparison file. Do not make each work package run `verify --full`. Change scripts/exact_baselines.py in its owning module only if that is the cleaner fix. Put CLOUDS WP7 and RAY-TRACING WP4 first, since their builders have finished and wait only on this.",
       "at": "2026-11-24T22:06:49Z"
+    },
+    {
+      "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with the same data in result.json; refuted.md and uncertain.md hold what didn't survive). It was taken at revision 038917660. Every finding there was confirmed by an independent verifier: 64 must fix, 261 medium and 236 nitpick.\n\nThe outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work. Bring in a medium finding where it shares the fix or the root cause with a must-fix; the rest of the medium tier is a later round. In the plan, say how you grouped the must-fix items, and name any you judged not worth fixing, with the reason.\n\nAbout a third of the must-fix tier is about Thrum's guardrails rather than engine code: merge and main checks whose verdicts depend on machine load, configurations no check compiles (iOS, the SDK's Chrome code, feature-gated tests, the shipped creation_off path), test selection that misses the tests reading changed data, and cost scripts that write their own justification for overruns. Those decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature building to get them in. GATE-TIME already has delivery-efficiency work planned that overlaps some of this; reconcile with it rather than duplicate it. Findings located in orchestrate itself (GAP3-1, GAP3-2, GAP3-3, merge --no-check) aren't Thrum's to fix and have gone to the orchestrate maintainers; leave them out.\n\nThe findings are evidence from a frozen revision. Main has moved since, and some may already be fixed or changed shape.\n\nWhen you finish, say whether feature building should pause while this lands, which work packages it would wait for, and how much of the fix work can run in parallel without builders colliding.\n\nThe failure mode to avoid is any one agent given so much that it trades depth for turn time. That applies to you, with 64 findings across about 20 crates, and to the work packages you write: each should be something a builder can finish and prove properly in one session.",
+      "at": "2026-12-13T08:42:38Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-11-24T22:06:49Z"
+    "host": "claude",
+    "at": "2026-12-13T08:42:38Z"
   },
   "design_history": [
     {

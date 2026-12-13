@@ -22,7 +22,10 @@
       "cost_usd": 0.461878,
       "turns": 1
     },
-    "at": "2026-12-12T08:30:21Z"
+    "at": "2026-12-12T08:30:21Z",
+    "items_owed": [
+      "WP12"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -958,6 +961,16 @@
         "checked": "352f717f74f7c117d99d3cf5958bb61a0e0bf25e",
         "at": "2026-12-12T21:43:25Z"
       }
+    },
+    "WP12": {
+      "definitions": "8732f9a3cff4e743237fd96f5a9c9c037ed4e4685c50df8994ec1db9a7ad9be2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
+        "at": "2026-12-13T08:42:38Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1048,11 +1061,15 @@
     {
       "task": "PLATFORM-RUNTIME-MAC WP9 is blocked on GAME-SDK: `thrum run` recompiles proc-macro2 on every run, so the second of two runs in a row is not a no-op. WP9's handoff (.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-handoff.md) has the evidence. Add the work package that makes a repeat `thrum run` compile nothing, and make WP9 depend on it. GATE-TIME's efficiency work packages wait on WP9, so this is on the critical path.\n\nA planner limited to GAME-SDK stopped. The end of its report:\nuilt.\n\n**What the whole-project planner must still do**\n- Add `\"depends_on\": [\"GAME-SDK:WP45\"]` to PLATFORM-RUNTIME-MAC WP9 in `docs/plans/PLATFORM-RUNTIME-MAC/DONE.json`. No item statement or proof changes.\n- Carry the four GAME-SDK files above as written.\n\n**Other faults noticed, not fixed**\n- GAME-SDK's `PLAN.md` still shows WP43, WP42 and WP18 with builder notes and no `: done`, though the done-when file has them Done.\n- WP9's handoff leaves a planner question open in PLATFORM-RUNTIME-MAC: whether the hot-reload rebuilds inside the `sdk_outside_game` and `sdk_tools_page` leases are an agreed exception to WP9.3.\n- The handoff notes `thrum` has no build-only command, so WP9 pre-builds by killing `thrum run` when its build ends.\n\n**For the lead to check**\n- Assumptions: none added to `Open for the user`. Two readings I chose in the design:\n  - \"Compiles nothing\" means Cargo's own account of units that are not fresh.\n  - The check's two dependency-free helper programs, which the tool compiles directly with `rustc`, are outside the claim.\n- Decisions left for the user, names proposed, references chosen: none.\n- WP45 is new, so it waits for a design review before a builder starts, and WP9 and GATE-TIME's efficiency work wait behind it.\n\nBLOCKED: needs PLATFORM-RUNTIME-MAC's files \u2014 add `GAME-SDK:WP45` to WP9's `depends_on` in `docs/plans/PLATFORM-RUNTIME-MAC/DONE.json`; the GAME-SDK side (WP45 in `DONE.json`, `PLAN.md`, `DESIGN.md`, `LOG.md`) is written and can be reused as is. What it wrote is kept in the latest stash, 'planner: PLATFORM-RUNTIME-MAC WP9 is blocked on GAME-SDK: `thrum run`'; reuse what holds up.",
       "at": "2026-12-12T23:07:54Z"
+    },
+    {
+      "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with the same data in result.json; refuted.md and uncertain.md hold what didn't survive). It was taken at revision 038917660. Every finding there was confirmed by an independent verifier: 64 must fix, 261 medium and 236 nitpick.\n\nThe outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work. Bring in a medium finding where it shares the fix or the root cause with a must-fix; the rest of the medium tier is a later round. In the plan, say how you grouped the must-fix items, and name any you judged not worth fixing, with the reason.\n\nAbout a third of the must-fix tier is about Thrum's guardrails rather than engine code: merge and main checks whose verdicts depend on machine load, configurations no check compiles (iOS, the SDK's Chrome code, feature-gated tests, the shipped creation_off path), test selection that misses the tests reading changed data, and cost scripts that write their own justification for overruns. Those decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature building to get them in. GATE-TIME already has delivery-efficiency work planned that overlaps some of this; reconcile with it rather than duplicate it. Findings located in orchestrate itself (GAP3-1, GAP3-2, GAP3-3, merge --no-check) aren't Thrum's to fix and have gone to the orchestrate maintainers; leave them out.\n\nThe findings are evidence from a frozen revision. Main has moved since, and some may already be fixed or changed shape.\n\nWhen you finish, say whether feature building should pause while this lands, which work packages it would wait for, and how much of the fix work can run in parallel without builders colliding.\n\nThe failure mode to avoid is any one agent given so much that it trades depth for turn time. That applies to you, with 64 findings across about 20 crates, and to the work packages you write: each should be something a builder can finish and prove properly in one session.",
+      "at": "2026-12-13T08:42:38Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-12T23:07:54Z"
+    "at": "2026-12-13T08:42:38Z"
   },
   "design_history": [
     {
