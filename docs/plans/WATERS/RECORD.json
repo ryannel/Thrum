@@ -5080,6 +5080,35 @@
         "by": "plan",
         "task": "Owner (12 Dec): we want GTA VI-quality water. Research on how GTA VI's water compares with ours is at tmp/water-research",
         "at": "2026-12-12T07:13:54Z"
+      },
+      "ready_for_review": {
+        "commit": "5ee17307e798caa6eb210f66918848d8a6822867",
+        "checked": "5ee17307e798caa6eb210f66918848d8a6822867",
+        "at": "2026-12-13T01:56:05Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 64176,
+          "cached": 3259464,
+          "output": 8702,
+          "incomplete_turns": 3,
+          "turns": 6,
+          "cost_usd": 24.967608
+        },
+        "session_usage": {
+          "input": 64176,
+          "cached": 3259464,
+          "output": 8702,
+          "incomplete_turns": 3,
+          "turns": 6,
+          "cost_usd": 24.967608
+        }
       }
     },
     "WP37": {

@@ -2684,7 +2684,7 @@
     {
       "id": "WP36",
       "name": "Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "Red Dead Redemption 2's water settings on PC set how a preset behaves: each level is the same water with less detail, never a different or a broken one, and the top level withholds nothing. Grand Theft Auto VI's weakest console, with its flatter water and softer reflections, sets how far Low may fall. High keeps the looks accepted in WP10, WP13, WP14 and WP16.",
       "items": [
