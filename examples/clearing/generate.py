@@ -317,17 +317,22 @@ BENDS = (("spine", .45, .30), ("neck", .35, .35), ("head", .2, .25))
 LOOK = (("neck", .45, .7), ("head", .55, .8))
 
 
-def leg_solve(pose, body, body_rot, leg_index, target, hoof_yaw, toe):
+def leg_solve(pose, body, body_rot, leg_index, target, hoof_yaw, toe, offset=None):
     """Solve one leg to a root-frame hoof target with hip roll, knee bend and a flat sole."""
     upper, lower, hoof, l1, l2, _, knee = FEET[leg_index]
-    hip = [b + o for b, o in zip(body, qrot(body_rot, J[upper]["rest"][0]), strict=True)]
+    offset = offset or J[upper]["rest"][0]
+    hip = [b + o for b, o in zip(body, qrot(body_rot, offset), strict=True)]
     d = qrot(qinv(body_rot), [t - h for t, h in zip(target, hip, strict=True)])
-    roll = -math.atan2(d[2], -d[1])
-    reach = math.hypot(d[1], d[2])
+    # A planar leg stays in its signed bend plane. Pitch can carry the target
+    # above the local horizontal, where atan2(0, negative) rolls it by pi.
+    if d[1] > 0:
+        roll, reach = math.atan2(d[2], d[1]), -math.hypot(d[1], d[2])
+    else:
+        roll, reach = -math.atan2(d[2], -d[1]), math.hypot(d[1], d[2])
     a, b = solve(d[0], -reach, l1, l2, knee)
     upper_rot = qmul(axis_quat((1, 0, 0), roll), quat(a))
     lower_rot = quat(b)
-    pose[upper] = [J[upper]["rest"][0], upper_rot, ONE]
+    pose[upper] = [offset, upper_rot, ONE]
     pose[lower] = [J[lower]["rest"][0], lower_rot, ONE]
     above = qmul(qmul(body_rot, upper_rot), lower_rot)
     sole = qmul(axis_quat((0, 1, 0), hoof_yaw), quat(toe))
@@ -420,29 +425,43 @@ def turn(side):
 # it and unfold in one motion.
 HIP_SPAN = .85
 STAND_HIP = .762
-LIE_HIP = .08
-# Lying, the body sits this far back over its hooves: a folded leg cannot bring its hoof nearer
-# its hip than the difference of its segments.
-LIE_SHIFT = -.07
+LIE_HIP = .15
+# Fore shoulder setback at rest. Keep the two links folded beside the hoof
+# with room for the knee and the thickness of the shin above the ground.
+LIE_SHIFT = -.012
 # Drinking: the body pitched forward over bent forelegs, the neck down and the head turned to
 # put the muzzle at the water 0.69 m ahead of the root.
 DRINK = dict(front=.403, hind=.75, neck=-1.55, head=.75)
 DRINK_START, DRINKING, LIE_DOWN, LYING, GET_UP = 1.3, 2.0, 2.6, 3.0, 2.2
 
 
-def hip_pose(front, hind, neck, head, shift=0.0):
-    """The body over its standing hooves with its fore and hind hips at these heights, moved
-    `shift` along its length."""
-    pitch = math.asin(max(-1, min(1, (front - hind) / HIP_SPAN)))
+def hip_pose(front, hind, neck, head, shift=None):
+    """Pitch over standing hooves. A shoulder shift asks for the bedding pose."""
+    # The longer upper hind segment needs more clearance at full flexion.
+    if shift is not None:
+        hind += .065 * (1 - ease(hind, LIE_HIP, .5))
+    pitch = math.asin((front - hind) / HIP_SPAN)
     body_y = hind + .45 * math.sin(pitch) + .158 * math.cos(pitch)
-    body, body_rot = [shift, body_y, 0], quat(pitch)
+    body, body_rot = [0, body_y, 0], quat(pitch)
+    if shift is not None:
+        body[0] = -.075 * (1 - ease(hind, .24, .58))
     pose = [j["rest"] for j in J]
     pose[BODY] = [body, body_rot, ONE]
     pose[NECK] = [J[NECK]["rest"][0], quat(neck), ONE]
     pose[HEAD] = [J[HEAD]["rest"][0], quat(head), ONE]
     for i in range(4):
         x, z = hoof_rest(i)
-        leg_solve(pose, body, body_rot, i, [x, .070, z], 0, 0)
+        offset = J[FEET[i][0]]["rest"][0]
+        if shift is not None:
+            # As the torso rocks back, protract the shoulders and tuck the
+            # haunches. Measure from the standing hoof in the root frame so
+            # pitching the chest cannot drive a knee through the floor.
+            # Allow the trailing hind hoof a half-step behind standing.
+            move = shift if i < 2 else -STEP / 2
+            weight = 1 - ease(front if i < 2 else hind, .24, .57)
+            px, py, pz = qrot(body_rot, offset)
+            offset = qrot(qinv(body_rot), [blend(px, x + move - body[0], weight), py, pz])
+        leg_solve(pose, body, body_rot, i, [x, .070, z], 0, 0, offset)
     return pose
 
 

@@ -19,7 +19,7 @@ def transforms(joints, pose):
     for joint, (offset, rotation, scale) in zip(joints, pose, strict=True):
         x, y, _ = offset
         rx, ry, z, w = rotation
-        assert rx == ry == 0 and scale == [1, 1, 1], 'planar fixture expected'
+        assert max(abs(rx), abs(ry)) < 1e-12 and scale == [1, 1, 1], 'planar fixture expected'
         a = 2 * math.atan2(z, w)
         if joint['parent'] is not None:
             px, py, p = world[joint['parent']]
@@ -76,6 +76,24 @@ def transitions(joints, samples, rest, hooves, soles):
                   f"{min(lifted)*1000:.1f} mm weakest swing peak", file=sys.stderr)
 
 
+def bedding(joints, rest, hooves):
+    """Check the whole fold, including the joins and the wrap of the resting loop."""
+    clips = json.loads(SOURCE.with_suffix('.thloco').read_bytes())['clips']
+    previous = rest
+    for name in ('lie-down', 'lying', 'lying', 'get-up'):
+        for index, pose in enumerate(clips[name]['poses']):
+            world = transforms(joints, pose)
+            for h, _ in hooves:
+                key = name, index, joints[h]['name']
+                assert math.dist(world[h][:2], rest[h][:2]) < .001, key
+                # Allow 4 cm for the skin around the knee and 2 m/s at 80 Hz.
+                assert world[h-1][1] > .04, key
+                for j in (h-2, h-1, h):
+                    assert math.dist(world[j][:2], previous[j][:2]) < 2 / KEY_RATE, key
+                    assert abs(math.remainder(world[j][2] - previous[j][2], math.tau)) < .1, key
+            previous = world
+
+
 def main():
     clip = json.loads(SOURCE.read_bytes())
     joints, samples = clip['joints'], clip['poses']
@@ -123,6 +141,7 @@ def main():
         world = transforms(joints, pose)
         assert all(world[h] == rest[h] for h, _ in hooves), 'idle moved a bearing hoof'
     transitions(joints, samples, rest, hooves, sole)
+    bedding(joints, rest, hooves)
 
 
 if __name__ == '__main__':
