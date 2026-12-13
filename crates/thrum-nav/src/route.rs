@@ -1019,7 +1019,7 @@ fn on_stretch(a: Vector3, b: Vector3, stop: Vector3) -> bool {
     let (mut low, mut high) = (Number::ZERO, Number::ONE);
     for (start, end, value) in [(a.x, b.x, stop.x), (a.y, b.y, stop.y), (a.z, b.z, stop.z)] {
         let scale = start.abs().max(end.abs()).max(Number::ONE);
-        let slack = scale * Number::literal(8.0 * f32::EPSILON);
+        let slack = scale / n(1 << 20);
         let delta = end - start;
         let offset = value - start;
         if !delta.is_finite() || !offset.is_finite() {
