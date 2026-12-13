@@ -1,12 +1,19 @@
+// The march attribution's arm (WP47.1), which only the view march sets: 1
+// constant lighting, 2 also no erosion reads, 3 also no density reads, 4 the
+// march skipped. Every other entry point leaves it at production.
+var<private> cloud_march_arm: u32 = 0u;
+
 fn cloud_column(point: vec3<f32>, footprint: f32, detail: f32, full: bool) -> vec4<f32> {
     if WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && !weather_may_have_deck(point.y, cloud.bank_noise.w) {
         let volume_point = point + vec3(cloud.volume.x, 0.0, cloud.volume.y);
+        // A negative strength holds the thresholds at their means unread.
+        let strength = select(cloud.volume.z, -cloud.volume.z, cloud_march_arm >= 2u);
         let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
-            cloud.puff_noise, cloud.volume.z, footprint, false, false);
+            cloud.puff_noise, strength, footprint, false, false);
         var far = 0.0;
         if heap.y < 1.0 && weather_formation_walk() {
             far = weather_far_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
-                cloud.puff_noise, cloud.volume.z, footprint, false, false);
+                cloud.puff_noise, strength, footprint, false, false);
         }
         return vec4(heap.x + far * (1.0 - heap.y), 0.0, 0.0, 0.0);
     }

@@ -198,6 +198,8 @@ fn weather_lazy_thresholds(
     point: vec3<f32>, shape: texture_3d<f32>, noise: sampler,
     phase: vec4<f32>, strength: f32, footprint: f32, coarse_only: bool,
 ) -> vec2<f32> {
+    // The march attribution's no-erosion arm: the means, with no read.
+    if strength < 0.0 { return vec2(-PLUME_THRESHOLD_MEAN * strength); }
     if coarse_only {
         return plume_coarse_thresholds(point, shape, noise, phase, strength, footprint);
     }

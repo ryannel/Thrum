@@ -171,6 +171,8 @@ pub(crate) struct Layer {
     trace_group: wgpu::BindGroup,
     /// The attribution arm, and whether land is traced every frame as before WP44.
     cost_arm: (crate::shade::CostArm, bool),
+    /// The march attribution's arm (WP47.1); production otherwise.
+    march_arm: crate::shade::MarchArm,
     #[cfg(not(target_arch = "wasm32"))]
     resize_bindings: resize::Bindings,
     compose_group: wgpu::BindGroup,
@@ -396,6 +398,12 @@ impl Layer {
         self
     }
 
+    /// Select the diagnostic march-attribution arm for the next upload.
+    pub(crate) fn set_march_arm(&mut self, arm: crate::shade::MarchArm) -> &mut Self {
+        self.march_arm = arm;
+        self
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "physical data narrows relative to the cloud anchor"
@@ -573,7 +581,8 @@ impl Layer {
                 (anchor[0] - weather.volume.anchor[0]) as f32,
                 (anchor[1] - weather.volume.anchor[1]) as f32,
                 model.puff_erosion as f32,
-                0.0,
+                // The march attribution's arm, read only by the view march.
+                self.march_arm.word(),
             ],
             puff_noise: crate::noise::heaped_noise(anchor, self.local_volumes),
             // The fourth word is the cost attribution's land arm: 0 production,

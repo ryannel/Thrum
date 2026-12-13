@@ -91,6 +91,7 @@ fn trace_surface(@builtin(global_invocation_id) id:vec3<u32>) {
 
 fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool) {
     let size=cloud.active_extent;
+    cloud_march_arm = u32(cloud.volume.w);
     let sparse_stops = cloud.sparse_stops != 0u;
     let per_pixel = SURFACE_STOPS && !all_sky;
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);
@@ -226,6 +227,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
     }
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
+    if cloud_march_arm >= 4u { end = begin; }
     let daylight_available = select(0.0, smoothstep(0.38, 0.65, mapping.path_border.y),
         valley_plume_path);
     var occupied_until = 0.0;
@@ -291,7 +293,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
             // interiors reuse the probe, including its material footprint.
             let probe_at = distance + step * jitter;
             let footprint = max(probe_at * pixel_angle, 0.5 * step);
-            probe = cloud_full_column(air_camera + ray * probe_at, footprint);
+            if cloud_march_arm < 3u {
+                probe = cloud_full_column(air_camera + ray * probe_at, footprint);
+            }
             reuse_probe = true;
             let enters = probe.x > 0.0 && previous_density == 0.0;
             let gradient = abs(probe.x - previous_density) * step;
@@ -328,12 +332,12 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
         }
         if in_cloud && detail > 0.0 {
             var placed = vec4(0.0);
-            if cloud.density_profile.y != 0.0 {
+            if cloud.density_profile.y != 0.0 && cloud_march_arm < 3u {
                 placed = cloud_placed(point, footprint);
             }
             let material_footprint = select(footprint, max(footprint, 0.5 * step), WEATHER_SHARED_KEYS);
             var column = probe;
-            if !reuse_probe {
+            if !reuse_probe && cloud_march_arm < 3u {
                 column = cloud_full_column(point, material_footprint);
             }
             previous_density = column.x;
@@ -343,7 +347,9 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                 sigma += detailed_sigma;
                 column.y += placed.y;
                 column.z += placed.z;
-                if upper_sigma>0.0 {
+                if upper_sigma > 0.0 && cloud_march_arm >= 1u {
+                    radiance += detailed_sigma * (0.02 * sun_base + 0.4 * cloud_ambient[0].rgb);
+                } else if upper_sigma>0.0 {
                     let deck_fraction = select(1.0, column.w / upper_sigma, WEATHER_SHARED_KEYS && sparse);
                     let daylight = select(daylight_available * (1.0 - smoothstep(0.15, 0.85, deck_fraction)),
                         0.0, placed.x > 0.0);

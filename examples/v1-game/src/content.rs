@@ -118,7 +118,8 @@ pub fn apply_cloud_quality(host: &mut Host) -> Result<(), CloudQualityError> {
         ("THRUM_CLOUD_HEAPED_READER", "cloud heaped density reader"),
         // 0 the local light cache, 1 the taps, 2 alternating every 120 ticks.
         ("THRUM_CLOUD_LOCAL_LIGHT", "cloud local light"),
-        // 1 switches one cloud source off at a time, 60 ticks each (diagnostic).
+        // 1 switches one cloud source off at a time, 60 ticks each; 3 removes
+        // one more of the sky march's sources every 120 ticks (diagnostic).
         ("THRUM_CLOUD_COST_ATTRIBUTION", "cloud cost attribution"),
     ] {
         let Ok(text) = launch_value(variable) else {

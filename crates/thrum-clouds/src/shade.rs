@@ -15,7 +15,7 @@ use thrum_render::{
 };
 
 mod attribution;
-pub(crate) use attribution::CostArm;
+pub(crate) use attribution::{CostArm, MarchArm};
 mod graph;
 #[cfg(target_arch = "wasm32")]
 mod observation;
@@ -550,6 +550,7 @@ impl SceneContribution for Shade {
         self.valid_recording = false;
         let arm = self.cost_arm(frame);
         let land_before = self.land_before(frame);
+        let march = self.march_arm(frame);
         let Some(gpu) = &mut self.gpu else {
             return;
         };
@@ -658,6 +659,7 @@ impl SceneContribution for Shade {
             if let Some(sky) = &mut gpu.sky
                 && sky
                     .set_cost_arm(arm, land_before)
+                    .set_march_arm(march)
                     .upload(
                         &gpu.weather,
                         &state,

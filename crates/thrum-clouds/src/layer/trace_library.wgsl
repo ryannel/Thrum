@@ -20,7 +20,10 @@ fn cloud_ray_interval(point: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
 
 fn cloud_full_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
     let detail_uv = point / 800.0 + vec3(cloud.noise.z, 0.0, cloud.noise.w);
-    let detail = textureSampleLevel(detail_noise, noise_sampler, detail_uv, erosion_mip(footprint, 12.5)).r;
+    var detail = cloud.density_profile.x;
+    if cloud_march_arm < 2u {
+        detail = textureSampleLevel(detail_noise, noise_sampler, detail_uv, erosion_mip(footprint, 12.5)).r;
+    }
     return cloud_column(point, footprint, detail, true);
 }
 
