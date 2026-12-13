@@ -8,12 +8,13 @@ fn checkout() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
-        .unwrap()
+        .expect("locate checkout")
 }
 
 #[test]
 fn profiles_match() {
-    let canonical = fs::read(checkout().join(".config/sim2d-profile/clippy.toml")).unwrap();
+    let canonical = fs::read(checkout().join(".config/sim2d-profile/clippy.toml"))
+        .expect("read canonical rules profile");
     assert_eq!(
         include_bytes!("../support/portable-profile.toml").as_slice(),
         canonical
@@ -23,17 +24,17 @@ fn profiles_match() {
 struct Game(PathBuf);
 impl Drop for Game {
     fn drop(&mut self) {
-        fs::remove_dir_all(&self.0).unwrap();
+        fs::remove_dir_all(&self.0).expect("remove test game");
     }
 }
 
 impl Game {
     fn new() -> Self {
         let path = std::env::temp_dir().join(format!("rules-refusal-{}", std::process::id()));
-        fs::create_dir(&path).unwrap();
+        fs::create_dir(&path).expect("create game directory");
         let game = Self(path);
-        fs::create_dir(game.0.join("src")).unwrap();
-        let sdk = checkout().join("crates/thrum");
+        fs::create_dir(game.0.join("src")).expect("create source directory");
+        let sdk = serde_json::to_string(&checkout().join("crates/thrum")).expect("quote SDK path");
         let package = env!("THRUM_SDK_PACKAGE");
         fs::write(
             game.0.join("Cargo.toml"),
@@ -44,11 +45,11 @@ name = "checked-example"
 version = "0.1.0"
 edition = "2024"
 [dependencies]
-thrum = {{ package = "{package}", path = {sdk:?}, default-features = false }}
+thrum = {{ package = "{package}", path = {sdk}, default-features = false }}
 "#
             ),
         )
-        .unwrap();
+        .expect("write game manifest");
         fs::write(
             game.0.join("src/lib.rs"),
             r#"mod rules;
@@ -59,12 +60,12 @@ pub fn game() -> thrum::Game {
 }
 "#,
         )
-        .unwrap();
+        .expect("write game entry point");
         assert!(
             game.command("cargo")
                 .args(["generate-lockfile", "--offline"])
                 .status()
-                .unwrap()
+                .expect("resolve offline game dependencies")
                 .success()
         );
         game
@@ -88,9 +89,9 @@ pub fn game() -> thrum::Game {
             self.0.join("src/rules.rs"),
             format!("pub fn score() {{}}\n{addition}\n"),
         )
-        .unwrap();
+        .expect("write rules case");
         let output = self
-            .command(std::env::current_exe().unwrap())
+            .command(std::env::current_exe().expect("locate checkout test executable"))
             .args([
                 "--ignored",
                 "--exact",
@@ -99,7 +100,7 @@ pub fn game() -> thrum::Game {
             ])
             .env("THRUM_TEST_CHECK_GAME", "1")
             .output()
-            .unwrap();
+            .expect("run checkout checker");
         let error = String::from_utf8_lossy(&output.stderr);
         if let Some((name, advice)) = expected {
             assert!(
@@ -129,9 +130,9 @@ fn checked_game() -> ExitCode {
         );
     }
     let build = checkout().join("target/rules-refusal-build");
-    fs::create_dir_all(&build).unwrap();
-    let lease = fs::File::create(build.join("suite.lock")).unwrap();
-    lease.lock().unwrap();
+    fs::create_dir_all(&build).expect("create shared build directory");
+    let lease = fs::File::create(build.join("suite.lock")).expect("open suite lock");
+    lease.lock().expect("lock shared build directory");
     let game = Game::new();
     game.check("", None);
     game.check("static DATA: [u32; 2] = [1,2];", None);
