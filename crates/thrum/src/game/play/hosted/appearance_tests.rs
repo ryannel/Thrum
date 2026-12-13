@@ -72,8 +72,7 @@ fn observed(host: &Offscreen<Hosted>) -> Witness {
     host.host()
         .source()
         .game
-        .lock()
-        .expect("proof game")
+        .borrow_mut()
         .screen
         .value::<Witness>()
         .expect("proof frame function ran")
@@ -119,7 +118,7 @@ fn verify_picture(
     assert_eq!(stats.pending_sheet_rows, 0);
 
     let source = host.host().source();
-    let game = source.game.lock().expect("proof game");
+    let game = source.game.borrow_mut();
     let hero = game.character(Player::FIRST)?;
     let handle = game.runtime.handle(hero.stable()).expect("live character");
     let page = game.runtime.latest().expect("published pair");
@@ -347,7 +346,7 @@ fn prove_replacement_camera(
         let tick = image.sample.tick;
         assert_eq!(tick, millis / 100);
         if (2..=7).contains(&tick) {
-            let game = host.host().source().game.lock().expect("proof game");
+            let game = host.host().source().game.borrow_mut();
             let actor = game.players().character(Player::FIRST);
             let centre = game.screen.value::<Camera2d>().unwrap().centre;
             match tick {
