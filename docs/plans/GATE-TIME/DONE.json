@@ -1665,7 +1665,7 @@
     {
       "id": "WP43",
       "name": "A merge's check gives a test the same verdict on a busy Mac and a quiet one: its retry is judged on the processor time the test itself used",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As steady as the test run of a well-kept shared CI host: a verdict changes only when the code does.",
       "items": [
         {
