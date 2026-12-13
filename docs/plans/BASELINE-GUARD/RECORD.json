@@ -719,7 +719,7 @@
         {
           "verdict": "fail",
           "commit": "32025c6c69dd0e4ea007764ddef2dd4397c387de",
-          "review": ".orchestrate/evidence/BASELINE-GUARD/WP7-review.md",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP7-review-1.md",
           "items": {
             "WP7.1": "fail"
           },
@@ -747,6 +747,31 @@
             "turns": 1
           },
           "at": "2026-12-13T18:56:59Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "9b5bfb091439ab7a74ff94505894839cfdac7f0e",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP7-review.md",
+          "items": {
+            "WP7.1": "pass"
+          },
+          "summary": "WP7 passes. Both mismatch workers compared six bytes with only the final byte changed, and the runner traced the failure to the activation commit after main advanced. The retry stayed queued through logical minute 46 and received the full watchdog budget after cleanup and publication.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 41513,
+            "cached": 665472,
+            "output": 3303,
+            "turns": 1
+          },
+          "at": "2026-12-13T23:23:05Z"
         }
       ],
       "authorised": {
@@ -780,6 +805,13 @@
           "output": 20250,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9b5bfb091439ab7a74ff94505894839cfdac7f0e",
+        "review": ".orchestrate/evidence/BASELINE-GUARD/WP7-review.md",
+        "checked": "3aa21a83531490db6089f2f477765e2b2ccf58fc",
+        "at": "2026-12-13T23:23:05Z"
       }
     }
   },

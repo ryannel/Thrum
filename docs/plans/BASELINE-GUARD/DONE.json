@@ -328,7 +328,7 @@
     {
       "id": "WP7",
       "name": "The scheduled exact-image test gives the same verdict under load",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The real scheduler and pinned dispatcher demonstrate the WP4 FIFO handoffs, attempt limits and verdicts in the CPU fixture, independent of process speed.",
       "items": [
         {
@@ -339,19 +339,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BASELINE-GUARD/WP7/revision/trace.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/BASELINE-GUARD/WP7-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The mismatch fixture changes the length and prefix instead of just the last byte",
-          "item": "WP7.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
