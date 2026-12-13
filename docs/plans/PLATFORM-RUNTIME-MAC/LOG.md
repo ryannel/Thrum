@@ -466,13 +466,10 @@ loss after the present call. Times are relative to the measured arm's start.
   Running the audit when a builder starts is the orchestrate script's and has gone to its maintainers.
 - 2026-12-13 From the lead: "The owner's rule is that unattended work never uses the built-in panel or holds it awake; only attended qualification does. Today that rule lives in prose, and one opt-out flag defeats it. Plan the work that makes it hold for any agent's run, whether a builder, reviewer or script, while keeping attended qualification possible when the lead or owner really means it." A Clouds WP47 builder's bench set `THRUM_BACKGROUND=0` and ran the game under `caffeinate -d -u`; the host log shows no lease from 03:12Z to 11:09Z. Planned WP13 to WP16 after WP12, whose items are unchanged: the panel sitting and sitting grant with one decision at every window (WP13), no hold outside a lease or sitting (WP14), the panel watch (WP15), and one measurement of whether a cost comparison needs the panel (WP16), because the bench went to the panel for lack of a trusted unattended cost route. Measured while planning: another process's environment is readable for `python3` and not for `/usr/bin/caffeinate` or `/bin/sleep`, so the watch attributes by family. For the lead: the checklist before end mode is in the design; `CLOUDS` WP47.1 and any other open item that measures cost on the panel needs a grant once WP13 merges, until WP16 names an unattended route.
 - 2026-12-13 Planner: WP3, WP4, WP5, WP9 and WP11 are Done, so their build notes left the plan file; the design sections and the entries above hold what they said.
-- 2026-12-13 WP12 builder. A host that fails after it starts (helper exits nonzero, its output or the display
-  child's does not parse, any other error) now records a refusal naming the failure and the host log, and its
-  error output is in that log. A lease starts no further host once a host it waited on counted a creation, and
-  waits out a lost start race (the lock holder writes its pid). A UUID mismatch or the child's own deferral is
-  held in the boot's record; timeouts are not. A lease states its budget and threshold, the host keeps the lower
-  in the record for the boot, status names each value's source, and the audit names a looser or non-literal
-  value. Verified: all three items' checks and the whole suite (63 tests) pass at `1df6bdce3`, the item subsets
-  five runs in a row; no display created, the running host only asked for status. Not verified live: the new host
-  code takes effect at the next restart; the running host (threshold 2.37) predates it and ignores stated values.
+- 2026-12-13 WP12 builder. A failed host now records a refusal naming the failure and its log, with its error
+  output in the log; a lease starts no further host after a counted creation and waits out a lost start race. A
+  UUID mismatch or the child's own deferral is held for the boot; timeouts are not. A lease's lower budget and
+  threshold are kept in the boot's record; status names their source; the audit names looser or computed values.
+  Verified: the three items' checks and the whole suite pass, no display created. Not verified live: the new host
+  code runs from the next restart; the running host (threshold 2.37) predates it.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12/README.md)
