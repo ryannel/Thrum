@@ -1,11 +1,13 @@
 use std::{
     collections::HashMap,
     io::{BufRead, BufReader},
-    os::unix::process::CommandExt,
     process::{Command, Stdio},
     sync::{Mutex, mpsc},
     time::{Duration, Instant},
 };
+
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
 
 use super::*;
 
@@ -438,9 +440,13 @@ impl Fixture {
     /// Starts a shell, in a process group of its own, that starts `sleep 60` and waits for it,
     /// tells `running` once both exist, and fails unless the shell exits successfully.
     fn minute_long(&self, step: Step, running: Option<&mpsc::Sender<()>>) -> TaskResult {
-        let mut shell = Command::new("sh")
-            .args(["-c", "sleep 60 & echo $!; wait"])
-            .process_group(0)
+        let mut command = Command::new("sh");
+        command.args(["-c", "sleep 60 & echo $!; wait"]);
+        // Its own process group, as the check's commands have; these tests run on the Mac, and
+        // the cross-target check only type-checks them for Windows.
+        #[cfg(unix)]
+        command.process_group(0);
+        let mut shell = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .spawn()?;
