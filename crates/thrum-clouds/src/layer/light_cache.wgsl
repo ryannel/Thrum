@@ -22,7 +22,7 @@ struct LightCache {
     // level's column count.
     levels: array<vec4<u32>, 16>,
     // The type's extinction the neighbour densities are scaled by and the
-    // fill footprint per metre of distance.
+    // fill footprint per metre of distance, then the weather sweep weight.
     params: vec4<f32>,
     words: array<u32>,
 }
@@ -205,7 +205,7 @@ fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSam
     let b = sum[1] / lit;
     let scale = 2.0 * light_cache.params.x;
     return CloudLightCacheSample(vec2(a.x, b.x * LIGHT_CACHE_SEGMENT), vec2(a.y, a.w),
-        vec3(b.y, b.z * scale, b.w * scale), a.z, covered);
+        vec3(b.y, b.z * scale, b.w * scale), a.z, covered * light_cache.params.z);
 }
 
 // The daylight source's local light from the cache: one Sun-path read where
@@ -230,7 +230,7 @@ fn cloud_valley_low_cached(world: vec3<f32>, point: vec3<f32>, cache: CloudLight
     let local = cloud_valley_low_local(distance, refine) * cache.weight;
     let reach = local * cloud_valley_low_reach(point, twilight);
     let tail = cloud_sun_depths(world + mapping.path_border.xyz * reach, world.y);
-    let toward = local * cache.low.x + max(0.0, tail.x + twilight * refine * cache.low.y);
+    let toward = local * cache.low.x + max(0.0, tail.x + twilight * refine * cache.low.y * light_cache.params.z);
     return vec2(toward, toward + max(0.0, tail.y - tail.z));
 }
 

@@ -6,11 +6,8 @@ use thrum_render::{atmosphere::EnvironmentProducts, contribution::SceneSurface};
 
 pub(crate) const PASS: &str = "cloud hemisphere light";
 const ENTRIES: u32 = 1025;
-/// The droplet phase tables are a uniform binding of this fixed size, so they
-/// take no storage-buffer slot in the stages that read them (WebGPU's portable
-/// limit is eight a stage); it holds fifteen 1025-entry rows.
-pub(crate) const PHASE_BYTES: u64 = 65_536;
-
+// Read the small, fixed hemisphere output as a uniform so the variable
+// droplet table fits alongside seven other storage buffers on WebGPU.
 pub(crate) struct Lighting {
     pub(crate) phase: wgpu::Buffer,
     pub(crate) ambient: wgpu::Buffer,
@@ -37,19 +34,23 @@ impl Lighting {
             .map_err(|_| Error::Unsupported("phase row count"))?
             * u64::from(ENTRIES)
             * 4;
-        if bytes > PHASE_BYTES || PHASE_BYTES > surface.limits.max_uniform_buffer_binding_size {
-            return Err(Error::DeviceLimit("phase table uniform limit"));
+        if bytes > surface.limits.max_storage_buffer_binding_size
+            || bytes > surface.limits.max_buffer_size
+        {
+            return Err(Error::DeviceLimit("phase table storage limit"));
         }
         let phase = surface.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud droplet phase tables"),
-            size: PHASE_BYTES,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            size: bytes,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let ambient = surface.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud hemisphere radiance"),
             size: 16 * if ground { 3 + 32 } else { 2 },
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
         let layout = surface

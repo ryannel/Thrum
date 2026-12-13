@@ -13,7 +13,7 @@ fn ground_medium(@builtin(global_invocation_id) cell: vec3<u32>) {
         let mist = ground_light(sample.xyz, ray, sun, sample.w, 1.0, true, sky_limit);
         // Nearby cells use the incident solar irradiance at the observer.
         // The atmosphere applies the local Sun and terrain visibility when integrating.
-        let solar = cloud_ambient[arrayLength(&cloud_ambient) - 1u].rgb;
+        let solar = cloud_ambient[35u - 1u].rgb;
         let mist_solar = ground_solar_kernel(mist, solar, sky_limit);
         var layer = GroundLight(0.0, 0.0, vec3(0.0), 1.0);
         if in_layer {

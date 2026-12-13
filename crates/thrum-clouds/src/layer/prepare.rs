@@ -158,8 +158,8 @@ impl Layer {
             texture_entry(5, false, true),
             texture_entry(6, false, true),
             texture_entry(7, false, true),
-            binding::uniform(9, wgpu::ShaderStages::COMPUTE, super::light::PHASE_BYTES),
-            binding::storage(10, wgpu::ShaderStages::COMPUTE, true, 0),
+            binding::storage(9, wgpu::ShaderStages::COMPUTE, true, 0),
+            binding::uniform(10, wgpu::ShaderStages::COMPUTE, lighting.ambient.size()),
             binding::texture(
                 11,
                 wgpu::ShaderStages::COMPUTE,
@@ -483,7 +483,7 @@ fn layer_shader(
         "{}\n{}\n{transport}\n{}\n{}\n{}\n{}\n{}\n{}\n{placed}\n{}",
         environment.shader_source,
         include_str!("params.wgsl"),
-        density_and_light_source(2, use_textures),
+        density_and_light_source(2, use_textures, ground),
         include_str!("light.wgsl"),
         super::SCATTERING,
         include_str!("transport.wgsl"),
@@ -810,14 +810,15 @@ fn field_pipeline(
     })
 }
 
-pub(crate) fn density_and_light_source(group: u32, use_textures: bool) -> String {
+pub(crate) fn density_and_light_source(group: u32, use_textures: bool, ground: bool) -> String {
     format!(
         "@group({group}) @binding(1) var columns: texture_2d_array<f32>;
          @group({group}) @binding(2) var optical: texture_2d_array<f32>;
-         @group({group}) @binding(9) var<uniform> cloud_phase: array<vec4<f32>, 4096>;
-         @group({group}) @binding(10) var<storage, read> cloud_ambient: array<vec4<f32>>;
+         @group({group}) @binding(9) var<storage, read> cloud_phase: array<f32>;
+         @group({group}) @binding(10) var<uniform> cloud_ambient: array<vec4<f32>, {}>;
          {}
          {}\n{}\n{}\n{}\n{}\n{}",
+        if ground { 35 } else { 2 },
         crate::weather_volume::read_bindings(group, 20, 21, 22, use_textures),
         crate::weather_volume::READ_SHADER,
         crate::weather_volume::read_impl(use_textures),

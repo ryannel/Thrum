@@ -71,6 +71,12 @@ fn sky_trace_with_placed_volumes_and_ground_fog() {
     )
     .expect("fog table");
     let mut fixture = Fixture::new();
+    // At kind 1 the fixture reads the last pair. Sixteen 1025-float rows
+    // cross the portable uniform limit even though the storage table fits.
+    let types = &mut fixture.config.types;
+    types.resize(16, types[0]);
+    types[14].droplet_radius = 8e-6;
+    types[15].droplet_radius = 12e-6;
     fixture.ground = Some(thrum_clouds::GroundConfig {
         surface: Arc::new(surface),
         fog: Arc::new(fog),

@@ -115,6 +115,9 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
             (1.0 / 4096.0, 0x4000),
         ]
         .into_iter()
+        // The sparse sky gets a fourth frame at identical depth, opacity
+        // and scale with a fourfold light drop inside the refresh cycle.
+        .chain((sparse_sky == 1).then_some((1.0 / 4096.0, 0x3800)))
         .enumerate()
         {
             let prev = frame % 2;
@@ -125,7 +128,7 @@ fn cloud_history_keeps_uniform_radiance_across_storage_changes() {
             };
             queue.write_buffer(&params, 0, bytemuck::bytes_of(&uniform));
             queue.write_buffer(&scale, 0, bytemuck::bytes_of(&storage));
-            // Same physical scattering on the fresh lattice every time, and
+            // The first three frames keep physical scattering constant and
             // transmittance stays 0.5. Sparse pixels outside it are carried.
             let rgba = [red, red, red, 0x3800];
             fill(&queue, &fresh[0], rgba);

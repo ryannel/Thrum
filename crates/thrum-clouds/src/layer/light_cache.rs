@@ -157,6 +157,7 @@ pub(crate) struct Frame<'a> {
     pub capture: bool,
     /// Weather seconds before an unchanged cache refreshes.
     pub age: f64,
+    pub weather_rate: f64,
     pub fine: &'a [FineLight],
     pub coarse: Option<&'a LightBricks<'a>>,
 }
@@ -582,7 +583,21 @@ impl LightCache {
                 levels[2 * (fine_count + index)] = [3, 0, 0, 0];
             }
         }
-        let params = [frame.extinction.max(1e-6), frame.pixel_angle, 0.0, 0.0];
+        // Use the full sweep rather than the number of jobs this submission:
+        // entering bricks and repeated ticks must not pulse the light.
+        let columns = self
+            .fine
+            .iter()
+            .map(|fine| fine.size * fine.size)
+            .sum::<u32>();
+        let sweep = (columns + self.slots.len() as u32).div_ceil(self.budget);
+        let confidence = sweep_weight(sweep, frame.weather_rate, frame.age);
+        let params = [
+            frame.extinction.max(1e-6),
+            frame.pixel_angle,
+            confidence,
+            0.0,
+        ];
         queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&head));
         queue.write_buffer(&self.buffer, 32, bytemuck::cast_slice(&levels));
         queue.write_buffer(&self.buffer, 32 + 256, bytemuck::cast_slice(&params));
@@ -633,9 +648,32 @@ fn brick_job(level: usize, slot: u32, local: [usize; 3]) -> [u32; 4] {
     ]
 }
 
+// Even at the 120 Hz frame target a sweep can span many refresh periods
+// during accelerated weather. Bound the contribution of the old segment
+// by the fraction of a sweep that fits in one period. Square that fraction
+// because both segment length and optical depth vary with the changing bank.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "unit weight for the shader"
+)]
+fn sweep_weight(frames: u32, rate: f64, age: f64) -> f32 {
+    let periods = f64::from(frames) * rate / (120.0 * age);
+    periods.max(1.0).powi(-2) as f32
+}
+
 #[cfg(test)]
 mod tests {
-    use super::LocalLight;
+    use super::{LocalLight, sweep_weight};
+
+    #[test]
+    fn light_tracks_weather_time_per_sweep() {
+        assert_eq!(sweep_weight(216, 1.0, 4.0).to_bits(), 1.0_f32.to_bits());
+        assert!(sweep_weight(216, 60.0, 4.0) < 0.002);
+        assert_eq!(
+            sweep_weight(120, 8.0, 4.0).to_bits(),
+            sweep_weight(60, 16.0, 4.0).to_bits()
+        );
+    }
 
     #[test]
     fn alternate_selection_starts_with_the_cache() {

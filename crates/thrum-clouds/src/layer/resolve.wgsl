@@ -196,7 +196,12 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                         && (depth_matches || (sample.opacity == 0.0 && old_front.y == 0.0));
                     if !traced && old_age < age_limit {
                         if coherent_steady {
-                            value = retained_in_current_storage(old);
+                            // A cache fill can change the illumination even at
+                            // the same tick and unchanged optical depth. Keep
+                            // sub-lattice detail only within the light range
+                            // of this phase, in current storage units.
+                            let retained = retained_in_current_storage(old);
+                            value = vec4(clamp(retained.rgb, sample.low.rgb, sample.high.rgb), retained.a);
                             distance = old_front.x;
                             age = old_age+1.0;
                         } else if motion < 0.5 {

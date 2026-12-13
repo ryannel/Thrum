@@ -295,12 +295,12 @@ impl Layer {
         reads.push(buffer_access(
             phase,
             self.lighting.phase.size(),
-            AccessKind::UniformRead,
+            AccessKind::StorageRead,
         ));
         reads.push(buffer_access(
             ambient,
             self.lighting.ambient.size(),
-            AccessKind::StorageRead,
+            AccessKind::UniformRead,
         ));
         reads.push(buffer_access(
             params,
@@ -657,6 +657,7 @@ impl Layer {
                 reset,
                 capture: frame.time.capture,
                 age: self.local_light_age,
+                weather_rate: state.parameters().time_scale,
                 fine: &fine,
                 coarse: coarse.as_ref(),
             },

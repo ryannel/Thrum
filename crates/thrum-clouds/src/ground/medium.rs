@@ -51,7 +51,7 @@ impl Medium {
         layout.extend(LightTable::layout());
         layout.extend([
             binding::uniform(8, stages, sun_mapping.size()),
-            binding::storage(10, stages, true, lighting.ambient.size()),
+            binding::uniform(10, stages, lighting.ambient.size()),
             binding::sampler(13, stages, wgpu::SamplerBindingType::Filtering),
         ]);
         layout.extend((5..8).map(|slot| {
@@ -71,7 +71,7 @@ impl Medium {
             ));
             layout.extend([
                 binding::uniform(0, stages, params.size()),
-                binding::uniform(9, stages, lighting.phase.size()),
+                binding::storage(9, stages, true, lighting.phase.size()),
                 binding::texture(
                     11,
                     stages,
@@ -170,7 +170,7 @@ impl Medium {
                  @group(1) @binding(11) var shape_noise: texture_3d<f32>;\n{}\n{}\n{}\n{}\n{placed}",
                 include_str!("../layer/params.wgsl"),
                 crate::weather_volume::key_shader(
-                    layer::prepare::density_and_light_source(1, weather.volume.use_textures()),
+                    layer::prepare::density_and_light_source(1, weather.volume.use_textures(), true),
                     weather.volume.local_volumes(),
                 ),
                 include_str!("../erosion.wgsl"),
@@ -179,7 +179,7 @@ impl Medium {
             )
         } else {
             concat!(
-                "@group(1) @binding(10) var<storage, read> cloud_ambient:array<vec4<f32>>;\n",
+                "@group(1) @binding(10) var<uniform> cloud_ambient:array<vec4<f32>, 35>;\n",
                 include_str!("no_layer_light.wgsl"),
             )
             .into()

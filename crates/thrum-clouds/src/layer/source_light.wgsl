@@ -1,5 +1,5 @@
 fn cloud_phase_at(i:u32)->f32 {
-    return cloud_phase[i/4u][i%4u];
+    return cloud_phase[i];
 }
 fn cloud_phase_row(row:u32,s2:f32)->f32 {
     let entries=u32(cloud.erosion.w);
