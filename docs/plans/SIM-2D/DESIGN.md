@@ -170,9 +170,12 @@ choice, since it owns `thrum-network`.
 One engine function maps (match seed, tick, a caller's stream tag, an entity's stable identity) to 64 bits with
 integer operations only, and a second turns the top 24 bits into a profile number in [0, 1) exactly. It is a
 published counter-based generator (the family of
-[Salmon et al., 2011](https://users.cs.utah.edu/~hari/teaching/bigdata/random123sc11.pdf)); the builder picks one
-and keeps its test vectors. Nothing is stored, so nothing is rewound, saved or digested, and two threads asking in
-either order get the same numbers.
+[Salmon et al., 2011](https://users.cs.utah.edu/~hari/teaching/bigdata/random123sc11.pdf)), kept with its
+published test vectors. Every bit of the four values reaches the generator in a place of its own, so two keys
+that differ anywhere are two different inputs to it;
+[the keyed draw](#the-keyed-draw-takes-every-bit-of-its-key-wp5-to-wp9) says which generator and how the key is
+laid out. Nothing is stored, so nothing is rewound, saved or digested, and two threads asking in either order get
+the same numbers.
 
 ### 4. The world digest
 
@@ -435,6 +438,17 @@ What stays required is correctness: equal digests, the oracle, and the runs on t
 - **Exact baselines.** This module edits `crates/` and `scripts/`, which are covered paths, and moves no retained
   image. Each work package carries the verifier.
 
+### Stop rules, for every work package
+
+- If the three targets cannot be made equal inside the profile's operations, keep the first differing tick, the component and both values, and end `BLOCKED`. Do not widen the profile, compare fewer values or drop a target.
+- A difference that comes from `thrum-core`'s own tick is fixed in place only when G2S's tests and every existing configuration still pass unchanged. Otherwise write the proposal in the log and end `BLOCKED needs_dependency`.
+- The V1 game stays outside the profile. Leave its rules, tests and exact comparisons as they are.
+- A retained trace's digests change only when its rules change on purpose. Record the cause and the old and new fold in the log. From WP2 on the Crowd trace's do not change at all, except in WP6, which moves the crowd to the corrected draw.
+- No time and no allocation count stops the build (brief, decision 3). Record a row that trips a tripwire as measured, note what you found in the log, and keep building. Do not thin the crowd or shorten the trace to improve a row.
+- Record only runs of the commit being claimed, with the load on the machine.
+- Chrome and the simulator start outside the Codex sandbox. If a launch is refused, leave the item open and say so; do not substitute Node or another target's result.
+- Run the exact-baseline verifier before `land`, and again when `land` refuses a rebased commit for lack of a proof.
+
 ## Open questions
 
 - Whether the neighbour pass at 10,000 fits beside drawing in Chrome. Settled by WP1's and WP2's cost rows.
@@ -505,3 +519,90 @@ refused, which was tried while planning. No rule code in `thrum-npc` changes, an
 The same configuration ships to game makers as the SDK tool's portable profile.
 [`GAME-SDK` WP46](../GAME-SDK/PLAN.md) follows this work package: it copies the configuration, holds the two
 equal by a test, and adds the refusals a game's rules need in `thrum check`.
+
+## The keyed draw takes every bit of its key (WP5 to WP9)
+
+Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding C1b-1.
+[The planning probe](../../../.orchestrate/evidence/SIM-2D/keyed-draw-planning-probe.md) holds what was read and measured.
+
+**What was wrong.** `thrum_core::profile::random_u64` ran Philox2x32-10, whose counter is 64 bits and whose key
+is 32, and squeezed its 288 bits of seed, tick, entity and stream into those 96 by XOR. Keys whose XOR is equal
+drew the same number: tick 5 with entity 5 drew what tick 9 with entity 9 did; an entity at one tick drew what
+another entity drew at another tick; and two seeds whose halves XOR alike were one seed. `SIM-3D`'s seeded corpus
+passed its case number as both tick and entity, so its 1,000 cases were one case: every one holds the same
+distance, no overlap, a ray that misses and a sweep that misses. Tests in `thrum-sim3d` and the SDK's `Random`
+were written to step round the fold.
+
+**The keyed draw.** `random_u64(seed, tick, entity, stream)`, with the same signature, is the first output word
+of Philox4x64-10, the member of the same published family with a 256-bit counter and a 128-bit key:
+
+| Generator word | Holds |
+|---|---|
+| Counter word 0 | `tick` |
+| Counter words 1 and 2 | `entity`, low half then high half |
+| Counter word 3 | `stream`, in the low 32 bits |
+| Key word 0 | `seed` |
+| Key word 1 | zero |
+
+No value is folded, added or truncated on the way in, so the map from a key to the generator's input is
+one-to-one, and the generator is a permutation of its counter for each key. `random_fraction` and `random` are
+unchanged in meaning. The block function keeps Random123's three published vectors for Philox4x64-10 as a test,
+taken from that library's `kat_vectors` file and not from this page.
+
+Two other constructions were weighed. Mixing the key down to Philox2x32's 96 bits with a hash keeps today's
+cost and cannot be one-to-one. Two chained Philox4x32-10 blocks use only 32-bit multiplies, and a chain is a
+second place for keys to meet. One draw, measured while planning: 14 ns on the Mac for the old and the chosen
+generator alike; as Wasm, 17 ns for the old one, 66 ns for the chosen one and 41 ns for the chain. A crowd of
+10,000 that draws once for each body each tick pays about 0.7 ms of a Chrome tick whose neighbour pass is about
+5.6 ms. That is the price of a key that cannot collide by construction, and it is a baseline like every other
+figure here, not a limit.
+
+**The two-word generator stays, for the SDK.** `GAME-SDK`'s `Random` keys its own draws: it passes a 32-bit
+stream as the seed, its own 64-bit counter as the tick, and zero for the rest, which is Philox2x32-10 used as
+published, with nothing folded. `thrum-core` offers that generator by its own name, taking the 64-bit counter
+and the 32-bit key and returning what `random_u64(key, counter, 0, 0)` returned before, with its three published
+vectors. The SDK calls it from WP5, so no digest of any game written on the SDK moves, in this repository or in
+another. A rule that has a seed, a tick, an entity and a stream uses the keyed draw; the two-word generator is
+for a caller that owns its whole key and fits it in 96 bits.
+
+**Moving the callers, one owner at a time.** Every retained digest that a draw feeds moves when its caller
+moves. Moving them all in one change would have one builder re-prove four modules' records on three targets in
+a session, so the change is staged, and main passes its checks after each stage:
+
+| Work package | Moves | Retained values that change |
+|---|---|---|
+| WP5 | `thrum-core`: the keyed draw is corrected and takes the names `random_u64` and `random`. The old function stays as `folded_random_u64` and `folded_random`, and every existing caller is renamed to it, so no caller's numbers change. The SDK's `Random` calls the two-word generator | The draws in the profile's retained vectors, and nothing else |
+| WP6 | The reference crowd, `examples/crowd-2d` | The Crowd and Mixed traces |
+| WP7 | `SIM-3D`'s callers: the seeded corpus in `examples/sim3d-run` and the index cases in `crates/thrum-sim3d/tests` | The seeded rows of the 3D pair vectors, and the index vectors if their inputs move |
+| WP8 | `NPC`'s callers: `crates/thrum-npc` and its tests, `examples/herd-3d`, `examples/npc-run`, and the proving ground's wildlife selection in `examples/v1-game/src/wildlife` | The reference herd's, crowd's and bank's digests |
+| WP9 | `NAVIGATION`'s caller, the random reachable point in `crates/thrum-nav`. Then `folded_random_u64` and `folded_random` are deleted | Any navigation vector or trek that draws a point |
+
+- **New code never calls the folded draw.** From WP5 a call to `random` or `random_u64` is the corrected draw.
+  A builder in another module whose unmerged work calls `random` finds, on taking main, that its own unmerged
+  records move, and retains them again; that is the intended result. A call to a `folded_` name is added by
+  nobody after WP5.
+- **Each stage moves call sites and retained values, and nothing else in the other module.** The rules, the
+  cases a test asserts and the published interfaces of `SIM-3D`, `NPC` and `NAVIGATION` stay as they are. Tests
+  that kept the tick fixed, or passed entity zero, to step round the fold may keep those arguments: with the
+  corrected draw they are ordinary keys. The exception is the seeded 3D corpus, which exists to vary its cases
+  and is corrected to do so (WP7).
+- **A retained value is made again by its module's own retain command,** from a straight Mac run, and then
+  reproduced on Chrome and the iPhone simulator by that module's conformance command. It is never edited by
+  hand, and the log records, for each record that moved, its name and that the keyed draw is the cause, with
+  the old and new fold where the record has one.
+- **A record in the working folder that a Done item's check reads,** such as a cost record, is taken again only
+  where its check fails after the move, with that module's own command. Times in it are baselines.
+- **What the corrected numbers uncover is the owner's.** Cases that now differ from each other can show a
+  defect that 1,000 copies of one case hid: a query that disagrees with its oracle, or a target that disagrees
+  with the Mac. That is a finding in the module that owns the code, not something to tune away. The builder
+  keeps the key, the case and both values, writes them in this module's log, and ends
+  `BLOCKED needs_dependency` naming the module, with the call sites that are sound already merged or ready to
+  merge.
+- **The V1 game's own rules stay outside the profile** and draw nothing from it. The wildlife selection in the
+  proving ground is `NPC`'s rule code in the profile, and moves in WP8; the registered exact baselines hold no
+  image of it, and WP8 runs the verifier to show none moved.
+
+**Not changed.** The signature and meaning of the keyed draw, `random_fraction`, the state encoding and the
+digest. [The interfaces](#interfaces) already say a draw is equal across devices for one build and may change
+between builds; a match's simulation identity folds in `thrum-core`'s build, so two builds on either side of
+this change cannot join one match.

@@ -4,7 +4,8 @@ A game's rules give the same world on every device, and the game finds neighbour
 bodies each tick. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md)
 
-Read [Mechanisms](DESIGN.md#mechanisms), [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff) and
+Read [Mechanisms](DESIGN.md#mechanisms), [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff) with its
+[stop rules](DESIGN.md#stop-rules-for-every-work-package), and
 [Exact baselines](../ARCHITECTURE.md#exact-baselines) before starting any work package.
 [The planning probe](../../../.orchestrate/evidence/SIM-2D/planning-probe.md) says what was measured before the design was written;
 its code was thrown away on purpose, so build from the design.
@@ -18,43 +19,14 @@ its code was thrown away on purpose, so build from the design.
 - Assumption: devices agree for one build of one rule set. A recording made on one engine version is not promised to replay on a later one.
 - Assumption: rules may not use atomics, locks, lazily initialised statics, thread-locals or unsafe code at all, not only in statics, because the lint that refuses them sees types. A rule package's tests are held to this too, as they are to the older refusals. No rule code uses one today; one test in `thrum-npc` counts with an atomic, and WP4 changes its counter.
 
-## WP1 A crowd of 10,000, stepped from one recorded trace, holds the same state tick for tick on the Mac, in Chrome and on the iPhone simulator
+## WP1 A crowd of 10,000, stepped from one recorded trace, holds the same state tick for tick on the Mac, in Chrome and on the iPhone simulator: done
+[review](../../../.orchestrate/evidence/SIM-2D/WP1-review.md)
 
-Criteria: WP1.1–WP1.12 in the done-when file.
+## WP2 A game finds overlaps, neighbours and the nearest body among 10,000, and every answer matches a brute-force search: done
+[review](../../../.orchestrate/evidence/SIM-2D/WP2-review.md)
 
-The crowd steps through `thrum_core::sim`'s registered runtime and its history, which G2S left proven; the V1
-game in `examples/v1-game/src/simulation.rs` shows one game using them and is not to be copied for its `f64`
-rules or its `std::hash` state hash. `InputFrame`, with raw `f32` axes, is in
-`crates/thrum-core/src/sim/input.rs`. The input wire's codec is in `crates/thrum-network/src/input_batch.rs`
-(`encode`, `decode`, `canonical_axes`), with its byte oracles in that crate's tests; it belongs to `SESSION`, so
-use it and leave it as it is. New packages are registered in `.config/architecture.toml`.
-
-The order matters in one place: retain the digests from the straight Mac run first, then make every target
-reproduce them while rewinding. Record costs last, at the commit being claimed.
-
-## WP2 A game finds overlaps, neighbours and the nearest body among 10,000, and every answer matches a brute-force search
-
-Criteria: WP2.1–WP2.12 in the done-when file.
-
-WP1 left circle overlap and nearest-k in `thrum-sim2d`, and the Crowd trace with its retained file, which this
-work package does not touch. The Mixed trace is new and has its own retained file.
-
-## WP3 A rule that would make devices disagree fails the project's check, and a game maker can write and prove rules from the guide
-
-Criteria: WP3.1–WP3.9 in the done-when file.
-
-The repository guard is `scripts/repo_check.py`, which reads `.config/architecture.toml`; rule packages are a new
-kind of entry in it. The maturity ledger is `docs/design/maturity.json`.
-
-Stop rules, for every work package:
-- If the three targets cannot be made equal inside the profile's operations, keep the first differing tick, the component and both values, and end `BLOCKED`. Do not widen the profile, compare fewer values or drop a target.
-- A difference that comes from `thrum-core`'s own tick is fixed in place only when G2S's tests and every existing configuration still pass unchanged. Otherwise write the proposal in the log and end `BLOCKED needs_dependency`.
-- The V1 game stays outside the profile. Leave its rules, tests and exact comparisons as they are.
-- A retained trace's digests change only when its rules change on purpose. Record the cause and the old and new fold in the log; from WP2 on, the Crowd trace's do not change at all.
-- No time and no allocation count stops the build (brief, decision 3). Record a row that trips a tripwire as measured, note what you found in the log, and keep building. Do not thin the crowd or shorten the trace to improve a row.
-- Record only runs of the commit being claimed, with the load on the machine.
-- Chrome and the simulator start outside the Codex sandbox. If a launch is refused, leave the item open and say so; do not substitute Node or another target's result.
-- Run the exact-baseline verifier before `land`, and again when `land` refuses a rebased commit for lack of a proof.
+## WP3 A rule that would make devices disagree fails the project's check, and a game maker can write and prove rules from the guide: done
+[review](../../../.orchestrate/evidence/SIM-2D/WP3-review.md)
 
 ## WP4 The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call
 
@@ -72,3 +44,63 @@ checks run before Clippy and refuse a build script and an `env!`, so the exempti
   `tests/edges.rs` reads the count, keep what the test asserts, and touch no rule code there.
 - `scripts/repo_check.py` calls the guard's manifest and source checks too.
 - Leave `tools/thrum-cli/support/portable-profile.toml` alone: `GAME-SDK` WP46 copies it after you.
+
+## WP5 A random draw keyed by seed, tick, entity and stream differs when any one of them does
+
+Criteria: WP5.1–WP5.6 in the done-when file.
+
+[The design](DESIGN.md#the-keyed-draw-takes-every-bit-of-its-key-wp5-to-wp9) fixes the generator, the layout of
+the key and the names. Read it whole before WP5 to WP9: it says what each of them moves and what none may touch.
+The function is `random_u64` in `crates/thrum-core/src/profile.rs`, its tests are in `profile/tests.rs`, and
+the profile's retained vectors are `crates/thrum-core/src/profile/vectors.json`, made by `conformance_vectors`.
+
+- This work package moves no caller's numbers. Rename every existing call to the `folded_` name, in whichever
+  module it sits, and change nothing else there. The call sites when this was planned are in
+  [the planning probe](../../../.orchestrate/evidence/SIM-2D/keyed-draw-planning-probe.md); search again, because main moves.
+- `crates/thrum/src/rule/params.rs` is `GAME-SDK`'s. Change only the one call in `Random::word` to the two-word
+  generator, and leave its key mixing as it is.
+- `docs/SIM2D-RULES.md` describes the draw to rule authors. Keep it true.
+- `NPC` has a builder at work in `crates/thrum-npc`. Rename there and nothing more, and rebase if it lands first.
+
+## WP6 The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator
+
+Criteria: WP6.1–WP6.3 in the done-when file.
+
+The crowd draws where an enemy appears, in `examples/crowd-2d/src/rules.rs`. `retain` and `retain-mixed` in
+`scripts/sim2d_conformance.py` make the two retained files. `scripts/render2d_crowd.py`,
+`scripts/game_ui_crowd_sim.py` and `scripts/match_hosting_linux.py` read the Crowd file and follow it; the
+cost fixtures in `tests/fixtures/sim-2d/` and `scripts/test_sim2d_conformance.py` may name a fold, so run them.
+`examples/crowd-sdk` has its own retained file and does not move.
+
+## WP7 The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices
+
+Criteria: WP7.1–WP7.4 in the done-when file.
+
+`SIM-3D`'s files: `examples/sim3d-run/src/seeded.rs`, its retained inputs and vectors in
+`examples/sim3d-run/tests/fixtures/`, and `crates/thrum-sim3d/tests/index_cases.rs`.
+`scripts/sim3d_conformance.py retain` makes the vectors again. Each seeded case should key its draws by its
+case number once, not as tick and entity both.
+
+- If the corrected cases do not give both outcomes of each question the item lists, change the ranges the
+  corpus draws from, in `seeded.rs` only. Do not change a query, a tolerance or an oracle in `thrum-sim3d`.
+- A case whose answer differs between targets, or from its oracle, is `SIM-3D`'s finding:
+  [stop as the design says](DESIGN.md#the-keyed-draw-takes-every-bit-of-its-key-wp5-to-wp9).
+
+## WP8 Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices
+
+Criteria: WP8.1–WP8.5 in the done-when file.
+
+`NPC`'s files: `crates/thrum-npc` (wander in `src/steering.rs`, and its tests), `examples/herd-3d`,
+`examples/npc-run`, and the wildlife selection in `examples/v1-game/src/wildlife`.
+`scripts/npc_conformance.py retain --scene` makes each scene's digests again. Move the call sites and retain;
+change no rule, no tuning and no assertion. `NPC` may have a builder at work in these files: take main first,
+and move whatever calls the folded draw on the day, including scenes `NPC` has added since this was planned.
+
+## WP9 A random reachable point is drawn from the corrected draw, and the folded draw is gone
+
+Criteria: WP9.1–WP9.2 in the done-when file.
+
+`NAVIGATION`'s caller is the random reachable point in `crates/thrum-nav/src/query.rs`, with its test in
+`crates/thrum-nav/tests/filter_search.rs`. No recorded trek drew a point when this was planned; if one does
+now, `scripts/nav_conformance.py` retains it. Then delete the two `folded_` functions and say so in
+`docs/SIM2D-RULES.md` if it names them.

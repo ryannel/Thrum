@@ -4349,7 +4349,7 @@ unfinished feature work.
 
 | Module | Findings, grouped | Note for its planner |
 |---|---|---|
-| `SIM-2D` | C1b-1: the keyed random function returns the same draw for different keys, and the 3D conformance corpus is two cases | Every recorded digest that draws from it moves: `SIM-2D`'s and `SIM-3D`'s vectors, the seeded corpus, `NPC`'s and `NAVIGATION`'s records, the kit games. One landing, agreed with those modules; `NPC` WP4 is building on it now |
+| `SIM-2D` | C1b-1: the keyed random function returns the same draw for different keys, and the 3D conformance corpus is two cases | Planned on 13 December as `SIM-2D` WP5 to WP9, [staged by owner](SIM-2D/DESIGN.md#the-keyed-draw-takes-every-bit-of-its-key-wp5-to-wp9) and not one landing: WP5 corrects the function and moves no caller's numbers, then WP6 moves the reference crowd, WP7 `SIM-3D`'s seeded corpus, WP8 `NPC`'s scenes and WP9 `NAVIGATION`'s random point, each with its retained values, and WP9 deletes the old function. Games on the SDK keep their digests. `NPC` WP4 is building in files WP5 and WP8 touch |
 | `CONTENT-LOOP` | R3-1: the live mesh arena reserves about 4 GiB of vertices and 4 GiB of indices on the default Mac profile | The top finding of the review |
 | `AUDIO` | AU1-1: a lost Mac output device is never reopened | Planned 13 December as `AUDIO` WP6, with the part of the medium AU1-3 that let the fault pass its test. Unchanged on main since the review |
 | `CLOUDS` | CL3-1 (a moving camera rebuilds the whole Sun path every other frame with placed shapes on) and CL1-1 (a weather ramp turns sparse refresh off) | WP46 and WP47 changed these files |

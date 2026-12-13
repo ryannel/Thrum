@@ -411,6 +411,231 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP5",
+      "name": "A random draw keyed by seed, tick, entity and stream differs when any one of them does",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "As sound as Random123 used as published: every bit of the key has a place of its own in the generator, and the published vectors are kept as tests.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "`thrum_core::profile::random_u64(seed, tick, entity, stream)` is the first output word of Philox4x64-10 with the key laid out as the design's table gives it. Tests in `thrum-core` whose names contain `keyed_draw` show: (a) the block function reproduces all four words of each of Random123's three published Philox4x64-10 vectors, and `random_u64(0, 0, 0, 0)` is the first word of the all-zero one; (b) from each of three base keys, all zero, all ones and one mixed key the test names, flipping each of the 288 key bits alone changes the draw, 864 flips in all; (c) the 1,000 keys (one seed, tick c, entity c, stream 0) for c from 0 to 999 give 1,000 different draws; (d) for every pair of different ticks t and u below 64 and every entity e below 64, (t, e) and (u, e XOR t XOR u) draw differently; (e) seeds 1 and 2^32 draw differently, and so do seeds 0 and 2^32 + 1; (f) for x from 1 to 64, (entity x·2^32, stream 0) and (entity 0, stream x) draw differently, and so do entity x and entity x·2^64; (g) 256 draws asked in reverse order on another thread equal the same draws asked in order.",
+          "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/keyed_draw/)' --no-tests=fail",
+          "ask": "Read the function. Does each of seed, tick, entity and stream reach the generator's counter or key whole, in the places the design's table gives, with no XOR, addition, truncation or hash of one value into another's place? Are the published vectors in the test the ones in Random123's `kat_vectors` file for philox4x64 with 10 rounds? Is anything stored between calls?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "`thrum-core` offers Philox2x32-10 by its own name, taking a 64-bit counter and a 32-bit key. A test whose name contains `two_word` shows it reproduces Random123's three published Philox2x32-10 vectors. The SDK's `Random` calls it, and the SDK crowd's retained trace reproduces from the file as it was before this work package.",
+          "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/two_word/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk --test retained --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "On the Mac the profile's retained vectors reproduce. They hold twelve keyed draws: the keys (0, 0, 0, 0), (1, 2, 3, 4) and all ones, and nine keys that each set one 32-bit word of the key alone, two of the seed, two of the tick, four of the entity and the stream. The Crowd and Mixed traces reproduce from retained files this work package did not change.",
+          "check": "python3 scripts/sim2d_conformance.py run --target mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.4",
+          "statement": "As Wasm in Chrome the profile's retained vectors, with their twelve keyed draws, reproduce the values the Mac retained.",
+          "check": "python3 scripts/sim2d_conformance.py run --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.5",
+          "statement": "In the iPhone simulator the profile's retained vectors, with their twelve keyed draws, reproduce the values the Mac retained.",
+          "check": "python3 scripts/sim2d_conformance.py run --target ios-sim",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP5.6",
+          "statement": "No caller's numbers moved. The function as it was is kept as `folded_random_u64` and `folded_random`, every call that existed is a call to one of them, and the one retained file this work package changed is the profile's vectors. `docs/SIM2D-RULES.md` describes the corrected draw and tells a rule author not to call a `folded_` name.",
+          "ask": "Read the work package's whole diff. Outside `crates/thrum-core`, is every change either a call renamed to a `folded_` name or the one call in the SDK's `Random::word`? Does `folded_random_u64` have the body `random_u64` had before? Did any retained digest, vector or fixture file change other than `crates/thrum-core/src/profile/vectors.json`? Does any call to `random` or `random_u64` remain that existed before this work package, outside `thrum-core`'s own vectors and tests?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP6",
+      "name": "The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The reference crowd is the example every rule author copies, so it draws the way the guide says, and its traces are as strict as WP1 and WP2 left them.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "`examples/crowd-2d` draws from `random` and holds no call to a `folded_` name. The Crowd and Mixed retained files were made again on the Mac by the retain commands, from straight runs that had the corrected inputs from the start. On the Mac both traces reproduce at every registered size with their rewinds replayed, every witness the registry lists for a trace is above zero at every size, and the retained slice in `./dev check` reproduces. The module's log gives each trace's old and new fold and names the keyed draw as the cause.",
+          "check": "sh -c '! rg -q folded_random examples/crowd-2d examples/crowd-2d-run' && cargo test --locked --offline -p crowd-2d --test retained_slice && python3 scripts/sim2d_conformance.py run --target mac-metal",
+          "ask": "Does the diff of `examples/crowd-2d/src` change only which draw the rules call? Do the retained files' headers and the log show both were made by the retain commands at this work package's commit, and not edited? Does the run's report show slots reused, hits, rewinds and rewinds whose replay changed a digest above zero at every size, and Mixed's three witnesses above zero?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP6.2",
+          "statement": "As Wasm in Chrome the Crowd and Mixed traces reproduce the values the Mac retained in WP6.1, at every registered size, with their rewinds replayed, and at 2,000 bodies by the wire route.",
+          "check": "python3 scripts/sim2d_conformance.py run --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP6.3",
+          "statement": "In the iPhone simulator the Crowd and Mixed traces reproduce the values the Mac retained in WP6.1, at every registered size, with their rewinds replayed, and at 2,000 bodies by the wire route.",
+          "check": "python3 scripts/sim2d_conformance.py run --target ios-sim",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP7",
+      "name": "The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "A seeded corpus that could catch a device that disagrees: 1,000 cases that differ, with both answers to each question well represented.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "The seeded family of the 3D pair vectors is 1,000 cases drawn with `random_u64`, each keyed by its case number once. A test in `sim3d-run` whose name contains `seeded_corpus` shows that no two cases draw the same shapes, placement and motion, and that across the 1,000 retained cases each of these six answers occurs in at least 20: the pair overlaps, the pair does not overlap, the ray hits, the ray misses, the sweep hits, the sweep misses. The vectors were made again on the Mac by the retain command, and the Mac reproduces them.",
+          "check": "cargo nextest run --locked --offline -p sim3d-run --test it -E 'test(/seeded_corpus/)' --no-tests=fail && cargo nextest run --locked --offline -p sim3d-run --test it -E 'test(/^vectors::/)' --no-tests=fail && python3 scripts/sim3d_conformance.py vectors --target mac-metal",
+          "ask": "Does the test count the six answers from the retained file the conformance command reads, and compare the cases' drawn inputs rather than their answers? If the corpus's ranges changed to reach the counts, is the change in `examples/sim3d-run/src/seeded.rs` alone, with no query, tolerance or oracle of `thrum-sim3d` touched? Do the rows of every other family of the pair vectors read as they did before?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "As Wasm in Chrome the 3D vectors, with the 1,000 seeded cases WP7.1 retained, reproduce the Mac's values.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "In the iPhone simulator the 3D vectors, with the 1,000 seeded cases WP7.1 retained, reproduce the Mac's values.",
+          "check": "python3 scripts/sim3d_conformance.py vectors --target ios-sim",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "`crates/thrum-sim3d`, `examples/sim3d-run` and `examples/walk-3d` hold no call to a `folded_` name, and no comment that says the profile folds its key. `thrum-sim3d`'s index cases draw from `random_u64`, assert what they asserted, and pass, with any retained index vector they feed made again by its retain command.",
+          "check": "sh -c '! rg -q \"folded_random|profile XORs\" crates/thrum-sim3d examples/sim3d-run examples/walk-3d' && cargo nextest run --locked --offline -p thrum-sim3d --test it --no-tests=fail && cargo nextest run --locked --offline -p sim3d-run --test it --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP8",
+      "name": "Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The characters' rules read as they did, and only their numbers moved: each scene's digests are retained again by NPC's own command and held on the three devices as NPC's work packages left them.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "`crates/thrum-npc`, `examples/herd-3d`, `examples/npc-run` and `examples/v1-game` hold no call to a `folded_` name: wander, the reference scenes and the proving ground's wildlife selection draw from `random`. The reference herd's, crowd's and bank's digests were made again on the Mac by `npc_conformance.py retain`, and the Mac reproduces all three. The module's log names each retained file that moved.",
+          "check": "sh -c '! rg -q folded_random crates/thrum-npc examples/herd-3d examples/npc-run examples/v1-game' && cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^(herd|crowd|bank)::/)' --no-tests=fail && python3 scripts/npc_conformance.py herd --target mac-metal && python3 scripts/npc_conformance.py crowd --target mac-metal && python3 scripts/npc_conformance.py bank --target mac-metal",
+          "ask": "Read the diff in `NPC`'s files. Is every change either a call moved from a `folded_` name to `random` or `random_u64`, or a retained value made again? Did any rule, tuning constant or assertion change?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "As Wasm in Chrome the reference herd's, crowd's and bank's digests reproduce the values WP8.1 retained.",
+          "check": "python3 scripts/npc_conformance.py herd --target chrome-webgpu && python3 scripts/npc_conformance.py crowd --target chrome-webgpu && python3 scripts/npc_conformance.py bank --target chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "In the iPhone simulator the reference herd's, crowd's and bank's digests reproduce the values WP8.1 retained.",
+          "check": "python3 scripts/npc_conformance.py herd --target ios-sim && python3 scripts/npc_conformance.py crowd --target ios-sim && python3 scripts/npc_conformance.py bank --target ios-sim",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "Every test of `thrum-npc` and `herd-3d` passes with its draws moved to `random`, asserting what it asserted.",
+          "check": "cargo nextest run --locked --offline -p thrum-npc -p herd-3d --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "Every registered exact baseline, on the Mac and in Chrome, passes the verifier at the claimed commit: moving the wildlife selection's draws moved no retained image.",
+          "check": "python3 scripts/exact_baselines.py verify",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP9",
+      "name": "A random reachable point is drawn from the corrected draw, and the folded draw is gone",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "No trace of the defect is left to copy: one keyed draw, one two-word generator, and no caller that steps round either.",
+      "items": [
+        {
+          "id": "WP9.1",
+          "statement": "`NAVIGATION`'s packages hold no call to a `folded_` name: `thrum-nav`'s random reachable point draws from `random`, and its tests pass, asserting what they asserted. On the Mac the navigation vectors and the recorded trek reproduce.",
+          "check": "sh -c '! rg -q folded_random crates/thrum-nav examples/nav-run examples/trek-3d examples/trek-routes examples/valley-walk-3d' && cargo nextest run --locked --offline -p thrum-nav --no-tests=fail && python3 scripts/nav_conformance.py vectors --target mac-metal && python3 scripts/nav_conformance.py trek --target mac-metal",
+          "ask": "Did any retained navigation vector or trek digest change in this work package? If one did, was it made again by `nav_conformance.py`'s retain command, and does the evidence hold its run in Chrome and in the iPhone simulator?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP9.2",
+          "statement": "`folded_random_u64` and `folded_random` are deleted, and nothing under `crates`, `examples` or `tools`, nor `docs/SIM2D-RULES.md`, names them. `thrum-core`'s keyed draw and two-word generator tests pass.",
+          "check": "sh -c '! rg -q folded_random crates examples tools docs/SIM2D-RULES.md' && cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/keyed_draw|two_word/)' --no-tests=fail",
+          "ask": "Search the workspace for calls to `random`, `random_u64` and the two-word generator. Does any caller still fold, XOR or truncate a seed, tick, entity or stream before passing it, where the keyed draw would take the value whole? Does any comment or guide still describe the fold as how the profile draws? Is the keyed draw's layout still the design's table?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }
