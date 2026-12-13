@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "cf26a3eb41a7aee5bd5e01f8ec8226b3dbcaedc4",
-    "hash": "4bbd8c18b08d36ace4c710c9b405e78df7cfdd81dda6fc912ec8175e75d7f8ba",
+    "commit": "b20e6bbabe9825abc57e207bd7e885af8455c3e0",
+    "hash": "c38c027ff9c227ef40db23d5c6d193599e197fe7b49cfb418703288fdb6ac8c2",
     "by": "review",
-    "host": "claude",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
     "observed": {
-      "model": "claude-opus-5-5"
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
     },
-    "cli": "2.1.319 (Claude Code)",
+    "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 98558,
-      "cached": 2020294,
-      "output": 17290,
-      "cost_usd": 1.538107,
+      "input": 41700,
+      "cached": 288000,
+      "output": 1914,
       "turns": 1
     },
-    "at": "2026-12-13T08:48:12Z"
+    "at": "2026-12-13T14:46:12Z"
   },
   "work_packages": {
     "WP1": {
@@ -5310,6 +5310,29 @@
         "WP46",
         "WP47"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review-42.md",
+      "commit": "cf26a3eb41a7aee5bd5e01f8ec8226b3dbcaedc4",
+      "hash": "4bbd8c18b08d36ace4c710c9b405e78df7cfdd81dda6fc912ec8175e75d7f8ba",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 98558,
+        "cached": 2020294,
+        "output": 17290,
+        "cost_usd": 1.538107,
+        "turns": 1
+      },
+      "at": "2026-12-13T08:48:12Z"
     }
   ]
 }
