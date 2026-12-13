@@ -10,6 +10,7 @@
 - Assumption: a one-frame delay is acceptable if the darkening follows an object that arrives or leaves within a few frames.
 - Assumption: off-screen and hidden objects contribute no screen-space occlusion, and mirrors show none. The traced method covers those cases.
 - Assumption: a scene requesting occlusion falls back to screen space where rays cannot run. A device with insufficient bindings refuses the scene.
+- Assumption: once WP24's inspection finds no visible loss, the reflection prefilter's 512 and 1,024 samples a texel are deleted and not kept as a quality setting, because they then buy nothing a player can see.
 - Assumption: at the `sunset-sun` stop, where the west ridge shades the whole view, the land may read in one even tone at the V1 exit. Light cannot separate it. The other choice is evening haze lying in the exit's valley, which is weather and would be planned across `CLOUDS` and `SHOWCASE`.
 
 ## WP5 Other modules read the one sky and Sun, and one cloud optical depth dims direct sunlight once
@@ -62,3 +63,17 @@ Keep each repair independently selectable until APPLE-TILE WP18 promotes the def
 Use the integrated release and its full-rate route from the [WP8 handoff](../../../.orchestrate/evidence/SHOWCASE/WP8-handoff.md).
 Keep separate controls for the two transitions. Hand the night and low-Sun selections to APPLE-TILE WP18.
 [Full-rate comparison](DESIGN.md#dawn-and-dusk-on-the-full-rate-exit-sweep-wp22)
+
+## WP23 A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed
+
+Code-review finding GAP2-2. Move one of the two numbers at 30 and leave every other binding where it is.
+Name the CPU tests `light_group_binding…` and the device test `sky_overlay_with_sun_path…`, which the checks
+select. `sun_path.rs` is `WATERS`' and `wetness.rs` is `PUDDLES`': change only where each gets its number.
+[Binding table](DESIGN.md#one-table-for-the-forward-light-groups-bindings-wp23)
+
+## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
+
+Code-review finding R5b-1. Keep the old tap counts selectable while you build, as the control for WP24.2 to
+WP24.4, and remove them before review. If a level cannot match its control at any count that still saves
+time, stop and say so in the log: whether the old counts stay as a setting is then the owner's.
+[Reflection prefilter](DESIGN.md#the-reflection-prefilter-wp24)

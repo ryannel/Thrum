@@ -1360,6 +1360,81 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP23",
+      "name": "A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed",
+      "status": "not_started",
+      "quality_bar": "A fix for a fault no scene shows yet: a scene that turns on the sky overlay and a Sun path together prepares and draws, and the next feature to take a number already in use fails a CPU test in the merge check, not a device hours later.",
+      "items": [
+        {
+          "id": "WP23.1",
+          "statement": "The forward light group's binding numbers are one table with a distinct number for each binding, and the build or a CPU test fails when two entries share a number. The composed-source registry holds the forward scene and the secondary scene each in five more variants: overlay lighting, overlay lighting with haze, a Sun path, wetness, and overlay lighting with a Sun path and wetness together. Each of the ten validates, and in each every group-1 binding carries the number the table gives it. The light group's layout entries for the combined variant hold no number twice. Guard: CPU tests named `light_group_binding`, and the registry's reflection test.",
+          "target": "mac-metal",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/light_group_binding/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-render --test wgsl_records --no-tests=fail",
+          "ask": "1. Is the table the only place a forward light-group number is chosen: does every layout entry and every WGSL declaration of group 1 either take its number from the table or get compared with it by a test? 2. With the Sun path's mapping and the chart lighting given one number again, which test fails for the Rust layout and which for the composed WGSL? 3. Did any binding other than one of those two change its number, and if so why?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP23.2",
+          "statement": "On Metal a scene with the sky overlay and a Sun-path provider both on prepares and draws a frame with no device or validation error. Guard: a device test named `sky_overlay_with_sun_path`, un-ignored and under a minute.",
+          "target": "mac-metal",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/sky_overlay_with_sun_path/)' --no-tests=fail --test-threads 1",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
+      "id": "WP24",
+      "name": "Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome",
+      "status": "not_started",
+      "quality_bar": "Red Dead Redemption 2 and Horizon Forbidden West for sky light on glossy and rough surfaces from noon through twilight: a reflection that softens evenly with roughness, with no spots, grain, blocks or seams, and that follows the Sun without a step. The build with the old tap counts at the same pose, Sun and material is the control that shows what changed; it is not the bar.",
+      "items": [
+        {
+          "id": "WP24.1",
+          "statement": "The reflection cube keeps what its readers rely on: 64 texels a face, seven levels, the same roughness for each level, the per-level encoding tags and the split-sum table. Its existing guards pass: the direction-coded and constant skies on every face and level, the stored-cube and lent-library readers, the chart schedule, and the governed and mixed-overlay cadence cases. Only the closed-form comparison of levels 1 to 6 may take a wider tolerance, and then the evidence gives the old and the new difference; every other assertion is unchanged. Under a spread refresh each level is filtered from the sky of its own refresh and publishes that sky's encoding.",
+          "target": "mac-metal",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --features creation-counters --lib -E 'test(/atmosphere::reflection::tests::/) | test(/atmosphere::products::tests::reflection::/) | test(/chart_schedule/) | test(/chart_cadence_gpu/)' --no-tests=fail --test-threads 1",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP24.2",
+          "statement": "On matched full refreshes of the valley, the seven reflection levels together, with any pass added to feed them charged to them, take less GPU time at the median than the old tap counts do, under a clear sky and under the sky overlay, in both run orders under comparable load. The passes that read the cube cost the same within repeat variation. Record: per-level and summed medians for both builds and both skies, the taps a texel takes at each level, and the count of matched refreshes.",
+          "target": "mac-metal",
+          "ask": "1. What did the seven levels cost before and after at the median, clear and overlaid, in each run order, and how many matched refreshes stand behind each figure? 2. Is every pass the new filter added counted in the after figure? 3. Do the reader passes show no rise beyond repeat variation? 4. Does the code hold one filter for every recipe and cadence, with the old counts gone from the shipped path?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.3",
+          "statement": "On both Mac recipes the sky's reflection on glossy to fully rough surfaces reads as it did with the old tap counts, from noon through twilight, under cloud, and in motion. Record: T2 fixed captures of each view beside its control, and a T2 realtime take of the clock and the scrub.",
+          "target": "mac-metal",
+          "inspect": "Look at surfaces that reflect the sky across the roughness range, from glossy to fully rough, including one that reads level 6 alone: at noon; at the twilight stop with the bright horizon behind the camera's reflection; under the sky overlay with broken cloud; with the game clock running through twilight and through a time-of-day scrub; and the valley as a player sees it at the twilight stop. Compare each with the old-count control at the same pose. 1. Seen as a player sees it, at 1x and in motion, do the reflections pass as sky reflections in a shipped high-end game, and is the valley's look unchanged? 2. Does the reflected horizon soften evenly as roughness rises, with no separate spots, sparkle or grain along it? 3. Is every rough surface free of square blocks, cube-face edges and seams? 4. Is each surface as bright and as coloured as its control, with none visibly darker, brighter or more blurred? 5. With the clock running and through the scrub, does the reflection follow the Sun with no step, flash or level that lags the others? 6. Under the sky overlay, do cloud and clear sky both appear in the reflection where the control shows them?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP24.4",
+          "statement": "In hardware Chrome the sky's reflection on glossy to fully rough surfaces reads as it did with the old tap counts at the twilight stop and through the scrub. Record: T2 fixed captures beside their controls and a T2 realtime take of the scrub.",
+          "target": "chrome-webgpu",
+          "inspect": "Look at the same surfaces as WP24.3 in hardware Chrome, at the twilight stop and through the 1.5-degree-per-submission scrub, each beside its old-count control. 1. Seen at 1x and in motion, do the reflections pass as sky reflections in a shipped high-end game? 2. Does the reflected horizon soften evenly as roughness rises, with no spots, sparkle or grain? 3. Is every rough surface free of square blocks, cube-face edges and seams? 4. Through the scrub, does the level-6 surface follow the Sun with no step or flash beyond its control's?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     }
   ]
 }

@@ -4366,7 +4366,7 @@ unfinished feature work.
 | | Work whose output nobody sees: W3-1 (the lens above dry air), W3-2 (caustics at night) | |
 | | The map is not cloned and re-flooded each frame: M1-1, W3-3, with W2-5, PERF2-1 and W1-2 | |
 | | The interaction waves: W2-1, W2-2; whitewater: W2-6 | W2-6 says to profile first: fold it into WP37, which already lowers the water's cost |
-| `ATMOSPHERE` | R5b-1 (the reflection prefilter's 512 to 1,024 taps a texel) and GAP2-2 (two users of forward light binding 30) | R5b-1 is the earlier review's M31, deferred once already |
+| `ATMOSPHERE` | R5b-1 (the reflection prefilter's 512 to 1,024 taps a texel) and GAP2-2 (two users of forward light binding 30) | R5b-1 is the earlier review's M31, deferred once already. Planned on 13 December as two work packages: WP23 for GAP2-2, then WP24 for R5b-1. Both stand on main unchanged |
 | `ANIMATION` | AS4-1: a degenerate leg panics the pose | |
 | `VEGETATION` | AS1-1, with PERF2-2 and AS2-5: plants are re-staged and re-uploaded every frame and view | Unmeasured: measure first |
 | `RAY-TRACING` | R4a-2: the ray effects are outside the frame-time governor | |

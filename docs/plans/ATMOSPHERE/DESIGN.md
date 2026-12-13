@@ -27,6 +27,9 @@ day for the owner's three reports of Sun shadows that flicker, float and stop at
 [Ambient occlusion on the default path](#ambient-occlusion-on-the-default-path-wp14) governs WP14, added the
 same day when the owner amended [decision 34](../ARCHITECTURE.md#owner-decisions): "Yes, add screen-space
 ambient occlusion to the default path".
+[One table for the forward light group's bindings](#one-table-for-the-forward-light-groups-bindings-wp23)
+governs WP23 and [the reflection prefilter](#the-reflection-prefilter-wp24) governs WP24, both added on
+13 December for the code review's two must-fix findings in this module.
 
 **The owner's bar, 17 November 2026:** "Ok let's lower the bar." Thrum is a game engine, and the aim is the most
 plausible result as fast as possible, not physical accuracy. Rendering work is judged against its inspection list at
@@ -3146,3 +3149,149 @@ the lighting at the scene-linear tap and give WP25 that matched input/output pai
 presentation correction in that case, and WP18 checks the ordinary submitted transitions before promotion. A slower scrub can diagnose the calculation but cannot qualify either
 transition. Keep the long shadows attached and the disk above the west ridge at 17.4 h and hidden at
 17.9 h. Record affected pass costs under comparable load. Hand APPLE-TILE the isolated candidate.
+
+## One table for the forward light group's bindings (WP23)
+
+Added 13 December 2026 for [track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), the code
+review's must-fix finding GAP2-2. It stands on main as the review found it.
+
+**What is wrong today.** The forward light group is group 1 of the scene's forward pass, and this module owns
+it. About twenty of its binding numbers are chosen where each feature lives: literals in the forward WGSL, and
+constants in `light.rs`, `atmosphere/ground_band.rs`, `atmosphere/overlay.rs`, `wetness.rs` and `sun_path.rs`.
+Two features chose 30: the Sun path's mapping record (`WATERS` WP16) and the sky overlay's chart lighting
+(WP12). A scene that turns on both, through `SkyGame::with_sky_overlay` and `SkyGame::with_sun_path`, builds a
+layout with two entries at 30 and a shader with two variables at 30, and its preparation ends in a wgpu
+validation error. No example combines them yet; clouds over water lit from below the surface is the next scene
+that would. Nothing caught it because the composed-source registry (`composed_sources()`, which the CPU
+reflection test `tests/wgsl_records.rs` validates with naga) composes the forward scene only with clear
+lighting, no Sun path and no wetness.
+
+**Mechanism.**
+
+- **One table.** Every binding number of the forward light group is an entry of one table in `thrum-render`,
+  and the table refuses two entries with one number when it is compiled or in a CPU test. A layout entry or a
+  WGSL declaration of group 1 takes its number from the table, or a test compares it with the table. Which of
+  the two the builder uses for the static WGSL files is theirs to choose.
+- **One number moves.** Either the Sun path's mapping or the chart lighting takes a free number. Every other
+  binding keeps its number, so only the shaders of scenes with that one feature change their source. Their
+  shader records are refreshed in the landing as for any deliberate shader change; no pixel changes.
+- **The registry composes the variants that add bindings.** The forward scene and the secondary scene are each
+  composed with overlay lighting, overlay lighting with haze, a Sun path, wetness, and all three together.
+  That is ten sources and not the full product with the existing atmosphere, cloud and shadow axes: each
+  feature's bindings are the same whatever those axes hold, so one variant with the feature on and one with all
+  on is what a collision needs.
+- **The combination draws.** A scene with the overlay and a Sun path prepares and draws. A device whose limits
+  cannot hold the combination is refused by the existing sampled-texture and sampler admission, as before.
+
+The admission test that compares `max_bindings_per_bind_group` with the highest number in use names three of
+the numbers by hand. With a table the highest number in use can be read from it; the builder corrects the test
+if the change is small, since the limit is 1,000 on every device Thrum runs on.
+
+**Not in this work package.** The review's medium findings R5b-2 (the lent library's variants are not in the
+registry, and it is cut at comment text) and GAP2-5 (the Sun-path mapping record is declared by hand in several
+shaders) wait for the medium round. R5b-2 is a different family of shaders with its own variant axes, and
+GAP2-5 is about a record's layout, not its number. The other bind groups are outside the finding and stay as they are.
+
+**How it is proved.** WP23.1 is CPU work in the merge check's tier: the table, the registry and the reflection
+test. WP23.2 is one small device test that prepares and draws the combined scene, the fault itself.
+
+## The reflection prefilter (WP24)
+
+Added 13 December 2026 for [track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), the code
+review's must-fix finding R5b-1, which is the earlier review's M31. [The chart cadence](#the-chart-cadence-wp12)
+and [WP16](#chart-and-reflection-cost-on-the-governed-routes-wp16) spread and trimmed this work and left its
+size alone. It stands on main as the review found it.
+
+### What is wrong today
+
+Each texel of reflection levels 1 to 6 sums 512 samples of the sky view chart, and level 2 sums 1,024, every
+one read at the chart's full resolution. Under the sky overlay each sample reads the overlay's cube as well.
+A full refresh is about 5.2 million chart samples, and levels 1 and 2 are 4.7 million of them:
+
+| Level | Texels | Samples a texel | Samples |
+|---|---|---|---|
+| 0 | 24,576 | 8 | 196,608 |
+| 1 | 6,144 | 512 | 3,145,728 |
+| 2 | 1,536 | 1,024 | 1,572,864 |
+| 3 to 6 | 510 | 512 | 261,120 |
+
+The counts were raised because a wide kernel summed from few full-resolution samples shows the samples as
+separate spots against the twilight horizon. The seven levels cost about 0.8 ms of an 8.33 ms frame whenever
+the clock moves the Sun and the governor has not spread them, which is every frame of an offscreen run and of
+a window that is keeping its rate.
+
+### Research
+
+A sample count this high is the cost of reading a sharp source with a wide kernel. The standard remedy since
+Křivánek and Colbert's filtered importance sampling (GPU Gems 3, chapter 20) is to give the source a mip chain
+and read each sample at the level whose texel covers the solid angle that sample stands for, so a few dozen
+samples behave as hundreds. Frostbite's run-time prefilter (Lagarde and de Rousiers, "Moving Frostbite to
+PBR") uses it with about 32 samples a texel.
+[GPU Gems 3, chapter 20](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-20-gpu-based-importance-sampling) ·
+[Moving Frostbite to PBR](https://seblagarde.wordpress.com/wp-content/uploads/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf)
+
+### Mechanism
+
+- **A source with a mip chain.** Once in each refresh the sky, with the overlay's cloud when the sky is
+  cloudy, is resolved to a cube and that cube is reduced to a full mip chain. Level 0 already is that resolve,
+  and may serve as the chain's finest level. The source is a cube and not the sky view chart, because the
+  chart packs its rows toward the horizon, so one of its texels has no single solid angle and its mips average
+  unlike directions.
+- **Levels 1 to 6 by filtered importance sampling.** Each texel takes a few dozen samples drawn from its
+  level's lobe as today, and reads each from the source at the level chosen from that sample's probability
+  and the source's texel solid angle. Thirty-two a texel is the starting value; the builder sets each level's
+  count by the inspection, and a level may keep more where the look needs it.
+- **The overlay is read once a source texel**, not once a sample, so a cloudy refresh costs about what a clear
+  one does.
+- **One filter everywhere.** Both Mac recipes, Chrome, governed and not. The governed Metal variant of the
+  shader stays only if it still measures faster.
+- **Readers see the same cube.** Its size, its seven levels, the roughness each level stands for, the
+  per-level encoding tags and the split-sum table do not change, so the forward pass, `CLOUDS`, `WATERS` and
+  the lent library read it as before. No interface in the module list changes.
+- **The schedule gains an order.** Today each level depends only on the sky view. Now levels 1 to 6 depend on
+  the source, so within a refresh the source is built after the sky view and before any level that reads it,
+  and it stays still until that refresh's last level is written. A level publishes the encoding of the source
+  it read. WP12's rules otherwise stand: the change-dependent spread, the refresh's own input record, the cut,
+  the retry after a skipped submission. If the source is a stage of its own, the stage table and the timing
+  categories take it; its time is charged to the reflection levels.
+
+### Alternatives considered
+
+- **Mips of the sky view chart.** No new texture, but the chart's rows are not equal solid angles and the
+  overlay would still be read once a sample.
+- **Fitted few-tap filters** (Manson and Sloan, "Fast Filtering of Reflection Probes"). Fewer samples still,
+  from coefficient tables fitted offline to one cube size and one roughness for each level. Thrum's levels
+  would need their own fit. Worth a look only if this mechanism leaves the levels a visible cost.
+- **Each level blurred from the one above.** Cheapest, and the lobe is no longer the reflection model's, so
+  rough metal and wet ground would change brightness against the split-sum table.
+- **Fewer full-resolution samples.** The spots the counts were raised to hide.
+- **More spreading.** WP12 and WP16 did that; the work is the same size and a mandatory refresh pays all of it.
+
+### Exact baselines
+
+Every baseline with sky light reflected in it moves. The landing refreshes them under
+[the refresh procedure](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard) and lists each
+old and new digest in the log.
+
+### Cost
+
+About 260,000 samples for levels 1 to 6 at 32 a texel, against 5.0 million, plus the source's chain, which is
+a third of level 0's texels. WP24.2 records what that is in GPU time. It is a comparison with the old counts
+on the same refreshes, not a budget.
+
+### How it is proved
+
+By the look and by the comparison. WP24.3 and WP24.4 judge the reflection on glossy to fully rough surfaces
+beside the old counts at the same pose, at the twilight horizon above all. A closed-form or f64 reference is
+a diagnostic for a level that looks wrong. The existing guards stay, and WP24.1 lets only the closed-form
+comparison of levels 1 to 6 take a wider tolerance, stated with the measured difference.
+
+### Risks
+
+- **Blocks and seams at the rough end.** A coarse source level is a few texels a face, and a sample read from
+  it can show the face. Capping the source level, or a few more samples for levels 5 and 6, trades a little of
+  the saving for it.
+- **Level 1 softer than today.** Its lobe is the narrowest of the six and the source cube is coarser than the
+  chart at the horizon, so it may need the chart's detail or a larger count. Level 1 has 6,144 texels, so even 128 a texel is a quarter of today's cost.
+- **A level filtered from the wrong refresh** under a spread, which shows as a level that lags or flashes.
+  The schedule's order above is what prevents it, and the cadence cases and item 5 of the inspection look for it.

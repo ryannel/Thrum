@@ -1660,3 +1660,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   | `chrome-day-scene-linear` | `335a771e61c7a8983e3604dbb6ebf5902b6e5eb2bcdfae00e5f88a8d0720ce1a` | `2e58866f75b0ccfa84c417132ead1ea4e60aec235d5f4d0c32c80acd40347c63` | Refreshed (WP18) |
   | `chrome-night-sdr` | `6e19f7c8fbc0ea363c4d6577bff5d361f17a47ceb62d25fa126b794f92062d40` | `94763d9d84ab826a891741b92d56f9e64adbf163d3286ae4b9f3510d720b67bb` | Refreshed (WP18) |
   | `chrome-night-scene-linear` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | `226372f007abfdbe88b2958e7a9dcfc1cbbf0159e96fdf8971e37e6af8521902` | Unchanged (unaffected) |
+- 2026-12-13 Planner, track 12 round two. The lead: "Plan work packages that fix this module's must-fix
+  findings, placed ahead of its unfinished feature work." Both findings stand on main at `a24cb27b9` unchanged.
+  WP23 fixes GAP2-2 and WP24 fixes R5b-1, one each because they share no cause, code or proof; both follow
+  WP22. No medium finding joins: R5b-2, GAP2-5 and R5a-6 have their own causes.
+  [Binding table](DESIGN.md#one-table-for-the-forward-light-groups-bindings-wp23) ·
+  [Reflection prefilter](DESIGN.md#the-reflection-prefilter-wp24)
