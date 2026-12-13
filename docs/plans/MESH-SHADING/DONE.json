@@ -198,7 +198,7 @@
         },
         {
           "id": "WP2.7",
-          "statement": "For both paths on the valley's route on the Apple tile recipe, at 1280×720 and 1920×1080, with the machine's load, the record holds the design's two figures for each frame, the timed-pass span and frame CPU time, the GPU time of the cull pass, the forward pass and each of the Sun's map passes by name, the draws recorded, the counts of the design's cost account and resident bytes. The span runs from the first timed pass through the pass that consumes the frame's output. The record calls it the timed-pass span and says which queued transfers lie outside it for each path. Each tripwire of the cost account that the record trips has its investigation beside it. No figure in the record decides this item.",
+          "statement": "For both paths on the valley's route on the Apple tile recipe, at 1280\u00d7720 and 1920\u00d71080, with the machine's load, the record holds the design's two figures for each frame, the timed-pass span and frame CPU time, the GPU time of the cull pass, the forward pass and each of the Sun's map passes by name, the draws recorded, the counts of the design's cost account and resident bytes. The span runs from the first timed pass through the pass that consumes the frame's output. The record calls it the timed-pass span and says which queued transfers lie outside it for each path. Each tripwire of the cost account that the record trips has its investigation beside it. No figure in the record decides this item.",
           "check": "python3 scripts/mesh_stage_cost.py valley",
           "lock": "gpu",
           "target": "mac-metal",
@@ -309,7 +309,7 @@
     {
       "id": "WP4",
       "name": "The mesh-stage device tests run on main again, with the state they shared found and fixed",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As sound as a renderer whose tests can run in any order in one process: no test passes only because it ran alone.",
       "items": [
         {
