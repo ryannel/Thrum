@@ -355,7 +355,6 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Licences and paths not to touch:** no GPL or share-alike code or data (restrictive-licence code may inform ideas
   only); never modify Broadsides (ported module by module under [the port decision](docs/design/decisions/SEA-AND-CLOUD-PORT.md));
   preserve the owner's uncommitted files.
-- **Codex planner:** gpt-6.2-astra high
 - **Antigravity permissions:** skip-permissions
 - **Claude permissions:** bypassPermissions
 - **Pre-queue check:** cargo fmt --all --check
