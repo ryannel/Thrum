@@ -520,7 +520,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget (PLATFORM-RUNTIME-MAC WP12): Ready for Review · [plan](PLATFORM-RUNTIME-MAC/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md)
+- A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting (PLATFORM-RUNTIME-MAC WP13): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27): Not Started · [plan](APPLE-PRESENTATION/PLAN.md)
 - A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed (ATMOSPHERE WP23): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12): Not Started · [plan](CONTENT-LOOP/PLAN.md)
@@ -543,6 +543,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget (PLATFORM-RUNTIME-MAC WP12), 13 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12-review.md)
 - A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads (GATE-TIME WP38), 13 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP38-review.md)
 - A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it (GATE-TIME WP37), 13 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP37-review.md)
 - A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict (GATE-TIME WP36), 13 Dec
@@ -624,7 +625,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP12 of 16 · Ready for Review |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP13 of 16 · Not Started |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Done 7 Dec |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
