@@ -251,3 +251,7 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   Both generators matched the published known answers, and the SDK crowd reproduced its retained trace.
   The Mac, Chrome Wasm and iPhone simulator reproduced the profile vectors and both retained Crowd and Mixed timelines.
   [WP5 evidence](../../../.orchestrate/evidence/SIM-2D/WP5).
+
+- 2026-12-13 WP5.3 timed out after release compilation on the merged Mac check. The Mac conformance
+  runner now schedules independent processes for the longest traces first and overlaps the debug build.
+  Each case still runs its full timeline and comparisons follow registry order.

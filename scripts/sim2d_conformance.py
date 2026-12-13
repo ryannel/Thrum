@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
 import simulator_lifecycle
@@ -282,7 +283,19 @@ def run(target, parallel=False):
         requests.extend(("trace", [count, ticks, False, False, False, mixed, parallel]) for count, ticks in SIZES)
         if config.get("wire", True):
             requests.append(("trace", [*SIZES[0], False, True, False, mixed, parallel]))
-    results = iter(runner.invoke_many(requests, omit_timeline=True))
+    if target == "mac-metal":
+        # Each trace has its own process and world. Start the longest replays first,
+        # overlap the debug build, and collect in registry order for comparison.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            order = sorted(range(len(requests)), key=lambda i: requests[i][1][0] * requests[i][1][1]
+                           if requests[i][0] == "trace" else 0, reverse=True)
+            jobs = {i: pool.submit(runner.invoke, *requests[i]) for i in order}
+            debug = Runner(target, debug=True)
+            debug_jobs = [pool.submit(debug.invoke, "trace", [*SIZES[0], False, False, False, trace["variant"], False])
+                          for trace in config["traces"]]
+            results = iter([jobs[i].result() for i in range(len(requests))])
+    else:
+        results = iter(runner.invoke_many(requests, omit_timeline=True))
     if "vectors" in config:
         assert next(results) == json.loads((ROOT / config["vectors"]).read_text()), "profile vectors differ"
     rows = []
@@ -304,9 +317,8 @@ def run(target, parallel=False):
             wire.pop("timeline", None)
             rows.append(wire)
     if target == "mac-metal":
-        debug = Runner(target, debug=True)
-        for trace in config["traces"]:
-            row = debug.invoke("trace", [*SIZES[0], False, False, False, trace["variant"], False])
+        for trace, job in zip(config["traces"], debug_jobs, strict=True):
+            row = job.result()
             compare(row, references(ROOT / trace["retained"]))
             row.pop("timeline")
             row["build"] = "debug"
