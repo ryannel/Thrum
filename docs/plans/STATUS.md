@@ -513,6 +513,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Sitting grant (the planner chose the name)
 - A name in the glossary waits for your agreement: Display hold (the planner chose the name)
 - A name in the glossary waits for your agreement: Panel watch (the planner chose the name)
+- A name in the glossary waits for your agreement: Keyed draw (the planner chose "keyed draw" and "folded draw")
+- A name in the glossary waits for your agreement: Two-word generator (the planner chose the name)
 
 ### Now and next
 
