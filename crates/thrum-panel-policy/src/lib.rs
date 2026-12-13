@@ -26,7 +26,7 @@ pub fn live(reference: Option<&str>) -> bool {
         let Ok(file) = File::open(path) else {
             return false;
         };
-        live_record(file, reference)
+        live_record(&file, reference)
     })
 }
 
@@ -45,11 +45,11 @@ fn record_path() -> Option<PathBuf> {
     Some(PathBuf::from(home).join("Library/Application Support/Thrum/panel-sitting/active.json"))
 }
 
-fn live_record(file: File, reference: &str) -> bool {
+fn live_record(file: &File, reference: &str) -> bool {
     if !matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)) {
         return false;
     }
-    let Ok(row) = serde_json::from_reader::<_, serde_json::Value>(&file) else {
+    let Ok(row) = serde_json::from_reader::<_, serde_json::Value>(file) else {
         return false;
     };
     let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) else {
@@ -92,9 +92,9 @@ mod tests {
         )
         .unwrap();
         writer.try_lock().unwrap();
-        assert!(live_record(check, "sitting"));
-        assert!(!live_record(wrong, "unknown"));
+        assert!(live_record(&check, "sitting"));
+        assert!(!live_record(&wrong, "unknown"));
         drop(writer);
-        assert!(!live_record(ended, "sitting"));
+        assert!(!live_record(&ended, "sitting"));
     }
 }
