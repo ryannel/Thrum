@@ -1373,8 +1373,8 @@
           "target": "mac-metal",
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/light_group_binding/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-render --test wgsl_records --no-tests=fail",
           "ask": "1. Does every forward light-group layout entry and WGSL declaration take its number from the table or have a test comparing it with that table? 2. Where does a collision in each representation identify both owners before validation can discard a duplicate? 3. Is WATERS Sun-path mapping the only slot that moved, consistently through admission, layout, bound resource and shader?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP23/review.md",
           "verdict": "",
           "review": ""
         },
@@ -1384,8 +1384,8 @@
           "target": "mac-metal",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/sky_overlay_with_sun_path/)' --no-tests=fail --test-threads 1",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP23/review.md",
           "verdict": "",
           "review": ""
         }

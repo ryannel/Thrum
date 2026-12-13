@@ -1670,3 +1670,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   and both fog comparison frames. After track 12 round one, WP23 covers GAP2-2 with both owners named,
   then WP25 isolates and repairs the apparent Sun in ground fog before WP24. Terrain visibility already
   enters the volume, so the cause stays open pending the engine controls. Private inputs stay diagnostic only.
+- 2026-12-13 WP23. Group 1 now has one binding table. Only WATERS Sun-path mapping moved, to 32.
+  CPU checks named both owners at 30 and validated the forward and secondary combinations. Reusing the
+  parsed shader for reflection and validation fixed two timeouts under load. Offscreen Metal submitted
+  the overlay and ground band with and without the mapped Sun path, for haze and the view volume.
+  This proves binding and submission. No visual qualification is claimed. Evidence at
+  `.orchestrate/evidence/ATMOSPHERE/WP23/review.md`.
