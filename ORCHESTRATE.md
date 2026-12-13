@@ -402,9 +402,9 @@ judges the record and reruns what it retains.
 
 ## Agents
 
-| Role            | Codex | Antigravity            | Claude                  |
-|-----------------|-------|------------------------|-------------------------|
-| Planner         | -     | -                      | claude-fable-5-2 medium |
-| Builder         | -     | claude-opus-5-5 medium | claude-opus-5-5 medium  |
-| Reviewer        | -     | claude-opus-5-5 medium | claude-opus-5-5 medium  |
-| Design reviewer | -     | claude-opus-5-5 medium | claude-opus-5-5 medium  |
+| Role            | Codex                | Antigravity            | Claude                  |
+|-----------------|----------------------|------------------------|-------------------------|
+| Planner         | gpt-6.3-astra medium | -                      | claude-fable-5-2 medium |
+| Builder         | -                    | claude-opus-5-5 medium | claude-opus-5-5 medium  |
+| Reviewer        | -                    | claude-opus-5-5 medium | claude-opus-5-5 medium  |
+| Design reviewer | -                    | claude-opus-5-5 medium | claude-opus-5-5 medium  |
