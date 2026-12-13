@@ -1,7 +1,7 @@
 //! A group that names other layers gets one merged list for each member, equal to a brute-force
 //! search over its own members and those layers' bodies.
 
-use thrum_core::profile::{Number as N, Vector, random};
+use thrum_core::profile::{Number as N, Vector, folded_random};
 use thrum_npc::{GatherCounts, Group, Neighbour, NeighbourPass};
 use thrum_sim2d::{Circle, CircleIndex};
 use thrum_sim3d::{Collider, ColliderIndex, Shape, Vector3 as V};
@@ -21,7 +21,7 @@ fn places(count: u32, seed: u64, flat: bool) -> Vec<V> {
                 let jitter = if i % 3 == 0 {
                     N::ZERO
                 } else {
-                    random(seed, 0, u128::from(i), axis) * n(2)
+                    folded_random(seed, 0, u128::from(i), axis) * n(2)
                 };
                 lattice + jitter
             };

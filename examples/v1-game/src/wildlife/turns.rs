@@ -9,7 +9,7 @@
 //! circles with the flock or perches. A deer's thirst and a bird's tiredness
 //! grow at rates drawn from the keyed random function, so turns spread out.
 
-use thrum_core::profile::{Digest, Number, StateEncode, random};
+use thrum_core::profile::{Digest, Number, StateEncode, folded_random};
 use thrum_npc::{
     About, Cadence, Choice, Commitment, Curve, Entity, Find, Mind, OptionId, Owner, Pose, Scoring,
     Spot, SpotRef, SpotTag, Spots, ThinkCounter, think,
@@ -207,7 +207,7 @@ impl Turns {
                 .expect("a perch");
         }
         let need = |id: u128, base: f32, start: f32| {
-            let draw = |stream: u32| random(SEED, 0, id, stream);
+            let draw = |stream: u32| folded_random(SEED, 0, id, stream);
             Need {
                 level: draw(0) * num(start),
                 rate: num(base) * (Number::ONE + draw(1)),

@@ -1,6 +1,6 @@
 //! Each member's list equals a brute-force search, with one worker and with many.
 
-use thrum_core::profile::{Number as N, Vector, random};
+use thrum_core::profile::{Number as N, Vector, folded_random};
 use thrum_npc::{GatherCounts, Group, Neighbour, NeighbourPass};
 use thrum_sim2d::{Circle, CircleIndex};
 use thrum_sim3d::{Collider, ColliderIndex, Shape, Vector3 as V};
@@ -16,7 +16,7 @@ fn places(count: u32, seed: u64) -> Vec<V> {
             let jitter = if i.is_multiple_of(3) {
                 N::ZERO
             } else {
-                random(seed, 0, u128::from(i), axis) * n(3)
+                folded_random(seed, 0, u128::from(i), axis) * n(3)
             };
             lattice + jitter
         };

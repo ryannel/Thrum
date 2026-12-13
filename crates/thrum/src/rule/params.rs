@@ -673,7 +673,7 @@ impl Random {
     fn word(&mut self) -> u64 {
         // Philox2x32 consumes the full counter and a 32-bit key. Keep the
         // game's seed in the counter origin, and advance it in draw order.
-        let value = thrum_core::profile::random_u64(u64::from(self.stream), self.counter, 0, 0);
+        let value = thrum_core::profile::philox2x32_10(self.counter, self.stream);
         self.counter = self.counter.wrapping_add(1);
         value
     }

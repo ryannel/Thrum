@@ -1,7 +1,7 @@
 //! Fixed edges reach avoidance through an edge source: wall edges keep a body's centre its
 //! radius away, and boundary edges keep the centre on its side.
 
-use thrum_core::profile::{Number as N, Vector, random};
+use thrum_core::profile::{Number as N, Vector, folded_random};
 use thrum_npc::{EdgeKind, SteeringWant, Want};
 use thrum_sim3d::Vector3 as V;
 
@@ -258,7 +258,8 @@ pub(crate) fn twelve_jittered(kind: EdgeKind, half: N, seed: u64) -> Level {
     let mut level = twelve_through(kind, half);
     for (i, body) in level.walkers.iter_mut().enumerate() {
         let shift = |axis: u32| {
-            (random(seed, 0, u128::try_from(i).expect("small"), axis) - N::ONE / n(2)) * n(2) / n(5)
+            (folded_random(seed, 0, u128::try_from(i).expect("small"), axis) - N::ONE / n(2)) * n(2)
+                / n(5)
         };
         body.position = p(body.position.x + shift(0), body.position.y + shift(1));
     }

@@ -3,7 +3,7 @@ use thrum_core::{
     ActorId, Handle, Origin, PeerId, StableId, WorldEpoch,
     profile::{
         Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader, Vector,
-        random,
+        folded_random,
     },
     sim::{
         Access, AccessKey, AccessMode, ComponentRegistry, ComponentSchemaId, Edit, EditWriter,
@@ -218,8 +218,8 @@ fn direction(from: Vector, to: Vector) -> Vector {
     }
 }
 fn enemy(tick: u64, id: u64) -> Body {
-    let x = random(42, tick, u128::from(id), 0) * N::from_i32(2) - N::ONE;
-    let y = random(42, tick, u128::from(id), 1) * N::from_i32(2) - N::ONE;
+    let x = folded_random(42, tick, u128::from(id), 0) * N::from_i32(2) - N::ONE;
+    let y = folded_random(42, tick, u128::from(id), 1) * N::from_i32(2) - N::ONE;
     let normal = direction(vector(0, 0), Vector { x, y });
     Body {
         position: Vector {

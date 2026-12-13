@@ -33,12 +33,14 @@ type IDs or `std::hash`. The portable digest includes complete registered author
 derived indexes are rebuilt and not encoded. See `Body` and `Resources` in the reference and
 [the digest coverage](plans/SIM-2D/DESIGN.md#4-the-world-digest).
 
-`random_u64(seed: u64, tick: u64, entity: u128, stream: u32) -> u64` returns both
-Philox2x32-10 output words, with the first word in the high 32 bits.
+`random_u64(seed: u64, tick: u64, entity: u128, stream: u32) -> u64` returns the
+first output word of Philox4x64-10. The generator takes the whole seed, tick,
+entity and stream in separate words, with two words for the entity.
 `random_fraction(draw: u64) -> Number` converts the top 24 bits to an exact value
 in `[0, 1)`. Use `random(seed, tick, entity, stream)` to draw and convert in one call.
 Supply the tick and stable entity identity, with a distinct stream per purpose.
 There is no mutable cursor, so replay and parallel chunks do not change draws.
+Reserve the `folded_` functions for existing callers awaiting migration.
 
 ## Register and check
 

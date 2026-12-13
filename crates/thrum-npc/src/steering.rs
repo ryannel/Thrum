@@ -4,7 +4,7 @@
 //! game weighs the terms it wants with [`combine`] and passes the sum through its [`Limits`].
 
 use thrum_core::profile::{
-    Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader, Vector, random,
+    Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader, Vector, folded_random,
     rotate_horizontal, rotate_vector,
 };
 use thrum_sim3d::Vector3;
@@ -458,7 +458,7 @@ pub fn wander(
     jitter: Number,
 ) -> Vector3 {
     const STREAM: u32 = 0x5741_4e44;
-    let draw = random(seed, tick, entity, STREAM);
+    let draw = folded_random(seed, tick, entity, STREAM);
     let flat = Vector {
         x: heading.x,
         y: heading.z,

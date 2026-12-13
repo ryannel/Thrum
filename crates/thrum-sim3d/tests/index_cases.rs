@@ -1,4 +1,4 @@
-use thrum_core::profile::{Number, random_u64};
+use thrum_core::profile::{Number, folded_random_u64};
 use thrum_sim3d::{Collider, DOMAIN_BOUND, Shape, Vector3};
 
 use crate::cases::{ratio, sphere, v};
@@ -71,7 +71,7 @@ struct Draws {
 impl Draws {
     fn below(&mut self, limit: u32) -> i32 {
         // Keep tick fixed. The profile XORs its low word with the entity's.
-        let draw = random_u64(SEED, 0, u128::from(self.slot), self.stream);
+        let draw = folded_random_u64(SEED, 0, u128::from(self.slot), self.stream);
         self.stream += 1;
         i32::try_from(draw % u64::from(limit)).expect("small fixture range")
     }

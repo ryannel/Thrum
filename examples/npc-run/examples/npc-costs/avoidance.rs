@@ -4,7 +4,7 @@
 use std::hint::black_box;
 
 use serde_json::{Value, json};
-use thrum_core::profile::{Number as N, Vector, random};
+use thrum_core::profile::{Number as N, Vector, folded_random};
 use thrum_npc::{
     AvoidCounts, AvoidRequest, AvoidSettings, AvoidancePass, Avoider, Edge, EdgeKind, EdgeList,
     EdgeSource, Group, Limits, NeighbourPass, arrive, edge_distance,
@@ -109,7 +109,7 @@ fn bodies(count: u32) -> (N, Vec<AvoidRequest>) {
     let side = (spacing() * spacing() * n(i32::try_from(count).expect("bodies"))).sqrt();
     let requests = (0..count)
         .map(|i| {
-            let draw = |stream: u32| random(0x4156_4f44, 0, u128::from(i), stream);
+            let draw = |stream: u32| folded_random(0x4156_4f44, 0, u128::from(i), stream);
             let along = |stream: u32| (draw(stream) - N::ONE / n(2)) * side;
             // A keyed direction: a random offset in a square, made unit.
             let turn = |stream: u32| {

@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use thrum_core::profile::{Number, random_fraction, random_u64};
+use thrum_core::profile::{Number, folded_random_u64, random_fraction};
 use thrum_sim3d::{Shape, SweepGap, Vector3};
 
 use crate::Query;
@@ -48,7 +48,7 @@ struct Draw {
 
 impl Draw {
     fn next(&mut self) -> u64 {
-        let value = random_u64(SEED, self.case, u128::from(self.case), self.stream);
+        let value = folded_random_u64(SEED, self.case, u128::from(self.case), self.stream);
         self.stream += 1;
         value
     }

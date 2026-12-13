@@ -4,7 +4,7 @@
 
 use thrum_core::{
     StableId,
-    profile::{Digest, Number, StateEncode, random},
+    profile::{Digest, Number, StateEncode, folded_random},
     sim::Executor,
 };
 use thrum_npc::{
@@ -216,7 +216,7 @@ impl Flock {
         let along = flat(along) / flat(along).length();
         for i in 0..plan.count {
             let id = StableId(u128::from(FIRST_ID + u64::from(i)));
-            let draw = |stream: u32| random(plan.seed, 0, id.0, stream) - Number::ONE / n(2);
+            let draw = |stream: u32| folded_random(plan.seed, 0, id.0, stream) - Number::ONE / n(2);
             let tuning = Tuning {
                 speed: n(8) + draw(0) * n(3),
                 weights: [1, 2, 3, 4]

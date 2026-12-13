@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use thrum_core::{
     StableId,
-    profile::{Digest, Number, StateEncode, Vector, random},
+    profile::{Digest, Number, StateEncode, Vector, folded_random},
     sim::Executor,
 };
 use thrum_nav::{Demand, Interest, NavMesh, Next, NoStore, RouteRequest, TileBuilder};
@@ -360,7 +360,8 @@ impl EdgeSource for NavEdges<'_> {
 
 /// A point `reach` or less from `middle`, drawn by the keyed random function.
 fn scatter(seed: u64, entity: u128, attempt: u32, middle: Vector3, reach: f32) -> Vector3 {
-    let draw = |stream: u32| random(seed, 0, entity, attempt * 2 + stream) * n(2) - Number::ONE;
+    let draw =
+        |stream: u32| folded_random(seed, 0, entity, attempt * 2 + stream) * n(2) - Number::ONE;
     let (dx, dz) = (draw(0), draw(1));
     Vector3::new(
         middle.x + dx * num(reach),
@@ -750,8 +751,9 @@ impl Herd {
         let mut animals: Vec<Animal> = Vec::new();
         for i in 0..plan.count {
             let id = StableId(u128::from(FIRST_ID + u64::from(i)));
-            let draw =
-                |stream: u32| random(plan.seed, 0, id.0, 1_000 + stream) - Number::ONE / n(2);
+            let draw = |stream: u32| {
+                folded_random(plan.seed, 0, id.0, 1_000 + stream) - Number::ONE / n(2)
+            };
             let tuning = Tuning {
                 // Walking pace 1.3 m/s, each its own within a fifth of that.
                 speed: num(1.3) + draw(0) * num(0.5),
@@ -839,7 +841,7 @@ impl Herd {
         let mut places: Vec<Place> = Vec::new();
         for attempt in 0..(plan.count * 256) {
             let id = u128::from(attempt);
-            let draw = |stream: u32| random(plan.seed ^ 0x5041_4345, 0, id, stream);
+            let draw = |stream: u32| folded_random(plan.seed ^ 0x5041_4345, 0, id, stream);
             let u = (draw(0) * n(2) - Number::ONE) * num(plan.bank[0]);
             let v = draw(1) * num(plan.bank[1]);
             let flat_at = goal + along * u + inland * v;

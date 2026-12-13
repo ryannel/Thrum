@@ -355,24 +355,62 @@ impl StateDecode for Vector {
     }
 }
 
-/// Keyed 64-bit draw from Philox2x32-10. The first output word occupies the
-/// high 32 bits and the second occupies the low 32 bits. No cursor is retained.
+/// Keyed draw from the first output word of Philox4x64-10.
+/// The counter is tick, entity low, entity high and stream. The key is seed
+/// and zero. No cursor is retained.
 ///
 /// ```
 /// use thrum_core::profile::{random, random_fraction, random_u64};
 ///
 /// let draw: u64 = random_u64(0, 0, 0, 0);
-/// assert_eq!(draw, 0xff1d_ae59_6cd1_0df2);
+/// assert_eq!(draw, 0x1655_4d9e_ca36_314c);
 /// assert_eq!(random_fraction(draw), random(0, 0, 0, 0));
 /// ```
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "Philox uses high and low words"
+    reason = "the entity occupies two 64-bit words"
 )]
 pub fn random_u64(seed: u64, tick: u64, entity: u128, stream: u32) -> u64 {
-    let mut x = tick as u32 ^ entity as u32 ^ (entity >> 64) as u32;
-    let mut y = (tick >> 32) as u32 ^ (entity >> 32) as u32 ^ (entity >> 96) as u32 ^ stream;
-    let mut key = seed as u32 ^ (seed >> 32) as u32;
+    philox4x64_10(
+        [
+            tick,
+            entity as u64,
+            (entity >> 64) as u64,
+            u64::from(stream),
+        ],
+        [seed, 0],
+    )[0]
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "each product contributes its high and low 64-bit words"
+)]
+fn philox4x64_10(mut counter: [u64; 4], mut key: [u64; 2]) -> [u64; 4] {
+    for _ in 0..10 {
+        let product_0 = u128::from(counter[0]) * 0xd2e7_470e_e14c_6c93;
+        let product_1 = u128::from(counter[2]) * 0xca5a_8263_9512_1157;
+        counter = [
+            (product_1 >> 64) as u64 ^ counter[1] ^ key[0],
+            product_1 as u64,
+            (product_0 >> 64) as u64 ^ counter[3] ^ key[1],
+            product_0 as u64,
+        ];
+        key[0] = key[0].wrapping_add(0x9e37_79b9_7f4a_7c15);
+        key[1] = key[1].wrapping_add(0xbb67_ae85_84ca_a73b);
+    }
+    counter
+}
+
+/// Philox2x32-10 with the counter split low word first and a single key word.
+/// Returns the first output word in the high 32 bits and the second in the low 32 bits.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Philox uses high and low words"
+)]
+pub fn philox2x32_10(counter: u64, mut key: u32) -> u64 {
+    let mut x = counter as u32;
+    let mut y = (counter >> 32) as u32;
     for _ in 0..10 {
         let product = u64::from(x) * 0xd256_d193;
         x = (product >> 32) as u32 ^ y ^ key;
@@ -380,6 +418,18 @@ pub fn random_u64(seed: u64, tick: u64, entity: u128, stream: u32) -> u64 {
         key = key.wrapping_add(0x9e37_79b9);
     }
     (u64::from(x) << 32) | u64::from(y)
+}
+
+/// Folded draw retained for existing callers during migration. Use [`random_u64`] for new rules.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the legacy fold XORs individual 32-bit words"
+)]
+pub fn folded_random_u64(seed: u64, tick: u64, entity: u128, stream: u32) -> u64 {
+    let x = tick as u32 ^ entity as u32 ^ (entity >> 64) as u32;
+    let y = (tick >> 32) as u32 ^ (entity >> 32) as u32 ^ (entity >> 96) as u32 ^ stream;
+    let key = seed as u32 ^ (seed >> 32) as u32;
+    philox2x32_10((u64::from(y) << 32) | u64::from(x), key)
 }
 
 /// Convert a draw's top 24 bits to an exactly representable number in `[0, 1)`.
@@ -390,6 +440,11 @@ pub fn random_fraction(draw: u64) -> Number {
 /// Draw a profile number in `[0, 1)` using [`random_u64`] and [`random_fraction`].
 pub fn random(seed: u64, tick: u64, entity: u128, stream: u32) -> Number {
     random_fraction(random_u64(seed, tick, entity, stream))
+}
+
+/// Folded draw converted to a profile number in `[0, 1)`. Use [`random`] for new rules.
+pub fn folded_random(seed: u64, tick: u64, entity: u128, stream: u32) -> Number {
+    random_fraction(folded_random_u64(seed, tick, entity, stream))
 }
 
 /// Deliberately platform-dependent operation for the conformance negative control.
@@ -467,8 +522,26 @@ pub fn conformance_vectors() -> Vec<u32> {
         (0, 0, 0, 0),
         (1, 2, 3, 4),
         (u64::MAX, u64::MAX, u128::MAX, u32::MAX),
+        (1, 0, 0, 0),
+        (1 << 32, 0, 0, 0),
+        (0, 1, 0, 0),
+        (0, 1 << 32, 0, 0),
+        (0, 0, 1, 0),
+        (0, 0, 1 << 32, 0),
+        (0, 0, 1 << 64, 0),
+        (0, 0, 1 << 96, 0),
+        (0, 0, 0, 1),
     ] {
-        output.push(word(random(seed, tick, entity, stream)));
+        let draw = random_u64(seed, tick, entity, stream);
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "retain both 32-bit words of the draw"
+        )]
+        output.extend([
+            draw as u32,
+            (draw >> 32) as u32,
+            word(random_fraction(draw)),
+        ]);
     }
     // Every decoded wire value and both binary32 neighbours of every rounding
     // boundary run on every target, not only in the host codec comparison test.

@@ -8,7 +8,7 @@ use thrum_core::{
     Handle, StableId, WorldEpoch,
     profile::{
         Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader, Vector,
-        random,
+        folded_random,
     },
     sim::{
         Access, AccessKey, AccessMode, ComponentRegistry, ComponentSchemaId, Edit, EditWriter,
@@ -734,7 +734,7 @@ fn seed(runtime: &mut GameRuntime<Scene>, game: &Scene, command: Command) {
         let side = if herd == 0 { -N::ONE } else { N::ONE };
         let x = side * (n(14) + row * spacing);
         let z = n(-16) + (column - n(9) / n(2)) * spacing;
-        let draw = |stream: u32| random(SEED, 0, stable, stream) - N::ONE / n(2);
+        let draw = |stream: u32| folded_random(SEED, 0, stable, stream) - N::ONE / n(2);
         let stride = Stride {
             speed: n(3) + draw(0) / n(2),
             offset: [-side * row * spacing, (column - n(9) / n(2)) * spacing],

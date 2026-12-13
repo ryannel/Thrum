@@ -708,7 +708,7 @@ impl NavMesh {
         let total = polygons
             .iter()
             .fold(Number::ZERO, |sum, (_, _, area)| sum + *area);
-        let draw = |stream: u32| thrum_core::profile::random(key, 0, 0, stream);
+        let draw = |stream: u32| thrum_core::profile::folded_random(key, 0, 0, stream);
         let mut chosen = 0;
         for attempt in 0..16u32 {
             let mut pick = draw(attempt * 4) * total;

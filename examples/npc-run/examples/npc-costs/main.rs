@@ -14,7 +14,7 @@ mod native {
     use serde_json::{Value, json};
     use thrum_core::{
         WorldEpoch,
-        profile::{Number as N, Vector, random},
+        profile::{Number as N, Vector, folded_random},
         sim::{
             ComponentRegistry, EditWriter, ExecutionMode, Executor, GameRuntime, RegisteredSystem,
             RegisteredWorldError, Stage, SystemId, SystemSpec, TickGame, WorldRead,
@@ -123,7 +123,7 @@ mod native {
     fn movers(count: u32, side: i32, three_d: bool) -> Vec<Mover> {
         (0..count)
             .map(|i| {
-                let draw = |stream: u32| random(0x434f_5354, 0, u128::from(i), stream);
+                let draw = |stream: u32| folded_random(0x434f_5354, 0, u128::from(i), stream);
                 let along = |stream: u32| (draw(stream) - N::ONE / n(2)) * n(side);
                 let height = if three_d { draw(2) * n(10) } else { N::ZERO };
                 Mover {

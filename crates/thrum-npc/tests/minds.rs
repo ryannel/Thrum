@@ -7,7 +7,7 @@ use std::{any::Any, num::NonZeroUsize};
 use thrum_core::{
     Handle, StableId, WorldEpoch,
     profile::{
-        Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader, random,
+        Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader, folded_random,
     },
     sim::{
         Access, AccessKey, AccessMode, ComponentRegistry, ComponentSchemaId, Edit, EditWriter,
@@ -264,7 +264,7 @@ impl Scene {
                 &mut job.scoring,
                 |view, scoring| {
                     elapsed = view.elapsed;
-                    let urge = random(SEED, tick, u128::from(slot), 0);
+                    let urge = folded_random(SEED, tick, u128::from(slot), 0);
                     let _ = scoring.score(A).by("need", need, Curve::plain());
                     let _ = scoring
                         .score(B)
@@ -426,7 +426,7 @@ fn setup(config: &Config) -> (GameRuntime<Scene>, Scene, Candidate) {
     for slot in 0..config.characters {
         let stable = u128::from(slot) + 1;
         let choice = scene.shared.counter.join(0);
-        let need = Need(random(SEED, 0, stable, 1));
+        let need = Need(folded_random(SEED, 0, stable, 1));
         runtime
             .seed(StableId(stable), |writer| {
                 writer.add(choice)?;

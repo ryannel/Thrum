@@ -9,7 +9,7 @@ use thrum_core::{
     Handle, StableId, WorldEpoch,
     profile::{
         Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader, Vector,
-        random,
+        folded_random,
     },
     sim::{
         Access, AccessKey, AccessMode, ComponentRegistry, ComponentSchemaId, Edit, EditWriter,
@@ -333,8 +333,8 @@ fn is_deer(slot: u32) -> bool {
 /// Where a deer grazes: its own place in the meadow behind the bank.
 fn meadow(slot: u32) -> V {
     let stable = u128::from(slot) + 1;
-    let x = n(-12) + random(SEED, 0, stable, 3) * n(24);
-    let z = n(10) + random(SEED, 0, stable, 4) * n(7);
+    let x = n(-12) + folded_random(SEED, 0, stable, 3) * n(24);
+    let z = n(10) + folded_random(SEED, 0, stable, 4) * n(7);
     V::new(x, radius(), z)
 }
 
@@ -1046,7 +1046,7 @@ impl HistoryGame for Scene {
 fn seed(runtime: &mut GameRuntime<Scene>, scene: &mut Scene) {
     for slot in 0..ANIMALS {
         let stable = u128::from(slot) + 1;
-        let draw = |stream: u32| random(SEED, 0, stable, stream);
+        let draw = |stream: u32| folded_random(SEED, 0, stable, stream);
         let deer = is_deer(slot);
         let group = usize::from(!deer);
         let choice = scene.shared.counters[group].join(0);

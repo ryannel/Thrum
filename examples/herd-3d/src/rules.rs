@@ -3,7 +3,7 @@ use std::any::Any;
 use thrum_core::{
     Handle, StableId, WorldEpoch,
     profile::{
-        Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader, random,
+        Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader, folded_random,
     },
     sim::{
         Access, AccessKey, AccessMode, ComponentRegistry, ComponentSchemaId, Edit, EditWriter,
@@ -89,7 +89,7 @@ pub(super) struct Tuning {
 
 impl Tuning {
     fn drawn(id: u128, base: N, spread: N) -> Self {
-        let draw = |stream: u32| random(SEED, 0, id, stream) - N::ONE / n(2);
+        let draw = |stream: u32| folded_random(SEED, 0, id, stream) - N::ONE / n(2);
         Self {
             speed: base + draw(0) * spread,
             weights: [1, 2, 3, 4].map(|stream| N::ONE + draw(stream) * (N::ONE / n(2))),

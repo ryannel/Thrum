@@ -379,9 +379,9 @@ fn a_flyer_stays_in_its_altitude_band_above_a_heightfield() {
 /// change and turn limits, and the turn limit binds in many of them.
 #[test]
 fn the_limits_hold_for_any_previous_and_wanted_velocity() {
-    use thrum_core::profile::random;
+    use thrum_core::profile::folded_random;
     use thrum_npc::Limits;
-    let draw = |case: u64, stream: u32| random(0x4c49_4d54, case, 0, stream) - N::ONE / n(2);
+    let draw = |case: u64, stream: u32| folded_random(0x4c49_4d54, case, 0, stream) - N::ONE / n(2);
     let mut turn_bound = 0;
     for case in 0..20_000_u64 {
         let speed = (draw(case, 0) + N::ONE) * n(8);
