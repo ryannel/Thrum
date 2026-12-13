@@ -339,7 +339,33 @@
     },
     "WP4": {
       "definitions": "34854aa5a1560f06e40dfe177c6041dd0a81955746ba64b07e6fd141de47c1ba",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "63868e4413bf42be97cd27e04abbe13d7e1c86eb",
+          "review": ".orchestrate/evidence/MESH-SHADING/WP4-review.md",
+          "items": {
+            "WP4.1": "pass"
+          },
+          "summary": "WP4 passes. All ten Metal cases passed together in each of five recorded runs and in my ten-thread run on the M3 Max. Only the cases that read GPU time now request timestamps, and all ten also passed under the scheduled feature profile.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 52738,
+            "cached": 1476096,
+            "output": 4998,
+            "turns": 1
+          },
+          "at": "2026-12-13T21:55:34Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
@@ -371,6 +397,13 @@
           "output": 5114,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "63868e4413bf42be97cd27e04abbe13d7e1c86eb",
+        "review": ".orchestrate/evidence/MESH-SHADING/WP4-review.md",
+        "checked": "548ee9415ce61fc6d37e1f2cc699a090a900b2bf",
+        "at": "2026-12-13T21:55:34Z"
       }
     }
   },
