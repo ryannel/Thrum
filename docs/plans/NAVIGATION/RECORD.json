@@ -615,14 +615,37 @@
         "at": "2026-12-13T11:33:22Z"
       },
       "ready_for_review": {
-        "commit": "d2d122f285db176a1bbca2f9528ac816c7124d6a",
-        "checked": "d2d122f285db176a1bbca2f9528ac816c7124d6a",
-        "at": "2026-12-13T18:01:13Z",
+        "commit": "1fee917ba04094f0cae3a8ea8f336f79471bcbff",
+        "checked": "1fee917ba04094f0cae3a8ea8f336f79471bcbff",
+        "at": "2026-12-13T20:04:01Z",
+        "reused": [
+          "WP8.1",
+          "WP8.2",
+          "WP8.3",
+          "WP8.4",
+          "WP8.5"
+        ],
         "host": "codex",
         "model": "gpt-6.3-astra",
         "effort": "low",
-        "observed": {},
-        "cli": "codex-cli 0.177.4"
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 84903,
+          "cached": 5237632,
+          "output": 10927,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 84903,
+          "cached": 5237632,
+          "output": 10927,
+          "turns": 1
+        }
       }
     },
     "WP9": {
