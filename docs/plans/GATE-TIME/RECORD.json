@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "1e9f3ea81b27c949d3de0f9b438b7900374427b3",
-    "hash": "f887538aaed71c24813f121957fecc40201b5379b3232260bba3fe623cdb2198",
+    "commit": "cf26a3eb41a7aee5bd5e01f8ec8226b3dbcaedc4",
+    "hash": "4bbd8c18b08d36ace4c710c9b405e78df7cfdd81dda6fc912ec8175e75d7f8ba",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-5",
@@ -15,20 +15,13 @@
     "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 43953,
-      "cached": 230741,
-      "output": 4919,
-      "cost_usd": 0.496104,
+      "input": 98558,
+      "cached": 2020294,
+      "output": 17290,
+      "cost_usd": 1.538107,
       "turns": 1
     },
-    "at": "2026-12-12T08:34:13Z",
-    "items_owed": [
-      "WP43",
-      "WP44",
-      "WP45",
-      "WP46",
-      "WP47"
-    ]
+    "at": "2026-12-13T08:48:12Z"
   },
   "work_packages": {
     "WP1": {
@@ -5224,6 +5217,36 @@
         "turns": 1
       },
       "at": "2026-12-12T08:24:11Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review-41.md",
+      "commit": "1e9f3ea81b27c949d3de0f9b438b7900374427b3",
+      "hash": "f887538aaed71c24813f121957fecc40201b5379b3232260bba3fe623cdb2198",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 43953,
+        "cached": 230741,
+        "output": 4919,
+        "cost_usd": 0.496104,
+        "turns": 1
+      },
+      "at": "2026-12-12T08:34:13Z",
+      "items_owed": [
+        "WP43",
+        "WP44",
+        "WP45",
+        "WP46",
+        "WP47"
+      ]
     }
   ]
 }
