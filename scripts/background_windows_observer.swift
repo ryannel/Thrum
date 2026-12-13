@@ -63,6 +63,32 @@ let token = workspace.notificationCenter.addObserver(forName: NSWorkspace.didAct
     }
 }
 let screen = screens[index - 1]
+let launch = ProcessInfo.processInfo.environment
+let role = ["build", "review", "plan"].contains(launch["ORCHESTRATE_ROLE"] ?? "")
+if role && mode != "observe" && mode != "lifetime" {
+    let selected = displays[index - 1]
+    let leased = selected["shared"] as? Bool == true
+        && launch["THRUM_VIRTUAL_DISPLAY_ID"] == (selected["id"] as? UInt32).map(String.init)
+        && launch["THRUM_DISPLAY"]?.hasSuffix(":" + (arguments.dropFirst(2).first ?? "")) == true
+    if mode == "physical-cover" || !leased {
+        let reader = Process()
+        reader.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        reader.arguments = ["-E", "-s", URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("panel_access.py").path]
+        let admitted: Bool
+        do {
+            try reader.run()
+            reader.waitUntilExit()
+            admitted = reader.terminationStatus == 0
+        } catch {
+            admitted = false
+        }
+        if !admitted {
+            FileHandle.standardError.write(Data("Window witnesses need a leased run area from scripts/background_launch.py or a live panel sitting. For panel work, end BLOCKED needs_access and name the sitting.\n".utf8))
+            exit(75)
+        }
+    }
+}
 // An optional run area, "x,y,width,height" in points from the display's top-left corner:
 // overlays then stay inside it, less any part the menu bar covers, as thrum-app places windows.
 var visible = screen.visibleFrame

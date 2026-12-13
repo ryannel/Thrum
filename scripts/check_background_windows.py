@@ -198,7 +198,8 @@ def native(stage, output, observer, program, physical):
     with background_launch.virtual_display(clean_env()) as (env, receipt):
         screen = display_for(observer, receipt)
         env.update(THRUM_BACKGROUND_CONTROLS="1", THRUM_FRAMES="360")
-        with process([observer, "physical-cover", screen["index"]], workspace):
+        observer_env = dict(os.environ) | env
+        with process([observer, "physical-cover", screen["index"]], workspace, env=observer_env):
             await_observer(log)
             with ExitStack() as children:
                 peers = []
@@ -304,7 +305,7 @@ def match(output, observer):
             screen = display_for(observer, lease)
             leases[arm] = lease
             witness.enter_context(process([observer, observer_mode, screen["index"], area_argument(lease)],
-                                          workspace))
+                                          workspace, env=dict(os.environ) | env))
             await_observer(log)
             path = dest / "command.log"
             command = [sys.executable, ROOT / "scripts/session_match.py", "windowed", "--target",
