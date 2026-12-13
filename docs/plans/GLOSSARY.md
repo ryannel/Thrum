@@ -834,6 +834,24 @@ tags that say what it is for. Never "slot", which in the game SDK is a save slot
 
 Proposed: the planner chose "spot" over "slot", as all six dogfood games did.
 
+### Approach
+
+The point on the navigation mesh from which a character steps to a spot the mesh does not reach, such as a drinking
+spot at the water's edge below a steep bank, and back to which it steps when it leaves.
+
+- **Source** — coined for NPC WP4; Unreal's Smart Objects call the equivalent an entry location.
+
+Proposed: the builder chose the name for NPC WP4.
+
+### Waiting place
+
+A spot beside a busy spot where a character that wants the busy one stands back until it comes free, one character
+to a waiting place, so the queue never crowds the spot itself.
+
+- **Source** — coined for NPC WP4.
+
+Proposed: the builder chose the name for NPC WP4.
+
 ### Percept
 
 One thing a character has sensed: who or what, where and when it was last sensed, by which sense and how strongly.
