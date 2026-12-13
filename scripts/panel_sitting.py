@@ -159,6 +159,12 @@ def release_group(proc):
             os.killpg(proc.pid, sig)
         except ProcessLookupError:
             break
+        except PermissionError:
+            # Darwin can answer EPERM for a group containing only its
+            # unreaped leader. A live leader still makes this a real error.
+            if not child_exit(proc):
+                raise
+            break
         if sig == signal.SIGTERM:
             time.sleep(.2)
     proc.wait()
@@ -193,6 +199,10 @@ def still_here(ancestors):
     return True
 
 
+def child_exit(proc):
+    return os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+
+
 def run_command(row, command, ancestors):
     child = dict(os.environ, THRUM_BACKGROUND="0", **{REFERENCE: row["reference"]})
     for key in ("THRUM_DISPLAY", "THRUM_VIRTUAL_DISPLAY_ID", "THRUM_LEASE_DEADLINE"):
@@ -200,7 +210,7 @@ def run_command(row, command, ancestors):
     with subprocess.Popen(command, env=child, start_new_session=True) as proc:
         try:
             while True:
-                result = os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+                result = child_exit(proc)
                 if result and result.si_pid:
                     code = result.si_status if result.si_code == os.CLD_EXITED else 128 + result.si_status
                     return code, "command_exit"
