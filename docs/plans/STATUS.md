@@ -523,7 +523,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
 - The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47): Not Started · [plan](CLOUDS/PLAN.md)
 - A random draw keyed by seed, tick, entity and stream differs when any one of them does (SIM-2D WP5): Not Started · [plan](SIM-2D/PLAN.md)
-- The frame runtime and the presenter gain no new dependency on the scene renderer (REPO-RULES WP6): Not Started · [plan](REPO-RULES/PLAN.md)
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10): Not Started · [plan](RAY-TRACING/PLAN.md)
 - The mesh-stage device tests run on main again, with the state they shared found and fixed (MESH-SHADING WP4): Not Started · [plan](MESH-SHADING/PLAN.md)
 - A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check (GATE-TIME WP44): Not Started · [plan](GATE-TIME/PLAN.md)
@@ -539,6 +538,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The frame runtime and the presenter gain no new dependency on the scene renderer (REPO-RULES WP6), 13 Dec
 - A change that breaks the iPhone build or the game's shipped Mac feature set is found on main within hours and traced to its commit (TEST-SUPPORT WP9), 13 Dec · [review](../../.orchestrate/evidence/TEST-SUPPORT/WP9-review.md)
 - The crate every rule package is built on is held to the deterministic profile, and the profile refuses state that outlives a call (SIM-2D WP4), 13 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP4-review.md)
 - A merge's check gives a test the same verdict on a busy Mac and a quiet one: its retry is judged on the processor time the test itself used (GATE-TIME WP43), 13 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP43-review.md)
@@ -647,7 +647,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
 | 24 | GAME-UI | Health bars, timers, menus and a join screen drawn in the game's own frame, and one iPhone shell for every game | RENDER-2D WP6 and APPLE-PRESENTATION WP6 | Done 26 Nov |
-| 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | WP6 of 6 · Not Started |
+| 26 | REPO-RULES | `./dev check` refuses the code shapes the code review found, bulk media leaves the checkout, and names and layout are put right once | Nothing to start; every other track 4 module's fixes, and track 6's, for the rename and the tidy-up | Waiting: On Dependency, GATE-TIME:WP5 |
 | 27 | REVIEW-ENGINE | The review's findings in the simulation, the sea, cooked assets and the cooker are fixed, and the iPhone app gets the textures and buffers its hardware has | Nothing to start; REPO-RULES WP1 for its errors | Done 24 Nov |
 | 28 | TEST-SUPPORT | Engine tests share a GPU device opener and fixtures, report a missing GPU, and can wait for submitted work and step a resident world under load | REPO-RULES WP1 to start; HOST WP1, GAME-SPLIT WP2, ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 for the renderer's tests; GATE-TIME WP2 and WP6, DEAD-CODE WP2 and REVIEW-RENDER WP2 for adopting the test kit; nothing for the small target and the block on writing a test | Done 13 Dec |
 | 29 | REVIEW-RENDER | The review's findings in the renderer are fixed with no pixel changed: one writer for each light buffer, GPU records held by test, typed pass names, typed errors | ATMOSPHERE WP9, APPLE-TILE WP10, APPLE-PRESENTATION WP3, EFFECT-GRAPH WP3 and CULLING WP3 to start; REPO-RULES WP1 for its errors | Done 24 Nov |
