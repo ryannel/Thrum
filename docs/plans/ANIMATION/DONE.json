@@ -390,8 +390,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP11/WP11.1.log",
           "verdict": "",
           "review": ""
         },
@@ -410,8 +410,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP11/WP11.2.log",
           "verdict": "",
           "review": ""
         },
@@ -432,8 +432,8 @@
             "examples/clearing/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP11/WP11.3.log",
           "verdict": "",
           "review": ""
         },
@@ -452,8 +452,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP11/WP11.4.log",
           "verdict": "",
           "review": ""
         }
