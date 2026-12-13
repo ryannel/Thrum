@@ -141,7 +141,7 @@ def launch(arguments, output, driver=None, *, requested=None):
             expected_bundle_identifier=identity,
             launcher_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),
             launcher_source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
-            launch_command=command,
+            launch_command=background_launch.panel_access.recorded_command(command),
             attribution='LaunchServices app is the direct parent of the Python harness that launches simctl and the route')
         validate_preflights(launcher, report, identity)
         if result:

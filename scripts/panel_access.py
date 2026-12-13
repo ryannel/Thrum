@@ -41,6 +41,12 @@ def live(reference):
         return False
 
 
+def recorded_command(command):
+    """Retain the launch command without giving out the sitting reference."""
+    prefix = REFERENCE + "="
+    return [prefix + "<sitting>" if str(argument).startswith(prefix) else str(argument) for argument in command]
+
+
 if __name__ == "__main__":
     # Node delegates only the record read, since it has no flock interface.
     sys.exit(0 if live(os.environ.get(REFERENCE)) else 75)

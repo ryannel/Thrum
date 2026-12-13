@@ -214,9 +214,7 @@ def collect(args, output, name, tap, replace=False, grid=False, traced=False, in
                 command += ['--env', f'{key}={value}']
         command += ['--launch', '--', str(args.binary.resolve())]
     (arm / 'collector.py').write_bytes(Path(__file__).read_bytes())
-    saved_command = [value if not value.startswith(background_launch.panel_access.REFERENCE + "=")
-                     else background_launch.panel_access.REFERENCE + "=<sitting>" for value in command]
-    save(arm / 'invocation.json', {'command': saved_command, 'record_limit_s': 16 if traced else None,
+    save(arm / 'invocation.json', {'command': background_launch.panel_access.recorded_command(command), 'record_limit_s': 16 if traced else None,
                                  'finalization_limit_s': 75 if traced else None,
                                  'collector_sha256': digest(arm / 'collector.py'),
                                  'panel_observation_period_s': 0.5})

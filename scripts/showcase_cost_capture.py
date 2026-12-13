@@ -270,7 +270,8 @@ def run_arm(session, name, recipe, scene, arm, stores, *, held=False, binary=Non
         'host_sample_scope': 'authored Chrome route' if match_host and recipe == 'chrome' else 'whole take',
         'authored_route_sha256': showcase.sha256(ROUTES[scene]),
         'selections': row['expect'], 'requested_ticks': [route['origin_tick'], end],
-        'switches': {key: value for key, value in (switches or {}).items() if key.startswith('THRUM_')},
+        'switches': {key: value for key, value in (switches or {}).items()
+                     if key.startswith('THRUM_') and key != background_launch.panel_access.REFERENCE},
     })
     if not locks_held:
         command = showcase.locked_capture('chrome' if recipe == 'chrome' else 'gpu', command)

@@ -34,15 +34,16 @@ def command(output, arguments, directory, *expected, refused=False, env=None, tr
         initial.update(env)
     result = subprocess.run(arguments, cwd=directory, env=initial, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    shown = background_launch.panel_access.recorded_command(arguments)
     with output.open("a") as log:
-        log.write(f"\n$ {subprocess.list2cmdline(list(map(str, arguments)))}\n{result.stdout}\n")
+        log.write(f"\n$ {subprocess.list2cmdline(shown)}\n{result.stdout}\n")
     if (result.returncode != 0) != refused:
         if not refused and transient and transient in result.stdout:
             return None
-        raise RuntimeError(f"{arguments} returned {result.returncode}, see {output}")
+        raise RuntimeError(f"{shown} returned {result.returncode}, see {output}")
     for part in expected:
         if part not in result.stdout:
-            raise RuntimeError(f"{arguments} did not report {part!r}, see {output}")
+            raise RuntimeError(f"{shown} did not report {part!r}, see {output}")
     return result.stdout
 
 

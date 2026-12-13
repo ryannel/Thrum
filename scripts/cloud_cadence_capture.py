@@ -205,10 +205,8 @@ def collect(arm, store, wind, *, diagnostic=False):
         for key, value in settings.items():
             command += ['--env', f'{key}={value}']
         command += ['--launch', '--', str(BIN)]
-    from panel_access import REFERENCE
-    saved_command = [value if not value.startswith(REFERENCE + "=")
-                     else REFERENCE + "=<sitting>" for value in command]
-    save(arm / 'launch.json', {'command': saved_command,
+    from panel_access import REFERENCE, recorded_command
+    save(arm / 'launch.json', {'command': recorded_command(command),
                               'settings': {key: value for key, value in settings.items() if key != REFERENCE},
                               'diagnostic': diagnostic})
     # Wake before the panel preflight and release the display assertion when
