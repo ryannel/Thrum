@@ -133,21 +133,9 @@
     - SIM-3D's crease refusal.
     - thrum-npc's boundary edges carry no side, so a centre already past one is held beyond it. thrum-nav winds its edges consistently, so a wound source could fix this, but it would be a contract change.
   - Suggestions 2 (smoothing one-tick stops), 3 (fixture animal) and 5 (start on the crest) not taken.
-- 2026-12-13 WP4: smart objects, scored choice, think cadence and the record in `thrum-npc`; the reference bank in
-  `herd-3d` and `npc-run`, with `npc_conformance.py bank` and `why`; turns at the drinking spots and perches in the
-  proving ground's valley (`examples/v1-game/src/wildlife/turns.rs`).
-  - Verified: the item checks of WP4.1–4.5 and WP4.9 pass. The bank reproduces its 1,800 retained digests on the Mac
-    (release and development, straight, rewind and parallel, at `33daf9d19`), in Chrome and in the iPhone simulator
-    (at `8f16578a0`; the bank's code has not changed since). Its witnesses: no crowded tick and no pushes, 21 claims
-    refused, every deer drank and every bird perched.
-  - Verified, in the valley, from a CPU run of the full plan (32 deer, 56 birds, four minutes): no tick with two
-    animals at a spot, no animal pushed while drinking, 22 deer drank and 45 birds perched. The guard test asserts
-    the same on a shorter run.
-  - Verified, found while building: the bank below the navigation mesh is too steep to walk, so a deer sent to the
-    water slid past its spot and could not climb back. It now steps down from an approach on the mesh and back up it
-    as a set move. A deer that took the nearest-scoring spot of the three crossed the standing herd for up to a
-    minute, so a deer now goes to its nearest spot or one at most 8 m farther, and otherwise waits for its own.
-  - Probably true, not measured on screen: handovers take 7–25 s on the CPU run (a spot is in use about 40% of the
-    time after the herd arrives). The leaver climbs back while the next comes from its waiting place and steps down.
-  - Found, not fixed: about 25 give-ups in four minutes, where a deer made no headway for five seconds through the
-    standing herd and chose again.
+- 2026-12-13 WP4: smart objects, scored choice, think cadence and the record in `thrum-npc`; the reference bank; turns at the proving ground's drinking spots and perches ([evidence](../../../.orchestrate/evidence/NPC/WP4/inspect-mac.md)).
+  - Verified: every item check passes. The bank reproduces its 1,800 retained digests on the Mac, in Chrome and in the iPhone simulator, with no crowded tick and no pushes.
+  - Verified, valley, full plan over four minutes on the CPU: no spot crowded, no drinker pushed, 22 of 32 deer drank, 45 birds perched.
+  - Verified, fixed while building: the bank below the mesh is too steep to walk, so the step from an approach to the water and back is a set move. Deer sent to far spots crawled through the herd, so a deer now takes its nearest spot or one at most 8 m farther.
+  - Probably true: handovers take 7–25 s, and spots are in use about 40% of the time.
+  - Found, not fixed: about 25 headway give-ups in four minutes through the standing herd.
