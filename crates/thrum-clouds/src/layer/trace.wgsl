@@ -470,7 +470,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                     if daylight > 0.0 && sunlit {
                         var day_light = CloudDaylightLight(0.0, 0.0, vec3(0.0));
                         if cached {
-                            day_light = cloud_daylight_cached(world, cache, at, transmission, shared_sun, upper_sigma);
+                            day_light = cloud_daylight_cached(world, cache, at, transmission, shared_sun);
                         } else {
                             day_light = cloud_daylight_taps(point, world, material_footprint, at, transmission);
                         }

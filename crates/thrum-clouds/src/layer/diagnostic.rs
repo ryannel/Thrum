@@ -39,6 +39,7 @@ impl Probe {
                             false,
                             super::Stops::Centre,
                             device.limits().max_sampled_textures_per_shader_stage >= 18,
+                            layer.light_cache.requests,
                         ),
                         include_str!("diagnostic.wgsl")
                     ),

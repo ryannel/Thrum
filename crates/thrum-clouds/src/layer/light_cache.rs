@@ -17,6 +17,8 @@ use thrum_render::runtime::DeviceSite;
 const HEAD_WORDS: u64 = 4 + 4 + 64 + 4;
 /// Jobs a recording may dispatch: one workgroup of 128 lanes each.
 const MAX_JOBS: u32 = 2048;
+/// One packed lattice address per request. A collision defers one update.
+const REQUESTS: u32 = 262_144;
 /// Words a node holds.
 const NODE_WORDS: u64 = 3;
 /// Nodes along each side of a slot's light brick.
@@ -114,8 +116,9 @@ struct Cycle {
 #[derive(Default)]
 struct Readback {
     busy: bool,
-    /// The fallback and deck counts.
-    value: Option<[u32; 2]>,
+    /// Fallbacks, deck samples, visible refreshes and peak node count.
+    value: Option<[u32; 4]>,
+    refreshed: u32,
 }
 
 pub(crate) struct LightCache {
@@ -125,6 +128,8 @@ pub(crate) struct LightCache {
     staging: wgpu::Buffer,
     readback: Arc<Mutex<Readback>>,
     enabled: bool,
+    pub(super) requests: u32,
+    refresh_visible: bool,
     selection: LocalLight,
     fine: Vec<Fine>,
     slots: Vec<Option<(usize, [i32; 3])>>,
@@ -193,8 +198,16 @@ impl LightCache {
         let brick_base = words;
         words += u64::from(slots.unwrap_or(0)) * BRICK_NODES * NODE_WORDS;
         let bytes = (HEAD_WORDS + words) * 4;
+        let requests = if slots.is_some()
+            && bytes + 4 * u64::from(REQUESTS) <= limit.min(device.limits().max_buffer_size)
+        {
+            REQUESTS
+        } else {
+            4
+        };
+        let bytes = bytes + 4 * u64::from(requests);
         let enabled = slots.is_some() && bytes <= limit && bytes <= device.limits().max_buffer_size;
-        let size = if enabled { bytes } else { HEAD_WORDS * 4 + 16 };
+        let size = if enabled { bytes } else { HEAD_WORDS * 4 + 32 };
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud local light cache"),
             size,
@@ -217,6 +230,8 @@ impl LightCache {
             staging,
             readback: Arc::default(),
             enabled,
+            requests,
+            refresh_visible: false,
             selection: LocalLight::Cache,
             fine: if enabled { levels } else { Vec::new() },
             slots: vec![None; slots.unwrap_or(0) as usize],
@@ -244,7 +259,10 @@ impl LightCache {
         let Ok(mut readback) = self.readback.lock() else {
             return;
         };
-        if let Some([fallbacks, deck]) = readback.value.take() {
+        if let Some([fallbacks, deck, refreshed, peak]) = readback.value.take() {
+            record.nodes_filled += u64::from(refreshed.wrapping_sub(readback.refreshed));
+            readback.refreshed = refreshed;
+            record.nodes_filled_peak = record.nodes_filled_peak.max(u64::from(peak));
             let fallbacks = u64::from(fallbacks);
             if fallbacks > record.fallback_samples {
                 record.last_fallback_frame = u64::from(ordinal);
@@ -285,7 +303,7 @@ impl LightCache {
                                 bytes[at + 3],
                             ])
                         };
-                        [word(0), word(4)]
+                        [word(0), word(4), word(8), word(12)]
                     });
                 staging.unmap();
                 if let Ok(mut readback) = readback.lock() {
@@ -321,6 +339,7 @@ impl LightCache {
     )]
     pub(crate) fn upload(&mut self, queue: &wgpu::Queue, frame: &Frame<'_>) {
         self.jobs.clear();
+        self.refresh_visible = false;
         self.filled = 0;
         self.cached = self.enabled && self.selection.cache_at(frame.tick);
         let mut head = [0u32; 4];
@@ -331,7 +350,7 @@ impl LightCache {
         }
         // A capture reads the cache as it stands and changes nothing.
         if frame.capture {
-            head = [0, 0, self.flag_base as u32, self.brick_base as u32];
+            head = [2, 0, self.flag_base as u32, self.brick_base as u32];
             queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&head));
             return;
         }
@@ -583,25 +602,33 @@ impl LightCache {
                 levels[2 * (fine_count + index)] = [3, 0, 0, 0];
             }
         }
-        // Use the full sweep rather than the number of jobs this submission:
-        // entering bricks and repeated ticks must not pulse the light.
+        // Size the sweep independently of transient entering jobs and repeated ticks.
         let columns = self
             .fine
             .iter()
             .map(|fine| fine.size * fine.size)
             .sum::<u32>();
         let sweep = (columns + self.slots.len() as u32).div_ceil(self.budget);
-        let confidence = sweep_weight(sweep, frame.weather_rate, frame.age);
+        self.refresh_visible = self.requests == REQUESTS
+            && needs_visible_refresh(sweep, frame.weather_rate, frame.age);
         let params = [
             frame.extinction.max(1e-6),
             frame.pixel_angle,
-            confidence,
+            f32::from(self.refresh_visible),
             0.0,
         ];
         queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&head));
         queue.write_buffer(&self.buffer, 32, bytemuck::cast_slice(&levels));
         queue.write_buffer(&self.buffer, 32 + 256, bytemuck::cast_slice(&params));
-        let words = HEAD_WORDS * 4;
+        if self.refresh_visible {
+            // The first request word counts all nodes filled this frame.
+            queue.write_buffer(
+                &self.buffer,
+                HEAD_WORDS * 4,
+                &(self.filled as u32).to_le_bytes(),
+            );
+        }
+        let words = (HEAD_WORDS + u64::from(self.requests)) * 4;
         if !self.jobs.is_empty() {
             queue.write_buffer(&self.buffer, words, bytemuck::cast_slice(&self.jobs));
         }
@@ -621,12 +648,19 @@ impl LightCache {
         pass: &mut wgpu::ComputePass<'_>,
         pipeline: &wgpu::ComputePipeline,
     ) {
-        if !self.cached || self.jobs.is_empty() {
+        if !self.cached || (self.jobs.is_empty() && !self.refresh_visible) {
             return;
         }
         let jobs = self.jobs.len() as u32;
         pass.set_pipeline(pipeline);
-        pass.dispatch_workgroups(jobs.min(65_535), jobs.div_ceil(65_535), 1);
+        // Separate dispatches order writes to a node requested by both
+        // the sweep and the view. Ordinary jobs use only one workgroup row.
+        if jobs > 0 {
+            pass.dispatch_workgroups(jobs, 1, 1);
+        }
+        if self.refresh_visible {
+            pass.dispatch_workgroups(REQUESTS / (2 * 128), 2, 1);
+        }
     }
 
     /// Bytes of the cache's buffer.
@@ -648,31 +682,23 @@ fn brick_job(level: usize, slot: u32, local: [usize; 3]) -> [u32; 4] {
     ]
 }
 
-// Even at the 120 Hz frame target a sweep can span many refresh periods
-// during accelerated weather. Bound the contribution of the old segment
-// by the fraction of a sweep that fits in one period. Square that fraction
-// because both segment length and optical depth vary with the changing bank.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "unit weight for the shader"
-)]
-fn sweep_weight(frames: u32, rate: f64, age: f64) -> f32 {
-    let periods = f64::from(frames) * rate / (120.0 * age);
-    periods.max(1.0).powi(-2) as f32
+// A sweep that outlasts the refresh period even at the 120 Hz target
+// cannot follow the weather. Keep the sweep for unseen parts of the sky
+// and refresh the previous view's nodes before marching the next view.
+fn needs_visible_refresh(frames: u32, rate: f64, age: f64) -> bool {
+    f64::from(frames) * rate > 120.0 * age
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{LocalLight, sweep_weight};
+    use super::{LocalLight, needs_visible_refresh};
 
     #[test]
     fn light_tracks_weather_time_per_sweep() {
-        assert_eq!(sweep_weight(216, 1.0, 4.0).to_bits(), 1.0_f32.to_bits());
-        assert!(sweep_weight(216, 60.0, 4.0) < 0.002);
-        assert_eq!(
-            sweep_weight(120, 8.0, 4.0).to_bits(),
-            sweep_weight(60, 16.0, 4.0).to_bits()
-        );
+        assert!(!needs_visible_refresh(216, 1.0, 4.0));
+        assert!(needs_visible_refresh(216, 60.0, 4.0));
+        assert!(!needs_visible_refresh(60, 8.0, 4.0));
+        assert!(needs_visible_refresh(61, 8.0, 4.0));
     }
 
     #[test]

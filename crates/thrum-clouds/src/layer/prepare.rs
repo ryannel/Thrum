@@ -278,7 +278,13 @@ impl Layer {
         });
         let local_volumes = weather.volume.local_volumes();
         let source = crate::weather_volume::key_shader(
-            trace_shader(&environment, shapes.is_some(), stops, use_textures),
+            trace_shader(
+                &environment,
+                shapes.is_some(),
+                stops,
+                use_textures,
+                light_cache.requests,
+            ),
             local_volumes,
         );
         let overlay = surface.sky_overlay_target().map(|target| {
@@ -445,6 +451,7 @@ pub(super) fn trace_shader(
     shapes: bool,
     stops: Stops,
     use_textures: bool,
+    requests: u32,
 ) -> String {
     let source = layer_shader(
         environment,
@@ -463,7 +470,9 @@ pub(super) fn trace_shader(
          fn cloud_land_defer(texel: vec2<u32>) {}
          fn cloud_land_listed(index: u32) -> vec2<u32> { return vec2(0xffffffffu); }"
     };
-    format!("{source}\n{land}\nconst SURFACE_STOPS: bool = {surface};")
+    format!(
+        "const LIGHT_REQUESTS: u32 = {requests}u;\n{source}\n{land}\nconst SURFACE_STOPS: bool = {surface};"
+    )
 }
 
 #[expect(

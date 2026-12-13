@@ -12,9 +12,9 @@
 // Nothing of the Sun's colour, the phase, the view, the march's
 // transmission, the sample's own extinction or the ground fog is held.
 struct LightCache {
-    // Selection (0 cache, 1 taps), job count, flag base and brick base.
+    // Selection (0 cache, 1 taps, 2 read-only cache), job count, flag base and brick base.
     head: vec4<u32>,
-    // Samples that fell back to the Sun path alone, and spares.
+    // Fallbacks, deck samples, cumulative visible refreshes and peak nodes.
     counters: array<atomic<u32>, 4>,
     // Per weather-volume level: kind (0 none, 1 fine ready, 2 fine filling,
     // 3 coarse), data base, wrapped origin x and z; then the cache window's
@@ -22,8 +22,9 @@ struct LightCache {
     // level's column count.
     levels: array<vec4<u32>, 16>,
     // The type's extinction the neighbour densities are scaled by and the
-    // fill footprint per metre of distance, then the weather sweep weight.
+    // fill footprint per metre of distance, then visible refresh enable.
     params: vec4<f32>,
+    requests: array<atomic<u32>, LIGHT_REQUESTS>,
     words: array<u32>,
 }
 
@@ -51,7 +52,20 @@ fn cloud_light_cache_none() -> CloudLightCacheSample {
 }
 
 fn cloud_light_cache_selected() -> bool {
-    return light_cache.head.x == 0u;
+    return light_cache.head.x != 1u;
+}
+
+// Each visible lattice node has a single mailbox in this frame. Several
+// pixels can name the same node without appending duplicate work. A hash
+// collision only defers one refresh: the normal sweep still covers it.
+// Store coordinates, never a pool slot that could be reused by next frame.
+fn request_light(index: u32, at: vec3<u32>) {
+    if any(at >= vec3(512u)) { return; }
+    let key = ((index + 1u) << 27u) | (at.y << 18u) | (at.z << 9u) | at.x;
+    var hash = key * 0x9e3779b9u;
+    hash = (hash ^ (hash >> 16u)) * 0x85ebca6bu;
+    let bucket = (hash ^ (hash >> 13u)) % LIGHT_REQUESTS;
+    if bucket != 0u { atomicStore(&light_cache.requests[bucket], key); }
 }
 
 // Decode one node into two four-component groups.
@@ -108,6 +122,10 @@ fn cloud_light_cache_fine_read(index: u32, at: vec3<f32>) -> array<vec4<f32>, 2>
     for (var corner = 0u; corner < 8u; corner++) {
         let column = x[corner & 1u] + size * z[(corner >> 1u) & 1u];
         let height = select(y0, y1, (corner & 4u) != 0u);
+        if light_cache.params.z > 0.0 && light_cache.head.x == 0u {
+            let at_node = lo + vec2(corner & 1u, (corner >> 1u) & 1u);
+            request_light(index, vec3(at_node.x % size, height, at_node.y % size));
+        }
         words[corner] = head.y + LIGHT_CACHE_NODE_WORDS * (column + size * size * height);
     }
     return cloud_light_cache_filter(words, vec3(fract(node.x), y - f32(y0), fract(node.y)));
@@ -118,7 +136,7 @@ fn cloud_light_cache_fine_read(index: u32, at: vec3<f32>) -> array<vec4<f32>, 2>
 // as the density read gives it: positive with light, negative where the
 // level holds clear air there (an empty entry or above its bricks), which
 // covers its share without light, and zero where it holds nothing.
-fn cloud_light_cache_coarse_read(level: WeatherVolumeLevel, point: vec3<f32>,
+fn cloud_light_cache_coarse_read(index: u32, level: WeatherVolumeLevel, point: vec3<f32>,
                                  value: ptr<function, array<vec4<f32>, 2>>) -> f32 {
     let side = level.atlas.y;
     let layers = level.atlas.z;
@@ -146,6 +164,9 @@ fn cloud_light_cache_coarse_read(level: WeatherVolumeLevel, point: vec3<f32>,
     var words: array<u32, 8>;
     for (var corner = 0u; corner < 8u; corner++) {
         let at = lo + vec3(corner & 1u, (corner >> 2u) & 1u, (corner >> 1u) & 1u);
+        if light_cache.params.z > 0.0 && light_cache.head.x == 0u {
+            request_light(index, brick * n + at);
+        }
         words[corner] = base + LIGHT_CACHE_NODE_WORDS * (at.x + n * (at.z + n * at.y));
     }
     *value = cloud_light_cache_filter(words, f);
@@ -170,7 +191,7 @@ fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSam
         var share = 0.0;
         if level.shape.y > 0.5 {
             if light_cache.levels[2u * index].x != 3u { continue; }
-            share = cloud_light_cache_coarse_read(level, volume_point, &value);
+            share = cloud_light_cache_coarse_read(index, level, volume_point, &value);
         } else {
             let at = cloud_light_cache_fine(index, level, volume_point);
             if at.w > 0.0 {
@@ -213,52 +234,30 @@ fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSam
 // Where the low-Sun path already read the Sun path for this sample (`shared_sun`
 // not negative), its Sun depth stands in, so the sample reads it once.
 fn cloud_daylight_cached(world: vec3<f32>, cache: CloudLightCacheSample, distance: f32,
-                         transmission: f32, shared_sun: f32, extinction: f32) -> CloudDaylightLight {
+                         transmission: f32, shared_sun: f32) -> CloudDaylightLight {
     let local = cloud_daylight_local(distance, transmission) * cache.weight;
-    let confidence = light_cache.params.z;
     if shared_sun >= 0.0 {
-        return CloudDaylightLight(shared_sun, local * confidence, cache.probes);
+        return CloudDaylightLight(shared_sun, local, cache.probes);
     }
-    let path = mapping.path_border.xyz;
-    let segment = local * confidence;
-    let endpoint = world + path * (segment * cache.day.y);
-    // When the cache ages faster than it can be filled, measure the
-    // neighbourhood on the same Sun path. The path supplies depth at
-    // both ends of a sky probe. Compare its mean density to the current
-    // eroded view sample just as for the cached side neighbours.
-    let reach = (1.0 - confidence) * min(560.0, max(0.0, cloud.heights.y - endpoint.y) / path.y);
-    let depths = cloud_sun_depths(endpoint, endpoint.y + reach * path.y);
-    var probes = cache.probes;
-    var toward = depths.x;
-    if reach > 0.0 {
-        let mean = max(0.0, depths.x - depths.z) / reach;
-        // A broad interval straddles both sides of the eroded surface.
-        // Replace its near part with the extinction already measured on
-        // this ray, retaining the distant occluder behind the interval.
-        let near = min(72.0, reach);
-        let front = near * extinction;
-        let tail = (reach - near) * mean;
-        toward = mix(toward, depths.z + front + tail, local * (1.0 - confidence));
-        let escape = cloud_sky_open(vec3(extinction, front, tail));
-        probes = mix(vec3(escape, mean, min(extinction, mean)), probes, confidence);
-    }
-    return CloudDaylightLight(segment * cache.day.x + toward, local, probes);
+    let endpoint = world + mapping.path_border.xyz * (local * cache.day.y);
+    return CloudDaylightLight(local * cache.day.x + cloud_sun_depths(endpoint, endpoint.y).x,
+        local, cache.probes);
 }
 
 // The low-Sun path from the cache: its front over the chord the view weight
 // keeps, then one read of the Sun path, offset by the cached key-plane filter.
 fn cloud_valley_low_cached(world: vec3<f32>, point: vec3<f32>, cache: CloudLightCacheSample,
                            distance: f32, twilight: f32, refine: f32) -> vec2<f32> {
-    let local = cloud_valley_low_local(distance, refine) * cache.weight * light_cache.params.z;
+    let local = cloud_valley_low_local(distance, refine) * cache.weight;
     let reach = local * cloud_valley_low_reach(point, twilight);
     let tail = cloud_sun_depths(world + mapping.path_border.xyz * reach, world.y);
-    let toward = local * cache.low.x + max(0.0, tail.x + twilight * refine * cache.low.y * light_cache.params.z);
+    let toward = local * cache.low.x + max(0.0, tail.x + twilight * refine * cache.low.y);
     return vec2(toward, toward + max(0.0, tail.y - tail.z));
 }
 
 fn cloud_valley_low_cached_light(cache: CloudLightCacheSample, distance: f32,
                                  transmission: f32) -> CloudLowLight {
-    let weight = cloud_valley_low_relief(distance, transmission) * cache.weight * light_cache.params.z;
+    let weight = cloud_valley_low_relief(distance, transmission) * cache.weight;
     return CloudLowLight(weight, cache.probes, cache.sky_far);
 }
 
@@ -305,10 +304,53 @@ fn cloud_light_cache_fill_node(volume_point: vec3<f32>, word: u32) {
 
 // One job a workgroup: a fine level's column of heights, or a coarse slot's
 // node brick. Jobs follow the header's fixed words.
+// Re-resolve the coordinates through this frame's mappings. A moved
+// window may make the request less useful, never a write to a stale slot.
+fn refresh_visible_light(bucket: u32) {
+    if bucket == 0u { return; }
+    let key = atomicExchange(&light_cache.requests[bucket], 0u);
+    if key == 0u { return; }
+    let index = (key >> 27u) - 1u;
+    let at = vec3(key, key >> 18u, key >> 9u) & vec3(511u);
+    let level = weather_volume.levels[index];
+    let head = light_cache.levels[2u * index];
+    var node: vec3<f32>;
+    var word: u32;
+    if head.x == 3u {
+        let n = LIGHT_CACHE_BRICK_NODES;
+        let brick = at / n;
+        let side = level.atlas.y;
+        let entry = weather_page(level.atlas.x + brick.x + side * (brick.z + side * brick.y));
+        if entry == 0u || entry == WEATHER_MISSING { return; }
+        let slot = entry - 1u;
+        if !cloud_light_cache_ready(slot) { return; }
+        let local = at % n;
+        node = vec3<f32>(brick * u32(WEATHER_BRICK) + 2u * local);
+        word = light_cache.head.w + LIGHT_CACHE_NODE_WORDS *
+            (slot * n * n * n + local.x + n * (local.z + n * local.y));
+    } else if head.x == 1u {
+        let shape = light_cache.levels[2u * index + 1u];
+        let size = shape.w;
+        let column = (head.z + at.x) % size + size * ((head.w + at.z) % size);
+        node = vec3<f32>(at) + 0.5;
+        word = head.y + LIGHT_CACHE_NODE_WORDS * (column + size * size * at.y);
+    } else { return; }
+    let point = vec3(level.metres.x + node.x * level.metres.z, level.metres.w + node.y * level.shape.x,
+        level.metres.y + node.z * level.metres.z);
+    cloud_light_cache_fill_node(point, word);
+    atomicAdd(&light_cache.counters[2], 1u);
+    let count = atomicAdd(&light_cache.requests[0], 1u) + 1u;
+    atomicMax(&light_cache.counters[3], count);
+}
+
 @compute @workgroup_size(128)
 fn fill_light_cache(@builtin(workgroup_id) group: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
                     @builtin(local_invocation_index) lane: u32) {
     let job_index = group.x + groups.x * group.y;
+    if groups.y == 2u {
+        refresh_visible_light(128u * job_index + lane);
+        return;
+    }
     if job_index >= light_cache.head.y { return; }
     let job = vec4(light_cache.words[4u * job_index], light_cache.words[4u * job_index + 1u],
         light_cache.words[4u * job_index + 2u], light_cache.words[4u * job_index + 3u]);
