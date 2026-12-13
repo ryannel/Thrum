@@ -281,6 +281,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - GAME-SDK assumes: a game's rules may not use atomics, locks, lazy statics, thread-locals or unsafe code at all, as `SIM-2D` WP4 refuses them for the engine's rule packages. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: WP51 changes every save, recording and join-image identity once; none made before it loads. ([plan](GAME-SDK/PLAN.md))
 - GAME-SDK assumes: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow. ([plan](GAME-SDK/PLAN.md))
+- GAME-SDK assumes: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder. ([plan](GAME-SDK/PLAN.md))
 - SIM-3D assumes: shapes are spheres, capsules and cuboids, and a level's fixed collision is models' triangles, terrain heights and boxes, as the game SDK's design names them. A cuboid can be turned and scaled, but nothing spins or is pushed: no rigid bodies. ([plan](SIM-3D/PLAN.md))
 - SIM-3D assumes: a model's triangles and a terrain stop a shape from both sides and have no inside. A box is solid through. ([plan](SIM-3D/PLAN.md))
 - SIM-3D assumes: the sizes proved are 10,000 colliders with up to 2,000 of them asking each tick, V1's representative scene, and worlds within 32,768 units of the origin, which holds the showcase's 36 km terrain. A question asked farther out is refused, because a contact there would be coarser than the game is told it is. ([plan](SIM-3D/PLAN.md))
