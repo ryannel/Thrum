@@ -405,3 +405,9 @@
   2700 seconds after publication. All four verdicts, the legacy bisect, all 28 file tests and
   `./dev check` passed. Production timing and pins are unchanged.
   [WP7.1 observations](../../../.orchestrate/evidence/BASELINE-GUARD/WP7/trace.md)
+
+- WP7.1 after review. At `96020b785` each capture reports its compared bytes. Only the final
+  byte differs in the mismatch. Ignoring that byte lost confirmation and failed the test.
+  The same 20-second parent stall expired checkpoint 44 on both GATE-TIME WP43 and its parent.
+  Whether WP43 affected the frequency is unknown. The repair passed the stall, all 28 file tests
+  and the item and project checks. [Evidence](../../../.orchestrate/evidence/BASELINE-GUARD/WP7/revision/trace.md)
