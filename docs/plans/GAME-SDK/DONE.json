@@ -2216,7 +2216,7 @@
       "items": [
         {
           "id": "WP60.1",
-          "statement": "Load the cooked field on a named layer through the public crate with default features disabled. Compare fixed-level hits and public samples with source and decoded fine triangles at vertices, folded centre, both half cells, across x and z seams and at the last corner on both grids. Outside returns absent. For height, weight and relief use the first fixture tolerances in the design. Compare normals, exact nearest class including ties and both 00\u201311 continuous fields against hand values distinguishing bilinear interpolation. Document precision and prove an intentionally flipped diagonal fails.",
+          "statement": "Load the cooked field on a named layer through the public crate with default features disabled. Compare fixed-level hits, public samples and the documented terrain probe with source and decoded fine triangles at vertices, folded centre, both half cells, across x and z seams and at the last corner on both grids. Outside returns absent. For height, weight and relief use the first fixture tolerances in the design. Compare normals, exact nearest class including ties and both 00\u201311 continuous fields against hand values distinguishing bilinear interpolation. Document precision. Guard: the folded cell detects a flipped diagonal. Record: public probe results on both grids.",
           "check": "python3 scripts/sdk_landscape.py footing cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2234,7 +2234,7 @@
       "items": [
         {
           "id": "WP61.1",
-          "statement": "From a clean outside project run thrum cook --target mac twice and compare source and product IDs. Change bank, material and mark separately at the same paths and label. Verify invalidation and reuse per design. Substitute an old root, corrupt payload and unsupported cooked version. Demand a named diagnostic and recovery, preserving the last good publication after failed conversion. No dependency or lockfile change.",
+          "statement": "Cook a clean outside project twice for Mac at one dependency pin and lockfile. Compare source and product IDs for repeat, bank, swatch and camera mark edits at fixed paths and label against the design reuse rules. Diagnose an old root, corrupt payload and unsupported cooked version by key with recovery. Failed conversion preserves the last good publication. Record: outside recook and recovery. Guard: with game record, terrain key and layer fixed, run the multiplayer handshake on loaded catalogs. Accept identical rule data cooked for Mac and web and a swatch-only edit. Refuse separate single-vertex changes to height, class (scree to earth), weight and relief. The last three reuse collision.",
           "check": "python3 scripts/sdk_landscape.py identity cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2292,7 +2292,7 @@
     },
     {
       "id": "WP64",
-      "name": "An outside project captures four marks and sees its edits on the same Mac pin",
+      "name": "An outside project captures four camera marks and sees its edits on the same Mac pin",
       "status": "not_started",
       "quality_bar": "TERRAIN WP1's Horizon Forbidden West ridge separation and ATMOSPHERE WP18's Red Dead Redemption 2 daylight for continuity at trail height and depth from above. Judge integration on bare ground.",
       "items": [
@@ -2314,7 +2314,7 @@
     },
     {
       "id": "WP65",
-      "name": "Hardware Chrome captures the same bare ground and marks",
+      "name": "Hardware Chrome captures the same bare ground and camera marks",
       "status": "not_started",
       "quality_bar": "TERRAIN WP1's Horizon Forbidden West ridge separation and ATMOSPHERE WP18's Red Dead Redemption 2 daylight for continuity at trail height and depth from above. Judge integration on bare ground.",
       "items": [
@@ -2336,13 +2336,13 @@
     },
     {
       "id": "WP66",
-      "name": "A survey cooks one bounded flowing reach",
+      "name": "A survey cooks one bounded flowing river reach",
       "status": "not_started",
       "quality_bar": "The installed SDK's one-crate examples and typed diagnostics. Independent input values and decoded products agree under the documented import precision.",
       "items": [
         {
           "id": "WP66.1",
-          "statement": "Bind an ordered bend to a terrain. Exercise spring and stage inputs on small fixtures, solve offline and reload by key. Check positive through-flow to the receiver and a dry tongue. Changing bed, discharge or roughness invalidates the solve. Reject missing boundary, reversed section, spill, disconnected pool cutting the route and folded wet-footprint disagreement by section or coordinate. Report probe depth, velocity and loss for a missing riffle. Document units and measure solve cost.",
+          "statement": "Bind an ordered bend to a terrain. Exercise spring and stage inputs on small fixtures, solve offline and reload by key. Check positive through-flow to the receiver and a dry tongue. Changing bed, discharge or roughness invalidates the solve. Reject missing boundary, reversed section, spill, disconnected pool cutting the route and folded wet-footprint disagreement by section or coordinate. Document units and reproduce probe depth, velocity and loss for a missing riffle using the public river cook diagnostic. Guard: small solve and refusal cases. Record: diagnostic and solve cost.",
           "check": "python3 scripts/sdk_landscape.py reach cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2364,7 +2364,7 @@
       "items": [
         {
           "id": "WP67.1",
-          "statement": "Load the solved reach through the public catalog. At both banks, centre, zero depth, dry tongue, pool, riffle and outside compare public level, depth and current or absence with the WATERS map. Reject a chart from the previous bed. Check mist inputs over wet and dry nodes.",
+          "statement": "Compare the public rule sample with the loaded WATERS chart at both banks, centre, zero depth, dry tongue, pool, riffle and outside for level, depth and current or absence. Check wet and dry mist inputs and refuse a stale bed. With terrain, game record and river key fixed, accept Mac and web cooks of the same chart in the handshake. Refuse a fresh solve with changed discharge and a verified change in sampled current. Guard: chart queries, stale bed and handshake cases.",
           "check": "python3 scripts/sdk_landscape.py banks cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2407,7 +2407,7 @@
     },
     {
       "id": "WP69",
-      "name": "Hardware Chrome follows the same reach and views",
+      "name": "Hardware Chrome follows the same river reach and views",
       "status": "not_started",
       "quality_bar": "RIVERS WP5's Red Dead Redemption 2 shallows and reflective pools, with ENVIRONMENT WP1's mountain weather for the changing sky.",
       "items": [
@@ -2472,7 +2472,7 @@
       "items": [
         {
           "id": "WP71.1",
-          "statement": "Cook two variants of one plant family, a rock and deadwood. Check material cutoff, anchor, wind weights, distance products and grounded transforms against input. Reorder instances and replace one family. Preserve string IDs, tagged hero transforms and unaffected products. Exercise trail and wet-area exclusions separately. Reject duplicate IDs, missing variants and ordinary placements inside exclusions. Document inputs.",
+          "statement": "Cook a two-variant plant family, rock and deadwood. Document and check the design\u2019s cutout and transform limits, root, bend weights and distance products. Compare actual bound mesh and material keys by string ID for seeds 0, 1 and 2 against variants 0, 1 and 0 before and after reversing placement order. Change only the first seed to 1 and verify only that binding changes, preserving IDs and grounded transforms. Replace one family and retain hero transforms and unrelated products. Exercise trail and wet-area exclusions separately. Reject duplicate IDs, missing variants and ordinary placements inside exclusions. Guard: binding and refusal cases. Record: cooked family products.",
           "check": "python3 scripts/sdk_landscape.py families cpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2493,7 +2493,7 @@
       "items": [
         {
           "id": "WP72.1",
-          "statement": "V07. Follow one identified tree and nearby rock and wood through a distance transition and reflected view, then repeat after a family replacement at the same engine pin. Check selected representations, shadow and reflection participation, replacement hashes and stable anchors.",
+          "statement": "V07. Follow an identified tree, rock and deadwood through a distance transition and reflected view. With tree ID and anchor fixed, compare submitted mesh and material products for seeds 0 and 1 against their respective variants at both distances. Repeat after family replacement on the same pin. Record: actual device submissions, replacement hashes, shadow and reflection participation and stable anchors.",
           "check": "python3 scripts/sdk_landscape.py stand mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2505,7 +2505,7 @@
         },
         {
           "id": "WP72.2",
-          "statement": "V07. Follow one identified tree and nearby rock and wood through a distance transition and reflected view, then repeat after a family replacement at the same engine pin. Check selected representations, shadow and reflection participation, replacement hashes and stable anchors.",
+          "statement": "V07. Follow an identified tree, rock and deadwood through a distance transition and reflected view. With tree ID and anchor fixed, compare submitted mesh and material products for seeds 0 and 1 against their respective variants at both distances. Repeat after family replacement on the same pin. Record: actual device submissions, replacement hashes, shadow and reflection participation and stable anchors.",
           "check": "python3 scripts/sdk_landscape.py stand web",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -2527,7 +2527,7 @@
       "items": [
         {
           "id": "WP73.1",
-          "statement": "V08. Capture two passes of one timed route per target. For each ten-second half and stationary overlook recompute frame median and p95. Reconcile CPU and available GPU timings, visible and transition counts, mesh, texture and instance residency, peak staging memory, upload bytes and quality with renderer records and terrain, water, sky, vegetation, shadow and reflection timings with pass names. Toggle plants to verify attribution. Identify shared work and unavailable hardware counters explicitly. Record device and load.",
+          "statement": "V08. Use the documented public profile report for two passes of one timed route per target. For each ten-second half and stationary overlook recompute median and p95 from measured frame durations independently of fixed playback steps. Reconcile CPU and available GPU timings, visible and transition counts, mesh, texture and instance residency, peak staging memory, upload bytes and quality with renderer records and terrain, water, sky, vegetation, shadow and reflection timings with pass names. Toggle plants to verify attribution. Identify shared work and unavailable hardware counters explicitly. Record: device, load and measured interval reports.",
           "check": "python3 scripts/sdk_landscape.py profile mac",
           "target": "mac-metal",
           "builder_result": "open",
@@ -2536,7 +2536,7 @@
         },
         {
           "id": "WP73.2",
-          "statement": "V08. Capture two passes of one timed route per target. For each ten-second half and stationary overlook recompute frame median and p95. Reconcile CPU and available GPU timings, visible and transition counts, mesh, texture and instance residency, peak staging memory, upload bytes and quality with renderer records and terrain, water, sky, vegetation, shadow and reflection timings with pass names. Toggle plants to verify attribution. Identify shared work and unavailable hardware counters explicitly. Record device and load.",
+          "statement": "V08. Use the documented public profile report for two passes of one timed route per target. For each ten-second half and stationary overlook recompute median and p95 from measured frame durations independently of fixed playback steps. Reconcile CPU and available GPU timings, visible and transition counts, mesh, texture and instance residency, peak staging memory, upload bytes and quality with renderer records and terrain, water, sky, vegetation, shadow and reflection timings with pass names. Toggle plants to verify attribution. Identify shared work and unavailable hardware counters explicitly. Record: device, load and measured interval reports.",
           "check": "python3 scripts/sdk_landscape.py profile web",
           "target": "chrome-webgpu",
           "builder_result": "open",

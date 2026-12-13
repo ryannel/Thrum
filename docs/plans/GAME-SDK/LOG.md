@@ -1739,3 +1739,11 @@
 - 2026-12-13 Owner: "Its requirements on Thrum's SDK and capabilities come first; plan them ahead of other unstarted GAME-SDK feature work, but behind the round-one guardrail fixes already planned." "A creative edit to the valley must not need a new engine pin, or any change to Thrum or to v1-game."
   Kept the review fixes together (WP46 is round one, WP47–WP56 are round-two fixes). Inserted [WP57–WP73](DESIGN.md#external-terrain-and-capture) before WP4. V01–V03 reach Mac in WP64 and bare ground reaches Chrome in WP65. V04–V08 follow. "Thrum owns the public engine boundary. The valley's authoring and conversion are theirs."
 - 2026-12-13 Valley team answered in the handoff during planning. Applied the fine triangle interpolation and tolerances, held camera and lighting controls, independent edits, trial hydraulics and measurement intervals. The trial bed and family deliveries remain external.
+- 2026-12-13 Design review of WP57–WP73, Must Fix 1. WP60–WP61 bind the loaded grid and rule-readable
+  planes to rule-set identity. WP61 tests handshake refusal for independent height, class, planting weight
+  and relief edits under the same key, with matching cross-target and cosmetic controls. WP67 applies
+  the same rule to the solved chart and checks a changed current against matching target cooks.
+- 2026-12-13 Must Fix 2. WP71 selects the family variant by seed modulo count and checks bound mesh and
+  material by stable ID across placement reorder and a seed-only edit. WP72 checks the submitted products
+  at both distances on Mac and Chrome. Took all three suggestions to document supported plant inputs,
+  reproducible probes and measured intervals, and distinguish camera marks and river reaches.

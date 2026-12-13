@@ -8039,7 +8039,7 @@ advanced explicitly, and captures and timing records stay in the work package's 
 
 From 13 December 2026 the forest valley is an independent SDK consumer. This design follows inspection of
 the V01–V08 log, example index 7f99e2f8460a, the SDK tool and the proving ground. First a maker can change
-a bank and see it under daylight from their own four marks. Walking over a tile edge changes neither footing
+a bank and see it under daylight from their own four camera marks. Walking over a tile edge changes neither footing
 nor shading abruptly. The second target loads the same world. The owner and valley team own generation,
 conversion, asset selection, composition, routes and artistic acceptance. Nothing in Thrum reads their index,
 runs their builder, depends on a sibling checkout, or changes either V1 project, pins or baselines.
@@ -8086,7 +8086,13 @@ Report signature or ownership problems in LOG for planner resolution before buil
   independent triangle evaluation, decoded fine draw coordinates and SIM-3D queries on both sides of the
   00–11 diagonal, at both tile edges and at the far corner. For example a unit rise at 11 alone yields
   0.5 m at centre, where bilinear height would give 0.25 m. Use SIM-3D's existing Heightfield and fixed
-  level. Carry the same solid identity into rule compatibility, apply changed solids on restart.
+  level. Apply changes to rule data on restart.
+- At catalog load, extend the game record digest in the handshake with the terrain key and a digest of
+  the canonical data the rules actually read. Include grid dimensions, origin, spacing, heights (which
+  determine normals and the solid), resolved class keys, planting weights and relief in grid order.
+  Hash once from the loaded values. A record referencing the same key can otherwise hide a changed plane.
+  Keep the solid subkey for collision reuse. A change from scree to earth changes rule-set identity even
+  with identical collision. A new scree swatch, camera mark, project label or target recipe does not.
 - Cook cullable tiles internally from that grid via CONTENT-LOOP, duplicating common vertices from the
   same samples and using adjacent samples for normals. Use 64-cell tiles for the trial and include partial last tiles. Start at full detail,
   including through shorelines, so no independent edge simplification or LOD history changes are required.
@@ -8102,7 +8108,7 @@ Report signature or ownership problems in LOG for planner resolution before buil
   to the browser. A changed camera reuses terrain, a changed bank invalidates collision, draw and dependent
   river, a material replacement preserves collision. A new process suffices for creative iteration.
 - Named views use finite eye, nonzero direction independent of world up, vertical FOV in (0,180) degrees
-  and positive pixel dimensions. Reject duplicate or unknown marks and unsafe output paths. Reset to one
+  and positive pixel dimensions. Reject duplicate or unknown camera marks and unsafe output paths. Reset to one
   starting state and fixed history warm-up per view, advance to the requested tick with held environment,
   and record actual submitted view, lens, extent, tick, light/time, quality, recipe, fallback, adapter,
   project label, source and loaded product IDs and engine revision beside the image. Compare repeated held
@@ -8111,7 +8117,7 @@ Report signature or ownership problems in LOG for planner resolution before buil
 
 ### Later consumers of the same catalog
 
-**V04 and V06.** Bind one optional reach to the terrain key. Accept ordered downstream sections with centre
+**V04 and V06.** Bind one optional river reach to the terrain key. Accept ordered downstream sections with centre
 and left/right limits in world x/z metres, a bounded solve extent and spacing, Manning n in s/m^(1/3),
 a spring point, radius (m) and discharge (m³/s) or upstream seed, extent, stage and range (m), and downstream
 receiver seed, extent and low stage (m). Treat the supplied conditions as a trial. Sections delimit and
@@ -8122,17 +8128,26 @@ reach, cost cells and solve time offline, cache by terrain, survey, boundaries a
 already supplies Grid, Declaration, solve, key and write. Check connected positive depth from inlet to
 receiver and escapes across the declared banks. Identify section and world position on failure.
 Load the same chart into WATERS on both targets. A public water sample at x/z returns absent on dry ground,
-otherwise level, depth and current from that map. Return probe velocity, depth and chart loss in W/m² for a failed riffle or pool trial. Use the map for reflections and mist support as well.
+otherwise level, depth and current from that map. Rules can read this sample, so extend the same
+catalog digest with chart presence, grid registration, wet coverage and canonical level, depth and current
+data in grid order. Use the same solved values across targets. Reflection settings stay cosmetic.
+Return probe velocity, depth and chart loss in W/m² for a failed riffle or pool trial. Use the map for reflections and mist support as well.
 
 **V05.** Expose existing ENVIRONMENT controls through settings and held tick presets with units, ranges
 and supported or experimental status. One state drives ATMOSPHERE daylight, CLOUDS cover and mist and
 WATERS wind. Supply solved positive-depth surface support to mist over the river and fine heights elsewhere.
 Replay project camera samples and timed edits through the same clock. Reflections follow the active recipe.
 
-**V07.** Accept catalog families referring to cooked mesh and material variants, coverage cutoff, root
+**V07.** Accept catalog families referring to cooked mesh and material variants, cutout mode, root
 anchor, bend weights and distance representations. The project supplies stable string instance IDs, family,
-transform, variation seed, exclusions and protected IDs. Check exclusions for ordinary placements and
-preserve explicit protected placements. Use ground samples for attachment. Bind living instances to
+transform, variation seed, exclusions and protected IDs. Document root position in world metres, finite
+clockwise yaw in degrees viewed from above, positive finite uniform scale and opaque or cutout coverage
+(alpha below 0.5 discarded in colour and Sun depth). At binding, select the zero-based entry in the
+family’s declared variant list by unsigned seed modulo variant count. Group instances by the selected
+mesh and material and use that variant’s distance products across views and shadows. Instance order
+cannot affect selection. The stable ID still supplies wind phase and a seed edit leaves the root fixed.
+Check exclusions for ordinary placements and preserve explicit protected placements.
+Use ground samples for attachment. Bind living instances to
 VEGETATION's wind, view selection, shadow and reflection paths and inert wood and rock to cooked placements.
 Reuse family products across instances and update changed families by key. No procedural forest authoring.
 
@@ -8145,6 +8160,9 @@ counters with reasons, use asynchronous timing and never wait for readback to ad
 
 The team's 13 December answers distinguish their trial from the independent SDK fixtures. Provide the public
 probe, shot and reporting commands so the team can run these comparisons on revision 7f99e2f8460a.
+Show the installed commands in the delivery guide. Use the terrain probe at world x/z for WP60 samples,
+the river cook diagnostic at the trial probe for WP66 velocity, depth and loss, and the WP73 profile
+report for measured frame costs by interval. Fixed playback time identifies the interval only.
 Keep the inputs and expected values on their side. The eleven probes include the x = 64 m seam at z = −32 m
 and its neighbours at ±0.25 m, both sloping half cells and all four classes. Use their exact four vectors
 with world up, no roll, 58° vertical, 1280 × 720. Hold clear Sun elevation 38°, azimuth 235° clockwise from

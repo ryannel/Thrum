@@ -11,6 +11,7 @@
 - Assumption: a game's rules may not use atomics, locks, lazy statics, thread-locals or unsafe code at all, as `SIM-2D` WP4 refuses them for the engine's rule packages.
 - Assumption: WP51 changes every save, recording and join-image identity once; none made before it loads.
 - Assumption: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow.
+- Assumption: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder.
 
 ## WP1 Scenes, phases and rules in plain Rust against one crate: done
 
@@ -153,17 +154,17 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP63 Offscreen Metal draws a project's tiled ground in daylight
 
-## WP64 An outside project captures four marks and sees its edits on the same Mac pin
+## WP64 An outside project captures four camera marks and sees its edits on the same Mac pin
 
-## WP65 Hardware Chrome captures the same bare ground and marks
+## WP65 Hardware Chrome captures the same bare ground and camera marks
 
-## WP66 A survey cooks one bounded flowing reach
+## WP66 A survey cooks one bounded flowing river reach
 
 ## WP67 A game queries both banks of the cooked river
 
 ## WP68 Offscreen Metal shows the bend, dry gravel and running shallows
 
-## WP69 Hardware Chrome follows the same reach and views
+## WP69 Hardware Chrome follows the same river reach and views
 
 ## WP70 A game holds sunset and replays cloud and river mist edits
 
