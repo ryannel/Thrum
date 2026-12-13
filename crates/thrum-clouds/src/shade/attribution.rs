@@ -51,12 +51,16 @@ pub(crate) const ARMS: [CostArm; 9] = [
 /// Ticks each march arm holds.
 pub(crate) const MARCH_TICKS: u64 = 120;
 
-/// The view march's sources, each arm removing one more than the last. The
-/// trace reads the arm's index from the fourth volume word.
+/// The view march's sources, each arm after the formation arm removing one
+/// more than the last. The trace reads the arm's word from the fourth volume
+/// word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MarchArm {
     /// The production march.
     Production,
+    /// The production march with the formation bounds, not the page tables,
+    /// as its empty-space traversal.
+    FormationBounds,
     /// Each lit sample takes a constant source: no light reads or arithmetic.
     ConstantLighting,
     /// Also no erosion reads: thresholds at their means, no detail noise.
@@ -68,8 +72,9 @@ pub(crate) enum MarchArm {
 }
 
 /// The cycle the knob's value 3 runs, by `(tick / MARCH_TICKS) % len`.
-pub(crate) const MARCH_ARMS: [MarchArm; 5] = [
+pub(crate) const MARCH_ARMS: [MarchArm; 6] = [
     MarchArm::Production,
+    MarchArm::FormationBounds,
     MarchArm::ConstantLighting,
     MarchArm::NoErosionReads,
     MarchArm::NoDensityReads,
@@ -92,6 +97,7 @@ impl MarchArm {
             Self::NoErosionReads => 2.0,
             Self::NoDensityReads => 3.0,
             Self::MarchSkipped => 4.0,
+            Self::FormationBounds => 5.0,
         }
     }
 }

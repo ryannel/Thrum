@@ -227,7 +227,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
     }
     let bank=cloud_bank_weight(cloud.bank_noise.w);
     var distance=begin;var samples=0u;
-    if cloud_march_arm >= 4u { end = begin; }
+    if cloud_march_removes(4u) { end = begin; }
     let daylight_available = select(0.0, smoothstep(0.38, 0.65, mapping.path_border.y),
         valley_plume_path);
     var occupied_until = 0.0;
@@ -254,7 +254,10 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
         }
         if sparse && in_cloud && !in_ground && distance >= occupied_until {
             previous_density = 0.0;
-            let span = cloud_ray_interval(air_camera + ray * distance, ray);
+            // The read's footprint grows with distance, at least the pixel's
+            // and half the occupied step.
+            let spread = max(pixel_angle, 0.0009);
+            let span = cloud_view_interval(air_camera + ray * distance, ray, distance, spread);
             if span.x > 0.25 {
                 distance = min(end, distance + span.x);
             }
@@ -293,7 +296,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
             // interiors reuse the probe, including its material footprint.
             let probe_at = distance + step * jitter;
             let footprint = max(probe_at * pixel_angle, 0.5 * step);
-            if cloud_march_arm < 3u {
+            if !cloud_march_removes(3u) {
                 probe = cloud_full_column(air_camera + ray * probe_at, footprint);
             }
             reuse_probe = true;
@@ -332,12 +335,12 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
         }
         if in_cloud && detail > 0.0 {
             var placed = vec4(0.0);
-            if cloud.density_profile.y != 0.0 && cloud_march_arm < 3u {
+            if cloud.density_profile.y != 0.0 && !cloud_march_removes(3u) {
                 placed = cloud_placed(point, footprint);
             }
             let material_footprint = select(footprint, max(footprint, 0.5 * step), WEATHER_SHARED_KEYS);
             var column = probe;
-            if !reuse_probe && cloud_march_arm < 3u {
+            if !reuse_probe && !cloud_march_removes(3u) {
                 column = cloud_full_column(point, material_footprint);
             }
             previous_density = column.x;
@@ -347,7 +350,7 @@ fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool
                 sigma += detailed_sigma;
                 column.y += placed.y;
                 column.z += placed.z;
-                if upper_sigma > 0.0 && cloud_march_arm >= 1u {
+                if upper_sigma > 0.0 && cloud_march_removes(1u) {
                     radiance += detailed_sigma * (0.02 * sun_base + 0.4 * cloud_ambient[0].rgb);
                 } else if upper_sigma>0.0 {
                     let deck_fraction = select(1.0, column.w / upper_sigma, WEATHER_SHARED_KEYS && sparse);

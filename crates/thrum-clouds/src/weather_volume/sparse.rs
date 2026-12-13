@@ -184,6 +184,11 @@ pub(super) struct Sparse {
     headers: Vec<LevelFill>,
     jobs: Vec<[u32; 4]>,
     pipeline: wgpu::ComputePipeline,
+    /// Writes each filled brick's occupancy mask after the fill.
+    occupy: wgpu::ComputePipeline,
+    occupy_bind: wgpu::BindGroup,
+    /// The masks' first word in the view buffer.
+    mask_word: u32,
     job_buffer: wgpu::Buffer,
     header_buffer: wgpu::Buffer,
     geometry_buffer: wgpu::Buffer,
@@ -197,6 +202,9 @@ pub(super) struct Resources<'a> {
     pub(super) module: &'a wgpu::ShaderModule,
     pub(super) profiles: &'a wgpu::Buffer,
     pub(super) profiles_view: &'a wgpu::TextureView,
+    /// The view buffer, and the byte offset of the slots' occupancy masks.
+    pub(super) view: &'a wgpu::Buffer,
+    pub(super) mask_offset: u64,
 }
 
 impl Sparse {
@@ -296,6 +304,38 @@ impl Sparse {
                 },
             ],
         });
+        // The occupancy masks of the bricks each recording fills, from their
+        // stored nodes, for the view march's empty-space traversal.
+        let occupy = device.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some("cloud weather volume brick occupancy"),
+            layout: None,
+            module: resources.module,
+            entry_point: Some("occupy_bricks"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
+        let occupy_bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("cloud weather volume brick occupancy"),
+            layout: &occupy.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: resources.profiles.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: header_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: job_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: resources.view.as_entire_binding(),
+                },
+            ],
+        });
         let grids = levels
             .iter()
             .zip(&layers)
@@ -322,6 +362,10 @@ impl Sparse {
             plumes: [None, None, None],
             jobs: Vec::new(),
             pipeline,
+            occupy,
+            occupy_bind,
+            mask_word: u32::try_from(resources.mask_offset / 4)
+                .map_err(|_| Error::DeviceLimit("weather volume view"))?,
             job_buffer,
             header_buffer,
             geometry_buffer,
@@ -487,7 +531,7 @@ impl Sparse {
             }
         }
         queue.write_buffer(&self.header_buffer, 0, bytemuck::cast_slice(&self.headers));
-        let count = [self.jobs.len() as u32, 0, 0, 0];
+        let count = [self.jobs.len() as u32, self.mask_word, 0, 0];
         queue.write_buffer(&self.job_buffer, 0, bytemuck::cast_slice(&[count]));
         queue.write_buffer(&self.job_buffer, 16, bytemuck::cast_slice(&self.jobs));
         self.last_upload_bytes +=
@@ -800,6 +844,13 @@ impl Sparse {
         pass.set_bind_group(0, &self.bind, &[]);
         pass.dispatch_workgroups(
             NODE_COUNT.div_ceil(64),
+            jobs.min(MAX_JOBS_PER_ROW),
+            jobs.div_ceil(MAX_JOBS_PER_ROW),
+        );
+        pass.set_pipeline(&self.occupy);
+        pass.set_bind_group(0, &self.occupy_bind, &[]);
+        pass.dispatch_workgroups(
+            1,
             jobs.min(MAX_JOBS_PER_ROW),
             jobs.div_ceil(MAX_JOBS_PER_ROW),
         );

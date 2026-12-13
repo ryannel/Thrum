@@ -446,7 +446,10 @@ impl WeatherVolume {
         // Page tables follow the far index, one u32 entry for each brick.
         let page_offset = size_of_val(view_words.as_slice()) as u64 + far_bytes;
         let page_bytes = 4 * sparse::Sparse::page_entries(&profile.coarse, depth);
-        let view_bytes = page_offset + page_bytes;
+        // Each pool slot's occupancy mask, two words, follows the page tables.
+        let mask_offset = page_offset + page_bytes;
+        let mask_bytes = pool.map_or(0, |pool| 8 * u64::from(pool.slots));
+        let view_bytes = mask_offset + mask_bytes;
         if view_bytes > limits.max_storage_buffer_binding_size
             || view_bytes > limits.max_buffer_size
         {
@@ -466,6 +469,8 @@ impl WeatherVolume {
                     module: &shader,
                     profiles: &profiles,
                     profiles_view: &profiles_view,
+                    view: &view_data,
+                    mask_offset,
                 },
                 profile.coarse.clone(),
                 pool,

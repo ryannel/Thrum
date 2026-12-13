@@ -18,10 +18,29 @@ fn cloud_ray_interval(point: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
     return select(weather, placed, placed.x < weather.x);
 }
 
+// The view march's empty-space bounds: the sparse levels' page tables, one
+// entry for each brick crossed, or the formation bounds for the formation-walk
+// diagnostic and the attribution's formation arm (5). `distance` and `spread`
+// give the read's footprint along the ray.
+fn cloud_view_interval(point: vec3<f32>, ray: vec3<f32>, distance: f32, spread: f32) -> vec2<f32> {
+    if weather_formation_walk() || cloud_march_arm == 5u {
+        return cloud_ray_interval(point, ray);
+    }
+    let offset = vec3(cloud.volume.x, 0.0, cloud.volume.y);
+    let weather = weather_page_interval(point + offset, ray, cloud.bank_noise.w, distance, spread);
+    let placed = cloud_placed_interval(point, ray);
+    if placed.x <= weather.y && weather.x <= placed.y {
+        return vec2(min(weather.x, placed.x), max(weather.y, placed.y));
+    }
+    return select(weather, placed, placed.x < weather.x);
+}
+
 fn cloud_full_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
     let detail_uv = point / 800.0 + vec3(cloud.noise.z, 0.0, cloud.noise.w);
+    // The weather volume's heaped density ignores the detail noise, so only
+    // the procedural column reads it.
     var detail = cloud.density_profile.x;
-    if cloud_march_arm < 2u {
+    if !cloud_march_removes(2u) && !cloud_volume_heaped(point) {
         detail = textureSampleLevel(detail_noise, noise_sampler, detail_uv, erosion_mip(footprint, 12.5)).r;
     }
     return cloud_column(point, footprint, detail, true);

@@ -166,3 +166,46 @@ fn fill_bricks(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocatio
     profiles[index] = word;
     textureStore(profiles_tex, vec3<i32>(texel), unpack4x8unorm(word));
 }
+
+// Each filled brick's occupancy: a bit for each of its 4 x 4 x 4 blocks of two
+// voxels a side, set where any node of the block holds a key above zero. A
+// trilinear read inside a clear block is zero at every key, so the view march
+// skips it (WP47). The masks follow the page tables in the view buffer, whose
+// word the job header's second word gives.
+@group(0) @binding(6) var<storage, read_write> occupancy: array<u32>;
+var<workgroup> occupied: array<atomic<u32>, 2>;
+
+@compute @workgroup_size(64)
+fn occupy_bricks(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
+    let job_index = group.y + group.z * 65535u;
+    let live = job_index < bricks[0].x;
+    if lane < 2u { atomicStore(&occupied[lane], 0u); }
+    workgroupBarrier();
+    var slot = 0u;
+    if live {
+        let job = bricks[job_index + 1u];
+        let fill = coarse_fills[job.y & 15u];
+        slot = job.x;
+        let columns = fill.pool.y;
+        let origin = vec3(
+            (slot % columns) * BRICK_NODES,
+            ((slot / columns) % columns) * BRICK_NODES,
+            fill.pool.x + (slot / (columns * columns)) * BRICK_NODES,
+        );
+        // The block's x, z and y, and its first node.
+        let block = vec3(lane % 4u, (lane / 4u) % 4u, lane / 16u);
+        var held = 0u;
+        for (var i = 0u; i < 27u; i++) {
+            let at = 2u * block + vec3(i % 3u, (i / 3u) % 3u, i / 9u);
+            let texel = origin + at;
+            held |= profiles[texel.x + fill.pool.z * (texel.y + fill.pool.w * texel.z)] & 0xffffffu;
+        }
+        if held != 0u {
+            atomicOr(&occupied[lane / 32u], 1u << (lane % 32u));
+        }
+    }
+    workgroupBarrier();
+    if live && lane < 2u {
+        occupancy[bricks[0].y + 2u * slot + lane] = atomicLoad(&occupied[lane]);
+    }
+}

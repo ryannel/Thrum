@@ -490,3 +490,127 @@ fn weather_ray_interval_with_apron(point: vec3<f32>, ray: vec3<f32>, deck: f32, 
     }
     return vec2(next, max(next, occupied_until));
 }
+
+// The sparse level whose page table bounds every level the heaped read blends
+// at a point (WP47): a level whose window holds the point beyond its blend
+// band and which resolves the footprint takes the read's whole share there.
+// The first sparse level leaves the fine levels' interior empty, so it bounds
+// only points outside the coarsest fine window; the others are never covered
+// where a finer sparse level hands them no share. A brick is resident wherever
+// a formation's filtered support reaches it at a held key, and a coarser
+// level's support holds a finer level's, so an empty entry of the returned
+// level is clear air for the whole read. Its occupancy masks bound the read
+// too. A block whose nodes all hold zero bytes leaves a finer level, sparse or
+// fine, only profiles under the erosion floor: a node is the filtered profile
+// over at least its voxel, and a profile lobe that survives erosion spans at
+// least a baked cell, so it raises every node within reach above 1/255.
+// Returns the level count where no level bounds the point.
+fn weather_page_level(point: vec3<f32>, footprint: f32) -> u32 {
+    let size = f32(weather_volume.grid.x);
+    var outside_fine = true;
+    var first = true;
+    var reach = 0.0;
+    for (var index = 0u; index < weather_volume.grid.w; index++) {
+        let level = weather_volume.levels[index];
+        if level.shape.y <= 0.5 {
+            let uv = (point.xz - level.metres.xy) / level.metres.z;
+            let edge = min(min(uv.x, uv.y), size - max(uv.x, uv.y));
+            outside_fine = edge <= 0.5;
+            continue;
+        }
+        if reach == 0.0 { reach = 4.0 * level.metres.z; }
+        let usable = !first || outside_fine;
+        let p = (point.xz - level.metres.xy) / level.metres.z;
+        let extent = f32(level.atlas.y) * WEATHER_BRICK;
+        let edge = min(min(p.x, p.y), extent - max(p.x, p.y));
+        let scale = min(footprint, reach);
+        let last = index + 1u >= weather_volume.grid.w;
+        first = false;
+        if usable && edge > 0.0 && (edge >= level.shape.z + 1.0 || last)
+            && (scale <= level.metres.z || last) {
+            return index;
+        }
+    }
+    return weather_volume.grid.w;
+}
+
+// The first word of the pool slots' occupancy masks, after the last level's
+// page table.
+fn weather_mask_base() -> u32 {
+    let level = weather_volume.levels[weather_volume.grid.w - 1u];
+    return level.atlas.x + level.atlas.y * level.atlas.y * level.atlas.z;
+}
+
+// Conservative empty-space bounds from the sparse levels' page tables and
+// their bricks' occupancy masks (WP47), in the form `weather_ray_interval` returns:
+// the distance to the first occupied cell and the end of the occupied run
+// after it. A clear cell costs one entry, or one mask word, and no formation
+// is walked. `distance` and `spread` give the read's footprint along the ray,
+// which selects the bounding level.
+fn weather_page_interval(point: vec3<f32>, ray: vec3<f32>, deck: f32,
+                         distance: f32, spread: f32) -> vec2<f32> {
+    if weather_volume.far_index.x == 0u || max(deck, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) > 0.0 {
+        return vec2(0.0, 1e20);
+    }
+    let sign = select(vec3(-1.0), vec3(1.0), ray >= vec3(0.0));
+    let inverse = sign / max(abs(ray), vec3(1e-7));
+    let masks = weather_mask_base();
+    var t = 0.0;
+    var start = -1.0;
+    var run = 0.0;
+    for (var step = 0u; step < 64u; step++) {
+        let at = point + ray * t;
+        // Inflate the footprint so a level hands over before the read does.
+        let footprint = 1.1 * (distance + t) * spread;
+        let index = weather_page_level(at, footprint);
+        if index >= weather_volume.grid.w {
+            // No level bounds the point: treat the rest as occupied.
+            return vec2(select(t, start, start >= 0.0), 1e20);
+        }
+        let level = weather_volume.levels[index];
+        let side = level.atlas.y;
+        let layers = level.atlas.z;
+        let voxel = vec3(level.metres.z, level.shape.x, level.metres.z);
+        let node = vec3(at.x - level.metres.x, at.y - level.metres.w, at.z - level.metres.y) / voxel;
+        let cell = floor(node / WEATHER_BRICK);
+        // The cell's bounds in metres along the ray: a brick, or one of its
+        // blocks; above or below the level's bricks the open slab beyond them.
+        var lo = cell * WEATHER_BRICK * voxel;
+        var hi = lo + WEATHER_BRICK * voxel;
+        var empty = true;
+        if cell.y < 0.0 {
+            lo.y = -1e20;
+            hi.y = 0.0;
+        } else if cell.y >= f32(layers) {
+            lo.y = f32(layers) * WEATHER_BRICK * voxel.y;
+            hi.y = 1e20;
+        } else {
+            let brick = vec3<u32>(min(cell, vec3(f32(side - 1u), f32(layers - 1u), f32(side - 1u))));
+            let entry = weather_page(level.atlas.x + brick.x + side * (brick.z + side * brick.y));
+            // A brick left without a slot reads the next coarser level, so it
+            // is bounded as occupied.
+            empty = entry == 0u;
+            if entry != 0u && entry != WEATHER_MISSING {
+                let block = clamp(floor((node - cell * WEATHER_BRICK) * 0.5), vec3(0.0), vec3(3.0));
+                lo += block * 2.0 * voxel;
+                hi = lo + 2.0 * voxel;
+                let bit = u32(block.x) + 4u * (u32(block.z) + 4u * u32(block.y));
+                let word = weather_page(masks + 2u * (entry - 1u) + bit / 32u);
+                empty = (word & (1u << (bit % 32u))) == 0u;
+            }
+        }
+        let local = node * voxel;
+        let exit_planes = (select(lo, hi, ray >= vec3(0.0)) - local) * inverse;
+        let exit = t + max(0.5, min(exit_planes.x, min(exit_planes.y, exit_planes.z)));
+        if empty {
+            if start >= 0.0 { return vec2(start, t); }
+        } else {
+            if start < 0.0 { start = t; }
+            run += exit - t;
+            if run >= 1600.0 { return vec2(start, exit); }
+        }
+        t = exit;
+    }
+    if start >= 0.0 { return vec2(start, t); }
+    return vec2(t, t);
+}

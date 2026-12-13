@@ -1,13 +1,26 @@
 // The march attribution's arm (WP47.1), which only the view march sets: 1
 // constant lighting, 2 also no erosion reads, 3 also no density reads, 4 the
-// march skipped. Every other entry point leaves it at production.
+// march skipped, 5 production with the formation bounds as empty-space
+// traversal. Every other entry point leaves it at production.
 var<private> cloud_march_arm: u32 = 0u;
 
+// Whether the attribution arm removes the source the ladder lists `n`th.
+fn cloud_march_removes(n: u32) -> bool {
+    return cloud_march_arm >= n && cloud_march_arm <= 4u;
+}
+
+// Whether heaped density comes from the weather volume at this height,
+// which reads no detail noise.
+fn cloud_volume_heaped(point: vec3<f32>) -> bool {
+    return WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u
+        && !weather_may_have_deck(point.y, cloud.bank_noise.w);
+}
+
 fn cloud_column(point: vec3<f32>, footprint: f32, detail: f32, full: bool) -> vec4<f32> {
-    if WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && !weather_may_have_deck(point.y, cloud.bank_noise.w) {
+    if cloud_volume_heaped(point) {
         let volume_point = point + vec3(cloud.volume.x, 0.0, cloud.volume.y);
         // A negative strength holds the thresholds at their means unread.
-        let strength = select(cloud.volume.z, -cloud.volume.z, cloud_march_arm >= 2u);
+        let strength = select(cloud.volume.z, -cloud.volume.z, cloud_march_removes(2u));
         let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
             cloud.puff_noise, strength, footprint, false, false);
         var far = 0.0;
@@ -33,7 +46,7 @@ fn cloud_coarse_column(point: vec3<f32>, footprint: f32) -> vec4<f32> {
 }
 
 fn cloud_light_column(point: vec3<f32>, footprint: f32) -> f32 {
-    if WEATHER_SHARED_KEYS && weather_volume.far_index.x != 0u && !weather_may_have_deck(point.y, cloud.bank_noise.w) {
+    if cloud_volume_heaped(point) {
         let volume_point = point + vec3(cloud.volume.x, 0.0, cloud.volume.y);
         let heap = weather_heaped_lazy(point, volume_point, shape_noise, noise_sampler,
             cloud.puff_noise, cloud.volume.z, footprint, true, false);
