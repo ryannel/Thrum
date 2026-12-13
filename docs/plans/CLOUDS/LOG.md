@@ -1768,6 +1768,13 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - 2026-12-13 CLOUDS design review, Must Fix 1. WP51 now requires a full sparse refresh cycle with corrected or bounded history during rapid sunset.
   Each full trace for continuous Sun motion needs a replay showing the defect it prevents and its cost.
   Took all three WP49–50 suggestions. [Revision details](../../../.orchestrate/evidence/CLOUDS/design-revision-df6a877e1.md)
+
 - 2026-12-13 WP52, valley showcase finding confirmed by the lead at `93c996a17`. “Against shipped high-end games' skies, edges should vary in transparency, the interior should hold detail at several scales, and rim brightness should follow the illumination, not run as a uniform outline. The warm, translucent underside is good; keep it. Judge thin and thick areas against a natural cumulus at held exposure, in motion and at native scale.”
   “Keep within the cost WP47 sets: an expensive gain becomes a quality setting, never a cut. This is about the look, not a known technical fault, so the work package should find the cause first.”
   Reviewed both crops. WP52 follows WP47 and the queued review fixes so WP29 measures the corrected sky.
+
+## WP47 The cloud march spends its time only where cloud is, and the sky looks the same
+
+- 2026-12-13 The merged march skips clear spans from the sparse page tables and an eight-byte occupancy mask for each brick slot. It reads detail noise only for the procedural column. The droplet phase uniform frees the storage binding needed to fit the portable eight-buffer limit. The renderer landed through `93c996a17`.
+- Verified on the assertion-free shared virtual display at 1920×1080 with 67% draw, TAAU, the local light cache and stride two. Under load, production fell from 27.45 to 26.07 ms of whole-frame GPU time and from 15.56 to 13.49 ms of trace time. Lighting arithmetic, the largest before difference, fell from 6.43 to 4.29 ms. The largest remaining diagnostic difference is traversal. Conservative per-tile occupancy bounds are the next reduction. [WP47.1](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.1.md)
+- Verified on Metal and portable Chrome that the matched banks keep their form, margins, opacity, lighting and motion through the pans, descent and lapse, including the floor walk on Metal. All 23 Chrome takes report zero overloads and timestamp clamps. [WP47.2](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.2.md) · [WP47.3](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.3.md)

@@ -2569,7 +2569,7 @@
     {
       "id": "WP47",
       "name": "The cloud march spends its time only where cloud is, and the sky looks the same",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2578,8 +2578,8 @@
           "statement": "A record taken inside one run of the 2 m release window at stride two splits the trace\u2019s cost on WP46\u2019s build among its five sources, before and after, and the largest is lower.",
           "ask": "Does the record, taken by switching arms inside one run of the release 2 m window at 67% and stride two with the local light cache selected, give a whole-frame change for the lighting arithmetic, the erosion reads, the level and page reads, the empty-space traversal and the work left with the march skipped, before and after this work package, with machine load and the selections that ran? Is the source that was largest before now lower, and is the production arm\u2019s frame lower than before? In the production shaders, is a clear span skipped before any density or erosion read, does an occupied sample read one page-table entry and one filtered read at each level it blends, at most two, and is the detail noise read only by a profile that uses it? Where the clouds-on frame is still over 8.33 ms, does the record name the largest remaining source and the next reduction?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP47/WP47.1.md",
           "verdict": "",
           "review": ""
         },
@@ -2588,8 +2588,8 @@
           "statement": "On Metal at refresh stride two, the sky from the cheaper march keeps the form, margins, opacity, light and motion of WP46\u2019s sky through noon pans, a walk, a time-lapse, the low-Sun descent and a broken sky.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent, a one-minute walk along the valley floor and a 60\u00d7 lapse covering two minutes of play. Take the build WP46.2 inspected at tick 0 of the 40 m fair noon pan, tick 0 of the broken pan and 4 s of the descent with the same camera. 1. Seen whole, does the sky read as heaped banks with billowed crowns and shaded pockets? 2. Do banks keep opaque bodies, fine irregular eroded margins and clear gaps, with no margin smoothed, thickened or thinned, and no hole, slab, box face or straight edge where a span was skipped? 3. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 4. During the walk and the pans, does no part of a bank blink, clip or arrive late at the edge of a skipped span or a level? 5. In the lapse, do crowns grow and thin continuously? 6. At low Sun, do lit shoulders and sheltered recesses stay distinct? 7. In the three matched frames, is every bank of WP46\u2019s build present with the same outline, opacity and relief? Retain the unmarked takes with form digest and effective settings.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP47/WP47.2.md",
           "verdict": "",
           "review": ""
         },
@@ -2598,8 +2598,8 @@
           "statement": "In portable Chrome at refresh stride two, the sky from the cheaper march keeps the form, margins, opacity, light and motion of WP46\u2019s sky and matches Metal.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent and a 60\u00d7 lapse covering two minutes of play, in takes free of overload and timestamp clamps. Use WP47.2\u2019s three Metal frames of WP46\u2019s build. 1. Seen whole, does the sky read as heaped banks with billowed crowns and shaded pockets? 2. Do banks keep opaque bodies, fine irregular eroded margins and clear gaps, with no hole, slab, box face or straight edge where a span was skipped? 3. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 4. In the pans, does no part of a bank blink, clip or arrive late? 5. In the lapse, do crowns grow and thin continuously? 6. At the three matched frames, is every bank of WP46\u2019s build present with the same outline, opacity and relief? 7. Do the paired banks match WP47.2\u2019s Metal takes in form and light? Retain the unmarked takes with form digest, effective settings and resource bytes.",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP47/WP47.3.md",
           "verdict": "",
           "review": ""
         }
