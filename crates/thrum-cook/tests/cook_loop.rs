@@ -707,11 +707,11 @@ fn cook_json_result_tracks_each_cycle() {
         }
         let failed = result["failed"].as_array().unwrap();
         if status == "success" {
-            assert!(failed.is_empty());
+            assert_eq!(failed.len(), 0);
         } else {
             assert_eq!(failed.len(), 1);
             assert_eq!(failed[0]["asset"], "bad");
-            assert!(!failed[0]["reason"].as_str().unwrap().is_empty());
+            assert_ne!(failed[0]["reason"].as_str().unwrap(), "");
         }
         let store = AssetStore::new(&path);
         let head = store.read_head().unwrap().unwrap();
