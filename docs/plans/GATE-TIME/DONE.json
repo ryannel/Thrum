@@ -1695,7 +1695,7 @@
     {
       "id": "WP44",
       "name": "A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As complete as the lint a published crate runs for each target it supports: the browser build of the SDK is held to the same warnings as the Mac's.",
       "items": [
         {
@@ -1704,8 +1704,8 @@
           "check": "sh -c \"rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/web_lint_covers_the_sdk/)' && ./dev check-web\"",
           "ask": "Do the two recorded outputs show `./dev check-web` failing on each scratch line, in the SDK and in the AudioWorklet module? Was any warning cleared by an `#[allow]` or an `#[expect]` without the reason the workspace's lint rules ask for?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP44/record.md",
           "verdict": "",
           "review": ""
         }

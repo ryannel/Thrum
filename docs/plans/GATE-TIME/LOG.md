@@ -689,3 +689,7 @@
 
 - 2026-12-13 WP43 built. The Mac merge retry uses the exact test process's user and system time, including waited-for descendants, against ten seconds per declared thread. The runner stops the case and its process group at the thirty-second wall deadline. Load and overlap remain in the report.
   Verified on the M3 Max: nine processor-time fixtures passed. All four named cases passed the quiet control and three controlled loaded retries. The one-thread control used about 10.502 seconds of processor time and failed its 10-second bound in all four. The record includes the retained merge log audit and thread declarations. [Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP43/record.md)
+
+- 2026-12-13 WP44 built. The merge's Wasm Clippy step now lints the SDK defaults, SDK defaults with
+  `multiplayer,dev`, and the AudioWorklet with `mix-module`. On the M3 Max, the clean lint passed and each
+  scratch unused binding failed at its own source line. [WP44.1 proof](../../../.orchestrate/evidence/GATE-TIME/WP44/record.md).
