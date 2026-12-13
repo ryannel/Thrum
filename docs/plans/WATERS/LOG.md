@@ -2867,18 +2867,10 @@
 
 ## WP36 quality presets
 
-- 2026-12-13 Verified: the water takes a preset (Low, Medium, High, Ultra) or a level for each of the seven
-  quality settings. It is chosen at launch (`THRUM_WATER_QUALITY` or the page's `quality=`) or from the
-  `water.quality` controls, and High is what the water prepared before. Nine CPU tests of the resolved
-  preparation pass. On portable Metal, a Gale chase changed Ultra → Low → Ultra under way returned query
-  answers bit-equal to a run held at High; the wake was still there after each change (about 0.25 m at the
-  checkpoints); the submission after each change's history reset reported valid history; and foam resets
-  matched the held run. Sixteen Apple-recipe takes at 67%, one change take, and six Chrome takes all passed;
-  the reviews are beside them. The paired cost record covers all four presets on both recipes
-  ([record](../../../.orchestrate/evidence/WATERS/WP36/gale-quality-41dc8811198f.json)).
-  [Evidence](../../../.orchestrate/evidence/WATERS/WP36/) ·
-  [Metal review](../../../.orchestrate/evidence/WATERS/WP36/apple-tile/README.md) ·
-  [Chrome review](../../../.orchestrate/evidence/WATERS/WP36/chrome/README.md).
+- 2026-12-13 Verified: presets Low to Ultra, chosen at launch or from `water.quality`, with High as before.
+  The 9 CPU tests pass. On Metal, an Ultra → Low → Ultra change under way kept every query answer bit-equal
+  to a held High run and kept the wake and foam. All 17 Apple takes and all 6 Chrome takes passed. The cost
+  record covers four presets on both recipes. [Evidence and reviews](../../../.orchestrate/evidence/WATERS/WP36/README.md).
 - 2026-12-13 Proposed (engine interface, for the planner): a runtime change of preset re-prepares presentation
   in place. `SceneContribution::wants_reprepare` asks for it. `FrameHost::reprepare_scene_contribution` runs it
   only with no submitted frame pending, because it replaces the frame slots: `finish_advance` drops views until
