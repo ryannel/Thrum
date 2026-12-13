@@ -1635,7 +1635,7 @@
     {
       "id": "WP38",
       "name": "A change that reaches no package compiles nothing in its check, and each guard and script suite runs only when the change touches what it reads",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As targeted as the Rust tests already are: a plans-only change is checked by the guards and suites that read plans, and a step never skips a change that reaches it.",
       "items": [
         {
