@@ -182,7 +182,8 @@ Record the gauge heights from main before changing the step.
 
 ## WP48 A craft under way no longer re-labels its wake's windows on the frames that draw it
 
-Record the release-profile labelling time first; write each level's step and lead in the log.
+Record the release-profile labelling time first; write each level's step and lead in the log. No tick's
+thread labels a whole set.
 [Design](DESIGN.md#labelling-leaves-the-tick-that-uses-it-wp48)
 
 ## WP37 Water costs less at the same look, and how near each preset comes to the display's refresh and to 30 frames a second on this Mac is on record

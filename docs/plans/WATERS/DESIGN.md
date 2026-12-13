@@ -4295,7 +4295,7 @@ uploaded, for each level, on the frame path. The review read 1 to 5 ms a tick wi
 records taken at the test profile's optimisation level. The work is real at any level; its size in a release
 build is the first thing WP48 records.
 
-Two rules replace "label when the window moves":
+Three rules replace "label when the window moves":
 
 - **A window moves several cells at a time**, 8 or more, so one label set serves many ticks. The craft is
   still held ahead of centre, and stays inside the window's undamped interior.
@@ -4303,11 +4303,18 @@ Two rules replace "label when the window moves":
   changed map, and comes into use a count of ticks later that is fixed for the level. Until then the window
   stays where it is on the labels it has. The labels in use are always the exact labelling of the window in
   use, on the map they were begun for, so [nothing passes between regions](#interaction-waves) as before.
+- **No tick carries a whole set.** Moving 8 cells at a time only makes the spike rarer; spreading the
+  preparation is what removes it. One set of a level is in preparation at a time, and a change that arrives
+  meanwhile waits for the next set. Counting the cells the flood, the shore absorption and the carriage
+  weights process, the labelling done on the thread that runs a tick is at most half of one window's
+  labelling from scratch, in any one tick and over all three levels together. On a worker that count is
+  nothing; in slices each level's lead is long enough to hold it. Chrome keeps the same bound.
 
 The tick a window moves on is therefore a function of the ticks and the body's path, and never of how long
 the labelling took: two runs give the same waves and the same query answers, and Chrome keeps the same
-schedule. How the work is spread, in slices on the frame path or on a worker where the target has one, and
-each level's step and lead, are the builder's, from the release-profile record. Declared approximation: a
-cell that a rising stage has just wetted holds no wave, and one just dried keeps its own, for the lead.
+schedule. How the work is spread inside that bound, in slices on the frame path or on a worker where the
+target has one, and each level's step and lead, are the builder's, from the release-profile record. Declared
+approximation: a cell that a rising stage has just wetted holds no wave, and one just dried keeps its own,
+until the next set comes into use, at most twice the lead.
 
 The first frame's labelling, 61 to 66 ms in the same records, is preparation and is not WP48's.
