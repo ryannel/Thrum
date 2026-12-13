@@ -81,7 +81,9 @@ struct State {
 
 impl Browser {
     pub(crate) async fn open(game: String) -> Result<Self> {
-        let values = JsFuture::from(read_slots(&game)).await.map_err(error)?;
+        let values = JsFuture::from(read_slots(&game))
+            .await
+            .map_err(|value| error(&value))?;
         let mut state = State::default();
         for row in Array::from(&values).iter() {
             let pair = Array::from(&row);
@@ -141,7 +143,7 @@ impl Browser {
             });
             let result = JsFuture::from(write_slot(&self.game, &slot, data))
                 .await
-                .map_err(error);
+                .map_err(|value| error(&value));
             let mut state = self.state.lock().expect("browser slots");
             let later = state.waiting.contains_key(&slot);
             if result.is_ok() {
@@ -158,10 +160,10 @@ impl Browser {
     }
 }
 
-fn error(value: JsValue) -> Error {
+fn error(value: &JsValue) -> Error {
     Error::invalid(
         "Chrome save storage",
-        js_sys::Reflect::get(&value, &"message".into())
+        js_sys::Reflect::get(value, &"message".into())
             .ok()
             .and_then(|value| value.as_string())
             .unwrap_or_else(|| format!("{value:?}")),

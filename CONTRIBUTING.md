@@ -18,7 +18,7 @@ fingerprints after revision changes; the check therefore does not reuse that que
 | `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <package>`) or the under-one-minute shared render/GPU crate check (`--short`, from `.config/shared-gpu-checks.tsv`) outside merge admission, with `--record` / `--check-proof` for pre-review proof reuse |
 | `./dev selection` | What `./dev check` would select for this checkout's change, and why |
 | `./dev check-docs` | Local Markdown links/anchors, skill metadata, maturity hashes and dependency policy |
-| `./dev check-web` | Lint/compile the V1 game, starter and kit test targets for `wasm32-unknown-unknown` |
+| `./dev check-web` | Lint the SDK, AudioWorklet, transport, V1 game, app and starter for `wasm32-unknown-unknown` |
 | `./dev check-mobile-core` | Compile the portable core for ARM64 iOS device, iOS simulator and Android, plus the starter facade for iOS simulator |
 | `./dev fmt` | Apply rustfmt |
 | `./dev starter` | Cook and watch the [starter](examples/starter/README.md)'s assets and open its window (macOS) |

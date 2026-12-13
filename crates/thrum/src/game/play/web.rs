@@ -31,7 +31,7 @@ pub(super) fn launch(game: Game) -> Result {
         .ok()
         .and_then(|value| value.dyn_into::<Uint8Array>().ok());
     wasm_bindgen_futures::spawn_local(async move {
-        let result = async {
+        let result = Box::pin(async {
             let mut game = game;
             // The browser's saves keep the player's bindings for every game, and its save slots
             // for a game that persists them. A replay keeps nothing.
@@ -146,10 +146,15 @@ pub(super) fn launch(game: Game) -> Result {
                     );
                 })));
             }
-            PageGame::new(canvas, 1, hosted, ControlTiming::FrameSnapshot)
-                .await
-                .map_err(js)
-        }
+            Box::pin(PageGame::new(
+                canvas,
+                1,
+                hosted,
+                ControlTiming::FrameSnapshot,
+            ))
+            .await
+            .map_err(js)
+        })
         .await;
         match result {
             Ok(page) => publish(&window, page),
@@ -175,7 +180,7 @@ fn is_touch_viewport(window: &web_sys::Window) -> bool {
 #[cfg(feature = "ui")]
 fn read_safe_area(window: &web_sys::Window) -> [f64; 4] {
     let Ok(func) = Reflect::get(window, &"thrumSafeArea".into())
-        .and_then(|value| value.dyn_into::<js_sys::Function>())
+        .and_then(JsCast::dyn_into::<js_sys::Function>)
     else {
         return [0.0; 4];
     };
@@ -244,10 +249,6 @@ fn report_proof_assets(window: &web_sys::Window, head: thrum_asset::Head) {
     }
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "proof counters are below the JS exact integer range"
-)]
 fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
     let page = Rc::new(RefCell::new(page));
     let api = Object::new();
@@ -391,7 +392,37 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         "controlsView",
         &JsValue::from_str(thrum_controls::WEB_VIEW_JS),
     );
-    let state = Rc::clone(&page);
+    publish_capture(&api, &page);
+    #[cfg(feature = "dev")]
+    {
+        let state = Rc::clone(&page);
+        let is_tools_key = Closure::<dyn FnMut(String) -> bool>::new(move |code: String| {
+            thrum_app::KeyCode::from_code(&code)
+                .is_some_and(|code| state.borrow().game.is_tools_key(code))
+        });
+        set(&api, "isToolsKey", &is_tools_key.into_js_value());
+        let state = Rc::clone(&page);
+        let tools_pointer = Closure::<dyn FnMut(f32, bool) -> bool>::new(move |button, pressed| {
+            state
+                .borrow_mut()
+                .game
+                .tools_pointer(pointer_button(button), pressed)
+        });
+        set(&api, "toolsPointer", &tools_pointer.into_js_value());
+        let exchange = Closure::<dyn FnMut(String) -> String>::new(move |input: String| {
+            page.borrow().shell.host().world().exchange_dev(&input)
+        });
+        set(&api, "exchangeDev", &exchange.into_js_value());
+    }
+    set(window, "thrum", &api);
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "proof counters are below the JS exact integer range"
+)]
+fn publish_capture(api: &Object, page: &Rc<RefCell<PageGame<Hosted>>>) {
+    let state = Rc::clone(page);
     let begin = Closure::<dyn FnMut() -> std::result::Result<(), JsValue>>::new(move || {
         state
             .borrow_mut()
@@ -399,11 +430,11 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
             .begin_submitted_capture(1)
             .map_err(js)
     });
-    set(&api, "capture", &begin.into_js_value());
-    let state = Rc::clone(&page);
+    set(api, "capture", &begin.into_js_value());
+    let state = Rc::clone(page);
     let end = Closure::<dyn FnMut()>::new(move || state.borrow_mut().shell.end_submitted_capture());
-    set(&api, "endCapture", &end.into_js_value());
-    let state = Rc::clone(&page);
+    set(api, "endCapture", &end.into_js_value());
+    let state = Rc::clone(page);
     let poll = Closure::<dyn FnMut() -> std::result::Result<JsValue, JsValue>>::new(move || {
         let mut page = state.borrow_mut();
         page.shell.poll_completed().map_err(js)?;
@@ -437,29 +468,7 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         page.shell.recycle_submitted_image(image);
         Ok(result.into())
     });
-    set(&api, "poll", &poll.into_js_value());
-    #[cfg(feature = "dev")]
-    {
-        let state = Rc::clone(&page);
-        let is_tools_key = Closure::<dyn FnMut(String) -> bool>::new(move |code: String| {
-            thrum_app::KeyCode::from_code(&code)
-                .is_some_and(|code| state.borrow().game.is_tools_key(code))
-        });
-        set(&api, "isToolsKey", &is_tools_key.into_js_value());
-        let state = Rc::clone(&page);
-        let tools_pointer = Closure::<dyn FnMut(f32, bool) -> bool>::new(move |button, pressed| {
-            state
-                .borrow_mut()
-                .game
-                .tools_pointer(pointer_button(button), pressed)
-        });
-        set(&api, "toolsPointer", &tools_pointer.into_js_value());
-        let exchange = Closure::<dyn FnMut(String) -> String>::new(move |input: String| {
-            page.borrow().shell.host().world().exchange_dev(&input)
-        });
-        set(&api, "exchangeDev", &exchange.into_js_value());
-    }
-    set(window, "thrum", &api);
+    set(api, "poll", &poll.into_js_value());
 }
 
 /// The browser's pad route: the first standard-mapped pad `navigator.getGamepads()` lists, read

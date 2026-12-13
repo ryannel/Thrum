@@ -46,6 +46,37 @@ use super::super::multiplayer::live::RunningGame;
 #[cfg(not(feature = "multiplayer"))]
 type RunningGame = TestGame;
 
+// The browser's world and scene source share state on the page thread.
+#[cfg(target_arch = "wasm32")]
+type SceneCell<T> = std::rc::Rc<RefCell<T>>;
+#[cfg(not(target_arch = "wasm32"))]
+type SceneCell<T> = Arc<Mutex<T>>;
+
+struct SceneState<T>(SceneCell<T>);
+
+impl<T> SceneState<T> {
+    fn new(value: T) -> Self {
+        Self(SceneCell::new(value.into()))
+    }
+
+    fn borrow_mut(&self) -> impl std::ops::DerefMut<Target = T> + '_ {
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.0.borrow_mut()
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.0.lock().expect("SDK scene state")
+        }
+    }
+}
+
+impl<T> Clone for SceneState<T> {
+    fn clone(&self) -> Self {
+        Self(SceneCell::clone(&self.0))
+    }
+}
+
 mod extraction;
 #[cfg(feature = "ui")]
 mod interface;
@@ -348,16 +379,16 @@ impl Hosted {
             max_queued_ticks: NonZeroU32::new(32).expect("nonzero queue"),
             max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
         };
-        let game = Arc::new(Mutex::new(game));
+        let game = SceneState::new(game);
         #[cfg(feature = "ui")]
         let interface = self
             .has_interface
             .then(interface::Display::new)
             .transpose()?
-            .map(|display| Arc::new(Mutex::new(display)));
+            .map(SceneState::new);
         let clock = {
             let mut clock = TickClock::new(settings, Duration::ZERO).map_err(rejected)?;
-            if game.lock().expect("SDK world").authority.state.paused() {
+            if game.borrow_mut().authority.state.paused() {
                 clock.pause();
             }
             clock
@@ -385,7 +416,7 @@ impl Hosted {
                 .transpose()
                 .map_err(rejected)?,
 
-            game: Arc::clone(&game),
+            game: game.clone(),
             input: Arc::clone(&self.input),
             clock,
             host_paused: false,
@@ -397,7 +428,7 @@ impl Hosted {
             pad: self.pad.take(),
         };
         if let Some(entry) = &mut world.scene_entry {
-            entry.publish(&game.lock().expect("SDK world"));
+            entry.publish(&game.borrow_mut());
         }
         // A game can put a shape and a cooked sprite on the same entity.
         // Keep their renderer slots distinct without growing shape-only hosts.
@@ -836,7 +867,7 @@ impl Game for Hosted {
         let source = host.continuous_source_mut();
         source.begin_frame(prior);
         if !edits.settings.is_empty() {
-            let mut game = source.game.lock().expect("SDK world");
+            let mut game = source.game.borrow_mut();
             for (key, value) in edits.settings {
                 game.panel_edit_from_screen(&key, &value)
                     .map_err(rejected)?;
@@ -846,7 +877,7 @@ impl Game for Hosted {
         if let Some(interface) = &source.interface
             && let Some(output) = edits.output
         {
-            interface.lock().expect("SDK interface").output(output);
+            interface.borrow_mut().output(output);
         }
         Ok(())
     }
@@ -854,7 +885,7 @@ impl Game for Hosted {
     fn readback(host: &FrameHost<World, Source>) -> Readback {
         let latest = host.last_submission();
         let source = host.source();
-        let mut game = source.game.lock().expect("SDK world");
+        let mut game = source.game.borrow_mut();
         #[cfg_attr(
             not(target_os = "macos"),
             expect(unused_variables, reason = "only the Mac window records submissions")
@@ -930,7 +961,7 @@ fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Resul
 
 pub(super) struct World {
     #[cfg(feature = "ui")]
-    interface: Option<Arc<Mutex<interface::Display>>>,
+    interface: Option<SceneState<interface::Display>>,
     #[cfg(all(feature = "ui", target_arch = "wasm32"))]
     pointer_position: [f64; 2],
     #[cfg(all(feature = "ui", target_arch = "wasm32"))]
@@ -942,7 +973,7 @@ pub(super) struct World {
     window_record: Option<std::fs::File>,
     #[cfg(all(feature = "ui", target_os = "macos"))]
     window_interface: Option<WindowInterface>,
-    game: Arc<Mutex<RunningGame>>,
+    game: SceneState<RunningGame>,
     input: SharedInput,
     clock: TickClock,
     host_paused: bool,
@@ -983,7 +1014,7 @@ impl World {
         reason = "the fraction is clamped to 0..=1"
     )]
     fn match_alpha(&self, lead: Duration) -> Option<f32> {
-        let game = self.game.lock().expect("SDK world");
+        let game = self.game.borrow_mut();
         if !game.is_match() {
             return None;
         }
@@ -998,32 +1029,27 @@ impl World {
     #[cfg(target_os = "macos")]
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn dev_attached(&self) -> bool {
-        self.game.lock().expect("SDK world").dev_link.is_some()
+        self.game.borrow_mut().dev_link.is_some()
     }
 
     #[cfg(target_os = "macos")]
     pub(super) fn paused(&self) -> bool {
-        self.game
-            .lock()
-            .expect("SDK world")
-            .authority
-            .state
-            .paused()
+        self.game.borrow_mut().authority.state.paused()
     }
 
     #[cfg(all(target_os = "macos", feature = "dev", feature = "multiplayer"))]
     pub(super) fn in_match(&self) -> bool {
-        self.game.lock().expect("SDK world").in_match()
+        self.game.borrow_mut().in_match()
     }
 
     #[cfg(target_arch = "wasm32")]
     pub(super) fn wants_pointer(&self) -> bool {
-        self.game.lock().expect("SDK world").wants_pointer()
+        self.game.borrow_mut().wants_pointer()
     }
 
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
     pub(super) fn exchange_dev(&self, input: &str) -> String {
-        let mut game = self.game.lock().expect("SDK world");
+        let mut game = self.game.borrow_mut();
         let Some(link) = &mut game.dev_link else {
             return String::new();
         };
@@ -1039,18 +1065,12 @@ impl World {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn set_touch_visible(&self, visible: bool) {
         if visible {
-            self.game
-                .lock()
-                .expect("SDK world")
-                .screen
-                .input
-                .touch
-                .visible = true;
+            self.game.borrow_mut().screen.input.touch.visible = true;
         }
     }
 
     pub(super) fn witness(&self) -> serde_json::Value {
-        let game = self.game.lock().expect("SDK world");
+        let game = self.game.borrow_mut();
         let state = &game.authority.state;
         let tick = game.runtime.tick();
         let previous = game
@@ -1112,7 +1132,7 @@ impl World {
         let interface = self
             .interface
             .as_ref()
-            .map(|view| view.lock().expect("SDK interface").witness());
+            .map(|view| view.borrow_mut().witness());
         #[cfg(not(feature = "ui"))]
         let interface: Option<()> = None;
         let shown = game.screen.interface.borrow();
@@ -1183,7 +1203,7 @@ impl FrameWorld for World {
     type Page = Arc<PublicationPage>;
 
     fn source(&self) -> SourceTick {
-        let game = self.game.lock().expect("SDK world");
+        let game = self.game.borrow_mut();
         SourceTick {
             epoch: game.runtime.epoch().0,
             timeline: game.runtime.timeline(),
@@ -1192,11 +1212,7 @@ impl FrameWorld for World {
     }
 
     fn has_current_page(&self) -> bool {
-        self.game
-            .lock()
-            .expect("SDK world")
-            .runtime
-            .has_current_publication()
+        self.game.borrow_mut().runtime.has_current_publication()
     }
 
     fn is_threaded(&self) -> bool {
@@ -1213,7 +1229,7 @@ impl FrameWorld for World {
             super::scene_entry::input(folder, &self.input);
         }
         let started = Instant::now();
-        let mut running = self.game.lock().expect("SDK world");
+        let mut running = self.game.borrow_mut();
         let game: &mut TestGame = &mut running;
         game.screen.observed = now;
         let was_paused = game.authority.state.paused();
@@ -1226,10 +1242,7 @@ impl FrameWorld for World {
                         && let Some(code) = key_code(key)
                     {
                         let event = thrum_app::interface_key(code, pressed, false, false);
-                        interface
-                            .lock()
-                            .expect("SDK interface")
-                            .route(event, now, game);
+                        interface.borrow_mut().route(event, now, game);
                         continue;
                     }
                     game.screen_key(key, pressed);
@@ -1241,7 +1254,7 @@ impl FrameWorld for World {
                         use thrum_ui::{Contact, Event};
                         let position = at.map(f64::from);
                         self.pointer_position = position;
-                        let mut display = interface.lock().expect("SDK interface");
+                        let mut display = interface.borrow_mut();
                         if self.pointer_buttons.iter().any(|down| *down) {
                             for (button, down) in (0_u16..).zip(self.pointer_buttons) {
                                 if down {
@@ -1279,10 +1292,7 @@ impl FrameWorld for World {
                         } else {
                             Event::Release(contact, position)
                         };
-                        interface
-                            .lock()
-                            .expect("SDK interface")
-                            .route(event, now, game);
+                        interface.borrow_mut().route(event, now, game);
                         continue;
                     }
                     if let Some(key) = mouse_key(button) {
@@ -1297,11 +1307,9 @@ impl FrameWorld for World {
                     }
                     #[cfg(feature = "ui")]
                     if let Some(interface) = &self.interface {
-                        interface.lock().expect("SDK interface").route(
-                            thrum_ui::Event::Interrupted,
-                            now,
-                            game,
-                        );
+                        interface
+                            .borrow_mut()
+                            .route(thrum_ui::Event::Interrupted, now, game);
                     }
                 }
                 #[cfg(feature = "ui")]
@@ -1316,10 +1324,7 @@ impl FrameWorld for World {
                         continue;
                     }
                     if let Some(interface) = &self.interface {
-                        interface
-                            .lock()
-                            .expect("SDK interface")
-                            .route(event, now, game);
+                        interface.borrow_mut().route(event, now, game);
                     }
                 }
                 #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -1340,7 +1345,7 @@ impl FrameWorld for World {
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
                 let intents = game.screen.input.pad(reading);
-                let mut display = interface.lock().expect("SDK interface");
+                let mut display = interface.borrow_mut();
                 for (intent, down) in intents {
                     display.route_pad(intent, down, now, game);
                 }
@@ -1486,8 +1491,7 @@ impl FrameWorld for World {
     fn publication(&mut self) -> Result<WorldPublication<Self::Page>, FrameError> {
         let page = self
             .game
-            .lock()
-            .expect("SDK world")
+            .borrow_mut()
             .runtime
             .latest()
             .ok_or(FrameError::InvalidState("SDK world has no publication"))?;
@@ -1541,14 +1545,7 @@ impl InlineWorld for World {
     fn resume(&mut self, now: Duration) -> Result<(), GameError> {
         self.host_paused = false;
         self.overload = None;
-        if !self
-            .game
-            .lock()
-            .expect("SDK world")
-            .authority
-            .state
-            .paused()
-        {
+        if !self.game.borrow_mut().authority.state.paused() {
             self.clock.resume(now).map_err(rejected)?;
         }
         Ok(())
@@ -1556,14 +1553,14 @@ impl InlineWorld for World {
 }
 
 pub(super) struct Source {
-    game: Arc<Mutex<RunningGame>>,
+    game: SceneState<RunningGame>,
     clock: Duration,
     picture: Option<Picture>,
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
     prior_submission: Cell<Option<u64>>,
     #[cfg(feature = "ui")]
-    interface: Option<Arc<Mutex<interface::Display>>>,
+    interface: Option<SceneState<interface::Display>>,
     #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
     ticket_clipboard: TicketClipboard,
     assets: AssetReader,
@@ -1581,7 +1578,7 @@ impl Source {
     #[cfg(all(feature = "ui", target_os = "ios"))]
     pub(super) fn set_interface_output(&self, output: thrum_app::OutputMetrics) {
         if let Some(interface) = &self.interface {
-            interface.lock().expect("SDK interface").output(output);
+            interface.borrow_mut().output(output);
         }
     }
 
@@ -1604,10 +1601,7 @@ impl Source {
             game.screen().__picture_submitted();
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                interface
-                    .lock()
-                    .expect("SDK interface")
-                    .submitted(game.screen.observed);
+                interface.borrow_mut().submitted(game.screen.observed);
             }
             game.screen.pending_camera_cuts.clear();
             game.screen.submitted_camera_character = picture.followed_character;
@@ -1618,7 +1612,7 @@ impl Source {
     /// Lock the running game and commit the frame's submission (iOS host).
     #[cfg(target_os = "ios")]
     pub(super) fn commit_latest(&self, latest: Option<u64>) -> bool {
-        let mut game = self.game.lock().expect("SDK world");
+        let mut game = self.game.borrow_mut();
         self.commit_submission(&mut game, latest)
     }
 }
@@ -1628,7 +1622,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn interface_config(&self) -> Option<thrum_ui::InterfaceConfig> {
         self.interface
             .as_ref()
-            .map(|interface| interface.lock().expect("SDK interface").config())
+            .map(|interface| interface.borrow_mut().config())
     }
 
     #[cfg(feature = "ui")]
@@ -1638,8 +1632,8 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     )]
     fn paint_list(&mut self, extent: [u32; 2]) -> Option<thrum_ui::PaintList> {
         let interface = self.interface.as_ref()?;
-        let mut game = self.game.lock().expect("SDK world");
-        let mut interface = interface.lock().expect("SDK interface");
+        let mut game = self.game.borrow_mut();
+        let mut interface = interface.borrow_mut();
         let (viewport_pts, insets_pts) = interface.touch_metrics(extent);
         game.screen
             .input
@@ -1685,7 +1679,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     }
 
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, page: &Arc<PublicationPage>) {
-        let game = self.game.lock().expect("SDK world");
+        let game = self.game.borrow_mut();
         self.retained
             .borrow_mut()
             .extract(sink, page, &game, &self.assets);
@@ -1697,7 +1691,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         _: f32,
         extent: [u32; 2],
     ) -> Result<SpriteView, FrameError> {
-        let game = self.game.lock().expect("SDK world");
+        let game = self.game.borrow_mut();
         let state = &game.authority.state;
         let camera = if game.shown_scene == Some(state.scene_entry) {
             game.screen.value::<Camera2d>().unwrap_or_default()
@@ -1745,7 +1739,7 @@ impl Source {
         alpha: f32,
         extent: [u32; 2],
     ) -> Result<Picture, String> {
-        let mut game = self.game.lock().expect("SDK world");
+        let mut game = self.game.borrow_mut();
         let page = game
             .runtime
             .latest()

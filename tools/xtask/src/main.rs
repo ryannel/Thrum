@@ -202,60 +202,72 @@ fn announce_suite(name: &str) -> TaskResult {
     Ok(())
 }
 
+struct WebLint {
+    packages: &'static [&'static str],
+    targets: &'static str,
+    features: Option<&'static str>,
+}
+
+// Separate invocations keep Cargo from unifying features across these configurations.
+const WEB_LINT: &[WebLint] = &[
+    WebLint {
+        packages: &["thrum-engine"],
+        targets: "--lib",
+        features: None,
+    },
+    WebLint {
+        packages: &["thrum-engine"],
+        targets: "--lib",
+        features: Some("multiplayer,dev"),
+    },
+    WebLint {
+        packages: &["thrum-audio"],
+        targets: "--lib",
+        features: Some("mix-module"),
+    },
+    WebLint {
+        packages: &["thrum-transport", "link-proof"],
+        targets: "--lib",
+        features: Some("thrum-transport/browser"),
+    },
+    WebLint {
+        packages: &["v1-game", "thrum-app"],
+        targets: "--lib",
+        features: None,
+    },
+    // The development page also supports material hook reload.
+    WebLint {
+        packages: &["v1-game", "thrum-app"],
+        targets: "--lib",
+        features: Some("dev-material"),
+    },
+    WebLint {
+        packages: &["thrum-starter", "thrum-app"],
+        targets: "--all-targets",
+        features: None,
+    },
+];
+
 fn check_web() -> TaskResult {
-    cargo(&[
-        "clippy",
-        "--locked",
-        "--offline",
-        "-p",
-        "thrum-transport",
-        "-p",
-        "link-proof",
-        "--lib",
-        "--features",
-        "thrum-transport/browser",
-        "--target",
-        "wasm32-unknown-unknown",
-        "--",
-        "-D",
-        "warnings",
-    ])?;
-    let lint = |features: &[&str]| {
+    for lint in WEB_LINT {
         let mut args = vec![
             "clippy",
             "--locked",
             "--offline",
-            "--package",
-            "v1-game",
-            "--package",
-            "thrum-app",
-            "--lib",
+            lint.targets,
             "--target",
             "wasm32-unknown-unknown",
         ];
-        args.extend_from_slice(features);
-        args.extend_from_slice(&["--", "-D", "warnings"]);
-        cargo(&args)
-    };
-    // The engine's web shell with the default page, and the development page with the
-    // material hook reload.
-    lint(&[])?;
-    lint(&["--features", "dev-material"])?;
-    cargo(&[
-        "clippy",
-        "--locked",
-        "--offline",
-        "-p",
-        "thrum-starter",
-        "-p",
-        "thrum-app",
-        "--all-targets",
-        "--target",
-        "wasm32-unknown-unknown",
-        "--",
-        "-D",
-        "warnings",
-    ])
+        for package in lint.packages {
+            args.extend(["--package", package]);
+        }
+        if let Some(features) = lint.features {
+            args.extend(["--features", features]);
+        }
+        args.extend(["--", "-D", "warnings"]);
+        cargo(&args)?;
+    }
+    Ok(())
 }
 
 fn scene_package(folder: &str) -> Result<(String, String), Box<dyn Error>> {
@@ -1484,7 +1496,7 @@ const HELP: &[&str] = &[
     "  long-tests             The main tier from .config/long-tests.txt (long tests, and tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it",
     "  check-docs             Links, metadata, design hashes and crate policy",
     "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
-    "  check-web              Lint/compile the V1 game and starter for wasm32-unknown-unknown",
+    "  check-web              Lint the SDK, AudioWorklet, transport, V1 game, app and starter for wasm32-unknown-unknown",
     "  check-mobile-core      Compile the portable core for ARM64 iOS, iOS simulator and Android",
     "  fmt                    Apply rustfmt",
     "  scene <folder> [--web]  Build a scene package, cook and watch its assets/ and open its window (macOS)",
@@ -1648,6 +1660,22 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
 #[cfg(test)]
 mod tests {
     use super::{CheckRecord, FeatureTests, Path, PoolWidth, main_tier_cargo, nextest};
+
+    #[test]
+    fn web_lint_covers_the_sdk_and_audio_worklet() {
+        for (package, features) in [
+            ("thrum-engine", None),
+            ("thrum-engine", Some("multiplayer,dev")),
+            ("thrum-audio", Some("mix-module")),
+        ] {
+            assert!(
+                super::WEB_LINT.iter().any(|lint| lint.packages == [package]
+                    && lint.targets == "--lib"
+                    && lint.features == features),
+                "missing Wasm library lint for {package} with features {features:?}"
+            );
+        }
+    }
 
     /// The Rayon width each test command gives its test processes: `=1` set, `removed`, or `inherited`.
     fn pool_width(command: &std::process::Command) -> String {

@@ -436,6 +436,13 @@ pub(crate) enum Backend {
 }
 
 impl Backend {
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "native slot reads can fail at the same backend boundary; browser reads use the loaded cache"
+        )
+    )]
     pub(crate) fn read(&self, slot: Slot) -> Result<Option<SlotBytes>> {
         let _ = slot;
         match self {
@@ -472,6 +479,13 @@ impl Backend {
         }
     }
 
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "native slot writes can fail at this call; browser writes report completion asynchronously"
+        )
+    )]
     pub(crate) fn write(&self, slot: Slot, bytes: &SlotBytes) -> Result {
         let _ = (slot, bytes);
         match self {
@@ -507,11 +521,14 @@ impl Backend {
     }
 
     pub(crate) const fn asynchronous(&self) -> bool {
-        let _ = self;
         #[cfg(all(feature = "play", target_arch = "wasm32"))]
-        if matches!(self, Self::Browser(_)) {
-            return true;
+        {
+            matches!(self, Self::Browser(_))
         }
-        false
+        #[cfg(not(all(feature = "play", target_arch = "wasm32")))]
+        {
+            let _ = self;
+            false
+        }
     }
 }

@@ -3048,6 +3048,7 @@ xtask::bin/xtask	tests::the_runner_configuration_names_the_store_the_check_reads
 xtask::bin/xtask	tests::workspace_rerun_accepts_and_reports_fifteen_seconds_only_with_workspace_policy	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::workspace_rerun_recovers_only_stopped_tests_with_passing_serial_results	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::workspace_rerun_selects_the_exact_test_and_preserves_build_arguments	cpu	workspace	tools/xtask/src/main.rs
+xtask::bin/xtask	tests::web_lint_covers_the_sdk_and_audio_worklet	cpu	workspace	tools/xtask/src/main.rs
 thrum-cli::it	sound_catalog::a_misnamed_recording_or_a_missing_layer_is_refused_with_the_nearest_name	cpu	workspace	tools/thrum-cli/tests/sound_catalog.rs
 thrum-cli::it	sound_catalog::a_store_cooked_with_other_layers_refuses_startup	cpu	workspace	tools/thrum-cli/tests/sound_catalog.rs
 thrum-cli::it	sound_catalog::wav_and_ogg_sounds_and_a_four_layer_track_are_typed_constants	cpu	workspace	tools/thrum-cli/tests/sound_catalog.rs
