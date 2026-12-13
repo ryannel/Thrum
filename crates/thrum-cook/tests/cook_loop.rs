@@ -670,3 +670,77 @@ fn cook_exit_reports_bad_asset_and_publishes_good_asset() {
         good.product
     );
 }
+
+#[test]
+fn cook_json_result_tracks_each_cycle() {
+    use serde_json::{Value, json};
+
+    let root = thrum_test_support::Scratch::new("cook-json");
+    let source = root.join("source");
+    let path = root.join("store");
+    std::fs::create_dir(&source).unwrap();
+    let good = source.join("good.png");
+    let bad = source.join("bad.png");
+    demo::write_checker_png(&good, 3, [200, 40, 40]).unwrap();
+    demo::write_checker_png(&bad, 4, [40, 200, 40]).unwrap();
+
+    let cook = |status: &str| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_thrum-cook"))
+            .arg("cook")
+            .arg(&source)
+            .arg(&path)
+            .arg("--json")
+            .output()
+            .unwrap();
+        let result: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(output.status.code(), Some(i32::from(status != "success")));
+        assert_eq!(result["version"], 1);
+        assert_eq!(result["status"], status);
+        let refused = result["refused"].as_array().unwrap();
+        assert_eq!(refused.len(), 2);
+        for profile in Profile::ALL {
+            if profile != Profile::Portable {
+                assert!(refused.iter().any(|r| r["asset"] == "good"
+                    && r["profile"] == profile.name()
+                    && !r["reason"].as_str().unwrap().is_empty()));
+            }
+        }
+        let failed = result["failed"].as_array().unwrap();
+        if status == "success" {
+            assert!(failed.is_empty());
+        } else {
+            assert_eq!(failed.len(), 1);
+            assert_eq!(failed[0]["asset"], "bad");
+            assert!(!failed[0]["reason"].as_str().unwrap().is_empty());
+        }
+        let store = AssetStore::new(&path);
+        let head = store.read_head().unwrap().unwrap();
+        let manifest = store.load_manifest(&head).unwrap();
+        let product = |name| {
+            manifest
+                .resolve(name, &[Profile::Portable])
+                .unwrap()
+                .product
+        };
+        let products = (product("good"), product("bad"));
+        let publication =
+            json!({"generation": head.generation, "manifest": head.manifest.to_hex()});
+        (
+            result.get("published").unwrap().clone(),
+            publication,
+            products,
+        )
+    };
+
+    let (fresh, first, before) = cook("success");
+    assert_eq!(fresh, first);
+    assert_eq!(cook("success"), (Value::Null, first.clone(), before));
+    demo::write_checker_png(&good, 3, [40, 40, 200]).unwrap();
+    std::fs::write(bad, b"broken").unwrap();
+    let (partial, second, after) = cook("partial");
+    assert_eq!(partial, second);
+    assert!(second["generation"].as_u64().unwrap() > first["generation"].as_u64().unwrap());
+    assert_ne!(before.0, after.0);
+    assert_eq!(before.1, after.1);
+    assert_eq!(cook("failed"), (Value::Null, second, after));
+}

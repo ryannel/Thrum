@@ -639,6 +639,7 @@ thrum-cook::it	cook_loop::a_running_reader_follows_a_store_that_is_wiped_and_rec
 thrum-cook::it	cook_loop::an_edit_recooks_only_its_asset_and_old_readers_stay_valid	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::block_compressed_profiles_refuse_partial_blocks_but_the_portable_product_publishes	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::cook_exit_reports_bad_asset_and_publishes_good_asset	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
+thrum-cook::it	cook_loop::cook_json_result_tracks_each_cycle	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::full_cook_publishes_every_kind_and_profile_and_the_runtime_accepts_them	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::hidden_files_named_by_the_watcher_are_not_sources	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs
 thrum-cook::it	cook_loop::only_one_cooker_may_write_a_store	cpu	workspace	crates/thrum-cook/tests/cook_loop.rs

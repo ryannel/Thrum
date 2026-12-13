@@ -1,7 +1,7 @@
 //! `thrum-cook`: authoring command line for the G5 content-addressed loop.
 //!
 //! - `thrum-cook demo <source>` writes the deterministic demo sources;
-//! - `thrum-cook cook <source> <store> [--final]` runs one incremental cycle and exits
+//! - `thrum-cook cook <source> <store> [--final] [--json]` runs one incremental cycle and exits
 //!   unsuccessfully after reporting any assets that failed;
 //! - `thrum-cook read-publication <store>` reads HEAD and its manifest without changing the store;
 //! - `thrum-cook metallib <stage> <blob>` compiles one Metal stage (macOS);
@@ -22,7 +22,7 @@ use thrum_cook::{
     demo, watch,
 };
 
-const USAGE: &str = "usage: thrum-cook demo <source> | cook <source> <store> [--final] | read-publication <store> | metallib <stage> <blob> | watch <source> <store> [--serve <address> [--allow-origin <origin>]...]";
+const USAGE: &str = "usage: thrum-cook demo <source> | cook <source> <store> [--final] [--json] | read-publication <store> | metallib <stage> <blob> | watch <source> <store> [--serve <address> [--allow-origin <origin>]...]";
 
 fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -63,9 +63,20 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         Some("cook") => {
             let mut cooker = Cooker::open(config()?)?;
             let report = cooker.cook_all()?;
-            describe(&mut out, &report)?;
-            if !report.failed.is_empty() {
-                out.flush()?;
+            let status = if report.failed.is_empty() {
+                "success"
+            } else if report.published.is_some() {
+                "partial"
+            } else {
+                "failed"
+            };
+            if args.iter().skip(3).any(|arg| arg == "--json") {
+                write_result(&mut out, &report, status)?;
+            } else {
+                describe(&mut out, &report)?;
+            }
+            out.flush()?;
+            if status != "success" {
                 return Ok(ExitCode::FAILURE);
             }
         }
@@ -162,4 +173,28 @@ fn describe(out: &mut impl Write, report: &CookReport) -> std::io::Result<()> {
         writeln!(out, "  refused {asset} ({}): {reason}", profile.name())?;
     }
     Ok(())
+}
+
+fn write_result(out: &mut impl Write, report: &CookReport, status: &str) -> std::io::Result<()> {
+    use serde_json::json;
+
+    let failed = report
+        .failed
+        .iter()
+        .map(|(asset, reason)| json!({"asset": asset, "reason": reason}))
+        .collect::<Vec<_>>();
+    let refused = report.refused.iter().map(|(asset, profile, reason)| {
+        json!({"asset": asset, "profile": profile.name(), "reason": reason})
+    }).collect::<Vec<_>>();
+    let published = report
+        .published
+        .map(|head| json!({"generation": head.generation, "manifest": head.manifest.to_hex()}));
+    let result = json!({
+        "version": 1,
+        "status": status,
+        "failed": failed,
+        "refused": refused,
+        "published": published,
+    });
+    writeln!(out, "{result}")
 }
