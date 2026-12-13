@@ -1402,11 +1402,15 @@
     {
       "task": "Owner, 13 Dec 2026: \"Yes, please prioritise what it needs as well. We're going to start building the valley show case but I'm going to work directly with another agent to do that.\" The forest valley showcase moves out of Thrum, to a separate repository (/Users/ryannel/Workspace/valley-showcase) that the owner runs with another agent, which will consume Thrum's SDK. Park this module's unfinished showcase and forest-asset work packages (SHOWCASE WP15 to WP17; FOREST-ASSETS WP7 and WP8, and WP6 stays parked) with a note naming that repository, so no Thrum builder starts them. Keep the V1 qualification, its tests, the records and historic captures exactly as they are. Engine modules (terrain, vegetation, rivers, waters, clouds, atmosphere, SDK) are not part of this change.",
       "at": "2026-12-13T14:38:00Z"
+    },
+    {
+      "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-13T14:48:07Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T14:38:00Z"
+    "at": "2026-12-13T14:48:07Z"
   },
   "design_history": [
     {
