@@ -63,12 +63,6 @@ pub(super) fn descendants() -> io::Result<()> {
     }
 }
 
-/// Whether `pid` is a live (not zombie) process.
-#[cfg(test)]
-pub(super) fn alive(pid: u32) -> io::Result<bool> {
-    Ok(table()?.get(&pid).is_some_and(|process| !process.zombie))
-}
-
 /// Every process but the `ps` that listed them, which has exited by now.
 fn table() -> io::Result<BTreeMap<u32, Process>> {
     let child = Command::new("ps")

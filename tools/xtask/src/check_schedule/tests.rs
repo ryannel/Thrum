@@ -466,9 +466,20 @@ impl Fixture {
 
 fn assert_minute_long_children_dead(children: &[(u32, u32)]) {
     for &(shell, sleep) in children {
-        assert!(!stop::alive(shell).unwrap(), "shell {shell} is alive");
-        assert!(!stop::alive(sleep).unwrap(), "sleep {sleep} is alive");
+        assert!(!alive(shell), "shell {shell} is alive");
+        assert!(!alive(sleep), "sleep {sleep} is alive");
     }
+}
+
+/// Whether `pid` is a process that has not exited (a zombie has).
+fn alive(pid: u32) -> bool {
+    let output = Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .unwrap();
+    let stat = String::from_utf8_lossy(&output.stdout);
+    let stat = stat.trim();
+    !stat.is_empty() && !stat.starts_with('Z')
 }
 
 fn exercise(
