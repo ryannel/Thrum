@@ -44,7 +44,9 @@ with (control / 'runs.jsonl').open('a') as events:
                 if (directory / 'advance').exists():
                     (directory / '46').touch()
                 time.sleep(0.03)
-    passed = Path('refs/image').read_bytes() == Path('fresh-image').read_bytes()
+    reference = Path('refs/image').read_bytes()
+    fresh = Path('fresh-image').read_bytes()
+    passed = reference == fresh
     record = Path('tmp/baseline-guard') / f'verify-{run}' / 'record.json'
     record.parent.mkdir(parents=True)
     entries = json.loads(Path('.config/exact-baselines.json').read_text())['baselines']
@@ -80,5 +82,6 @@ with (control / 'runs.jsonl').open('a') as events:
     if mode == 'missing-comparison':
         comparisons.pop(browser[-1]['id'])
     record.write_text(json.dumps(receipt))
-    emit(phase='terminal', passed=receipt['passed'], exit=code)
+    emit(phase='terminal', passed=receipt['passed'], exit=code,
+         reference=reference.hex(), fresh=fresh.hex())
 raise SystemExit(code)

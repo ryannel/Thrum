@@ -872,7 +872,7 @@ POLL = 0.025
         # Make the failure case activate from the same legacy midpoint.
         self.git('reset', '--hard', midpoint)
         activate()
-        self.set_fixture_file('fresh-image', 'different last byte')
+        self.set_fixture_file('fresh-image', 'pixelS')
         self.commit('activate and change the last image')
         fail_tip = self.git('rev-parse', 'HEAD')
         self.commit('advance main while the pinned verifier runs')
@@ -944,6 +944,16 @@ POLL = 0.025
                 return []
             return [json.loads(line) for line in events.read_text().splitlines() if line.endswith('}')]
 
+        def check_images(captures, mismatch):
+            # Check the bytes each worker actually compared, including confirmations.
+            for capture in captures:
+                reference = bytes.fromhex(capture['reference'])
+                fresh = bytes.fromhex(capture['fresh'])
+                self.assertGreater(len(reference), 1)
+                self.assertEqual(len(fresh), len(reference))
+                self.assertEqual(fresh[:-1], reference[:-1])
+                self.assertEqual(fresh[-1] != reference[-1], mismatch)
+
         def run(req, advances, fail):
             self.git('update-ref', 'refs/heads/main', req)
             commands.clear()
@@ -1003,6 +1013,7 @@ POLL = 0.025
             terminals = [row for row in event_rows() if row['phase'] == 'terminal' and row['revision'] == req]
             self.assertEqual([row['directory'] for row in terminals],
                              [str(worker), str(worker.parent / '2')] if fail else [str(worker)])
+            check_images(terminals, fail)
             self.assertEqual(terminals[0]['run'], checkpoint['run'])
             self.assertEqual([row['exit'] for row in terminals], [1, 1] if fail else [0])
             for row in terminals:
@@ -1049,11 +1060,12 @@ POLL = 0.025
                 self.assertEqual([row['exit'] for row in deliveries], expected)
                 captures = [row for row in event_rows() if row['revision'] == requested and row['phase'] == 'terminal']
                 self.assertEqual(len({row['worker'] for row in captures}), len(expected))
+                check_images(captures, requested == fail_tip)
                 for capture in captures[1:]:
                     check_ack(Path(capture['directory']))
                 if mode == 'missing-comparison':
                     self.assertTrue(all('comparison inventory differs' in row['detail'] for row in deliveries))
-                print(json.dumps({'scenario': mode, 'deliveries': deliveries}))
+                print(json.dumps({'scenario': mode, 'deliveries': deliveries, 'captures': captures}))
 
 
     def quiet_motion_fixture(self, *, hourly_runner=False):
