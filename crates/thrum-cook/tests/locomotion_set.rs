@@ -36,10 +36,14 @@ pub(crate) struct Kitchen {
 
 impl Kitchen {
     pub(crate) fn new(set: &Value) -> (Self, CookReport) {
+        Self::with_rig(set, &fs::read(clearing("assets/roe.thanim")).expect("rig"))
+    }
+
+    pub(crate) fn with_rig(set: &Value, rig: &[u8]) -> (Self, CookReport) {
         let scratch = Scratch::new("locomotion-set");
         let assets = scratch.join("assets");
         fs::create_dir(&assets).expect("source folder");
-        fs::copy(clearing("assets/roe.thanim"), assets.join("roe.thanim")).expect("rig");
+        fs::write(assets.join("roe.thanim"), rig).expect("rig");
         fs::write(
             assets.join("roe.thloco"),
             serde_json::to_vec(set).expect("JSON"),

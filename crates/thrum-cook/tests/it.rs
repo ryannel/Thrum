@@ -6,6 +6,7 @@ mod cook_loop;
 mod decode_once;
 mod edit_to_visible;
 mod hostile_products;
+mod leg_geometry;
 mod locomotion_rig;
 mod locomotion_set;
 mod look_chain;

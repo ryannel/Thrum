@@ -1,9 +1,12 @@
 //! ANIMATION's tests with no device, one module a file in one test binary.
 
 mod activity;
+mod admission;
 mod footing;
 mod ground;
+mod hostile_set;
 mod individual;
+mod leg_solve;
 mod locomotion;
 mod look;
 mod rig;

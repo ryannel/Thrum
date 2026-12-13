@@ -372,7 +372,7 @@
     {
       "id": "WP11",
       "name": "A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A bad rig is an error at the cook or at admission, never a crash in the frame, and the fixture animals and the walker pose as they did. Nothing here is judged by eye.",
       "items": [
         {

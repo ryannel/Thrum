@@ -6,7 +6,7 @@ use thrum_asset::animation::Leg;
 use crate::Pose;
 
 /// A leg stops this share of its reach short of straight.
-pub const STRAIGHT_SHARE: f32 = 0.999;
+pub const STRAIGHT_SHARE: f32 = Leg::STRAIGHT_SHARE;
 
 /// The reach of `leg` in `pose`: top joint to knee plus knee to foot, model space.
 pub(crate) fn reach(pose: &Pose, leg: &Leg) -> f32 {
@@ -42,6 +42,25 @@ pub(crate) fn bend(pose: &Pose, leg: &Leg) -> (Vec3, Quat) {
 /// [`STRAIGHT_SHARE`] of its length towards it, short of straight. A third segment keeps the
 /// angle it had. A leg posed straight bends about the model's lateral axis.
 pub fn solve(pose: &mut Pose, parents: &[Option<usize>], leg: &Leg, target: Vec3, rotation: Quat) {
+    let n = parents.len();
+    if !(2..=3).contains(&leg.segments)
+        || [
+            pose.model.len(),
+            pose.translations.len(),
+            pose.rotations.len(),
+            pose.scales.len(),
+        ] != [n; 4]
+        || parents
+            .iter()
+            .enumerate()
+            .any(|(i, p)| p.is_some_and(|j| j >= i))
+        || leg
+            .chain()
+            .windows(2)
+            .any(|pair| parents.get(pair[1] as usize) != Some(&Some(pair[0] as usize)))
+    {
+        return;
+    }
     solve_about(pose, parents, leg, target, rotation, None);
 }
 
@@ -60,11 +79,14 @@ pub(crate) fn solve_about(
     let a = pose.model_position(top);
     let b = pose.model_position(knee);
     let c = pose.model_position(foot);
-    let lab = a.distance(b);
-    let lcb = b.distance(c);
-    let longest = (lab + lcb) * STRAIGHT_SHARE;
-    let shortest = (lab - lcb).abs() * 1.001 + 1e-5;
-    let lat = a.distance(target).clamp(shortest, longest);
+    let Some((lab, lcb, bounds)) = leg.solve_lengths(&pose.model) else {
+        return;
+    };
+    let distance = a.distance(target);
+    if !distance.is_finite() || !rotation.is_normalized() {
+        return;
+    }
+    let lat = distance.clamp(bounds.start, bounds.end);
     let acos = |x: f32| x.clamp(-1.0, 1.0).acos();
     let dir = |v: Vec3| v.normalize_or_zero();
     // The angle between two directions, exact near zero where an arc cosine is not.
@@ -99,12 +121,21 @@ pub(crate) fn solve_about(
     } else {
         Quat::from_axis_angle(a_rot.inverse() * swing_axis, ac_at_0)
     };
-    pose.rotations[top] = (pose.rotations[top] * r2 * r0).normalize();
-    pose.rotations[knee] = (pose.rotations[knee] * r1).normalize();
+    let upper = (pose.rotations[top] * r2 * r0).normalize();
+    let lower = (pose.rotations[knee] * r1).normalize();
+    if !upper.is_finite() || !lower.is_finite() {
+        return;
+    }
+    pose.rotations[top] = upper;
+    pose.rotations[knee] = lower;
     pose.globals(parents);
     if let Some(parent) = parents[foot] {
         let above = pose.model_rotation(parent);
-        pose.rotations[foot] = (above.inverse() * rotation).normalize();
+        let local = (above.inverse() * rotation).normalize();
+        if !local.is_finite() {
+            return;
+        }
+        pose.rotations[foot] = local;
         pose.globals(parents);
     }
 }

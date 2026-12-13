@@ -176,6 +176,9 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
         serde_json::from_slice(source).map_err(|error| reject(format!("source: {error}")))?;
     let skeleton = skeleton(rig)?;
     let count = skeleton.joints.len();
+    if count == 0 {
+        return Err(reject("skeleton has no joints"));
+    }
     let index = |name: &str| skeleton.names.iter().position(|n| n == name);
     let binding = *ContentHash::of(bytemuck::cast_slice(&skeleton.joints)).as_bytes();
 
@@ -223,6 +226,12 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
             joints,
             segments: segments as u32,
         });
+    }
+    if let Some(leg) = Leg::invalid_at_rest(&legs, &skeleton.joints) {
+        return Err(reject(format!(
+            "foot '{}' has unsolvable leg lengths at rest",
+            leg.name()
+        )));
     }
     let mut bends = Vec::with_capacity(source.bend.len());
     let mut bent = HashSet::new();

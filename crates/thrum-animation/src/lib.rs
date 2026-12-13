@@ -206,9 +206,14 @@ impl Locomotion {
     /// Admit `set` for `skeleton`.
     ///
     /// # Errors
-    /// Refuses a set cooked for another skeleton.
+    /// Refuses a mismatched skeleton or a leg that cannot be solved at rest.
     pub fn new(set: Arc<LocomotionSet>, skeleton: &Skeleton) -> Result<Self, AssetError> {
         set.bind(skeleton)?;
+        if thrum_asset::animation::Leg::invalid_at_rest(set.legs(), skeleton.joints()).is_some() {
+            return Err(AssetError::Malformed(
+                "locomotion leg hierarchy or rest lengths",
+            ));
+        }
         let joints = skeleton.joints();
         let root = Quat::from_array(joints[0].rest.rotation).normalize();
         let forward = root * Vec3::X;

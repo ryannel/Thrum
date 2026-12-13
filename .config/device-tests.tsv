@@ -3334,3 +3334,9 @@ npc-run::it	bank::straight_bank_reproduces_the_retained_ticks	cpu	workspace	exam
 npc-run::it	bank::parallel_bank_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/bank.rs
 npc-run::it	bank::the_record_names_the_winner_and_every_candidate	cpu	workspace	examples/npc-run/tests/bank.rs
 v1-game::it	npc_valley::the_herd_takes_turns_at_the_drinking_spots_and_the_flock_at_the_perches	cpu	workspace	examples/v1-game/tests/npc_valley.rs
+thrum-animation::it	admission::binding_checks_each_chain_and_rest_length	cpu	workspace	crates/thrum-animation/tests/admission.rs
+thrum-animation::it	admission::a_collapsed_knee_or_placement_cannot_stop_a_grounded_route	cpu	workspace	crates/thrum-animation/tests/admission.rs
+thrum-animation::it	leg_solve::unsolvable_legs_keep_their_sampled_rotations	cpu	workspace	crates/thrum-animation/tests/leg_solve.rs
+thrum-animation::it	hostile_set::every_word_and_section_cut_is_refused_or_poses	cpu	workspace	crates/thrum-animation/tests/hostile_set.rs
+thrum-cook::it	leg_geometry::the_foot_with_an_unsolvable_leg_is_named	cpu	workspace	crates/thrum-cook/tests/leg_geometry.rs
+thrum-cook::it	leg_geometry::empty_rig_has_no_root	cpu	workspace	crates/thrum-cook/tests/leg_geometry.rs

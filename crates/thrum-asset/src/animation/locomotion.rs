@@ -162,6 +162,61 @@ pub struct Leg {
 }
 
 impl Leg {
+    /// Fraction of full extension the solver allows before the knee is straight.
+    pub const STRAIGHT_SHARE: f32 = 0.999;
+
+    /// The two solved lengths and their safe target interval, in model space.
+    /// A third segment rides with the lower bone, but must also work beside its neighbour.
+    #[must_use]
+    pub fn solve_lengths(&self, model: &[glam::Mat4]) -> Option<(f32, f32, Range<f32>)> {
+        fn interval(a: f32, b: f32) -> Option<Range<f32>> {
+            // Reserve ten micrometres at the folded end, including for equal lengths.
+            const FLOOR: f32 = 1e-5;
+            let near = (a - b).abs() * 1.001 + FLOOR;
+            let far = (a + b) * Leg::STRAIGHT_SHARE;
+            (a >= FLOOR && b >= FLOOR && near < far && far.is_finite()).then_some(near..far)
+        }
+        let position = |i: u32| model.get(i as usize).map(|m| m.w_axis.truncate());
+        let [top, knee, third, fourth] = self.joints;
+        let (a, b, c) = (position(top)?, position(knee)?, position(third)?);
+        let upper = a.distance(b);
+        let lower = match self.segments {
+            2 => b.distance(c),
+            3 => {
+                let d = position(fourth)?;
+                let middle = b.distance(c);
+                interval(upper, middle)?;
+                interval(middle, c.distance(d))?;
+                b.distance(d)
+            }
+            _ => return None,
+        };
+        Some((upper, lower, interval(upper, lower)?))
+    }
+
+    /// First leg that does not follow the skeleton or cannot solve at rest.
+    #[must_use]
+    pub fn invalid_at_rest<'a>(legs: &'a [Self], joints: &[super::Joint]) -> Option<&'a Self> {
+        if legs.is_empty() {
+            return None;
+        }
+        let mut model = Vec::with_capacity(joints.len());
+        for joint in joints {
+            let parent = model
+                .get(joint.parent as usize)
+                .copied()
+                .unwrap_or(glam::Mat4::IDENTITY);
+            model.push(parent * joint.rest.matrix());
+        }
+        legs.iter().find(|leg| {
+            leg.solve_lengths(&model).is_none()
+                || leg
+                    .chain()
+                    .windows(2)
+                    .any(|pair| joints[pair[1] as usize].parent != pair[0])
+        })
+    }
+
     /// The authored name.
     #[must_use]
     pub fn name(&self) -> &str {

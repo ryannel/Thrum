@@ -254,6 +254,13 @@ impl Body {
         at: Published,
         ground: Option<Arc<dyn Ground>>,
     ) -> Self {
+        // A collapsed placement has no inverse for grounding or stride conversion.
+        // Pose in unit space at its origin, leaving the draw transform to the caller.
+        let base = if base.determinant() == 0.0 {
+            Mat4::from_translation(base.w_axis.truncate())
+        } else {
+            base
+        };
         let offset = entity_offset(entity);
         let set = locomotion.set();
         let set_index = locomotion.set_for(at.stance);
