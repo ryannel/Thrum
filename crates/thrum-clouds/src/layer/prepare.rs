@@ -158,7 +158,7 @@ impl Layer {
             texture_entry(5, false, true),
             texture_entry(6, false, true),
             texture_entry(7, false, true),
-            binding::storage(9, wgpu::ShaderStages::COMPUTE, true, 0),
+            binding::uniform(9, wgpu::ShaderStages::COMPUTE, super::light::PHASE_BYTES),
             binding::storage(10, wgpu::ShaderStages::COMPUTE, true, 0),
             binding::texture(
                 11,
@@ -814,7 +814,7 @@ pub(crate) fn density_and_light_source(group: u32, use_textures: bool) -> String
     format!(
         "@group({group}) @binding(1) var columns: texture_2d_array<f32>;
          @group({group}) @binding(2) var optical: texture_2d_array<f32>;
-         @group({group}) @binding(9) var<storage, read> cloud_phase: array<f32>;
+         @group({group}) @binding(9) var<uniform> cloud_phase: array<vec4<f32>, 4096>;
          @group({group}) @binding(10) var<storage, read> cloud_ambient: array<vec4<f32>>;
          {}
          {}\n{}\n{}\n{}\n{}\n{}",

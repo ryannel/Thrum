@@ -71,7 +71,7 @@ impl Medium {
             ));
             layout.extend([
                 binding::uniform(0, stages, params.size()),
-                binding::storage(9, stages, true, lighting.phase.size()),
+                binding::uniform(9, stages, lighting.phase.size()),
                 binding::texture(
                     11,
                     stages,

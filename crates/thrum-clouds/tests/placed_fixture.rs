@@ -31,6 +31,8 @@ pub(super) struct Fixture {
     library: Arc<PlacedLibrary>,
     pub(super) state: Arc<State>,
     pub(super) heaped_form: HeapedForm,
+    /// Ground fog the shade also carries, as the game's ground selections do.
+    pub(super) ground: Option<thrum_clouds::GroundConfig>,
 }
 
 impl Fixture {
@@ -126,6 +128,7 @@ impl Fixture {
             library,
             state: Arc::new(state),
             heaped_form: HeapedForm::default(),
+            ground: None,
         }
     }
 
@@ -149,6 +152,10 @@ impl Fixture {
                 capacity: 1,
             })
             .expect("placed config");
+        let shade = match &self.ground {
+            Some(ground) => shade.with_ground(ground.clone()),
+            None => shade,
+        };
         if sky {
             shade
                 .with_sky(SkyProfile {
@@ -191,23 +198,6 @@ impl Fixture {
     ) {
         let format = wgpu::TextureFormat::Bgra8Unorm;
         let view = column_view(z);
-        let mut host = scene_fixture::prepare_view(
-            &gpu.capabilities,
-            &gpu.queue,
-            Some(GROUND),
-            FrameConfig {
-                render_extent: RENDER,
-                surface: Some(thrum_render::present::SurfaceProfile {
-                    format,
-                    extent: RENDER,
-                }),
-            },
-            sun,
-            self.state.tick(),
-            &view,
-            false,
-        )
-        .await;
         let assets = self.assets();
         let lease = if resident {
             assets.lease()
@@ -215,6 +205,42 @@ impl Fixture {
             ProductLease::default()
         };
         let shade = self.shade(lease.clone(), range, sky);
+        let config = FrameConfig {
+            render_extent: RENDER,
+            surface: Some(thrum_render::present::SurfaceProfile {
+                format,
+                extent: RENDER,
+            }),
+        };
+        let tick = self.state.tick();
+        // Ground fog draws its band into the provider's target and needs the
+        // view volume's medium; otherwise the scene has a plain ground target.
+        let mut host = if self.ground.is_some() {
+            let depth = shade.provider().expect("ground band target");
+            scene_fixture::prepare_scene(
+                &gpu.capabilities,
+                &gpu.queue,
+                Some(depth),
+                config,
+                sun,
+                tick,
+                &view,
+                (false, false, true),
+            )
+            .await
+        } else {
+            scene_fixture::prepare_view(
+                &gpu.capabilities,
+                &gpu.queue,
+                Some(GROUND),
+                config,
+                sun,
+                tick,
+                &view,
+                false,
+            )
+            .await
+        };
         let input = shade.input();
         input
             .publish(Arc::clone(&self.state))

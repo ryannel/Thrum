@@ -133,15 +133,44 @@ pub(crate) async fn prepare_view_with_overlay(
     view: &SyntheticView,
     (view_volume, overlay): (bool, bool),
 ) -> FrameHost<World, Source> {
+    let depth =
+        ground.map(|ground| SunOpticalDepth::gpu_target([ground; 2], 1).expect("ground target"));
+    prepare_scene(
+        caps,
+        queue,
+        depth,
+        config,
+        sun,
+        source_tick,
+        view,
+        (view_volume, overlay, false),
+    )
+    .await
+}
+
+/// Prepare the fixture scene with the given Sun optical-depth target, such as
+/// a cloud ground provider's band target.
+#[expect(clippy::too_many_arguments, reason = "the fixture's scene settings")]
+pub(crate) async fn prepare_scene(
+    caps: &DeviceCapabilities,
+    queue: &wgpu::Queue,
+    depth: Option<SunOpticalDepth>,
+    config: FrameConfig,
+    sun: [f32; 3],
+    source_tick: u64,
+    view: &SyntheticView,
+    (view_volume, overlay, medium): (bool, bool, bool),
+) -> FrameHost<World, Source> {
     let mut scene = SyntheticScene::grid(1).expect("fixture scene");
     scene.view = *view;
     scene.sky_overlay = overlay;
-    let light = if let Some(ground) = ground {
-        scene.sun_optical_depth =
-            Some(SunOpticalDepth::gpu_target([ground; 2], 1).expect("ground target"));
+    let light = if let Some(depth) = depth {
+        scene.sun_optical_depth = Some(depth);
         let light =
             AtmosphereFrame::new(sun, 100_000.0, [1.0; 3], 40.0, 1).expect("physical light");
-        FrameLighting::Atmosphere(if view_volume {
+        FrameLighting::Atmosphere(if medium {
+            light.with_view_volume_medium(1)
+        } else if view_volume {
             light.with_view_volume()
         } else {
             light

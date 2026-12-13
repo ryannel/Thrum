@@ -1,9 +1,12 @@
+fn cloud_phase_at(i:u32)->f32 {
+    return cloud_phase[i/4u][i%4u];
+}
 fn cloud_phase_row(row:u32,s2:f32)->f32 {
     let entries=u32(cloud.erosion.w);
     let at=sqrt(sqrt(clamp(s2,0.0,1.0)))*f32(entries-1u);
     let lo=min(u32(floor(at)),entries-2u);
     let start=row*entries+lo;
-    return mix(cloud_phase[start],cloud_phase[start+1u],at-f32(lo));
+    return mix(cloud_phase_at(start),cloud_phase_at(start+1u),at-f32(lo));
 }
 fn cloud_phases(ray:vec3<f32>,sun:vec3<f32>)->vec3<f32> {
     // |ray-sun|^2/4 preserves the forward peak where 1-dot loses digits.

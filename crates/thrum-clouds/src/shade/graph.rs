@@ -326,7 +326,7 @@ pub(super) fn append_ground(
     let deck_inputs = targets.medium.sky_params.as_ref().map(|params| {
         [
             buffer(params, A::UniformRead, true),
-            buffer(&targets.medium.lighting.phase, A::StorageRead, true),
+            buffer(&targets.medium.lighting.phase, A::UniformRead, true),
             access(0, 0..4, A::SampledRead),
             access(1, 0..4, A::SampledRead),
             shape_noise,

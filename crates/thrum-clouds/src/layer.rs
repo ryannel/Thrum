@@ -295,7 +295,7 @@ impl Layer {
         reads.push(buffer_access(
             phase,
             self.lighting.phase.size(),
-            AccessKind::StorageRead,
+            AccessKind::UniformRead,
         ));
         reads.push(buffer_access(
             ambient,
