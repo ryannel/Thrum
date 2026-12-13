@@ -8,8 +8,8 @@ use glam::{Mat4, Quat, Vec3};
 use serde::Deserialize;
 use thrum_asset::animation::{
     ActivityRecord, Bend, Contact, Joint, JointTransform, Leg, LocomotionParts, LocomotionSet,
-    LookJoint, LoopLink, LoopRecord, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_LOOK_JOINTS,
-    MAX_LOOK_LIMIT, NAME_BYTES, NO_LOOP, StanceRecord, pack_name,
+    LookJoint, LoopLink, LoopRecord, MATCH_SAMPLES, MAX_BEND_LIMIT, MAX_FEET, MAX_JOINTS,
+    MAX_LOOK_JOINTS, MAX_LOOK_LIMIT, MAX_POSE_ROWS, NAME_BYTES, NO_LOOP, StanceRecord, pack_name,
 };
 use thrum_asset::{ContentHash, ProductBytes};
 
@@ -178,6 +178,11 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
     let count = skeleton.joints.len();
     if count == 0 {
         return Err(reject("skeleton has no joints"));
+    }
+    if count > MAX_JOINTS {
+        return Err(reject(format!(
+            "pose texture has {count} joints, limit {MAX_JOINTS}"
+        )));
     }
     let index = |name: &str| skeleton.names.iter().position(|n| n == name);
     let binding = *ContentHash::of(bytemuck::cast_slice(&skeleton.joints)).as_bytes();
@@ -736,7 +741,34 @@ fn analyse(source: &[u8], rig: &[u8]) -> Result<LocomotionParts, CookError> {
             parts.links.push(LoopLink { set: c.set, then });
         }
     }
+    bake(&mut parts, &skeleton.joints)?;
     Ok(parts)
+}
+
+// The texture and the local sampler share the same loop offsets, including
+// stance and activity clips. No duplicate seam row or per-instance repacking.
+fn bake(parts: &mut LocomotionParts, joints: &[Joint]) -> Result<(), CookError> {
+    let rows = parts.poses.len() / joints.len();
+    if rows > MAX_POSE_ROWS {
+        return Err(reject(format!(
+            "pose texture has {rows} rows, limit {MAX_POSE_ROWS}"
+        )));
+    }
+    let mut model = vec![Mat4::IDENTITY; joints.len()];
+    parts.matrices.reserve_exact(parts.poses.len());
+    for frame in parts.poses.chunks_exact(joints.len()) {
+        for (i, (joint, local)) in joints.iter().zip(frame).enumerate() {
+            let parent = if i == 0 {
+                Mat4::IDENTITY
+            } else {
+                model[joint.parent as usize]
+            };
+            model[i] = parent * local.matrix();
+            let skin = model[i] * Mat4::from_cols_array_2d(&joint.inverse_bind);
+            parts.matrices.push(skin.to_cols_array_2d());
+        }
+    }
+    Ok(())
 }
 
 /// One set's loops as authored.

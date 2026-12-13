@@ -295,7 +295,10 @@ fn cooker_identity_golden_locomotion_set() {
             "idle":"idle","feet":[],"contacts":{}
         }"#).expect("one in-place idle");
         },
-        &[&["032804501e1a58dd9d0ce7eb6ad91ff4459d8c637ed248f24545b380816a4c96"]],
+        &[
+            &["032804501e1a58dd9d0ce7eb6ad91ff4459d8c637ed248f24545b380816a4c96"],
+            &["682fe83bbaa299abaede7c2bccde9657c89c90b0ebe4a56462ab4ddf094b33c9"],
+        ],
     );
 }
 

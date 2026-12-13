@@ -60,7 +60,7 @@ const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
         skeleton: 1,
         skin: 1,
         animation_clip: 1,
-        locomotion_set: 1,
+        locomotion_set: 2,
     },
 };
 
