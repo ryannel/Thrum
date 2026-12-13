@@ -118,6 +118,16 @@ sys.path.insert(0, %r)
 here = os.path.dirname(os.path.abspath(__file__))
 exec(open(os.path.join(here, 'fakes.py')).read())
 _event('host_process')
+if 'TEST_HOST_SETUP_FAIL' in os.environ:
+    def fail_setup(*args, **kwargs):
+        case = os.environ['TEST_HOST_SETUP_FAIL']
+        if case == 'silent':
+            os._exit(42)
+        raise OSError('injected host setup failure: ' + case)
+    if os.environ['TEST_HOST_SETUP_FAIL'] == 'legacy lock':
+        display_host.retire_legacy = fail_setup
+    else:
+        display_host.shutil.copy2 = fail_setup
 display_host.display_command = lambda binary, fd: [sys.executable, os.path.join(here, 'fake_display.py'), 'display', str(fd)]
 display_host.screens_command = lambda binary: [sys.executable, os.path.join(here, 'fake_screens.py')]
 for name in ('QUERY_TIMEOUT', 'PROTOCOL', 'DISPLAY_READY_TIMEOUT', 'CREATION_BUDGET', 'READING_THRESHOLD'):
@@ -1197,6 +1207,53 @@ class HostFailureTests(unittest.TestCase):
         self.assertEqual(deferred["reason"], "the screens helper exited 3")
         self.assertEqual((self.count(rig), len(rig.events("host_process")), rig.events("create")), (0, 1, []))
 
+    def test_host_failure_before_listening_is_recorded_and_never_retried(self):
+        for case, blocked_write in (("legacy lock", False), ("helper copy", False), ("helper copy", True)):
+            with self.subTest(case=case, blocked_write=blocked_write):
+                rig = Rig(self, TEST_HOST_SETUP_FAIL=case)
+                if blocked_write:
+                    (rig.state / "creations.json.partial").mkdir(parents=True)
+                row = self.deferred_of(rig, rig.launch("setup", sys.executable, "-c", "pass"))
+                self.assertIn(f"injected host setup failure: {case}", row["reason"])
+                self.assertEqual(len(rig.events("host_process")), 1)
+                self.assertEqual(rig.events("create"), [])
+                self.assertEqual([entry["reason"] for entry in rig.host_log("refused")], [row["reason"]])
+                self.assertTrue(any("OSError: injected host setup failure" in entry["text"]
+                                    for entry in rig.host_log("stderr")))
+                self.assertEqual(self.count(rig) if rig.creations() is not None else 0, 0)
+                if not blocked_write:
+                    self.assertEqual(rig.creations()["last_refusal"]["reason"], row["reason"])
+
+    def test_host_failure_opening_the_lock_reports_its_cause_in_the_log(self):
+        rig = Rig(self)
+        lock = display_host.paths(rig.state)["lock"]
+        lock.mkdir(parents=True)
+        row = self.deferred_of(rig, rig.launch("lock-error", sys.executable, "-c", "pass"))
+        self.assertIn("IsADirectoryError", row["reason"])
+        self.assertIn(str(lock), row["reason"])
+        self.assertEqual(len(rig.events("host_process")), 1)
+        self.assertEqual(rig.events("create"), [])
+        self.assertIsNone(rig.creations())
+        self.assertEqual([entry["reason"] for entry in rig.host_log("refused")], [row["reason"]])
+
+    def test_host_failure_a_silent_exit_before_counting_is_never_retried(self):
+        rig = Rig(self, TEST_HOST_SETUP_FAIL="silent")
+        row = self.deferred_of(rig, rig.launch("silent", sys.executable, "-c", "pass"))
+        self.assertEqual((row["reason"], row["host_exit"]), ("the display host ended without answering", 42))
+        self.assertEqual(len(rig.events("host_process")), 1)
+        self.assertIsNone(rig.creations())
+        self.assertEqual(rig.events("create"), [])
+
+    def test_host_failure_a_live_unrelated_pid_in_a_free_lock_does_not_prevent_startup(self):
+        rig = Rig(self)
+        rig.state.mkdir()
+        display_host.paths(rig.state)["lock"].write_text(f"{os.getpid()}\n")
+        run = rig.launch("stale", sys.executable, "-c", "pass")
+        run.ready(seconds=8)
+        self.assertEqual(run.wait(), 0, run.text())
+        self.assertNotEqual(run.row("ready")["host_pid"], os.getpid())
+        self.assertEqual((self.count(rig), len(rig.events("host_process")), len(rig.events("create"))), (1, 1, 1))
+
     def test_host_failure_05_a_killed_host_defers_the_waiting_lease_and_a_later_lease_starts_a_new_host(self):
         rig = Rig(self, TEST_DISPLAY_FAIL="kill-host")
         run = rig.launch("waiting", sys.executable, "-c", "pass")
@@ -1328,6 +1385,7 @@ class HostFailureTests(unittest.TestCase):
         self.assertEqual(idle["threshold_from"], {"source": "this checkout's code"})
         first = rig.launch("first", sys.executable, "-c", "pass")
         self.assertEqual(first.wait(), 0, first.text())
+        saved = rig.creations()["gate"]
         for label, env in (("larger budget", {"TEST_LEASE_BUDGET": "50"}),
                            ("higher threshold", {"TEST_LEASE_THRESHOLD": "9.5"}),
                            ("both", {"TEST_LEASE_BUDGET": "50", "TEST_LEASE_THRESHOLD": "9.5"})):
@@ -1338,14 +1396,14 @@ class HostFailureTests(unittest.TestCase):
                 self.assertEqual((report["budget"], report["threshold"]), (5, 1.39))
                 self.assertEqual(report["budget_from"]["source"], "the host's code")
                 self.assertEqual(report["threshold_from"]["source"], "the host's code")
-                self.assertNotIn("gate", rig.creations())
+                self.assertEqual(rig.creations()["gate"], saved)
         # Stated values that are not numbers of the right kind change nothing either.
         host = display_host.Host(rig.state, None, "test")
         with mock.patch.object(display_host, "boot_id", return_value=FAKE_BOOT):
             for bad in ({"budget": True, "threshold": "0.1"}, {"budget": 2.5, "threshold": None}, {"budget": -1},
                         {"threshold": float("nan")}, {"threshold": -0.5}):
                 host.tighten(bad)
-                self.assertNotIn("gate", rig.creations(), bad)
+                self.assertEqual(rig.creations()["gate"], saved, bad)
         lowered = rig.launch("lowered", sys.executable, "-c", "pass",
                              env={"TEST_LEASE_BUDGET": "4", "TEST_LEASE_THRESHOLD": "1.2"})
         self.assertEqual(lowered.wait(), 0, lowered.text())
@@ -1362,6 +1420,76 @@ class HostFailureTests(unittest.TestCase):
         idle = display_host.record_status(rig.state, FAKE_BOOT)
         self.assertEqual((idle["budget"], idle["threshold"]), (4, 1.2))
         self.assertEqual(idle["budget_from"]["source"], "a lease")
+
+    def test_gate_values_equal_lease_survives_host_replacement_for_both_limits(self):
+        for label, count, reason in (("load", 0, "ColorSync daemons overloaded"),
+                                     ("budget", 2, "display creation budget spent")):
+            with self.subTest(gate=label):
+                rig = Rig(self, TEST_HOST_CREATION_BUDGET="3")
+                rig.write_creations(count)
+                first = rig.launch("equal", sys.executable, "-c", "pass", env={"TEST_LEASE_BUDGET": "3"})
+                self.assertEqual(first.wait(), 0, first.text())
+                self.assertEqual((rig.report()["budget"], rig.report()["threshold"]), (3, 1.39))
+                gate = rig.creations()["gate"]
+                self.assertEqual((gate["budget"]["value"], gate["threshold"]["value"]), (3, 1.39))
+                self.stop_host(rig, first.row("ready")["host_pid"])
+                loose = {"TEST_HOST_CREATION_BUDGET": "5", "TEST_HOST_READING_THRESHOLD": "2.37",
+                         "TEST_LEASE_BUDGET": "5", "TEST_LEASE_THRESHOLD": "2.37", "TEST_READING": "1.5"}
+                row = self.deferred_of(rig, rig.launch("successor", sys.executable, "-c", "pass", env=loose))
+                self.assertEqual((row["reason"], row["budget"]), (reason, 3))
+                if label == "load":
+                    self.assertEqual((row["threshold"], row["reading"]), (1.39, 1.5))
+                    self.assertEqual(row["threshold_from"]["source"], "a lease")
+                else:
+                    self.assertEqual(row["budget_from"]["source"], "a lease")
+                self.assertEqual((self.count(rig), len(rig.events("create"))), (count + 1, 1))
+                self.assertEqual(rig.creations()["gate"], gate)
+                self.hosts_gone(rig)
+                next_boot = rig.launch("new-boot", sys.executable, "-c", "pass", env={
+                    **loose, "TEST_BOOT": "00000000-0000-4000-8000-000000000009"})
+                self.assertEqual(next_boot.wait(), 0, next_boot.text())
+                ready = next_boot.row("ready")
+                self.assertEqual((ready["budget"], ready["threshold"], ready["creations"]), (5, 2.37, 1))
+
+    def test_gate_values_no_grant_until_requested_gate_can_be_saved(self):
+        loose = {"TEST_HOST_READING_THRESHOLD": "2.37"}
+        tight = {"TEST_LEASE_BUDGET": "3"}
+        for case in ("unreadable record", "unwritable record"):
+            with self.subTest(case=case):
+                rig = Rig(self)
+                host = rig.host(env=loose)
+                until(lambda: rig.status(), "the 2.37 host")
+                self.assertEqual((rig.report()["budget"], rig.report()["threshold"]), (5, 2.37))
+                path = display_host.paths(rig.state)["record"]
+                before = path.read_text()
+                partial = path.with_suffix(".json.partial")
+                if case == "unreadable record":
+                    path.write_text("{unreadable")
+                    reason = "creation record unreadable"
+                else:
+                    partial.mkdir()
+                    reason = "creation gate could not be saved"
+                row = self.deferred_of(rig, rig.launch("refused", env=tight))
+                self.assertEqual((row["reason"], row["file"], row["host_pid"]), (reason, str(path), host.pid))
+                self.assertIn("error", row)
+                self.assertEqual(len(rig.host_log("tighten_failed")), 1)
+                self.assertEqual(rig.host_log("granted"), [])
+                if case == "unreadable record":
+                    path.write_text(before)
+                else:
+                    self.assertEqual(path.read_text(), before)
+                    partial.rmdir()
+                after = rig.launch("after-repair", sys.executable, "-c", "pass", env=tight)
+                self.assertEqual(after.wait(), 0, after.text())
+                self.assertEqual(after.row("ready")["host_pid"], host.pid)
+                self.assertEqual((rig.report()["budget"], rig.report()["threshold"]), (3, 1.39))
+                self.stop_host(rig, host.pid)
+                successor = rig.launch("successor", sys.executable, "-c", "pass",
+                                       env={**loose, "TEST_LEASE_THRESHOLD": "2.37", "TEST_READING": "1.5"})
+                row = self.deferred_of(rig, successor)
+                self.assertEqual((row["reason"], row["budget"], row["threshold"]),
+                                 ("ColorSync daemons overloaded", 3, 1.39))
+                self.assertEqual((self.count(rig), len(rig.events("create"))), (1, 1))
 
     def test_gate_values_5_the_audit_names_a_looser_or_unreadable_budget_or_threshold(self):
         self.assertEqual((display_host.CREATION_BUDGET, display_host.READING_THRESHOLD), (5, 1.39))

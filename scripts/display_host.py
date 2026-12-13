@@ -127,17 +127,26 @@ def _gate_number(value, integer):
     return value if value >= 0 and value == value and value != float("inf") else None
 
 
+def recorded_gate(record):
+    gate = record.get("gate")
+    return gate if isinstance(gate, dict) else {}
+
+
+def recorded_limit(gate, key):
+    stated = gate.get(key)
+    return _gate_number(stated.get("value"), key == "budget") if isinstance(stated, dict) else None
+
+
 def gate_in_force(record, checkout=""):
     """The budget and threshold a creation is checked against: this code's constants, lowered by any
     lease of this boot that stated lower ones. Each comes with where it came from."""
-    held = record.get("gate") if isinstance(record.get("gate"), dict) else {}
+    held = recorded_gate(record)
     own = {"source": "the host's code", "checkout": checkout} if checkout else {"source": "this checkout's code"}
     result = {}
     for key, value in gate_values().items():
-        stated = held.get(key) if isinstance(held.get(key), dict) else {}
-        number = _gate_number(stated.get("value"), key == "budget")
+        number = recorded_limit(held, key)
         if number is not None and number < value:
-            result[key], result[key + "_from"] = number, {k: v for k, v in stated.items() if k != "value"}
+            result[key], result[key + "_from"] = number, {k: v for k, v in held[key].items() if k != "value"}
         else:
             result[key], result[key + "_from"] = value, own
     return result
@@ -677,9 +686,16 @@ class Host:
                                         "lease then spends one creation of the boot's budget.")})
                 self.drop(client)
                 return
-            self.tighten(message)
             if self.failure is not None:
                 client.send(self.failure)
+                self.drop(client)
+                return
+            try:
+                self.tighten(message)
+            except Refused as refused:
+                row = {**refused.row, "host_log": str(paths(self.state)["log"]), "host_pid": os.getpid()}
+                log(self.state, event="tighten_failed", **row)
+                client.send(row)
                 self.drop(client)
                 return
             client.hello = message
@@ -695,31 +711,36 @@ class Host:
                 drained=message.get("drained"))
 
     def tighten(self, message):
-        """Apply a lease's stated budget and threshold where they are lower than those in force, for the
-        rest of the boot. A higher value, or one that is not a number, changes nothing."""
+        """Save the stricter limits before granting, so a successor uses them for the rest of the boot."""
         stated = {key: _gate_number(message.get(key), key == "budget") for key in gate_values()}
         if all(value is None for value in stated.values()):
             return
+        path = paths(self.state)["record"]
         try:
-            boot = self.boot or boot_id()
-            record = read_record(self.state, boot)
-        except (Refused, OSError):
-            return
-        gate = gate_in_force(record, self.checkout)
-        lowered = {key: value for key, value in stated.items() if value is not None and value < gate[key]}
-        if not lowered:
-            return
-        source = {"source": "a lease", "checkout": message.get("checkout"), "pgid": message.get("pgid"),
-                  "time": round(time.time(), 3)}
-        held = record.get("gate") if isinstance(record.get("gate"), dict) else {}
-        record["gate"] = {**held, **{key: {"value": value, **source} for key, value in lowered.items()}}
-        try:
-            _write_json(paths(self.state)["record"], record)
+            record = read_record(self.state, self.boot or boot_id())
+            held = recorded_gate(record)
+            updates = {}
+            for key, own in gate_values().items():
+                value = stated[key]
+                if value is None:
+                    continue
+                saved = recorded_limit(held, key)
+                limit = min(value, own)
+                if saved is not None and saved <= limit:
+                    continue
+                source = ({"source": "a lease", "checkout": message.get("checkout"), "pgid": message.get("pgid")}
+                          if value <= own else {"source": "the host's code", "checkout": self.checkout})
+                updates[key] = {"value": limit, **source, "time": round(time.time(), 3)}
+            if not updates:
+                return
+            record["gate"] = {**held, **updates}
+            _write_json(path, record)
         except OSError as failure:
-            log(self.state, event="tighten_failed", error=str(failure), **lowered)
-            return
-        log(self.state, event="tightened", **lowered, was={key: gate[key] for key in lowered},
-            checkout=message.get("checkout"))
+            raise Refused({"result": "deferred", "operation": "save the display creation gate",
+                           "reason": "creation gate could not be saved", "file": str(path),
+                           "error": str(failure),
+                           "remedy": "Report the failed creation record write with the host log."}) from failure
+        log(self.state, event="gate_saved", gate=updates)
 
     def grant(self):
         for index, holder in enumerate(self.areas):
@@ -778,32 +799,9 @@ class Host:
             self.advance()
         return "stopped"
 
-    def record_failure(self, row):
-        """Keep a refusal in the log and the boot's record, naming the host log, so a lease whose host
-        exited before it connected reports it too. A refusal that will recur for the boot is held."""
-        row = {**row, "result": "deferred", "host_log": str(paths(self.state)["log"]), "host_pid": os.getpid()}
-        if row.get("held") is True and REMEDY_HELD not in row.get("remedy", ""):
-            row["remedy"] = f"{row.get('remedy', '')} {REMEDY_HELD}".strip()
-        self.failure = row
-        if row.get("stderr"):
-            log(self.state, event="stderr", source=row.get("operation"), text=row["stderr"])
-        log(self.state, event="refused", **row)
-        try:
-            boot = self.boot or boot_id()
-            record = read_record(self.state, boot)
-            stamped = {**row, "time": round(time.time(), 3)}
-            record["last_refusal"] = stamped
-            if row.get("held") is True and not isinstance(record.get("held_refusal"), dict):
-                record["held_refusal"] = stamped
-                log(self.state, event="refusal_held", reason=row.get("reason"), operation=row.get("operation"))
-            _write_json(paths(self.state)["record"], record)
-        except (Refused, OSError):
-            pass
-        return row
-
     def refuse_all(self, listener, row, linger=1.0):
         """Answer every lease that asks within a short linger, then let the host exit."""
-        self.record_failure(row)
+        self.failure = row
         self.selector.register(listener, selectors.EVENT_READ, "listener")
         end = time.monotonic() + linger
         while time.monotonic() < end or self.clients:
@@ -911,107 +909,161 @@ def failed_row(failure, state):
                        "failure with the log.")}
 
 
-def lock_holder(state):
-    """The process ID the running host wrote into the lock file, while that process lives; else None."""
+def log_refusal(state, row):
+    """Log the refusal and return the row a lease can report."""
+    row = {**row, "result": "deferred", "host_log": str(paths(state)["log"]), "host_pid": os.getpid()}
+    if row.get("held") is True and REMEDY_HELD not in row.get("remedy", ""):
+        row["remedy"] = f"{row.get('remedy', '')} {REMEDY_HELD}".strip()
+    if row.get("stderr"):
+        log(state, event="stderr", source=row.get("operation"), text=row["stderr"])
+    log(state, event="refused", **row)
+    return row
+
+
+def record_failure(state, row, boot=None):
+    """Also save the refusal in the boot's record, holding it for the boot when it will recur."""
+    row = log_refusal(state, row)
     try:
-        text = paths(state)["lock"].read_text().strip()
+        boot = boot or boot_id()
+        record = read_record(state, boot)
+        stamped = {**row, "time": round(time.time(), 3)}
+        record["last_refusal"] = stamped
+        if row.get("held") is True and not isinstance(record.get("held_refusal"), dict):
+            record["held_refusal"] = stamped
+            log(state, event="refusal_held", reason=row.get("reason"), operation=row.get("operation"))
+        _write_json(paths(state)["record"], record)
+    except (Refused, OSError):
+        pass
+    return row
+
+
+def logged_refusal(state, waited, asked):
+    """Recover a refusal written by a host this lease waited on when its boot record could not be saved."""
+    if waited:
+        path = paths(state)["log"]
+        for log_path in (path, path.with_suffix(".log.1")):
+            try:
+                lines = log_path.read_text(errors="replace").splitlines()
+            except OSError:
+                continue
+            for line in reversed(lines):
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if (isinstance(row, dict) and row.get("event") == "refused" and row.get("host_pid") in waited
+                        and row.get("time", 0) >= asked - .001):
+                    return {key: value for key, value in row.items() if key != "event"}
+    return None
+
+
+def lock_owner(state):
+    """Report whether the lock is held and, if its host is live, the PID the host published."""
+    try:
+        with paths(state)["lock"].open("rb") as stream:
+            try:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                text = stream.read(32).strip()
+                pid = int(text) if text.isdigit() and len(text) <= 10 else 0
+                return True, pid if process_live(pid) else None
     except OSError:
-        return None
-    pid = int(text) if text.isdigit() else 0
-    return pid if process_live(pid) else None
+        pass
+    return False, None
 
 
 def serve_host(args):
     state = args.state or state_directory()
-    state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    where = paths(state)
-    lock_fd = os.open(where["lock"], os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    try:
-        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        # Another host holds the lock, or the last one's display is still being removed. Losing this
-        # race is not a failed start: the lease waits for the holder.
-        os.close(lock_fd)
-        return LOST_RACE_EXIT
-    os.ftruncate(lock_fd, 0)
-    os.pwrite(lock_fd, f"{os.getpid()}\n".encode(), 0)
-    os.set_inheritable(lock_fd, False)
-    # From here every failure is a recorded refusal, and the host's error output is in its log.
     sys.stderr = _LogStream(state)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    signal.signal(signal.SIGHUP, signal.SIG_IGN)
-    commit = args.commit if args.commit is not None else (_commit_of(args.checkout) if args.checkout else "")
-    legacy = retire_legacy(state)
-    # Run from a private copy, so the checkout that started this host may go.
-    private = state / f"bin-{os.getpid()}"
-    private.mkdir(exist_ok=True)
-    binary = private / "virtual-display"
-    shutil.copy2(args.binary, binary)
-    for stale in state.glob("bin-*"):
-        if stale != private:
-            shutil.rmtree(stale, ignore_errors=True)
-    # A socket file left by a host that died is not a host; only the held lock is.
+    where = paths(state)
+    lock_fd = None
     try:
-        where["socket"].unlink()
-    except FileNotFoundError:
-        pass
-    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    listener.bind(str(where["socket"]))
-    os.chmod(where["socket"], 0o600)
-    listener.listen(64)
-    listener.setblocking(False)
-    if legacy is None:
-        point_legacy_socket(state, live=True)
-    log(state, event="started", checkout=args.checkout, commit=commit, protocol=PROTOCOL)
-    host = Host(state, binary, args.checkout, commit)
+        try:
+            state.mkdir(parents=True, exist_ok=True, mode=0o700)
+            lock_fd = os.open(where["lock"], os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            # Another host holds the lock, or the last one's display is still being removed.
+            return LOST_RACE_EXIT
+        except OSError as failure:
+            # Without the lock we can report the failure but must leave the boot record alone.
+            log_refusal(state, failed_row(failure, state))
+            return 0
+        return serve_locked(args, state, where, lock_fd)
+    finally:
+        if lock_fd is not None:
+            os.close(lock_fd)
+
+
+def serve_locked(args, state, where, lock_fd):
+    private = state / f"bin-{os.getpid()}"
+    listener = host = None
+    bound = legacy_retired = serving = False
     outcome = "failed"
     try:
-        try:
-            if legacy is not None:
-                raise Refused(legacy)
-            host.start_display(lock_fd)
-        except Refused as refused:
-            host.refuse_all(listener, refused.row)
-            outcome = "refused"
-            return 0
-        except Exception as failure:
-            host.refuse_all(listener, failed_row(failure, state))
-            outcome = "refused"
-            return 0
-        try:
-            outcome = host.serve(listener)
-        except Exception as failure:
-            # The leases holding areas see the display go; a later lease reads why from the record.
-            host.record_failure(failed_row(failure, state))
-            outcome = "failed"
+        os.ftruncate(lock_fd, 0)
+        os.pwrite(lock_fd, f"{os.getpid()}\n".encode(), 0)
+        os.set_inheritable(lock_fd, False)
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        commit = args.commit if args.commit is not None else (_commit_of(args.checkout) if args.checkout else "")
+        log(state, event="started", checkout=args.checkout, commit=commit, protocol=PROTOCOL)
+        legacy = retire_legacy(state)
+        legacy_retired = legacy is None
+        # Run from a private copy, so the checkout that started this host may go.
+        private.mkdir(exist_ok=True)
+        binary = private / "virtual-display"
+        shutil.copy2(args.binary, binary)
+        for stale in state.glob("bin-*"):
+            if stale != private:
+                shutil.rmtree(stale, ignore_errors=True)
+        # A socket file left by a host that died is not a host; only the held lock is.
+        where["socket"].unlink(missing_ok=True)
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(str(where["socket"]))
+        bound = True
+        os.chmod(where["socket"], 0o600)
+        listener.listen(64)
+        listener.setblocking(False)
+        if legacy_retired:
+            point_legacy_socket(state, live=True)
+        host = Host(state, binary, args.checkout, commit)
+        if legacy is not None:
+            raise Refused(legacy)
+        host.start_display(lock_fd)
+        serving = True
+        outcome = host.serve(listener)
         if outcome == "display_gone":
             errors = child_errors(state)
             if errors:
                 log(state, event="stderr", source="display child", text=errors)
+    except Exception as failure:
+        row = failure.row if isinstance(failure, Refused) else failed_row(failure, state)
+        row = record_failure(state, row, host.boot if host is not None else None)
+        if not serving:
+            outcome = "refused"
+            if host is not None:
+                host.refuse_all(listener, row)
     finally:
-        # Close the door first: a lease that arrives now starts a new host, which can take the lock
-        # only once this host and its display are gone.
-        try:
+        # Close the door before removing the display. The lock is held through cleanup.
+        if host is not None:
             host.selector.close()
-        except Exception:
-            pass
-        listener.close()
-        try:
-            where["socket"].unlink()
-        except FileNotFoundError:
-            pass
-        if legacy is None:
+        if listener is not None:
+            listener.close()
+        if bound:
+            where["socket"].unlink(missing_ok=True)
+        if legacy_retired:
             try:
                 point_legacy_socket(state, live=False)
             except OSError:
                 pass
-        for client in list(host.clients.values()):
-            client.conn.close()
-        remove_display(host.display)
+        if host is not None:
+            for client in list(host.clients.values()):
+                client.conn.close()
+            remove_display(host.display)
         log(state, event="exit", outcome=outcome)
         shutil.rmtree(private, ignore_errors=True)
     return 0
-
 
 def _ask(state, op, timeout=10):
     """One request to the running host: its answer, or None when no host is running."""

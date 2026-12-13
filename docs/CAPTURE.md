@@ -97,7 +97,9 @@ every later lease without a creation until the Mac restarts; a display that did 
 
 **A lease can tighten a running host.** Each lease states its own checkout's budget and threshold, and the host
 applies the lower of each for the rest of the boot (kept in the boot's record, so a later host of an older
-checkout applies them too). Nothing a lease states raises either. The status report gives the budget and
+checkout applies them too). The host saves the limits before granting, including when they equal its own
+limits. If it cannot read the record or save the required limits, the lease returns a deferral with the cause
+and the host log's path. Nothing a lease states raises either limit. The status report gives the budget and
 threshold in force and where each came from.
 
 - `python3 scripts/display_host.py status` gives the boot's creation count, the budget, the last reading and
