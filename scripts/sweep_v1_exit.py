@@ -15,9 +15,15 @@ SCRATCH = REPO / 'tmp/showcase-m5'
 EXAMPLE = REPO / 'target/release/examples/exit_sweep'
 
 
+def prepared_roots():
+    return [store_root(SCRATCH / f'store-{tier}') for tier in range(len(CANDIDATES))]
+
+
 def prepare():
     from shutil import copyfile
 
+    marker = SCRATCH / 'prepared.json'
+    marker.unlink(missing_ok=True)
     for tier in range(len(CANDIDATES)):
         source = SCRATCH / f'candidate-{tier}'
         source.mkdir(parents=True, exist_ok=True)
@@ -27,9 +33,13 @@ def prepare():
         subprocess.run([sys.executable, str(SOURCE / 'generate_exit.py'), '--stand-ins',
                         str(source), '--tier', str(tier)], check=True)
         subprocess.run([str(COOK), 'cook', str(source), str(SCRATCH / f'store-{tier}')], check=True)
+    write_json(marker, prepared_roots())
 
 
 def trials(target, run, web_root):
+    marker = SCRATCH / 'prepared.json'
+    if not marker.is_file() or json.loads(marker.read_text()) != prepared_roots():
+        raise ValueError('prepare all exit sweep stores successfully before recording trials')
     output = SCRATCH / f'{target}-{run}'
     output.mkdir()
     commit = git('rev-parse', 'HEAD')

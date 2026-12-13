@@ -38,7 +38,7 @@ fn cooker_identity_invalidates_exactly_the_affected_keys() {
     assert_ne!(mesh_key, key(mesh, &next_format));
 
     let mut versions = COOKER_IDENTITY.versions;
-    versions.mesh += 1;
+    versions.mesh = "changed";
     let next_mesh = CookerIdentity {
         versions,
         ..COOKER_IDENTITY
@@ -47,14 +47,13 @@ fn cooker_identity_invalidates_exactly_the_affected_keys() {
     assert_eq!(key(font, &COOKER_IDENTITY), key(font, &next_mesh));
 }
 
-// Pins are indexed by kind version, starting at 1. Append a row for a new recipe and
-// retain the previous rows. Each row lists the published profiles in Profile::ALL order.
-fn golden(kind: ProductKind, name: &str, fixture: impl FnOnce(&Path), pins: &[&[&str]]) {
-    let version = COOKER_IDENTITY.versions.get(kind) as usize;
+// Each row lists the published profiles in Profile::ALL order.
+fn golden(kind: ProductKind, name: &str, fixture: impl FnOnce(&Path), pins: &[&str]) {
+    let version = COOKER_IDENTITY.versions.get(kind);
     assert_eq!(
         version,
-        pins.len(),
-        "{kind:?}: advance the kind version and pin together"
+        blake3::hash(pins.concat().as_bytes()).to_hex().as_str(),
+        "{kind:?}: update the kind version and pin together"
     );
 
     let scratch = Scratch::new("cooker-golden");
@@ -91,7 +90,7 @@ fn golden(kind: ProductKind, name: &str, fixture: impl FnOnce(&Path), pins: &[&[
         .iter()
         .map(|entry| entry.product.to_hex())
         .collect::<Vec<_>>();
-    assert_eq!(actual, pins[version - 1], "{kind:?} version {version}");
+    assert_eq!(actual, pins, "{kind:?} version {version}");
 }
 
 #[test]
@@ -102,7 +101,7 @@ fn cooker_identity_golden_mesh() {
         |source| {
             demo::write_grid_gltf(source, "mesh", 1, 0.125).expect("one mesh quad");
         },
-        &[&["66f19c80b4846f19d9e2d9fde75d021952c908c46a30bc852f5541ab415fdd45"]],
+        &["66f19c80b4846f19d9e2d9fde75d021952c908c46a30bc852f5541ab415fdd45"],
     );
 }
 
@@ -125,11 +124,11 @@ fn cooker_identity_golden_texture() {
                 .save(source.join("texture.cutout.png"))
                 .expect("one texture block");
         },
-        &[&[
+        &[
             "79eb33fb01bee1bbe744dc399894f584e39489fa617cd2155e00a56a2a084d22",
             "6b90980462be51df02b87ac116d3bc9c506ddaadc039509fc21d82da26bc4886",
             "636d771b0f652eb3eedb9fc194b538bea8e408e90a106837d1a3e123dbd691e1",
-        ]],
+        ],
     );
 }
 
@@ -141,11 +140,11 @@ fn cooker_identity_golden_volume() {
         |source| {
             demo::write_cloud_volume(&source.join("volume.tvol"), 4, 1).expect("one volume block");
         },
-        &[&[
+        &[
             "5e609ad9f46048034dac217c6005509acde4530b5c1842dc02f4281b00675fd2",
             "35801481e50d130cb183afd6446514266c802c19df7ec73bc80848e5d5b4d325",
             "5e609ad9f46048034dac217c6005509acde4530b5c1842dc02f4281b00675fd2",
-        ]],
+        ],
     );
 }
 
@@ -165,11 +164,11 @@ fn cooker_identity_golden_sprite_sheet() {
             demo::write_checker_png(&folder.join("frame.png"), 4, [17, 91, 147])
                 .expect("one sprite");
         },
-        &[&[
+        &[
             "41b0adc95f5e889d2d111501e2bbd3f625fbd35a23331376c97a284e93d9f1ee",
             "26fe54e02e9da62a3ee00f69a4d77e76805a3b6bd62b79e82abc40df3bb452e2",
             "7abaa4042c58ecc67e65de17603b8eab92b0f43efbd0382af7d5dc4b11a84817",
-        ]],
+        ],
     );
 }
 
@@ -190,7 +189,7 @@ fn cooker_identity_golden_font() {
         )
         .expect("one strike with a kern pair");
         },
-        &[&["fb3ef67ee05b39206456572e516a7edfbe23509ccc00d7874ddd7c76daf71860"]],
+        &["fb3ef67ee05b39206456572e516a7edfbe23509ccc00d7874ddd7c76daf71860"],
     );
 }
 
@@ -217,7 +216,7 @@ fn cooker_identity_golden_sound() {
         ProductKind::Sound,
         "effect",
         |source| write_wav(&source.join("effect.wav")),
-        &[&["23a186147c113c8fa19a3eed7d7f7fd08399c2c971b256308c72086dde1106f2"]],
+        &["23a186147c113c8fa19a3eed7d7f7fd08399c2c971b256308c72086dde1106f2"],
     );
 }
 
@@ -230,7 +229,7 @@ fn cooker_identity_golden_music() {
             write_wav(&source.join("theme.wav"));
             fs::write(source.join("theme.music.json"), b"{}").expect("music settings");
         },
-        &[&["b11273b02423e82303f6a719dfe5180cbd44ec13dc8552decf0744f5475b10c0"]],
+        &["b11273b02423e82303f6a719dfe5180cbd44ec13dc8552decf0744f5475b10c0"],
     );
 }
 
@@ -259,7 +258,7 @@ fn cooker_identity_golden_skeleton() {
         ProductKind::Skeleton,
         "rig/skeleton",
         write_rig,
-        &[&["16d228b1c58fda07f842ea84232525c795b0fe64c32ef49a9782874292015427"]],
+        &["16d228b1c58fda07f842ea84232525c795b0fe64c32ef49a9782874292015427"],
     );
 }
 
@@ -269,7 +268,7 @@ fn cooker_identity_golden_skin() {
         ProductKind::Skin,
         "rig/skin",
         write_rig,
-        &[&["409fc0ed0eff6f6150076a3c83a594df3e0b4497d34ce841d5d49a6553478291"]],
+        &["409fc0ed0eff6f6150076a3c83a594df3e0b4497d34ce841d5d49a6553478291"],
     );
 }
 
@@ -279,7 +278,7 @@ fn cooker_identity_golden_animation_clip() {
         ProductKind::AnimationClip,
         "rig/clip",
         write_rig,
-        &[&["1c7d316bb4d63b01c444cd12328909c0c3738150ab4c5e85f74fc09a0f4871b5"]],
+        &["1c7d316bb4d63b01c444cd12328909c0c3738150ab4c5e85f74fc09a0f4871b5"],
     );
 }
 
@@ -295,7 +294,7 @@ fn cooker_identity_golden_locomotion_set() {
             "idle":"idle","feet":[],"contacts":{}
         }"#).expect("one in-place idle");
         },
-        &[&["032804501e1a58dd9d0ce7eb6ad91ff4459d8c637ed248f24545b380816a4c96"]],
+        &["032804501e1a58dd9d0ce7eb6ad91ff4459d8c637ed248f24545b380816a4c96"],
     );
 }
 

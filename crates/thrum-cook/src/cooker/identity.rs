@@ -8,21 +8,21 @@ use crate::{mesh, texture::Quality};
 
 #[derive(Clone, Copy)]
 struct KindVersions {
-    mesh: u32,
-    texture: u32,
-    volume: u32,
-    sprite_sheet: u32,
-    font: u32,
-    sound: u32,
-    music: u32,
-    skeleton: u32,
-    skin: u32,
-    animation_clip: u32,
-    locomotion_set: u32,
+    mesh: &'static str,
+    texture: &'static str,
+    volume: &'static str,
+    sprite_sheet: &'static str,
+    font: &'static str,
+    sound: &'static str,
+    music: &'static str,
+    skeleton: &'static str,
+    skin: &'static str,
+    animation_clip: &'static str,
+    locomotion_set: &'static str,
 }
 
 impl KindVersions {
-    fn get(self, kind: ProductKind) -> u32 {
+    fn get(self, kind: ProductKind) -> &'static str {
         match kind {
             ProductKind::Mesh => self.mesh,
             ProductKind::Texture => self.texture,
@@ -48,19 +48,19 @@ struct CookerIdentity<'a> {
 const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
     libraries: env!("THRUM_COOK_LIBRARIES"),
     container_format: CONTAINER_FORMAT,
-    // Advance the kind's recipe version and append its golden hash together.
+    // Each recipe version is the BLAKE3 digest of its ordered golden hashes in hex.
     versions: KindVersions {
-        mesh: 1,
-        texture: 1,
-        volume: 1,
-        sprite_sheet: 1,
-        font: 1,
-        sound: 1,
-        music: 1,
-        skeleton: 1,
-        skin: 1,
-        animation_clip: 1,
-        locomotion_set: 1,
+        mesh: "ed95ba2f8a42f9b56622b3800acb2c2463932bec85d71c96e4705181e1dc22a5",
+        texture: "227a403b0f28b94bcac17676af7a170e4b4362dc7d5c497c7b5b01e963bb7f6b",
+        volume: "573cd485bf5de0f145293b46defd7abf20a171304614eaf7e724737a737894ad",
+        sprite_sheet: "78c45321fbcf37bad3661039ced5c9ce3c55a2ff7d4a8078f03c051624cd08de",
+        font: "be6170c90b217af76685ee8c2576a5152acbf13494ca19d2a3301cffaf855a08",
+        sound: "ec9eeff1852be044f0b5aca5593e669079e178cbd8ceccb7b59d6948db18b2aa",
+        music: "7021c16cc0b460f9cc88c487f22a7d27caca8e2593687e9fc7ebe30f981a87e7",
+        skeleton: "36e9edc42f0b2b8c9911136e77f59c4721e864aecf2e8d734441ebd958f9347b",
+        skin: "5559ba16f4c9fa0c56aa1535c7610748f755ad27a9df57f2f92065908c092e00",
+        animation_clip: "7368b27f5eb8155b9556357b321c72e6e874b23068410895e0b2eb6e49f08a91",
+        locomotion_set: "253bddf13c2e65d7f4ce1bc8606922db33edfe051617678448b6e92ac534ee4b",
     },
 };
 
@@ -79,7 +79,7 @@ impl CookerIdentity<'_> {
         hasher.update(self.libraries.as_bytes());
         hasher.update(b"\0");
         hasher.update(&self.container_format.to_le_bytes());
-        hasher.update(&self.versions.get(kind).to_le_bytes());
+        hasher.update(self.versions.get(kind).as_bytes());
         if kind == ProductKind::Mesh {
             hasher.update(&(mesh::MESHLET_VERTICES as u64).to_le_bytes());
             hasher.update(&(mesh::MESHLET_TRIANGLES as u64).to_le_bytes());

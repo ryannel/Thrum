@@ -183,12 +183,10 @@ def prepare():
         route = json.loads(path.read_text())
         folder = stores / scene
         folder.mkdir(exist_ok=True)
-        store = folder / 'store'
-        if not store.is_dir():
+        source = folder / 'source'
+        if not source.is_dir():
             source = showcase.copy_source(folder, exit_assets=showcase.EXIT_SOURCE if scene == 'exit' else None)
-            showcase.cook_exit(folder, source, route['cooked_root'])
-        if showcase.store_root(store) != route['cooked_root']:
-            raise ValueError(f'{scene}: prepared store has the wrong cooked root')
+        showcase.cook_exit(folder, source, route['cooked_root'])
     return stores
 
 

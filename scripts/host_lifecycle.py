@@ -146,8 +146,12 @@ def main():
     revision_file = output / 'revision'
     if args.prepared and revision_file.read_text().strip() != revision:
         raise RuntimeError('prepared checkout revision differs from HEAD')
+    mac_ready = output / 'mac' / 'prepared-head'
+    mac_head = output / 'mac' / 'store' / 'HEAD'
+    if args.prepared and 'mac-metal' in args.target:
+        if not mac_ready.is_file() or mac_ready.read_bytes() != mac_head.read_bytes():
+            raise RuntimeError('Mac store requires successful preparation')
     if not args.prepared:
-        revision_file.write_text(revision + '\n')
         env = dict(environment(), CARGO_TARGET_DIR=str(ROOT / 'target'))
         cooker = output / 'thrum-cook'
         if any(target != 'ios-sim' for target in args.target):
@@ -157,6 +161,9 @@ def main():
             prepare_mac(output / 'mac', revision, env, cooker)
         if 'chrome-webgpu' in args.target:
             prepare_web(output, env)
+        if 'mac-metal' in args.target:
+            mac_ready.write_bytes(mac_head.read_bytes())
+        revision_file.write_text(revision + '\n')
     if args.action == 'check':
         if 'mac-metal' in args.target:
             keep_awake = subprocess.Popen(['caffeinate', '-d', '-i'])
