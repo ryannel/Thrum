@@ -2,6 +2,7 @@
 
 import argparse
 import ctypes
+import importlib.util
 from contextlib import contextmanager
 import json
 import os
@@ -15,7 +16,19 @@ import threading
 import time
 import tempfile
 
-import panel_access
+def _checkout_module(name):
+    """Import a sibling even when a game loads this wrapper by filename."""
+    path = Path(__file__).with_name(f"{name}.py").resolve()
+    module = sys.modules.get(name)
+    if module is not None and Path(getattr(module, "__file__", "")).resolve() == path:
+        return module
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+panel_access = _checkout_module("panel_access")
 
 
 def requested(base=None):
@@ -233,14 +246,7 @@ LOST_RACE_PAUSE = 0.5
 
 def _host_module():
     """The display host's constants, loaded from this checkout whatever ``sys.path`` holds."""
-    import importlib.util
-    module = sys.modules.get("display_host")
-    if module is not None and Path(getattr(module, "__file__", "")).resolve() == HOST_SCRIPT.resolve():
-        return module
-    spec = importlib.util.spec_from_file_location("display_host", HOST_SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _checkout_module("display_host")
 
 
 def state_directory():

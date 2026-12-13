@@ -1841,10 +1841,11 @@ def awake(observer, output):
 
 
 SITTING_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP13"
+SITTING_SCRATCH = ROOT / "tmp/wp13"
 
 
 def sitting_game():
-    target = ROOT / "target"
+    target = SITTING_SCRATCH / "release-target"
     subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-p", "v1-game", "--bin", "v1-game"],
                    cwd=ROOT, env=dict(os.environ, CARGO_TARGET_DIR=str(target)), check=True)
     return target / "release" / "v1-game"
@@ -2014,10 +2015,11 @@ def main():
                                                                                              EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
-    SCRATCH.mkdir(parents=True, exist_ok=True)
+    scratch_root = SITTING_SCRATCH if args.arm in {"sitting", "granted-sitting"} else SCRATCH
+    scratch_root.mkdir(parents=True, exist_ok=True)
     metadata = identity()
     (output / "identity.json").write_text(json.dumps(metadata, indent=2))
-    with tempfile.TemporaryDirectory(prefix=args.arm + "-", dir=SCRATCH) as scratch:
+    with tempfile.TemporaryDirectory(prefix=args.arm + "-", dir=scratch_root) as scratch:
         stage = Path(scratch)
         observer = observer_binary(stage)
         all_screens = screens(observer)
