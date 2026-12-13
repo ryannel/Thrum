@@ -415,7 +415,7 @@
     {
       "id": "WP5",
       "name": "A random draw keyed by seed, tick, entity and stream differs when any one of them does",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "As sound as Random123 used as published: every bit of the key has a place of its own in the generator, and the published vectors are kept as tests.",
       "items": [
@@ -425,8 +425,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/keyed_draw/)' --no-tests=fail",
           "ask": "Read the function. Does each of seed, tick, entity and stream reach the generator's counter or key whole, in the places the design's table gives, with no XOR, addition, truncation or hash of one value into another's place? Are the published vectors in the test the ones in Random123's `kat_vectors` file for philox4x64 with 10 rounds? Is anything stored between calls?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP5/WP5.1.md",
           "verdict": "",
           "review": ""
         },
@@ -435,8 +435,8 @@
           "statement": "`thrum-core` offers Philox2x32-10 by its own name, taking a 64-bit counter and a 32-bit key. A test whose name contains `two_word` shows it reproduces Random123's three published Philox2x32-10 vectors. The SDK's `Random` calls it, and the SDK crowd's retained trace reproduces from the file as it was before this work package.",
           "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/two_word/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk --test it -E 'test(/^retained::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP5/WP5.2.md",
           "verdict": "",
           "review": ""
         },
@@ -445,8 +445,8 @@
           "statement": "On the Mac the profile's retained vectors reproduce. They hold twelve keyed draws: the keys (0, 0, 0, 0), (1, 2, 3, 4) and all ones, and nine keys that each set one 32-bit word of the key alone, two of the seed, two of the tick, four of the entity and the stream. The Crowd and Mixed traces reproduce from retained files this work package did not change.",
           "check": "python3 scripts/sim2d_conformance.py run --target mac-metal",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP5/mac-metal.json",
           "verdict": "",
           "review": ""
         },
@@ -455,8 +455,8 @@
           "statement": "As Wasm in Chrome the profile's retained vectors, with their twelve keyed draws, reproduce the values the Mac retained.",
           "check": "python3 scripts/sim2d_conformance.py run --target chrome-webgpu",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP5/chrome-webgpu.json",
           "verdict": "",
           "review": ""
         },
@@ -465,8 +465,8 @@
           "statement": "In the iPhone simulator the profile's retained vectors, with their twelve keyed draws, reproduce the values the Mac retained.",
           "check": "python3 scripts/sim2d_conformance.py run --target ios-sim",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP5/ios-sim.json",
           "verdict": "",
           "review": ""
         },
@@ -475,8 +475,8 @@
           "statement": "No caller's numbers moved. The function as it was is kept as `folded_random_u64` and `folded_random`, every call that existed is a call to one of them, and the one retained file this work package changed is the profile's vectors. `docs/SIM2D-RULES.md` describes the corrected draw and tells a rule author not to call a `folded_` name.",
           "ask": "Read the work package's whole diff. Outside `crates/thrum-core`, is every change either a call renamed to a `folded_` name or the one call in the SDK's `Random::word`? Does `folded_random_u64` have the body `random_u64` had before? Did any retained digest, vector or fixture file change other than `crates/thrum-core/src/profile/vectors.json`? Does any call to `random` or `random_u64` remain that existed before this work package, outside `thrum-core`'s own vectors and tests?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP5/WP5.6.md",
           "verdict": "",
           "review": ""
         }

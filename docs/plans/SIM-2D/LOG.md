@@ -244,3 +244,10 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   Verified on the Mac at `1ba1165eb`: 78 package/build rows, four refusals in the base crate, and 41 control rows
   including the six passing baseline builds. [WP4.1 evidence](../../../.orchestrate/evidence/SIM-2D/WP4/WP4.1.md)
   and [WP4.2 evidence](../../../.orchestrate/evidence/SIM-2D/WP4/WP4.2.md).
+
+- 2026-12-13 Built WP5. The Philox4x64-10 keyed draw uses the whole seed, tick, entity and stream.
+  Existing callers use the folded draw during migration, and SDK `Random` uses Philox2x32-10 directly.
+  The Mac release runner regenerated only the profile vectors, keeping the full output word and profile fraction for each of the twelve keys.
+  Both generators matched the published known answers, and the SDK crowd reproduced its retained trace.
+  The Mac, Chrome Wasm and iPhone simulator reproduced the profile vectors and both retained Crowd and Mixed timelines.
+  [WP5 evidence](../../../.orchestrate/evidence/SIM-2D/WP5).
