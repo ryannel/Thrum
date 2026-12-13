@@ -22,8 +22,12 @@ const WATER: SpotTag = SpotTag::bit(0);
 const PERCH_TAG: SpotTag = SpotTag::bit(1);
 /// The place a deer waits for a drinking spot, a little way back from it.
 const QUEUE: SpotTag = SpotTag::bit(2);
-/// How far back from a drinking spot's approach a deer waits for its turn.
-const QUEUE_BACK: f32 = 2.5;
+/// How far beside a drinking spot's approach, along the bank, a deer waits for its turn: out of
+/// the leaver's way up, and a step from the spot.
+const QUEUE_BESIDE: [f32; 4] = [1.5, -1.5, 2.0, -2.0];
+/// How far inland of the approach the waiting place may lie, where the mesh does not reach
+/// level with it.
+const QUEUE_INLAND: [f32; 3] = [0.0, 0.5, 1.0];
 /// The first post owner: drinking spots are pieces 0 to 2.
 const FIRST_PERCH: u32 = 3;
 
@@ -51,15 +55,21 @@ const STAY: u32 = 120;
 const AT_SPOT: f32 = 0.45;
 /// A spot is given back once its holder has stepped this far off it.
 const STEPPED_OFF: f32 = 1.0;
-/// A deer that comes no nearer its spot for this many ticks gives it up.
+/// A deer that comes no nearer its spot, and walks on no farther than `WALKED_ON`, for this many
+/// ticks gives it up.
 const NO_HEADWAY: u64 = 300;
+/// How far a deer walks on its way, nearer its spot or not, to count as making headway.
+const WALKED_ON: f32 = 2.0;
 /// And does not go back to that spot for this many ticks.
-const SHUNNED: u64 = 1_800;
+const SHUNNED: u64 = 600;
 /// How far a deer goes to drink.
 const DRINK_REACH: i32 = 30;
 /// How much farther than its nearest drinking spot a deer walks to another: one farther still
 /// is not worth crossing the herd for, and the deer waits for its own instead.
 const FARTHER: i32 = 8;
+/// How many times faster than thirst grows a drink takes it away: a drink lasts about fifteen
+/// seconds, time for the next deer to come to its waiting place.
+const DRINKING: i32 = 22;
 /// Seeds for thirst and tiredness.
 const SEED: u64 = 0x5455_524e_0004;
 
@@ -101,7 +111,8 @@ pub struct Need {
 struct Member {
     need: Need,
     choice: Option<Choice>,
-    nearest: Option<(Number, u64)>,
+    /// The nearest it has come to its spot, where it stood then, and when.
+    nearest: Option<(Number, Vector3, u64)>,
     shunned: Option<(Owner, u64)>,
 }
 
@@ -154,9 +165,20 @@ impl Turns {
         let drinking = herd.drinking_spots().to_vec();
         let mut queues = Vec::new();
         for (k, spot) in (0..).zip(&drinking) {
-            // Its waiting place, back up the lane kept clear inland of it.
-            let back = spot.approach.unwrap_or(spot.at) - spot.facing * num(QUEUE_BACK);
-            let queue = herd.mesh().nearest_point(back).map_or(back, |p| p.at);
+            // Its waiting place, beside the approach on the mesh.
+            let approach = spot.approach.unwrap_or(spot.at);
+            let along = Vector3::new(-spot.facing.z, Number::ZERO, spot.facing.x);
+            let queue = QUEUE_INLAND
+                .iter()
+                .flat_map(|&inland| QUEUE_BESIDE.iter().map(move |&beside| (inland, beside)))
+                .find_map(|(inland, beside)| {
+                    let wanted = approach + along * num(beside) - spot.facing * num(inland);
+                    herd.mesh()
+                        .nearest_point(wanted)
+                        .map(|p| p.at)
+                        .filter(|&at| across(at, wanted) <= num(0.1))
+                })
+                .expect("a waiting place on the mesh beside each drinking spot's approach");
             queues.push(Errand {
                 at: queue,
                 facing: spot.facing,
@@ -349,7 +371,7 @@ impl Turns {
             let need = &mut member.need;
             match member.choice.as_mut() {
                 Some(choice) if at && choice.option == Some(DRINK) => {
-                    need.level = (need.level - need.rate * n(35)).max(Number::ZERO);
+                    need.level = (need.level - need.rate * n(DRINKING)).max(Number::ZERO);
                     if need.level <= hundredths(4) {
                         choice.done();
                         need.turns += 1;
@@ -393,10 +415,15 @@ impl Turns {
             };
             let distance = across(errand.at, animal.foot);
             match member.nearest {
-                Some((best, _)) if distance < best - num(0.25) => {
-                    member.nearest = Some((distance, tick));
+                // Headway is coming nearer, or walking on: a route round the bank can lead away
+                // from the spot for a while.
+                Some((best, from, _))
+                    if distance < best - num(0.25)
+                        || across(from, animal.foot) > num(WALKED_ON) =>
+                {
+                    member.nearest = Some((distance.min(best), animal.foot, tick));
                 }
-                Some((_, since)) if tick - since > NO_HEADWAY => {
+                Some((_, _, since)) if tick - since > NO_HEADWAY => {
                     member.nearest = None;
                     if let Some(choice) = member.choice.as_mut()
                         && let About::Spot(spot) = choice.about
@@ -410,7 +437,7 @@ impl Turns {
                     }
                 }
                 Some(_) => {}
-                None => member.nearest = Some((distance, tick)),
+                None => member.nearest = Some((distance, animal.foot, tick)),
             }
         }
     }
@@ -443,7 +470,12 @@ impl Turns {
                     .is_none_or(|(place, _)| across(place, animal.foot) > num(STEPPED_OFF))
                 {
                     self.spots.release(spot, me);
-                    freed |= self.spots.tags(spot).is_some_and(|t| t.carries(WATER));
+                    // A freed waiting place wakes those waiting too, so the thirstiest takes it
+                    // rather than whoever passes.
+                    freed |= self
+                        .spots
+                        .tags(spot)
+                        .is_some_and(|t| t.carries(WATER) || t.carries(QUEUE));
                 }
             }
             if let Some(spot) = wanted
@@ -654,6 +686,7 @@ fn score_deer(
             .pose(spot)
             .is_some_and(|(place, _)| across(place, foot) <= num(AT_SPOT))
     });
+    let reach = n(FARTHER);
     let mut free = 0;
     for k in 0..FIRST_PERCH {
         let question = Find::nearest(me, WATER, foot, n(DRINK_REACH)).of(Owner::Piece(k));
@@ -672,7 +705,7 @@ fn score_deer(
             .filter(|found| Some(found.spot) != there)
         {
             let farther = across(found.place, foot) - nearest;
-            free += u32::from(farther < n(FARTHER));
+            free += u32::from(farther < reach);
             let _ = scoring
                 .score(GO)
                 .about(About::Spot(found.spot))
@@ -684,7 +717,7 @@ fn score_deer(
                 .by(
                     "farther than the nearest spot",
                     farther,
-                    Curve::falling(Number::ZERO, n(FARTHER)),
+                    Curve::falling(Number::ZERO, reach),
                 );
         }
     }
@@ -697,12 +730,14 @@ fn score_deer(
     }
     // It waits at the nearest free waiting place, or where it stands.
     let taken = if free == 0 { Number::ONE } else { Number::ZERO };
-    let mine = spots
-        .held_by(me)
-        .find(|&spot| spots.tags(spot).is_some_and(|t| t.carries(QUEUE)));
+    // It keeps the waiting place it holds, unless it has given that spot up for a while.
+    let mine = spots.held_by(me).find(|&spot| {
+        spots.tags(spot).is_some_and(|t| t.carries(QUEUE))
+            && shunned.is_none_or(|(away, _)| away != spot.owner)
+    });
     let queue = mine.or_else(|| {
         spots
-            .find(&Find::nearest(me, QUEUE, foot, n(DRINK_REACH)), |owner| {
+            .find(&Find::nearest(me, QUEUE, foot, nearest + reach), |owner| {
                 shunned.is_some_and(|(away, _)| away == owner)
             })
             .map(|found| found.spot)
@@ -782,8 +817,9 @@ impl StateEncode for Turns {
             if let Some(choice) = &member.choice {
                 choice.encode(digest);
             }
-            let (best, since) = member.nearest.unwrap_or((-Number::ONE, 0));
+            let (best, from, since) = member.nearest.unwrap_or((-Number::ONE, Vector3::ZERO, 0));
             best.encode(digest);
+            [from.x, from.y, from.z].encode(digest);
             since.encode(digest);
             if let Some((owner, until)) = member.shunned {
                 owner.encode(digest);
