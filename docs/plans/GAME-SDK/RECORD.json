@@ -4978,6 +4978,39 @@
         "by": "plan",
         "task": "PLATFORM-RUNTIME-MAC WP9 is blocked on GAME-SDK: `thrum run` recompiles proc-macro2 on every run, so the second of two r",
         "at": "2026-12-12T23:07:54Z"
+      },
+      "ready_for_review": {
+        "commit": "8b84e91a7e4fb42c9a21a05fca2445451efb7846",
+        "checked": "8b84e91a7e4fb42c9a21a05fca2445451efb7846",
+        "at": "2026-12-13T01:05:18Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 11126,
+          "cached": 1993804,
+          "output": 4748,
+          "cost_usd": 6.204449,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 11126,
+          "cached": 1993804,
+          "output": 4748,
+          "cost_usd": 6.204449,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "8b84e91a7e4fb42c9a21a05fca2445451efb7846",
+        "checked": "8b84e91a7e4fb42c9a21a05fca2445451efb7846",
+        "at": "2026-12-13T01:05:18Z"
       }
     }
   },

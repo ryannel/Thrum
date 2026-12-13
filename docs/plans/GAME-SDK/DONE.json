@@ -1853,7 +1853,7 @@
     {
       "id": "WP45",
       "name": "A second `thrum run` of an unchanged game starts without compiling anything again",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "As a second `cargo build` of unchanged source is: Cargo reports every unit fresh, and the wait is for the game, not for the compiler. The rules check refuses what it refused before, in the same words.",
       "items": [
         {
