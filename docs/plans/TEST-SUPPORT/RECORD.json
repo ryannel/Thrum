@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/TEST-SUPPORT/design-review.md",
-    "commit": "05ca3699d5fa9e2b960fbb337ad14892da54a2e3",
-    "hash": "45ecffd6c9862d48305a8f77196ff50faa60fc448bb9415608ebfbbecc9adde5",
+    "commit": "ef21686e148c65ba30e171e176e973d3c973834d",
+    "hash": "a9d3b7f6f77c92484a48b849bbbaada02d3ffeed422b5cf3e49c5f9f11c51049",
     "by": "review",
-    "host": "claude",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
     "observed": {
-      "model": "claude-opus-5-5"
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
     },
-    "cli": "2.1.319 (Claude Code)",
+    "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 59028,
-      "cached": 601280,
-      "output": 8775,
-      "cost_usd": 0.767876,
+      "input": 27530,
+      "cached": 164608,
+      "output": 1576,
       "turns": 1
     },
-    "at": "2026-12-13T10:30:06Z"
+    "at": "2026-12-13T13:37:00Z"
   },
   "work_packages": {
     "WP1": {
@@ -1198,7 +1198,7 @@
     },
     {
       "verdict": "ok",
-      "review": ".orchestrate/evidence/TEST-SUPPORT/design-review.md",
+      "review": ".orchestrate/evidence/TEST-SUPPORT/design-review-1.md",
       "commit": "d35857ceec2dc999e9585244a90bf97f75605457",
       "hash": "6d61c4ad4b0bd1ea90d61b27e097361139a016ed461575a0bf13387bbbf06070",
       "by": "review",
@@ -1221,6 +1221,29 @@
       "items_owed": [
         "WP9"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/TEST-SUPPORT/design-review-1.md",
+      "commit": "05ca3699d5fa9e2b960fbb337ad14892da54a2e3",
+      "hash": "45ecffd6c9862d48305a8f77196ff50faa60fc448bb9415608ebfbbecc9adde5",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 59028,
+        "cached": 601280,
+        "output": 8775,
+        "cost_usd": 0.767876,
+        "turns": 1
+      },
+      "at": "2026-12-13T10:30:06Z"
     }
   ]
 }
