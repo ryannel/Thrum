@@ -715,7 +715,40 @@
     },
     "WP7": {
       "definitions": "b920f828feb6a257efb15eac931c62ff8bfdfc3452608f9445bd36637e235a54",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "32025c6c69dd0e4ea007764ddef2dd4397c387de",
+          "review": ".orchestrate/evidence/BASELINE-GUARD/WP7-review.md",
+          "items": {
+            "WP7.1": "fail"
+          },
+          "findings": [
+            {
+              "name": "The mismatch fixture changes the length and prefix instead of just the last byte",
+              "item": "WP7.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP7 fails because the checked-in test never exercises the last-byte mismatch required by WP7.1. The scheduler observations support the FIFO and watchdog claims, but the mismatch case would still pass if the verifier compared only file lengths.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 45522,
+            "cached": 1093504,
+            "output": 4374,
+            "turns": 1
+          },
+          "at": "2026-12-13T18:56:59Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The workspace-tests main check is intermittent on test_exact_baselines.CaptureTiers.test_scheduled_exact_verdict, which ",
