@@ -5233,30 +5233,30 @@
       }
     },
     "WP46": {
-      "definitions": "8e35bcc6f1c450a779fa1207c45204b2514022c7c9a4bc23f0a10e06db2f88e0",
+      "definitions": "0ab8cd55c834809fd646b6d0d5085bcadcd8264a20032fa917d1920ec3744ca7",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:31:20Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-13T11:45:41Z"
       }
     },
     "WP47": {
-      "definitions": "bdbf8d0abc8f92da0224ce3418b1b36a69e3a5e5379844a87393b1785c2eb63d",
+      "definitions": "c6b8b4a3101389ff1e2cdd8767a29561ef442983081d6744f4a1c04996160127",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:31:20Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-13T11:45:41Z"
       }
     },
     "WP48": {
-      "definitions": "8dac9faf7c17e9e9aeaa06d6a007199e86f547fa9c465e1acb6b55f399125c34",
+      "definitions": "58504c17048e04481168798f2657fe448b4e0838064582743f632f10efa7eab9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:31:20Z"
+        "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
+        "at": "2026-12-13T11:45:41Z"
       }
     }
   },
@@ -5648,11 +5648,15 @@
     {
       "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json holds the same data). It was taken at revision 038917660. Track 12 of docs/plans/ARCHITECTURE.md lists the engine findings this module owns.\n\nPlan work packages that fix this module's must-fix findings, placed ahead of its unfinished feature work. Bring in a medium finding only where it shares the fix or the root cause with a must-fix. Main has moved since the review, so a finding may already be fixed or have changed shape. Say how you grouped the findings, and name any you judge not worth fixing, with the reason.\n\nEach work package should be something a builder can finish and prove properly in one session. The failure mode to avoid is any agent, you included, taking on so much that it trades depth for turn time.",
       "at": "2026-12-13T11:31:20Z"
+    },
+    {
+      "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-13T11:45:41Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-13T11:31:20Z"
+    "at": "2026-12-13T11:45:41Z"
   },
   "design_history": [
     {
