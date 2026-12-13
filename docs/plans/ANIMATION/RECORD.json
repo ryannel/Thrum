@@ -326,7 +326,7 @@
         {
           "verdict": "fail",
           "commit": "48df0233f4bfc6e216a30d75234612d8434f1f2c",
-          "review": ".orchestrate/evidence/ANIMATION/WP8-review.md",
+          "review": ".orchestrate/evidence/ANIMATION/WP8-review-1.md",
           "items": {
             "WP8.1": "fail",
             "WP8.2": "fail",
@@ -364,6 +364,50 @@
             "turns": 2
           },
           "at": "2026-12-11T15:39:55Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "4c971722fbbbddf049491d74663e38645830e9da",
+          "review": ".orchestrate/evidence/ANIMATION/WP8-review.md",
+          "items": {
+            "WP8.1": "fail",
+            "WP8.2": "fail",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass",
+            "WP8.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "resting-roe-legs-sink-and-flip-mac",
+              "item": "WP8.1",
+              "different": "The earlier drinker and walker rises are continuous. The other animal's legs sink into the slope and flip during get-up on Metal.",
+              "repeat": false
+            },
+            {
+              "name": "resting-roe-legs-sink-and-flip-chrome",
+              "item": "WP8.2",
+              "different": "The earlier drinker and walker rises are continuous. The other animal's legs sink into the slope and flip during get-up on hardware Chrome.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails both visual inspections because the resting roe's folded legs sink into the bank and its forelegs flip up in a single tick as it rises. The earlier drinker and walker snaps are resolved on both targets. All four device-free items pass.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 164626,
+            "cached": 13851648,
+            "output": 23017,
+            "turns": 1
+          },
+          "at": "2026-12-13T15:19:22Z"
         }
       ],
       "authorised": {
