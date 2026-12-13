@@ -155,6 +155,38 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP5",
+      "name": "A forest view that has not changed costs no work for each plant",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "As lean as the instance path of a shipped open-world renderer: what a plant is gets computed once when it is bound, and a frame in which nothing changed uploads nothing. What is drawn does not change by one instance.",
+      "items": [
+        {
+          "id": "WP5.1",
+          "statement": "Staging a geometry batch with a detail band and a far-crown batch that casts shadows derives no placement after bind, and writes an instance buffer only when its contents changed, while staging exactly what the present code stages. Device-free tests drive each of the two batches through this sequence in the main view and in one secondary view: (1) the first frame after bind; (2) the same frame twice more; (3) the camera moved so that plants enter and leave the frustum and cross the detail band in both directions; (4) the camera moved with the admitted plants unchanged; (5) the wind changed; (6) the direction to the Sun changed with the camera held; (7) a history reset; (8) culling bypassed; (9) a secondary view absent for one frame and then back. On every frame the staged instance lists, their order and their counts (main, secondary, Sun caster and caster boxes) equal those of a reference in the test that derives each plant's placement from its root, scale and turn as the code did before this work. The counts show: no placement derived on any frame of the sequence; the first frame writes; the third frame of (2) writes no instance bytes for either batch in either view; (4) writes none for the geometry batch; (6) writes the far crown's Sun caster instances and no other instance buffer. Guard: tests in `thrum-asset-gpu` whose names contain `foliage_staging`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --no-tests=fail -E 'test(/foliage_staging/)'",
+          "reads": [
+            "crates/thrum-asset-gpu/",
+            "Cargo.lock"
+          ],
+          "ask": "1. Read the main, secondary and Sun caster stage paths of both batches. After bind, does any of them derive a placement, or allocate a list a plant long on a steady frame? Both answers must be no. 2. Name each input the instance data of each buffer depend on. For each, where does a change to it lead to a write? Is there any path, including a newly bound batch, a publication switch and a secondary slot that changes its view, on which a frame can draw from a buffer that differs from what that frame staged? The answer must be no. 3. Does the reference in the tests derive placements independently of the cached values it is compared with? The answer must be yes.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP5.2",
+          "statement": "Mac Metal and hardware Chrome each record what staging costs before and after this work, on the same cooked family, viewport, wind and light: the four held ridge views (inside the stand, the crossover, the grazing ridge and the reflected basin) and the ridge walk as the moving take. Each of the five takes on each side records, for a frame, the plants tested, the placements derived, the instance buffer writes and instance bytes written, the processor time spent staging, the instances drawn by view and Sun pass, the whole-frame time and the host load. The `before` side is the stage paths as they were with only the counts added, and names its revision. Record: the checker refuses a missing take, side or measurement; an `after` take that derives any placement; an `after` take that writes more instance bytes a frame than its `before`; a held view whose drawn instances differ between the two sides; and a performance collapse of the whole frame under the canopy cost tripwire. The module's log gives the before and after figures for each target and says, from the moving take, what work for each plant remains.",
+          "check": "python3 scripts/check_canopy_cost.py staging",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP4",
       "name": "Walk an unbroken forest floor that thins away without an edge",
       "status": "not_started",

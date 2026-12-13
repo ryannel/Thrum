@@ -14,6 +14,14 @@ Once FOREST-ASSETS WP5 passes, bind its accepted walking publication for each ta
 
 ## WP2 Travel from the forest floor to an unbroken distant canopy
 
+## WP5 A forest view that has not changed costs no work for each plant
+
+The code review's AS1-1. [Staging plants each frame](DESIGN.md#staging-plants-each-frame-wp5) Add the counts and
+take the `before` half of the record on the otherwise unchanged stage paths before changing them, because it
+cannot be taken afterwards. `scripts/prove_vegetation_ridge.py` already runs the four held ridge views and the
+ridge walk on both targets, and `FoliageDraws` already reaches its records. The record's timings are taken
+beside other builders and are a tripwire; the counts are what the check holds.
+
 ## WP4 Walk an unbroken forest floor that thins away without an edge
 
 SHOWCASE WP15 is blocked on this. [A continuous forest floor](DESIGN.md#a-continuous-forest-floor-wp4) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)

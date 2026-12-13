@@ -60,6 +60,37 @@ down the slope from the climb, each with cover on and off, the cells and plants 
 slowest cell derivation and the worst frame while cells arrive. The tripwire is the one
 [canopy cost](#canopy-cost) already uses.
 
+## Staging plants each frame (WP5)
+
+The code review of 12 December found (AS1-1, also filed as PERF2-2 and AS2-5) that the two stage paths in
+`crates/thrum-asset-gpu/src/draw/foliage.rs` and `draw/foliage/impostor.rs` redo fixed work for every plant, in
+every view, every frame: each plant's model matrix is derived again from its root, scale and turn in f64, the
+working lists are allocated afresh, and the whole admitted list is written to the GPU even when it equals what
+the buffer already holds. It reaches every impostor batch and every geometry batch with a detail band. The cost
+was estimated, never measured. Main is unchanged in these files since the review.
+
+- **What a plant is, is computed once.** At bind a batch keeps each plant's model matrix, wind phase, scale,
+  crown pivot and rest box. No stage path derives a placement again.
+- **Selection stays on the CPU, a view at a time, and keeps its working lists.** Each view still tests its cells
+  and plants and applies the same band, hysteresis and history rules, so what is drawn does not change by one
+  instance. The lists it fills live on the batch and are reused; a steady frame allocates nothing a plant long.
+- **A buffer is written when its contents change, and only then.** The instance data of a view depend on that
+  view's admitted plants and their order, each plant's history flag and, for a far crown, the atlas views chosen
+  from the eye. The Sun caster instances of a far crown depend on the admitted casters and the direction to the
+  Sun. A frame whose staged data equal what the buffer holds writes nothing; the small wind and time sample is
+  still written each frame. A skipped write must never leave a buffer that differs from what the frame staged.
+- **Counted, then changed.** `FoliageDraws` gains the staging counts for the frame: plants tested, placements
+  derived, instance buffer writes and instance bytes written, and the processor time the stage paths took. The
+  canopy cost checker gains a `staging` record of them, taken on the unchanged code first.
+
+Moving selection to the GPU (a compute pass that compacts into an indirect draw, the review's further remedy)
+is not planned. On a moving camera each view still tests every plant of a visible or casting cell and rewrites
+far crowns whose atlas views changed, and the `staging` record says what that costs on both targets. A planner
+takes it up if that record or WP4's `cover` record shows it matters.
+
+WP4's carpet keeps the same rule at its far higher counts: its work each frame is by cell, and nothing is
+computed or uploaded for a plant that did not change.
+
 ## Canopy cost
 
 Keep placement and family data resident. Per requested view, cull candidate cells, test instances in admitted cells and batch visible instances by material and detail. Repeat selection and deformation for the requested caster passes. Each visible far crown pays for its blended atlas samples per covered pixel. Only instances in the transition band submit both representations. Static placement data and atlases are shared across views. Record visible cells and instances, draws by view and shadow pass, shaded coverage including masked overdraw, instances drawn twice in transition and resident atlas bytes.
