@@ -1596,3 +1596,25 @@ finding and, once the lead turns that on, ends it. Separate from the **display h
   already calls the lease's watchdog.
 
 Proposed: the planner chose the name.
+
+### Keyed draw
+
+The deterministic rules profile's random number for a rule: `random_u64(seed, tick, entity, stream)` and the
+fraction made from it. The same key gives the same number on every device, in any order and on any thread, and
+two keys that differ anywhere are different inputs to the generator. The code and the code review of 12 December
+also say "keyed random function". The "folded draw" is the function as it was before `SIM-2D` WP5, kept under a
+`folded_` name until WP9 deletes it. Planned by [SIM-2D](SIM-2D/DESIGN.md#the-keyed-draw-takes-every-bit-of-its-key-wp5-to-wp9).
+
+- **Source** — the field's term (counter-based random numbers, Random123).
+
+Proposed: the planner chose "keyed draw" and "folded draw".
+
+### Two-word generator
+
+Philox2x32-10 as published, offered by `thrum-core` under its own name: a 64-bit counter and a 32-bit key give
+two 32-bit words. It is for a caller that owns its whole key and fits it in 96 bits, as the game SDK's `Random`
+does; a rule with a seed, a tick, an entity and a stream uses the keyed draw.
+
+- **Source** — Random123's name for the generator's shape (2x32).
+
+Proposed: the planner chose the name.

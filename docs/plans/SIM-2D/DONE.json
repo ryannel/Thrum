@@ -433,7 +433,7 @@
         {
           "id": "WP5.2",
           "statement": "`thrum-core` offers Philox2x32-10 by its own name, taking a 64-bit counter and a 32-bit key. A test whose name contains `two_word` shows it reproduces Random123's three published Philox2x32-10 vectors. The SDK's `Random` calls it, and the SDK crowd's retained trace reproduces from the file as it was before this work package.",
-          "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/two_word/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk --test retained --no-tests=fail",
+          "check": "cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/two_word/)' --no-tests=fail && cargo nextest run --locked --offline -p crowd-sdk --test it -E 'test(/^retained::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""

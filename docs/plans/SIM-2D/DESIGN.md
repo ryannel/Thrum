@@ -590,8 +590,11 @@ a session, so the change is staged, and main passes its checks after each stage:
   reproduced on Chrome and the iPhone simulator by that module's conformance command. It is never edited by
   hand, and the log records, for each record that moved, its name and that the keyed draw is the cause, with
   the old and new fold where the record has one.
-- **A record in the working folder that a Done item's check reads,** such as a cost record, is taken again only
-  where its check fails after the move, with that module's own command. Times in it are baselines.
+- **A cost record is taken again only by the work package that moves a value the record holds,** such as a
+  trace's fold, with that module's own command, and its times are baselines. The cost records are tracked
+  fixtures (`tests/fixtures/sim-2d/costs-*.json`). WP5 moves no such value, so it changes none of them. Their
+  input hashes were already out of date on main when this was planned, so their checks failed before WP5; that
+  is not this work's to repair, and no builder of WP5 to WP9 retakes a record for that reason.
 - **What the corrected numbers uncover is the owner's.** Cases that now differ from each other can show a
   defect that 1,000 copies of one case hid: a query that disagrees with its oracle, or a target that disagrees
   with the Mac. That is a finding in the module that owns the code, not something to tune away. The builder

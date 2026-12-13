@@ -60,6 +60,8 @@ the profile's retained vectors are `crates/thrum-core/src/profile/vectors.json`,
 - `crates/thrum/src/rule/params.rs` is `GAME-SDK`'s. Change only the one call in `Random::word` to the two-word
   generator, and leave its key mixing as it is.
 - `docs/SIM2D-RULES.md` describes the draw to rule authors. Keep it true.
+- The profile row of `docs/design/maturity.json` describes the draw and its known-answer tests. Keep it true.
+- Leave the cost records in `tests/fixtures/sim-2d/` as they are: this work package moves no value they hold.
 - `NPC` has a builder at work in `crates/thrum-npc`. Rename there and nothing more, and rebase if it lands first.
 
 ## WP6 The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator
@@ -69,7 +71,8 @@ Criteria: WP6.1–WP6.3 in the done-when file.
 The crowd draws where an enemy appears, in `examples/crowd-2d/src/rules.rs`. `retain` and `retain-mixed` in
 `scripts/sim2d_conformance.py` make the two retained files. `scripts/render2d_crowd.py`,
 `scripts/game_ui_crowd_sim.py` and `scripts/match_hosting_linux.py` read the Crowd file and follow it; the
-cost fixtures in `tests/fixtures/sim-2d/` and `scripts/test_sim2d_conformance.py` may name a fold, so run them.
+cost fixtures in `tests/fixtures/sim-2d/` and `scripts/test_sim2d_conformance.py` may name a fold. Retake a
+cost record only if it holds a fold that moved; its input hashes were out of date before this work.
 `examples/crowd-sdk` has its own retained file and does not move.
 
 ## WP7 The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices
