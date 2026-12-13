@@ -189,6 +189,141 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP6",
+      "name": "Try the bank inputs from two glTF consumers",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "GAME-SDK:WP64",
+        "CONTENT-LOOP:WP12",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8"
+      ],
+      "quality_bar": "A converter author can express both cases using named assets and public inputs without engine source edits.",
+      "items": [
+        {
+          "id": "WP6.1",
+          "statement": "Compile and run the two consumer trials against proposed bindings. Compare selected names and input modes to an independent table for mask fern, shared-UV tree at two levels and rotated opaque stone, with relief on and off. Reject conflicting wind sources and a requested map without a signed frame. Record: repeatable trial including fixtures, commands and an explicit list of simulated provider results.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP6/verify.py"
+        },
+        {
+          "id": "WP6.2",
+          "statement": "The trial identifies which inputs each producer must supply before implementation.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace each consumer from source to binding. Can it express the tree without a mask, the fern without vertex weights and the rock without plant data, leaving existing calls intact? Which parts use doubles? Are any needed changes to the provider requests recorded for the lead?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP7",
+      "name": "Branches sharing UVs bend independently through a change of detail",
+      "status": "parked",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2 on the Mount Shann approach for rooted trunks, independent branch motion and attached shadows at walking height.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "From a real glTF cook through decoded vertices and prepared draw inputs, distinguish (0,0), (1,0), (0,1) and fractional pairs at the same UV after welding and reordering in both detail meshes. Verify mask-only and vertex-only selections, missing, conflicting, nonfinite, out-of-range and nonzero root refusals, retention on bad reload, and stable ID, transform and phase with reset history on mesh replacement. Guard: small device-free regression cases in ./dev check. Record: rerun those named cases with zero matches failing and validate the design’s matched cost pairs on Mac Metal and hardware Chrome. Reject a missing field, mismatched workload, unchanged stream reupload or WP1 whole-frame collapse.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP7/verify.py"
+        },
+        {
+          "id": "WP7.2",
+          "statement": "Branches sharing UVs bend independently through a change of detail.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace the actual prepared bindings into main, reflected, Sun and previous-position evaluation. Do all four take the same selected weights and stable phase, with the correct pose time and wind, and does vertex mode avoid a mask fetch?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "Branches sharing UVs bend independently through a change of detail on native Mac Metal using externally authored glTF fixtures and production bindings.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On native Mac Metal, watch the T2 realtime walk out and back across both detail transitions, then compare fixed still-air, crosswind and reversed-wind views at the root, pool and shadow edge with a mask fern alongside. 1. Does the stand move as convincingly as the Mount Shann trees? 2. Do two branches sharing UVs show distinct bend and flutter, trading responses when only their weights swap? 3. Do roots and joints hold through overlap without a jump or trailing double? 4. Do reflected branches and Sun shadows follow the tree and do fern cutouts still hold?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.4",
+          "statement": "Branches sharing UVs bend independently through a change of detail on hardware Chrome WebGPU using externally authored glTF fixtures and production bindings.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On hardware Chrome WebGPU, watch the T2 realtime walk out and back across both detail transitions, then compare fixed still-air, crosswind and reversed-wind views at the root, pool and shadow edge with a mask fern alongside. 1. Does the stand move as convincingly as the Mount Shann trees? 2. Do two branches sharing UVs show distinct bend and flutter, trading responses when only their weights swap? 3. Do roots and joints hold through overlap without a jump or trailing double? 4. Do reflected branches and Sun shadows follow the tree and do fern cutouts still hold?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "park_reason": "Reopen with a dependency on CONTENT-LOOP’s validated vertex wind delivery."
+    },
+    {
+      "id": "WP8",
+      "name": "Bark and stone relief follow the moving Sun",
+      "status": "parked",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2 on the Mount Shann approach for relief on bark and exposed stone in low moving light.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "Through real cooked tree and cobble bindings verify signed frames for ordinary and mirrored charts under positive and negative node determinant and a quarter-turn instance. Check selected linear map and mode for both, legacy no-map and projected modes, explicit unsupported fallback with target, material and reason, and refusal of missing or parallel tangents, bad sign, collapsed UVs and conflicting modes without replacing the prior publication. Guard: small device-free regression cases in ./dev check. Record: rerun those named cases with zero matches failing and validate the design’s matched cost pairs on Mac Metal and hardware Chrome. Reject a missing field, mismatched workload, unchanged stream reupload or WP1 whole-frame collapse.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP8/verify.py"
+        },
+        {
+          "id": "WP8.2",
+          "statement": "Bark and stone relief follow the moving Sun.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Trace the two real material bindings through the shared evaluator. Is chart handedness applied once, with the painted frame carried into posed and reflected lighting, geometric shadow bias retained and no basis evaluation on unmapped draws? Does the example use only public engine inputs?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "Bark and stone relief follow the moving Sun on native Mac Metal using externally authored glTF fixtures and production bindings.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On native Mac Metal, watch the T2 realtime close walk past a bending tree and stone while the Sun moves. Compare fixed clear 38°/235° and grazing 3°/333° elevation/azimuth pairs, direct and pool views, with a mirrored chart, a quarter-turn copy, flat, absent and swapped maps. 1. Does relief as a whole read like Mount Shann bark and stone? 2. Do highlights change sides with the Sun and follow the swapped map on each material? 3. Do matched ridges cross the mirrored seam without inversion and turn with the instance without sliding as branches bend? 4. Do flat and absent maps look alike, with intact cutouts, silhouettes and shadows and no distant sparkle?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "Bark and stone relief follow the moving Sun on hardware Chrome WebGPU using externally authored glTF fixtures and production bindings.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On hardware Chrome WebGPU, watch the T2 realtime close walk past a bending tree and stone while the Sun moves. Compare fixed clear 38°/235° and grazing 3°/333° elevation/azimuth pairs, direct and pool views, with a mirrored chart, a quarter-turn copy, flat, absent and swapped maps. 1. Does relief as a whole read like Mount Shann bark and stone? 2. Do highlights change sides with the Sun and follow the swapped map on each material? 3. Do matched ridges cross the mirrored seam without inversion and turn with the instance without sliding as branches bend? 4. Do flat and absent maps look alike, with intact cutouts, silhouettes and shadows and no distant sparkle?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "park_reason": "Reopen after WP7 with dependencies on CONTENT-LOOP’s signed tangent and normal delivery and COOKED-DRAW’s shared mapped evaluator."
+    },
+    {
       "id": "WP4",
       "name": "Walk an unbroken forest floor that thins away without an edge",
       "status": "not_started",

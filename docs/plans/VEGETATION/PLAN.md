@@ -22,6 +22,26 @@ cannot be taken afterwards. `scripts/prove_vegetation_ridge.py` already runs the
 ridge walk on both targets, and `FoliageDraws` already reaches its records. The record's timings are taken
 beside other builders and are a tripwire; the counts are what the check holds.
 
+## Open for the user
+
+- Assumption: the converter can preserve a custom `_WIND` pair and supply signed MikkTSpace tangents for the chosen UV0 bake. Questions are in the shared valley handoff.
+
+## WP6 Try the bank inputs from two glTF consumers
+
+After WP5, track 12 round one and GAME-SDK WP64 (which includes WP46), take V07 before WP4.
+Use the [bank inputs](DESIGN.md#external-bank-inputs-wp6wp8) in a trial outside the shipping API.
+Return any changes to planning before providers commit to the format.
+
+## WP7 Branches sharing UVs bend independently through a change of detail
+
+The lead should link CONTENT-LOOP’s vertex delivery before release to build. Publish the wind
+example and refusal diagnostics for GAME-SDK WP71. Prove the existing fern alongside the tree.
+
+## WP8 Bark and stone relief follow the moving Sun
+
+Keep behind WP7. Link CONTENT-LOOP’s tangent delivery and COOKED-DRAW’s evaluator before release
+to build. Publish the combined example, channel convention and fallback report for GAME-SDK WP71–72.
+
 ## WP4 Walk an unbroken forest floor that thins away without an edge
 
 SHOWCASE WP15 is blocked on this. [A continuous forest floor](DESIGN.md#a-continuous-forest-floor-wp4) · [WP15 handoff](../../../.orchestrate/evidence/SHOWCASE/WP15-handoff.md)

@@ -8,7 +8,100 @@ FOREST-ASSETS owns the production bake of wind weights, reduced geometry and rel
 
 Use opaque geometry for near branches and trunks, with tightly cut, mip-coverage-preserving clusters or geometry for twigs. Reduce branch density with projected size. For a far crown, transform the requested eye into plant space and select neighbouring octahedral views about the pivot-to-eye direction. Use each tile's recorded basis, extent and depth range to reproject its covered surface before blending. Transform its decoded object-space normal with the instance's normal transform and light the unlit colour with the same current Sun and mist as the geometry. Use hysteresis and a bounded overlap at the crossover.
 
-Sample ENVIRONMENT's committed wind at plant height. At each full or reduced mesh vertex sample the paired linear mask at cooked UV0, at the authored base level. Red scales trunk or stem sway and green scales phase-varied branch or tip motion. Both vanish at the root. Use the same stable instance phase for coarse sway of the distant crown about the planted root. Attenuate fine motion with distance. Geometry, impostors and their shadows evaluate the same current sample. WP1 drives the FOREST-ASSETS WP4 close spruce, WP5 shoulder fir and fixture understory with fixture wind. WP2 uses the full WP2 plant family and committed wind. At a fixed overlook, reverse the committed crosswind at a known tick, then change the solar hour with the wind held steady. A branch's mean bend should follow the wind edit and the lit side of near and far crowns should follow the Sun.
+Sample ENVIRONMENT's committed wind at plant height. For existing families, at each full or reduced mesh vertex sample the paired linear mask at cooked UV0, at the authored base level. Red scales trunk or stem sway and green scales phase-varied branch or tip motion. Both vanish at the root. Use the same stable instance phase for coarse sway of the distant crown about the planted root. Attenuate fine motion with distance. Geometry, impostors and their shadows evaluate the same current sample. WP1 drives the FOREST-ASSETS WP4 close spruce, WP5 shoulder fir and fixture understory with fixture wind. WP2 uses the full WP2 plant family and committed wind. At a fixed overlook, reverse the committed crosswind at a known tick, then change the solar hour with the wind held steady. A branch's mean bend should follow the wind edit and the lit side of near and far crowns should follow the Sun.
+
+## External bank inputs (WP6–WP8)
+
+On the close walk a change of Sun direction should pick out the opposite edges of bark furrows and
+mineral ridges. Two branches sharing one patch of colour should flex differently without opening a
+joint. Keep the WP1 Mount Shann bar for both. This extends the existing design after reading the
+[render rules](../../design/RENDER-SPEC.md), the cooker and the foliage draw at `bf79042d6`.
+
+### From a project to a family
+
+WP6 tries the proposed inputs with two small public consumer programs and independent procedural
+glTF triangle fixtures. One binds a mask fern and a tree with full and reduced meshes, the other
+an inert cobble. Use test doubles for unavailable products only in this trial. Send friction back to
+planning before settling provider work. WP7 and WP8 replace the doubles with real cooks and draws.
+Publish reproducible source-to-binding examples for [GAME-SDK WP71–72](../GAME-SDK/PLAN.md).
+The SDK owns catalog composition and the project's converter owns source provenance, string mapping
+and collision checks. Preserve the supplied u64, root, yaw, scale and derived phase through reorder,
+material edits and family replacement. Replace changed resources together on one publication boundary,
+invalidate incompatible motion history and retain the prior ready family on a failed edit.
+
+Keep existing constructors, struct literals, products and defaults usable. Offer additive binding choices
+per mesh material, independent of each other. Keep colour and cutout separate (coverage mips and 0.5
+in colour and Sun depth). Keep ordinary unmapped meshes, the world-projected rock detail of
+[COOKED-DRAW WP2](../COOKED-DRAW/DESIGN.md) and object-space crown atlases unchanged.
+No automatic material import, extra ID scheme, skinning or adjustable cutoff.
+
+### Deliveries requested from other owners
+
+These are prerequisites to agree with the providers before building the consumers. No new shared
+format is approved here.
+
+- **CONTENT-LOOP** owns `thrum-cook` and the validated cooked delivery. Request independent opt-ins
+  for wind and signed tangents. Carry each requested attribute on every participating primitive through
+  node flattening, weld keys, vertex and meshlet reorder, portable indices and each supplied detail mesh.
+  Split coincident vertices differing only in either attribute. Include choices, source buffers and method
+  version in cook identity. Check counts, types, finite values, decoded ranges and stream lengths before
+  publication. Name the source, primitive and attribute on refusal. Reopen on mapped and fetched paths.
+  Require provider round trips on otherwise identical corners with different weights or signs, including
+  a reflected nonuniform node, corrupt streams and legacy meshes. Bind separate linear mipmapped normal
+  textures through the existing target recipes. Leave unrequested attributes ignored.
+- **COOKED-DRAW** owns the shared cooked placement evaluator and inert rock draw. Request a distinct
+  UV0 normal mode usable by foliage too, with signed basis input and a reported support result.
+  Keep projected and UV0 modes exclusive on one material. Agree the declared method, validation and
+  evaluator with the render-spec owner before enabling that profile. The existing R0 refusal stands.
+  **GAME-SDK** should expose both selections and diagnostics through its family and placement bindings
+  and replay the examples from an outside project. Engine proof here uses public paths in the proving ground.
+
+### Wind at a vertex (WP7)
+
+Select exactly one source per living mesh. Keep the base-level linear RG mask or read a glTF
+`_WIND` FLOAT VEC2 pair (bend, tip), each in [0,1], independent of UV and colour. Refuse missing
+or conflicting selections and nonzero weights at declared root anchors. Require matching weights at
+duplicated attachment points within each representation and compatible coarse bend across levels.
+Pass one pair into the existing displacement function for current and previous poses, using each
+pose's own committed wind and time. Main, reflected and Sun geometry share the current pose, bounds
+and cutout. Retain the same phase and pivot through overlap, fading tip motion into coarse crown sway.
+At 8 m/s along X with phase and local phase offset zero, the current shader at time zero gives
+horizontal displacements (0,0), (0.288,0) and (0,0.112) m for zero, bend-only and tip-only weights.
+One UV lookup cannot distinguish these. Check in motion too since local phase alone can fake variation.
+
+### Relief under a moving Sun (WP8)
+
+Use author-supplied glTF FLOAT VEC4 TANGENT from a MikkTSpace bake on the final triangles, NORMAL
+and TEXCOORD_0. Preserve chart splits. Reject missing inputs, singular transforms, collapsed UV
+triangles, zero or parallel frames and signs other than ±1 for mapped content. With linear node
+transform A, normalize inverse-transpose N, transform T.xyz by A and orthogonalize against N.
+Multiply T.w by sign(det A) once, alongside the cooker's mirrored winding repair. Rotate the frame
+with the instance. For bending geometry transport the frame with the local deformation (for example
+by mapping rest triangle edges to posed edges), retaining authored orientation and a stable rest
+frame for collapsed poses. Reorthogonalize after interpolation. B = sign × cross(N,T). Mirroring U
+reverses T and sign together, leaving B unchanged. Ignoring either sign inverts green relief.
+
+Sample the material's own linear RGB at UV0 with footprint mips. Decode 2 RGB − 1, positive X along
+T, green toward increasing V, blue outward. Normalize the resulting T,B,N combination and use it in
+direct and reflected material lighting with existing face handling and geometric shadow bias.
+Fade unresolved detail toward the unperturbed normal. A flat map preserves it. Keep degenerate
+samples safe. An absent map skips the basis. Only an explicitly allowed unsupported recipe may
+omit requested relief, reporting material, target and reason. Both proof targets must show relief.
+World projection loses the painted chart and generating a different basis can move a baked highlight.
+
+### Cost and proof
+
+Share immutable optional streams once per mesh across instances (float inputs cost 8 and 16 bytes
+per vertex before packing). Reuse staged batches. Wind replaces a vertex texture fetch in each
+geometry pass. Relief adds a frame and one filtered sample per covered lit fragment, none in Sun
+depth. No per-frame recook, CPU vertex deformation, unchanged stream uploads or GPU readback to
+advance a frame. Keep the portable route on both targets. Compare capture-off pairs under load
+using WP1's whole-frame collapse rule with the matched control as off. WP7 compares vertex and
+equivalent mask weights on a representable control mesh, WP8 mapped and unmapped on the same
+planting and rocks. Keep the shared-UV tree in the visual trial. Record target build, publication,
+viewport, camera, light, wind, instance and transition counts, resident mesh and texture bytes,
+upload bytes, host load, forward, shadow and whole-frame times for held close and crossover views.
+Use the same builds for T2 fixed and realtime review. Keep one-off drivers and receipts in evidence.
 
 ## Visibility and history
 
