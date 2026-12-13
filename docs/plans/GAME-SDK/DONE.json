@@ -1853,7 +1853,7 @@
     {
       "id": "WP45",
       "name": "A second `thrum run` of an unchanged game starts without compiling anything again",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As a second `cargo build` of unchanged source is: Cargo reports every unit fresh, and the wait is for the game, not for the compiler. The rules check refuses what it refused before, in the same words.",
       "items": [
         {
@@ -1861,8 +1861,8 @@
           "statement": "In games made with `thrum new` outside the engine checkout, with no file changed between the two runs, the second of two runs in a row of the same command compiles nothing through Cargo: in every Cargo command the tool starts, up to the end of the command's game build, every unit is fresh, so no crate is compiled, no build script runs again and no documentation is built again. This holds for `thrum check` and `thrum run` in a game from each of the templates `2d`, `platformer`, `top-down` and `multiplayer`, for `thrum serve` in the `multiplayer` game, and for `thrum run --web` in the `2d` game. In at least the `multiplayer` game the check's inspection of the root module's items runs in both runs. That inspection still refuses: a copy of the `multiplayer` game whose root module gains a macro that emits `fn rules` fails `thrum check` with a message that names the file and line, says `root item rules conflicts with the rules module` and says `Give it another name.`, and the unchanged game passes `thrum check` after it. Record: for each command and game, the units each of the two runs compiled and each run's wall time, with the load on the Mac during it.",
           "check": "python3 scripts/sdk_repeat_run.py",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP45/README.md"
         }
       ],
       "failed_reviews": 0,
