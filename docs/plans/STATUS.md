@@ -623,7 +623,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - See replacement conifer crowns in the forest light (FOREST-ASSETS WP2), 7 Dec · review `.orchestrate/evidence/FOREST-ASSETS/WP2-review.md` (cleared)
 - Device tests are identifiable and their workspace count can only fall (GATE-TIME WP28), 7 Dec · review `.orchestrate/evidence/GATE-TIME/WP28-review.md` (cleared)
 - See the shoulder fir’s boughs overlap on the backlit forest walk (FOREST-ASSETS WP5), 7 Dec · review `.orchestrate/evidence/FOREST-ASSETS/WP5-review.md` (cleared)
-- A nearer moving beam stays in front of a thin post (APPLE-PRESENTATION WP26), 7 Dec · review `.orchestrate/evidence/APPLE-PRESENTATION/WP26-review.md` (cleared)
 
 ## All modules
 
