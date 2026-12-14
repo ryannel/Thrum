@@ -529,7 +529,7 @@
     {
       "id": "WP7",
       "name": "The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "A seeded corpus that could catch a device that disagrees: 1,000 cases that differ, with both answers to each question well represented.",
       "items": [
@@ -541,8 +541,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP7-review.md"
         },
         {
           "id": "WP7.2",
@@ -550,7 +550,9 @@
           "check": "python3 scripts/sim3d_conformance.py vectors --target chrome-webgpu",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.2.log"
+          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.2.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP7-review.md"
         },
         {
           "id": "WP7.3",
@@ -558,7 +560,9 @@
           "check": "python3 scripts/sim3d_conformance.py vectors --target ios-sim",
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.3.log"
+          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.3.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP7-review.md"
         },
         {
           "id": "WP7.4",
@@ -566,7 +570,9 @@
           "check": "sh -c '! rg -q \"folded_random|profile XORs\" crates/thrum-sim3d examples/sim3d-run examples/walk-3d' && cargo nextest run --locked --offline -p thrum-sim3d --test it --no-tests=fail && cargo nextest run --locked --offline -p sim3d-run --test it --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.4.log"
+          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.4.log",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP7-review.md"
         }
       ],
       "failed_reviews": 0,
