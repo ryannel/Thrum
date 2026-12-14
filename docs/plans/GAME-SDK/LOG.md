@@ -1768,6 +1768,10 @@
   On mac-metal the two fast tests passed, and the checkout checker accepted both controls and refused
   all 18 additions with advice on stderr. The long test builds the game probe and catches missed lints
   and lost advice. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP46/README.md)
+- 2026-12-14 WP46.1 after review. The visitor had rejected game types by their last name.
+  It now checks absolute synchronization paths early and leaves ambiguous names to Clippy.
+  The Mac accepted all five controls and refused 21 additions. Seven identical declarations
+  passed with local types and failed with standard types. [Evidence](../../../.orchestrate/evidence/GAME-SDK/WP46/revision-1/README.md)
 
 - 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
   [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP86 Two outside projects try painting and sampling ground · WP87 An outside game paints ground and samples its own surface layers · WP88 Paint stays anchored when a refined bank leaves memory and returns.
