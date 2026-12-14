@@ -138,7 +138,8 @@ def capture_cue(output, binary, env, extent, cue):
 def mac_fullscreen_motion(output):
     background_launch.physical_panel("Mac fullscreen motion")
     binary, env, route = scale_environment(output, counters=True, build_env={"THRUM_BACKGROUND": "0"})
-    displays = json.loads(subprocess.check_output(["system_profiler", "SPDisplaysDataType", "-json"]))
+    displays = json.loads(subprocess.check_output(
+        ["system_profiler", "SPDisplaysDataType", "-json"], encoding="utf-8", errors="replace"))
     screen, = [screen for gpu in displays["SPDisplaysDataType"]
                for screen in gpu.get("spdisplays_ndrvs", [])
                if screen.get("spdisplays_connection_type") == "spdisplays_internal"]

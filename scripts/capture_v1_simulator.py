@@ -92,7 +92,8 @@ def main():
 
     def run(command, env=None, timeout=180):
         print(' '.join(command), flush=True)
-        result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(command, env=env, capture_output=True, encoding='utf-8', errors='replace',
+                                timeout=timeout)
         report['commands'].append({'argv': command, 'exit': result.returncode,
                                    'stdout': result.stdout, 'stderr': result.stderr})
         result.check_returncode()

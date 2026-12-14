@@ -30,7 +30,7 @@ def os_machine_facts():
     os_ver = subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip()
     os_build = subprocess.check_output(["sw_vers", "-buildVersion"], text=True).strip()
     displays = subprocess.check_output(
-        ["system_profiler", "SPDisplaysDataType", "-json"], text=True
+        ["system_profiler", "SPDisplaysDataType", "-json"], encoding="utf-8", errors="replace"
     )
     gpu_cores = None
     for entry in json.loads(displays).get("SPDisplaysDataType", []):

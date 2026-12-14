@@ -443,7 +443,8 @@ else:
                 os.killpg(driver.pid, cancellation)
                 self.assertIn(driver.wait(), (-cancellation, 128 + cancellation))
 
-            rows = subprocess.check_output(['ps', '-A', '-o', 'pid=,stat='], text=True).splitlines()
+            rows = subprocess.check_output(
+                ['ps', '-A', '-o', 'pid=,stat='], encoding='utf-8', errors='replace').splitlines()
             states = {int(pid): state for pid, state in (row.split() for row in rows)}
             survivors = {pid: states[pid] for pid in (child, worker)
                          if pid in states and not states[pid].startswith('Z')}

@@ -19,7 +19,7 @@ SAMPLES = 13
 
 
 def command(*args):
-    return subprocess.check_output(args, cwd=ROOT, text=True).strip()
+    return subprocess.check_output(args, cwd=ROOT, encoding="utf-8", errors="replace").strip()
 
 
 def parse(output):

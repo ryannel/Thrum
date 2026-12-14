@@ -70,7 +70,7 @@ def awake_display():
 
 def display_locked():
     console = subprocess.check_output(
-        ["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True, timeout=15)
+        ["/usr/sbin/ioreg", "-n", "Root", "-d1"], encoding="utf-8", errors="replace", timeout=15)
     return re.search(r'"(?:CGSSessionScreenIsLocked|IOConsoleLocked)"\s*=\s*Yes', console) is not None
 
 

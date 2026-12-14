@@ -630,7 +630,7 @@ def window_entrypoint(stage, output, label, script, args, summary, *, env=None, 
 def live_pid(pid):
     # kill -0 alone also accepts a dead, unreaped zombie.
     state = subprocess.run(["/bin/ps", "-o", "stat=", "-p", str(pid)],
-                           capture_output=True, text=True, check=False).stdout.strip()
+                           capture_output=True, encoding="utf-8", errors="replace", check=False).stdout.strip()
     return bool(state and not state.startswith("Z"))
 
 
@@ -747,7 +747,7 @@ def interrupted_match(output, log):
             # A failed proof must not leave the escaped relay it just detected.
             pid = relay["pid"]
             args = subprocess.run(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)],
-                                  capture_output=True, text=True, check=False).stdout
+                                  capture_output=True, encoding="utf-8", errors="replace", check=False).stdout
             if live_pid(pid) and "scripts/transport_relay.py" in args and str(match / "player-0") in args:
                 os.kill(pid, signal.SIGTERM)
                 wait(lambda: not live_pid(pid), "failed proof relay cleanup", seconds=5)
@@ -946,8 +946,8 @@ BOUNDED_GRACE = 30
 
 def helper_assertions(pid):
     """Lines of `pmset -g assertions` owned by this process."""
-    listing = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, text=True,
-                             check=True).stdout
+    listing = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, encoding="utf-8",
+                             errors="replace", check=True).stdout
     return [line.strip() for line in listing.splitlines() if line.strip().startswith(f"pid {pid}(")]
 
 
@@ -1220,8 +1220,8 @@ def record_counts(records):
 
 def foreign_helpers():
     """`virtual-display` processes that are not this checkout's leases or the per-user display host's."""
-    listing = subprocess.run(["/bin/ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True,
-                             check=True).stdout
+    listing = subprocess.run(["/bin/ps", "-axww", "-o", "pid=,command="], capture_output=True, encoding="utf-8",
+                             errors="replace", check=True).stdout
     allowed = (str(ROOT / "tmp/virtual-display") + "/", str(background_launch.state_directory()) + "/")
     found = []
     for line in listing.splitlines():
@@ -1239,8 +1239,8 @@ def host_events(event=None, since=0):
 
 
 def owned_assertions(pids):
-    listing = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, text=True,
-                             check=True).stdout
+    listing = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, encoding="utf-8",
+                             errors="replace", check=True).stdout
     return [line.strip() for line in listing.splitlines()
             if any(line.strip().startswith(f"pid {pid}(") for pid in pids)]
 
@@ -1550,8 +1550,8 @@ INPUT_IDLE_WAIT = 15 * 60  # within the gpu lock's 30 minutes
 
 def input_idle_seconds():
     """Seconds since the last keyboard, trackpad or mouse input (IOHIDSystem's HIDIdleTime)."""
-    text = subprocess.run(["/usr/sbin/ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, text=True,
-                          timeout=30).stdout
+    text = subprocess.run(["/usr/sbin/ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, encoding="utf-8",
+                          errors="replace", timeout=30).stdout
     match = re.search(r'"HIDIdleTime" = (\d+)', text)
     return int(match.group(1)) / 1e9 if match else 0.0
 # What the power log names as a wake from outside the check: input on the Mac's own keyboard or
@@ -1562,8 +1562,8 @@ OUTSIDE_WAKE = re.compile(r"(TurnedOn|Created) UserIsActive|Display is turned on
 def outside_wakes(since):
     """Power-log lines since ``since`` that turned the display on or declared user activity."""
     lines = []
-    for line in subprocess.run(["/usr/bin/pmset", "-g", "log"], capture_output=True, text=True,
-                               timeout=60).stdout.splitlines():
+    for line in subprocess.run(["/usr/bin/pmset", "-g", "log"], capture_output=True, encoding="utf-8",
+                               errors="replace", timeout=60).stdout.splitlines():
         try:
             stamp = datetime.datetime.strptime(line[:25], "%Y-%m-%d %H:%M:%S %z")
         except ValueError:
@@ -1635,7 +1635,8 @@ def creations_bounded(arm, binary, output):
 
 
 def host_children(host_pid):
-    listing = subprocess.run(["/bin/ps", "-axo", "pid=,ppid="], capture_output=True, text=True, check=True).stdout
+    listing = subprocess.run(["/bin/ps", "-axo", "pid=,ppid="], capture_output=True, encoding="utf-8",
+                             errors="replace", check=True).stdout
     return {int(pid) for pid, ppid in (line.split() for line in listing.splitlines()) if int(ppid) == host_pid}
 
 

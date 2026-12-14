@@ -65,7 +65,7 @@ def stop_attributed(process, receipt, executable):
         if not isinstance(pid, int):
             continue
         current = subprocess.run(['ps', '-p', str(pid), '-o', 'command='],
-                                 capture_output=True, text=True, timeout=0.3)
+                                 capture_output=True, encoding='utf-8', errors='replace', timeout=0.3)
         if expected not in current.stdout:
             continue
         try:

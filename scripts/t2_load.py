@@ -17,7 +17,7 @@ class LoadRecord:
         self.process = subprocess.Popen(["/usr/sbin/iostat", "-d", "-C", "-U", "-w", "1"],
                                         stdout=self.stream, stderr=subprocess.STDOUT)
         self.processes = subprocess.check_output(
-            ["/bin/ps", "-axo", "pid,pcpu,comm", "-r"], text=True).splitlines()[:16]
+            ["/bin/ps", "-axo", "pid,pcpu,comm", "-r"], encoding="utf-8", errors="replace").splitlines()[:16]
 
     def finish(self):
         self.process.terminate()

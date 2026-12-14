@@ -48,7 +48,7 @@ def console_observation():
     from cooked_draw_ios_sim import console_witness
     try:
         result = subprocess.run(['/usr/sbin/ioreg', '-n', 'Root', '-d1'],
-                                capture_output=True, text=True, timeout=15)
+                                capture_output=True, encoding='utf-8', errors='replace', timeout=15)
         reason = result.stderr.strip() or f'ioreg exit {result.returncode}' if result.returncode else None
         return console_witness(result.stdout, reason), result.stdout
     except (OSError, subprocess.TimeoutExpired) as error:

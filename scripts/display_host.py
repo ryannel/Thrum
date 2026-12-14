@@ -215,8 +215,8 @@ def colorsync_reading(window=None):
                "--predicate", READING_PREDICATE]
     started = time.monotonic()
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=READING_TIMEOUT,
-                                stdin=subprocess.DEVNULL)
+        result = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace",
+                                timeout=READING_TIMEOUT, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         raise ReadingUnavailable(f"the unified log did not answer within {READING_TIMEOUT:g} s") from None
     except OSError as failure:

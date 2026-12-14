@@ -45,7 +45,7 @@ def digest(path):
 def load():
     return {"averages": list(os.getloadavg()), "logical_cpus": os.cpu_count(),
             "processes": subprocess.check_output(["ps", "-A", "-r", "-o", "pcpu=,comm="],
-                                                 text=True).splitlines()[:12]}
+                                                 encoding="utf-8", errors="replace").splitlines()[:12]}
 
 
 def read(path):

@@ -168,9 +168,10 @@ def separate_ship_rules(game):
 def fixed_native(log, game, env, pid, output, label, live, key_name=None):
     # Replay the live generation from its committed scene entry, not from the
     # wall clock or from whatever was most recently built by Cargo.
-    tool_pid = subprocess.check_output(["ps", "-o", "ppid=", "-p", str(pid)], text=True).strip()
+    tool_pid = subprocess.check_output(["ps", "-o", "ppid=", "-p", str(pid)], encoding="utf-8",
+                                       errors="replace").strip()
     executable = Path(subprocess.check_output(["ps", "-o", "comm=", "-p", str(pid)],
-                                             text=True).strip())
+                                              encoding="utf-8", errors="replace").strip())
     assert executable.is_file() and executable.parent.name == f"play-{tool_pid}", executable
     sdk = executable.parent.parent
     output.mkdir(parents=True, exist_ok=True)
@@ -488,7 +489,8 @@ def _steering_capture(folder, player, label, start):
 
 def wake_display(log):
     run(log, ["/usr/bin/caffeinate", "-u", "-t", "3"], ROOT)
-    console = subprocess.check_output(["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True)
+    console = subprocess.check_output(
+        ["/usr/sbin/ioreg", "-n", "Root", "-d1"], encoding="utf-8", errors="replace")
     if '"CGSSessionScreenIsLocked"=Yes' in console:
         # An idle display can leave the console locked even after the first wake.
         run(log, ["/usr/bin/pmset", "displaysleepnow"], ROOT)
@@ -552,7 +554,7 @@ def prove_mac(folder, log):
                 # The existing watcher publishes the new sheet, but only a
                 # source rebuild needs to generate its Rust constant.
                 executable = Path(subprocess.check_output(
-                    ["ps", "-o", "comm=", "-p", str(pid)], text=True).strip())
+                    ["ps", "-o", "comm=", "-p", str(pid)], encoding="utf-8", errors="replace").strip())
                 head = executable.parent.parent / "store" / "HEAD"
                 old_head = head.read_bytes()
                 wing = game / "assets/wing"
@@ -624,7 +626,7 @@ def prove_first_sheet(folder, log, tool, env):
         pid = ready_window(log, captures, window)
         before, _ = steering(captures, window, "sheetless")
         executable = Path(subprocess.check_output(
-            ["ps", "-o", "comm=", "-p", str(pid)], text=True).strip())
+            ["ps", "-o", "comm=", "-p", str(pid)], encoding="utf-8", errors="replace").strip())
         head = executable.parent.parent / "store" / "HEAD"
         prior_head = head.read_bytes() if head.is_file() else None
         assert before["rgba_cyan"] == 0

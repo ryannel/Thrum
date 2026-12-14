@@ -21,7 +21,8 @@ args = parser.parse_args()
 output = args.output.resolve()
 if output.exists():
     parser.error("output must be fresh")
-state = subprocess.check_output(["/usr/sbin/ioreg", "-n", "Root", "-d", "1"], text=True)
+state = subprocess.check_output(
+    ["/usr/sbin/ioreg", "-n", "Root", "-d", "1"], encoding="utf-8", errors="replace")
 locked = re.search(r'"(?:CGSSessionScreenIsLocked|IOConsoleLocked)"\s*=\s*Yes', state)
 if args.preflight_only:
     print("Mac console is locked" if locked else "Mac console reports unlocked")

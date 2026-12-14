@@ -27,7 +27,7 @@ def observe(thermal):
     for name, command in [('thermal_state', [str(thermal)]),
                           ('power', ['pmset', '-g', 'batt']),
                           ('throttling', ['pmset', '-g', 'therm'])]:
-        completed = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        completed = subprocess.run(command, capture_output=True, encoding='utf-8', errors='replace', timeout=10)
         result[name] = {'exit': completed.returncode, 'stdout': completed.stdout, 'stderr': completed.stderr}
     return result
 

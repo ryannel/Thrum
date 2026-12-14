@@ -56,7 +56,8 @@ def window_event(journal, event, pid=None):
 
 def game_pid(tool, generation=0):
     def child():
-        listing = subprocess.check_output(["/bin/ps", "-ww", "-axo", "pid=,ppid=,command="], text=True)
+        listing = subprocess.check_output(
+            ["/bin/ps", "-ww", "-axo", "pid=,ppid=,command="], encoding="utf-8", errors="replace")
         for row in listing.splitlines():
             pid, parent, command = row.split(maxsplit=2)
             if int(parent) == tool.pid and f"/game-{generation} " in command:
@@ -142,7 +143,7 @@ def smoke_mcp(tool, game, env, output):
                                "native MCP window receipt without a parent policy", child, seconds=20)
             pid = receipt["pid"]
             args = subprocess.check_output(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)],
-                                           text=True).strip()
+                                           encoding="utf-8", errors="replace").strip()
             assert "--thrum-dev-session mac-metal" in args, args
             assert mcp.tool("stop")["stopped"]
             (output / "mcp-launch.json").write_text(json.dumps({"pid": pid, "args": args,
@@ -274,7 +275,7 @@ def proof(target, output, folder, keys_only, *, smoke=False):
                         # ps output with the full environment can contain credentials. Retain
                         # only the launch arguments and the named window-policy inputs.
                         args = subprocess.check_output(["/bin/ps", "-ww", "-o", "command=", "-p", str(child)],
-                                                       text=True).strip()
+                                                       encoding="utf-8", errors="replace").strip()
                         launches.append({"pid": child, "args": args})
                     (output / "launches.json").write_text(json.dumps(launches, indent=2))
             finally:
@@ -299,7 +300,7 @@ def proof(target, output, folder, keys_only, *, smoke=False):
                                    "restarted game submitted on the selected display", launched)
                 assert resumed["policy"] == 1 and not resumed["active"] and not resumed["key"], resumed
                 args = subprocess.check_output(["/bin/ps", "-ww", "-o", "command=", "-p", str(replacement)],
-                                               text=True).strip()
+                                               encoding="utf-8", errors="replace").strip()
                 (output / "restart.json").write_text(json.dumps({"pid": replacement, "args": args,
                                                                   "receipt": resumed}, indent=2))
             if launched.poll() is None:

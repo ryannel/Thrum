@@ -74,7 +74,8 @@ def prepare_instrument():
 
 
 def console_unlocked():
-    raw = subprocess.check_output(['/usr/sbin/ioreg', '-n', 'Root', '-d1'], text=True, timeout=3)
+    raw = subprocess.check_output(['/usr/sbin/ioreg', '-n', 'Root', '-d1'], encoding='utf-8', errors='replace',
+                                  timeout=3)
     return '"IOConsoleLocked" = No' in raw and not re.search(
         r'"CGSSessionScreenIsLocked"\s*=\s*Yes', raw
     )
@@ -126,7 +127,8 @@ def writable_recordings(fields, temporary):
 
 def recording_scratch(pid):
     """Observe writes by xctrace and its descendants while they are alive."""
-    processes = subprocess.check_output(['/bin/ps', '-axo', 'pid=,ppid='], text=True, timeout=4)
+    processes = subprocess.check_output(
+        ['/bin/ps', '-axo', 'pid=,ppid='], encoding='utf-8', errors='replace', timeout=4)
     children = defaultdict(list)
     for child, parent in map(str.split, processes.splitlines()):
         children[parent].append(child)

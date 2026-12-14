@@ -143,8 +143,8 @@ def _game_build(row):
 
 def _started(pid):
     """A process's start time, so a reused process ID is not the same run."""
-    return subprocess.run(["/bin/ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True,
-                          check=False).stdout.strip()
+    return subprocess.run(["/bin/ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, encoding="utf-8",
+                          errors="replace", check=False).stdout.strip()
 
 
 def _append(log, row):

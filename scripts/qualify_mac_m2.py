@@ -48,7 +48,8 @@ def save(path, value):
 
 
 def preflight(output):
-    probe = subprocess.check_output(['/usr/sbin/ioreg', '-n', 'Root', '-d1'], text=True)
+    probe = subprocess.check_output(
+        ['/usr/sbin/ioreg', '-n', 'Root', '-d1'], encoding='utf-8', errors='replace')
     locked = '\"IOConsoleLocked\" = Yes' in probe
     record = {'unix_ns': time.time_ns(), 'console_locked': locked,
               'screen_recording_requested': False, 'record_attempt_started': False}
@@ -137,7 +138,8 @@ def panel_witness(output):
         nonlocal last_panel_observation
         if time.monotonic() - last_panel_observation >= 0.5:
             last_panel_observation = time.monotonic()
-            raw = subprocess.check_output(['/usr/sbin/ioreg', '-n', 'Root', '-d1'], text=True, timeout=2)
+            raw = subprocess.check_output(
+                ['/usr/sbin/ioreg', '-n', 'Root', '-d1'], encoding='utf-8', errors='replace', timeout=2)
             locked = re.search(r'^\s*"IOConsoleLocked"\s*=\s*(Yes|No)\s*$', raw, re.MULTILINE)
             screen_locked = re.search(r'"CGSSessionScreenIsLocked"\s*=\s*Yes', raw)
             console_locked = True if screen_locked else (locked[1] == 'Yes' if locked else None)

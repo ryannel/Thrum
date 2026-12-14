@@ -69,7 +69,8 @@ def run(output, uncached=False):
     if shutil.disk_usage(output.parent).free < ALLOWANCE:
         raise ValueError("less than the declared 16 GiB free-space allowance")
     output.mkdir()
-    console = subprocess.check_output(["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True)
+    console = subprocess.check_output(
+        ["/usr/sbin/ioreg", "-n", "Root", "-d1"], encoding="utf-8", errors="replace")
     (output / "console.txt").write_text("\n".join(
         line for line in console.splitlines()
         if "IOConsoleLocked" in line or "IOConsoleUsers" in line) + "\n")

@@ -34,7 +34,7 @@ def host_load():
         "load_average": list(os.getloadavg()),
         "logical_cpus": os.cpu_count(),
         "processes": subprocess.check_output(
-            ("ps", "-A", "-o", "pcpu=,comm=", "-r"), text=True,
+            ("ps", "-A", "-o", "pcpu=,comm=", "-r"), encoding="utf-8", errors="replace",
         ).splitlines()[:12],
     }
 

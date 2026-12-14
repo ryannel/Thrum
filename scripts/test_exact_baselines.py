@@ -1356,7 +1356,8 @@ batch(loop, root, profile, release=sys.argv[1])
                         claim = loop.quiet_claim(self.root)
                         self.assertEqual(claim['scheduler_pid'], scheduler.pid)
                         run = motion_state / 'runs' / claim['motion_token']
-                        rows = subprocess.check_output(['ps', '-axww', '-o', 'pid=,ppid=,command='], text=True)
+                        rows = subprocess.check_output(
+                            ['ps', '-axww', '-o', 'pid=,ppid=,command='], encoding='utf-8', errors='replace')
                         supervisor, = [int(cols[0]) for row in rows.splitlines()
                                        if len(cols := row.split(None, 2)) == 3 and cols[1] == str(scheduler.pid)
                                        and '--supervise-motion ' in cols[2]]
@@ -1463,7 +1464,8 @@ raise SystemExit(report_code(batch(loop, root, profile, release=sys.argv[1] or N
                             self.assertIs(raw['passed'], False)
                             self.assertIn('producer frame digest differs', raw['error'])
                         if victim == 'supervisor':
-                            processes = subprocess.check_output(['ps', '-axww', '-o', 'pid=,ppid=,command='], text=True)
+                            processes = subprocess.check_output(
+                                ['ps', '-axww', '-o', 'pid=,ppid=,command='], encoding='utf-8', errors='replace')
                             supervisor, = [int(cols[0]) for row in processes.splitlines()
                                            if len(cols := row.split(None, 2)) == 3 and cols[1] == str(process.pid)
                                            and '--supervise-motion ' in cols[2]]

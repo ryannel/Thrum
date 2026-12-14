@@ -37,7 +37,7 @@ def utc():
 
 
 def command_text(command):
-    return subprocess.check_output(command, cwd=ROOT, text=True).strip()
+    return subprocess.check_output(command, cwd=ROOT, encoding='utf-8', errors='replace').strip()
 
 
 def host_state():

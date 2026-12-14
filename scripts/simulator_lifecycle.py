@@ -35,10 +35,10 @@ def ancestor_locks():
         text=True, timeout=5))
     command = ["ps", "-axo", "pid=,ppid="]
     try:
-        processes = subprocess.check_output(command, text=True, timeout=3)
+        processes = subprocess.check_output(command, encoding="utf-8", errors="replace", timeout=3)
     except subprocess.TimeoutExpired:
         # Simulator startup can delay a process-table walk on a busy host.
-        processes = subprocess.check_output(command, text=True, timeout=12)
+        processes = subprocess.check_output(command, encoding="utf-8", errors="replace", timeout=12)
     parents = {int(pid): int(parent) for pid, parent in (line.split() for line in processes.splitlines())}
     ancestors = set()
     parent = os.getppid()

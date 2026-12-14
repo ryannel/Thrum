@@ -6,6 +6,7 @@ folder of its own, and the real helper creates none."""
 
 import atexit
 from contextlib import ExitStack, redirect_stderr
+import datetime
 import fcntl
 import io
 import json
@@ -217,7 +218,8 @@ def helper_binary():
 def alive(pid):
     if not pid:
         return False
-    state = subprocess.run(["/bin/ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    state = subprocess.run(["/bin/ps", "-o", "stat=", "-p", str(pid)], capture_output=True, encoding="utf-8",
+                           errors="replace").stdout.strip()
     return bool(state) and not state.startswith("Z")
 
 
@@ -698,7 +700,8 @@ def git_show(repository, revision, path):
 
 def assertions_owned_by(pids):
     """Lines of ``pmset -g assertions`` that name one of these processes."""
-    text = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, text=True, timeout=30).stdout
+    text = subprocess.run(["/usr/bin/pmset", "-g", "assertions"], capture_output=True, encoding="utf-8",
+                          errors="replace", timeout=30).stdout
     return [line for line in text.splitlines() if any(re.search(rf"\bpid {pid}\b", line) for pid in pids)]
 
 
@@ -1658,7 +1661,8 @@ class LeaseLifetimeTests(unittest.TestCase):
         pid = os.getppid()
         while pid > 1:
             expected.append(pid)
-            pid = int(subprocess.check_output(["/bin/ps", "-o", "ppid=", "-p", str(pid)], text=True))
+            pid = int(subprocess.check_output(["/bin/ps", "-o", "ppid=", "-p", str(pid)], encoding="utf-8",
+                                              errors="replace"))
         self.assertEqual([pid for pid, _, _ in entries], expected)
         self.assertTrue(entries)
         self.assertNotIn(1, [pid for pid, _, _ in entries])
@@ -1988,6 +1992,158 @@ class SleepAssertionTests(unittest.TestCase):
         if drop:
             self.assertNotIn("IOPMAssertion", source)
             self.assertNotIn("IOKit", source)
+
+
+class SystemReportTests(unittest.TestCase):
+    """WP17: Mac power, process and log readers decode raw stdout/stderr with UTF-8 replacement."""
+
+    @staticmethod
+    def _emit_bytes(expected_prefix, stdout_bytes, stderr_bytes=b"", returncode=0):
+        real_run = subprocess.run
+
+        def fake_run(args, *positional, **kwargs):
+            if list(args[:len(expected_prefix)]) != list(expected_prefix):
+                raise AssertionError(f"unexpected command {args!r}, expected prefix {expected_prefix!r}")
+            emitter = (
+                "import sys; "
+                f"sys.stdout.buffer.write({stdout_bytes!r}); "
+                f"sys.stderr.buffer.write({stderr_bytes!r}); "
+                f"sys.exit({returncode!r})"
+            )
+            return real_run([sys.executable, "-c", emitter], *positional, **kwargs)
+
+        return fake_run
+
+    def test_assertion_readers_return_only_requested_pid_with_malformed_bytes(self):
+        import check_background_windows
+
+        stdout = (
+            b"2026-12-14 12:00:00 +0000\n"
+            b"Listed by owning process:\n"
+            b"   pid 111(App\xa5Name): [0x00000001] 00:01:00 PreventUserIdleDisplaySleep named: \"Other \xa5 Hold\"\n"
+            b"   pid 4242(virtual-display): [0x00000002] 00:00:05 PreventUserIdleDisplaySleep named: \"Lease \xff Hold\"\n"
+            b"   pid 9999(Other): [0x00000003] 00:00:01 PreventUserIdleSystemSleep named: \"After\"\n"
+        )
+        stderr = b"pmset stderr noise \xa5\xff\n"
+        fake = self._emit_bytes(["/usr/bin/pmset", "-g", "assertions"], stdout, stderr)
+
+        with mock.patch.object(subprocess, "run", side_effect=fake):
+            idle_rows = assertions_owned_by([4242])
+        with mock.patch.object(check_background_windows.subprocess, "run", side_effect=fake):
+            helper_rows = check_background_windows.helper_assertions(4242)
+            owned_rows = check_background_windows.owned_assertions({4242})
+
+        for rows in (idle_rows, helper_rows, owned_rows):
+            self.assertEqual(len(rows), 1, rows)
+            self.assertIn("pid 4242(virtual-display)", rows[0])
+            self.assertIn("Lease \ufffd Hold", rows[0])
+            self.assertNotIn("pid 111", rows[0])
+
+    def test_assertion_readers_return_empty_for_unrelated_malformed_assertion(self):
+        import check_background_windows
+
+        stdout = (
+            b"Listed by owning process:\n"
+            b"   pid 111(App\xa5Name): [0x00000001] 00:01:00 PreventUserIdleDisplaySleep named: \"Other \xa5 Hold\"\n"
+        )
+        stderr = b"pmset warning \xa5\n"
+        fake = self._emit_bytes(["/usr/bin/pmset", "-g", "assertions"], stdout, stderr)
+
+        with mock.patch.object(subprocess, "run", side_effect=fake):
+            self.assertEqual(assertions_owned_by([4242]), [])
+        with mock.patch.object(check_background_windows.subprocess, "run", side_effect=fake):
+            self.assertEqual(check_background_windows.helper_assertions(4242), [])
+            self.assertEqual(check_background_windows.owned_assertions({4242}), [])
+
+    def test_wake_check_finds_outside_user_activity_with_malformed_bytes(self):
+        import check_background_windows
+
+        since = datetime.datetime(2026, 12, 14, 12, 0, 0, tzinfo=datetime.timezone.utc)
+        stdout = (
+            b"2026-12-14 11:59:59 +0000 Assertions PID 10(Old\xa5App) Created UserIsActive \"Before\"\n"
+            b"2026-12-14 12:00:01 +0000 Assertions PID 20(Noise\xa5App) Created PreventUserIdleSystemSleep \"Noise \xff\"\n"
+            b"2026-12-14 12:00:02 +0000 Assertions PID 30(virtual-display) Created UserIsActive \"Thrum shared display lease \xa5\"\n"
+            b"2026-12-14 12:00:03 +0000 Assertions PID 40(WindowServer) Created UserIsActive \"HID \xa5 Activity\"\n"
+        )
+        stderr = b"pmset log warning \xa5\xff\n"
+        fake = self._emit_bytes(["/usr/bin/pmset", "-g", "log"], stdout, stderr)
+
+        with mock.patch.object(check_background_windows.subprocess, "run", side_effect=fake):
+            wakes = check_background_windows.outside_wakes(since)
+
+        self.assertEqual(len(wakes), 1, wakes)
+        self.assertIn("Created UserIsActive", wakes[0])
+        self.assertIn("HID \ufffd Activity", wakes[0])
+
+    def test_process_scan_finds_foreign_helper_with_malformed_bytes(self):
+        import check_background_windows
+
+        own_tmp = str(check_background_windows.ROOT / "tmp/virtual-display/virtual-display").encode("utf-8")
+        own_state = str(background_launch.state_directory() / "virtual-display").encode("utf-8")
+        stdout = (
+            b"  101 /Applications/Bad\xa5App.app/Contents/MacOS/Bad\xffApp --flag\n"
+            + b"  202 " + own_tmp + b" lease 1\n"
+            + b"  203 " + own_state + b" display 2\n"
+            + b" 9001 /other/checkout/tmp/virtual-display/virtual-display lease arg-\xa5\n"
+            + b" 9002 /usr/bin/tail -f /tmp/log-\xff.txt\n"
+        )
+        stderr = b"ps stderr \xa5\xff\n"
+        fake = self._emit_bytes(["/bin/ps", "-axww", "-o", "pid=,command="], stdout, stderr)
+
+        with mock.patch.object(check_background_windows.subprocess, "run", side_effect=fake):
+            found = check_background_windows.foreign_helpers()
+
+        self.assertEqual(
+            found,
+            [{"pid": 9001, "command": "/other/checkout/tmp/virtual-display/virtual-display lease arg-\ufffd"}],
+        )
+
+    def test_input_idle_seconds_survives_malformed_bytes(self):
+        import check_background_windows
+
+        stdout = (
+            b"  | \"Bad\xa5Property\" = \"value\xff\"\n"
+            b"  | \"HIDIdleTime\" = 12000000000\n"
+        )
+        stderr = b"ioreg stderr \xa5\n"
+        fake = self._emit_bytes(["/usr/sbin/ioreg", "-c", "IOHIDSystem", "-d", "4"], stdout, stderr)
+
+        with mock.patch.object(check_background_windows.subprocess, "run", side_effect=fake):
+            self.assertEqual(check_background_windows.input_idle_seconds(), 12.0)
+
+    def test_colorsync_reading_counts_in_window_requests_with_malformed_bytes(self):
+        now = 1_797_250_000.5
+
+        def stamp(offset_s):
+            return datetime.datetime.fromtimestamp(now - offset_s).strftime("%Y-%m-%d %H:%M:%S.%f").encode("ascii")
+
+        stdout = (
+            b"Timestamp               Ty Process[PID:TID]\n"
+            + stamp(25.0) + b" Df colorsync.displayservices[80:1] XPC_DISPLAY_INFO_REQUEST old\n"
+            + stamp(5.0) + b" Df colorsync.displayservices[80:1] unrelated \xa5 message\n"
+            + stamp(4.0) + b" Df colorsync.displayservices[80:1] XPC_DISPLAY_INFO_REQUEST from Bad\xa5App\xff\n"
+            + stamp(2.0) + b" Df colorsync.displayservices[80:1] XPC_DISPLAY_INFO_REQUEST clean\n"
+        )
+        stderr = b"log stderr \xa5\xff\n"
+        fake = self._emit_bytes(["/usr/bin/log", "show"], stdout, stderr)
+
+        with (mock.patch.object(display_host.time, "time", return_value=now),
+              mock.patch.object(display_host.subprocess, "run", side_effect=fake)):
+            reading = display_host.colorsync_reading(window=10)
+
+        self.assertEqual(reading["requests"], 2)
+        self.assertEqual(reading["value"], 0.2)
+
+    def test_colorsync_reading_nonzero_exit_still_raises_unavailable_with_malformed_stderr(self):
+        stderr = b"log failure \xa5\xff detail\n"
+        fake = self._emit_bytes(["/usr/bin/log", "show"], b"", stderr, returncode=1)
+
+        with mock.patch.object(display_host.subprocess, "run", side_effect=fake):
+            with self.assertRaises(display_host.ReadingUnavailable) as raised:
+                display_host.colorsync_reading(window=10)
+
+        self.assertIn("log show exited 1", str(raised.exception))
+        self.assertIn("detail", str(raised.exception))
 
 
 

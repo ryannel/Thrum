@@ -96,7 +96,7 @@ def mac_extent(output, *, window_only=False):
         env = background_launch.physical_panel("Mac extent including fullscreen", env)
     rows = []
     console = subprocess.check_output(
-        ["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True, cwd=ROOT,
+        ["/usr/sbin/ioreg", "-n", "Root", "-d1"], encoding="utf-8", errors="replace", cwd=ROOT,
     )
     settings = ("640x360",) if window_only else ("1280x720", "1920x1080", "fullscreen")
     for recipe, resolved in RECIPE.items():
@@ -315,7 +315,8 @@ def wall_tripwire(rows):
 
 def mac_transition(output):
     binary, env = mac_binary()
-    console = subprocess.check_output(["/usr/sbin/ioreg", "-n", "Root", "-d1"], text=True)
+    console = subprocess.check_output(
+        ["/usr/sbin/ioreg", "-n", "Root", "-d1"], encoding="utf-8", errors="replace")
     report = {}
     for recipe in RECIPE:
         baseline, baseline_calls, _ = mac_arm(output, binary, env, recipe, "baseline")
