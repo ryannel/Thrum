@@ -581,7 +581,7 @@
     {
       "id": "WP8",
       "name": "Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "NPC:WP13"
       ],
@@ -604,7 +604,9 @@
           "check": "python3 scripts/npc_conformance.py herd --target chrome-webgpu && python3 scripts/npc_conformance.py crowd --target chrome-webgpu && python3 scripts/npc_conformance.py bank --target chrome-webgpu",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP8.3",
@@ -612,7 +614,9 @@
           "check": "python3 scripts/npc_conformance.py herd --target ios-sim && python3 scripts/npc_conformance.py crowd --target ios-sim && python3 scripts/npc_conformance.py bank --target ios-sim",
           "target": "ios-sim",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP8.4",
@@ -620,7 +624,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-npc -p herd-3d --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP8.5",
@@ -628,21 +634,13 @@
           "check": "python3 scripts/exact_baselines.py verify",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "NPC must update its recorded bank input to restore the dropped-claim witness before WP8 can merge.",
-        "work": {
-          "commit": "7c6ed02bb90f009418b0d28d8ee2fd2f3dd053cd",
-          "branch": "build/sim-2d",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/SIM-2D/WP8-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP9",

@@ -21,7 +21,10 @@
       "cost_usd": 0.674504,
       "turns": 1
     },
-    "at": "2026-12-10T22:38:28Z"
+    "at": "2026-12-10T22:38:28Z",
+    "items_owed": [
+      "WP13"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -536,6 +539,15 @@
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",
         "at": "2026-12-10T22:33:43Z"
       }
+    },
+    "WP13": {
+      "definitions": "26b67a665435e90b29805777a34f006dffdf03c31efe8667b20b6dc39793e1e4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "SIM-2D WP8 needs something no plan provides yet. The builder wrote: NPC must update its recorded bank input to restore t",
+        "at": "2026-12-14T07:24:53Z"
+      }
     }
   },
   "tasks": [
@@ -590,11 +602,15 @@
     {
       "task": "The owner has approved the game AI design (NPC, NAVIGATION, ANIMATION and GAME-SDK; recorded as human accept 'Fold in, then unpark' on 10 December 2026). Return every work package of NPC, NAVIGATION and ANIMATION that was parked waiting for that approval to the build queue, in each plan's existing order. Change nothing else in the designs.",
       "at": "2026-12-10T22:46:15Z"
+    },
+    {
+      "task": "SIM-2D WP8 needs something no plan provides yet. The builder wrote: NPC must update its recorded bank input to restore the dropped-claim witness before WP8 can merge. The builder's handoff, .orchestrate/evidence/SIM-2D/WP8-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/sim-2d at 7c6ed02bb90f, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SIM-2D WP8: builder: <where the plan provides it>`.",
+      "at": "2026-12-14T07:24:53Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-10T22:46:15Z"
+    "host": "codex",
+    "at": "2026-12-14T07:24:53Z"
   },
   "design_history": [
     {
