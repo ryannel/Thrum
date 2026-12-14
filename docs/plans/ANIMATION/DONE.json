@@ -464,7 +464,7 @@
     {
       "id": "WP3",
       "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CULLING:WP3",
         "SCENE-VIEWS:WP3",
