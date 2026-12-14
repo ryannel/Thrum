@@ -253,6 +253,40 @@
         "by": "plan",
         "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
         "at": "2026-12-09T21:47:13Z"
+      },
+      "ready_for_review": {
+        "commit": "fc571a19ca51a5b9628444dac50c60d071df2666",
+        "checked": "fc571a19ca51a5b9628444dac50c60d071df2666",
+        "at": "2026-12-14T13:15:59Z",
+        "reused": [
+          "WP3.1",
+          "WP3.2",
+          "WP3.3",
+          "WP3.4",
+          "WP3.5",
+          "WP3.6"
+        ],
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 94516,
+          "cached": 8806434,
+          "output": 13266,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 94516,
+          "cached": 8806434,
+          "output": 13266,
+          "turns": 2
+        }
       }
     },
     "WP4": {

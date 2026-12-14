@@ -1138,7 +1138,7 @@
     {
       "id": "WP3",
       "name": "A shipped level loads its navigation tiles from the cooked store and builds none on first visit",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Correctness, not a look: a store changes no tick and no bit of any answer, and one cook on the Mac serves the Mac, Chrome and the iPhone simulator.",
       "items": [
         {
