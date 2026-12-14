@@ -1782,6 +1782,8 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 - 2026-12-13 WP47 review follow-up. Restored variable droplet tables by binding the fixed hemisphere light as a uniform. Restricted retained highlights to contributing sky samples. During accelerated weather the cache refreshes visible nodes using the previous view’s requests.
 - Verified 15 and 16 rows on Metal, the portable binding layout with placed volumes and fog, seven [Metal takes](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.2-recheck.md) and 23 [Chrome takes](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.3-recheck.md). The old dot grid and vertical wipe did not recur. [Controls and limitations](../../../.orchestrate/evidence/CLOUDS/WP47/repair-notes.md)
 
+- 2026-12-14 WP47.1 remeasured after the lighting and history repairs. Matching the five diagnostic arms by tick and reversing the run order gave 31.35 → 28.47 ms for the mean production frame median under load. Lighting fell from 6.40 to 6.09 ms using adjacent switches. Traversal leads at 6.54 ms. Both timing targets remain missed. [Metal measurements and limits](../../../.orchestrate/evidence/CLOUDS/WP47/WP47.1-recheck.md)
+
 - 2026-12-13 WP52.4, design review Must Fix 1. The noon comparison could miss low-Sun lighting work.
   The design and item now tie each symptom to timed samples and require a matched descent or walk
   replay where noon misses the correction. Each view compares the integrated default with the
