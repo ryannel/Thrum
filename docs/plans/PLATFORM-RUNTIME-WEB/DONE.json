@@ -1,0 +1,55 @@
+{
+  "module": "PLATFORM-RUNTIME-WEB",
+  "work_packages": [
+    {
+      "id": "WP2",
+      "name": "Chrome submits the next frame as soon as a frame slot is safe to reuse",
+      "status": "not_started",
+      "depends_on": [
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "CONTENT-LOOP:WP12",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8",
+        "GATE-TIME:WP47",
+        "GAME-SDK:WP46"
+      ],
+      "quality_bar": "The same moving scene and bounded frames in flight, with the measured source of avoidable occupied callbacks removed and honest backpressure while renders remain outstanding.",
+      "items": [
+        {
+          "id": "WP2.1",
+          "statement": "The Chrome baseline accounts for every callback and distinguishes outstanding render work and browser delivery from host collection, readback and draw reporting using the design’s controls.",
+          "ask": "Do the matched traces isolate the cause of the occupied callbacks by changing one source of work at a time and separating GPU measurements from queue and CPU time?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.2",
+          "statement": "With the ring full, an outstanding render prevents reuse. On completion the next eligible poll admits a frame even with an optional map delayed through report capacity. A stale completion after replacement cannot release a new render.",
+          "check": "sh -c 'cargo test --locked -p thrum-render --lib web_frame_admission -- --list | grep \"web_frame_admission.*: test\" && cargo test --locked -p thrum-render --lib web_frame_admission'",
+          "target": "stand_in:chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.3",
+          "statement": "On the proving ground Chrome submits and presents moving frames in all four diagnostic combinations. Counts reconcile, completed targets incur no avoidable skipped callback and requested reports retain their frame identity or a counted refusal.",
+          "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check.py",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP2.4",
+          "statement": "The fix reduces the reproduced cause at unchanged output and in-flight capacity.",
+          "ask": "Does the repeated Chrome comparison show fewer avoidable occupied callbacks or less work at the identified bottleneck with matching scene output, and does the production change remove that cause while preserving capture and native timing?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    }
+  ]
+}

@@ -53,3 +53,6 @@
   [DESIGN.md](DESIGN.md), M1's criteria and work moved to
   [the record](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/M1-record.md), and this log took the plan's log and review
   line. No done-when file was written, because the module has no open milestone.
+
+- 2026-12-14 WP2: Planned the browser admission repair at the owner’s 13 December priority after round one.
+  The outside reports motivate diagnosis only. ATMOSPHERE owns the separate empty Sun caster draw.

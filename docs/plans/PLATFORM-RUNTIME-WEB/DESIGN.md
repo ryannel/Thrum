@@ -218,6 +218,54 @@ step is kept.
 4. When the page reports `Running`, recover through the real restore button. Require the valley drawn on the
    replacement device, with one swap and frames submitted.
 
+## Browser frame admission under load (WP2)
+
+A moving camera should get the first eligible animation callback after a render target becomes
+safe. When all targets are still busy, advance the world and drop the view as today. Keep the
+in-flight limit, resolution, scene work, capture guarantees and the meaning of presented unchanged.
+
+**Where to look.** In the existing code WebShell reports occupied slots after admission. In
+`FrameHost::poll_gpu` the queue callback sets `render_done` before the host can collect the render.
+With a pending timestamp batch the host can then submit a resolve and keep the slot in
+`Resolving` through map delivery. The numbered Mac path can defer that work. Culling counts
+are taken opportunistically, though their copies and maps can still cost time. Check actual
+timing demand on the page. A skip alone identifies none of these costs.
+
+**Distinguish the causes.** Use a bounded trace keyed by device generation and submission order.
+At admission account for each callback once, separating occupied slots from world, surface and
+lifecycle skips. For each busy slot distinguish submission to queue callback, callback to host
+collection, resolve and map, and release to next use. Record CPU work including draw reporting,
+actual copies and maps by purpose, and outstanding work at both ends of the sample. Queue callback
+delay includes browser scheduling. Use timestamp queries where available for GPU execution,
+otherwise mark it unknown and vary render work independently to test sensitivity. Never infer
+GPU duration from callback gaps. Keep tracing off the ordinary path.
+
+**Release rule.** FrameHost remains the sole owner. At the admission poll reclaim completed
+targets before deciding capacity. Keep optional reports in bounded independent storage if they
+outlive their render, retaining the original frame identity and order. Under pressure count
+unavailable optional samples and keep rendering. Never recycle a pending buffer or abandon a
+requested capture. Retire stale callbacks on device replacement. Preserve native timing and
+governor semantics. If the measured loss is earlier, remove the demonstrated excess work at its
+producer. For example, omit unused diagnostic copies or repeated report construction. A genuinely
+busy queue still exerts backpressure. A change to pacing, counters or ring size cannot prove a fix.
+Route a cause outside this module's implementation remit to its owner with the reproducer.
+
+**Chrome comparison.** Use the frozen `examples/v1-game` browser scene on hardware WebGPU with
+a repeatable moving camera and real animation callbacks. Repeat warmed runs before and after at
+the same extent, quality, route, build settings and slot count. Cross draw diagnostics off/on
+with timing demand off/on, recording adapter, browser, headless state, load, callback and
+submission counts, presents, interval median and p95, and occupied-slot breakdown. Include a
+light render control. Require a reproducible reduction in the attributed work or avoidable
+blocked admissions at equal output, with the original failing case exercised. Keep inconclusive
+busy runs separate. No absolute cadence threshold or display qualification follows from this test.
+
+**Empty Sun draws.** [ATMOSPHERE's WP13 ruling](../ARCHITECTURE.md) covers
+`synthetic/shadow.rs`. Its direct caster loop encodes `0..draw.instances` even for zero.
+Give ATMOSPHERE the Chrome warning and pass label from an empty caster bucket alongside a
+populated one. Omit known empty draws at the encoder, preserving depth clears, contributions
+and indirect draws whose counts the GPU owns. Verify the warning disappears with the populated
+shadow intact. No console filtering in WebShell. This is a separate owner repair.
+
 ## Follow-ups
 
 Neither is planned; each needs its own commission.

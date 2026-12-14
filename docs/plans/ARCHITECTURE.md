@@ -58,6 +58,7 @@ still consume WP10. Their own schedules are unchanged.
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start |
+| 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](#river-bend-priority) |
 
 Modules are in build order. Rows 1 to 13 are the road to the V1 exit, 14 to 19 are water and clouds, 20 to 24
 are the 2D and online engine work, which is built beside V1, `TRANSPORT` last and only when a builder slot is free. Rows 26 to 31 are [track 4](#track-4-the-code-review-and-the-games-separation), the code review's fixes and the game's separation, built beside the rest. Rows 32 and 33 are [track 5](#track-5-ray-tracing-and-mesh-shaders-on-the-mac), ray tracing and mesh shaders on the Mac, built beside the rest and never ahead of a V1 work package. Rows 34 to 36 are [track 6](#track-6-the-cleanup-of-20-november), the cleanup of 20 November, built beside the rest by Claude builders. Row 37 is [track 7](#track-7-the-game-sdk), the game SDK, whose design the owner approved on 27 November 2026 and which is built beside the rest and never ahead of a V1 work package. Rows 38 and 39 are the two engine modules its first release asks for, 3D collision queries and sound, which provide foundations for track 9. Row 40 measures the V1 frame. Row 41 is [track 8](#track-8-what-the-first-outside-game-asked-for), what the first game built outside the repository asked for on 2 December 2026: one new module, with the rest of its nine requirements planned in `GAME-SDK` and `AUDIO`. V1-FRAME-COST WP9 and WP10 lead straight from the exit to the full-screen 120 Hz sitting. Rows 42 to 46 deliver [the forest valley showcase](#the-forest-valley-showcase). Row 47 and additions to rows 12 and 38 form [track 9](#track-9-the-engine-for-the-racer). Rows 48 to 50 are [track 10](#track-10-game-ai), game AI, every work package parked until the owner approves its design. `Needs` names the work packages a module waits on in other modules; each work package's `depends_on` in
@@ -125,6 +126,7 @@ and the boundary with the external swarm-survival game.
 | Module | Milestone or track | Owns (state and code) | Design or planning input |
 |---|---|---|---|
 | `PLATFORM-RUNTIME-IOS` | G3b | The iOS shell: the UIKit lifecycle, touch, the render owner and its surface lease, rotation, device-loss recovery, and the scene extent that follows the oriented surface | [Design](PLATFORM-RUNTIME-IOS/DESIGN.md) |
+| `PLATFORM-RUNTIME-WEB` | G3b | The browser shell in `thrum_app::web`, its frame admission and the browser proof of frame slot reuse | [Design](PLATFORM-RUNTIME-WEB/DESIGN.md) |
 | `PLATFORM-RUNTIME-MAC` | G3b | Qualification of the Mac surface, present and cadence path; Mac background window activation, display selection and temporary virtual-display leasing (`scripts/background_launch.py`, `scripts/virtual_display.m`); the panel sitting, sitting grant and panel watch that keep builders' and reviewers' runs off the built-in panel (`scripts/panel_sitting.py`) | [Design](PLATFORM-RUNTIME-MAC/DESIGN.md) |
 | `T2-CAPTURE` | T2 | Engine capture: the submitted-output tap, its readback and writer, the capture modes and their evidence | [Design](T2-CAPTURE/DESIGN.md) |
 | `COOKED-DRAW` | G5 | The direct cooked draw path, its selection alongside the indirect path, and the cooked forward material including optional shading normals | [Design](COOKED-DRAW/DESIGN.md) |
@@ -147,9 +149,7 @@ and the boundary with the external swarm-survival game.
 
 State that no module above owns stays where it is: committed world state and the tick page in `thrum-core`
 (G1 and G2S), input and replay in `thrum-network` and core, and game content (the valley, presets, hull data,
-cloud genus tables, looks) in `examples/` and never in engine crates. The browser shell in `thrum_app::web` was
-built before the loop and has [a design](PLATFORM-RUNTIME-WEB/DESIGN.md) and no done-when file; it joins the table
-above as `PLATFORM-RUNTIME-WEB` when work on it is next planned.
+cloud genus tables, looks) in `examples/` and never in engine crates.
 [Track 3's modules](#modules-and-what-each-owns-track-3) are in their own table.
 
 ## Coverage of the V1 exit
@@ -4424,6 +4424,9 @@ unstarted features across tracks. Leave running builders in place. RIVERS WP16 w
 round-one checks, including WATERS WP41 after WP36. WATERS WP49 then uses that SDK example,
 and RIVERS WP17 accepts both together before parked falls or further feature starts. Round-two
 repairs remain separate. This order supersedes track 11's feature order at this point.
+
+[PLATFORM-RUNTIME-WEB WP2](PLATFORM-RUNTIME-WEB/PLAN.md) shares this priority and the same
+round-one gates as RIVERS WP16. Start it alongside the river chain before other unstarted features.
 
 #### Walking-scale terrain materials
 
