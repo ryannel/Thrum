@@ -3400,3 +3400,37 @@ thrum-cook::it	leg_geometry::the_foot_with_an_unsolvable_leg_is_named	cpu	worksp
 thrum-cook::it	leg_geometry::empty_rig_has_no_root	cpu	workspace	crates/thrum-cook/tests/leg_geometry.rs
 thrum-render	synthetic::preparation::light_group_binding::collision_names_both_owners	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
 thrum-render	synthetic::preparation::light_group_binding::layout_and_shaders_match_table	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
+thrum-npc::it	pass_order::standard_order_lists_all_nine_passes_with_needs_and_reasons	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
+thrum-npc::it	pass_order::standard_order_and_valid_subsets_are_accepted	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
+thrum-npc::it	pass_order::every_swapped_neighbouring_pair_is_refused_unless_marked_on_purpose	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
+thrum-npc::it	pass_order::missing_needed_pass_and_duplicate_pass_are_refused	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
+thrum-npc::it	routine::custom_step_lifetime_and_all_eight_wants_given_back_on_all_four_endings	cpu	workspace	crates/thrum-npc/tests/routine.rs
+thrum-npc::it	routine::engine_steps_go_to_wait_activity_and_single_ask	cpu	workspace	crates/thrum-npc/tests/routine.rs
+thrum-npc::it	routine::go_to_no_way_and_routine_time_limit	cpu	workspace	crates/thrum-npc/tests/routine.rs
+thrum-npc::it	routine::option_id_routine_smoke	cpu	workspace	crates/thrum-npc/tests/routine.rs
+thrum-npc::it	routine_choice::routine_starts_on_win_marks_done_on_success_and_reports_failure_to_next_scoring	cpu	workspace	crates/thrum-npc/tests/routine_choice.rs
+thrum-npc::it	routine_choice::event_interrupts_routine_step_hold_blocks_change_and_rule_start_holds_choice	cpu	workspace	crates/thrum-npc/tests/routine_choice.rs
+thrum-npc::it	routine_endings::routine_ended_carries_target_place_and_held_spot_for_entity_spot_and_point	cpu	workspace	crates/thrum-npc/tests/routine_endings.rs
+thrum-npc::it	routine_endings::despawn_interrupts_running_routine_frees_spot_calls_ending_once_and_idle_sends_none	cpu	workspace	crates/thrum-npc/tests/routine_endings.rs
+thrum-npc::it	routine_endings::second_interrupt_exit_and_start_refused_when_step_holds_choice	cpu	workspace	crates/thrum-npc/tests/routine_endings.rs
+thrum-npc::it	routine_lifetime::exit_activity_holds_stop_for_exact_ticks_and_second_choice_does_not_shorten	cpu	workspace	crates/thrum-npc/tests/routine_lifetime.rs
+thrum-npc::it	routine_lifetime::repeat_forever_waits_for_next_think_after_failure_and_records_it	cpu	workspace	crates/thrum-npc/tests/routine_lifetime.rs
+thrum-npc::it	routine_lifetime::gone_target_fails_or_succeeds_and_events_arrive_in_entity_order	cpu	workspace	crates/thrum-npc/tests/routine_lifetime.rs
+thrum-npc::it	routine_nesting::sequence_runs_in_order_and_stops_at_first_failure_or_timeout	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs
+thrum-npc::it	routine_nesting::subroutine_repeats_fixed_count_and_until_fails	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs
+thrum-npc::it	routine_nesting::first_that_can_skips_failed_and_timed_out_and_fails_with_last_reason	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs
+thrum-npc::it	routine_nesting::alongside_interrupts_side_when_main_ends_and_side_ending_does_not_end_main	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs
+thrum-npc::it	routine_nesting::depth_four_is_admitted_and_depth_five_is_refused_with_name_and_depth	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs
+thrum-npc::it	routine_record::doing_record_holds_running_nested_steps_time_spot_and_last_four_endings	cpu	workspace	crates/thrum-npc/tests/routine_record.rs
+thrum-npc::it	routine_spots::claim_and_go_holds_through_wait_and_frees_on_leave_or_end	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
+thrum-npc::it	routine_spots::spot_lost_on_close_despawn_evict_and_leave_empty_succeeds	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
+thrum-npc::it	routine_spots::subroutine_spot_and_second_claim_frees_first	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
+thrum-npc::it	routine_spots::kept_spot_about_spot_and_narrowed_find	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
+thrum-npc::it	routine_state::encoding_differs_across_steps_repeats_and_spot_and_mid_step_decode_reproduces_digests	cpu	workspace	crates/thrum-npc/tests/routine_state.rs
+thrum-npc::it	routine_state::act_pass_gives_same_digests_with_one_worker_and_many_workers	cpu	workspace	crates/thrum-npc/tests/routine_state.rs
+thrum-npc::it	step_view::step_view_all_seven_asked_args_none_event_and_keyed_random	cpu	workspace	crates/thrum-npc/tests/step_view.rs
+thrum-npc::it	step_view::moving_targets_routine_value_claim_then_go_held_spot_and_rule_under_step	cpu	workspace	crates/thrum-npc/tests/step_view.rs
+npc-run::it	visit::recorded_visit_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/visit.rs
+npc-run::it	visit::straight_visit_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/visit.rs
+npc-run::it	visit::parallel_visit_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/visit.rs
+npc-run::it	visit::why_visit_prints_scores_and_routine_state	cpu	workspace	examples/npc-run/tests/visit.rs
