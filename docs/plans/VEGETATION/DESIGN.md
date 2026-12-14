@@ -201,6 +201,94 @@ Chrome. Keep capture off for matched timings under load. Use the canopy tripwire
 revision, build, inputs and load. Keep the record checker and receipts in the package's
 working folder. Use generated controls and the engine proving ground only.
 
+## Leaf transmission (WP15)
+
+Cross a shrub near the 64 m mark of a generated walk, close enough to resolve veins.
+Looking toward the Sun, the blade filters light, with less through the midrib. Turn around
+the shoot and retain a shaded side. Hold a branch between it and the Sun, then pass a
+cloud overhead separately. Each should dim the transmitted light. Keep the existing WP1
+Mount Shann reference for natural contrast in moving foliage. Use only generated controls
+and the proving ground. Exclude private game inputs and pictures from qualification and Git.
+
+### What the game supplies
+
+At ddf0cad1c the cooked factors cannot distinguish a vein from equally coloured tissue.
+Alpha already controls holes, wind weights move vertices and the crown data atlas uses
+all four channels. Try two public callers first, an unbanded cutout shrub sharing one
+material with its stem and a forest with separate Full, Reduced and impostor batches.
+Use an additive cooked scene configuration method pairing a foliage placement or crown
+batch with an existing linear 2D texture name. Keep the association with the batch when
+reordered. Preserve existing literals. Omission means opaque to transmitted light.
+The game authors linear RGB fractions in [0,1], black on wood, smaller through veins,
+with covered edges padded for filtering. Ignore map alpha. Share maps across cells.
+Use UV0 with base gradients for solid and cutout meshes including Reduced. For crowns
+use a matching atlas of fractions at the same extent and tile layout, sampled at each
+accepted final reprojected texel, weighted by the same coverage and view weights as
+colour. Include both sides of overlap. Never infer tissue from green colour.
+
+Validate before activation for mapped and fetched products. Reject rigid targets, duplicate
+bindings, missing or wrong-kind products, sRGB data and mismatched atlas dimensions.
+Name the batch, map and reason on setup or publication failure, retaining the last good
+set. Reject a partial tier assignment for the same planting across alternative detail
+levels (use explicit black for opaque parts). Expose through public diagnostics the active
+publication, batch, representation, resolved map or off, and submitted forward draws by
+view. Distinguish a resident but culled batch from a drawn one. Advance on submission,
+retain on discard and rebuild from the accepted configuration after device replacement.
+
+### One direct light evaluation
+
+VEGETATION owns the binding and the internal foliage branch of the composed forward
+shader, as in WP9 and WP12. COOKED-DRAW keeps CookedMaterial, CookedSurface and the
+factor hook unchanged. CONTENT-LOOP supplies ordinary texture leases. ATMOSPHERE needs
+no new light input. In material_lighting.wgsl share the direct incident RGB already
+composed by scene_source.rs (receiver Sun irradiance times geometric visibility and,
+when present, cloud factor). Preserve provider substitution and unshadowed variants.
+Evaluate it once even when the ordinary front diffuse cosine is zero. Keep geometric
+bias independent of the shading normal and check the backlit card for self-shadow.
+
+Use the visible-side unit normal N after WP9, orienting reconstructed normals toward
+the eye for this term. With unit directions L to Sun and V to eye, start with incident
+RGB times map RGB times linear surface base times max(0, −N·L) times
+(0.25 + 0.75 max(0, −V·L)²) / π. Use the final base once including WP12 factors
+on meshes and WP13 colour on both representations. Tune the angular weight by eye.
+For a blade square to the eye with Sun behind it the angular product is one, a quarter
+strength vein passes a quarter as much and half visibility halves both. At grazing
+incidence it tends to zero. Turning to the lit face removes the term, leaving ordinary
+reflection. This avoids uniform emission and a second lighting pass. Add before aerial
+perspective. Preserve local and ambient light, alpha rejection, depth, motion and caster
+silhouettes. Keep the WP12 reload transaction intact, including failed promotion.
+
+### Forest cost and proof
+
+Resolve and upload once per distinct map per publication under the existing budget.
+A 1024² RGBA8 map costs 4 MiB before mips, about 5.33 MiB with a full chain. Count actual
+formats and alignment. Bind per batch with no new instance bytes, held writes, draw splits,
+passes, shadow samples or readbacks. Omitted maps cost no extra texture reads or residency.
+Budget one filtered read per participating mesh fragment and up to three loads per crown
+fragment including overdraw, overlap and mirrors. At a million shaded mesh fragments
+that is a million filtered reads per view per frame. Check reflected binding counts against
+the portable sampled texture limit with clouds and shadows active. Use the same portable
+math on both targets unless a registry-selected alternative wins at equal look.
+
+For each target take T2 fixed pairs with transmission on and off at locked exposure,
+pose and tick. On a generated blade keep albedo flat and swap only the map's vein and
+blade regions, then change its hue. Compare the on-minus-off signal on covered patches,
+including a black stem, adjacent bark and rigid stone. Reverse Sun, occlude with a branch,
+move cloud shadow across the receiver and disable direct Sun separately. Repeat with
+the promoted WP12 base hook, then a failed reload. Check the same planting in main and
+mirror on unbanded, Full and Reduced solid and cutout draws, both transition contributors
+and an impostor with distinguishable tiles. Use fixed tier controls to isolate overlap.
+Extend the small Metal cooked-view case for actual submitted pixels. Keep binding and
+diagnostic state tests device-free.
+
+Repeat WP5's held ridge views and walk with a populated transmission set, omitted and
+enabled against a pre-change baseline, capture off. Match population, route, viewport,
+weather and wind. Include a dense cutout crossing and the basin reflection. Record build,
+revision, host load, per-tier and per-view draws, instances, triangles, overlap, overdraw,
+resident and upload bytes, CPU preparation, foliage and shadow GPU costs and whole-frame
+time. Use the canopy tripwire under load. Keep the verifier and receipts in the WP15
+working folder.
+
 ## Stem and petal tint (WP10)
 
 CONTENT-LOOP WP20 accepts extra attributes without selecting them. WP21 and VEGETATION

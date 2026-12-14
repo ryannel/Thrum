@@ -418,6 +418,61 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP15",
+      "name": "Sunlight shows through thin leaves as the player walks past",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2’s Mount Shann approach for the contrast of sunlit and shaded foliage in motion. Generated equal-albedo blades isolate the authored transmission pattern.",
+      "items": [
+        {
+          "id": "WP15.1",
+          "statement": "Two public callers bind the shrub and tiered forest and read the accepted maps and submitted draws by batch and view. Verify named CPU guards in ./dev check for both sources, omission, shared leases, reorder, the six invalid binding cases including partial tiers in the design. Distinguish culled, submitted and discarded work, failed publication and rebuild. Reject silent fallback and stale diagnostics.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP15/verify.py binding"
+        },
+        {
+          "id": "WP15.2",
+          "statement": "On Mac Metal and hardware Chrome the fixed pairs in the design show the transmitted signal follows the swapped blade pattern and hue, weakens under each occluder and disappears with direct Sun off or front lighting. Verify main and mirror across both geometry modes and the named tiers, hook promotion and rollback, unchanged black-mask and opaque controls, coverage, depth, motion and caster silhouettes. Check the Metal regression and target receipts against the tested revision. Reject empty patches and missing variants.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP15/verify.py lighting"
+        },
+        {
+          "id": "WP15.3",
+          "statement": "Both targets record the matched forest workloads and counters in the design for baseline, omitted and enabled runs. Verify portable resource fit, shared residency, unchanged draw and instance counts, no new held writes or disabled texture reads, and the canopy timing tripwire. Reject missing workloads, measurements or a performance collapse.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP15/verify.py cost"
+        },
+        {
+          "id": "WP15.4",
+          "statement": "The player sees filtered sunlight through a moving shoot and a shaded face on the way around it.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On mac-metal watch the realtime 64 m crossing and orbit in wind at player size and speed, then the retreat and return through both detail changes and the basin mirror. Compare fixed shadow and map pairs. 1. Would the moving foliage as a whole pass beside the Mount Shann approach in a shipped high-end game? 2. Facing the Sun, does colour come through the blade with darker veins attached to it as it bends? 3. Do branch and cloud shadows each subdue it, with a shaded side still readable on the turn and opaque bark and stone? 4. Do cutout holes stay clear and crowns retain their lighting without flashes, halos or a bright seam at either crossover or in reflection?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP15.5",
+          "statement": "The player sees filtered sunlight through a moving shoot and a shaded face on the way around it.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On chrome-webgpu watch the realtime 64 m crossing and orbit in wind at player size and speed, then the retreat and return through both detail changes and the basin mirror. Compare fixed shadow and map pairs. 1. Would the moving foliage as a whole pass beside the Mount Shann approach in a shipped high-end game? 2. Facing the Sun, does colour come through the blade with darker veins attached to it as it bends? 3. Do branch and cloud shadows each subdue it, with a shaded side still readable on the turn and opaque bark and stone? 4. Do cutout holes stay clear and crowns retain their lighting without flashes, halos or a bright seam at either crossover or in reflection?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP6",
       "name": "Try the bank inputs from two glTF consumers",
       "status": "not_started",

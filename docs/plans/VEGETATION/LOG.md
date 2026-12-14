@@ -92,3 +92,6 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   WP14 chooses setup refusal after WP12. “Put item 1 ahead of other unstarted feature work, behind round one.”
 - 2026-12-14 Owner via valley handoff. “Outcome: spatial or incremental admission, so a game can keep off-trail near detail without visiting the whole stand every frame.”
   WP5 includes moving admission and generated forest costs. “The measurements were taken under concurrent load and are diagnostic.”
+- 2026-12-14 Valley handoff. “Facing the sun should reveal coloured light filtered through a blade and less through its veins. A cloud or branch shadow should reduce it. Walking around the same shoot should still reveal a shaded face. Bark and stone should stay opaque.”
+  “Please keep an eye on native and browser cost and give us a supported way to verify that the material is in use.”
+  WP15 follows WP13 with an optional foliage texture and submitted diagnostics. Existing cooked factors and Sun inputs stay unchanged.

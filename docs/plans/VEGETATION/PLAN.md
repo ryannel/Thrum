@@ -52,6 +52,8 @@ both. Return the visit counts and costs by target to the lead.
 
 ## Open for the user
 
+- Assumption: the game can supply a linear transmission texture for each distinct leaf UV layout and a matching atlas where it uses far crowns. Direct Sun is the light source for this effect.
+
 - Assumption: the flower needs RGB tint only. Retain any authored alpha in cooked data and leave cutout coverage texture-driven.
 
 - Assumption: the converter can preserve a custom `_WIND` pair and supply signed MikkTSpace tangents for the chosen UV0 bake. Questions are in the shared valley handoff.
@@ -63,6 +65,14 @@ both. Return the visit counts and costs by target to the lead.
 Take the [instance multiplier](DESIGN.md#instance-colour-wp13) first among features after WP5.
 Use its staging counters and the unchanged ridge route. Return the public example, measured
 cost and retest revision to the lead for the valley handoff, as for WP12's supported hook paths.
+
+## WP15 Sunlight shows through thin leaves as the player walks past
+
+Take [leaf transmission](DESIGN.md#leaf-transmission-wp15) immediately after WP13 in the
+valley group, behind round one and the existing repairs, ahead of the bank work. Try the
+public calls before settling the binding. Send the lead the examples, diagnostic output,
+retest revision and costs for the valley handoff. Leave tint correction to the game and
+stem visibility to WP11.
 
 ## WP6 Try the bank inputs from two glTF consumers
 
