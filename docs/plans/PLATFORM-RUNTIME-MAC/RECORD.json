@@ -1123,6 +1123,28 @@
         "by": "plan",
         "task": "The workspace-tests main-branch check failed at d49ed7bd9478. The failing test was scripts/test_background_launch.py, Di",
         "at": "2026-12-14T00:38:19Z"
+      },
+      "ready_for_review": {
+        "commit": "9b67bbbcd1a7501facd88882634814508dc50d4d",
+        "checked": "9b67bbbcd1a7501facd88882634814508dc50d4d",
+        "at": "2026-12-14T13:28:02Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 9281123,
+          "output": 62316,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 9281123,
+          "output": 62316,
+          "turns": 1
+        }
       }
     }
   },

@@ -547,7 +547,7 @@
     {
       "id": "WP17",
       "name": "Mac power and process checks still find the right records when another app emits invalid UTF-8",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "With a malformed byte in a name, the same PIDs, events and counts survive as in a clean report. A failed command still reports failure where checked.",
       "items": [
         {
