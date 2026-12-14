@@ -526,10 +526,10 @@ A planner or the lead chose each of these where your words left it open. Each st
 ### Now and next
 
 - A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27): Not Started · [plan](APPLE-PRESENTATION/PLAN.md)
-- Ground fog softens a wooded ridge without showing a second Sun in front of it (ATMOSPHERE WP25): Not Started · [plan](ATMOSPHERE/PLAN.md)
+- Ground fog softens a wooded ridge without showing a second Sun in front of it (ATMOSPHERE WP25): Ready for Review · [plan](ATMOSPHERE/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
 - A cloud cost tripwire that trips is answered by what its builder found, and never by the script (CLOUDS WP48): Not Started · [plan](CLOUDS/PLAN.md)
-- Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices (SIM-2D WP8): Not Started · [plan](SIM-2D/PLAN.md)
+- Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices (SIM-2D WP8): In Progress · [plan](SIM-2D/PLAN.md)
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10): Not Started · [plan](RAY-TRACING/PLAN.md)
 - GATE-TIME's design: Design Ready for Review · [design](GATE-TIME/DESIGN.md) · [plan](GATE-TIME/PLAN.md)
 - A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted (AUDIO WP6): Not Started · [plan](AUDIO/PLAN.md)
@@ -540,7 +540,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
-- The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47), 14 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP47-review.md)
+- The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47), 14 Dec · review `.orchestrate/evidence/CLOUDS/WP47-review.md` (cleared)
 - Mac power and process checks still find the right records when another app emits invalid UTF-8 (PLATFORM-RUNTIME-MAC WP17), 14 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17-review.md)
 - A shipped level loads its navigation tiles from the cooked store and builds none on first visit (NAVIGATION WP3), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP3-review.md)
 - Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did (NPC WP4), 14 Dec · [review](../../.orchestrate/evidence/NPC/WP4-review.md)
@@ -554,12 +554,12 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices (SIM-2D WP7), 14 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP7-review.md)
 - The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator (SIM-2D WP6), 14 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP6-review.md)
 - Launcher tests wait for their own match service on a busy Mac (MATCH-HOSTING WP9), 14 Dec · [review](../../.orchestrate/evidence/MATCH-HOSTING/WP9-review.md)
-- A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12), 14 Dec · [review](../../.orchestrate/evidence/CONTENT-LOOP/WP12-review.md)
+- A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12), 14 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP12-review.md` (cleared)
 - A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused (NAVIGATION WP8), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP8-review.md)
 - Main and mirror views report Sun cascade coverage and texel size before pose selection (SCENE-VIEWS WP5), 14 Dec · [review](../../.orchestrate/evidence/SCENE-VIEWS/WP5-review.md)
 - A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check (GATE-TIME WP44), 14 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP44-review.md)
 - A random draw keyed by seed, tick, entity and stream differs when any one of them does (SIM-2D WP5), 14 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP5-review.md)
-- The scheduled exact-image test gives the same verdict under load (BASELINE-GUARD WP7), 13 Dec · [review](../../.orchestrate/evidence/BASELINE-GUARD/WP7-review.md)
+- The scheduled exact-image test gives the same verdict under load (BASELINE-GUARD WP7), 13 Dec · review `.orchestrate/evidence/BASELINE-GUARD/WP7-review.md` (cleared)
 - The mesh-stage device tests run on main again, with the state they shared found and fixed (MESH-SHADING WP4), 13 Dec · [review](../../.orchestrate/evidence/MESH-SHADING/WP4-review.md)
 - A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame (ANIMATION WP11), 13 Dec
 - An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing (ANIMATION WP8), 13 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP8-review.md)
@@ -572,7 +572,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A main-branch check fails only for a fault: a case that a busy Mac stopped twice leaves the run unjudged, and no commit is blamed for it (GATE-TIME WP37), 13 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP37-review.md)
 - A merge that will fail on formatting, a guard or a lint is told so at its first failed step, and two modules that add tests to the device inventory no longer conflict (GATE-TIME WP36), 13 Dec
 - A background window never outlives its run or keeps the display awake (PLATFORM-RUNTIME-MAC WP9), 13 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP9-review.md` (cleared)
-- Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46), 13 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP46-review.md)
+- Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache (CLOUDS WP46), 13 Dec · review `.orchestrate/evidence/CLOUDS/WP46-review.md` (cleared)
 - A second `thrum run` of an unchanged game starts without compiling anything again (GAME-SDK WP45), 13 Dec
 - Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome (NPC WP3), 13 Dec · review `.orchestrate/evidence/NPC/WP3-review.md` (cleared)
 - A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge (PLATFORM-RUNTIME-MAC WP11), 12 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP11-review.md` (cleared)
@@ -627,9 +627,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The reviewed exit lighting and SDR highlights ship with verified references (APPLE-TILE WP18), 7 Dec · review `.orchestrate/evidence/APPLE-TILE/WP18-review.md` (cleared)
 - The cloud bank keeps its depth as dusk crosses the forest hollow (CLOUDS WP42), 7 Dec · review `.orchestrate/evidence/CLOUDS/WP42-review.md` (cleared)
 - Light the relief of near rock on a cooked slope (COOKED-DRAW WP2), 7 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP2-review.md` (cleared)
-- Prove material promotion on the first mesh submission (COOKED-DRAW WP3), 7 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP3-review.md` (cleared)
-- Walk around a wind-bent conifer and through its understory (VEGETATION WP1), 7 Dec · review `.orchestrate/evidence/VEGETATION/WP1-review.md` (cleared)
-- An hourly main check covers device tests and builders can select touched crates (GATE-TIME WP29), 7 Dec · review `.orchestrate/evidence/GATE-TIME/WP29-review.md` (cleared)
 
 ## All modules
 
@@ -642,7 +639,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Done 9 Dec |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP27 of 32 · Not Started |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 | WP25 of 26 · Not Started |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 | WP25 of 26 · Ready for Review |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 13 Dec |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
@@ -654,7 +651,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP48 of 51 · Not Started |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, WATERS WP51, ATMOSPHERE WP24 after WP27–28 and CLOUDS WP51 for WP19, after [round one](ARCHITECTURE.md#river-bend-priority) | Waiting: On Dependency, WATERS:WP41, CLOUDS:WP48, GATE-TIME:WP47 |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
-| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay | WP8 of 9 · Not Started |
+| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply | NPC WP13 for WP8’s bank replay | WP8 of 9 · In Progress |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
