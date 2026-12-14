@@ -98,3 +98,8 @@
   pre-exec delay reproduced fixture.rs:333. With only the startup allowance extended all nine passed,
   including three starts in the orphan case. A substitute listener received POST /create and reproduced
   fixture.rs:406. The historical reset's peer is unknown. The unchanged release control passed 15 in 3.56 s.
+- 2026-12-14 WP9. Each launcher start reads its child's bound loopback address without a probe.
+  WP9.1 passed all 15 release cases. WP9.2 reached the delayed child once after 6.44 s and reaped
+  every fault case. WP9.3 passed three consecutive busy runs and a measured unloaded control.
+  A separate run hit an occupied UDP port before service startup (launcher.rs:61, WP8). No reset recurred.
+  See .orchestrate/evidence/MATCH-HOSTING/WP9/summary.md and the logs beside it.

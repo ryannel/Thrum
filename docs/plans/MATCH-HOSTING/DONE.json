@@ -265,16 +265,16 @@
           "statement": "All nine launcher and six bounds cases pass in the release run used by long-tests, including the late prefix, pending requests, forced stops, orphan restart, port reuse and all four log cases.",
           "check": "cargo test --locked --offline --release -p thrum-matches --test it -- --ignored",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP9/release.log"
         },
         {
           "id": "WP9.2",
           "statement": "Each start and restart waits for its own bound listener. A start held before bind for over six seconds then released reaches that service with one create, even with another loopback listener available. Early exit and a silent child fail with diagnostics and leave no child behind.",
           "ask": "Do the fixture and controlled traces show the child identity, assigned address and first request in that order, no traffic to the substitute, prompt exit detection and bounded cleanup on silence? Check both file and pipe output for an intact log and unchanged backpressure.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP9/controlled.log",
           "verdict": "",
           "review": ""
         },
@@ -283,8 +283,8 @@
           "statement": "Three consecutive parallel release runs under load above the Mac's processor count and one unloaded control pass all fifteen cases on the first attempt. Record load, time to readiness and suite duration beside the pre-change control. Normal runs incur no deliberate startup delay.",
           "ask": "Do the four logs and the diff show the same fifteen cases, parallel execution, unchanged deadlines and assertions, and no retry or fixed settling delay? If a reset recurred, does the trace identify its cause and demonstrate the correction?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP9/summary.md",
           "verdict": "",
           "review": ""
         }
