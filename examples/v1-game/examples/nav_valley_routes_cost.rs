@@ -1,9 +1,9 @@
-//! One release run of the route cost record (NAVIGATION WP7.10): 2,000
+//! One release run of the route cost record: 2,000
 //! routes on the navigation selection's mesh, with goals at short, middle
 //! and valley-long range, all set on one tick and later all given a new goal
 //! on one tick, under several per-tick allowances. For each allowance it
-//! prints every tick's searches served, routes left waiting and polygons
-//! visited, the ticks until every route has its path, and the time the
+//! prints every tick's searches run and served, routes left waiting, polygon
+//! visits, coarse settlements and tile edges worked, the ticks until every route has its path, and the time the
 //! route pass took on ticks that served searches and on ticks that served
 //! none. `scripts/nav_conformance.py routes` runs it and keeps the record.
 //! Times are a tripwire, never a gate.
@@ -22,7 +22,7 @@ use thrum_sim3d::Vector3;
 use v1_game::navigation::{NavValley, ValleyCrop, walker};
 
 const ROUTES: usize = 2_000;
-/// Per-tick allowances, in polygons the served searches visit.
+/// Per-tick allowances, in polygon visits plus coarse nodes settled.
 const ALLOWANCES: [u64; 5] = [2_000, 4_000, 8_000, 32_000, 128_000];
 /// Ticks run after every route has its path, to time passes that serve none.
 const IDLE_TICKS: usize = 16;
@@ -147,6 +147,7 @@ fn phase(
     while quiet < IDLE_TICKS {
         tick += 1;
         assert!(tick < 100_000, "the routes were never all served");
+        let edges = mesh.coarse_edges_worked();
         let begun = Instant::now();
         let report = mesh.route_pass(&place, allowance, |jobs, run| workers(jobs, run, count));
         let ms = begun.elapsed().as_nanos() as f64 / 1e6;
@@ -157,7 +158,10 @@ fn phase(
         }
         per_tick.push(serde_json::json!({
             "tick": tick,
+            "run": report.run,
             "served": report.served,
+            "coarse": report.coarse,
+            "edges": mesh.coarse_edges_worked() - edges,
             "waiting": report.waiting,
             "visited": report.visited,
         }));
@@ -214,6 +218,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "ranges": ranges,
         "points": points.len(),
         "workers": count,
+        "default_allowance": thrum_nav::DEFAULT_ROUTE_ALLOWANCE,
         "search_limit": thrum_nav::DEFAULT_SEARCH_LIMIT,
         "allowances": rows,
     });

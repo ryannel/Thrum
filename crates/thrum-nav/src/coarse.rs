@@ -46,14 +46,61 @@ pub(crate) fn components(tile: &NavTile) -> Vec<u16> {
 
 type Component = ([i32; 2], u16);
 
-/// Lower bounds of the fine search's cost from each coarse node to the goal.
+// The same tie order as a fresh scan in tile, side and portal order.
+type Edge = ([i32; 2], usize);
+type Node = (Edge, usize);
+
+struct Portal {
+    middle: Vector3,
+    ends: [Component; 2],
+}
+
+#[derive(Default)]
+pub(crate) struct Graph {
+    edges: BTreeMap<Edge, Vec<Portal>>,
+    incident: BTreeMap<Component, BTreeSet<Node>>,
+    count: usize,
+}
+
+impl Graph {
+    pub(crate) fn detach(&mut self, coord: [i32; 2]) {
+        for (edge, _) in borders(coord) {
+            if let Some(portals) = self.edges.remove(&edge) {
+                self.count -= portals.len();
+                for (index, portal) in portals.iter().enumerate() {
+                    for end in portal.ends {
+                        if let Some(nodes) = self.incident.get_mut(&end) {
+                            nodes.remove(&(edge, index));
+                            if nodes.is_empty() {
+                                self.incident.remove(&end);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn portal(&self, (edge, index): Node) -> &Portal {
+        &self.edges[&edge][index]
+    }
+}
+
+/// Canonical origin and positive side, then the opposite tile.
+fn borders([x, z]: [i32; 2]) -> [(Edge, [i32; 2]); 4] {
+    [
+        (([x, z], 1), [x, z + 1]),
+        (([x, z], 2), [x + 1, z]),
+        (([x, z - 1], 1), [x, z]),
+        (([x - 1, z], 2), [x, z]),
+    ]
+}
+
+/// Only searches reaching a node pay for its distance.
 pub(crate) struct Coarse {
     goal: Vector3,
     goal_component: Component,
-    /// Each component's portals across tile edges, as node indices.
-    incident: BTreeMap<Component, Vec<usize>>,
-    middles: Vec<Vector3>,
-    to_goal: Vec<Option<Number>>,
+    to_goal: BTreeMap<Node, Number>,
     /// Coarse nodes settled, for the search's counts.
     pub(crate) settled: usize,
 }
@@ -63,86 +110,95 @@ fn key(value: Number) -> u32 {
     value.max(Number::ZERO).to_bits()
 }
 
-const OFFSETS: [[i32; 2]; 4] = [[-1, 0], [0, 1], [1, 0], [0, -1]];
-
 impl NavMesh {
     fn component_of(&self, poly: PolyRef) -> Option<Component> {
         let loaded = self.loaded(poly.tile)?;
         Some((poly.tile, *loaded.component.get(usize::from(poly.poly))?))
     }
 
-    /// Search the coarse graph backwards from the goal.
-    pub(crate) fn coarse(&self, goal: NavPoint, budget: usize) -> Option<Coarse> {
-        let goal_component = self.component_of(goal.poly)?;
-        let mut middles = Vec::new();
-        let mut ends: Vec<[Component; 2]> = Vec::new();
-        let mut incident: BTreeMap<Component, Vec<usize>> = BTreeMap::new();
-        // Each portal across a tile edge once, from the tile on its -x or -z side.
-        for tile in self.tiles() {
-            let coord = tile.coord;
-            let Some(here) = self.loaded(coord) else {
+    /// Tile edges whose coarse joins this mesh has computed since creation.
+    pub fn coarse_edges_worked(&self) -> u64 {
+        self.joined_edges
+    }
+
+    pub(crate) fn join_tile(&mut self, tile: [i32; 2]) {
+        for (edge @ (coord, side), beyond) in borders(tile) {
+            if self.graph.edges.contains_key(&edge) {
+                continue;
+            }
+            let (Some(here), Some(there)) = (self.loaded(coord), self.loaded(beyond)) else {
                 continue;
             };
-            for side in [1usize, 2] {
-                let offset = OFFSETS[side];
-                let beyond = [coord[0] + offset[0], coord[1] + offset[1]];
-                let Some(there) = self.loaded(beyond) else {
-                    continue;
-                };
-                for mine in &here.sides[side] {
-                    let polygon = &here.tile.polygons[usize::from(mine.poly)];
-                    let count = usize::from(polygon.count);
-                    let e = usize::from(mine.edge);
-                    let va = here.world[usize::from(polygon.vertices[e])];
-                    let vb = here.world[usize::from(polygon.vertices[(e + 1) % count])];
-                    for theirs in &there.sides[(side + 2) % 4] {
-                        let Some((t0, t1)) = self.overlap(*mine, *theirs) else {
-                            continue;
-                        };
-                        let a = va + (vb - va) * t0;
-                        let b = va + (vb - va) * t1;
-                        // A partial backward traversal cannot safely prune
-                        // the fine search. If the full graph exceeds
-                        // its share, use the whole limit for polygons.
-                        if middles.len() >= budget {
-                            return None;
-                        }
-                        let node = middles.len();
-                        middles.push((a + b) / crate::n(2));
-                        let pair = [
-                            (coord, here.component[usize::from(mine.poly)]),
-                            (beyond, there.component[usize::from(theirs.poly)]),
-                        ];
-                        ends.push(pair);
-                        for component in pair {
-                            incident.entry(component).or_default().push(node);
-                        }
-                    }
+            let mut portals = Vec::new();
+            for mine in &here.sides[side] {
+                let polygon = &here.tile.polygons[usize::from(mine.poly)];
+                let count = usize::from(polygon.count);
+                let e = usize::from(mine.edge);
+                let va = here.world[usize::from(polygon.vertices[e])];
+                let vb = here.world[usize::from(polygon.vertices[(e + 1) % count])];
+                for theirs in &there.sides[(side + 2) % 4] {
+                    let Some((t0, t1)) = self.overlap(*mine, *theirs) else {
+                        continue;
+                    };
+                    let a = va + (vb - va) * t0;
+                    let b = va + (vb - va) * t1;
+                    let pair = [
+                        (coord, here.component[usize::from(mine.poly)]),
+                        (beyond, there.component[usize::from(theirs.poly)]),
+                    ];
+                    portals.push(Portal {
+                        middle: (a + b) / crate::n(2),
+                        ends: pair,
+                    });
                 }
             }
+            self.joined_edges += 1;
+            for (index, portal) in portals.iter().enumerate() {
+                for end in portal.ends {
+                    self.graph
+                        .incident
+                        .entry(end)
+                        .or_default()
+                        .insert((edge, index));
+                }
+            }
+            self.graph.count += portals.len();
+            // Remember empty joins too, including when both tiles activate together.
+            self.graph.edges.insert(edge, portals);
         }
-        let mut to_goal: Vec<Option<Number>> = vec![None; middles.len()];
-        let mut open: BTreeSet<(u32, usize)> = BTreeSet::new();
-        for &node in incident.get(&goal_component).map_or(&[][..], Vec::as_slice) {
-            let cost = (middles[node] - goal.at).length();
-            to_goal[node] = Some(cost);
+    }
+
+    /// Search the coarse graph backwards from the goal.
+    pub(crate) fn coarse(&self, goal: NavPoint, budget: usize) -> Option<Coarse> {
+        let graph = &self.graph;
+        // A partial traversal cannot safely prune the fine search.
+        if graph.count > budget {
+            return None;
+        }
+        let goal_component = self.component_of(goal.poly)?;
+        let mut to_goal = BTreeMap::new();
+        let mut open = BTreeSet::new();
+        for &node in graph.incident.get(&goal_component).into_iter().flatten() {
+            let cost = (graph.portal(node).middle - goal.at).length();
+            to_goal.insert(node, cost);
             open.insert((key(cost), node));
         }
         let mut settled = 0;
         while let Some((_, node)) = open.pop_first() {
             settled += 1;
-            let cost = to_goal[node].unwrap_or(Number::ZERO);
-            for component in ends[node] {
-                for &other in incident.get(&component).map_or(&[][..], Vec::as_slice) {
+            let cost = to_goal[&node];
+            let portal = graph.portal(node);
+            for component in portal.ends {
+                for &other in &graph.incident[&component] {
                     if other == node {
                         continue;
                     }
-                    let value = cost + (middles[other] - middles[node]).length();
-                    if to_goal[other].is_none_or(|old| value < old) {
-                        if let Some(old) = to_goal[other] {
+                    let value = cost + (graph.portal(other).middle - portal.middle).length();
+                    if to_goal.get(&other).copied().is_none_or(|old| value < old) {
+                        if let Some(old) = to_goal.get(&other).copied() {
                             open.remove(&(key(old), other));
                         }
-                        to_goal[other] = Some(value);
+                        to_goal.insert(other, value);
                         open.insert((key(value), other));
                     }
                 }
@@ -151,8 +207,6 @@ impl NavMesh {
         Some(Coarse {
             goal: goal.at,
             goal_component,
-            incident,
-            middles,
             to_goal,
             settled,
         })
@@ -170,9 +224,9 @@ impl Coarse {
             return Some(straight);
         }
         let mut bound: Option<Number> = None;
-        for &node in self.incident.get(&component)? {
-            if let Some(rest) = self.to_goal[node] {
-                let value = (self.middles[node] - at).length() + rest;
+        for &node in mesh.graph.incident.get(&component)? {
+            if let Some(&rest) = self.to_goal.get(&node) {
+                let value = (mesh.graph.portal(node).middle - at).length() + rest;
                 bound = Some(bound.map_or(value, |b: Number| b.min(value)));
             }
         }

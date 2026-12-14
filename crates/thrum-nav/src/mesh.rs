@@ -8,6 +8,7 @@ use thrum_sim3d::Vector3;
 use crate::{
     NavAgent, NavLevel, NavTile, TILE_CELLS, TileBuilder,
     agent::Grid,
+    coarse::Graph,
     input::{Primitive, TileId, TilePrice, price},
     n,
     state::{GateState, NavState, Queued, TileSlot, TileStatus},
@@ -177,6 +178,8 @@ pub struct NavMesh {
     pub(crate) state: NavState,
     /// Bytes the queries read, by tile, at the generation they were readied for.
     resident: BTreeMap<[i32; 2], Resident>,
+    pub(crate) graph: Graph,
+    pub(crate) joined_edges: u64,
     /// Sum over resident tiles, maintained at insertion and removal.
     pub(crate) search_bound: u64,
     /// Built tiles by identity, kept after their tile is dropped.
@@ -196,6 +199,8 @@ impl NavMesh {
             state: NavState::default(),
             resident: BTreeMap::new(),
             search_bound: 0,
+            graph: Graph::default(),
+            joined_edges: 0,
             cache: BTreeMap::new(),
             scratch: Vec::new(),
             totals: ReadyCounts::default(),
@@ -229,12 +234,14 @@ impl NavMesh {
         self.state.clone_from(state);
         self.restored_routes = !state.routes.is_empty();
         self.resident.clear();
+        self.graph = Graph::default();
         self.search_bound = 0;
     }
 
     /// Empty the tile cache. Answers do not change once [`Self::ready`] has run.
     pub fn empty_cache(&mut self) {
         self.resident.clear();
+        self.graph = Graph::default();
         self.search_bound = 0;
         self.cache.clear();
     }
@@ -276,10 +283,10 @@ impl NavMesh {
         for entry in &pending {
             let price = price(level, &self.agent, entry.coord, &mut self.scratch);
             let tile = builder.build(level, &self.agent, entry.coord);
-            self.place(entry.coord, price.identity, tile);
             if let Some(slot) = self.state.slots.get_mut(&entry.coord) {
                 slot.status = TileStatus::Usable;
             }
+            self.place(entry.coord, price.identity, tile);
         }
         if !pending.is_empty() {
             self.state.usable_tiles_changed();
@@ -304,6 +311,7 @@ impl NavMesh {
     fn remove_resident(&mut self, coord: [i32; 2]) {
         if let Some(old) = self.resident.remove(&coord) {
             self.search_bound -= old.search_bound();
+            self.graph.detach(coord);
         }
     }
 
@@ -311,7 +319,9 @@ impl NavMesh {
         self.search_bound += resident.search_bound();
         if let Some(old) = self.resident.insert(coord, resident) {
             self.search_bound -= old.search_bound();
+            self.graph.detach(coord);
         }
+        self.join_tile(coord);
     }
 
     fn place(&mut self, coord: [i32; 2], identity: TileId, tile: NavTile) {
@@ -453,6 +463,9 @@ impl NavMesh {
             let slot = self.state.slots.remove(coord);
             usable_dropped |= slot.is_some_and(|slot| slot.status == TileStatus::Usable);
             self.remove_resident(*coord);
+        }
+        for &coord in &report.usable {
+            self.join_tile(coord);
         }
         if usable_dropped || !report.usable.is_empty() {
             self.state.usable_tiles_changed();

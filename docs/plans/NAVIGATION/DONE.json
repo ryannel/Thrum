@@ -1005,7 +1005,7 @@
     {
       "id": "WP10",
       "name": "A long search reuses the coarse graph, so its cost no longer grows with the size of the level",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: keeping the coarse graph changes no bit of any answer or count on any device, and a search works out none of it. The route cost record's times are a tripwire for later work and are never a gate.",
       "items": [
         {

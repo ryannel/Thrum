@@ -24,13 +24,13 @@ use thrum_nav_fixtures::{
 
 const BUDGET: usize = 1 << 22;
 
-fn encoded(state: &NavState) -> Vec<u8> {
+pub(crate) fn encoded(state: &NavState) -> Vec<u8> {
     let mut bytes = StateBytes::new(BUDGET);
     bytes.record(|digest: &mut Digest<'_>| state.encode(digest));
     bytes.into_bytes().expect("the state fits")
 }
 
-fn decode(bytes: &[u8]) -> Result<NavState, StateDecodeError> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<NavState, StateDecodeError> {
     let mut reader = StateReader::new(bytes, BUDGET)?;
     NavState::decode(&mut reader)
 }

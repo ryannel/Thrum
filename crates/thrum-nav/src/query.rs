@@ -295,8 +295,7 @@ impl NavMesh {
         let from = self.nearest_point(start)?;
         let to = self.nearest_point(goal);
         let target = to.map_or(goal, |point| point.at);
-        // The coarse graph is worked out over every usable tile, so a long
-        // search pays for it only where it steers: a goal more than two
+        // A long search pays for backward traversal only where it steers: a goal more than two
         // tiles away across the ground.
         let reach = self.agent.tile_size() * Number::from_i32(2);
         let (dx, dz) = (target.x - from.at.x, target.z - from.at.z);

@@ -3,6 +3,7 @@
 
 mod areas;
 mod change;
+mod coarse_kept;
 mod filter_search;
 mod gate_state;
 mod gates;

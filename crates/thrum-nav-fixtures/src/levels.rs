@@ -595,6 +595,11 @@ pub fn strip_closed() -> FixedLevel {
 /// # Panics
 /// Never: the pieces are valid.
 pub fn lake() -> (FixedLevel, Vec<NavBox>) {
+    lake_with_gate(None)
+}
+
+/// The lake with an optional solid gate piece on its shore.
+pub fn lake_with_gate(gate: Option<(Vector3, Vector3)>) -> (FixedLevel, Vec<NavBox>) {
     let mut b = PieceBuilder::default();
     let mut pieces = vec![solid(
         &mut b,
@@ -620,6 +625,9 @@ pub fn lake() -> (FixedLevel, Vec<NavBox>) {
                 ));
             }
         }
+    }
+    if let Some((min, max)) = gate {
+        pieces.push(solid(&mut b, min, max));
     }
     (FixedLevel::assemble(&pieces), vec![water])
 }

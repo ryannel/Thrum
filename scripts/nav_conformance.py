@@ -389,7 +389,7 @@ def check_costs(path):
 ROUTE_RANGES = ("short", "middle", "valley_long")
 ROUTE_PHASES = ("set", "new_goal")
 ROUTE_PHASE_FIELDS = ("ticks_until_all", "per_tick", "pass_ms_serving_median", "pass_ms_idle_median")
-ROUTE_TICK_FIELDS = ("tick", "served", "waiting", "visited")
+ROUTE_TICK_FIELDS = ("tick", "run", "served", "waiting", "visited", "coarse", "edges")
 ROUTE_COUNT = 2000
 
 
@@ -406,11 +406,30 @@ def route_cost_run():
     return run
 
 
-def make_route_costs(output, quiet, default, why):
+def serving_us(phase):
+    # The earlier record retained aggregate times only. Normalize the same
+    # statistic by the mean number served per serving tick in both runs.
+    return (1000 * phase["pass_ms_serving_median"] * phase["serving_ticks"]
+            / sum(tick["served"] for tick in phase["per_tick"]))
+
+
+def make_route_costs(output, quiet, default, why, baseline):
+    previous = json.loads(baseline.read_text())
+    old = {(row["allowance"], phase["phase"]): phase
+           for row in previous["run"]["allowances"] for phase in row["phases"]}
     record = {"source": identity(), "level": "the navigation selection's mesh over the valley crop in "
               "examples/v1-game/tests/fixtures/navigation", "quiet": quiet,
               "note": "one release run; times are a tripwire, never a gate",
-              "default_allowance": default, "why": why, "run": route_cost_run()}
+              "default_allowance": default, "why": why, "run": route_cost_run(),
+              "unit": "polygons visited plus coarse nodes settled",
+              "comparison": "median serving tick in microseconds divided by mean searches per serving tick",
+              "wp7": previous["source"]}
+    record["allowances"] = [row["allowance"] for row in record["run"]["allowances"]]
+    for row in record["run"]["allowances"]:
+        for phase in row["phases"]:
+            prior = old[row["allowance"], phase["phase"]]
+            phase["us_per_search"] = serving_us(phase)
+            phase["wp7_us_per_search"] = serving_us(prior)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(record, indent=2) + "\n")
     return check_route_costs(output)
@@ -437,6 +456,13 @@ def check_route_costs(path):
     if len(rows) < 3:
         raise ValueError(f"the record has {len(rows)} allowances; it needs at least three")
     allowances = [row.get("allowance") for row in rows]
+    if (allowances != record.get("allowances") or len(set(allowances)) != len(rows)
+            or any(type(a) is not int or a <= 0 for a in allowances)):
+        raise ValueError("missing or duplicate allowance")
+    if not record.get("unit") or not record.get("wp7") or not record.get("comparison"):
+        raise ValueError("missing allowance unit or comparison source")
+    if record.get("default_allowance") != run.get("default_allowance"):
+        raise ValueError("record and engine defaults disagree")
     if record.get("default_allowance") not in allowances:
         raise ValueError(f"the default allowance {record.get('default_allowance')} is not one measured")
     for row in rows:
@@ -449,15 +475,22 @@ def check_route_costs(path):
             missing = [field for field in ROUTE_PHASE_FIELDS if field not in phase]
             if missing:
                 raise ValueError(f"{label} {name} lacks {missing}")
-            if not isinstance(phase["ticks_until_all"], int):
+            if type(phase["ticks_until_all"]) is not int or phase["ticks_until_all"] <= 0:
                 raise ValueError(f"{label} {name}: not every route got its path")
             ticks = phase["per_tick"]
-            if len(ticks) < phase["ticks_until_all"]:
+            if len(ticks) != phase["ticks_until_all"] + 15:  # last serving tick starts the 16-tick tail
                 raise ValueError(f"{label} {name} has {len(ticks)} tick rows")
             for number, tick in enumerate(ticks, 1):
-                missing = [field for field in ROUTE_TICK_FIELDS if not isinstance(tick.get(field), int)]
+                missing = [field for field in ROUTE_TICK_FIELDS
+                           if type(tick.get(field)) is not int or tick[field] < 0]
                 if missing or tick["tick"] != number:
                     raise ValueError(f"{label} {name} tick {number} lacks {missing or ['tick']}")
+                if tick["run"] != tick["served"] or tick["edges"]:
+                    raise ValueError(f"{label} {name} tick {number} discarded work or computed joins")
+            if phase.get("serving_ticks") != sum(t["served"] > 0 for t in ticks):
+                raise ValueError(f"{label} {name} missing or inconsistent serving count")
+            if any(phase.get(k) is None for k in ("us_per_search", "wp7_us_per_search")):
+                raise ValueError(f"{label} {name} lacks the serving comparison")
             if sum(tick["served"] for tick in ticks) < ROUTE_COUNT:
                 raise ValueError(f"{label} {name} served fewer searches than routes")
             if phase["pass_ms_serving_median"] is None or phase["pass_ms_idle_median"] is None:
@@ -488,6 +521,9 @@ def main():
     routes_mode = routes.add_mutually_exclusive_group(required=True)
     routes_mode.add_argument("--output", type=Path, help="run a release run and write the record")
     routes_mode.add_argument("--check", type=Path, help="check a record for every row and count")
+    routes.add_argument("--baseline", type=Path,
+                        default=ROOT / ".orchestrate/evidence/NAVIGATION/WP7/routes.json",
+                        help="WP7 route cost record for the per-search comparison")
     routes.add_argument("--quiet", action="store_true", help="the run was taken under lock quiet")
     routes.add_argument("--default", type=int, help="the allowance chosen as the default, for --output")
     routes.add_argument("--why", default="", help="why that allowance, for --output")
@@ -510,7 +546,7 @@ def main():
         elif args.command == "routes":
             if args.output and (args.default is None or not args.why):
                 parser.error("--output needs --default and --why")
-            report = (make_route_costs(args.output, args.quiet, args.default, args.why) if args.output
+            report = (make_route_costs(args.output, args.quiet, args.default, args.why, args.baseline) if args.output
                       else check_route_costs(args.check))
         elif args.command == "costs":
             report = make_costs(args.output, args.quiet) if args.output else check_costs(args.check)
