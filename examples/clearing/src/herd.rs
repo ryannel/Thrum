@@ -62,7 +62,7 @@ fn camera(shot: u32, t: f32) -> Camera {
                 45.,
             )
         }
-        2 => Camera::look_at([12., 1.35, 1.2], [12., 0., -1.65], 30.),
+        2 => Camera::look_at([12., 1.35, 1.2], [12., 0., -1.5], 21.),
         _ => Camera::look_at([0., 87., 42.], [0., 0., -44.], 49.),
     }
 }
@@ -196,7 +196,7 @@ fn clearing() -> Vec<MeshPlacement> {
         };
         ground.push(
             MeshPlacement::new("tuft", "white")
-                .scale(0.23 + seed(i + 6200) * 0.56)
+                .scale(0.17 + seed(i + 6200) * 0.32)
                 .yaw_degrees(seed(i + 6400) * 360.)
                 .at([x, 0., z])
                 .material(matte([0.18, 0.24, 0.065, 1.])),

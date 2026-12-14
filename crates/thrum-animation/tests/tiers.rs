@@ -11,8 +11,8 @@ fn richest_visible_request_including_mirror_and_shadow_only() {
     let mut views = [Far; 3];
     for (sizes, expected) in [
         ([12., 64., 200.], Near),
-        ([0., 65., 0.], Mid),
-        ([0., 0., 60.], Mid),
+        ([0., 115., 0.], Mid),
+        ([0., 0., 110.], Mid),
         ([0., 0., 12.], Far),
     ] {
         for (old, size) in views.iter_mut().zip(sizes) {
@@ -20,7 +20,7 @@ fn richest_visible_request_including_mirror_and_shadow_only() {
         }
         assert_eq!(views.into_iter().max(), Some(expected));
     }
-    for (tier, edge) in [(Far, 48.), (Mid, 48.), (Mid, 160.), (Near, 160.)] {
+    for (tier, edge) in [(Far, 96.), (Mid, 96.), (Mid, 160.), (Near, 160.)] {
         assert_eq!(tier.select(edge - 1.).select(edge + 1.), tier);
     }
 }

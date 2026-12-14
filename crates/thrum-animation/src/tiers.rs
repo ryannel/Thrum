@@ -16,13 +16,13 @@ pub enum Tier {
 
 impl Tier {
     /// Update one view from projected diameter in pixels. Keep the old
-    /// request within a ten percent band around 48 and 160 pixels.
+    /// request within a ten percent band around 96 and 160 pixels.
     #[must_use]
     pub fn select(self, pixels: f32) -> Self {
         let boundary = |tier, edge: f32| edge * if self >= tier { 0.9 } else { 1.1 };
         if pixels >= boundary(Self::Near, 160.0) {
             Self::Near
-        } else if pixels >= boundary(Self::Mid, 48.0) {
+        } else if pixels >= boundary(Self::Mid, 96.0) {
             Self::Mid
         } else {
             Self::Far
