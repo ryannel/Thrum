@@ -270,3 +270,9 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   | Mixed | 2,000 | `86a267a9eb4c94b0` | `22f41609227eb9de` |
   | Mixed | 5,000 | `bdea7fa4ffe86340` | `ec5840a370fb641a` |
   | Mixed | 10,000 | `3ffa722894720b3e` | `c7206097504eb715` |
+
+  On `adcf35001`, all eight Mac release rows matched Chrome Wasm and the iPhone simulator,
+  including both 2,000-body wire runs. Every rewind changed a replayed digest. All registered
+  witnesses were positive at every size. The 240-tick slice and workspace check passed.
+  [Mac witnesses and target reports](../../../.orchestrate/evidence/SIM-2D/WP6/WP6.1.md)
+  and [WP6 checks](../../../.orchestrate/evidence/SIM-2D/WP6/recheck.json).

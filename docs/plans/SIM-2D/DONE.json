@@ -497,8 +497,8 @@
           "check": "sh -c '! rg -q folded_random examples/crowd-2d examples/crowd-2d-run' && cargo test --locked --offline -p crowd-2d --test retained_slice && python3 scripts/sim2d_conformance.py run --target mac-metal",
           "ask": "Does the diff of `examples/crowd-2d/src` change only which draw the rules call? Do the retained files' headers and the log show both were made by the retain commands at this work package's commit, and not edited? Does the run's report show slots reused, hits, rewinds and rewinds whose replay changed a digest above zero at every size, and Mixed's three witnesses above zero?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP6/WP6.1.md",
           "verdict": "",
           "review": ""
         },
@@ -507,16 +507,16 @@
           "statement": "As Wasm in Chrome the Crowd and Mixed traces reproduce the values the Mac retained in WP6.1, at every registered size, with their rewinds replayed, and at 2,000 bodies by the wire route.",
           "check": "python3 scripts/sim2d_conformance.py run --target chrome-webgpu",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP6/run-chrome-webgpu.json"
         },
         {
           "id": "WP6.3",
           "statement": "In the iPhone simulator the Crowd and Mixed traces reproduce the values the Mac retained in WP6.1, at every registered size, with their rewinds replayed, and at 2,000 bodies by the wire route.",
           "check": "python3 scripts/sim2d_conformance.py run --target ios-sim",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP6/run-ios-sim.json"
         }
       ],
       "failed_reviews": 0,
