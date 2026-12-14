@@ -49,11 +49,11 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP7-review.md)
 
-## WP18 The submitted craft trail is checked through a minute of ageing in the fast suite
+## WP18 Craft trail ageing in the fast suite: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP18-review.md)
 
-## WP17 Small water checks leave the full sea grids to the long tier
+## WP17 Small water checks in the fast suite: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP17-review.md)
 
@@ -95,19 +95,19 @@
 
 [Review](../../../.orchestrate/evidence/WATERS/WP16-review.md)
 
-## WP26 The restored WP16 underwater light is verified on Metal and in Chrome
+## WP26 Restored underwater light on Metal and Chrome: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP26-review.md)
 
-## WP28 The full early-time Metal sea comparison runs in the long tier
+## WP28 Early-time Metal sea comparison in the long tier: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP28-review.md)
 
-## WP27 One spike diagnoses the receiver caustic net, shallow shafts and water shadow beside the keel
+## WP27 Receiver caustic net, shallow shafts and keel shadow spike: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP27-review.md)
 
-## WP29 The ten-minute fleet checks run in the long tier on main
+## WP29 Ten-minute fleet checks in the long tier: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP29-review.md)
 
@@ -130,13 +130,18 @@
 When the racer needs exposed Gale, resume from the [handoff](../../../.orchestrate/evidence/WATERS/WP30-handoff.md).
 Apply the [candidate and stop rule](DESIGN.md#gale-crests-and-whitewater-wp30) before WP35.
 
-## WP32 Temporal polish for the moving staircase on a still-water silhouette under TAAU
+## WP32 Still-water silhouette polish under TAAU: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP32-review.md)
 
-## WP34 The channel keeps the reflected bank as it meets the sea
+## WP34 Reflected bank as the channel meets the sea: done
 
 [Review](../../../.orchestrate/evidence/WATERS/WP34-review.md)
+
+## WP52 Resizing the foam window checks resampled stocks instead of a cleared bank
+
+`main` fails the hourly `gpu-tests` check until this merges. Change no shader or look.
+[Design](DESIGN.md#resampled-foam-stocks-under-a-level-size-change-wp52)
 
 ## WP36 Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one
 

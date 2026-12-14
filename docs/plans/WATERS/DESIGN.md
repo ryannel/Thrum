@@ -4418,3 +4418,23 @@ is unknown keep the full range. Preserve neighbour access, lens and underwater r
 the receiver and other bodies. No changed sample mask at a bank or a seam. Charge the one-time
 scan and resident indices (six indices per retained quad) and show submitted counts separately.
 No per-frame flood, allocation, index upload or GPU readback on camera or clock changes.
+
+## Resampled foam stocks under a level-size change (WP52)
+
+[Changing a preset while the water runs](#quality-settings-and-presets-wp36) re-samples the foam stocks when
+`water.foam_level_size` changes (`8a6a297e6`): `resample_foam` copies the cells the old and new world-space
+windows share into the target bank at `[tick, tick]`, leaves `report.resets` unchanged, and leaves cells
+outside the new `0..active_side` window unread (`foam_inside` in `crates/thrum-water/src/foam/sample.wgsl`
+bounds loads to `active_side`).
+
+`foam_gpu::resizing_active_foam_recovers_both_endpoint_banks` in `crates/thrum-water/tests/foam_gpu.rs` has
+failed the hourly `gpu-tests` check since `8a6a297e6` because it still asserts the pre-WP36 cold reset
+(`report.resets + 1` and all backing cells `0.0`), and its `patch` helper sums the entire allocated
+`side × side` plane rather than the active `0..active_side` window.
+
+WP52 updates the test without changing any shader, pass or look. `patch` integrates over the active
+`0..active_side` window that the shaders read and step. Shrinking (`256 → 128`) and growing (`128 → 256`)
+`water.foam_level_size` each set `active_side` to the requested size, keep the allocated `side` and
+`report.resets` unchanged, place both endpoint ticks at `[tick, tick]`, preserve an interior patch's mass and
+world centre across both resizes, drop a patch seeded outside the `128` window when shrinking from `256` to
+`128`, and age the kept patch over eight ticks within `assert_age`'s tolerance.

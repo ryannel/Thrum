@@ -4258,3 +4258,33 @@ stride two against a stride-one frame of the same tick (WP50.2, WP51.2), and the
 traced a frame, which a shared GPU cannot blur, with frame time beside it as a tripwire (WP50.3). Chrome has
 no item: the decision and the resolve are the same code on both targets, and WP32's valley inspections
 judge the integrated sky there.
+
+## The heaped-knob and anchored-bank checks on small targets (WP53)
+
+In `main`'s hourly `gpu-tests` run on `86c5bf423`
+(`.git/orchestrate/main-checks/gpu-tests/logs/20261214-192947-86c5bf423bb7-4809-769.stdout`), the only two
+cases across the workspace that still hit the profile's 60 s guard—and hit it again on their isolated serial
+retries (`60.013 s / 60.006 s` at 70.6 runnable threads and `60.009 s / 60.006 s` at 120.8 runnable threads),
+leaving the run `UNJUDGED` (`exit 75`)—are:
+
+- `thrum-clouds` `shade::tests::heaped_knobs_reach_the_submitted_recording` (`crates/thrum-clouds/src/shade/tests.rs`,
+  45 timeouts across retained runs including 24 under its pre-WP46 name). It prepares a full
+  `FrameHost<StillWorld, SyntheticScene>` and `Shade` twice (`for value in [0, 1]`) and marches a `[258, 258]`
+  sky (`66,564` rays each run) only to read two uniform header words (`quality::READER` walk selection and
+  `quality::LOCAL_LIGHT` value `0` and `1`), neither of which invalidates pipelines or history.
+- `thrum-clouds::it` `between_centres_gpu::anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`
+  (`crates/thrum-clouds/tests/between_centres_gpu.rs`, 41 timeouts across retained runs). Its shared helper
+  `submitted_depths` (also called by `heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear`)
+  fills a `12³`-part volume and marches three `[66, 66]` frames at a `5.0` m step (`light_samples: 0`) only to
+  read one centre sky texel, one ground Sun texel, and `weather_volume().keys` across `invalidate_history()`
+  and a 200 m camera move.
+
+WP53 moves both device tests to [the smallest world and target](../../../ORCHESTRATE.md#what-keeps-the-merge-tier-fast)
+without changing any production shader, pipeline or look. `heaped_knobs_reach_the_submitted_recording` prepares
+its host once on a small target and exercises both `quality::LOCAL_LIGHT` values (`0` and `1`) alongside
+`quality::READER` on submitted recordings. `submitted_depths` and `anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`
+use the smallest render/sky extent, march step and volume grid at which both callers' transmission, Sun
+optical-depth, clear-column, history-reset and 200 m key-stamp assertions hold at the same or tighter
+tolerances. Both remain device cases in their existing binaries with `.config/nextest.toml`'s 60 s guard and
+zero retries unchanged and `thrum-clouds`'s device-requiring test count no higher. The target is `3.0 s` or
+less per case alone and `20 s` or less in a loaded `./dev gpu-tests` run beside active builders.

@@ -1888,3 +1888,22 @@ miss remains at the lowest visually accepted setting, return the limiting stage 
 for another fix and replay. A shared-load record alone cannot certify the floor.
 Keep expensive settings reachable through the same public controls in both shells.
 Exclude results with absent current, frozen water, missing mist or missing draws.
+
+## Hull clearance in the flow opt-out receipt (WP20)
+
+`water-scene::flow_bands_gpu map_without_flow_keeps_the_pre_wp5_graph_and_storage` is WP5.1's guard that a
+map without `flow_bands` declares no river flow pass or storage beyond the pre-WP5 receipt
+`examples/water/tests/fixtures/flow-opt-out-pre-wp5.json`. It has failed the hourly `gpu-tests` check since
+`0fa2a6818ebb` (`WATERS` WP36, 13 December 2026), which added `hulls: [[f32; 4]; 16]` (`256` bytes per
+`Crests`, `512` bytes across `crest_now` and `crest_before`) to `thrum-water`'s shared `Parameters` uniform
+(`"water parameters"`) and wave history's `"accepted water parameters"` (`1248` bytes observed against `736`
+expected).
+
+Both parameter buffers use one layout across every water profile whether `flow_bands` is `Some` or `None`,
+just like the crest and Gale wave-group fields already subtracted in `opt_out`. WP20 updates `opt_out` in
+`examples/water/tests/flow_bands_gpu.rs` to account for the two 16-entry hull-clearance arrays (`2 * 16 * 16`
+= `512` bytes) in `"water parameters"` and `"accepted water parameters"`, and asserts that `map(false)` with
+`flow_bands` present and the same map with `flow_bands` cleared report identical byte sizes for both buffers
+so no flow-only uniform growth can hide inside the constant. The frozen receipt
+`examples/water/tests/fixtures/flow-opt-out-pre-wp5.json`, every pass and resource comparison, and every
+shader and look stay unchanged.

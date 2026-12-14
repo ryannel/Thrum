@@ -53,23 +53,18 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/RIVERS/WP13-review.md)
 
-## WP14 From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again
+## WP14 From under a shallow pool the surface overhead stays whole without the map's bed height colouring it, and the hourly GPU check passes again: done
 
-`main` fails the hourly `gpu-tests` check until this merges. Read
-[the unseen bed under a shallow reflection](DESIGN.md#the-unseen-bed-under-a-shallow-reflection-wp14) first.
-The shader is `underside_light` in `crates/thrum-water/src/underwater.wgsl`, which `WATERS` owns and this
-work package may edit; the guard test stays as it is. WP7's dive captures
-(`examples/water/tests/river_wp7_capture.rs`) take WP14.2's sequences.
+[Review](../../../.orchestrate/evidence/RIVERS/WP14-review.md)
 
-## WP15 The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it
+## WP15 The check that river controls rebuild nothing and keep the foam runs on a small world, and the hourly GPU check stops timing out on it: done
 
-`main` fails the hourly `gpu-tests` check about one run in three until this merges. Read
-[the river controls check on a small world](DESIGN.md#the-river-controls-check-on-a-small-world-wp15)
-first. The failing log is
-`.git/orchestrate/main-checks/gpu-tests/logs/20261210-004730-e359ed41a6d1-79818-723.stderr` in the main
-checkout, and `main-check gpu-tests` lists each attempt's time and load. Shared test support under
-`examples/water/tests/support/` may gain what the small world needs; leave the other tests' fixtures as
-they are.
+[Review](../../../.orchestrate/evidence/RIVERS/WP15-review.md)
+
+## WP20 The flow opt-out check accounts for hull clearance on shared crests, and the hourly GPU check passes again
+
+`main` fails the hourly `gpu-tests` check until this merges. Keep `examples/water/tests/fixtures/flow-opt-out-pre-wp5.json`
+and all shaders and looks unchanged. [Design](DESIGN.md#hull-clearance-in-the-flow-opt-out-receipt-wp20)
 
 ## WP16 A game can register a surveyed river and tell why its flow bands are inactive
 

@@ -750,6 +750,41 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP20",
+      "name": "The flow opt-out check accounts for hull clearance on shared crests, and the hourly GPU check passes again",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "WP5.1's flow opt-out proof holds against the unchanged pre-WP5 Metal receipt, proves that flow adds zero bytes to the shared parameter buffers, and changes no shader or look.",
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "On Metal, `map_without_flow_keeps_the_pre_wp5_graph_and_storage` passes against the unchanged `examples/water/tests/fixtures/flow-opt-out-pre-wp5.json` receipt after accounting for the two 16-entry hull-clearance arrays (`2 * 16 * 16 = 512` bytes) that `0fa2a6818ebb` added to `Crests` in `\"water parameters\"` and `\"accepted water parameters\"`, and asserts that a map with `flow_bands` and the same map with `flow_bands` cleared allocate equal byte sizes for both parameter buffers. All three cases of `flow_bands_gpu` pass under `./dev gpu-tests` with no shader or production code changed and no increase in `water-scene`'s device-requiring test count. Guard: the existing Metal case `map_without_flow_keeps_the_pre_wp5_graph_and_storage` in `water-scene`'s `flow_bands_gpu` binary; only a device compiles the prepared water graph and records its submitted Metal allocations.",
+          "check": "git diff --exit-code f3fe427b02a7 -- examples/water/tests/fixtures/flow-opt-out-pre-wp5.json && ./dev gpu-tests --case 'water-scene::flow_bands_gpu map_without_flow_keeps_the_pre_wp5_graph_and_storage' --case 'water-scene::flow_bands_gpu submitted_calm_surface_and_mailbox_follow_the_current' --case 'water-scene::flow_bands_gpu submitted_depth_tracks_running_water_in_calm'",
+          "ask": "1. Did any file outside `examples/water/tests/flow_bands_gpu.rs` change, or did `examples/water/tests/fixtures/flow-opt-out-pre-wp5.json` change? The answer must be no. 2. Does `opt_out` still compare the full pass list and sorted resource list against `flow-opt-out-pre-wp5.json`, adjusting only `\"water parameters\"` and `\"accepted water parameters\"` by `512` bytes (`2 * 16 * 16`) for `Crests`'s hull-clearance arrays and checking that `\"water parameters\"` and `\"accepted water parameters\"` have identical byte sizes with and without `flow_bands`? The answer must be yes. 3. Is `water-scene`'s device-requiring test count no higher? The answer must be yes.",
+          "lock": "gpu",
+          "reads": [
+            "crates/thrum-water/",
+            "crates/thrum-sea/",
+            "crates/thrum-sea-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-river-model/",
+            "crates/thrum-render/",
+            "crates/thrum-test-support/",
+            "examples/water/",
+            ".config/device-tests.tsv",
+            ".config/nextest.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP16",
       "name": "A game can register a surveyed river and tell why its flow bands are inactive",
       "status": "not_started",

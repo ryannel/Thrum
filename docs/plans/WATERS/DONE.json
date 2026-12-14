@@ -2682,6 +2682,39 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP52",
+      "name": "Resizing the foam window checks resampled stocks instead of a cleared bank",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The foam resize guard proves WP36's stock resampling across shrinks and grows without changing any shader, pass or look, and main's hourly gpu-tests check passes thrum-water again.",
+      "items": [
+        {
+          "id": "WP52.1",
+          "statement": "On Metal, changing `water.foam_level_size` from 256 to 128 and back to 256 in `foam_gpu::resizing_active_foam_recovers_both_endpoint_banks` updates `active_side` while keeping the allocated `side` and leaving `report.resets` unchanged, sets `report.ticks` to `[tick, tick]`, preserves an interior patch's mass and world centre across both resizes within the active `0..active_side` window, drops a patch seeded outside the 128 window when shrinking to 128, and ages the kept patch over eight ticks within `assert_age`'s tolerance. All seven cases of `foam_gpu` pass under `./dev gpu-tests` with no shader or production rendering change and no increase in `thrum-water`'s device-requiring test count. Guard: the existing Metal case `foam_gpu::resizing_active_foam_recovers_both_endpoint_banks` in `thrum-water`'s `it` binary; only a device executes `resample_foam` and `step_foam` across the two stock banks.",
+          "check": "./dev gpu-tests --case 'thrum-water::it foam_gpu::resizing_active_foam_recovers_both_endpoint_banks' --case 'thrum-water::it foam_gpu::a_regular_wave_carries_foam_up_a_plane_beach' --case 'thrum-water::it foam_gpu::air_feeds_both_films_over_a_hitch' --case 'thrum-water::it foam_gpu::chart_current_carries_material_and_a_dry_patch_only_ages' --case 'thrum-water::it foam_gpu::eight_tick_hitch_ages_and_transports_once_and_only_submissions_commit' --case 'thrum-water::it foam_gpu::foam_cadence_defers_the_step_and_integrates_the_elapsed_ticks' --case 'thrum-water::it foam_gpu::wind_transport_and_shift_keep_the_interior_patch'",
+          "ask": "1. Did any production file under `crates/` or `examples/water/src/` change? The answer must be no unless the builder proved and logged a defect in `resample_foam` itself, and no look may change. 2. In `crates/thrum-water/tests/foam_gpu.rs`, does `patch` sum only the active `0..active_side` window, and does `resizing_active_foam_recovers_both_endpoint_banks` check unchanged `report.resets`, `[tick, tick]`, preservation of an interior patch across `256 -> 128 -> 256`, loss of a patch outside the `128` window on shrink, and eight-tick ageing afterwards? The answer must be yes. 3. Is `thrum-water`'s device-requiring test count no higher? The answer must be yes.",
+          "lock": "gpu",
+          "reads": [
+            "crates/thrum-water/",
+            "crates/thrum-sea/",
+            "crates/thrum-sea-model/",
+            "crates/thrum-water-model/",
+            "crates/thrum-render/",
+            "crates/thrum-test-support/",
+            ".config/device-tests.tsv",
+            ".config/nextest.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP36",
       "name": "Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one",
       "status": "in_progress",

@@ -2608,6 +2608,47 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP53",
+      "name": "The heaped-knob and anchored-bank device checks run on small targets, and the hourly GPU check stops timing out on them",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The same device assertions on submitted cloud uniform headers, centre-ray transmission, Sun optical depth and anchored weather-volume keys at a small fraction of the work, inside 20 s under builder load without raising the 60 s guard.",
+      "items": [
+        {
+          "id": "WP53.1",
+          "statement": "`shade::tests::heaped_knobs_reach_the_submitted_recording` in `thrum-clouds` and `between_centres_gpu::anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key` (with its sibling caller `heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear`) in `thrum-clouds`'s `it` binary run on small render/sky targets without duplicating host preparation, keeping `.config/nextest.toml`'s 60 s `gpu-tests` guard and zero retries unchanged, `thrum-clouds`'s device-requiring test count no higher, and every production shader and look unchanged. `heaped_knobs_reach_the_submitted_recording` still checks default `quality::READER` (`Some(0)`) and `quality::LOCAL_LIGHT` (`Some(0)`), the walk selection (`walks && word == 1`), and submitted `local_light` header words for both `0` and `1`. Both `between_centres_gpu` callers still check submitted sky transmission, ground Sun optical depth, clear-column unit transmission, history invalidation and 200 m anchor-shift volume key stamps at the same or tighter tolerances. Guard: the existing Metal cases in `thrum-clouds` and `thrum-clouds::it`; only a device compiles the cloud passes and writes the submitted uniform recordings, sky transport and Sun products.",
+          "check": "./dev gpu-tests --case 'thrum-clouds shade::tests::heaped_knobs_reach_the_submitted_recording' --case 'thrum-clouds::it between_centres_gpu::anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key' --case 'thrum-clouds::it between_centres_gpu::heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear'",
+          "ask": "1. Read `crates/thrum-clouds/src/shade/tests.rs` and `crates/thrum-clouds/tests/between_centres_gpu.rs` against `86c5bf423`: is every assertion of `heaped_knobs_reach_the_submitted_recording`, `anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key` and `heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear` still made on a device at the same or tighter tolerance, with none removed or made conditional? The answer must be yes. 2. Did any production cloud shader or rendering rule change, or did `.config/nextest.toml`'s `gpu-tests` limit/retries or `thrum-clouds`'s device-requiring test count increase? The answer must be no.",
+          "lock": "gpu",
+          "reads": [
+            "crates/thrum-clouds/",
+            "crates/thrum-cloud-model/",
+            "crates/thrum-render/",
+            "crates/thrum-test-support/",
+            ".config/device-tests.tsv",
+            ".config/nextest.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP53.2",
+          "statement": "Neither case times out under builder load. Record: where each case's 60 s went at `86c5bf423` (setup/pipeline build versus trace/volume passes), five runs alone of each case under `./dev gpu-tests` each finishing in `3.0 s` or less of execution time, and one `./dev gpu-tests -p thrum-clouds` run taken while at least one other builder's compile or tests are active in which both cases pass on their first attempt in `20 s` or less with no retry or `UNJUDGED` verdict.",
+          "ask": "From the evidence record: does the phase account show where the 60 s was spent and that the repair removed the excess work rather than hiding assertions? Do five isolated runs of each case each take `3.0 s` or less, and does the loaded `-p thrum-clouds` run log show concurrent builder load and both cases passing on their first attempt in `20 s` or less?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP48",
       "name": "A cloud cost tripwire that trips is answered by what its builder found, and never by the script",
       "status": "not_started",

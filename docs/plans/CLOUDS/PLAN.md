@@ -138,9 +138,13 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 ## WP46 Clouds keep their sunlit shoulders and shaded recesses with their light read from a cache: done
 [Review](../../../.orchestrate/evidence/CLOUDS/WP46-review.md)
 
-## WP47 The cloud march spends its time only where cloud is, and the sky looks the same
+## WP47 The cloud march spends its time only where cloud is, and the sky looks the same: done
 
-Take WP47.1's before arms first, on WP46's merged build. The 12 December diagnostic patch, `.orchestrate/evidence/CLOUDS/WP29/session4/ab-arms.patch`, is not for merge as it stands, but has arms for constant lighting, no detail noise and the march skipped (codes 17, 49 and 81 in `cloud_ab_arm`). [Structure](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP47-review.md)
+
+## WP53 The heaped-knob and anchored-bank device checks run on small targets, and the hourly GPU check stops timing out on them
+
+Change no production shader or look. [Design](DESIGN.md#the-heaped-knob-and-anchored-bank-checks-on-small-targets-wp53)
 
 ## WP48 A cloud cost tripwire that trips is answered by what its builder found, and never by the script
 
