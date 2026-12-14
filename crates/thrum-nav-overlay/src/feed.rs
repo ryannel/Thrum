@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use thrum_nav::{OverlayGeometry, OverlayPolygon, OverlayTile};
+use thrum_nav::{OverlayGeometry, OverlayLink, OverlayPolygon, OverlayTile};
 use thrum_sim3d::Vector3;
 
 use crate::{OverlayLayers, OverlaySolid, OverlayStyle, batch, solid};
@@ -42,6 +42,7 @@ struct Shared {
     portals: Vec<[Vector3; 2]>,
     tiles: Vec<OverlayTile>,
     path: Vec<Vector3>,
+    links: Vec<OverlayLink>,
     solids: Vec<OverlaySolid>,
     parts: [Part; PARTS],
 }
@@ -78,11 +79,12 @@ impl OverlayFeed {
             portals: Vec::new(),
             tiles: Vec::new(),
             path: Vec::new(),
+            links: Vec::new(),
             solids: Vec::new(),
             parts: [
                 empty(batch::mesh(&[], &[], &[], &style)),
                 empty(batch::tiles(&[])),
-                empty(batch::path(&[], &style)),
+                empty(batch::path(&[], &[], &style)),
                 empty(solid::solids(&[])),
             ],
         }));
@@ -107,7 +109,7 @@ impl OverlayFeed {
                 Some(&geometry.tiles),
             )
         };
-        let path = self.set_path(&geometry.path);
+        let path = self.set_path_and_links(&geometry.path, &geometry.links);
         shown || path
     }
 
@@ -160,8 +162,33 @@ impl OverlayFeed {
         if shared.path == corners {
             return false;
         }
-        let payload = batch::path(corners, &shared.style);
+        let payload = batch::path(corners, &shared.links, &shared.style);
         shared.path = corners.to_vec();
+        Self::replace(&mut shared.parts[PATH], payload);
+        true
+    }
+
+    /// Show these nav links, or none for an empty list. Returns whether they differ.
+    pub fn set_links(&self, links: &[OverlayLink]) -> bool {
+        let mut shared = self.lock();
+        if shared.links == links {
+            return false;
+        }
+        let payload = batch::path(&shared.path, links, &shared.style);
+        shared.links = links.to_vec();
+        Self::replace(&mut shared.parts[PATH], payload);
+        true
+    }
+
+    /// Replace path and links together, rebuilding the path part at most once.
+    fn set_path_and_links(&self, corners: &[Vector3], links: &[OverlayLink]) -> bool {
+        let mut shared = self.lock();
+        if shared.path == corners && shared.links == links {
+            return false;
+        }
+        let payload = batch::path(corners, links, &shared.style);
+        shared.path = corners.to_vec();
+        shared.links = links.to_vec();
         Self::replace(&mut shared.parts[PATH], payload);
         true
     }

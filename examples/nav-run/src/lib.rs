@@ -4,9 +4,11 @@
 
 use thrum_nav_fixtures::{levels, mover};
 
+mod link_trek;
 mod route_trek;
 mod store;
 mod trek;
+pub use link_trek::link_trek;
 pub use route_trek::route_trek;
 #[cfg(target_os = "macos")]
 pub use store::cook_trek;
@@ -178,6 +180,19 @@ fn query_family(out: &mut String) {
                     match mesh.next_corner(&path, at, ratio(1, 8)) {
                         Ok(NextCorner::Corner { at, last }) => {
                             vector(out, at);
+                            whole(out, u8::from(last));
+                        }
+                        Ok(NextCorner::Link {
+                            link,
+                            kind,
+                            far,
+                            last,
+                            ..
+                        }) => {
+                            out.push_str(" link");
+                            whole(out, link);
+                            whole(out, kind);
+                            vector(out, far);
                             whole(out, u8::from(last));
                         }
                         Ok(NextCorner::Arrived) => out.push_str(" arrived"),

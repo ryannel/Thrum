@@ -147,7 +147,7 @@ fn a_path_is_a_ribbon_with_a_marker_at_each_corner_and_larger_ends() {
         v(4.0, 0.0, 0.0),
         v(4.0, 1.0, 6.0),
     ];
-    let payload = path(&corners, &style);
+    let payload = path(&corners, &[], &style);
     assert_eq!(
         payload.counts,
         [2, 4, 0, 0],
@@ -166,7 +166,7 @@ fn a_path_is_a_ribbon_with_a_marker_at_each_corner_and_larger_ends() {
     let radius = |marker: &LineInstance| marker.widths & 0xffff;
     assert!(radius(&markers[0]) > radius(&markers[1]));
     assert_eq!(radius(&markers[0]), radius(&markers[3]));
-    assert_eq!(path(&[], &style).counts, [0; 4]);
+    assert_eq!(path(&[], &[], &style).counts, [0; 4]);
 }
 
 #[test]

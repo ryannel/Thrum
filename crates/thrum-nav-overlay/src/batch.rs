@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use bytemuck::{Pod, Zeroable};
-use thrum_nav::{OverlayPolygon, OverlayTile, OverlayTileState};
+use thrum_nav::{OverlayLink, OverlayLinkState, OverlayPolygon, OverlayTile, OverlayTileState};
 use thrum_sim3d::Vector3;
 
 use crate::OverlayStyle;
@@ -295,8 +295,9 @@ pub(crate) fn mesh(
     Payload { bytes, counts }
 }
 
-/// The path's ribbon segments, then a marker at each corner; the ends' markers are larger.
-pub(crate) fn path(corners: &[Vector3], style: &OverlayStyle) -> Payload {
+/// The path's ribbon segments and nav link arcs/arrows, then markers at each
+/// path corner and nav link end.
+pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlayStyle) -> Payload {
     let points: Vec<[f32; 3]> = corners
         .iter()
         .filter_map(|&corner| point(corner, style.path_lift_m))
@@ -313,6 +314,123 @@ pub(crate) fn path(corners: &[Vector3], style: &OverlayStyle) -> Payload {
             widths: ribbon_widths,
         })
         .collect();
+    let mut link_markers: Vec<LineInstance> = Vec::with_capacity(links.len() * 2);
+    let link_widths = widths(style.link_half_px, style.link_half_m);
+    let end_widths = widths(style.link_end_px, style.link_end_m);
+    for link in links {
+        let (Some(a), Some(b)) = (
+            point(link.start, style.path_lift_m),
+            point(link.end, style.path_lift_m),
+        ) else {
+            continue;
+        };
+        let colour = rgba(match link.state {
+            OverlayLinkState::Usable => style.link_usable,
+            OverlayLinkState::Closed => style.link_closed,
+            OverlayLinkState::WaitingForTile => style.link_waiting,
+            OverlayLinkState::Unattached(_) => style.link_unattached,
+        });
+        let dx = b[0] - a[0];
+        let dy = b[1] - a[1];
+        let dz = b[2] - a[2];
+        let horiz = (dx * dx + dz * dz).sqrt();
+        let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+        if dist < 1e-4 {
+            continue;
+        }
+        // Parabolic arc lifted cleanly above the chord so links read from above and walking height.
+        let arc_height = (horiz * 0.24).clamp(0.45, 2.2);
+        let sample = |t: f32| -> [f32; 3] {
+            let lift = arc_height * 4.0 * t * (1.0 - t);
+            [a[0] + dx * t, a[1] + dy * t + lift, a[2] + dz * t]
+        };
+        const STEPS: usize = 12;
+        for step in 0..STEPS {
+            let t0 = step as f32 / STEPS as f32;
+            let t1 = (step + 1) as f32 / STEPS as f32;
+            instances.push(LineInstance {
+                a: sample(t0),
+                colour,
+                b: sample(t1),
+                widths: link_widths,
+            });
+        }
+        // Perpendicular horizontal axis for chevron arrowheads.
+        let (side_x, side_z) = if horiz > 1e-3 {
+            (-dz / horiz, dx / horiz)
+        } else {
+            (1.0, 0.0)
+        };
+        let mut push_chevron = |t: f32, forward: bool| {
+            let tip = sample(t);
+            let dt = if forward { -0.08 } else { 0.08 };
+            let back = sample((t + dt).clamp(0.0, 1.0));
+            let tx = tip[0] - back[0];
+            let ty = tip[1] - back[1];
+            let tz = tip[2] - back[2];
+            let len = (tx * tx + ty * ty + tz * tz).sqrt().max(1e-4);
+            let barb = 0.55_f32;
+            let back_len = 0.65_f32;
+            let base = [
+                tip[0] - (tx / len) * back_len,
+                tip[1] - (ty / len) * back_len,
+                tip[2] - (tz / len) * back_len,
+            ];
+            for sign in [-1.0_f32, 1.0_f32] {
+                let wing = [
+                    base[0] + side_x * barb * sign,
+                    base[1],
+                    base[2] + side_z * barb * sign,
+                ];
+                instances.push(LineInstance {
+                    a: tip,
+                    colour,
+                    b: wing,
+                    widths: link_widths,
+                });
+            }
+        };
+        // Forward arrowhead(s): two chevrons on one-way links so direction is unmistakable;
+        // opposing chevrons at both ends on two-way links.
+        push_chevron(0.78, true);
+        if link.bidirectional {
+            push_chevron(0.22, false);
+        } else {
+            push_chevron(0.48, true);
+        }
+        // Closed link: draw an X cross at the midpoint of the arc.
+        if link.state == OverlayLinkState::Closed {
+            let mid = sample(0.5);
+            let arm = 0.6_f32;
+            let dir_x = if horiz > 1e-3 { dx / horiz } else { 0.0 };
+            let dir_z = if horiz > 1e-3 { dz / horiz } else { 1.0 };
+            for (sx, sz) in [(1.0_f32, 1.0_f32), (1.0_f32, -1.0_f32)] {
+                let off = [
+                    (dir_x * sx + side_x * sz) * arm,
+                    arm * 0.5,
+                    (dir_z * sx + side_z * sz) * arm,
+                ];
+                instances.push(LineInstance {
+                    a: [mid[0] - off[0], mid[1] - off[1], mid[2] - off[2]],
+                    colour,
+                    b: [mid[0] + off[0], mid[1] + off[1], mid[2] + off[2]],
+                    widths: link_widths,
+                });
+            }
+        }
+        link_markers.push(LineInstance {
+            a,
+            colour,
+            b: a,
+            widths: end_widths,
+        });
+        link_markers.push(LineInstance {
+            a: b,
+            colour,
+            b,
+            widths: end_widths,
+        });
+    }
     let segments = instances.len();
     let corner = rgba(style.corner);
     let last = points.len().saturating_sub(1);
@@ -329,6 +447,7 @@ pub(crate) fn path(corners: &[Vector3], style: &OverlayStyle) -> Payload {
             widths: widths(style.corner_px * scale, style.corner_m * scale),
         }
     }));
+    instances.extend(link_markers);
     let count = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
     Payload {
         bytes: bytemuck::cast_slice(&instances).to_vec(),

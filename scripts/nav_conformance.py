@@ -32,6 +32,9 @@ TREK_MODES = ("straight", "rewind", "parallel")
 ROUTE_TREK_RETAINED = ROOT / "examples/nav-run/tests/fixtures/route-trek-digests.txt"
 ROUTE_WITNESSES = ("arrived", "no_way", "walked_on", "stale_searched", "waiting_ticks")
 ROUTE_REWIND_WITNESSES = ("changed_rewinds", "abandoned_shut", "abandoned_served")
+LINK_TREK_RETAINED = ROOT / "examples/nav-run/tests/fixtures/link-trek-digests.txt"
+LINK_WITNESSES = ("jump_taken", "drop_taken", "ladder_taken", "stale_link")
+LINK_REWIND_WITNESSES = ("changed_rewinds", "abandoned_closed")
 # Each recorded trace: the runner's command and browser export, its retained
 # digests, the witnesses every run counts, those only a rewind gives, and the
 # label a refused tick is named with.
@@ -39,6 +42,8 @@ TRACES = {
     "reference": ("trek", "trek", TREK_RETAINED, TREK_WITNESSES, REWIND_WITNESSES, "trek"),
     "routes": ("route-trek", "route_trek", ROUTE_TREK_RETAINED, ROUTE_WITNESSES,
                ROUTE_REWIND_WITNESSES, "route trek"),
+    "links": ("link-trek", "link_trek", LINK_TREK_RETAINED, LINK_WITNESSES,
+              LINK_REWIND_WITNESSES, "link trek"),
 }
 # The fields every cell row must carry; times are recorded and never judged.
 CELL_FIELDS = ("fraction", "divisions", "agent", "cell_size", "named_right", "named_wrong",

@@ -26,21 +26,25 @@ pub use agent::{
 };
 pub use filter::NavFilter;
 pub use input::{
-    AreaBox, NavBox, NavGate, NavLevel, TileId, TilePrice, tile_price, tile_price_for_version,
+    AreaBox, NavBox, NavGate, NavLevel, NavLink, TileId, TilePrice, tile_price,
+    tile_price_for_version,
 };
 pub use mesh::{
     BuildJob, Demand, Interest, MemoryStore, NavMesh, NoStore, PolyRef, ReadyCounts, StepReport,
     TileStore, level_tiles, level_tiles_within,
 };
 pub use overlay::{
-    OverlayGate, OverlayGeometry, OverlayPolygon, OverlayRoute, OverlayTile, OverlayTileState,
+    LinkFault, OverlayGate, OverlayGeometry, OverlayLink, OverlayLinkState, OverlayPolygon,
+    OverlayRoute, OverlayTile, OverlayTileState,
 };
-pub use query::{GateCrossing, NavPath, NavPoint, NextCorner, PathOutcome, Stale};
+pub use query::{
+    GateCrossing, LinkStep, NavPath, NavPoint, NearLink, NextCorner, PathOutcome, Stale,
+};
 pub use route::{
     DEFAULT_ROUTE_ALLOWANCE, DEFAULT_SEARCH_LIMIT, Next, RoutePassReport, RouteRequest,
     RouteSearch, RouteView,
 };
-pub use state::{GateState, NavState, Queued, TileSlot, TileStatus};
+pub use state::{GateState, LinkState, NavState, Queued, TileSlot, TileStatus};
 pub use tile::{
     BUILDER_VERSION, BuildCounts, BuildStep, MAX_VERTS, NavTile, Polygon, TileBuilder, TileError,
 };

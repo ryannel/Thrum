@@ -88,6 +88,19 @@ pub enum Next {
         /// The gate stop it stands at.
         stop: Vector3,
     },
+    /// The character stands at a nav link's near end and the link is next on
+    /// its path, and on every tick from then until it stands within
+    /// nearest-point reach of the far end. The game makes the move.
+    Link {
+        /// The link's identity.
+        link: u32,
+        /// The link's kind, the game's number.
+        kind: u32,
+        /// The near end, as attached on the mesh.
+        near: Vector3,
+        /// The far end, as attached on the mesh.
+        far: Vector3,
+    },
     /// The character is within the arrival distance of the goal.
     Arrived,
     /// Waiting for a search or for a tile. No corner this tick.
@@ -115,6 +128,21 @@ pub(crate) struct Crossing {
     entry: u32,
 }
 
+/// A nav link a held path crosses, measured against the path's own corners,
+/// which hold no gate stop.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct HeldLink {
+    link: u32,
+    generation: u32,
+    kind: u32,
+    near: Vector3,
+    far: Vector3,
+    /// Index in `held.corners` of the far end (`index - 1` is the near end).
+    index: u32,
+    /// Index in `held.corridor` of the far polygon.
+    entry: u32,
+}
+
 /// The path a route holds.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Held {
@@ -126,6 +154,7 @@ pub(crate) struct Held {
     outcome: PathOutcome,
     generations: Vec<([i32; 2], u32)>,
     crossings: Vec<Crossing>,
+    links: Vec<HeldLink>,
     /// Whether a usable tile has come, been rebuilt or gone absent since the
     /// search that found the path.
     mesh_changed: bool,
@@ -135,11 +164,14 @@ impl Held {
     fn new(goal: Vector3, path: NavPath) -> Self {
         let mut corners = path.corners;
         let mut crossings = Vec::with_capacity(path.crossings.len());
+        let mut removed_at = Vec::new();
         let mut removed = 0;
         for crossing in &path.crossings {
             let mut index = crossing.corner - removed;
             if crossing.in_corners {
-                corners.remove(index - 1);
+                let pos = index - 1;
+                corners.remove(pos);
+                removed_at.push(crossing.corner - 1);
                 removed += 1;
                 index -= 1;
             }
@@ -151,6 +183,22 @@ impl Held {
                 entry: count(crossing.entry),
             });
         }
+        let links = path
+            .links
+            .iter()
+            .map(|step| {
+                let shift = removed_at.iter().filter(|&&pos| pos < step.corner).count();
+                HeldLink {
+                    link: step.link,
+                    generation: step.generation,
+                    kind: step.kind,
+                    near: step.near,
+                    far: step.far,
+                    index: count(step.corner - shift),
+                    entry: count(step.entry),
+                }
+            })
+            .collect();
         Self {
             goal,
             corridor: path.corridor,
@@ -158,6 +206,7 @@ impl Held {
             outcome: path.outcome,
             generations: path.generations,
             crossings,
+            links,
             mesh_changed: false,
         }
     }
@@ -345,6 +394,9 @@ impl NavMesh {
                 .filter(|c| c.entry as usize == i + 1);
             let previous = &held.crossings[..seen];
             seen += usize::from(crossing.is_some());
+            if held.links.iter().any(|l| l.entry as usize == i + 1) {
+                continue;
+            }
             let (Some(a), Some(b)) = (current(from), current(to)) else {
                 continue;
             };
@@ -533,7 +585,7 @@ impl NavMesh {
             for &(id, _, _) in wanting[at..].iter().take(8) {
                 let limit = u64::from(self.state.routes[&id].request.search_limit);
                 end += 1;
-                remaining = remaining.saturating_sub(limit.min(self.search_bound));
+                remaining = remaining.saturating_sub(limit.min(self.total_search_bound()));
                 if remaining == 0 {
                     break;
                 }
@@ -778,6 +830,29 @@ impl NavMesh {
                 best = Some((cut, true));
             }
         }
+        for link in &held.links {
+            if link.index < route.progress {
+                continue;
+            }
+            let stale = self
+                .state
+                .links
+                .get(&link.link)
+                .is_none_or(|l| !l.open || l.generation != link.generation)
+                || route.request.filter.refuses_link(link.kind);
+            if stale {
+                let cut_index = link.index.saturating_sub(1).max(1);
+                let cut = Cut {
+                    index: cut_index,
+                    t: Number::ONE,
+                    point: link.near,
+                };
+                if best.is_none_or(|(b, _)| (cut.index, cut.t) < (b.index, b.t)) {
+                    best = Some((cut, true));
+                }
+                break;
+            }
+        }
         best
     }
 
@@ -800,6 +875,32 @@ impl NavMesh {
         };
         let moved = (request.goal - held.goal).length() > request.tolerance;
         let (mut progress, mut passed) = (route.progress, route.passed);
+        let at_far_end = |hl: &HeldLink| -> bool {
+            let reach_far = self.agent.height;
+            let near_d = (at - hl.near).dot(at - hl.near);
+            let far_d = (at - hl.far).dot(at - hl.far);
+            flat(at, hl.far) <= reach_far
+                && (at.y - hl.far.y).abs() <= reach_far
+                && far_d < near_d
+                && self.nearest_point(at).is_some()
+        };
+        let mut finished_last_link = false;
+        if let Next::Link { link, .. } = route.next
+            && let Some(hl) = held
+                .links
+                .iter()
+                .find(|hl| hl.index == progress && hl.link == link)
+        {
+            if !at_far_end(hl) {
+                return (route.next, progress, passed, false);
+            }
+            let last = count(held.corners.len().saturating_sub(1));
+            if progress < last {
+                progress += 1;
+            } else {
+                finished_last_link = true;
+            }
+        }
         if flat(at, request.goal) <= request.arrival
             && (at.y - request.goal.y).abs() <= self.agent.height
         {
@@ -881,7 +982,8 @@ impl NavMesh {
         }
         let ahead = self.ahead(held, progress, passed, cut);
         for (what, point) in ahead {
-            let stands = flat(at, point) <= reach;
+            let stands = flat(at, point) <= reach
+                && (held.links.is_empty() || (at.y - point.y).abs() <= self.agent.height);
             match what {
                 Ahead::Stop(c) => {
                     let crossing = held.crossings[c as usize];
@@ -923,6 +1025,37 @@ impl NavMesh {
                     };
                 }
                 Ahead::Corner(i) if i < last => {
+                    if let Some(hl) = held.links.iter().find(|hl| hl.index == i) {
+                        if at_far_end(hl) {
+                            progress = i + 1;
+                            continue;
+                        }
+                        let stands_near = flat(at, hl.near) <= reach
+                            && (at.y - hl.near.y).abs() <= self.agent.height;
+                        return if stands_near {
+                            (
+                                Next::Link {
+                                    link: hl.link,
+                                    kind: hl.kind,
+                                    near: hl.near,
+                                    far: hl.far,
+                                },
+                                i,
+                                passed,
+                                false,
+                            )
+                        } else {
+                            (
+                                Next::Corner {
+                                    at: hl.near,
+                                    last: false,
+                                },
+                                progress,
+                                passed,
+                                wants,
+                            )
+                        };
+                    }
                     if stands {
                         progress = i + 1;
                         continue;
@@ -937,7 +1070,37 @@ impl NavMesh {
                         wants,
                     );
                 }
-                Ahead::Corner(_) => {
+                Ahead::Corner(i) => {
+                    if !finished_last_link
+                        && let Some(hl) = held.links.iter().find(|hl| hl.index == i)
+                        && !at_far_end(hl)
+                    {
+                        let stands_near = flat(at, hl.near) <= reach
+                            && (at.y - hl.near.y).abs() <= self.agent.height;
+                        return if stands_near {
+                            (
+                                Next::Link {
+                                    link: hl.link,
+                                    kind: hl.kind,
+                                    near: hl.near,
+                                    far: hl.far,
+                                },
+                                i,
+                                passed,
+                                false,
+                            )
+                        } else {
+                            (
+                                Next::Corner {
+                                    at: hl.near,
+                                    last: false,
+                                },
+                                progress,
+                                passed,
+                                wants,
+                            )
+                        };
+                    }
                     if let Some(goal) = direct {
                         // The goal's nearest point, reached in a straight
                         // walk. Standing there is arriving, as it is at the
@@ -1064,6 +1227,18 @@ impl StateEncode for Next {
                 4u8.encode(digest);
                 encode_vector(nearest, digest);
             }
+            Self::Link {
+                link,
+                kind,
+                near,
+                far,
+            } => {
+                5u8.encode(digest);
+                link.encode(digest);
+                kind.encode(digest);
+                encode_vector(near, digest);
+                encode_vector(far, digest);
+            }
         }
     }
 
@@ -1072,6 +1247,7 @@ impl StateEncode for Next {
             Self::Corner { at, .. } => finite(at),
             Self::Gate { stop, .. } => finite(stop),
             Self::NoWay { nearest } => finite(nearest),
+            Self::Link { near, far, .. } => finite(near) && finite(far),
             Self::Arrived | Self::Searching => true,
         }
     }
@@ -1092,6 +1268,12 @@ impl StateDecode for Next {
             3 => Self::Searching,
             4 => Self::NoWay {
                 nearest: decode_vector(reader)?,
+            },
+            5 => Self::Link {
+                link: u32::decode(reader)?,
+                kind: u32::decode(reader)?,
+                near: decode_vector(reader)?,
+                far: decode_vector(reader)?,
             },
             _ => return Err(StateDecodeError::Invalid),
         })
@@ -1124,13 +1306,27 @@ impl StateEncode for Held {
             crossing.index.encode(digest);
             crossing.entry.encode(digest);
         }
-        self.mesh_changed.encode(digest);
+        let flags = u8::from(self.mesh_changed) | if !self.links.is_empty() { 2 } else { 0 };
+        flags.encode(digest);
+        if !self.links.is_empty() {
+            (self.links.len() as u64).encode(digest);
+            for link in &self.links {
+                link.link.encode(digest);
+                link.generation.encode(digest);
+                link.kind.encode(digest);
+                encode_vector(link.near, digest);
+                encode_vector(link.far, digest);
+                link.index.encode(digest);
+                link.entry.encode(digest);
+            }
+        }
     }
 
     fn is_finite(&self) -> bool {
         finite(self.goal)
             && self.corners.iter().all(|c| finite(*c))
             && self.crossings.iter().all(|c| finite(c.stop))
+            && self.links.iter().all(|l| finite(l.near) && finite(l.far))
     }
 }
 
@@ -1232,7 +1428,40 @@ impl StateDecode for Held {
             }
             crossings.push(crossing);
         }
-        let mesh_changed = bool::decode(reader)?;
+        let flags = u8::decode(reader)?;
+        if flags > 3 {
+            return Err(StateDecodeError::Invalid);
+        }
+        let mesh_changed = flags & 1 != 0;
+        let has_links = flags & 2 != 0;
+        let mut links: Vec<HeldLink> = Vec::new();
+        if has_links {
+            let count = decode_count(reader, size_of::<HeldLink>())?;
+            if count == 0 {
+                return Err(StateDecodeError::Invalid);
+            }
+            links.reserve(count);
+            for _ in 0..count {
+                let link = HeldLink {
+                    link: u32::decode(reader)?,
+                    generation: u32::decode(reader)?,
+                    kind: u32::decode(reader)?,
+                    near: decode_vector(reader)?,
+                    far: decode_vector(reader)?,
+                    index: u32::decode(reader)?,
+                    entry: u32::decode(reader)?,
+                };
+                if !(1..corners.len()).contains(&(link.index as usize))
+                    || !(1..corridor.len()).contains(&(link.entry as usize))
+                    || links
+                        .last()
+                        .is_some_and(|prev| link.entry <= prev.entry || link.index <= prev.index)
+                {
+                    return Err(StateDecodeError::Invalid);
+                }
+                links.push(link);
+            }
+        }
         Ok(Self {
             goal,
             corridor,
@@ -1240,6 +1469,7 @@ impl StateDecode for Held {
             outcome,
             generations,
             crossings,
+            links,
             mesh_changed,
         })
     }

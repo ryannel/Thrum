@@ -286,7 +286,9 @@ fn a_route_waits_at_the_gate_stop_until_a_rule_opens_the_gate() {
             }
             Next::Arrived => break,
             Next::Searching => {}
-            other @ Next::NoWay { .. } => panic!("unexpected step {other:?}"),
+            other @ (Next::NoWay { .. } | Next::Link { .. }) => {
+                panic!("unexpected step {other:?}")
+            }
         }
     }
     assert_eq!(at_gate, 5, "the route never stood at the gate");
@@ -437,7 +439,9 @@ fn goal_moved_past_a_gate(case: &Case) -> Moved {
                 break;
             }
             Next::Arrived | Next::Searching => {}
-            other @ Next::NoWay { .. } => panic!("unexpected step {other:?}"),
+            other @ (Next::NoWay { .. } | Next::Link { .. }) => {
+                panic!("unexpected step {other:?}")
+            }
         }
     }
     out

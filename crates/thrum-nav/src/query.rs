@@ -69,8 +69,46 @@ pub struct NavPath {
     pub cost: Number,
     /// Each nav gate the path enters, in path order.
     pub crossings: Vec<GateCrossing>,
+    /// Each nav link the path crosses, in path order.
+    pub links: Vec<LinkStep>,
     /// The filter the path was found under.
     pub filter: NavFilter,
+}
+
+/// A nav link a path crosses.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LinkStep {
+    /// The link's identity.
+    pub link: u32,
+    /// Its generation when the path was found.
+    pub generation: u32,
+    /// Its kind, the game's number.
+    pub kind: u32,
+    /// Near end, as attached on the mesh.
+    pub near: Vector3,
+    /// Far end, as attached on the mesh.
+    pub far: Vector3,
+    /// The link's cost in path length units.
+    pub cost: Number,
+    /// Index in the path's corners of the far end (`corner - 1` is the near end).
+    pub corner: usize,
+    /// Index in the corridor of the polygon at the far end.
+    pub entry: usize,
+}
+
+/// A usable nav link with at least one end near a queried point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NearLink {
+    /// Its identity.
+    pub id: u32,
+    /// Its kind, the game's number.
+    pub kind: u32,
+    /// Start end, as attached on the mesh.
+    pub start: Vector3,
+    /// Far end, as attached on the mesh.
+    pub end: Vector3,
+    /// Whether it may be taken in both directions.
+    pub bidirectional: bool,
 }
 
 /// A nav gate a path enters.
@@ -99,11 +137,17 @@ impl NavPath {
         self.outcome == PathOutcome::Complete
     }
 
-    /// Sum of the straight distances between corners.
+    /// Sum of the walked legs' straight distances plus each nav link's cost.
     pub fn length(&self) -> Number {
-        self.corners
-            .windows(2)
-            .fold(Number::ZERO, |sum, pair| sum + (pair[1] - pair[0]).length())
+        let mut sum = Number::ZERO;
+        for (i, pair) in self.corners.windows(2).enumerate() {
+            if let Some(step) = self.links.iter().find(|l| l.corner == i + 1) {
+                sum = sum + step.cost;
+            } else {
+                sum = sum + (pair[1] - pair[0]).length();
+            }
+        }
+        sum
     }
 }
 
@@ -115,6 +159,19 @@ pub enum NextCorner {
         /// The point.
         at: Vector3,
         /// Whether it ends the path.
+        last: bool,
+    },
+    /// The corner ahead is a nav link's far end. The game makes the move.
+    Link {
+        /// The link's identity.
+        link: u32,
+        /// Its kind, the game's number.
+        kind: u32,
+        /// The near end, as attached on the mesh.
+        near: Vector3,
+        /// The far end, as attached on the mesh.
+        far: Vector3,
+        /// Whether the far end ends the path.
         last: bool,
     },
     /// The walker stands at the end of the path.
@@ -132,12 +189,23 @@ fn heuristic_scale() -> Number {
 }
 
 #[derive(Clone, Copy)]
+struct LinkEdge {
+    id: u32,
+    kind: u32,
+    generation: u32,
+    near: Vector3,
+    far: Vector3,
+    cost: Number,
+}
+
+#[derive(Clone, Copy)]
 struct Node {
     poly: PolyRef,
     position: Vector3,
     cost: Number,
     total: Number,
     parent: Option<usize>,
+    via_link: Option<LinkEdge>,
     closed: bool,
 }
 
@@ -308,7 +376,7 @@ impl NavMesh {
             } else {
                 usize::MAX
             };
-            to.and_then(|to| self.coarse(to, budget))
+            to.and_then(|to| self.coarse(to, budget, filter))
         } else {
             None
         };
@@ -320,12 +388,15 @@ impl NavMesh {
         let (nodes, last, outcome, visited) =
             self.search(from, to, target, limit, coarse.as_ref(), mode, filter);
         let mut corridor = Vec::new();
+        let mut corridor_links = Vec::new();
         let mut at = Some(last);
         while let Some(index) = at {
             corridor.push(nodes[index].poly);
+            corridor_links.push(nodes[index].via_link);
             at = nodes[index].parent;
         }
         corridor.reverse();
+        corridor_links.reverse();
         let end = if outcome == PathOutcome::Complete {
             target
         } else {
@@ -333,8 +404,9 @@ impl NavMesh {
             let points = self.polygon(poly).unwrap_or_default();
             closest_on_polygon(&points, target)
         };
-        let mut corners = self.funnel(&corridor, from.at, end);
-        let crossings = self.crossings(&corridor, &mut corners);
+        let (mut corners, mut links) =
+            self.funnel_with_links(&corridor, &corridor_links, from.at, end);
+        let crossings = self.crossings(&corridor, &mut corners, &mut links);
         let generations = corridor_tiles(&corridor)
             .into_iter()
             .map(|tile| (tile, self.generation(tile).unwrap_or(0)))
@@ -348,14 +420,76 @@ impl NavMesh {
             generations,
             cost: nodes[last].cost,
             crossings,
+            links,
             filter: filter.clone(),
         })
+    }
+
+    /// Pull a corridor that may contain nav link transitions into corners.
+    fn funnel_with_links(
+        &self,
+        corridor: &[PolyRef],
+        corridor_links: &[Option<LinkEdge>],
+        start: Vector3,
+        end: Vector3,
+    ) -> (Vec<Vector3>, Vec<LinkStep>) {
+        if corridor_links.iter().all(Option::is_none) {
+            return (self.funnel(corridor, start, end), Vec::new());
+        }
+        let mut corners = Vec::new();
+        let mut links = Vec::new();
+        let mut seg_start = 0usize;
+        let mut cur_pos = start;
+        for (i, link) in corridor_links.iter().enumerate() {
+            let Some(edge) = *link else {
+                continue;
+            };
+            let stretch = self.funnel(&corridor[seg_start..i], cur_pos, edge.near);
+            if corners.is_empty() {
+                if stretch.len() == 2 && stretch[0] == stretch[1] {
+                    corners.push(stretch[0]);
+                } else {
+                    corners.extend(stretch);
+                }
+            } else if stretch.len() == 2 && stretch[0] == stretch[1] {
+                // Already at cur_pos == edge.near.
+            } else {
+                corners.extend(stretch.into_iter().skip(1));
+            }
+            let corner = corners.len();
+            corners.push(edge.far);
+            links.push(LinkStep {
+                link: edge.id,
+                generation: edge.generation,
+                kind: edge.kind,
+                near: edge.near,
+                far: edge.far,
+                cost: edge.cost,
+                corner,
+                entry: i,
+            });
+            seg_start = i;
+            cur_pos = edge.far;
+        }
+        let tail = self.funnel(&corridor[seg_start..], cur_pos, end);
+        if !(tail.len() == 2 && tail[0] == tail[1]) {
+            corners.extend(tail.into_iter().skip(1));
+        }
+        if corners.len() < 2 {
+            corners.push(end);
+        }
+        (corners, links)
     }
 
     /// Each nav gate the corridor enters, with its gate stop where the
     /// corners cross the portal into the gate's ground. The stop of a gate
     /// shut now is put in the corners.
-    fn crossings(&self, corridor: &[PolyRef], corners: &mut Vec<Vector3>) -> Vec<GateCrossing> {
+    fn crossings(
+        &self,
+        corridor: &[PolyRef],
+        corners: &mut Vec<Vector3>,
+        links: &mut [LinkStep],
+    ) -> Vec<GateCrossing> {
         let mut out: Vec<GateCrossing> = Vec::new();
         let mut segment = 0;
         for (entry, pair) in corridor.windows(2).enumerate() {
@@ -377,6 +511,11 @@ impl NavMesh {
             let mut corner = j + 1;
             if shut {
                 corners.insert(corner, stop);
+                for link in links.iter_mut() {
+                    if link.corner >= corner {
+                        link.corner += 1;
+                    }
+                }
                 corner += 1;
             }
             segment = corner - 1;
@@ -402,16 +541,43 @@ impl NavMesh {
         mode: SearchMode,
         filter: &NavFilter,
     ) -> (Vec<Node>, usize, PathOutcome, usize) {
-        let h = heuristic_scale() * filter.lowest();
+        let lowest = if self.attached_links.is_empty() {
+            filter.lowest()
+        } else {
+            filter.lowest().min(Number::ONE)
+        };
+        let h = heuristic_scale() * lowest;
+        let straight_h = if self.has_shortcut_link {
+            let mut ratio = Number::ONE;
+            for link in &self.attached_links {
+                if !link.open || filter.refuses_link(link.kind) {
+                    continue;
+                }
+                let dist = (link.end.at - link.start.at).length();
+                if dist > Number::ZERO {
+                    ratio = ratio.min(link.cost / dist);
+                } else {
+                    ratio = Number::ZERO;
+                }
+            }
+            h * ratio
+        } else {
+            h
+        };
         let start_estimate = coarse.and_then(|c| c.estimate(self, from.poly, from.at));
         // Prune by the coarse graph only when it joins the start to the goal.
         let coarse = coarse.filter(|_| start_estimate.is_some());
+        let start_total = match start_estimate {
+            Some(est) if coarse.is_some() => est * h,
+            _ => (target - from.at).length() * straight_h,
+        };
         let mut nodes = vec![Node {
             poly: from.poly,
             position: from.at,
             cost: Number::ZERO,
-            total: start_estimate.unwrap_or_else(|| (target - from.at).length()) * h,
+            total: start_total,
             parent: None,
+            via_link: None,
             closed: false,
         }];
         let mut index: BTreeMap<PolyRef, usize> = BTreeMap::new();
@@ -466,7 +632,7 @@ impl NavMesh {
                     };
                     estimate * h
                 } else {
-                    (target - middle).length() * h
+                    (target - middle).length() * straight_h
                 };
                 let total = cost + heuristic;
                 if let Some(&existing) = index.get(&next) {
@@ -482,6 +648,7 @@ impl NavMesh {
                         cost,
                         total,
                         parent: Some(current),
+                        via_link: None,
                         closed: false,
                     };
                 } else {
@@ -492,6 +659,7 @@ impl NavMesh {
                         cost,
                         total,
                         parent: Some(current),
+                        via_link: None,
                         closed: false,
                     });
                 }
@@ -499,6 +667,84 @@ impl NavMesh {
                 let distance = (target - middle).length() * h;
                 if distance < best.0 {
                     best = (distance, index[&next]);
+                }
+            }
+            if let Some(outgoing) = self.links_from.get(&poly) {
+                for &(link_idx, forward) in outgoing {
+                    let link = &self.attached_links[link_idx];
+                    let Some(scale) = filter.link_multiplier(link.kind) else {
+                        continue;
+                    };
+                    let (near, far, next) = if forward {
+                        (link.start.at, link.end.at, link.end.poly)
+                    } else {
+                        (link.end.at, link.start.at, link.start.poly)
+                    };
+                    if Some(next) == parent_poly || next == poly {
+                        continue;
+                    }
+                    let Some(gate_cost) = self.admits(filter, poly, next) else {
+                        continue;
+                    };
+                    let mut cost = node.cost
+                        + (near - node.position).length() * here
+                        + link.cost * scale;
+                    if gate_cost > Number::ZERO {
+                        cost = cost + gate_cost;
+                    }
+                    let heuristic = if Some(next) == goal_poly {
+                        let there = filter.multiplier(self.tags(next).0).unwrap_or(Number::ONE);
+                        cost = cost + (target - far).length() * there;
+                        Number::ZERO
+                    } else if let Some(coarse) = coarse {
+                        let Some(estimate) = coarse.estimate(self, next, far) else {
+                            continue;
+                        };
+                        estimate * h
+                    } else {
+                        (target - far).length() * straight_h
+                    };
+                    let total = cost + heuristic;
+                    let via = Some(LinkEdge {
+                        id: link.id,
+                        kind: link.kind,
+                        generation: link.generation,
+                        near,
+                        far,
+                        cost: link.cost,
+                    });
+                    if let Some(&existing) = index.get(&next) {
+                        let other = nodes[existing];
+                        if (mode == SearchMode::Route && other.closed) || total >= other.total {
+                            continue;
+                        }
+                        open.remove(&(key(other.total), next));
+                        nodes[existing] = Node {
+                            poly: next,
+                            position: far,
+                            cost,
+                            total,
+                            parent: Some(current),
+                            via_link: via,
+                            closed: false,
+                        };
+                    } else {
+                        index.insert(next, nodes.len());
+                        nodes.push(Node {
+                            poly: next,
+                            position: far,
+                            cost,
+                            total,
+                            parent: Some(current),
+                            via_link: via,
+                            closed: false,
+                        });
+                    }
+                    open.insert((key(total), next));
+                    let distance = (target - far).length() * h;
+                    if distance < best.0 {
+                        best = (distance, index[&next]);
+                    }
                 }
             }
         }
@@ -646,29 +892,94 @@ impl NavMesh {
         if self.gate_refuses(path).is_some() {
             return Err(Stale);
         }
+        for step in &path.links {
+            if self
+                .state()
+                .link(step.link)
+                .is_none_or(|l| !l.open || l.generation != step.generation)
+            {
+                return Err(Stale);
+            }
+        }
         let corners = &path.corners;
         if corners.len() < 2 {
             return Ok(NextCorner::Arrived);
         }
+        let has_links = !path.links.is_empty();
         let mut best = (Number::ZERO, 0);
         for (segment, pair) in corners.windows(2).enumerate() {
             let (_, point) = closest_on_segment(pair[0], pair[1], position);
-            let distance = flat_distance_squared(point, position);
+            let distance = if has_links {
+                let d = point - position;
+                d.dot(d)
+            } else {
+                flat_distance_squared(point, position)
+            };
             if segment == 0 || distance <= best.0 {
                 best = (distance, segment);
             }
         }
         let mut next = best.1 + 1;
-        while flat_distance_squared(corners[next], position) <= reach * reach {
-            if next + 1 == corners.len() {
-                return Ok(NextCorner::Arrived);
+        let at_corner = |corner: Vector3| {
+            flat_distance_squared(corner, position) <= reach * reach
+                && (!has_links || (corner.y - position.y).abs() <= self.agent.height)
+        };
+        loop {
+            if let Some(step) = path.links.iter().find(|s| s.corner == next) {
+                let near_d = (step.near - position).dot(step.near - position);
+                let far_d = (step.far - position).dot(step.far - position);
+                if at_corner(step.far) && far_d < near_d {
+                    if next + 1 == corners.len() {
+                        return Ok(NextCorner::Arrived);
+                    }
+                    next += 1;
+                    continue;
+                }
+                return Ok(NextCorner::Link {
+                    link: step.link,
+                    kind: step.kind,
+                    near: step.near,
+                    far: step.far,
+                    last: next + 1 == corners.len(),
+                });
             }
-            next += 1;
+            if at_corner(corners[next]) {
+                if next + 1 == corners.len() {
+                    return Ok(NextCorner::Arrived);
+                }
+                next += 1;
+                continue;
+            }
+            break;
         }
         Ok(NextCorner::Corner {
             at: corners[next],
             last: next + 1 == corners.len(),
         })
+    }
+
+    /// Usable nav links with at least one attached end within `radius` of
+    /// `position`, each listed once in identity order.
+    pub fn links_near(&self, position: Vector3, radius: Number) -> Vec<NearLink> {
+        let r2 = radius * radius;
+        let mut out = Vec::new();
+        for link in &self.attached_links {
+            if !link.open {
+                continue;
+            }
+            let ds = link.start.at - position;
+            let de = link.end.at - position;
+            if ds.dot(ds) <= r2 || de.dot(de) <= r2 {
+                out.push(NearLink {
+                    id: link.id,
+                    kind: link.kind,
+                    start: link.start.at,
+                    end: link.end.at,
+                    bidirectional: link.bidirectional,
+                });
+            }
+        }
+        out
     }
 
     /// The first gate the path enters whose change since the path was found
@@ -799,6 +1110,22 @@ impl NavMesh {
                     queue.push(next);
                 }
             });
+            if let Some(outgoing) = self.links_from.get(&poly) {
+                for &(link_idx, forward) in outgoing {
+                    let link = &self.attached_links[link_idx];
+                    if filter.link_multiplier(link.kind).is_none() {
+                        continue;
+                    }
+                    let next = if forward {
+                        link.end.poly
+                    } else {
+                        link.start.poly
+                    };
+                    if self.admits(filter, poly, next).is_some() && seen.insert(next) {
+                        queue.push(next);
+                    }
+                }
+            }
         }
         false
     }

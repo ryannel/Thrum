@@ -267,6 +267,7 @@ impl ValleyWalk {
         let agent = *self.mesh.agent();
         let at = match self.mesh.next_corner(path, self.foot, self.reach()) {
             Ok(NextCorner::Corner { at, .. }) => at,
+            Ok(NextCorner::Link { far, .. }) => far,
             Ok(NextCorner::Arrived) => {
                 self.arrived = path.outcome == PathOutcome::Complete;
                 return;

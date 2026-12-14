@@ -10,6 +10,7 @@ use thrum_nav_overlay::{NavOverlay, OverlayFeed, OverlaySolid, OverlayStyle};
 use thrum_sim3d::Vector3;
 use valley_walk_3d::{ValleyWalk, WalkLevels, WalkSettings};
 
+use super::links::{LINK_WALKER, LinkValley, LinkWalker};
 use super::routes::{KEEPER, RouteValley, RouteWalkers, STRAY};
 use super::store::{CookedTiles, WalkLog};
 use super::{NavValley, walker};
@@ -47,13 +48,22 @@ const STATUS_SEARCHING: [f32; 4] = [0.03, 0.03, 0.03, 1.0];
 const STATUS_NO_WAY: [f32; 4] = [0.90, 0.05, 0.05, 1.0];
 /// The tiles the overlay shows of the route selection.
 const ROUTES_SHOWN: ([i32; 2], [i32; 2]) = ([-3, -5], [4, -1]);
+/// The tiles the overlay shows of the link selection (east bank, river, west bank and platform).
+const LINKS_SHOWN: ([i32; 2], [i32; 2]) = ([-6, -3], [0, 2]);
+const PLATFORM_COLOUR: [f32; 4] = [0.48, 0.42, 0.34, 1.0];
 
-/// What the selection runs: the reference walker of WP2, or WP7's keeper and stray.
+/// What the selection runs: the reference walker of WP2, WP7's keeper and stray,
+/// or WP4's link walker across the river and platform.
 enum Run {
     Reference(Box<ValleyWalk>),
     Routes {
         routes: Arc<RouteValley>,
         walkers: Box<RouteWalkers>,
+    },
+    Links {
+        links: Arc<LinkValley>,
+        walker: Box<LinkWalker>,
+        jump_open: bool,
     },
 }
 
@@ -116,6 +126,34 @@ impl NavWalkDriver {
         driver
     }
 
+    /// The link walker on the selection with its platform and three nav links,
+    /// feeding `feed`.
+    #[must_use]
+    pub fn links(
+        valley: Arc<NavValley>,
+        links: Arc<LinkValley>,
+        jump_open: bool,
+        feed: OverlayFeed,
+    ) -> Self {
+        let walker = LinkWalker::new(&links, jump_open);
+        let mut driver = Self {
+            valley,
+            run: Run::Links {
+                links,
+                walker: Box::new(walker),
+                jump_open,
+            },
+            store: None,
+            log: Arc::default(),
+            feed,
+            ticks: 0,
+            shown_revision: None,
+        };
+        driver.feed.set_visible(true);
+        driver.publish(true);
+        driver
+    }
+
     /// One world tick.
     pub fn tick(&mut self) {
         let changed = self.step();
@@ -139,6 +177,10 @@ impl NavWalkDriver {
             Run::Reference(walk) => walk,
             Run::Routes { routes, walkers } => {
                 walkers.tick(routes);
+                return true;
+            }
+            Run::Links { links, walker, .. } => {
+                walker.tick(links);
                 return true;
             }
         };
@@ -169,6 +211,11 @@ impl NavWalkDriver {
             Run::Routes { routes, .. } => {
                 let routes = Arc::clone(routes);
                 self.publish_routes(&routes);
+                return;
+            }
+            Run::Links { links, .. } => {
+                let links = Arc::clone(links);
+                self.publish_links(&links);
                 return;
             }
         };
@@ -210,6 +257,62 @@ impl NavWalkDriver {
             radius: agent.radius,
             colour: WALKER,
         });
+        self.feed.set_solids(&solids);
+    }
+
+    /// The link selection's overlay: the mesh, tiles, all three nav links, the
+    /// walker's active route path, the solid platform and the walker capsule.
+    fn publish_links(&mut self, links: &LinkValley) {
+        let Run::Links {
+            walker: lw,
+            jump_open,
+            ..
+        } = &self.run
+        else {
+            return;
+        };
+        let mesh = lw.mesh();
+        let geometry = mesh.overlay_with(
+            links.level(),
+            LINKS_SHOWN.0,
+            LINKS_SHOWN.1,
+            None,
+            &[LINK_WALKER],
+        );
+        let revision = (
+            mesh.state().usable(),
+            mesh.state().queue().len(),
+            *jump_open,
+        );
+        if self.shown_revision != Some(revision) {
+            self.feed.set_mesh(&geometry.polygons, &geometry.portals);
+            self.feed.set_tiles(&geometry.tiles);
+            self.shown_revision = Some(revision);
+        }
+        let mut path_corners = Vec::new();
+        if let Some(route) = geometry.routes.first()
+            && !route.corners.is_empty()
+        {
+            path_corners.push(lw.foot());
+            path_corners.extend_from_slice(&route.corners);
+        }
+        self.feed.set_path(&path_corners);
+        self.feed.set_links(&geometry.links);
+        let platform = links.platform();
+        let agent = walker();
+        let solids = vec![
+            OverlaySolid::Box {
+                center: platform.center,
+                half_edges: platform.half_edges,
+                colour: PLATFORM_COLOUR,
+            },
+            OverlaySolid::Capsule {
+                base: lw.foot(),
+                height: agent.height,
+                radius: agent.radius,
+                colour: WALKER,
+            },
+        ];
         self.feed.set_solids(&solids);
     }
 
@@ -365,6 +468,7 @@ impl NavWalkDriver {
             let badge = match route.next {
                 Some(Next::Corner { .. }) => STATUS_CORNER,
                 Some(Next::Gate { .. }) => STATUS_GATE,
+                Some(Next::Link { .. }) => STATUS_GATE,
                 Some(Next::Arrived) => STATUS_ARRIVED,
                 Some(Next::NoWay { .. }) => STATUS_NO_WAY,
                 Some(Next::Searching) | None => STATUS_SEARCHING,
@@ -416,6 +520,7 @@ impl NavWalkDriver {
                             "next": format!("{:?}", w.next.map(|n| match n {
                                 Next::Corner { .. } => "corner",
                                 Next::Gate { .. } => "gate",
+                                Next::Link { .. } => "link",
                                 Next::Arrived => "arrived",
                                 Next::Searching => "searching",
                                 Next::NoWay { .. } => "no way",
@@ -432,6 +537,24 @@ impl NavWalkDriver {
                     "served": counts.served,
                     "arrived": walkers.arrived(),
                     "usable_tiles": walkers.mesh().state().usable(),
+                });
+            }
+            Run::Links {
+                walker: lw,
+                jump_open,
+                ..
+            } => {
+                let foot = lw.foot();
+                let counts = lw.counts();
+                return serde_json::json!({
+                    "tick": self.ticks,
+                    "foot": [real(foot.x), real(foot.y), real(foot.z)],
+                    "jump_open": jump_open,
+                    "jumps": counts.jumps,
+                    "ladders": counts.ladders,
+                    "drops": counts.drops,
+                    "arrived": lw.arrived(),
+                    "usable_tiles": lw.mesh().state().usable(),
                 });
             }
         };
@@ -547,6 +670,26 @@ fn bar(a: Vector3, b: Vector3, half: Number, colour: [f32; 4]) -> OverlaySolid {
         half_edges: [along, up, side],
         colour,
     }
+}
+
+/// Assemble the selection with its platform and three nav links over the
+/// valley, start the link walker, run it `from` ticks on, and return the
+/// overlay to add to the scene.
+///
+/// # Errors
+/// Refuses a valley without a solved river or a selection that cannot be assembled.
+pub fn prepare_links(
+    valley: &crate::ForestValley,
+    from: u64,
+    jump_open: bool,
+) -> Result<(NavWalkDriver, NavOverlay), super::NavValleyError> {
+    let selection = selection(valley)?;
+    let links = LinkValley::assemble(&selection)?;
+    let overlay = NavOverlay::new(OverlayStyle::default());
+    let mut driver =
+        NavWalkDriver::links(Arc::new(selection), Arc::new(links), jump_open, overlay.feed());
+    driver.advance(from);
+    Ok((driver, overlay))
 }
 
 /// Assemble the selection with its marsh, fence and nav gate over the

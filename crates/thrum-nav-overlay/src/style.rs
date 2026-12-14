@@ -95,6 +95,22 @@ pub struct OverlayStyle {
     /// The fraction of its distance from the camera by which every drawn point moves towards it, so a
     /// polygon that cuts a curved hill's chord is not lost under the ground far away.
     pub depth_pull: f32,
+    /// A usable nav link's arc and end markers.
+    pub link_usable: [f32; 4],
+    /// A closed nav link's arc, cross and end markers.
+    pub link_closed: [f32; 4],
+    /// A nav link waiting for a tile.
+    pub link_waiting: [f32; 4],
+    /// An unattached nav link.
+    pub link_unattached: [f32; 4],
+    /// Half width of a nav link's arc, in pixels, the least it shows at a distance.
+    pub link_half_px: f32,
+    /// Half width of a nav link's arc, in metres, the least it shows close up.
+    pub link_half_m: f32,
+    /// Radius of a nav link's end marker, in pixels.
+    pub link_end_px: f32,
+    /// Radius of a nav link's end marker, in metres.
+    pub link_end_m: f32,
     /// The most bytes the contribution copies to the GPU in one frame.
     pub upload_budget: u64,
 }
@@ -124,6 +140,14 @@ impl Default for OverlayStyle {
             line_lift_m: 0.07,
             path_lift_m: 0.12,
             depth_pull: 0.002,
+            link_usable: [0.05, 0.95, 0.85, 1.00],
+            link_closed: [0.95, 0.12, 0.12, 1.00],
+            link_waiting: [0.95, 0.70, 0.10, 0.90],
+            link_unattached: [0.95, 0.15, 0.85, 0.95],
+            link_half_px: 3.0,
+            link_half_m: 0.09,
+            link_end_px: 7.0,
+            link_end_m: 0.30,
             upload_budget: 4 << 20,
         }
     }

@@ -2,18 +2,31 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use thrum_core::profile::Number;
+use thrum_core::profile::{Number, StateEncode};
 use thrum_sim3d::Vector3;
 
 use crate::{
-    NavAgent, NavLevel, NavTile, TILE_CELLS, TileBuilder,
+    NavAgent, NavLevel, NavLink, NavPoint, NavTile, TILE_CELLS, TileBuilder,
     agent::Grid,
-    coarse::Graph,
+    coarse::{CoarseLink, Graph},
     input::{Primitive, TileId, TilePrice, price},
     n,
-    state::{GateState, NavState, Queued, TileSlot, TileStatus},
+    state::{GateState, LinkState, NavState, Queued, TileSlot, TileStatus},
     tile::{Polygon, world},
 };
+
+/// A nav link whose two ends attach on usable tiles of this mesh.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct AttachedLink {
+    pub(crate) id: u32,
+    pub(crate) start: NavPoint,
+    pub(crate) end: NavPoint,
+    pub(crate) kind: u32,
+    pub(crate) bidirectional: bool,
+    pub(crate) cost: Number,
+    pub(crate) open: bool,
+    pub(crate) generation: u32,
+}
 
 /// A polygon's identity: its tile, then its index there. Searches break ties
 /// by this order.
@@ -196,6 +209,12 @@ pub struct NavMesh {
     totals: ReadyCounts,
     /// Saved crossings need the restored tile geometry once, before use.
     restored_routes: bool,
+    /// Open and closed links whose two ends attach on usable tiles, in id order.
+    pub(crate) attached_links: Vec<AttachedLink>,
+    /// Outgoing open attached links from each polygon: `(attached_index, forward)`.
+    pub(crate) links_from: BTreeMap<PolyRef, Vec<(usize, bool)>>,
+    /// Whether any open attached link has a cost below its straight distance.
+    pub(crate) has_shortcut_link: bool,
 }
 
 impl NavMesh {
@@ -213,6 +232,9 @@ impl NavMesh {
             scratch: Vec::new(),
             totals: ReadyCounts::default(),
             restored_routes: false,
+            attached_links: Vec::new(),
+            links_from: BTreeMap::new(),
+            has_shortcut_link: false,
         }
     }
 
@@ -221,6 +243,7 @@ impl NavMesh {
     pub fn build_whole(level: NavLevel<'_>, agent: NavAgent, builder: &mut TileBuilder) -> Self {
         let mut mesh = Self::new(agent);
         mesh.declare_gates(level);
+        mesh.declare_links(level);
         mesh.want(level_tiles(level, &agent));
         mesh.build_pending(level, builder);
         mesh
@@ -244,6 +267,9 @@ impl NavMesh {
         self.resident.clear();
         self.graph = Graph::default();
         self.search_bound = 0;
+        self.attached_links.clear();
+        self.links_from.clear();
+        self.has_shortcut_link = false;
     }
 
     /// Empty the tile cache. Answers do not change once [`Self::ready`] has run.
@@ -252,6 +278,9 @@ impl NavMesh {
         self.graph = Graph::default();
         self.search_bound = 0;
         self.cache.clear();
+        self.attached_links.clear();
+        self.links_from.clear();
+        self.has_shortcut_link = false;
     }
 
     /// Where readied bytes have come from since the mesh was made.
@@ -286,6 +315,7 @@ impl NavMesh {
     /// level built whole does, returning how many were built.
     pub fn build_pending(&mut self, level: NavLevel<'_>, builder: &mut TileBuilder) -> usize {
         self.declare_gates(level);
+        self.declare_links(level);
         let pending = std::mem::take(&mut self.state.queue);
         self.state.credit = 0;
         for entry in &pending {
@@ -298,6 +328,9 @@ impl NavMesh {
         }
         if !pending.is_empty() {
             self.state.usable_tiles_changed();
+        }
+        if !self.state.links.is_empty() {
+            self.refresh_links();
         }
         pending.len()
     }
@@ -314,6 +347,9 @@ impl NavMesh {
         self.state.queue.retain(|q| q.coord != coord);
         self.state.usable_tiles_changed();
         self.place(coord, price.identity, tile);
+        if !self.state.links.is_empty() {
+            self.refresh_links();
+        }
     }
 
     fn remove_resident(&mut self, coord: [i32; 2]) {
@@ -389,6 +425,169 @@ impl NavMesh {
         true
     }
 
+    /// Hold the state of every nav link the level declares: a link new to the
+    /// nav state starts with its declared fields and whether it is open, and a
+    /// declared link the level no longer declares leaves it. Links added by a
+    /// rule are kept.
+    pub fn declare_links(&mut self, level: NavLevel<'_>) {
+        if level.links.is_empty() && self.state.links.values().all(|link| link.added) {
+            return;
+        }
+        let state = &mut self.state;
+        let before = state.links.len();
+        state
+            .links
+            .retain(|id, link| link.added || level.link(*id).is_some());
+        let mut changed = state.links.len() != before;
+        for link in level.links {
+            if let std::collections::btree_map::Entry::Vacant(entry) = state.links.entry(link.id) {
+                state.link_high = state.link_high.wrapping_add(1);
+                entry.insert(LinkState {
+                    start: link.start,
+                    end: link.end,
+                    kind: link.kind,
+                    bidirectional: link.bidirectional,
+                    cost: link.cost,
+                    open: link.open,
+                    generation: state.link_high,
+                    added: false,
+                });
+                changed = true;
+            }
+        }
+        if changed {
+            self.refresh_links();
+        }
+    }
+
+    /// Add a nav link while the level runs. Changes no tile's bytes or
+    /// generation. Returns whether the link was accepted (all numbers finite
+    /// and any cost nonnegative).
+    pub fn add_link(&mut self, link: NavLink) -> bool {
+        let finite = [
+            link.start.x,
+            link.start.y,
+            link.start.z,
+            link.end.x,
+            link.end.y,
+            link.end.z,
+        ]
+        .iter()
+        .all(|v| v.is_finite());
+        let cost_ok = link
+            .cost
+            .is_none_or(|c| c.is_finite() && c >= Number::ZERO);
+        if !finite || !cost_ok {
+            return false;
+        }
+        self.state.link_high = self.state.link_high.wrapping_add(1);
+        let generation = self.state.link_high;
+        self.state.links.insert(
+            link.id,
+            LinkState {
+                start: link.start,
+                end: link.end,
+                kind: link.kind,
+                bidirectional: link.bidirectional,
+                cost: link.cost,
+                open: link.open,
+                generation,
+                added: true,
+            },
+        );
+        self.refresh_links();
+        true
+    }
+
+    /// Remove a nav link while the level runs. Changes no tile's bytes or
+    /// generation. Returns whether the link existed.
+    pub fn remove_link(&mut self, id: u32) -> bool {
+        if self.state.links.remove(&id).is_none() {
+            return false;
+        }
+        self.state.link_high = self.state.link_high.wrapping_add(1);
+        self.refresh_links();
+        true
+    }
+
+    /// Open or close a nav link. A change raises its generation and changes no
+    /// tile. Returns whether the link is known.
+    pub fn set_link_open(&mut self, id: u32, open: bool) -> bool {
+        let Some(link) = self.state.links.get_mut(&id) else {
+            return false;
+        };
+        if link.open != open {
+            link.open = open;
+            self.state.link_high = self.state.link_high.wrapping_add(1);
+            link.generation = self.state.link_high;
+            self.refresh_links();
+        }
+        true
+    }
+
+    /// Recompute attached nav links and their coarse graph edges from the
+    /// current nav state and usable tiles.
+    pub(crate) fn refresh_links(&mut self) {
+        self.attached_links.clear();
+        self.links_from.clear();
+        self.has_shortcut_link = false;
+        let mut coarse = Vec::new();
+        for (&id, &link) in &self.state.links {
+            let (Some(start), Some(end)) =
+                (self.nearest_point(link.start), self.nearest_point(link.end))
+            else {
+                continue;
+            };
+            let straight = (end.at - start.at).length();
+            let cost = link.cost.unwrap_or(straight).max(Number::ZERO);
+            let idx = self.attached_links.len();
+            self.attached_links.push(AttachedLink {
+                id,
+                start,
+                end,
+                kind: link.kind,
+                bidirectional: link.bidirectional,
+                cost,
+                open: link.open,
+                generation: link.generation,
+            });
+            if link.open {
+                if cost < straight {
+                    self.has_shortcut_link = true;
+                }
+                self.links_from.entry(start.poly).or_default().push((idx, true));
+                if link.bidirectional {
+                    self.links_from
+                        .entry(end.poly)
+                        .or_default()
+                        .push((idx, false));
+                }
+                if let (Some(start_comp), Some(end_comp)) = (
+                    self.component_of(start.poly),
+                    self.component_of(end.poly),
+                ) {
+                    coarse.push(CoarseLink {
+                        id,
+                        kind: link.kind,
+                        start_pos: start.at,
+                        end_pos: end.at,
+                        start_comp,
+                        end_comp,
+                        cost,
+                        bidirectional: link.bidirectional,
+                    });
+                }
+            }
+        }
+        self.graph.set_links(coarse);
+    }
+
+    /// Worst-case work bound for route pass reservation, including coarse link
+    /// nodes.
+    pub(crate) fn total_search_bound(&self) -> u64 {
+        self.search_bound + self.graph.link_node_bound()
+    }
+
     /// A piece of the level with these bounds was added, removed or moved:
     /// as [`Self::level_changed`], except that collision wholly inside a nav
     /// gate's box is the gate's leaf and changes no tile.
@@ -420,6 +619,9 @@ impl NavMesh {
         }
         for coord in &changed {
             self.remove_resident(*coord);
+        }
+        if !changed.is_empty() && !self.state.links.is_empty() {
+            self.refresh_links();
         }
         self.state.queue.retain(|q| !changed.contains(&q.coord));
         let rest = std::mem::take(&mut self.state.queue);
@@ -458,6 +660,7 @@ impl NavMesh {
         store: &dyn TileStore,
     ) -> StepReport {
         self.declare_gates(level);
+        self.declare_links(level);
         let mut report = StepReport::default();
         for (&coord, slot) in &mut self.state.slots {
             if slot.status == TileStatus::Admitted {
@@ -490,6 +693,9 @@ impl NavMesh {
         }
         if usable_dropped || !report.usable.is_empty() {
             self.state.usable_tiles_changed();
+            if !self.state.links.is_empty() {
+                self.refresh_links();
+            }
         }
         self.state.queue.retain(|q| !far.contains(&q.coord));
         report.dropped = far;
@@ -626,6 +832,9 @@ impl NavMesh {
                 .unwrap_or_else(|| TileBuilder::default().build(level, &agent, job.coord));
             self.place(job.coord, job.identity, tile);
             counts.built += 1;
+        }
+        if !self.state.links.is_empty() {
+            self.refresh_links();
         }
         if std::mem::take(&mut self.restored_routes) {
             self.check_restored_routes();

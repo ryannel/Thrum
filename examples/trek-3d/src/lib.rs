@@ -3,9 +3,17 @@
 //! stepped by the registered runtime from a recorded trace that rewinds and
 //! replays with corrected orders.
 
+mod links;
 mod rules;
 mod state;
 mod trace;
+
+pub use links::{
+    KIND_DROP, KIND_JUMP, KIND_LADDER, LINK_GOALS, LINK_REWINDS, LINK_TICKS, LINK_WINDOW,
+    LinkCrossing, LinkFrames, LinkHeldPath, LinkOrder, LinkTickRecord, LinkTraceResult,
+    LinkTrekState, LinkWitnesses, link_agents, link_frames, link_goal, link_level,
+    link_predicted_ticks, link_start, run_links,
+};
 
 pub use rules::{
     ALLOWANCE, Frames, GOALS, INTEREST_RADIUS, Observations, Order, agents, goal, start,

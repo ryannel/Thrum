@@ -73,6 +73,47 @@ pub struct OverlayRoute {
     pub corners: Vec<Vector3>,
 }
 
+/// Which end of an unattached nav link has no nearest point on the mesh.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkFault {
+    /// The start end has no nearest point.
+    Start,
+    /// The far end has no nearest point.
+    End,
+    /// Neither end has a nearest point.
+    Both,
+}
+
+/// What the overlay shows of a nav link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverlayLinkState {
+    /// Open and both ends attach on usable tiles.
+    Usable,
+    /// Closed by declaration or by a rule.
+    Closed,
+    /// One or both ends lie over a tile that is not yet usable.
+    WaitingForTile,
+    /// One or both ends have no nearest point on the built mesh.
+    Unattached(LinkFault),
+}
+
+/// One nav link, as the level or a rule placed it and the nav state holds it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OverlayLink {
+    /// Its identity.
+    pub id: u32,
+    /// Start end, snapped to its attached point on the mesh when attached.
+    pub start: Vector3,
+    /// Far end, snapped to its attached point on the mesh when attached.
+    pub end: Vector3,
+    /// Its kind, the game's number.
+    pub kind: u32,
+    /// Whether it may be taken in both directions.
+    pub bidirectional: bool,
+    /// Its state.
+    pub state: OverlayLinkState,
+}
+
 /// What the overlay draws.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct OverlayGeometry {
@@ -86,6 +127,8 @@ pub struct OverlayGeometry {
     pub path: Vec<Vector3>,
     /// Every nav gate of the level once, in identity order.
     pub gates: Vec<OverlayGate>,
+    /// Every nav link declared or added once, in identity order.
+    pub links: Vec<OverlayLink>,
     /// The routes of the characters asked for, in the order asked.
     pub routes: Vec<OverlayRoute>,
 }
@@ -142,6 +185,51 @@ impl NavMesh {
                 }
             }
         }
+        for (id, link) in self.state().links() {
+            let start_pt = self.nearest_point(link.start);
+            let end_pt = self.nearest_point(link.end);
+            let start = start_pt.map_or(link.start, |p| p.at);
+            let end = end_pt.map_or(link.end, |p| p.at);
+            let tile_missing = |p: Vector3| {
+                self.loaded(self.agent.tile_of(p.x, p.z)).is_none()
+            };
+            let state = if !link.open {
+                OverlayLinkState::Closed
+            } else {
+                match (start_pt, end_pt) {
+                    (Some(_), Some(_)) => OverlayLinkState::Usable,
+                    (None, Some(_)) => {
+                        if tile_missing(link.start) {
+                            OverlayLinkState::WaitingForTile
+                        } else {
+                            OverlayLinkState::Unattached(LinkFault::Start)
+                        }
+                    }
+                    (Some(_), None) => {
+                        if tile_missing(link.end) {
+                            OverlayLinkState::WaitingForTile
+                        } else {
+                            OverlayLinkState::Unattached(LinkFault::End)
+                        }
+                    }
+                    (None, None) => {
+                        if tile_missing(link.start) || tile_missing(link.end) {
+                            OverlayLinkState::WaitingForTile
+                        } else {
+                            OverlayLinkState::Unattached(LinkFault::Both)
+                        }
+                    }
+                }
+            };
+            out.links.push(OverlayLink {
+                id,
+                start,
+                end,
+                kind: link.kind,
+                bidirectional: link.bidirectional,
+                state,
+            });
+        }
         out
     }
 
@@ -190,6 +278,51 @@ impl NavMesh {
                 },
             })
             .collect();
+        for (id, link) in self.state().links() {
+            let start_pt = self.nearest_point(link.start);
+            let end_pt = self.nearest_point(link.end);
+            let start = start_pt.map_or(link.start, |p| p.at);
+            let end = end_pt.map_or(link.end, |p| p.at);
+            let tile_missing = |p: Vector3| {
+                self.loaded(self.agent.tile_of(p.x, p.z)).is_none()
+            };
+            let state = if !link.open {
+                OverlayLinkState::Closed
+            } else {
+                match (start_pt, end_pt) {
+                    (Some(_), Some(_)) => OverlayLinkState::Usable,
+                    (None, Some(_)) => {
+                        if tile_missing(link.start) {
+                            OverlayLinkState::WaitingForTile
+                        } else {
+                            OverlayLinkState::Unattached(LinkFault::Start)
+                        }
+                    }
+                    (Some(_), None) => {
+                        if tile_missing(link.end) {
+                            OverlayLinkState::WaitingForTile
+                        } else {
+                            OverlayLinkState::Unattached(LinkFault::End)
+                        }
+                    }
+                    (None, None) => {
+                        if tile_missing(link.start) || tile_missing(link.end) {
+                            OverlayLinkState::WaitingForTile
+                        } else {
+                            OverlayLinkState::Unattached(LinkFault::Both)
+                        }
+                    }
+                }
+            };
+            out.links.push(OverlayLink {
+                id,
+                start,
+                end,
+                kind: link.kind,
+                bidirectional: link.bidirectional,
+                state,
+            });
+        }
         out
     }
 }

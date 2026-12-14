@@ -7,10 +7,34 @@ use std::collections::BTreeMap;
 
 use thrum_core::{
     StableId,
-    profile::{Digest, StateDecode, StateDecodeError, StateEncode, StateReader},
+    profile::{Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader},
 };
+use thrum_sim3d::Vector3;
 
 use crate::{agent::tile_coord_fits_grid, route::Route};
+
+/// A nav link as the nav state holds it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LinkState {
+    /// Near end (the start of a one-way link).
+    pub start: Vector3,
+    /// Far end.
+    pub end: Vector3,
+    /// What sort of link it is, the game's number.
+    pub kind: u32,
+    /// Whether it may be taken in both directions.
+    pub bidirectional: bool,
+    /// Cost in path length units, or none for the straight distance between
+    /// the attached ends.
+    pub cost: Option<Number>,
+    /// Whether it is open.
+    pub open: bool,
+    /// Rises on each change to the link.
+    pub generation: u32,
+    /// Whether a rule added it while the level runs, rather than the level
+    /// declaring it.
+    pub added: bool,
+}
 
 /// A nav gate as the nav state holds it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +97,10 @@ pub struct NavState {
     pub(crate) routes: BTreeMap<StableId, Route>,
     /// The last route the route pass served a search for.
     pub(crate) cursor: Option<StableId>,
+    /// Each nav link declared by the level or added by a rule, by identity.
+    pub(crate) links: BTreeMap<u32, LinkState>,
+    /// Highest generation any nav link has had.
+    pub(crate) link_high: u32,
 }
 
 impl NavState {
@@ -104,6 +132,16 @@ impl NavState {
     /// Every nav gate, by identity.
     pub fn gates(&self) -> impl Iterator<Item = (u16, GateState)> + '_ {
         self.gates.iter().map(|(id, gate)| (*id, *gate))
+    }
+
+    /// A nav link's state.
+    pub fn link(&self, id: u32) -> Option<LinkState> {
+        self.links.get(&id).copied()
+    }
+
+    /// Every nav link, by identity.
+    pub fn links(&self) -> impl Iterator<Item = (u32, LinkState)> + '_ {
+        self.links.iter().map(|(id, link)| (*id, *link))
     }
 
     /// Characters that hold a route, in entity order.
@@ -166,12 +204,35 @@ impl StateEncode for NavState {
             id.0.encode(digest);
             route.encode(digest);
         }
-        self.cursor.is_some().encode(digest);
+        let has_links = !self.links.is_empty() || self.link_high != 0;
+        let tag = u8::from(self.cursor.is_some()) | if has_links { 2 } else { 0 };
+        tag.encode(digest);
         self.cursor.map_or(0, |id| id.0).encode(digest);
+        if has_links {
+            (self.links.len() as u64).encode(digest);
+            for (id, link) in &self.links {
+                id.encode(digest);
+                [link.start.x, link.start.y, link.start.z].encode(digest);
+                [link.end.x, link.end.y, link.end.z].encode(digest);
+                link.kind.encode(digest);
+                link.bidirectional.encode(digest);
+                link.cost.is_some().encode(digest);
+                link.cost.unwrap_or(Number::ZERO).encode(digest);
+                link.open.encode(digest);
+                link.generation.encode(digest);
+                link.added.encode(digest);
+            }
+            self.link_high.encode(digest);
+        }
     }
 
     fn is_finite(&self) -> bool {
         self.routes.values().all(StateEncode::is_finite)
+            && self.links.values().all(|link| {
+                [link.start.x, link.start.y, link.start.z].is_finite()
+                    && [link.end.x, link.end.y, link.end.z].is_finite()
+                    && link.cost.is_none_or(|c| c.is_finite())
+            })
     }
 }
 
@@ -248,10 +309,57 @@ impl StateDecode for NavState {
                 return Err(StateDecodeError::Invalid);
             }
         }
-        let known = bool::decode(reader)?;
+        let tag = u8::decode(reader)?;
+        if tag > 3 {
+            return Err(StateDecodeError::Invalid);
+        }
+        let known = tag & 1 != 0;
+        let has_links = tag & 2 != 0;
         let cursor = u128::decode(reader)?;
         if !known && cursor != 0 {
             return Err(StateDecodeError::Invalid);
+        }
+        let mut links = BTreeMap::new();
+        let mut link_high = 0;
+        if has_links {
+            let count =
+                usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
+            reader.charge_allocation(count.saturating_mul(64))?;
+            for _ in 0..count {
+                let id = u32::decode(reader)?;
+                let [sx, sy, sz] = <[Number; 3]>::decode(reader)?;
+                let [ex, ey, ez] = <[Number; 3]>::decode(reader)?;
+                let kind = u32::decode(reader)?;
+                let bidirectional = bool::decode(reader)?;
+                let has_cost = bool::decode(reader)?;
+                let cost_val = Number::decode(reader)?;
+                if (!has_cost && cost_val != Number::ZERO)
+                    || !cost_val.is_finite()
+                    || cost_val < Number::ZERO
+                {
+                    return Err(StateDecodeError::Invalid);
+                }
+                let open = bool::decode(reader)?;
+                let generation = u32::decode(reader)?;
+                let added = bool::decode(reader)?;
+                let link = LinkState {
+                    start: Vector3::new(sx, sy, sz),
+                    end: Vector3::new(ex, ey, ez),
+                    kind,
+                    bidirectional,
+                    cost: has_cost.then_some(cost_val),
+                    open,
+                    generation,
+                    added,
+                };
+                if links.insert(id, link).is_some() {
+                    return Err(StateDecodeError::Invalid);
+                }
+            }
+            link_high = u32::decode(reader)?;
+            if links.is_empty() && link_high == 0 {
+                return Err(StateDecodeError::Invalid);
+            }
         }
         Ok(Self {
             slots,
@@ -262,6 +370,8 @@ impl StateDecode for NavState {
             gate_high,
             routes,
             cursor: known.then_some(StableId(cursor)),
+            links,
+            link_high,
         })
     }
 }

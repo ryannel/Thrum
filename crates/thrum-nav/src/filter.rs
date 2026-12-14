@@ -13,8 +13,8 @@ use crate::MAX_AREA;
 
 const AREAS: usize = MAX_AREA as usize + 1;
 
-/// For each nav area a cost multiplier or a refusal, and what the asker may
-/// do at a shut nav gate.
+/// For each nav area a cost multiplier or a refusal, for each nav link kind a
+/// cost scale or a refusal, and what the asker may do at a shut nav gate.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavFilter {
     costs: [Number; AREAS],
@@ -23,6 +23,10 @@ pub struct NavFilter {
     opens: Option<Number>,
     /// Lock numbers held, sorted and without repeats.
     keys: Vec<u32>,
+    /// Nav link kinds whose cost is scaled, sorted by kind.
+    link_scales: Vec<(u32, Number)>,
+    /// Nav link kinds refused, sorted and without repeats.
+    refused_links: Vec<u32>,
 }
 
 impl Default for NavFilter {
@@ -32,13 +36,16 @@ impl Default for NavFilter {
 }
 
 impl NavFilter {
-    /// The default filter: every area at a cost of one, open gates only.
+    /// The default filter: every area at a cost of one, every link kind at a
+    /// scale of one, open gates only.
     pub fn new() -> Self {
         Self {
             costs: [Number::ONE; AREAS],
             refused: 0,
             opens: None,
             keys: Vec::new(),
+            link_scales: Vec::new(),
+            refused_links: Vec::new(),
         }
     }
 
@@ -63,6 +70,60 @@ impl NavFilter {
             self.refused |= 1 << area;
         }
         self
+    }
+
+    /// The same filter scaling a nav link kind's cost by `scale`, which must
+    /// be finite and above zero.
+    #[must_use]
+    pub fn link_scale(mut self, kind: u32, scale: Number) -> Self {
+        if scale.is_finite() && scale > Number::ZERO {
+            if let Ok(at) = self.refused_links.binary_search(&kind) {
+                self.refused_links.remove(at);
+            }
+            match self.link_scales.binary_search_by_key(&kind, |(k, _)| *k) {
+                Ok(at) => {
+                    if scale == Number::ONE {
+                        let _ = self.link_scales.remove(at);
+                    } else {
+                        self.link_scales[at].1 = scale;
+                    }
+                }
+                Err(at) if scale != Number::ONE => {
+                    self.link_scales.insert(at, (kind, scale));
+                }
+                Err(_) => {}
+            }
+        }
+        self
+    }
+
+    /// The same filter refusing a nav link kind: no search takes it.
+    #[must_use]
+    pub fn refuse_link(mut self, kind: u32) -> Self {
+        if let Ok(at) = self.link_scales.binary_search_by_key(&kind, |(k, _)| *k) {
+            let _ = self.link_scales.remove(at);
+        }
+        if let Err(at) = self.refused_links.binary_search(&kind) {
+            self.refused_links.insert(at, kind);
+        }
+        self
+    }
+
+    /// Whether a nav link kind is refused.
+    pub fn refuses_link(&self, kind: u32) -> bool {
+        self.refused_links.binary_search(&kind).is_ok()
+    }
+
+    /// A nav link kind's cost scale, none when it is refused.
+    pub fn link_multiplier(&self, kind: u32) -> Option<Number> {
+        if self.refuses_link(kind) {
+            return None;
+        }
+        Some(
+            self.link_scales
+                .binary_search_by_key(&kind, |(k, _)| *k)
+                .map_or(Number::ONE, |at| self.link_scales[at].1),
+        )
     }
 
     /// The same filter allowed to open shut gates, at an added cost for each
@@ -118,13 +179,20 @@ impl NavFilter {
         (lock == 0 || self.keys.binary_search(&lock).is_ok()).then_some(cost)
     }
 
-    /// The lowest multiplier among the areas it takes, which scales an
-    /// estimate so it stays a lower bound. One when it takes none.
+    /// The lowest multiplier among the areas and nav link scales it takes,
+    /// which scales an estimate so it stays a lower bound. One when it takes
+    /// none.
     pub fn lowest(&self) -> Number {
-        (0..=MAX_AREA)
+        let areas = (0..=MAX_AREA)
             .filter_map(|area| self.multiplier(area))
-            .reduce(Number::min)
-            .unwrap_or(Number::ONE)
+            .reduce(Number::min);
+        let links = self.link_scales.iter().map(|&(_, s)| s).reduce(Number::min);
+        match (areas, links) {
+            (Some(a), Some(l)) => a.min(l),
+            (Some(a), None) => a,
+            (None, Some(l)) => l,
+            (None, None) => Number::ONE,
+        }
     }
 }
 
@@ -140,17 +208,31 @@ impl StateEncode for NavFilter {
             self.costs[usize::from(area)].encode(digest);
         }
         self.refused.encode(digest);
-        self.opens.is_some().encode(digest);
+        let has_links = !self.link_scales.is_empty() || !self.refused_links.is_empty();
+        let tag = u8::from(self.opens.is_some()) | if has_links { 2 } else { 0 };
+        tag.encode(digest);
         self.opens.unwrap_or(Number::ZERO).encode(digest);
         (self.keys.len() as u64).encode(digest);
         for key in &self.keys {
             key.encode(digest);
+        }
+        if has_links {
+            (self.link_scales.len() as u64).encode(digest);
+            for &(kind, scale) in &self.link_scales {
+                kind.encode(digest);
+                scale.encode(digest);
+            }
+            (self.refused_links.len() as u64).encode(digest);
+            for &kind in &self.refused_links {
+                kind.encode(digest);
+            }
         }
     }
 
     fn is_finite(&self) -> bool {
         self.costs.iter().all(StateEncode::is_finite)
             && self.opens.is_none_or(|cost| cost.is_finite())
+            && self.link_scales.iter().all(|(_, s)| s.is_finite())
     }
 }
 
@@ -170,7 +252,12 @@ impl StateDecode for NavFilter {
             filter.costs[usize::from(area)] = cost;
         }
         filter.refused = u64::decode(reader)?;
-        let opens = bool::decode(reader)?;
+        let tag = u8::decode(reader)?;
+        if tag > 3 {
+            return Err(StateDecodeError::Invalid);
+        }
+        let opens = tag & 1 != 0;
+        let has_links = tag & 2 != 0;
         let cost = Number::decode(reader)?;
         if (!opens && cost != Number::ZERO) || !cost.is_finite() || cost < Number::ZERO {
             return Err(StateDecodeError::Invalid);
@@ -183,6 +270,50 @@ impl StateDecode for NavFilter {
         }
         if !filter.keys.windows(2).all(|pair| pair[0] < pair[1]) {
             return Err(StateDecodeError::Invalid);
+        }
+        if has_links {
+            let count =
+                usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
+            reader.charge_allocation(count.saturating_mul(8))?;
+            for _ in 0..count {
+                let kind = u32::decode(reader)?;
+                let scale = Number::decode(reader)?;
+                if !scale.is_finite() || scale <= Number::ZERO || scale == Number::ONE {
+                    return Err(StateDecodeError::Invalid);
+                }
+                filter.link_scales.push((kind, scale));
+            }
+            if !filter
+                .link_scales
+                .windows(2)
+                .all(|pair| pair[0].0 < pair[1].0)
+            {
+                return Err(StateDecodeError::Invalid);
+            }
+            let count =
+                usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
+            reader.charge_allocation(count.saturating_mul(4))?;
+            for _ in 0..count {
+                let kind = u32::decode(reader)?;
+                if filter
+                    .link_scales
+                    .binary_search_by_key(&kind, |(k, _)| *k)
+                    .is_ok()
+                {
+                    return Err(StateDecodeError::Invalid);
+                }
+                filter.refused_links.push(kind);
+            }
+            if !filter
+                .refused_links
+                .windows(2)
+                .all(|pair| pair[0] < pair[1])
+            {
+                return Err(StateDecodeError::Invalid);
+            }
+            if filter.link_scales.is_empty() && filter.refused_links.is_empty() {
+                return Err(StateDecodeError::Invalid);
+            }
         }
         Ok(filter)
     }

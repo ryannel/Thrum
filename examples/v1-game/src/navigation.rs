@@ -12,16 +12,24 @@ use thrum_sim3d::{FixedLevel, Heightfield, Piece, PieceBuilder, Vector3};
 
 use crate::{BankBoulder, RiverDepths};
 
+mod links;
 mod routes;
 mod store;
 mod walk;
+pub use links::{
+    AFTER_DROP, DROP_GROUND, DROP_LINK, DROP_TOP, JUMP_EAST, JUMP_LINK, JUMP_WEST, KIND_DROP,
+    KIND_JUMP, KIND_LADDER, LADDER_FOOT, LADDER_LINK, LADDER_TOP, LINK_ROUTE_ALLOWANCE,
+    LINK_SET_OFF, LINK_TILE_ALLOWANCE, LINK_WALKER, LinkValley, LinkWalkCounts, LinkWalker,
+    NEAR_BANK, PLATFORM_CENTER,
+};
 pub use routes::{
     FENCE_GATE, FROM, KEEPER, LEAF_LAYER, MARSH_AREA, ROUTE_ALLOWANCE, RouteCounts, RouteValley,
     RouteWalker, RouteWalkers, SET_OFF, STRAY, TILE_ALLOWANCE, TO, keeper_filter, stray_filter,
 };
 pub use store::{CookedTiles, NavStoreError, WalkLog, hex, now_ms, tile_places};
 pub use walk::{
-    ALLOWANCE, NavStoreProbe, NavWalkDriver, prepare, prepare_routes, prepare_with_store, selection,
+    ALLOWANCE, NavStoreProbe, NavWalkDriver, prepare, prepare_links, prepare_routes,
+    prepare_with_store, selection,
 };
 
 /// The bank kit's granite boulder mesh bounds, from

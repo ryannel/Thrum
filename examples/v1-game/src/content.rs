@@ -765,7 +765,7 @@ fn attach_selected(
             contributions.push(Box::new(water));
         }
         let navigation = launch_value("THRUM_NAVIGATION");
-        if matches!(navigation.as_deref(), Ok("1" | "routes")) {
+        if matches!(navigation.as_deref(), Ok("1" | "routes" | "links" | "links-closed")) {
             // THRUM_NAVIGATION_FROM opens the walk that many ticks on, for a held still or a later take.
             let from = match launch_value("THRUM_NAVIGATION_FROM") {
                 Ok(ticks) => ticks
@@ -773,11 +773,12 @@ fn attach_selected(
                     .map_err(|e| format!("THRUM_NAVIGATION_FROM: {e}"))?,
                 Err(_) => 0,
             };
-            // THRUM_NAVIGATION=routes runs WP7's keeper and stray instead of the reference walker.
-            let (walk, overlay) = if navigation.as_deref() == Ok("routes") {
-                crate::navigation::prepare_routes(&valley, from)
-            } else {
-                crate::navigation::prepare(&valley, from)
+            // THRUM_NAVIGATION=routes runs WP7's keeper and stray; links / links-closed runs WP4's link walker.
+            let (walk, overlay) = match navigation.as_deref() {
+                Ok("routes") => crate::navigation::prepare_routes(&valley, from),
+                Ok("links") => crate::navigation::prepare_links(&valley, from, true),
+                Ok("links-closed") => crate::navigation::prepare_links(&valley, from, false),
+                _ => crate::navigation::prepare(&valley, from),
             }
             .map_err(|e| e.to_string())?;
             host.world_mut()

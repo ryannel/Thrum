@@ -100,6 +100,7 @@ impl HeldPath {
             generations: self.generations.clone(),
             cost: N::ZERO,
             crossings: Vec::new(),
+            links: Vec::new(),
             filter: thrum_nav::NavFilter::new(),
         }
     }

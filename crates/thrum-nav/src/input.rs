@@ -71,6 +71,74 @@ impl NavGate {
     }
 }
 
+/// A nav link declared with a level or added by a rule: a way between two
+/// places that the mesh does not join and that a character crosses by a move
+/// of its game's own (a jump, a drop or a ladder).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NavLink {
+    /// The link's identity.
+    pub id: u32,
+    /// Near end (the start of a one-way link).
+    pub start: Vector3,
+    /// Far end.
+    pub end: Vector3,
+    /// What sort of link it is, the game's number, which the engine carries
+    /// and never reads.
+    pub kind: u32,
+    /// Whether the link may be taken in both directions.
+    pub bidirectional: bool,
+    /// Cost in the units of a path's length, or none for the straight
+    /// distance between the attached ends.
+    pub cost: Option<Number>,
+    /// Whether the link is open when declared.
+    pub open: bool,
+}
+
+impl NavLink {
+    /// A two-way nav link open by default, costing the straight distance
+    /// between its ends.
+    pub fn two_way(id: u32, start: Vector3, end: Vector3, kind: u32) -> Self {
+        Self {
+            id,
+            start,
+            end,
+            kind,
+            bidirectional: true,
+            cost: None,
+            open: true,
+        }
+    }
+
+    /// A one-way nav link from `start` to `end`, open by default, costing the
+    /// straight distance between its ends.
+    pub fn one_way(id: u32, start: Vector3, end: Vector3, kind: u32) -> Self {
+        Self {
+            id,
+            start,
+            end,
+            kind,
+            bidirectional: false,
+            cost: None,
+            open: true,
+        }
+    }
+
+    /// The same link with a given cost in path length units.
+    #[must_use]
+    pub fn with_cost(self, cost: Number) -> Self {
+        Self {
+            cost: Some(cost),
+            ..self
+        }
+    }
+
+    /// The same link starting open or closed.
+    #[must_use]
+    pub fn with_open(self, open: bool) -> Self {
+        Self { open, ..self }
+    }
+}
+
 /// What a nav build reads: a fixed level's collision and the pieces only
 /// navigation sees.
 #[derive(Clone, Copy)]
@@ -83,6 +151,8 @@ pub struct NavLevel<'a> {
     pub area_boxes: &'a [AreaBox],
     /// Nav gates, in any order.
     pub gates: &'a [NavGate],
+    /// Nav links declared for this nav agent, in any order.
+    pub links: &'a [NavLink],
 }
 
 impl<'a> NavLevel<'a> {
@@ -93,6 +163,7 @@ impl<'a> NavLevel<'a> {
             nav_boxes: &[],
             area_boxes: &[],
             gates: &[],
+            links: &[],
         }
     }
 
@@ -114,9 +185,20 @@ impl<'a> NavLevel<'a> {
         Self { gates, ..self }
     }
 
+    /// The same level with these nav links.
+    #[must_use]
+    pub fn with_links(self, links: &'a [NavLink]) -> Self {
+        Self { links, ..self }
+    }
+
     /// The gate with an identity.
     pub fn gate(&self, id: u16) -> Option<&NavGate> {
         self.gates.iter().find(|gate| gate.id == id)
+    }
+
+    /// The nav link with an identity.
+    pub fn link(&self, id: u32) -> Option<&NavLink> {
+        self.links.iter().find(|link| link.id == id)
     }
 
     /// Whether collision with these bounds is a gate's leaf.

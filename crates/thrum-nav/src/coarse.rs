@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use thrum_core::profile::Number;
 use thrum_sim3d::Vector3;
 
-use crate::{NavMesh, NavPoint, NavTile, PolyRef};
+use crate::{NavFilter, NavMesh, NavPoint, NavTile, PolyRef};
 
 /// Label polygons by the component their inner edges join them into.
 pub(crate) fn components(tile: &NavTile) -> Vec<u16> {
@@ -56,6 +56,17 @@ struct Portal {
     ends: [Component; 2],
 }
 
+pub(crate) struct CoarseLink {
+    pub(crate) id: u32,
+    pub(crate) kind: u32,
+    pub(crate) start_pos: Vector3,
+    pub(crate) end_pos: Vector3,
+    pub(crate) start_comp: Component,
+    pub(crate) end_comp: Component,
+    pub(crate) cost: Number,
+    pub(crate) bidirectional: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Graph {
     edges: BTreeMap<Edge, Vec<usize>>,
@@ -64,9 +75,31 @@ pub(crate) struct Graph {
     // breaks ties. Recycle slots so streaming does not grow the graph forever.
     portals: Vec<Portal>,
     free: Vec<usize>,
+    links: Vec<CoarseLink>,
+    links_starting_in: BTreeMap<Component, Vec<usize>>,
+    links_ending_in: BTreeMap<Component, Vec<usize>>,
 }
 
 impl Graph {
+    pub(crate) fn set_links(&mut self, links: Vec<CoarseLink>) {
+        self.links = links;
+        self.links_starting_in.clear();
+        self.links_ending_in.clear();
+        for (i, link) in self.links.iter().enumerate() {
+            self.links_starting_in
+                .entry(link.start_comp)
+                .or_default()
+                .push(i);
+            self.links_ending_in
+                .entry(link.end_comp)
+                .or_default()
+                .push(i);
+        }
+    }
+
+    pub(crate) fn link_node_bound(&self) -> u64 {
+        (self.links.len() as u64) * 2
+    }
     fn attach(&mut self, edge: Edge, portals: Vec<Portal>) {
         let mut ids = Vec::with_capacity(portals.len());
         for portal in portals {
@@ -138,6 +171,7 @@ impl Distances {
 pub(crate) struct Coarse {
     goal: Vector3,
     goal_component: Component,
+    portals_len: usize,
     to_goal: Distances,
     /// Coarse nodes settled, for the search's counts.
     pub(crate) settled: usize,
@@ -148,8 +182,15 @@ fn key(value: Number) -> u32 {
     value.max(Number::ZERO).to_bits()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum NodeOrder {
+    Portal(Order),
+    LinkStart(u32),
+    LinkEnd(u32),
+}
+
 impl NavMesh {
-    fn component_of(&self, poly: PolyRef) -> Option<Component> {
+    pub(crate) fn component_of(&self, poly: PolyRef) -> Option<Component> {
         let loaded = self.loaded(poly.tile)?;
         Some((poly.tile, *loaded.component.get(usize::from(poly.poly))?))
     }
@@ -197,45 +238,142 @@ impl NavMesh {
     }
 
     /// Search the coarse graph backwards from the goal.
-    pub(crate) fn coarse(&self, goal: NavPoint, budget: usize) -> Option<Coarse> {
+    pub(crate) fn coarse(
+        &self,
+        goal: NavPoint,
+        budget: usize,
+        filter: &NavFilter,
+    ) -> Option<Coarse> {
         let graph = &self.graph;
+        let portals_len = graph.portals.len();
+        let active_links = graph
+            .links
+            .iter()
+            .filter(|link| !filter.refuses_link(link.kind))
+            .map(|link| if link.bidirectional { 2 } else { 1 })
+            .sum::<usize>();
         // A partial traversal cannot safely prune the fine search.
-        if graph.portals.len() - graph.free.len() > budget {
+        if (portals_len - graph.free.len()) + active_links > budget {
             return None;
         }
         let goal_component = self.component_of(goal.poly)?;
         let mut to_goal = Distances::default();
         let mut open = BTreeSet::new();
-        for &node in graph.incident.get(&goal_component).into_iter().flatten() {
-            let cost = (graph.portals[node].middle - goal.at).length();
-            to_goal.set(node, cost);
-            open.insert((key(cost), graph.portals[node].order, node));
-        }
+        let relax = |to_goal: &mut Distances,
+                     open: &mut BTreeSet<(u32, NodeOrder, usize)>,
+                     node: usize,
+                     order: NodeOrder,
+                     value: Number| {
+            let old = to_goal.get(node);
+            if old.is_none_or(|previous| value < previous) {
+                if let Some(old) = old {
+                    open.remove(&(key(old), order, node));
+                }
+                to_goal.set(node, value);
+                open.insert((key(value), order, node));
+            }
+        };
+        let relax_component = |to_goal: &mut Distances,
+                               open: &mut BTreeSet<(u32, NodeOrder, usize)>,
+                               component: Component,
+                               from_pos: Vector3,
+                               base_cost: Number,
+                               skip_portal: Option<usize>| {
+            for &other in graph.incident.get(&component).into_iter().flatten() {
+                if Some(other) == skip_portal {
+                    continue;
+                }
+                let value = base_cost + (graph.portals[other].middle - from_pos).length();
+                relax(
+                    to_goal,
+                    open,
+                    other,
+                    NodeOrder::Portal(graph.portals[other].order),
+                    value,
+                );
+            }
+            for &link_i in graph.links_ending_in.get(&component).into_iter().flatten() {
+                let link = &graph.links[link_i];
+                if filter.refuses_link(link.kind) {
+                    continue;
+                }
+                let value = base_cost + (link.end_pos - from_pos).length() + link.cost;
+                relax(
+                    to_goal,
+                    open,
+                    portals_len + 2 * link_i,
+                    NodeOrder::LinkStart(link.id),
+                    value,
+                );
+            }
+            for &link_i in graph
+                .links_starting_in
+                .get(&component)
+                .into_iter()
+                .flatten()
+            {
+                let link = &graph.links[link_i];
+                if !link.bidirectional || filter.refuses_link(link.kind) {
+                    continue;
+                }
+                let value = base_cost + (link.start_pos - from_pos).length() + link.cost;
+                relax(
+                    to_goal,
+                    open,
+                    portals_len + 2 * link_i + 1,
+                    NodeOrder::LinkEnd(link.id),
+                    value,
+                );
+            }
+        };
+        relax_component(&mut to_goal, &mut open, goal_component, goal.at, Number::ZERO, None);
         let mut settled = 0;
         while let Some((_, _, node)) = open.pop_first() {
             settled += 1;
             let cost = to_goal.get(node).unwrap_or(Number::ZERO);
-            let portal = &graph.portals[node];
-            for component in portal.ends {
-                for &other in &graph.incident[&component] {
-                    if other == node {
-                        continue;
-                    }
-                    let value = cost + (graph.portals[other].middle - portal.middle).length();
-                    let old = to_goal.get(other);
-                    if old.is_none_or(|previous| value < previous) {
-                        if let Some(old) = old {
-                            open.remove(&(key(old), graph.portals[other].order, other));
-                        }
-                        to_goal.set(other, value);
-                        open.insert((key(value), graph.portals[other].order, other));
-                    }
+            if node < portals_len {
+                let portal = &graph.portals[node];
+                for component in portal.ends {
+                    relax_component(
+                        &mut to_goal,
+                        &mut open,
+                        component,
+                        portal.middle,
+                        cost,
+                        Some(node),
+                    );
+                }
+            } else {
+                let offset = node - portals_len;
+                let link_i = offset / 2;
+                let link = &graph.links[link_i];
+                if offset % 2 == 0 {
+                    // Standing at link.start_pos in start_comp.
+                    relax_component(
+                        &mut to_goal,
+                        &mut open,
+                        link.start_comp,
+                        link.start_pos,
+                        cost,
+                        None,
+                    );
+                } else {
+                    // Standing at link.end_pos in end_comp (reverse of bidirectional link).
+                    relax_component(
+                        &mut to_goal,
+                        &mut open,
+                        link.end_comp,
+                        link.end_pos,
+                        cost,
+                        None,
+                    );
                 }
             }
         }
         Some(Coarse {
             goal: goal.at,
             goal_component,
+            portals_len,
             to_goal,
             settled,
         })
@@ -249,16 +387,50 @@ impl Coarse {
     pub(crate) fn estimate(&self, mesh: &NavMesh, poly: PolyRef, at: Vector3) -> Option<Number> {
         let straight = (at - self.goal).length();
         let component = mesh.component_of(poly)?;
-        if component == self.goal_component {
+        if component == self.goal_component && !mesh.has_shortcut_link {
             return Some(straight);
         }
-        let mut bound: Option<Number> = None;
-        for &node in mesh.graph.incident.get(&component)? {
+        let mut bound: Option<Number> = (component == self.goal_component).then_some(straight);
+        for &node in mesh.graph.incident.get(&component).into_iter().flatten() {
             if let Some(rest) = self.to_goal.get(node) {
                 let value = (mesh.graph.portals[node].middle - at).length() + rest;
                 bound = Some(bound.map_or(value, |b: Number| b.min(value)));
             }
         }
-        bound.map(|b| b.max(straight))
+        for &link_i in mesh
+            .graph
+            .links_starting_in
+            .get(&component)
+            .into_iter()
+            .flatten()
+        {
+            let node = self.portals_len + 2 * link_i;
+            if let Some(rest) = self.to_goal.get(node) {
+                let value = (mesh.graph.links[link_i].start_pos - at).length() + rest;
+                bound = Some(bound.map_or(value, |b: Number| b.min(value)));
+            }
+        }
+        for &link_i in mesh
+            .graph
+            .links_ending_in
+            .get(&component)
+            .into_iter()
+            .flatten()
+        {
+            let link = &mesh.graph.links[link_i];
+            if !link.bidirectional {
+                continue;
+            }
+            let node = self.portals_len + 2 * link_i + 1;
+            if let Some(rest) = self.to_goal.get(node) {
+                let value = (link.end_pos - at).length() + rest;
+                bound = Some(bound.map_or(value, |b: Number| b.min(value)));
+            }
+        }
+        if mesh.has_shortcut_link {
+            bound
+        } else {
+            bound.map(|b| b.max(straight))
+        }
     }
 }

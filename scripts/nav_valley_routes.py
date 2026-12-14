@@ -83,6 +83,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--extent", type=int, nargs=2, default=[1280, 720])
     parser.add_argument("--routes", action="store_true", help="the route selection's views (WP7)")
+    parser.add_argument("--links", action="store_true", help="the link selection's views (WP4)")
     parser.add_argument("--wildlife", action="store_true", help="the wildlife selection's views (NPC WP3)")
     args = parser.parse_args()
     saved = json.loads((args.binding / "open-bank.json").read_text())
@@ -108,6 +109,18 @@ def main():
             "routes-walk-start": (*wide, ROUTES_START_END, ROUTES_START_END // 2),
             "routes-walk-finish": ((16.0, g(16.0, -22.0) + 32.0, -6.0), (18.0, g(18.0, -25.0), -25.0),
                                    ROUTES_FINISH_END, ROUTES_FINISH_END // 2),
+        }
+    if args.links:
+        g = lambda x, z: ground_height(args.binding, x, z)
+        views = {
+            "links-above": ((-24.0, g(-24.0, -3.0) + 28.0, 14.0),
+                            (-24.0, g(-24.0, -3.0) + 1.0, -4.0), 60, 20),
+            "links-jump-low": ((-10.0, g(-10.0, 4.0) + 2.5, 4.0),
+                               (-24.0, g(-24.0, -3.0) + 1.5, -3.0), 60, 20),
+            "links-platform-low": ((-28.0, g(-28.0, -11.0) + 3.2, -11.0),
+                                   (-36.5, g(-37.0, -3.0) + 1.8, -3.5), 60, 20),
+            "links-walk": ((-23.0, g(-23.0, -3.0) + 18.0, 12.0),
+                           (-25.0, g(-25.0, -3.0) + 1.0, -4.5), 1400, 700),
         }
     if args.wildlife:
         g = lambda x, z: ground_height(args.binding, x, z)
