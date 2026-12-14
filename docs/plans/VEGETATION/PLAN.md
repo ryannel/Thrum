@@ -52,6 +52,8 @@ both. Return the visit counts and costs by target to the lead.
 
 ## Open for the user
 
+- Assumption: the author can identify each independent scatter piece and supply a shared mesh and local pose for it. Contact preserves each piece’s shape and rotation, allowing its height to change independently.
+
 - Assumption: the game can supply a linear transmission texture for each distinct leaf UV layout and a matching atlas where it uses far crowns. Direct Sun is the light source for this effect.
 
 - Assumption: the flower needs RGB tint only. Retain any authored alpha in cooked data and leave cutout coverage texture-driven.
@@ -73,6 +75,18 @@ valley group, behind round one and the existing repairs, ahead of the bank work.
 public calls before settling the binding. Send the lead the examples, diagnostic output,
 retest revision and costs for the valley handoff. Leave tint correction to the game and
 stem visibility to WP11.
+
+## WP16 Two clients try placing a twig and a cluster on a bank
+
+Use the [trial](DESIGN.md#try-the-calls-wp16) before committing to a shipping interface. Log any proposed changes for planning before WP17.
+
+## WP17 A tilted twig and separate pieces of litter settle on shared ground
+
+Implement the [contact calculation](DESIGN.md#one-vertical-correction-per-independent-piece-wp17) and submission path. Keep the CPU guards small. WP18 holds the two device runs.
+
+## WP18 Walk past grounded litter as the bank changes detail
+
+Run the [crossing](DESIGN.md#edge-crossing-and-forest-cost-wp18) with independent generated inputs only. Return public calls, diagnostics, target costs and the verified retest revision to the lead for the valley handoff.
 
 ## WP6 Try the bank inputs from two glTF consumers
 

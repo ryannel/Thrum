@@ -1765,3 +1765,6 @@
 
 - 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
   [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP86 Two outside projects try painting and sampling ground · WP87 An outside game paints ground and samples its own surface layers · WP88 Paint stays anchored when a refined bank leaves memory and returns.
+
+- 2026-12-14 User via the lead, “Small repeated objects must stay on the ground across banks and page seams.” “The game and its art keep their owners.”
+  WP89 repeats contact through actual refined page admission. Existing CONTENT-LOOP products suffice. [Order and owners](../ARCHITECTURE.md#ground-contact-for-shared-instances).

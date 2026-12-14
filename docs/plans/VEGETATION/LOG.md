@@ -95,3 +95,6 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
 - 2026-12-14 Valley handoff. “Facing the sun should reveal coloured light filtered through a blade and less through its veins. A cloud or branch shadow should reduce it. Walking around the same shoot should still reveal a shaded face. Bark and stone should stay opaque.”
   “Please keep an eye on native and browser cost and give us a supported way to verify that the material is in use.”
   WP15 follows WP13 with an optional foliage texture and submitted diagnostics. Existing cooked factors and Sun inputs stay unchanged.
+
+- 2026-12-14 User via the lead, “Small repeated objects must stay on the ground across banks and page seams.” “The game and its art keep their owners.”
+  WP16–18 cover the public trial, shared placement and two-target proof after the earlier valley features. [Order and owners](../ARCHITECTURE.md#ground-contact-for-shared-instances).

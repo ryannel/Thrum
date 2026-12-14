@@ -40,3 +40,6 @@
 
 - 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
   [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP4 Walk over a tile corner from fine gravel to a distant hillside.
+
+- 2026-12-14 User via the lead, “Small repeated objects must stay on the ground across banks and page seams.” “The game and its art keep their owners.”
+  WP5 supplies the selected faces and coverage to VEGETATION before the material walk. [Order and owners](../ARCHITECTURE.md#ground-contact-for-shared-instances).

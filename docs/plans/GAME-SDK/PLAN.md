@@ -213,6 +213,10 @@ Link WP85’s providers before release.
 
 [Design](DESIGN.md#authoring-surface-layers)
 
+## WP89 A game reads grounded pieces after a refined bank returns
+
+Repeat [the crossing](DESIGN.md#grounded-instances-on-return) on real WP84 admission after WP88. Publish the installed examples and report the revision to the lead.
+
 ## WP79 An agent inspects the layers of a submitted frame
 
 ## WP80 An agent follows a pixel back to the authored instance

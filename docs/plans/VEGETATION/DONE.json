@@ -473,6 +473,115 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP16",
+      "name": "Two clients try placing a twig and a cluster on a bank",
+      "status": "not_started",
+      "depends_on": [
+        "TERRAIN:WP5"
+      ],
+      "quality_bar": "Two independent consumers can express full poses and distinguish missing support from contact using public data.",
+      "items": [
+        {
+          "id": "WP16.1",
+          "statement": "Run the rigid and cluster trials on generated ground. Check off-centre support after pitch and roll, changed bank, stable piece identity under reorder and missing then complete neighbour evidence without a GPU. Record: executable trial clients and decoded responses.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP16/verify.py clients"
+        },
+        {
+          "id": "WP16.2",
+          "statement": "The public calls suffice for both clients.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Can each client supply shared mesh keys and poses and read position and residency by ID without private imports, a second surface selector or site-specific geometry?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP17",
+      "name": "A tilted twig and separate pieces of litter settle on shared ground",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "The rigid support meets the selected face and each scatter piece independently touches without penetrating. Authored orientation, scale and horizontal placement survive.",
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "Compare resolved transforms, contact and minimum clearance to the independent overlay on the flat, ridge, fold, edge intersection, corner and vertical cases in the design. Include non-unit scales, reversed order, opposite quaternion signs, old yaw equivalence and repeated edits without drift. Reject the gap, burial, single-plane, root and endpoint substitutes. Guard: CPU geometry tests in ./dev check.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP17/verify.py contact"
+        },
+        {
+          "id": "WP17.2",
+          "statement": "Refuse the invalid pose, ID, support and geometry cases in WP16 atomically. Replay both views, tier overlap, Sun-only, culled, pending, missing and outside results. Check keys, positions, conservative bounds, history and last submission on neighbour edit, discard, eviction, slot reuse and re-entry. Guard: CPU binding and staging tests in ./dev check.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP17/verify.py lifecycle"
+        },
+        {
+          "id": "WP17.3",
+          "statement": "Shared geometry and accepted contact have one owner each.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Do colour, depth, motion and caster lists consume the same resolved placement for their view while retaining shared products and the original source pose across replacement?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP18",
+      "name": "Walk past grounded litter as the bank changes detail",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2\u2019s Tall Trees forest floor and Mount Shann approach for the continuous contact of litter, branches and shadows at walking height. Generated grazing and overhead views isolate the seam.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "On Metal and hardware Chrome compare actual submitted main, mirror and shadow geometry and placements against the public headless report across both detail directions, foliage crossover, edited neighbour, absence and return. Require nonempty draws on each side, both geometry modes, correct page keys and per-piece contact. Reject missing pieces, stale slots and mismatched builds. Record: decoded submitted buffers and selection receipts on both devices.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP18/verify.py draws"
+        },
+        {
+          "id": "WP18.2",
+          "statement": "Verify the full and reduced matched forest runs and all cost counters in the design on both targets. Reject growing unique mesh bytes with site count, settled contact recomputation or writes, edits scanning unrelated cells, portable limit overflow, missing timings or canopy tripwire failure. Record: capture-off workload and cost pairs by target.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP18/verify.py cost"
+        },
+        {
+          "id": "WP18.3",
+          "statement": "The twig and each strip stay seated through the crossing before and after the edit.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On mac-metal watch both T2 realtime crossings at walking speed and normal size. Step the transitions and compare fixed near-parallel and overhead pairs on each bank revision. 1. Does the whole patch read as naturally grounded beside the Tall Trees reference? 2. Does the tilted twig retain its lean with its support and shadow attached? 3. Do individual strips meet the fold on both sides without floating, burial or sliding? 4. Are both detail changes free of a visible seam, double image, pop or trailing shadow?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP18.4",
+          "statement": "The twig and each strip stay seated through the crossing before and after the edit.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On chrome-webgpu watch both T2 realtime crossings at walking speed and normal size. Step the transitions and compare fixed near-parallel and overhead pairs on each bank revision. 1. Does the whole patch read as naturally grounded beside the Tall Trees reference? 2. Does the tilted twig retain its lean with its support and shadow attached? 3. Do individual strips meet the fold on both sides without floating, burial or sliding? 4. Are both detail changes free of a visible seam, double image, pop or trailing shadow?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "Try the bank inputs from two glTF consumers",
       "status": "not_started",

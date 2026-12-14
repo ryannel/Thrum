@@ -28,6 +28,40 @@ Blend scree, exposed rock, soil and needles by authored coverage, height and slo
 
 Dress the bend with FOREST-ASSETS WP1's accepted CC0 forest-floor material, granite and deadwood. Resolve the cooked products for each target through CONTENT-LOOP and seat both props at unit scale with local y = 0 against the ground. On Mac and hardware Chrome compare the product hashes bound by the material and prop draws with the accepted target pins. The walk follows detail travelling through the rough shallows to the quieter pool, then turns uphill toward the planting area. The waterfall remains a separate island commission.
 
+## The drawn ground (WP5)
+
+A twig lying across the bank must meet the ridge the viewer sees, even when one side
+coarsens. WP1 already selects the triangles. The proving ground's ForestValley ground
+queries deliberately keep fine collision. Leave them, water, masks and gameplay alone.
+
+Expose WP1 selection through reusable engine code on the existing cooked draw boundary.
+Try a headless footprint reader and a tile draw caller on generated pages before freezing
+the interface. Both use an immutable selection per view, keyed by publication, page ID
+and generation, level, stitched neighbours and any vertex displacement in that submission.
+Use decoded draw positions in world metres and final connectivity. A caller can replay
+that selection without a device. Return the covering triangle and interpolated point at
+x/z and enumerate all faces intersecting a projected footprint, with their keys. Index
+by tile and occupied cell at prepare, sharing the draw topology. One lookup visits a
+cell and its incident faces, a footprint only overlapped cells and their faces. Charge
+index bytes per resident level and live selection metadata per tile and view. Reuse
+unchanged pages and report changed keys including restitched neighbours.
+
+Closed outer edges count. Break shared-edge and vertex ties by stable tile and face order
+with identical edge heights. Include both sides for an area crossing. Distinguish outside
+from missing coverage and report required and resident generations even on partial results.
+Pin the complete set through submission. Defer replacement until the matching pages and
+dependent draws are ready or omit and count the affected instances when support is absent.
+Never mix generations, silently query a fine fallback or advance accepted evidence on discard.
+The project can supply a bounded set of resident pages today. WP84 later drives admission.
+
+On a generated four-tile fold use the WP1 diagonal example, a raised interior vertex
+removed at coarse detail and a neighbour whose edge alone changes. Compare queries with
+an independent scan of decoded selected draw triangles at the fold, seam, corner, outer
+edge and just outside. Exercise refine, coarsen, reordered pages, partial admission,
+replacement with changed heights under reused IDs, eviction, slot reuse and return.
+Show the fine query stays fixed across view changes. Count visits and allocations on a
+held selection and on a single page edit. WP18 in VEGETATION proves actual submissions.
+
 ## Walking-scale materials for an SDK valley
 
 From 50 cm the gravel catches a raking Sun against damp loam. Walking across a tile corner keeps the

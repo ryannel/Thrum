@@ -12,6 +12,10 @@ Resume the unmerged `build/terrain-d3d6d530` work at `9adc218736f9` from the [bu
 
 ## WP2 Follow a small running river through the dressed valley
 
+## WP5 A client can locate the triangles drawn across a tile edge
+
+Start after round one, before WP4. Try both [callers](DESIGN.md#the-drawn-ground-wp5) first. Give VEGETATION the replay example and generation diagnostics.
+
 ## WP4 Walk over a tile corner from fine gravel to a distant hillside
 
 [Design](DESIGN.md#walking-scale-materials-for-an-sdk-valley). Use WP1 transitions and WP2 fields before WP3 dressing. Supply the reusable bank for SDK proof.

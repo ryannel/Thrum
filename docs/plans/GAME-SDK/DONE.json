@@ -2931,6 +2931,41 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP89",
+      "name": "A game reads grounded pieces after a refined bank returns",
+      "status": "not_started",
+      "depends_on": [
+        "VEGETATION:WP18"
+      ],
+      "quality_bar": "Red Dead Redemption 2\u2019s Tall Trees forest floor and Mount Shann approach for the continuous contact of litter, branches and shadows at walking height. Generated grazing and overhead views isolate the seam.",
+      "items": [
+        {
+          "id": "WP89.1",
+          "statement": "Through the installed crate and guide examples resolve string and piece IDs, quaternion or legacy yaw and shared product keys. Check WP17 refusals, failed catalog replacement and stable unrelated placements. Guard: CPU project and report tests in ./dev check.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP89/verify.py project"
+        },
+        {
+          "id": "WP89.2",
+          "statement": "For the WP88 walk across both refinement rates compare submitted contact and headless generations through delay, reversal, eviction, slot reuse, first return and edited restart. Require both trial caps, shared product reuse and no unsupported draw. Record: target-specific selection, contact and residency receipts.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP89/verify.py mac-metal"
+        },
+        {
+          "id": "WP89.3",
+          "statement": "For the WP88 walk across both refinement rates compare submitted contact and headless generations through delay, reversal, eviction, slot reuse, first return and edited restart. Require both trial caps, shared product reuse and no unsupported draw. Record: target-specific selection, contact and residency receipts.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP89/verify.py chrome-webgpu"
+        }
+      ]
+    },
+    {
       "id": "WP79",
       "name": "An agent inspects the layers of a submitted frame",
       "status": "parked",

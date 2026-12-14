@@ -8454,6 +8454,23 @@ allocation. Index only occupied cells, reuse unchanged tile products outside the
 neighbourhood and measure collision build, query, cook, solve, upload and resident costs against base.
 Prototype conversion and a seam query with the WP74 clients before settling the manifest.
 
+### Grounded instances on return
+
+WP89 extends WP71's project bindings with an optional full rotation and either a local
+support or a list of keyed shared piece products and local poses, using
+[VEGETATION's contract](../VEGETATION/DESIGN.md#ground-contact-for-shared-instances-wp16wp18).
+Keep legacy yaw, ordinary inert placements and gameplay unchanged. Carry this through
+project validation, dependency keys, installed public calls and headless reports by string
+ID and piece. A project uses the existing cooked meshes and WP84 admission, with TERRAIN
+providing the selected faces for each resident patch. Include split neighbour faces.
+Charge retained leases and instance data against the existing trial caps.
+
+Repeat WP88's delayed crossing, reversal, eviction, slot reuse and return with the WP18
+sample across 2× and 4× joins. Restart with an edited patch under the same IDs. Compare
+the first admitted submission and the headless report to the new decoded faces. Keep the
+old catalog usable on failed replacement. Document the two public examples and refusal
+cases in the installed guide. The game and art stay external.
+
 ### Consumer acceptance after SDK proof
 
 The team's 13 December answers distinguish their trial from the independent SDK fixtures. Provide the public

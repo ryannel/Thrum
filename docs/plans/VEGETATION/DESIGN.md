@@ -289,6 +289,106 @@ resident and upload bytes, CPU preparation, foliage and shadow GPU costs and who
 time. Use the canopy tripwire under load. Keep the verifier and receipts in the WP15
 working folder.
 
+## Ground contact for shared instances (WP16–WP18)
+
+Seen along the soil, a pitched twig rests at its authored support and separate slivers
+sit on both sides of a fold. Seen from above they retain their layout through a change
+of detail and an edited bank. This extends the existing yaw-only FoliageInstance path
+for stationary solid and cutout geometry. Ordinary plants, wind and far crowns keep
+their existing behaviour. Game placement and art stay with their owners. Use independent
+generated fixtures only. Private reports and material stay local, outside qualification
+and source control.
+
+### Try the calls (WP16)
+
+Before shipping, write two small Rust clients against a trial public surface. One places
+a tilted twig, edits the bank and reads its contact without a device. The other repeats
+a litter cluster, reverses input order and queries an incomplete then complete footprint.
+Use [TERRAIN WP5](../TERRAIN/DESIGN.md#the-drawn-ground-wp5). Return interface problems
+to planning before WP17. No caller should unpack GPU buffers or reconstruct page choice.
+
+Offer an opt-in batch beside unchanged yaw literals. Use stable site ID, world root in
+metres, positive uniform scale and finite unit quaternion (xyzw, local to world, canonical
+sign). Replace the yaw component with that full rotation, preserving the existing clockwise
+yaw convention for converted calls. Compose site after local piece transform. Retain the
+source pose separately and resolve afresh from it. Reject conflicting rotations, invalid
+quaternions, invalid scale, duplicate IDs within their scope, missing geometry and nonfinite
+supports before replacing a good batch. A rigid object names a local support on its mesh.
+A scatter declares each independent piece by stable local ID, shared mesh and local pose.
+Use the same piece IDs and support semantics across authored geometry tiers. Resolve both
+members during overlap. Require stationary geometry, with no wind displacement at contact.
+
+### One vertical correction per independent piece (WP17)
+
+For rigid geometry transform the support by the authored pose, sample the selected face
+at its world x/z and add ground y minus support y to the whole instance. Preserve rotation,
+scale and horizontal location. The author chooses a viable support. A single contact
+cannot guarantee clearance for an arbitrarily oriented rigid body.
+
+For scatter take the maximum of ground y minus piece y over each piece's entire projected
+mesh, allowing negative corrections for high pieces. Use actual indexed triangles of
+the bound tier. Clip each transformed face against overlapping terrain triangles in x/z,
+carrying piece y at the clipped vertices. The difference is affine on each intersection,
+so the maximum occurs at a vertex, including edge intersections and terrain peaks inside
+a face. Clip in piece barycentric space to retain vertical faces. Break equal maxima by
+stable face and vertex order. Translate just that piece by the maximum. This gives contact
+and no penetration with the authored orientation intact. Use geometric surfaces, including
+the backing of a cutout. Document that authors must trim transparent margins at supports.
+A single fitted plane or root correction cannot do this. On a flat tile two pieces starting
+at +3 and −2 cm need −3 and +2 cm respectively. A level strip crossing a 4 cm ridge with
+both ends on flat ground needs +4 cm even though endpoint samples give zero.
+
+Keep shared cooked geometry per distinct piece product. Group instances across sites by
+cell, product, material and tier. Keep compact transforms and offsets, never a site mesh.
+Use WP5 spatial groups with conservative vertical page ranges before resolution, then
+correct placement, normals, bounds, view and Sun lists together. Ground casters against
+the receiving view's selection, including Sun-only support. Bind the appropriate selection
+for a mirror. Invalidate C07 on changed contact, topology, tier or return after absence.
+Commit with the draw, restoring prior buffers after discard. Key reuse by site and piece
+pose, product, tier and all intersected page and edge keys. Index dependants by covered
+pages including neighbours beyond the root. Resolve changed candidates ahead of handoff.
+Retain the complete previous selection until ready where possible. Suppress incomplete
+sites as a unit under TERRAIN's missing coverage rule. Release leases after last use.
+
+Expose CPU results by selection, view, site, piece and tier, including authored and
+resolved transforms, world contact and supporting face, required and resident page keys,
+product keys and missing or outside reason. Distinguish predicted placement, culled,
+pending and last submitted state with submission identity. Allow headless replay of a
+submitted selection and enumeration independent of visibility. No GPU wait or readback
+to advance. Receipt generation for qualification is opt-in.
+
+### Edge crossing and forest cost (WP18)
+
+Generate a bank with a ridge, hollow and stitched tile edge. Repeat an asymmetric twig
+with off-centre support and four separately posed strips, including the flat and ridge
+controls above, a diagonal crossing and an edge intersection maximum. Vary site scale
+and all rotation axes. Put one cluster across the seam with its root on the unchanged
+side. Raise and lower the neighbour under the same IDs. Force a real surface change
+in both detail directions and a separate plant tier change. Compare every piece to an
+independent exhaustive triangle overlay on CPU, including shared corners, vertical
+faces and reversed order. State the world-space rounding tolerance from input and
+transform precision, small enough to reject an injected 1 cm gap or burial. Reject
+stale pages, a fitted plane, root-only and vertex-only controls. Compare actual submitted
+draw inputs and decoded page geometry to headless evidence, including culled and Sun-only
+cases, discard, missing neighbour, slot reuse and return. Check main, mirror and shadow.
+Take T2 fixed grazing and overhead pairs before and after the edit, and realtime traversals
+both ways on Mac Metal and hardware Chrome. Frame individual contacts at full resolution.
+
+Use WP5's full and reduced forest routes and counts. Include four-piece sites throughout
+the near cover. At 126,041 such sites even one tier has 504,164 offsets, about 2 MB at
+four bytes each before transforms, keys, bounds and view copies. Charge those separately.
+Preparation scales with changed candidate pieces and overlapping face pairs. Cache rest
+geometry and cell indices, reuse scratch, update only dirty ranges. No global rescan on
+a local edit. On each target compare the same shared placements with fixed precomputed
+transforms against contact enabled, capture off, for bind, held, walking, edit, eviction
+and return. Keep visible workloads matched on unchanged ground. Report candidate and
+resolved counts, clipped pairs, CPU time and tails, peak scratch, resident CPU and GPU
+bytes by owner, uploads, draws, submitted pieces, GPU spans, waits, frame times and load.
+Prove fixed unique mesh bytes as sites multiply, zero settled contact work and writes,
+bounded edit scope and portable binding fit. Apply the canopy collapse tripwire against
+matched fixed placements. Use registry selection and measured equal-look wins for any
+native acceleration. Keep timing records separate from visual captures.
+
 ## Stem and petal tint (WP10)
 
 CONTENT-LOOP WP20 accepts extra attributes without selecting them. WP21 and VEGETATION
