@@ -142,9 +142,9 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP47-review.md)
 
-## WP53 The heaped-knob and anchored-bank device checks run on small targets, and the hourly GPU check stops timing out on them
+## WP53 The plume cloud device checks compile only the pipelines they run, and the hourly GPU check stops timing out on them
 
-Change no production shader or look. [Design](DESIGN.md#the-heaped-knob-and-anchored-bank-checks-on-small-targets-wp53)
+Preserve rendered cloud output and gameplay pipeline closure. [Design](DESIGN.md#plume-shader-compilation-in-the-cloud-device-checks-wp53)
 
 ## WP48 A cloud cost tripwire that trips is answered by what its builder found, and never by the script
 
@@ -166,7 +166,7 @@ Change no production shader or look. [Design](DESIGN.md#the-heaped-knob-and-anch
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
-Integrate WP43–52 and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
+Integrate WP43–53 and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
 
 ## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 

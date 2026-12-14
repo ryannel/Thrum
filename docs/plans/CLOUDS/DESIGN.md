@@ -4259,32 +4259,74 @@ traced a frame, which a shared GPU cannot blur, with frame time beside it as a t
 no item: the decision and the resolve are the same code on both targets, and WP32's valley inspections
 judge the integrated sky there.
 
-## The heaped-knob and anchored-bank checks on small targets (WP53)
+<a id="the-heaped-knob-and-anchored-bank-checks-on-small-targets-wp53"></a>
 
-In `main`'s hourly `gpu-tests` run on `86c5bf423`
-(`.git/orchestrate/main-checks/gpu-tests/logs/20261214-192947-86c5bf423bb7-4809-769.stdout`), the only two
-cases across the workspace that still hit the profile's 60 s guard—and hit it again on their isolated serial
-retries (`60.013 s / 60.006 s` at 70.6 runnable threads and `60.009 s / 60.006 s` at 120.8 runnable threads),
-leaving the run `UNJUDGED` (`exit 75`)—are:
+## Plume shader compilation in the cloud device checks (WP53)
 
-- `thrum-clouds` `shade::tests::heaped_knobs_reach_the_submitted_recording` (`crates/thrum-clouds/src/shade/tests.rs`,
-  45 timeouts across retained runs including 24 under its pre-WP46 name). It prepares a full
-  `FrameHost<StillWorld, SyntheticScene>` and `Shade` twice (`for value in [0, 1]`) and marches a `[258, 258]`
-  sky (`66,564` rays each run) only to read two uniform header words (`quality::READER` walk selection and
-  `quality::LOCAL_LIGHT` value `0` and `1`), neither of which invalidates pipelines or history.
-- `thrum-clouds::it` `between_centres_gpu::anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`
-  (`crates/thrum-clouds/tests/between_centres_gpu.rs`, 41 timeouts across retained runs). Its shared helper
-  `submitted_depths` (also called by `heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear`)
-  fills a `12³`-part volume and marches three `[66, 66]` frames at a `5.0` m step (`light_samples: 0`) only to
-  read one centre sky texel, one ground Sun texel, and `weather_volume().keys` across `invalidate_history()`
-  and a 200 m camera move.
+In `main`'s hourly `gpu-tests` runs from `86c5bf423` through `9903a54e5`
+(`.git/orchestrate/main-checks/gpu-tests/logs/20261214-*.stdout`), the two cases in `CLOUDS` that hit
+`.config/nextest.toml`'s 60 s guard on both their parallel pass and their serial retry under concurrent
+builder CPU contention (`55.5–120.8` runnable threads on 14 cores), leaving the run `UNJUDGED`
+(`exit 75`), plus one near-limit sibling that reached `52.26 s` and `56.78 s` on the first pass, all share
+one cause: CPU-contended `naga` WGSL-to-MSL translation and uncached `MetalCompilerService` pipeline
+compilation under `HeapedForm::Plumes` (`const WEATHER_SHARED_KEYS: bool = true`):
 
-WP53 moves both device tests to [the smallest world and target](../../../ORCHESTRATE.md#what-keeps-the-merge-tier-fast)
-without changing any production shader, pipeline or look. `heaped_knobs_reach_the_submitted_recording` prepares
-its host once on a small target and exercises both `quality::LOCAL_LIGHT` values (`0` and `1`) alongside
-`quality::READER` on submitted recordings. `submitted_depths` and `anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`
-use the smallest render/sky extent, march step and volume grid at which both callers' transmission, Sun
-optical-depth, clear-column, history-reset and 200 m key-stamp assertions hold at the same or tighter
-tolerances. Both remain device cases in their existing binaries with `.config/nextest.toml`'s 60 s guard and
-zero retries unchanged and `thrum-clouds`'s device-requiring test count no higher. The target is `3.0 s` or
-less per case alone and `20 s` or less in a loaded `./dev gpu-tests` run beside active builders.
+- Under `Stops::SparseSky`, `Layer::active_extent()` already dispatches `render_extent.div_ceil(2)`
+  (`[32, 32]` = `1,024` rays in `shade::tests::heaped_knobs_reach_the_submitted_recording` and `[33, 33]` =
+  `1,089` rays in `between_centres_gpu::anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`),
+  and once `MetalCompilerService` has cached the compiled pipelines (`203401`), `anchored_bank` finishes all
+  setup, three submitted frames and readbacks in `0.580 s` at `42.1` runnable threads. Its `HeapedForm::Puffs`
+  sibling `heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear` runs `submitted_depths`
+  twice at the same extent, step and `12³` volume in `1.29–5.58 s` with zero timeouts.
+- With `WEATHER_SHARED_KEYS = true`, `Layer::new` (`crates/thrum-clouds/src/layer/prepare.rs`)
+  unconditionally includes `light_cache.wgsl` and all three trace entry points and compiles four
+  `TRACE_SHADER` compute pipelines (`trace`, `trace_sky`, `trace_surface`, `fill_light_cache`) for
+  `Stops::SparseSky`—even when `!light_cache.enabled` (`volume.coarse.is_empty()`, as in `anchored_bank`)
+  can never dispatch `fill_light_cache` or read the cache, and when `refresh_stride == 1` dispatches neither
+  `trace_sky` nor `trace_surface`. Leaving `Stops` (`SPARSE_STOPS`), `LIGHT_CACHE_ENABLED` and coarse-level
+  presence as runtime uniform/buffer checks keeps dead `ground_plume_path`, cache-reader and sparse-brick
+  traversal call trees live in every `Layer` and `SunPath` compile, and `SunPath::new`
+  (`crates/thrum-clouds/src/sun_path.rs`) compiles its density-free `ground` and `far` entry points from the
+  same volume-density shader module as `path`.
+- `heaped_knobs_reach_the_submitted_recording` (`crates/thrum-clouds/src/shade/tests.rs`) prepares two full
+  `FrameHost` and `Shade` instances (`for value in [0, 1]`) at `256` weather and Sun sizes, and
+  `Observed::rebuild` unconditionally compiles and dispatches an unused fifth `TRACE_SHADER` compute pipeline
+  (`diagnostic::Probe::new`) on each host (`10` `TRACE_SHADER` and `6` `SunPath` pipeline builds in one test).
+- `placed_shade_gpu::local_volume_traversal_keeps_placed_cloud_and_shadow_in_clear_weather`
+  (`crates/thrum-clouds/tests/placed_shade_gpu.rs`, `Stops::Centre`, `HeapedForm::Plumes`, `coarse: []`)
+  compiles one `TRACE_SHADER` entry point plus `SunPath`, yet still translates unused `trace_sky`,
+  `trace_surface` and `light_cache.wgsl` entry points and dead cache/coarse branches and compiles `SunPath`'s
+  `ground` and `far` from the volume-density module, reaching `52.26 s` (`194253`) and `56.78 s` (`203401`).
+
+WP53 removes that dead shader and pipeline compilation while preserving rendered cloud output and gameplay
+pipeline closure:
+
+1. **Live-only `Layer` and `SunPath` pipeline compilation.** When `!light_cache.enabled` (fixed for the
+   `Layer`'s lifetime when `volume.coarse` is empty or exceeds the storage binding limit), `Layer::new` skips
+   compiling `fill_light_cache` and folds disabled local-light-cache code out of `trace_shader`. When
+   `Stops::SparseSky` is prepared at `refresh_stride == 1`, `Layer::new` skips compiling `trace_sparse`
+   (`trace_sky` and `trace_surface`) up front; gameplay (`refresh_stride > 1`) still compiles `trace_sparse`
+   at `Layer::new` so Play-phase pipeline closure holds, and if `cloud refresh exponent` later raises
+   `stride > 1` on a layer prepared at `1`, `Layer` prepares `trace_sparse` on that `EffectHistory` change so
+   sparse sky and surface tracing still run. `Layer`'s trace shader and `SunPath` fold compile-time `Stops`
+   (`SPARSE_STOPS`) and coarse-level presence so dead `ground_plume_path`, unused entry points and dead
+   coarse-brick traversal are omitted from compilation, and `SunPath` compiles its density-free `ground` and
+   `far` passes from a small module separate from the `WEATHER_SHARED_KEYS` volume-density module.
+2. **Single-host knob fixture without unused diagnostic probes.** `Observed` compiles and encodes
+   `diagnostic::Probe` only when stage observation is requested (the ignored stage-snapshot diagnostics),
+   never for `heaped_knobs_reach_the_submitted_recording`. `heaped_knobs_reach_the_submitted_recording`
+   prepares one `FrameHost` and `Shade` on small weather, Sun and volume extents and exercises both
+   `quality::LOCAL_LIGHT` selections (`0` and `1`) alongside `quality::READER` across consecutive submitted
+   recordings on that host without rebuilding pipelines.
+3. **Proof without invented sub-60 s gates.** All four cases (`heaped_knobs_reach_the_submitted_recording`,
+   `anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key`,
+   `heaped_column_reaches_the_submitted_trace_and_sun_when_map_taps_are_clear` and
+   `local_volume_traversal_keeps_placed_cloud_and_shadow_in_clear_weather`) remain Metal device cases in their
+   existing binaries with all assertions at the same or tighter tolerances, `.config/nextest.toml`'s 60 s
+   `gpu-tests` guard and zero retries unchanged, and `thrum-clouds`'s device-requiring test count no higher
+   (WP53.1). Following [the project timing rule](../../../ORCHESTRATE.md#what-is-proved-and-how-hard), WP53.2
+   invents no sub-60 s wall-time threshold on the shared machine: it records before-and-after created-pipeline
+   counts and preparation-versus-execution phase timings on the three `HeapedForm::Plumes` `Shade` cases and
+   verifies a `./dev gpu-tests -p thrum-clouds` run under recorded concurrent builder load in which every
+   selected case passes on its first attempt inside the 60 s guard with no timeout, retry or `UNJUDGED`
+   verdict.
