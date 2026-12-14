@@ -147,6 +147,22 @@ fn checked_game() -> ExitCode {
     let game = Game::new();
     game.check("", None);
     game.check("static DATA: [u32; 2] = [1,2];", None);
+    game.check(
+        "pub struct Once(pub u32); pub static BONUS: Once = Once(50);",
+        None,
+    );
+    game.check(
+        "mod rewards { pub struct AtomicU32(pub u32); }
+         use rewards::AtomicU32 as OnceLock;
+         static BONUS: Option<OnceLock> = Some(OnceLock(50));
+         static EXTRA: rewards::AtomicU32 = rewards::AtomicU32(10);",
+        None,
+    );
+    game.check(
+        "mod std { pub mod sync { pub struct Mutex(pub u32); } }
+         static BONUS: std::sync::Mutex = std::sync::Mutex(50);",
+        None,
+    );
     for &(source, name, advice) in CASES {
         game.check(source, Some((name, advice)));
     }
@@ -155,6 +171,21 @@ fn checked_game() -> ExitCode {
 
 const STATE: &str = "Keep changing state in game components";
 const CASES: &[(&str, &str, &str)] = &[
+    (
+        "static X: std::sync::Once = std::sync::Once::new();",
+        "Once",
+        STATE,
+    ),
+    (
+        "use std::sync::Condvar as Signal; static X: Signal = Signal::new();",
+        "Condvar",
+        STATE,
+    ),
+    (
+        "use core::sync::atomic::AtomicU32 as Counter; static X: Counter = Counter::new(0);",
+        "AtomicU32",
+        STATE,
+    ),
     (
         "pub fn seed() { let _ = std::hash::RandomState::new(); }",
         "RandomState",

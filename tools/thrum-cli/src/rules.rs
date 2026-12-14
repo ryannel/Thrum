@@ -427,35 +427,39 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
     }
 }
 
-// Give direct static declarations an early source diagnostic. Clippy resolves
-// aliases and re-exports, including types behind a user-defined wrapper.
+const SYNC_TYPES: &[&str] = &["Mutex", "RwLock", "OnceLock", "LazyLock", "Once", "Condvar"];
+const ATOMIC_TYPES: &[&str] = &[
+    "AtomicBool",
+    "AtomicPtr",
+    "AtomicU8",
+    "AtomicU16",
+    "AtomicU32",
+    "AtomicU64",
+    "AtomicUsize",
+    "AtomicI8",
+    "AtomicI16",
+    "AtomicI32",
+    "AtomicI64",
+    "AtomicIsize",
+];
+
+// In the isolated 2024 crate, even `std` can name a game module. Only
+// absolute external paths are unambiguous. Clippy resolves the rest.
 struct StaticType<'a, 'b>(&'a mut RuleSyntax<'b>);
 
 impl<'ast> Visit<'ast> for StaticType<'_, '_> {
     fn visit_type_path(&mut self, ty: &'ast syn::TypePath) {
-        if let Some(part) = ty.path.segments.last() {
-            let name = part.ident.to_string();
-            if matches!(
-                name.as_str(),
-                "Mutex" | "RwLock" | "OnceLock" | "LazyLock" | "Once" | "Condvar"
-            ) || name.strip_prefix("Atomic").is_some_and(|suffix| {
-                matches!(
-                    suffix,
-                    "Bool"
-                        | "Ptr"
-                        | "U8"
-                        | "U16"
-                        | "U32"
-                        | "U64"
-                        | "Usize"
-                        | "I8"
-                        | "I16"
-                        | "I32"
-                        | "I64"
-                        | "Isize"
-                )
-            }) {
-                self.0.deny(part.ident.span(), &name, STATE);
+        if ty.qself.is_none() && ty.path.leading_colon.is_some() {
+            let mut path = ty.path.segments.iter().map(|part| &part.ident);
+            if let Some(name) = path.next_back() {
+                let sync =
+                    path.clone().eq(["std", "sync"]) && SYNC_TYPES.iter().any(|ty| name == ty);
+                let atomic = (path.clone().eq(["std", "sync", "atomic"])
+                    || path.eq(["core", "sync", "atomic"]))
+                    && ATOMIC_TYPES.iter().any(|ty| name == ty);
+                if sync || atomic {
+                    self.0.deny(name.span(), &name.to_string(), STATE);
+                }
             }
         }
         syn::visit::visit_type_path(self, ty);
@@ -765,9 +769,17 @@ mod tests {
         let check =
             |addition: &str| check_syntax(path, &format!("pub fn score() {{}}\n{addition}"));
         check("static DATA: [u8; 2] = [1,2];").unwrap();
+        for name in super::SYNC_TYPES.iter().chain(super::ATOMIC_TYPES) {
+            check(&format!("struct {name}; static X: {name} = {name};")).unwrap();
+        }
         for (source, name, help) in [
             (
-                "static X: Option<std::sync::Mutex<u8>> = None;",
+                "static X: ::core::sync::atomic::AtomicU32 = ::core::sync::atomic::AtomicU32::new(0);",
+                "AtomicU32",
+                "Keep changing state",
+            ),
+            (
+                "static X: Option<::std::sync::Mutex<u8>> = None;",
                 "Mutex",
                 "Keep changing state",
             ),
