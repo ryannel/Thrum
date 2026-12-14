@@ -1,31 +1,24 @@
 {
   "module": "GATE-TIME",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "b20e6bbabe9825abc57e207bd7e885af8455c3e0",
-    "hash": "c38c027ff9c227ef40db23d5c6d193599e197fe7b49cfb418703288fdb6ac8c2",
+    "commit": "fabd56b58b1d86abad6756dc8bfc4cf99599a229",
+    "hash": "a23bb0975c70e9a0f5a0943a6bbbc00e5c179003035a21a8cd581cf0233b7d21",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.177.4",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 41700,
-      "cached": 288000,
-      "output": 1914,
+      "input": 0,
+      "cached": 13888582,
+      "output": 103114,
       "turns": 1
     },
-    "at": "2026-12-13T14:46:12Z",
-    "items_owed": [
-      "WP48",
-      "WP49"
-    ]
+    "at": "2026-12-14T20:52:52Z"
   },
   "work_packages": {
     "WP1": {
@@ -5524,6 +5517,33 @@
         "turns": 1
       },
       "at": "2026-12-13T08:48:12Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review-43.md",
+      "commit": "b20e6bbabe9825abc57e207bd7e885af8455c3e0",
+      "hash": "c38c027ff9c227ef40db23d5c6d193599e197fe7b49cfb418703288fdb6ac8c2",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 41700,
+        "cached": 288000,
+        "output": 1914,
+        "turns": 1
+      },
+      "at": "2026-12-13T14:46:12Z",
+      "items_owed": [
+        "WP48",
+        "WP49"
+      ]
     }
   ]
 }
