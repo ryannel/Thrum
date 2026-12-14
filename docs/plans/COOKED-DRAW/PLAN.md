@@ -29,6 +29,19 @@ For WP2.3, follow the shader selected for that detail-enabled placement from the
 
 TERRAIN WP1 owns the valley integration and its final walk. The witness and the material binding can be built independently of the unmerged terrain branch.
 
+## WP5 Rigid material hooks scroll with world time
+
+Take this in the external valley group immediately behind track 12 round one, before
+WP4 and other unstarted features. Start with the [scroll example](DESIGN.md#world-time-in-cooked-material-hooks)
+and a legacy hook. Use generated fixtures only. Give the lead the supported call, clock
+setup, verified revision and target results for the private valley handoff.
+
+## WP6 Solid and cutout plants share the rigid material clock
+
+Follow WP5 and VEGETATION WP12 in the same priority group. Extend the
+[submitted scroll proof](DESIGN.md#submitted-scroll-proof) to the batch variants.
+Keep private inputs out of fixtures, qualification, evidence and Git.
+
 ## WP4 A shader samples the layers of the surface being drawn
 
 [Design](DESIGN.md#sampling-the-current-surface). Extend WP2 and exercise both submissions with independent fixtures.

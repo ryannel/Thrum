@@ -455,3 +455,58 @@ shift, a roughness change at a specular highlight and a keyed layer's tilted nor
 grazing light. For each case, light the expected material through C08 independently of the
 hook, at the same point under the same light. The lit pixel must match that reference
 within format precision and differ from the default blend beyond that tolerance.
+
+## World time in cooked material hooks
+
+A locked camera sees a stripe travel down a fixed surface, stop for the whole pause and
+return to the same place on replay. The game owns the spillway, foam and art direction.
+This is a clock contract for the existing G6 hook. It adds no water effect.
+
+At 45df7305e the [G6 inputs](../../design/decisions/G6-CREATOR-EXPERIENCE.md#shader-edits-the-cooked-material-hook-built)
+and `thrum-asset-gpu/src/material.wgsl` give no supported time. The private view record's
+camera time starts at zero, atmosphere time can be scrubbed and foliage wind wraps.
+None supplies a game hook clock. In the shared hooked forward prelude expose
+`fn cooked_simulation_seconds() -> f32`. A helper preserves the three-argument
+`CookedSurfacePoint` constructor, the `cooked_surface` signature and the factor-only
+return contract. For example, with V increasing down the card, mark a band where
+`fract(at.uv.y - 0.25 * cooked_simulation_seconds()) < 0.125`.
+
+WP5 takes the submitted world's committed endpoint from the contribution's
+`EffectTime` (C02). Multiply tick by tick duration in seconds in f64, round once to
+f32 on the host. Tick zero gives zero. Document decreasing fractional precision on long
+runs. Never accumulate deltas, interpolate with alpha, predict from display phase or
+include epoch or branch in the value. A skipped frame jumps straight to the next sampled
+tick. Discard, capture and repeated submissions cannot advance it. Replay or rewind
+immediately uses the selected endpoint even on a new timeline.
+
+Compute once per frame. Share a read-only scalar in submission-safe cooked forward
+uniform storage across placements, main and secondary views and active hook variants.
+Keep it private to the cooked renderer. Leave shared camera and water inputs alone.
+Respect C06 slot reuse and portable stage limits. Keep the unhooked source and cost,
+material records, asset generation, depth, shadows and coverage unchanged. Time never
+enters a pipeline key, reload request or per-instance update. WP6 runs this same prelude
+on [VEGETATION WP12](../VEGETATION/DESIGN.md#batch-materials-wp12) solid and cutout
+mesh batches including reduced meshes. Wind remains independent. Atlas impostors stay
+outside that hook.
+
+Document the helper and scroll in the public material hook docs with the existing
+`SkyGame::with_tick_duration` and `with_meshes_and_material` launch. The default still
+world stays at zero. `StillWorld::pause` holds the source tick. This route needs no
+GAME-SDK clock API, PLATFORM-RUNTIME-WEB timer or CREATOR reload change. GAME-SDK's
+separate rules clock can stand while engine ticks commit. Do not equate that pause
+with stopping the sky world or promise support for a ticking host that hides its pause.
+
+### Submitted scroll proof
+
+Use a generated UV card beside a stationary reference, fixed camera, light, exposure,
+wind and sampling. Keep the band away from cutout holes at the probes. On Mac Metal
+and hardware Chrome WebGPU take T2 fixed submitted sequences through the normal hook
+launch. At 10 ms per tick, ticks 100 and 200 put the band's leading edge at V ¼ and ½.
+Check covered interior points on both sides of each change against the expected band
+mask and the unchanged control. Hold at 100 over several later host times with actual
+world pause and fresh draws, resume to 200, then replay from the same start with a
+different draw schedule. Match the clock bits and stripe mask exactly per target at
+equal endpoints. Record source ticks and submissions so a stale image cannot pass.
+Compare equivalent UVs in reflections. Count publications, hook requests, shader and
+pipeline creations after warmup. Pair capture-off frame times with recipe, extent,
+load and upload bytes. Missing timing or a collapse fails the tripwire.

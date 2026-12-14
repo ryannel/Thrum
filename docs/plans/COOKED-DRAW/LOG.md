@@ -121,3 +121,8 @@
 - 2026-12-14 Design review Must Fix 1. WP4.2 and WP4.3 now isolate colour, roughness and
   shading normal on both draw paths. Each lit pixel must match the independent C08 result
   and differ from the default blend, so a colour change cannot hide lost relief.
+
+- 2026-12-14 User via the lead, “Outcome: a supported simulation-time input for cooked material hooks. It follows world time, not wall time: it freezes on pause and replays exactly.”
+  “The VEGETATION material fix planned today, which makes hooks apply to foliage batches, should get the same input.”
+  “Put it ahead of other unstarted feature work, behind round one.” WP5 exposes the committed
+  world endpoint. WP6 checks the same hook after VEGETATION WP12. The game owns the look.
