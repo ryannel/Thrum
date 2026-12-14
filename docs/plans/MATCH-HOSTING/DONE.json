@@ -297,7 +297,7 @@
     {
       "id": "WP8",
       "name": "The match service's launcher and bounds tests run before every merge again, and pass on a busy Mac",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As steady as a service's integration tests in a well-kept suite: they wait for what the service reports, and no assertion depends on how fast the machine started a process.",
       "items": [
         {
@@ -307,7 +307,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP8/repair/item.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP8-review.md"
         },
         {
@@ -317,24 +317,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/MATCH-HOSTING/WP8/repair/summary.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/MATCH-HOSTING/WP8-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The delayed reader can miss the former log cutoff",
-          "item": "WP8.1",
-          "repeat": false
-        },
-        {
-          "name": "Noisy host creation lost its HTTP 200 assertion",
-          "item": "WP8.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP3",

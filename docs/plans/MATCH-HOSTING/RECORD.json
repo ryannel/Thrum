@@ -547,7 +547,7 @@
         {
           "verdict": "fail",
           "commit": "778e255cdbfc2ddbac3c89890b5aa9ac5ba6d60d",
-          "review": ".orchestrate/evidence/MATCH-HOSTING/WP8-review.md",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP8-review-1.md",
           "items": {
             "WP8.1": "fail",
             "WP8.2": "fail"
@@ -581,6 +581,32 @@
             "turns": 1
           },
           "at": "2026-12-14T06:44:58Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "2c9c120fa3c1247e3107ee772a387e9d9139864c",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass"
+          },
+          "summary": "WP8 passes. All fifteen launcher and bounds cases run at merge and passed the loaded, quiet and concurrent runs. The repaired cases detect early log abandonment and a wrong HTTP status even when a valid ticket arrives.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 59939,
+            "cached": 1000896,
+            "output": 4186,
+            "turns": 1
+          },
+          "at": "2026-12-14T08:21:28Z"
         }
       ],
       "authorised": {
@@ -613,6 +639,13 @@
           "output": 38381,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2c9c120fa3c1247e3107ee772a387e9d9139864c",
+        "review": ".orchestrate/evidence/MATCH-HOSTING/WP8-review.md",
+        "checked": "111661532b9b36fda970a212628856a2a871521d",
+        "at": "2026-12-14T08:21:28Z"
       }
     },
     "WP9": {
