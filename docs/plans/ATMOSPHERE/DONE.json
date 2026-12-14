@@ -1437,7 +1437,7 @@
     {
       "id": "WP26",
       "name": "Chrome draws Sun shadows without a zero-instance warning",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The same Sun shadow depth and required clears in hardware Chrome, with the confirmed empty call gone at source.",
       "items": [
         {
