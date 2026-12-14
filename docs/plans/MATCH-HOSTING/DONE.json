@@ -297,7 +297,7 @@
     {
       "id": "WP8",
       "name": "The match service's launcher and bounds tests run before every merge again, and pass on a busy Mac",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As steady as a service's integration tests in a well-kept suite: they wait for what the service reports, and no assertion depends on how fast the machine started a process.",
       "items": [
         {
