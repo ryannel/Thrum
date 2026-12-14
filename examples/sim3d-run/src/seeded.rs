@@ -1,43 +1,39 @@
-use std::fmt::Write;
-
-use thrum_core::profile::{Number, folded_random_u64, random_fraction};
-use thrum_sim3d::{Shape, SweepGap, Vector3};
-
-use crate::Query;
+use thrum_core::profile::{Number, random_fraction, random_u64};
+use thrum_sim3d::{Shape, Vector3};
 
 const SEED: u64 = 0x7157_3549_5033_4401;
 
-pub(crate) fn append_seeded(output: &mut String) {
-    for case in 0..1_000 {
-        let mut draw = Draw { case, stream: 0 };
-        let center = draw.vector(32_700);
-        let offset = draw.vector(7);
-        let a = draw.shape(center, 3);
-        let b = draw.shape(center + offset, 4);
-        let axis = draw.axis();
-        let motion = axis * n(24);
-        let shot = center - axis * n(12);
-        let mover = a.translated(shot - center);
-        let struck_motion = if case.is_multiple_of(2) {
-            draw.vector(6)
-        } else {
-            Vector3::ZERO
-        };
-        let gap = if case.is_multiple_of(2) {
-            SweepGap::Tolerance
-        } else {
-            SweepGap::HalfTolerance
-        };
-        for (query, operation) in [
-            ("distance", Query::Distance(a, b)),
-            ("overlap", Query::Overlap(a, b)),
-            ("depth", Query::Depth(a, b)),
-            ("ray", Query::Ray(shot, motion, b)),
-            ("sweep", Query::Sweep(gap, mover, motion, b, struck_motion)),
-        ] {
-            write!(output, "seeded/{case:04}/{query}").expect("writing to a String");
-            operation.write_answer(output);
-        }
+#[derive(PartialEq)]
+pub(crate) struct Inputs {
+    pub a: Shape,
+    pub b: Shape,
+    pub mover: Shape,
+    pub shot: Vector3,
+    pub motion: Vector3,
+    pub struck_motion: Vector3,
+}
+
+pub(crate) fn inputs(case: u64) -> Inputs {
+    let mut draw = Draw { case, stream: 0 };
+    let center = draw.vector(32_700);
+    let offset = draw.vector(7);
+    let a = draw.shape(center, 3);
+    let b = draw.shape(center + offset, 4);
+    let axis = draw.axis();
+    let motion = axis * n(24);
+    let shot = center - axis * n(12);
+    let struck_motion = if case.is_multiple_of(2) {
+        draw.vector(6)
+    } else {
+        Vector3::ZERO
+    };
+    Inputs {
+        a,
+        b,
+        mover: a.translated(shot - center),
+        shot,
+        motion,
+        struck_motion,
     }
 }
 
@@ -48,7 +44,7 @@ struct Draw {
 
 impl Draw {
     fn next(&mut self) -> u64 {
-        let value = folded_random_u64(SEED, self.case, u128::from(self.case), self.stream);
+        let value = random_u64(SEED, 0, u128::from(self.case), self.stream);
         self.stream += 1;
         value
     }

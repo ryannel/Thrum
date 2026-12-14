@@ -529,7 +529,7 @@
     {
       "id": "WP7",
       "name": "The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "A seeded corpus that could catch a device that disagrees: 1,000 cases that differ, with both answers to each question well represented.",
       "items": [

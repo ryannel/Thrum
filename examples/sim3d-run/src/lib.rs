@@ -83,11 +83,39 @@ fn vector(output: &mut String, value: Vector3) {
     }
 }
 
+fn append_seeded(output: &mut String) {
+    for case in 0_u64..1_000 {
+        let seeded::Inputs {
+            a,
+            b,
+            mover,
+            shot,
+            motion,
+            struck_motion,
+        } = seeded::inputs(case);
+        let gap = if case.is_multiple_of(2) {
+            SweepGap::Tolerance
+        } else {
+            SweepGap::HalfTolerance
+        };
+        for (query, operation) in [
+            ("distance", Query::Distance(a, b)),
+            ("overlap", Query::Overlap(a, b)),
+            ("depth", Query::Depth(a, b)),
+            ("ray", Query::Ray(shot, motion, b)),
+            ("sweep", Query::Sweep(gap, mover, motion, b, struck_motion)),
+        ] {
+            write!(output, "seeded/{case:04}/{query}").expect("writing to a String");
+            operation.write_answer(output);
+        }
+    }
+}
+
 /// Return named vectors with every result word in hexadecimal.
 pub fn vector_rows() -> String {
     let mut output = String::new();
     inputs::append_hand_worked(&mut output);
-    seeded::append_seeded(&mut output);
+    append_seeded(&mut output);
     index::append_index(&mut output);
     fixed::append_fixed(&mut output);
     movement::append_move(&mut output);

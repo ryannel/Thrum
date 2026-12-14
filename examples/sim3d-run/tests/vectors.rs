@@ -113,3 +113,41 @@ fn first_difference(expected: &str, actual: &str) -> Option<String> {
         }
     }
 }
+
+#[path = "../src/seeded.rs"]
+mod seeded;
+
+#[test]
+fn seeded_corpus_has_distinct_inputs_and_both_answers() {
+    let mut inputs = Vec::new();
+    let mut rows = PAIR.lines().filter(|row| row.starts_with("seeded/"));
+    let mut positives = [0; 3];
+    for case in 0..1_000 {
+        let input = seeded::inputs(case);
+        assert!(!inputs.contains(&input), "duplicate inputs at {case}");
+        inputs.push(input);
+        for query in ["distance", "overlap", "depth", "ray", "sweep"] {
+            let row = rows.next().expect("five rows per seeded case");
+            let answer = row
+                .strip_prefix(&format!("seeded/{case:04}/{query} {query} "))
+                .expect("ordered seeded query")
+                .split_ascii_whitespace()
+                .next()
+                .expect("answer");
+            match (query, answer) {
+                ("overlap", "1") => positives[0] += 1,
+                ("ray", "hit") => positives[1] += 1,
+                ("sweep", "hit") => positives[2] += 1,
+                ("overlap", "0") | ("ray" | "sweep", "miss") | ("distance" | "depth", _) => {}
+                _ => panic!("unexpected answer in {row}"),
+            }
+        }
+    }
+    assert!(rows.next().is_none());
+    for (query, count) in ["overlap", "ray", "sweep"].into_iter().zip(positives) {
+        assert!(
+            (20..=980).contains(&count),
+            "{query}: {count} positive answers"
+        );
+    }
+}
