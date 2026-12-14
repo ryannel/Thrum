@@ -543,7 +543,46 @@
     },
     "WP8": {
       "definitions": "ef39f584a525bdc37cfff24e99117cfa489242fefc67696c24ad17058a0118f4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "778e255cdbfc2ddbac3c89890b5aa9ac5ba6d60d",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP8-review.md",
+          "items": {
+            "WP8.1": "fail",
+            "WP8.2": "fail"
+          },
+          "findings": [
+            {
+              "name": "The delayed reader can miss the former log cutoff",
+              "item": "WP8.1",
+              "repeat": false
+            },
+            {
+              "name": "Noisy host creation lost its HTTP 200 assertion",
+              "item": "WP8.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails because the delayed log reader no longer exercises the previous shutdown data-loss regression and the noisy-host create lost its HTTP 200 assertion. All fifteen cases returned to the merge tier and passed the recorded load matrix, but those passes leave two previously checked behaviors unproved.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 67314,
+            "cached": 1150506,
+            "output": 5059,
+            "turns": 1
+          },
+          "at": "2026-12-14T06:44:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
