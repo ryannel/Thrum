@@ -100,6 +100,78 @@ including a low upward pass. Compare matched capture-off foliage and frame costs
 and after on each target using the project tripwire. Use generated fixtures and the proving
 ground exclusively. Private valley material is excluded from proofs and source control.
 
+## Batch materials (WP12)
+
+At 3700e1af9 the rigid replacement reaches only the mesh pipelines. Both foliage variants
+build directly from the original scene source for main and secondary views. A successful
+reload can therefore leave a whole stand unchanged. Support both solid and cutout
+`FoliageBatch` geometry, with or without a detail band, including reduced meshes.
+
+VEGETATION extends COOKED-DRAW's internal pipeline replacement in `thrum-asset-gpu`.
+Use the same material hook point, factor validation and scene lighting as rigid draws.
+Compile the active foliage forward variants with their own wind vertex entry, two-sided
+lighting, cutoff and view layouts. Pass the original UV, deformed world position and unit
+normal. Apply the hook once per shaded surface. Keep texture layers, mask rejection,
+deformation, shadow depth and the WP9 correction intact. A crown impostor shades a
+reconstructed atlas sample directly and has no mesh UV. Keep this distinct from the mesh
+hook contract and document the boundary for games. WP13 covers both representations.
+
+Prepare and validate the replacement set outside recording under the existing reload owner.
+Use one serial for the whole set, including reflected views. Switch together at the frame
+boundary and accept only on submission with the existing history restart. A failed variant
+keeps the previous set and reports the hook and failing path. Refuse an unsupported
+combination at setup by batch mode and view before claiming success. Both standard modes
+must work. Drop superseded or stale candidates and restore the accepted set together on
+rebuild. Keep the unhooked source path and avoid foliage compilation in rigid-only scenes.
+No new hook API, CONTENT-LOOP product or GAME-SDK prerequisite is needed.
+
+Generate a white two-triangle quad with matching texture, light, pose and camera. Compare
+default and promoted dark base with roughness 0.937 for rigid, solid and cutout in main and
+mirror. Disable wind and temporal resolve for this comparison. Require occupied interior
+samples, a darkening in each pair and agreement with the rigid response within output
+rounding. Include a second light angle and a roughness-only control with a visible highlight.
+Repeat on a patterned mask in crosswind with a shadow receiver and a neighbouring rigid
+draw. Compare coverage, depth, motion after history resumes and caster silhouettes at
+matched ticks. Only the device can show which compiled variant the submitted frame used.
+Extend the existing small Metal cooked-view case. Keep private valley assets, binaries,
+captures and receipts out of qualification and source control.
+
+## Instance colour (WP13)
+
+Expose an optional planting-ID to RGB input on the existing cooked scene configuration
+through an additive method, preserving existing batch and instance literals. Try the call
+first with a shaded grove and a mixed-age stand using the public Rust path. Resolve once
+at bind for all occurrences of an ID. Missing means white. Reject duplicate assignments,
+nonfinite channels and values outside [0, 1] with the offending ID. Rebinding may change
+colour without reseeding wind. This is placement data owned by VEGETATION. CONTENT-LOOP
+keeps its existing products. COOKED-DRAW needs only the internal foliage shader composition.
+Give GAME-SDK the two examples and the hook boundary for its guide. No catalog or shared
+interface change is required.
+
+Pack linear RGB to nearest UNORM8 in one word per staged instance at most, reusing spare
+lanes where possible. At a million instances one extra word costs 4 MB per complete copy,
+or 240 MB/s for one list rewritten at 60 Hz. Count actual alignment, retained CPU data,
+views, overlap and caster copies. Carry the word with WP5's prepared placement through
+compaction. No per-frame ID lookup, colour grouping, new texture, pass or per-colour
+pipeline. Decode for the forward draw and multiply linear base RGB once after hook factors
+and before lighting, alongside texture and eventual WP10 vertex pigment. For impostors
+multiply the reconstructed unlit colour once. Leave alpha, emission, roughness, normals,
+wind, motion and shadow coverage alone. Both sides of a crossover and a mirror selecting
+a different tier use the same value.
+
+Use distinct neighbouring IDs in one batch, swap only their factors, reorder and cull the
+first instance, then traverse both bands in both directions. Compare each tier to a
+uniform material of equivalent linear colour under fixed lighting, including a hook that
+replaces base RGB. Use a white control and a black plant with visible coverage. Measure
+WP5's four held views and moving ridge on both targets before adding the input, then
+with it omitted and with varied RGB at the same population. Match family, camera, wind,
+light and viewport. Include the basin mirror and Sun lists. Keep WP5's zero held writes.
+
+For WP12 and WP13 use T2 fixed comparisons and realtime walks on Mac Metal and hardware
+Chrome. Keep capture off for matched timings under load. Use the canopy tripwire, recording
+revision, build, inputs and load. Keep the record checker and receipts in the package's
+working folder. Use generated controls and the engine proving ground only.
+
 ## Stem and petal tint (WP10)
 
 CONTENT-LOOP WP20 accepts extra attributes without selecting them. WP21 and VEGETATION

@@ -28,6 +28,12 @@ Keep selection separate from lighting. Show the banded failure and unbanded cont
 the repair. Use only generated geometry and camera poses. Keep private valley inputs out of
 qualification, fixtures and source control.
 
+## WP12 Authored materials appear on solid and cutout plants
+
+Take the [material repair](DESIGN.md#batch-materials-wp12) after WP11 in the same River Bend
+repair group behind track 12 round one, before WP5 and all unstarted features. Reproduce the
+silent failure before changing promotion. Use generated inputs only.
+
 ## WP5 A forest view that has not changed costs no work for each plant
 
 The code review's AS1-1. [Staging plants each frame](DESIGN.md#staging-plants-each-frame-wp5) Add the counts and
@@ -41,6 +47,14 @@ beside other builders and are a tripwire; the counts are what the check holds.
 - Assumption: the flower needs RGB tint only. Retain any authored alpha in cooked data and leave cutout coverage texture-driven.
 
 - Assumption: the converter can preserve a custom `_WIND` pair and supply signed MikkTSpace tangents for the chosen UV0 bake. Questions are in the shared valley handoff.
+
+- Assumption: instance RGB is a static linear multiplier per planting in [0, 1], with white as the default.
+
+## WP13 Plants in one batch keep individual colours across detail changes
+
+Take the [instance multiplier](DESIGN.md#instance-colour-wp13) first among features after WP5.
+Use its staging counters and the unchanged ridge route. Return the public example, measured
+cost and retest revision to the lead for the valley handoff, as for WP12's supported hook paths.
 
 ## WP6 Try the bank inputs from two glTF consumers
 

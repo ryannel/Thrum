@@ -83,3 +83,5 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   Existing WP6–8 and CONTENT-LOOP WP20–22 cover wind and tangents. WP10 requests separate cooked vertex colour and waits for that provider.
 - 2026-12-13 Owner via valley handoff. WP11 follows WP9 behind track 12 round one and precedes unstarted features.
   The near-plane selection gap is independent of backface lighting. Generated CPU controls cover geometry and Sun cost.
+- 2026-12-14 River Bend handoff. WP12 joins WP9 and WP11 after round one to repair material promotion.
+  WP13 follows the WP5 staging repair before other features. Instance colour spans geometry and impostors independently of WP10.

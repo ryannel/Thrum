@@ -245,6 +245,55 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP12",
+      "name": "Authored materials appear on solid and cutout plants",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "GAME-SDK:WP46",
+        "CONTENT-LOOP:WP12",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8"
+      ],
+      "quality_bar": "Red Dead Redemption 2's Mount Shann approach for the moving stand in natural light. Matched rigid draws establish the authored material response.",
+      "items": [
+        {
+          "id": "WP12.1",
+          "statement": "The same promotion changes rigid, solid and cutout interiors together in main and reflected views, matching the rigid base and roughness controls. Patterned coverage, depth, resumed motion and Sun silhouettes survive. Guard: fast CPU reload tests under ./dev check cover a failed cutout variant with named diagnostic, supersession, skipped submission and rebuild. Extend the small cooked-view Metal device test for submitted pixels. Record: verify the original silent failure, named guard results and fixed pairs on both targets at this revision, plus matched default and hooked stand compile cost, foliage and frame timings under load. Reject empty samples, missing cases, skips or a performance collapse.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP12/verify.py"
+        },
+        {
+          "id": "WP12.2",
+          "statement": "Authored materials appear on solid and cutout plants on mac-metal.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On mac-metal, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do both batch modes take the rigid colour and highlight change together, also in the mirror? 3. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP12.3",
+          "statement": "Authored materials appear on solid and cutout plants on chrome-webgpu.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On chrome-webgpu, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do both batch modes take the rigid colour and highlight change together, also in the mirror? 3. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "A forest view that has not changed costs no work for each plant",
       "status": "not_started",
@@ -277,6 +326,43 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP13",
+      "name": "Plants in one batch keep individual colours across detail changes",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2's Mount Shann approach for the moving stand in natural light. Same-tier uniform material controls establish each planting\u2019s colour.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "Two public callers vary plants without splitting a batch. Solid and cutout geometry, reduced meshes, overlap and impostors retain the assigned RGB in main and mirror. Guard: small CPU tests in ./dev check cover white default, endpoints, rounding, invalid and duplicate inputs, reorder, culling and rebind by ID. Record: verify named tests and both targets\u2019 fixed swap and hook controls against equivalent uniform colours, unchanged mask and motion, and the three ridge runs in the design. Compare population, draws, triangles, strides, CPU and GPU resident bytes, writes and bytes by view and Sun, staging time, foliage GPU and frame time under load. Reject missing takes, extra draws, more than four added bytes per staged instance, repeated settled writes or a performance collapse.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP13/verify.py"
+        },
+        {
+          "id": "WP13.2",
+          "statement": "Plants in one batch keep individual colours across detail changes on mac-metal.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On mac-metal, watch the realtime ridge walk out and back in wind and the basin reflection, then step through fixed swaps at each tier and overlap. 1. Does the stand read as naturally varied as the Mount Shann approach? 2. Do colours follow the same trees through thinning, detail changes and reflection without a flash or double darkening? 3. Do only the selected neighbours exchange colour while holes, bending tips and shadows stay aligned?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP13.3",
+          "statement": "Plants in one batch keep individual colours across detail changes on chrome-webgpu.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "On chrome-webgpu, watch the realtime ridge walk out and back in wind and the basin reflection, then step through fixed swaps at each tier and overlap. 1. Does the stand read as naturally varied as the Mount Shann approach? 2. Do colours follow the same trees through thinning, detail changes and reflection without a flash or double darkening? 3. Do only the selected neighbours exchange colour while holes, bending tips and shadows stay aligned?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
     },
     {
       "id": "WP6",
