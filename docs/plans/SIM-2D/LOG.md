@@ -255,3 +255,18 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
 - 2026-12-13 WP5.3 timed out after release compilation on the merged Mac check. The Mac conformance
   runner now schedules independent processes for the longest traces first and overlaps the debug build.
   Each case still runs its full timeline and comparisons follow registry order.
+
+- 2026-12-14 WP6. The corrected keyed draw now supplies both enemy spawn coordinates.
+  At `3953878dc`, `python3 scripts/sim2d_conformance.py retain` and `retain-mixed` ran straight
+  Mac timelines with corrected inputs from tick one. Both started clean. Mixed's header reports a dirty
+  tree because Crowd finished writing first. Only the two retained files changed.
+  [Retain log](../../../.orchestrate/evidence/SIM-2D/WP6/straight-2.log).
+
+  | Trace | Bodies | Previous fold | Corrected fold |
+  | --- | ---: | --- | --- |
+  | Crowd | 2,000 | `87496bd96b8c5be4` | `b981af34705f9bee` |
+  | Crowd | 5,000 | `290bd104cb7a0409` | `6bcd9afe57d38ff7` |
+  | Crowd | 10,000 | `8f66295acaf3bd0c` | `fb091c2435193d8a` |
+  | Mixed | 2,000 | `86a267a9eb4c94b0` | `22f41609227eb9de` |
+  | Mixed | 5,000 | `bdea7fa4ffe86340` | `ec5840a370fb641a` |
+  | Mixed | 10,000 | `3ffa722894720b3e` | `c7206097504eb715` |
