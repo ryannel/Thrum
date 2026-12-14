@@ -1,7 +1,8 @@
 //! Seeded lanes of roe crossing the clearing. Each lane keeps its spacing.
 use super::{
-    Arc, Built, Camera, ContentStatus, ControlState, Controls, Duration, Error, LOCOMOTION,
-    MeshPlacement, Ordering, Pool, PoolPlane, SkinnedPlacement, SkyGame, TICK_RATE, coat,
+    Arc, Built, Camera, ContentStatus, ControlState, Controls, CookedMaterial, Duration, Error,
+    LOCOMOTION, MeshPlacement, Ordering, Pool, PoolPlane, SkinnedPlacement, SkyGame, TICK_RATE,
+    coat,
 };
 use thrum_asset_gpu::Published;
 
@@ -32,17 +33,22 @@ fn animal(i: u16, time: f32) -> Published {
     };
     // Keep at least a body length between neighbours. Walking and trotting
     // lanes straddle the two authored speeds (0.44 and 1.27 m/s).
-    let x = (f32::from(i % 50) - 24.5) * 2.63
-        + (offset - 0.5) * 0.92
-        + (r - 0.5) * 2.1
+    let row = f32::from(lane);
+    let taper = ((row - 19.5) / 19.5).powi(4);
+    let x = (f32::from(i % 50) - 24.5) * (2.65 - 0.44 * taper)
+        + (offset - 0.5) * 0.65
+        + (r - 0.5) * 5.0
         + direction * speed * (time - 5.);
-    let z = -5.1 - f32::from(lane) * 2.9 + 1.8 * (seed(u32::from(i) + 2100) - 0.5);
-    // The nearest lane passes the pool lip in the reflection shot.
-    let z = if i == 29 { -4.25 } else { z };
-    Published::at(
-        [x, 0., z],
-        yaw + if speed == 0. { offset * 2. - 1. } else { 0. },
-    )
+    // Bend neighbouring paths together and align each traveller with its tangent.
+    let curve = x * 0.14 + row * 0.18;
+    let amplitude = (row * 0.44).min(2.4);
+    let z = -5.1 - row * 2.9 + 1.65 * (seed(u32::from(i) + 2100) - 0.5) + amplitude * curve.sin();
+    let heading = if speed == 0. {
+        offset * 3. - 1.5
+    } else {
+        -(0.14 * amplitude * curve.cos()).atan()
+    };
+    Published::at([x, 0., z], yaw + heading)
 }
 
 fn camera(shot: u32, t: f32) -> Camera {
@@ -56,8 +62,8 @@ fn camera(shot: u32, t: f32) -> Camera {
                 45.,
             )
         }
-        2 => Camera::look_at([12., 1.35, 1.2], [12., 0., -0.95], 35.),
-        _ => Camera::look_at([0., 53., 78.], [0., 0., -50.], 51.),
+        2 => Camera::look_at([12., 1.35, 1.2], [12., 0., -1.65], 30.),
+        _ => Camera::look_at([0., 87., 42.], [0., 0., -44.], 49.),
     }
 }
 
@@ -114,10 +120,7 @@ pub(super) fn build(measure: bool, tiers: bool) -> Result<Built, Box<dyn Error>>
             }
         })
         .collect();
-    let ground = vec![
-        MeshPlacement::new("floor", "soil"),
-        MeshPlacement::new("floor", "soil").at([0., 0., -150.]),
-    ];
+    let ground = clearing();
     let (game, stats) = game.with_skinned_meshes(ground, skins, measure)?;
     let follow = Arc::clone(&state);
     let game = game.with_endpoint_camera(move |source, alpha| {
@@ -137,4 +140,67 @@ pub(super) fn build(measure: bool, tiers: bool) -> Result<Built, Box<dyn Error>>
         game.with_contribution(Box::new(mirror), || ContentStatus::Drawn(1)),
         stats,
     ))
+}
+
+fn clearing() -> Vec<MeshPlacement> {
+    let matte = |base_colour| CookedMaterial {
+        base_colour,
+        roughness: 0.98,
+        metalness: 0.,
+    };
+    let grass = matte([0.6, 0.82, 0.52, 1.]);
+    let mut ground = vec![
+        MeshPlacement::new("floor", "soil").material(grass),
+        MeshPlacement::new("floor", "soil")
+            .at([0., 0., -150.])
+            .material(grass),
+        // The large, slightly lower meadow fills the horizon and the second tile's cutout.
+        MeshPlacement::new("floor", "soil")
+            .scale(24.)
+            .yaw_degrees(180.)
+            .at([0., -0.09, 0.])
+            .material(grass),
+    ];
+    // Leave the entire swept area of all lanes open.
+    for index in 0..192_u16 {
+        let i = u32::from(index);
+        let side = if index % 2 == 0 { 1. } else { -1. };
+        let (x, z) = if index < 96 {
+            (
+                side * (78. + seed(i + 4000) * 30.),
+                -137. + seed(i + 4200) * 160.,
+            )
+        } else {
+            (seed(i + 4400) * 180. - 90., -128. - seed(i + 4600) * 24.)
+        };
+        let tint = seed(i + 4800);
+        ground.push(
+            MeshPlacement::new("pine", "white")
+                .scale(1.25 + seed(i + 5000) * 3.1)
+                .yaw_degrees(seed(i + 5200) * 360.)
+                .at([x, -0.09, z])
+                .material(matte([
+                    0.045 + tint * 0.045,
+                    0.095 + tint * 0.06,
+                    0.052 + tint * 0.025,
+                    1.,
+                ])),
+        );
+    }
+    for i in 0..80_u32 {
+        let x = 8.7 + seed(i + 5600) * 6.6;
+        let z = if i % 2 == 0 {
+            -0.77 + seed(i + 5800) * 0.63
+        } else {
+            -3.13 - seed(i + 6000) * 0.72
+        };
+        ground.push(
+            MeshPlacement::new("tuft", "white")
+                .scale(0.23 + seed(i + 6200) * 0.56)
+                .yaw_degrees(seed(i + 6400) * 360.)
+                .at([x, 0., z])
+                .material(matte([0.18, 0.24, 0.065, 1.])),
+        );
+    }
+    ground
 }
