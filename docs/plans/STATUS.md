@@ -8,7 +8,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ### Needs you now
 
-- Nothing.
+- PLATFORM-RUNTIME-MAC WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting: Blocked: Needs Access, WP13.4: A sitting the lead granted still does attended work. Inside one sitting grant of ten minutes, the `granted-sitting` arm of `scripts/check_background_windows.py`, run by the builder, opens a sitting without the quiet window around the release proving-ground game with the built-in panel required. Its retained record shows: an observer outside the run saw the game's window on the built-in panel and on no other display; the game submitted for at least five seconds and exited 0; `pmset -g assertions` listed the sitting's own display-sleep hold while it ran; after it ended no display-sleep or user-activity assertion owned by any process of the run remained; and the sitting log names the grant, the sitting, its command and its end. The arm exits 75 and opens nothing when no grant is open. (The lead gives a sitting grant of ten minutes for this item with scripts/panel_sitting.py, with the built-in panel online. Nobody needs to be at the Mac.). You approve it at the machine, in a visible run the lead starts
 
 ### Choices made for you
 
@@ -524,7 +524,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- Mac power and process checks still find the right records when another app emits invalid UTF-8 (PLATFORM-RUNTIME-MAC WP17): Ready for Review · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27): Not Started · [plan](APPLE-PRESENTATION/PLAN.md)
 - Ground fog softens a wooded ridge without showing a second Sun in front of it (ATMOSPHERE WP25): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
@@ -540,6 +539,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- Mac power and process checks still find the right records when another app emits invalid UTF-8 (PLATFORM-RUNTIME-MAC WP17), 14 Dec · [review](../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17-review.md)
 - A shipped level loads its navigation tiles from the cooked store and builds none on first visit (NAVIGATION WP3), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP3-review.md)
 - Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did (NPC WP4), 14 Dec · [review](../../.orchestrate/evidence/NPC/WP4-review.md)
 - Every CPU test the workspace compiles runs before a merge that reaches it: tests behind a Cargo feature run, and a test missing from the inventory fails the check (GATE-TIME WP45), 14 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP45-review.md)
@@ -634,7 +634,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP17 of 17 · Ready for Review |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP13 of 17 · Blocked: Needs Access |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1 | Done 30 Nov |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Waiting: On Dependency, CONTENT-LOOP:WP24 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
