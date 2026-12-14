@@ -13,7 +13,7 @@ pub const BANK_TICKS: usize = 1800;
 const CORRECTION: usize = 1200;
 /// The deer the wrong call sends to the water, which then claims a spot it never claims in the
 /// corrected run.
-const CALLED: u32 = 6;
+const CALLED: u32 = 7;
 const WINDOW: NonZeroUsize = NonZeroUsize::new(8).expect("nonzero history");
 
 fn command(tick: usize, corrected: bool) -> Command {

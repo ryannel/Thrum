@@ -460,7 +460,7 @@
     {
       "id": "WP13",
       "name": "The reference bank rewind drops a claim with either keyed draw",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Only the recipient of the mistaken call changes. The corrected run still matches the retained bank trace tick for tick.",
       "items": [
         {
