@@ -2567,13 +2567,18 @@ try {
     const exportFrames=liveQuarterTurn?220:captureScale!==null&&routeDuration>1800?240:120;
     const duration=mirrorWind?11000:mirrorPan?6000:liveQuarterTurn?18000:quarterTurn?9000:cloudMotion?20500:offshore?22000:depthTour?20000:
       captureScale!==null?routeDuration:surfInspection?12000:dive?5000:waterMotion?4000:1000;
+    const qualityChanges=(process.env.THRUM_WATER_QUALITY_CHANGES||'').split(',').filter(Boolean).map(pair=>{
+      const [time,preset]=pair.split(':');
+      assert(Number.isFinite(Number(time))&&['low','medium','high','ultra'].includes(preset),'invalid quality change');
+      return {at:Number(time)*1000,preset};
+    });
     const lensDryClearance=2.0;
     // Bound offered frames for a full 1440p take. Each accepted frame still
     // uses the page's current RAF time and is retained in submission order.
     const spacing=rainMotion?55:mirrorMotion?mirrorWind?110:70:captureScale!==null?(routeDuration>1800?25:0):quarterTurn?90:cloudMotion?200:offshore?200:depthTour?290:surfInspection?100:dive?50:waterMotion?40:0;
     if(mirrorMotion){
       if(mirrorWind) assert(mirrorRoute.includes('calm'),'live mirror wind starts at calm');
-      const refusal=await evaluate(`game.apply_params('{"camera.island":1,"sun.elevation":60}')`);
+      const refusal=await evaluate(`game.apply_params('{"camera.island":1,"sun.elevation":${process.env.THRUM_WATER_DAWN==='1'?2:60}}')`);
       assert(!refusal,refusal);
       now=await evaluate('performance.now()');
       await until(async()=>{
@@ -2690,6 +2695,8 @@ try {
     }
     await evaluate(`globalThis.__motion=[];globalThis.__intervals=[];globalThis.__motionDone=false;globalThis.__start=null;globalThis.__cameraCut=null;globalThis.__windEdit=null;globalThis.__motionOmissions=null;
       globalThis.__profileChange=null;globalThis.__mirrorWindEdits=[];
+      globalThis.__qualityEdits=[];
+      const changes=${JSON.stringify(qualityChanges)};
       let lastOpportunity=-Infinity;
       globalThis.__opportunities=0;const presented=()=>Number(/presented=(\\d+)/.exec(game.frame_info())[1]);
       globalThis.__firstPresented=presented();globalThis.__expected=0;
@@ -2708,6 +2715,11 @@ try {
       const loop=timestamp=>{
         __start??=timestamp;const elapsed=timestamp-__start;
         __intervals.push(timestamp);collect();
+        const change=changes[__qualityEdits.length];
+        if(change&&elapsed>=change.at){
+          game.edit_control('water.quality',change.preset,timestamp);
+          __qualityEdits.push({...change,elapsed,before:presented()});
+        }
         if(${sweepDive}){
           const down=Math.max(0,Math.min(elapsed,${duration}-elapsed));
           const depth=${depthTour}?(down<4000?${diveDepth}*Math.sin((down/2000-1)*Math.PI/2)**3:
@@ -2788,6 +2800,15 @@ try {
         if(elapsed-lastOpportunity>=wait&&(!${galePanHitch}||elapsed<400||elapsed>=700)){
           if(${captureScale!==null}){__waterParameters=null;__lensHistory=null;}
           game.frame(${mirrorMotion||surfInspection||dive||galeTurn||captureScale!==null?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
+          const edit=__qualityEdits.at(-1);
+          if(edit&&!edit.resolved&&presented()>edit.before){
+            game.report();
+            const rows=JSON.parse(game.controls_json()).controls.find(c=>c.key==='water.quality_status').value;
+            const status=Object.fromEntries(rows);
+            if(status.Asked===edit.preset&&status.Runs===edit.preset){
+              edit.resolved={elapsed,presented:presented(),rows};
+            }
+          }
           if(${captureScale!==null}&&__waterParameters){
             const serial=Number(/submission=(\\d+)/.exec(game.frame_info())[1]);
             __waterHistoryBySubmission[serial]={...__waterParameters,...__lensHistory};
@@ -2802,6 +2823,11 @@ try {
       assert(!observed.length,JSON.stringify(observed));
       return done;
     },'realtime pan');
+    if(qualityChanges.length){
+      result.quality_changes=await evaluate('__qualityEdits');
+      assert(result.quality_changes.length===qualityChanges.length&&result.quality_changes.every(edit=>edit.resolved),
+        'a live quality choice did not reach a submitted frame with matching Asked and Runs');
+    }
     const motionFaults=[...cdp.faults,...await evaluate('__faults')];
     if(liveQuarterTurn){
       result.wind_edit=await evaluate('__windEdit');

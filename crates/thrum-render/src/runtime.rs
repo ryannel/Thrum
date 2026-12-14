@@ -2098,6 +2098,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let advanced = self.world.advance(now)?;
         let report = self.record_world_advance(&advanced);
         self.ask_tick_stage_for_view()?;
+        // Both split encoding and direct submission use this boundary. Only replace
+        // slots after all submitted work has drained. While draining, admission
+        // skips the optional view and the world keeps ticking.
+        if self.reprepare_pending() && self.pending_frames() == 0 {
+            self.reprepare_scene_contribution()?;
+        }
         Ok(AdvancedFrame {
             host: Some(self),
             report: Some(report),
@@ -2198,24 +2204,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             report.dropped_view = true;
             report.wall = wall_start.elapsed();
             return Ok(report);
-        }
-        if self
-            .contribution
-            .as_ref()
-            .is_some_and(|contribution| contribution.wants_reprepare())
-        {
-            // Re-preparation replaces the frame slots, so it waits at the same GPU-safe
-            // barrier as a published view: no new frame is admitted until the submitted ones
-            // complete. The world has ticked; only this view is dropped.
-            self.poll_gpu()?;
-            if self.pending_frames() != 0 {
-                self.dropped_views += 1;
-                report.dropped_view = true;
-                report.wall = wall_start.elapsed();
-                return Ok(report);
-            }
-            // A refusal detaches the contribution and is reported by `contribution_error`.
-            drop(self.reprepare_scene_contribution());
         }
         let Some(slot_index) = self.admissible_slot() else {
             self.dropped_views += 1;

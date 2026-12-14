@@ -22,6 +22,44 @@ use crate::records::{CloudField, ClusterHead, LocalSource};
 use std::sync::Arc;
 
 impl PreparedSynthetic {
+    pub(crate) fn resize_sun_path(
+        &mut self,
+        provider: crate::sun_path::SunPathProvider,
+    ) -> Result<(), RenderError> {
+        if self
+            .sun_path
+            .as_ref()
+            .is_none_or(|target| target.source() != provider.source)
+        {
+            return Err(RenderError::SunPathLayout);
+        }
+        let device = self.capabilities.device();
+        self.sun_path = Some(crate::sun_path::SunPathTarget::new(device, provider)?);
+        self.light = forward::LightBindings {
+            directional: &self.directional_buffer,
+            environment_light: &self.environment_light,
+            local: &self.local_light_buffer,
+            heads: &self.cluster_head_buffer,
+            indices: &self.cluster_index_buffer,
+            atmosphere: self.atmosphere.as_ref(),
+            cloud: self.cloud.as_ref(),
+            wetness: self.wetness.as_ref(),
+            sun_path: self.sun_path.as_ref(),
+            aerial: None,
+        }
+        .bind(
+            device,
+            &self.map_light_layout,
+            &self.exposure.samples,
+            None,
+            None,
+            None,
+            None,
+        );
+        self.invalidate_ray_light_groups()?;
+        Ok(())
+    }
+
     pub(super) async fn prepare_with_meshes(
         capabilities: &DeviceCapabilities,
         queue: &wgpu::Queue,

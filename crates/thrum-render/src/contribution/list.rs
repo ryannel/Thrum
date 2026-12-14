@@ -445,6 +445,11 @@ impl SceneContribution for SceneContributions {
             .max()
             .unwrap_or_default()
     }
+    fn stage_reprepare(&mut self, mut sun_path: Option<&mut crate::sun_path::SunPathProvider>) {
+        for entry in &mut self.entries {
+            entry.stage_reprepare(sun_path.as_deref_mut());
+        }
+    }
     fn wants_reprepare(&self) -> bool {
         self.entries.iter().any(|entry| entry.wants_reprepare())
     }

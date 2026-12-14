@@ -89,8 +89,10 @@ at the preset's value and is only ever lowered from it. A change while running r
 presentation once the frames already submitted complete, so the picture holds for a frame or
 two, and resets reconstruction history. Interaction waves, the query's mailbox and ring, and the
 foam stocks are kept, the stocks re-sampled where the foam level size changes, so a wake and its
-foam trail already laid stay and no float moves. Ask for
-`sun_path_provider()` after choosing the quality: a scene launched with caustics off has none.
+foam trail already laid stay and no float moves. Register
+`sun_path_provider()` whenever the profile enables caustics, even at Low. With caustics off,
+the receiver returns unit light before sampling. The host binds the full field when a later
+choice enables caustics and releases it when they turn off.
 `Selection::parse` reads a preset name or `setting=level` pairs, as the water scene's
 `THRUM_WATER_QUALITY` launch value and `quality=` page parameter do.
 

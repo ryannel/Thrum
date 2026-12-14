@@ -235,8 +235,8 @@ fn quality_preset_off_level_declares_no_pass_and_no_resource() {
         "no mirror view is declared"
     );
     assert!(
-        low.sun_path_provider().is_none(),
-        "no Sun-path factor is read"
+        low.sun_path_provider() == Some(caustics::idle_provider()),
+        "the registered receiver has no active field"
     );
     let names: Vec<_> = knobs(&low).into_iter().map(|knob| knob.name).collect();
     assert!(names.iter().all(|name| !name.starts_with("water.caustic")
@@ -387,4 +387,34 @@ fn quality_preset_change_request_is_taken_at_preparation() {
     control.request(Preset::Medium);
     assert_eq!(control.pending(), Some(Preset::Medium.into()));
     assert_eq!(water.quality().asked, Selection::from(Preset::Ultra));
+}
+
+#[test]
+fn quality_preset_live_declarations_match_launch_in_both_directions() {
+    for launch in Preset::ALL {
+        let mut live = water(full_profile(), Some(launch.into()));
+        let mut receiver = live.sun_path_provider();
+        let control = live.quality_control();
+        for next in [
+            Preset::Low,
+            Preset::Ultra,
+            Preset::Medium,
+            Preset::Low,
+            Preset::High,
+        ] {
+            let direct = water(full_profile(), Some(next.into()));
+            control.request(next);
+            live.stage_reprepare(receiver.as_mut());
+            assert!(!live.wants_reprepare());
+            assert_eq!(live.quality(), direct.quality());
+            assert_eq!(knobs(&live), knobs(&direct));
+            assert_eq!(
+                live.secondary_view_slots().len(),
+                direct.secondary_view_slots().len()
+            );
+            assert_eq!(receiver, direct.sun_path_provider());
+            assert_eq!(live.profile.shafts, direct.profile.shafts);
+            assert_eq!(live.spray(), direct.spray());
+        }
+    }
 }

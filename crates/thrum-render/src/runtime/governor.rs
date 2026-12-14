@@ -75,6 +75,18 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 "re-preparation waits for submitted frames to complete",
             ));
         }
+        let mut provider = self.scene.sun_path;
+        if let Some(contribution) = &mut self.contribution {
+            contribution.stage_reprepare(provider.as_mut());
+        }
+        if provider != self.scene.sun_path
+            && let (Some(scene), Some(next)) = (self.prepared.three_d_mut(), provider)
+        {
+            scene
+                .resize_sun_path(next)
+                .map_err(|error| FrameError::Scene(error.to_string()))?;
+            self.scene.sun_path = provider;
+        }
         self.contribution_error = None;
         self.rebuild_contribution();
         self.reset_replacement_history();
@@ -86,6 +98,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             Some(error) => Err(FrameError::Scene(error.clone())),
             None => Ok(()),
         }
+    }
+
+    pub(super) fn reprepare_pending(&self) -> bool {
+        self.contribution
+            .as_ref()
+            .is_some_and(|entry| entry.wants_reprepare())
     }
 
     /// Report whether the last submitted 3D frame retained view, soft-Sun and ambient histories.

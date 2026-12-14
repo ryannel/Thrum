@@ -254,6 +254,7 @@ pub struct Water {
     quality: quality::Resolved,
     quality_support: quality::Support,
     quality_request: quality::Control,
+    carried: Option<Box<prepare::Carried>>,
     query: Option<query::QueryMailbox>,
     interaction: Option<interaction::Mailbox>,
     interaction_tap: Option<interaction::WitnessTap>,
@@ -645,6 +646,7 @@ impl Water {
             quality: quality::Resolved::default(),
             quality_support: quality::Support::default(),
             quality_request: quality::Control::default(),
+            carried: None,
             query,
             interaction: profile
                 .interaction
@@ -682,13 +684,17 @@ impl Water {
         water.apply_quality();
         Ok(water)
     }
-    /// The direct-Sun provider to register on the scene with this contribution. Ask for it after
-    /// choosing the quality: with caustics off there is none, and no Sun-path factor is read.
-    /// A scene launched with caustics off and changed to a caustic level while running draws
-    /// caustics without the Sun path's shadowing, and no shafts, until it registers this.
+    /// Register the profile's direct-Sun receiver even when launching with caustics off.
+    /// The inactive receiver returns unit light until the water prepares a caustic field.
     #[must_use]
     pub fn sun_path_provider(&self) -> Option<thrum_render::sun_path::SunPathProvider> {
-        self.profile.caustics.then(caustics::provider)
+        self.requested.caustics.then(|| {
+            if self.profile.caustics {
+                caustics::provider()
+            } else {
+                caustics::idle_provider()
+            }
+        })
     }
 
     /// Read-only preparation report handle; no per-frame polling is required by the water.
@@ -1051,25 +1057,12 @@ impl SceneContribution for Water {
         &mut self,
         surface: &SceneSurface<'_>,
     ) -> Result<(), thrum_render::runtime::FrameError> {
-        // A requested quality change re-prepares presentation and keeps the tick's state.
-        let requested = self
-            .quality_request
-            .0
-            .lock()
-            .expect("water quality request")
-            .take();
         let support = quality::Support::from_limits(&surface.limits);
-        if let Some(selection) = requested {
-            self.quality.asked = selection;
-        }
-        let resolved = quality::resolve(self.quality.asked, self.present(), support);
-        self.quality_support = support;
-        if requested.is_some() || resolved != self.quality {
+        if self.quality_support != support {
+            self.quality_support = support;
             self.apply_quality();
         }
-        let carried = requested
-            .and_then(|_| self.prepared.take())
-            .map(prepare::Prepared::into_carried);
+        let carried = self.carried.take().map(|state| *state);
         let map = self.map.lock().map_err(|_| {
             thrum_render::runtime::FrameError::Scene(WaterError::UnavailableMap.to_string())
         })?;
@@ -1165,6 +1158,23 @@ impl SceneContribution for Water {
         }
         Ok(())
     }
+    fn stage_reprepare(&mut self, sun_path: Option<&mut thrum_render::sun_path::SunPathProvider>) {
+        let selection = self
+            .quality_request
+            .0
+            .lock()
+            .expect("water quality request")
+            .take();
+        if let Some(selection) = selection {
+            self.quality.asked = selection;
+            self.apply_quality();
+            if let (Some(target), Some(next)) = (sun_path, self.sun_path_provider()) {
+                *target = next;
+            }
+            self.carried = self.prepared.take().map(|p| Box::new(p.into_carried()));
+        }
+    }
+
     fn wants_reprepare(&self) -> bool {
         self.quality_request.pending().is_some()
     }

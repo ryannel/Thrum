@@ -102,6 +102,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     // Both serial entry points use this before recording. Their exclusive host
     // borrow holds that slot and report reservation until submit or cancellation.
     pub(super) fn admissible_slot(&self) -> Option<usize> {
+        if self.reprepare_pending() {
+            return None;
+        }
         let numbered = self.numbered_frame_admission();
         if numbered.is_some_and(|capacity| !capacity.can_submit()) {
             return None;

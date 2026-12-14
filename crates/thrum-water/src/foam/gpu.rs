@@ -107,7 +107,7 @@ pub(crate) struct Foam {
     pipelines: [wgpu::ComputePipeline; 4],
     prepare_shore_births: Option<wgpu::ComputePipeline>,
     emit_spray: Option<wgpu::ComputePipeline>,
-    spray_on: bool,
+    stock_source: Option<wgpu::Buffer>,
     committed: Option<Frame>,
     recorded: Option<Frame>,
     work: Work,
@@ -404,7 +404,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             pipelines,
             prepare_shore_births,
             emit_spray,
-            spray_on: true,
+            stock_source: None,
             committed: None,
             recorded: None,
             work: Work::Idle,
@@ -526,6 +526,10 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         seconds: f64,
         budget: Budget,
     ) -> bool {
+        // Retry the copy on a cancelled frame, before any resampling or step.
+        if let Some(source) = &self.stock_source {
+            encoder.copy_buffer_to_buffer(source, 0, &self.stocks, 0, STOCK_RECORDS * 16);
+        }
         self.recorded = None;
         self.work = Work::Idle;
         let time = frame.time;
@@ -672,13 +676,14 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     }
 
     pub(crate) fn has_spray(&self) -> bool {
-        self.emit_spray.is_some() && self.spray_on
+        self.emit_spray.is_some()
     }
 
-    /// Emit and draw crest spray only while thrown water is on. Its records are kept, so a
-    /// later change of quality turns it back on without re-preparing the stocks.
-    pub(crate) fn set_spray(&mut self, on: bool) {
-        self.spray_on = on;
+    /// Spray records follow the two stock banks. When that tail changes size,
+    /// carry only the persistent banks and their world-space window metadata.
+    pub(crate) fn inherit_stocks(&mut self, previous: Self) {
+        self.committed = previous.committed;
+        self.stock_source = Some(previous.stock_source.unwrap_or(previous.stocks));
     }
 
     pub(crate) fn encode(&self, pass: &mut wgpu::ComputePass<'_>) {
@@ -700,7 +705,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         }
         pass.set_pipeline(held);
         pass.dispatch_workgroups(1, 1, 1);
-        if let Some(pipeline) = self.emit_spray.as_ref().filter(|_| self.spray_on)
+        if let Some(pipeline) = self.emit_spray.as_ref()
             && self.whitewater.wind[0].hypot(self.whitewater.wind[1]) > 12.0
         {
             pass.set_pipeline(pipeline);
@@ -709,6 +714,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     }
 
     pub(crate) fn submit(&mut self) -> Option<Report> {
+        self.stock_source = None;
         if let Some(frame) = self.recorded.take() {
             self.committed = Some(frame);
         }

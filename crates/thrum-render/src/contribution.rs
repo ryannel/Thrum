@@ -886,6 +886,10 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     fn wants_reprepare(&self) -> bool {
         false
     }
+    /// Commit pending presentation choices before the host reads view declarations.
+    /// A registered Sun-path producer can change its field dimensions here, keeping
+    /// the receiver shader and binding layout fixed.
+    fn stage_reprepare(&mut self, _sun_path: Option<&mut crate::sun_path::SunPathProvider>) {}
     /// Draw a declared late pass. The renderer binds the view at group 0 and requested
     /// inputs at group 1. Scene composition writes linear colour, unjittered pixel
     /// motion (previous minus current), and reactive coverage. Invalid motion is

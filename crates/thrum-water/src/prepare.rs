@@ -825,15 +825,21 @@ pub(super) fn new(
         map_gpu.as_ref().zip(map_view.as_ref()),
         interaction.as_ref(),
     );
-    let carried_foam = carried.foam;
-    let mut foam = carried_foam.or_else(|| {
+    let spray = (live_waves || static_crests) && surf.is_none() && flow.is_none() && thrown_water;
+    let mut carried_foam = carried.foam;
+    let foam = if carried_foam
+        .as_ref()
+        .is_some_and(|foam| foam.has_spray() == spray)
+    {
+        carried_foam
+    } else {
         whitewater.map(|(settings, report)| {
             if flow.is_some() {
                 bindings[1].resource = wgpu::BindingResource::TextureView(
                     ambient.as_ref().expect("flow bands").query_view(),
                 );
             }
-            Foam::new(
+            let mut foam = Foam::new(
                 device,
                 settings,
                 report,
@@ -845,13 +851,14 @@ pub(super) fn new(
                 flow,
                 plunge_capacity,
                 ambient.is_some(),
-                (live_waves || static_crests) && surf.is_none() && flow.is_none() && thrown_water,
-            )
+                spray,
+            );
+            if let Some(previous) = carried_foam.take() {
+                foam.inherit_stocks(previous);
+            }
+            foam
         })
-    });
-    if let Some(foam) = &mut foam {
-        foam.set_spray(thrown_water);
-    }
+    };
     let shared_samplers = rain
         .as_ref()
         .map(|_| field_samplers(surface, f32::from(thrum_sea::rain::WIND_BASE_MIP), true));

@@ -35,6 +35,12 @@ const RECEIVER: &str = concat!(
     include_str!("caustics/receiver.wgsl"),
 );
 
+// Keep only the receiver ABI when the effect is off. The zero window returns
+// unit light before any column or irradiance read. No ladder is allocated.
+pub(super) const fn idle_provider() -> thrum_render::sun_path::SunPathProvider {
+    thrum_render::sun_path::SunPathProvider::new(RECEIVER, 1, 1)
+}
+
 pub(super) const fn provider() -> thrum_render::sun_path::SunPathProvider {
     thrum_render::sun_path::SunPathProvider::new(RECEIVER, SIDE, RUNGS)
 }
