@@ -220,7 +220,7 @@ fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
     }
 }
 
-fn fill_fog<const DIRECT: bool>(surface: &thrum_render::contribution::SceneSurface<'_>) {
+fn fill_fog(surface: &thrum_render::contribution::SceneSurface<'_>) {
     use thrum_render::atmosphere::ViewVolumeMediumTarget;
     let device = surface.device;
     let medium = surface.view_volume_medium_target().expect("fog volume");
@@ -229,8 +229,13 @@ fn fill_fog<const DIRECT: bool>(surface: &thrum_render::contribution::SceneSurfa
         @compute @workgroup_size(8, 8)
         fn fill(@builtin(global_invocation_id) cell: vec3<u32>) {{
             if any(cell.xy >= textureDimensions(medium_out)) {{ return; }}
+            // The first eight layers end at 20 m. Beyond that point the
+            // four paths are separated in the band. Leave a diffuse-only
+            // control in the outer quarter on the blocked side (right).
+            let u = (f32(cell.x) + 0.5) / f32(textureDimensions(medium_out).x);
+            let direct = cell.z >= 8u && u < 0.75;
             textureStore(medium_out, vec2<i32>(cell.xy), i32(cell.z),
-                vec4(0.01, select(0.0, 0.005, {DIRECT}), 0.25, 0.0));
+                vec4(0.01, select(0.0, 0.005, direct), 0.25, 0.0));
         }}",
         medium.shader_source()
     );
@@ -274,10 +279,7 @@ fn fill_fog<const DIRECT: bool>(surface: &thrum_render::contribution::SceneSurfa
 #[test]
 fn ground_fog_sun_visibility() {
     let Some(gpu) = metal() else { return };
-    let blocked = pollster::block_on(fog_sample(&gpu, [0.; 4], true));
-    let diffuse = pollster::block_on(fog_sample(&gpu, [0.; 4], false));
-    let open = pollster::block_on(fog_sample(&gpu, [1.; 4], true));
-    let front = pollster::block_on(fog_sample(&gpu, [1., 1., 0., 0.], true));
+    let [front, open, blocked, diffuse] = pollster::block_on(fog_samples(&gpu));
     println!("T, diffuse, red scatter: {blocked:?} {diffuse:?} {front:?} {open:?}");
     assert_eq!(blocked, diffuse);
     for sample in [blocked, front, open] {
@@ -288,11 +290,7 @@ fn ground_fog_sun_visibility() {
     assert!(front[2] > blocked[2] && open[2] > front[2]);
 }
 
-async fn fog_sample(
-    gpu: &thrum_test_support::Opened,
-    visibility: [f32; 4],
-    direct: bool,
-) -> [f32; 4] {
+async fn fog_samples(gpu: &thrum_test_support::Opened) -> [[f32; 4]; 4] {
     use thrum_render::{
         atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
         synthetic::SyntheticScene,
@@ -300,10 +298,19 @@ async fn fog_sample(
     let mut scene = SyntheticScene::grid(1).expect("receiver");
     scene.instances[0].current[3] = [0., 40., 80., 1.];
     scene.instances[0].previous = scene.instances[0].current;
-    let region = [-100., -40., 100., 140.];
-    let samples = std::array::from_fn::<_, 16, _>(|i| [0., 0., visibility[i / 2 % 4]]);
+    // Looking along +Z, screen left is +X. Only the strip 1..18 m
+    // sees the Sun. At 80 m the inner left ray still lies in the strip,
+    // the outer left ray has passed through it, and both right rays were
+    // sheltered throughout. All four have the same elevation and fog.
+    let region = [-50., -40., 50., 140.];
+    let samples: Vec<_> = (0..404)
+        .map(|i| {
+            let lit = (51..=68).contains(&(i % 101));
+            [0., 0., if lit { 1. } else { 0. }]
+        })
+        .collect();
     let band = GroundBand::new(
-        [2, 4, 2],
+        [101, 2, 2],
         GroundBandMapping {
             region,
             top_m: 100.,
@@ -321,19 +328,8 @@ async fn fog_sample(
     let frame = AtmosphereFrame::new([0., 1., 0.], 4000., [1.; 3], 40., 1)
         .expect("daylight")
         .with_view_volume_medium(1);
-    let (mut host, products) = world_light_fixture::prepare_with_fill(
-        gpu,
-        frame,
-        None,
-        None,
-        scene,
-        if direct {
-            fill_fog::<true>
-        } else {
-            fill_fog::<false>
-        },
-    )
-    .await;
+    let (mut host, products) =
+        world_light_fixture::prepare_with_fill(gpu, frame, None, None, scene, fill_fog).await;
     host.capture_pixels().expect("opaque receiver");
     let env = products
         .lock()
@@ -342,17 +338,19 @@ async fn fog_sample(
         .expect("environment");
     let query = format!(
         "{BINDINGS}
-    @compute @workgroup_size(1) fn main() {{
-        let a = aerial_sample(queries[0].x,vec2(0.5));
-        output[0] = vec4(a.transmission.x,a.scatter.a,a.scatter.r,0.0);
+    @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
+        let a = aerial_sample(80.0,vec2(queries[id.x].x,0.5));
+        output[id.x] = vec4(a.transmission.x,a.scatter.a,a.scatter.r,0.0);
     }}"
     );
     probe(
         &gpu.device,
         &gpu.queue,
         &env,
-        &[[80., 0., 0., 0.]],
+        &[0.125, 0.375, 0.625, 0.875].map(|u| [u, 0., 0., 0.]),
         &query,
         1,
-    )[0]
+    )
+    .try_into()
+    .expect("four paths")
 }

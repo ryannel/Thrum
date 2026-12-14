@@ -215,23 +215,9 @@ fn main() -> Result<(), Failure> {
         [1280, 720],
     )?;
     run.set_timing_requested(true);
-    let mut tick = 0;
-    loop {
-        tick += 1;
-        run.step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?;
-        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
-        while run.completed()?.is_some() {}
-        match run.game().content_status() {
-            Some(ContentStatus::Drawn(_)) => break,
-            Some(ContentStatus::Failed(e)) => return Err(format!("{e:?}").into()),
-            _ if tick == 599 => return Err("content timeout".into()),
-            _ => {}
-        }
-    }
     let cost = mode == "cost";
     let linear = mode == "linear";
     if !cost {
-        run.invalidate_history();
         run.enable_capture_from(
             1,
             thrum_render::runtime::CaptureLimits::default(),
@@ -242,6 +228,23 @@ fn main() -> Result<(), Failure> {
             },
         )?;
     }
+    let mut tick = 0;
+    loop {
+        tick += 1;
+        run.step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?;
+        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+        while run.completed()?.is_some() {}
+        while let Some(image) = run.image()? {
+            run.recycle(image);
+        }
+        match run.game().content_status() {
+            Some(ContentStatus::Drawn(_)) => break,
+            Some(ContentStatus::Failed(e)) => return Err(format!("{e:?}").into()),
+            _ if tick == 599 => return Err("content timeout".into()),
+            _ => {}
+        }
+    }
+    run.invalidate_history();
     let motion = mode == "motion";
     let mut clock = thrum_app::offscreen::clock::OpportunityClock::new(
         std::time::Instant::now(),
@@ -287,7 +290,13 @@ fn main() -> Result<(), Failure> {
             }
         }
         if !cost {
-            let image = run.image()?.ok_or("missing submission")?;
+            let image =
+                thrum_test_support::wait::until("ridge readback", Duration::from_secs(30), || {
+                    gpu.device
+                        .poll(wgpu::PollType::Poll)
+                        .expect("poll readback");
+                    run.image().expect("submitted image")
+                });
             if motion {
                 std::fs::write(dir.join(format!("{i:04}.rgba")), &image.rgba)?;
             } else if i == 0 || i == 11 {
