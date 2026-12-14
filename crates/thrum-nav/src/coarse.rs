@@ -72,7 +72,7 @@ impl NavMesh {
     }
 
     /// Search the coarse graph backwards from the goal.
-    pub(crate) fn coarse(&self, goal: NavPoint) -> Option<Coarse> {
+    pub(crate) fn coarse(&self, goal: NavPoint, budget: usize) -> Option<Coarse> {
         let goal_component = self.component_of(goal.poly)?;
         let mut middles = Vec::new();
         let mut ends: Vec<[Component; 2]> = Vec::new();
@@ -101,6 +101,12 @@ impl NavMesh {
                         };
                         let a = va + (vb - va) * t0;
                         let b = va + (vb - va) * t1;
+                        // A partial backward traversal cannot safely prune
+                        // the fine search. If the full graph might consume
+                        // the limit, use the whole limit for polygons.
+                        if middles.len() + 1 >= budget {
+                            return None;
+                        }
                         let node = middles.len();
                         middles.push((a + b) / crate::n(2));
                         let pair = [

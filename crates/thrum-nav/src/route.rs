@@ -17,7 +17,7 @@ use crate::{NavFilter, NavMesh, NavPath, PathOutcome, PolyRef, TileStatus, n};
 /// Default per-tick allowance in polygons visited plus coarse nodes settled.
 pub const DEFAULT_ROUTE_ALLOWANCE: u64 = 8_000;
 
-/// A route's search work limit when the game gives none, in polygons visited.
+/// A route's search work limit when the game gives none, in polygon visits plus coarse settlements.
 pub const DEFAULT_SEARCH_LIMIT: u32 = 4_096;
 
 /// What the game asks of a route.
@@ -31,7 +31,7 @@ pub struct RouteRequest {
     pub tolerance: Number,
     /// Who may go where.
     pub filter: NavFilter,
-    /// The most polygons one search may visit.
+    /// The most polygon visits and coarse settlements combined for one search.
     pub search_limit: u32,
 }
 
@@ -522,19 +522,22 @@ impl NavMesh {
         wanting.rotate_left(split);
         let mut report = RoutePassReport::default();
         let mut spent = 0u64;
-        let mut dearest = 1u64;
         let mut at = 0;
         let mut served = Vec::new();
         while at < wanting.len() && spent < allowance {
-            // Sample one, then budget each slot at the highest cost seen
-            // this tick. Bound exposure to a sudden change in search cost
-            // and keep at most eight search workspaces live together.
-            let batch = if at == 0 {
-                1
-            } else {
-                ((allowance - spent) / dearest).clamp(1, 8) as usize
-            };
-            let end = (at + batch).min(wanting.len());
+            // Reserve every preceding job's worst case. Only the last
+            // job may cross the allowance. Reclaim unused work after the
+            // group finishes, keeping at most eight searches in flight.
+            let mut remaining = allowance - spent;
+            let mut end = at;
+            for &(id, _, _) in wanting[at..].iter().take(8) {
+                let limit = u64::from(self.state.routes[&id].request.search_limit);
+                end += 1;
+                remaining = remaining.saturating_sub(limit.min(self.search_bound));
+                if remaining == 0 {
+                    break;
+                }
+            }
             let mut jobs: Vec<RouteSearch> = wanting[at..end]
                 .iter()
                 .map(|&(id, start, _)| {
@@ -566,7 +569,6 @@ impl NavMesh {
                 report.run += 1;
                 if let Some(path) = &path {
                     let cost = path.visited as u64 + path.coarse as u64;
-                    dearest = dearest.max(cost);
                     spent = spent.saturating_add(cost);
                     report.visited += path.visited;
                     report.coarse += path.coarse;
@@ -592,7 +594,13 @@ impl NavMesh {
 
     fn route_search(&self, job: &RouteSearch) -> Option<NavPath> {
         let limit = usize::try_from(job.limit).unwrap_or(usize::MAX);
-        self.path_with(job.start, job.goal, limit, true, &job.filter)
+        self.path_with(
+            job.start,
+            job.goal,
+            limit,
+            crate::query::SearchMode::Route,
+            &job.filter,
+        )
     }
 
     /// Where a stale held path stops, if it is stale, and whether the

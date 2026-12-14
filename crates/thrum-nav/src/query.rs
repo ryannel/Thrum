@@ -12,6 +12,14 @@ use crate::{
     n,
 };
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SearchMode {
+    Fine,
+    Long,
+    /// The route limit includes the backward traversal.
+    Route,
+}
+
 /// A point on the mesh, with the ground it lies on.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavPoint {
@@ -240,7 +248,7 @@ impl NavMesh {
     /// most `limit` polygons, then pull the corridor into corners. None when
     /// the start has no nearest point.
     pub fn path(&self, start: Vector3, goal: Vector3, limit: usize) -> Option<NavPath> {
-        self.path_with(start, goal, limit, false, &NavFilter::new())
+        self.path_with(start, goal, limit, SearchMode::Fine, &NavFilter::new())
     }
 
     /// A path under a query filter.
@@ -251,7 +259,7 @@ impl NavMesh {
         limit: usize,
         filter: &NavFilter,
     ) -> Option<NavPath> {
-        self.path_with(start, goal, limit, false, filter)
+        self.path_with(start, goal, limit, SearchMode::Fine, filter)
     }
 
     /// A long path under a query filter, its estimate scaled by the lowest
@@ -263,7 +271,7 @@ impl NavMesh {
         limit: usize,
         filter: &NavFilter,
     ) -> Option<NavPath> {
-        self.path_with(start, goal, limit, true, filter)
+        self.path_with(start, goal, limit, SearchMode::Long, filter)
     }
 
     /// A path whose search first runs on the coarse graph of tile components
@@ -273,7 +281,7 @@ impl NavMesh {
     /// [`Self::path`]. A goal within two tiles across the ground is searched
     /// as [`Self::path`] searches it.
     pub fn long_path(&self, start: Vector3, goal: Vector3, limit: usize) -> Option<NavPath> {
-        self.path_with(start, goal, limit, true, &NavFilter::new())
+        self.path_with(start, goal, limit, SearchMode::Long, &NavFilter::new())
     }
 
     pub(crate) fn path_with(
@@ -281,7 +289,7 @@ impl NavMesh {
         start: Vector3,
         goal: Vector3,
         limit: usize,
-        long: bool,
+        mode: SearchMode,
         filter: &NavFilter,
     ) -> Option<NavPath> {
         let from = self.nearest_point(start)?;
@@ -293,17 +301,23 @@ impl NavMesh {
         let reach = self.agent.tile_size() * Number::from_i32(2);
         let (dx, dz) = (target.x - from.at.x, target.z - from.at.z);
         let far = dx * dx + dz * dz > reach * reach;
-        let coarse = if long && far {
-            to.and_then(|to| self.coarse(to))
+        let coarse = if mode != SearchMode::Fine && far {
+            let budget = if mode == SearchMode::Route {
+                limit
+            } else {
+                usize::MAX
+            };
+            to.and_then(|to| self.coarse(to, budget))
         } else {
             None
         };
-        let beyond = to.is_none()
-            && self
-                .loaded(self.agent.tile_of(target.x, target.z))
-                .is_none();
+        let limit = if mode == SearchMode::Route {
+            limit - coarse.as_ref().map_or(0, |c| c.settled)
+        } else {
+            limit
+        };
         let (nodes, last, outcome, visited) =
-            self.search(from, to, target, limit, coarse.as_ref(), beyond, filter);
+            self.search(from, to, target, limit, coarse.as_ref(), mode, filter);
         let mut corridor = Vec::new();
         let mut at = Some(last);
         while let Some(index) = at {
@@ -384,7 +398,7 @@ impl NavMesh {
         target: Vector3,
         limit: usize,
         coarse: Option<&Coarse>,
-        beyond: bool,
+        mode: SearchMode,
         filter: &NavFilter,
     ) -> (Vec<Node>, usize, PathOutcome, usize) {
         let h = heuristic_scale() * filter.lowest();
@@ -409,6 +423,12 @@ impl NavMesh {
         let mut outcome = PathOutcome::NoWay;
         while let Some((_, poly)) = open.pop_first() {
             if visited >= limit {
+                // With a reachable candidate goal, continue towards the
+                // best open portal. A closed polygon may be nearer to the
+                // goal yet lead straight back to the same obstacle.
+                if mode == SearchMode::Route && goal_poly.is_some() && coarse.is_none() {
+                    best.1 = index[&poly];
+                }
                 outcome = PathOutcome::Incomplete;
                 break;
             }
@@ -450,7 +470,8 @@ impl NavMesh {
                 let total = cost + heuristic;
                 if let Some(&existing) = index.get(&next) {
                     let other = nodes[existing];
-                    if total >= other.total {
+                    // Route reservations count each polygon once.
+                    if (mode == SearchMode::Route && other.closed) || total >= other.total {
                         continue;
                     }
                     open.remove(&(key(other.total), next));
@@ -483,6 +504,10 @@ impl NavMesh {
         // A goal with no nearest point is never reached. Inside the built
         // tiles it is off the mesh, and a finished search knows there is no
         // way to it; only a goal beyond them is waited for.
+        let beyond = to.is_none()
+            && self
+                .loaded(self.agent.tile_of(target.x, target.z))
+                .is_none();
         if beyond {
             outcome = PathOutcome::Incomplete;
         }

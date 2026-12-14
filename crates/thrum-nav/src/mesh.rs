@@ -154,6 +154,20 @@ struct Resident {
     loaded: Arc<Loaded>,
 }
 
+impl Resident {
+    // Each polygon can close once. Opposing sides with a and b edges
+    // create at most a*b coarse nodes, bounded by (a² + b²)/2.
+    fn search_bound(&self) -> u64 {
+        let squares: u64 = self
+            .loaded
+            .sides
+            .iter()
+            .map(|side| (side.len() as u64).pow(2))
+            .sum();
+        self.loaded.tile.polygons.len() as u64 + squares.div_ceil(2)
+    }
+}
+
 /// The nav tiles of one nav agent: the nav state, which is authority, and the
 /// tile cache, which is derived. A tile that has changed answers as absent
 /// until it is rebuilt.
@@ -163,6 +177,8 @@ pub struct NavMesh {
     pub(crate) state: NavState,
     /// Bytes the queries read, by tile, at the generation they were readied for.
     resident: BTreeMap<[i32; 2], Resident>,
+    /// Sum over resident tiles, maintained at insertion and removal.
+    pub(crate) search_bound: u64,
     /// Built tiles by identity, kept after their tile is dropped.
     cache: BTreeMap<TileId, Arc<Loaded>>,
     scratch: Vec<Primitive>,
@@ -179,6 +195,7 @@ impl NavMesh {
             agent,
             state: NavState::default(),
             resident: BTreeMap::new(),
+            search_bound: 0,
             cache: BTreeMap::new(),
             scratch: Vec::new(),
             totals: ReadyCounts::default(),
@@ -212,11 +229,13 @@ impl NavMesh {
         self.state.clone_from(state);
         self.restored_routes = !state.routes.is_empty();
         self.resident.clear();
+        self.search_bound = 0;
     }
 
     /// Empty the tile cache. Answers do not change once [`Self::ready`] has run.
     pub fn empty_cache(&mut self) {
         self.resident.clear();
+        self.search_bound = 0;
         self.cache.clear();
     }
 
@@ -282,11 +301,24 @@ impl NavMesh {
         self.place(coord, price.identity, tile);
     }
 
+    fn remove_resident(&mut self, coord: [i32; 2]) {
+        if let Some(old) = self.resident.remove(&coord) {
+            self.search_bound -= old.search_bound();
+        }
+    }
+
+    fn install(&mut self, coord: [i32; 2], resident: Resident) {
+        self.search_bound += resident.search_bound();
+        if let Some(old) = self.resident.insert(coord, resident) {
+            self.search_bound -= old.search_bound();
+        }
+    }
+
     fn place(&mut self, coord: [i32; 2], identity: TileId, tile: NavTile) {
         let loaded = Arc::new(self.load(tile));
         self.cache.insert(identity, Arc::clone(&loaded));
         let generation = self.state.slots.get(&coord).map_or(0, |s| s.generation);
-        self.resident.insert(coord, Resident { generation, loaded });
+        self.install(coord, Resident { generation, loaded });
     }
 
     /// Hold the state of every nav gate the level declares: a gate new to the
@@ -369,7 +401,7 @@ impl NavMesh {
             }
         }
         for coord in &changed {
-            self.resident.remove(coord);
+            self.remove_resident(*coord);
         }
         self.state.queue.retain(|q| !changed.contains(&q.coord));
         let rest = std::mem::take(&mut self.state.queue);
@@ -420,7 +452,7 @@ impl NavMesh {
         for coord in &far {
             let slot = self.state.slots.remove(coord);
             usable_dropped |= slot.is_some_and(|slot| slot.status == TileStatus::Usable);
-            self.resident.remove(coord);
+            self.remove_resident(*coord);
         }
         if usable_dropped || !report.usable.is_empty() {
             self.state.usable_tiles_changed();
@@ -530,7 +562,7 @@ impl NavMesh {
             let identity = price(level, &self.agent, coord, &mut self.scratch).identity;
             if let Some(loaded) = self.cache.get(&identity) {
                 let loaded = Arc::clone(loaded);
-                self.resident.insert(coord, Resident { generation, loaded });
+                self.install(coord, Resident { generation, loaded });
                 counts.cached += 1;
                 continue;
             }

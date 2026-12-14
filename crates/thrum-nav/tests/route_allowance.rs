@@ -184,3 +184,112 @@ fn lake_charges_the_backward_search() {
         )
     );
 }
+
+#[test]
+fn the_route_limit_covers_both_traversals() {
+    let (fixed, water) = lake();
+    let mut mesh = NavMesh::build_whole(
+        NavLevel::new(&fixed).with_nav_boxes(&water),
+        walker(),
+        &mut TileBuilder::default(),
+    );
+    let id = StableId(1);
+    let (west, east) = (v(n(8), n(0), n(24)), v(n(88), n(0), n(24)));
+    for (a, b) in [(west, east), (east, west)] {
+        let full = mesh.long_path(a, b, 4096).unwrap();
+        let cost = full.visited + full.coarse;
+        assert!(full.coarse > 2 && full.visited > 2);
+        for limit in [
+            0,
+            1,
+            2,
+            6,
+            full.coarse - 1,
+            full.coarse,
+            full.coarse + 1,
+            cost - 1,
+            cost,
+            cost + 1,
+        ] {
+            for allowance in [1, 4, 2 * cost] {
+                mesh.clear_route(id);
+                mesh.set_route(
+                    id,
+                    RouteRequest::to(b, ratio(1, 4))
+                        .with_search_limit(u32::try_from(limit).unwrap()),
+                );
+                let r = mesh.route_pass(&|_| Some(a), allowance as u64, |jobs, search| {
+                    jobs.iter_mut().for_each(search);
+                });
+                assert_eq!((r.run, r.served), (1, 1));
+                assert_eq!(r.visited + r.coarse, limit.min(cost));
+                assert_eq!(r.coarse, if limit > full.coarse { full.coarse } else { 0 });
+                let outcome = if limit >= cost {
+                    PathOutcome::Complete
+                } else {
+                    PathOutcome::Incomplete
+                };
+                assert_eq!(mesh.route(id).unwrap().outcome, Some(outcome));
+            }
+        }
+    }
+}
+
+#[test]
+fn mixed_costs_reserve_every_search_before_the_last() {
+    let point = |x| v(n(x), n(0), n(3));
+    let run_queue = |allowance: u64, limits: &[u32], many: bool| {
+        let mut mesh = ground();
+        let executor = crate::support::executor(many);
+        let mut expected = Vec::new();
+        for i in 0..64 {
+            let id = StableId(i as u128 + 1);
+            let goal = point(if i == 0 || i % 11 == 10 { 3 } else { 16 });
+            let limit = limits[i % limits.len()];
+            mesh.set_route(
+                id,
+                RouteRequest::to(goal, ratio(1, 4)).with_search_limit(limit),
+            );
+            let path = mesh.path(point(2), goal, limit as usize).unwrap();
+            expected.push((id, path.visited, path.outcome));
+        }
+        let mut trace = Vec::new();
+        let mut at = 0;
+        while at < expected.len() {
+            let mut ids = Vec::new();
+            let report = mesh.route_pass(&|_| Some(point(2)), allowance, |jobs, search| {
+                ids.extend(jobs.iter().map(|j| j.id));
+                executor.for_each_mut(jobs, search);
+            });
+            assert!(report.run > 0);
+            assert_eq!(ids, report.served_routes);
+            assert_eq!((report.run, report.served), (ids.len(), ids.len()));
+            let mut work = 0;
+            for id in ids {
+                assert!(work < allowance, "started after allowance was spent");
+                let (want, visited, outcome) = expected[at];
+                assert_eq!(id, want);
+                assert_eq!(mesh.route(id).unwrap().outcome, Some(outcome));
+                assert!(visited <= limits[at % limits.len()] as usize);
+                work += visited as u64;
+                at += 1;
+            }
+            assert_eq!(report.visited as u64, work);
+            assert_eq!(report.coarse, 0);
+            trace.push(report);
+        }
+        trace
+    };
+    for (allowance, limits) in [
+        (4, &[2][..]),
+        (9, &[4]),
+        (16, &[8]),
+        (7, &[1, 2, 32, 3, 7]),
+        (2, &[8, 1, 4]),
+    ] {
+        assert_eq!(
+            run_queue(allowance, limits, false),
+            run_queue(allowance, limits, true)
+        );
+    }
+}
