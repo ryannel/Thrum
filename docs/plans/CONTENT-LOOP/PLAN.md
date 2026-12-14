@@ -80,7 +80,7 @@ PLATFORM-RUNTIME-WEB for the public launch and recovery paths.
 
 ## WP23 Tiles share filtered maps and repeating layers within one texture budget
 
-[Design](DESIGN.md#resident-surface-layers). Use the WP11 placement path and WP12 cache identity. Exercise admission with a small allocation model before streaming.
+[Design](DESIGN.md#resident-surface-layers). Use the WP11 placement path and WP12 cache identity. Replay simulated events through production admission and retirement on CPU before streaming. Use a small model only for expected totals.
 
 ## WP13 A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows
 

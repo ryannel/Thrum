@@ -360,3 +360,7 @@
 - 2026-12-14 User via the lead, “The SDK exposes the texture profiles the live device will actually sample, early enough to choose a download.” “The game can opt into native compression where it is supported.” “A device replacement, after loss or recovery, may change that choice, and the game finds out.” “A failure names the logical product that was unavailable and the profiles that were tried.” “Put it ahead of other unstarted feature work, behind round one.”
   WP24 follows WP12 and the remaining round-one gates. [Integration requests](DESIGN.md#browser-texture-selection-wp24) go to GAME-SDK and PLATFORM-RUNTIME-WEB. Use engine fixtures only.
   Occupied slots show backpressure. Ask PLATFORM-RUNTIME-WEB to compare submission, completion and slot release with diagnostics off before proposing a pacing change. Route empty direct Sun draws to COOKED-DRAW for a separate warning fix. Preserve cascade clears, other casters and indirect draws.
+
+- 2026-12-14 WP23.2 design review, Must Fix 1. A separate model could hide early credit for an old chain.
+  The CPU replay now requires WP11’s production admission and retirement accounting. It checks exact overlap
+  fit and refusal one byte over with the submitted set and charges intact. The model supplies expected totals only.

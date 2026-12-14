@@ -963,6 +963,12 @@ rules, retaining the previous one on refusal, discard or supersession. With no p
 set report unavailable. Reuse this unit for WP18 admission and eviction, retaining shared
 products until the last submitted user retires. No frame scan or reupload on an unchanged set.
 
+WP23's CPU replay drives the extended WP11 placement path's production admission and
+retirement accounting with simulated events. Compute expected totals independently.
+For example, with 47 MiB live in Chrome including the old chain, a distinct 512² RGBA8
+replacement needs another 1,398,100 bytes. Admission must refuse it before reservation
+and leave the submitted set and charges intact, even though the final set alone would fit.
+
 ## The live arena's reservation (WP13)
 
 Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding R3-1, read again on main at `a24cb27b9`, where it stands unchanged.

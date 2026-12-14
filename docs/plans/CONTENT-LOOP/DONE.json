@@ -755,12 +755,12 @@
         },
         {
           "id": "WP23.2",
-          "statement": "Replay compressed and fallback allocations at both trial limits with unrelated content. Verify exact fit, one byte over, sharing, pending replacement, discarded submission, supersession, delayed retirement and slot reuse. Reconcile mip and padding bytes, staging and upload caps. Refusal keeps the old complete set and unchanged frames upload zero.",
+          "statement": "Drive WP11’s extended production admission and retirement accounting on CPU for compressed and fallback placements with unrelated textures at 64 MiB Mac and 48 MiB Chrome. With the old chain still live, assert acceptance at exact overlap fit and refusal one byte over even when the final set fits. Refusal preserves the complete submitted set and charges. Compare actual charges with independent mip and padding totals through sharing, pending replacement, discard, supersession, delayed retirement and slot reuse. Verify separate staging totals, 8 MiB Mac and 4 MiB Chrome per-frame upload caps and zero uploads on unchanged frames.",
           "check": "python3 scripts/surface_residency.py budget cpu",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "ask": "Does one submitted generation own the descriptor and all its sampled products through retirement?",
+          "ask": "Does the CPU replay call the same admission and retirement code as live WP11 placements, and does the submitted generation retain its descriptor and sampled products until retirement?",
           "verdict": "",
           "review": ""
         }
