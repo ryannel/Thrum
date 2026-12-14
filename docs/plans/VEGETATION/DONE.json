@@ -273,7 +273,9 @@
             "Cargo.lock"
           ],
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP19.2",
@@ -303,7 +305,9 @@
           "target": "mac-metal",
           "check": "python3 .orchestrate/evidence/VEGETATION/WP20/verify.py",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP20.2",

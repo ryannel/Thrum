@@ -452,21 +452,21 @@
       }
     },
     "WP19": {
-      "definitions": "3d4051ee09d032be460f4000dd91172ca47aaa3b3afa0e21e12aa4dfa5586393",
+      "definitions": "1c6ff73aa5d8fef77aa01ee3ca71947b7648a55f843e8cae762cb0f278b9e189",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner priority, raised by the external valley showcase: foliage visibly changes as the player moves. Grass appears in fr",
-        "at": "2026-12-14T21:05:08Z"
+        "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-14T21:37:26Z"
       }
     },
     "WP20": {
-      "definitions": "3d2c34ff0657527d4ab48c977a464576b20dd7096e26e7e9a5c0cc2106ecf097",
+      "definitions": "2008a7101070c621cd5801e3e12a257de53809c00c9390f91a3a3de1e53611dd",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner priority, raised by the external valley showcase: foliage visibly changes as the player moves. Grass appears in fr",
-        "at": "2026-12-14T21:05:08Z"
+        "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-14T21:37:26Z"
       }
     }
   },
@@ -538,11 +538,15 @@
     {
       "task": "Owner priority, raised by the external valley showcase: foliage visibly changes as the player moves. Grass appears in front of the player, and whole plants switch off, and the developer judged the image below a high-end game. Keep the existing shading work (WP9 and others) as planned.\n\nOutcome: an ordinary game built on the SDK keeps a stable plant stand on Chrome and Metal while the player walks. Plants don't appear or vanish visibly through detail changes, culling or a change of internal resolution (dynamic render scale), and transitions are continuous within a real frame budget. Today a detail band chooses by render extent, so a tuft about 7 internal pixels high drops out, and at half scale that happens at about 4 m.\n\nInvestigate what the engine should do (for example, how detail selection relates to render scale, and how transitions are made continuous), and plan it in VEGETATION, with any other module that owns part of it. Prove it with the same moving view before and after, with its frame cost, on Thrum-owned scenes on Chrome and Metal. Name any SDK hooks a game can use before then.\n\nThe valley's run, figures and what it wants are in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/foliage-popping-controls.md. They are private and local only: use them to diagnose, never in qualification or source control.",
       "at": "2026-12-14T21:05:08Z"
+    },
+    {
+      "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-14T21:37:26Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T21:05:08Z"
+    "at": "2026-12-14T21:37:26Z"
   },
   "design_history": [
     {
