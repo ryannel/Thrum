@@ -21,7 +21,11 @@
       "output": 1891,
       "turns": 1
     },
-    "at": "2026-12-13T23:00:01Z"
+    "at": "2026-12-13T23:00:01Z",
+    "items_owed": [
+      "WP12",
+      "WP13"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -390,6 +394,24 @@
         "task": "A foliage defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round",
         "at": "2026-12-13T22:57:02Z"
       }
+    },
+    "WP12": {
+      "definitions": "6e0905197321b8e89b1262f265e38137240d1579204fd9591b51badc52bd7665",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A defect and a small request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, ",
+        "at": "2026-12-14T02:34:22Z"
+      }
+    },
+    "WP13": {
+      "definitions": "34caedda2f25dbb16afa1ec02ab8c50ba34fc12271c98747da7878e4aa85354b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A defect and a small request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, ",
+        "at": "2026-12-14T02:34:22Z"
+      }
     }
   },
   "tasks": [
@@ -436,11 +458,15 @@
     {
       "task": "A foliage defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). This is separate from the black backfaces.\n\nWhat goes wrong: in a continuous native walk, when a plant's trunk or crown pivot passes behind the eye while its leaves are still in view, the whole plant disappears. A player brushing past leaves must keep seeing every visible branch until it leaves the view.\n\nIsolated case:\n- Location: /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/pivot/. single-plant.jpg has a full-detail band in the top row, and the same mesh without one in the bottom row.\n- At frame 925, all 47,880 triangles of a salal and its stems vanish. Without the band, the leaves fill the left foreground at frames 925 and 926.\n- No other assets, wind, water or temporal sampling are involved.\n- Real play crosses the pivot depth from 0.06546 m to 0.00517 m in one frame.\n\nThe valley's diagnosis, which I've confirmed in the source at the tip:\n- In crates/thrum-asset-gpu/src/foliage/lod.rs, projected_height_px returns f32::INFINITY for clip.w <= 0.05.\n- FoliageDetailBand::admits requires proj_px < hi, even when hi is infinity.\n- So no tier admits that sentinel.\n\nThe case to get right is a visible plant spanning the near plane. Don't make plants that are wholly behind the camera high detail. Account for the cost to shadow casters of whatever the fix admits.\n\nTo reproduce, from that folder on Metal, with Thrum at f402f928d:\n  export THRUM_ASSET_STORE=\"$PWD/store\"; ./grove-thrum-probe band.json /tmp/near-band; ./grove-thrum-probe fixed.json /tmp/near-fixed\nThese are private local inputs: never use them in qualification or source control.\n\nPlan the fix with a fast check that a plant crossing the near plane keeps its visible geometry, in both banded and unbanded selection. Put it ahead of other unstarted feature work, behind round one.",
       "at": "2026-12-13T22:57:02Z"
+    },
+    {
+      "task": "A defect and a small request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).\n\n**Defect.** At 3700e1af9, a promoted MaterialHook affects rigid draws. Solid and cutout FoliageBatch draws silently keep their original material.\n\nThe minimal native case is in /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/batch: pair.png, batch-material.json, six manifests, the measured executable and its source. It uses ../side/store, with the same two triangles every time.\n- The rows of pair.png are rigid, solid batch and cutout batch. The left column is default. The right column is a promoted hook on a white quad, roughness 0.937.\n- The hook changes 117,312 pixels in the rigid pair, taking the centre RGB from 143/142/138 to 39/38/40. It changes 0 pixels in both batch pairs.\n- In the full scene, toggling the foliage light-access factor also changed zero pixels across matched frames.\n- Compare crates/thrum-asset-gpu/src/draw/foliage.rs, around lines 263 and 318, with material.rs.\n\nTo replay, from /Users/ryannel/Workspace/asset-library:\n  node factory/scripts/grove/integration/batch-material.mjs tmp/grove/incidents/side tmp/grove/batch-replay tmp/grove/incidents/batch/grove-thrum-probe\nThese are private local inputs: never use them in qualification or source control.\n\nEither an authored material applies across the rigid, solid batch and cutout batch paths, or setup refuses an unsupported batch path by name. Never ignore it silently. Passing keeps geometry, motion, mask, shading and shadows, with the material visible in all three pairs.\n\n**Request.** A cheap per-instance RGB multiplier, kept across every detail tier, so a game can vary light access, age and wetness across a stand without splitting it by colour. This is separate from WP10's vertex pigment. Its cost must be accounted for at forest scale.\n\nPlan both in VEGETATION, naming any CONTENT-LOOP, COOKED-DRAW or GAME-SDK change. Put the defect ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-14T02:34:22Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T22:57:02Z"
+    "at": "2026-12-14T02:34:22Z"
   },
   "design_history": [
     {
