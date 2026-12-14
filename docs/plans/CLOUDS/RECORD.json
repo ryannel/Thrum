@@ -5017,12 +5017,12 @@
       }
     },
     "WP53": {
-      "definitions": "b22c2fc1637c84138bc0221c7b0dd9b256402ef328aa4e457a3c3ed08f7e29af",
+      "definitions": "99e67eb4e96950d84e87e31958a6730e2100e4ba826f7cd3038d29fde7c7955b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes:",
-        "at": "2026-12-14T19:07:40Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
+        "at": "2026-12-14T20:54:31Z"
       }
     }
   },
@@ -5386,11 +5386,15 @@
     {
       "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes: across the retained runs, these failed 30 to 50 times each:\n- thrum-water foam_gpu::resizing_active_foam_recovers_both_endpoint_banks\n- water-scene flow_bands_gpu map_without_flow_keeps_the_pre_wp5_graph_and_storage\n- v1-game clouds_directed_gpu low_deck_keeps_placed_extinction_in_the_trace_and_overlay\n- v1-game clouds_depth_contract_gpu metal_directed_cloud_keeps_its_far_stop_with_clear_ground_rows\n- v1-game sprite_scene_3d_control v1_game_3d_graphs_match_before_sprite_preparation\n\nThe bisect named CLOUDS WP46 (f3b8b2b97a1e), a clouds-only change, which can't explain the water failures, so treat that as unconfirmed. The run records and logs are in .git/orchestrate/main-checks/gpu-tests/.\n\nOutcome: main's gpu-tests passes. For each failing test, find whether it is a real regression (and which commit), a test whose expectation went stale, or a test that fails only under machine load. Then plan a fix work package for each cause in the module that owns that test. Where a fix needs a judgement about how something should look, make the test correct without changing the look.",
       "at": "2026-12-14T19:07:40Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-14T20:54:31Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T19:07:40Z"
+    "at": "2026-12-14T20:54:31Z"
   },
   "design_history": [
     {
