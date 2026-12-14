@@ -437,6 +437,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Nav agent (the planner chose the qualified form)
 - A name in the glossary waits for your agreement: Nav tile (the planner chose the name)
 - A name in the glossary waits for your agreement: Tile input (the planner chose the name)
+- A name in the glossary waits for your agreement: Stored tile (the WP3 builder chose the name)
 - A name in the glossary waits for your agreement: Nav link (the planner chose the name)
 - A name in the glossary waits for your agreement: Route (the planner chose the name, which four of the six dogfood games guessed)
 - A name in the glossary waits for your agreement: Nav area (the planner chose the established term, qualified)
@@ -533,7 +534,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes (GATE-TIME WP46): Not Started · [plan](GATE-TIME/PLAN.md)
 - A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted (AUDIO WP6): Not Started · [plan](AUDIO/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
-- A shipped level loads its navigation tiles from the cooked store and builds none on first visit (NAVIGATION WP3): Not Started · [plan](NAVIGATION/PLAN.md)
+- A shipped level loads its navigation tiles from the cooked store and builds none on first visit (NAVIGATION WP3): Ready for Review · [plan](NAVIGATION/PLAN.md)
 - Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did (NPC WP4): Ready for Review · [plan](NPC/PLAN.md) · [latest review](../../.orchestrate/evidence/NPC/WP4-review.md)
 - Two thousand animals animate in view at once, and the far ones are posed by the GPU alone (ANIMATION WP3): Ready for Review · [plan](ANIMATION/PLAN.md)
 
@@ -625,7 +626,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Prove material promotion on the first mesh submission (COOKED-DRAW WP3), 7 Dec · review `.orchestrate/evidence/COOKED-DRAW/WP3-review.md` (cleared)
 - Walk around a wind-bent conifer and through its understory (VEGETATION WP1), 7 Dec · review `.orchestrate/evidence/VEGETATION/WP1-review.md` (cleared)
 - An hourly main check covers device tests and builders can select touched crates (GATE-TIME WP29), 7 Dec · review `.orchestrate/evidence/GATE-TIME/WP29-review.md` (cleared)
-- Independent checkouts can verify concurrently and a queued check judges its requested inputs (GATE-TIME WP27), 7 Dec · review `.orchestrate/evidence/GATE-TIME/WP27-review.md` (cleared)
 
 ## All modules
 
@@ -677,7 +677,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 | WP3 of 4 · Parked |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP7 of 8 · Parked |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
-| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP3 of 10 · Not Started |
+| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP3 of 10 · Ready for Review |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP4 of 13 · Ready for Review |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | WP3 of 11 · Ready for Review |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Waiting: Held On Purpose |
