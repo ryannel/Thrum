@@ -487,7 +487,7 @@
     {
       "id": "WP6",
       "name": "The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "The reference crowd is the example every rule author copies, so it draws the way the guide says, and its traces are as strict as WP1 and WP2 left them.",
       "items": [
@@ -499,8 +499,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP6/WP6.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP6-review.md"
         },
         {
           "id": "WP6.2",
@@ -508,7 +508,9 @@
           "check": "python3 scripts/sim2d_conformance.py run --target chrome-webgpu",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP6/run-chrome-webgpu.json"
+          "evidence": ".orchestrate/evidence/SIM-2D/WP6/run-chrome-webgpu.json",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP6-review.md"
         },
         {
           "id": "WP6.3",
@@ -516,7 +518,9 @@
           "check": "python3 scripts/sim2d_conformance.py run --target ios-sim",
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP6/run-ios-sim.json"
+          "evidence": ".orchestrate/evidence/SIM-2D/WP6/run-ios-sim.json",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP6-review.md"
         }
       ],
       "failed_reviews": 0,
