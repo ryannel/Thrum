@@ -3269,7 +3269,31 @@
     },
     "WP27": {
       "definitions": "adb31e4ee62661f5d7fa34ac1ffe14222543a7811d4d7df42b072f0fff3c580c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "caa587d8d9757e86cbcdb3683752322d6b175bc7",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP27-review.md",
+          "items": {
+            "WP27.1": "pass",
+            "WP27.2": "pass"
+          },
+          "summary": "WP27 passes. `apple_tile/metal.rs::record` now returns `Option<Receipt>` without unwrapping a raw Metal command encoder or buffer, and `NativeFrame::encode` latches `recording_refused` and fails the candidate so the Mac render actor's post-encode `check_encoded_device` abandons the frame cleanly and surfaces `RenderOutcome::DeviceLost`, matching the portable reconstructor path. Both items pass on real M3 Max Metal (`WP27.1`) and code inspection across the segment, runtime host, and Mac render actor (`WP27.2`), with no change to healthy-device behavior or exact baselines.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 11738005,
+            "output": 53721,
+            "turns": 1
+          },
+          "at": "2026-12-14T19:24:09Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
@@ -3296,6 +3320,13 @@
           "output": 136023,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "caa587d8d9757e86cbcdb3683752322d6b175bc7",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP27-review.md",
+        "checked": "9903a54e5bd1b2bc5916371e88311712da597bb4",
+        "at": "2026-12-14T19:24:09Z"
       }
     },
     "WP28": {
