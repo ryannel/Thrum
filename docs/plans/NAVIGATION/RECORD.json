@@ -725,12 +725,15 @@
         "at": "2026-12-13T11:33:22Z"
       },
       "ready_for_review": {
-        "commit": "7dd003c13d6539d194a84d723a577a3c4e067898",
-        "checked": "7dd003c13d6539d194a84d723a577a3c4e067898",
-        "at": "2026-12-14T00:25:49Z",
+        "commit": "a05fc56993184bf287d282a0e3950bdbd70a1ac5",
+        "checked": "448f115b8b40db1314916b059f03446ab4898672",
+        "at": "2026-12-14T03:02:04Z",
         "reused": [
           "WP8.1",
-          "WP8.2"
+          "WP8.2",
+          "WP8.3",
+          "WP8.4",
+          "WP8.5"
         ],
         "host": "codex",
         "model": "gpt-6.3-astra",
@@ -742,16 +745,16 @@
         "cli": "codex-cli 0.177.4",
         "path": "headless",
         "usage": {
-          "input": 44812,
-          "cached": 7696256,
-          "output": 12483,
+          "input": 165538,
+          "cached": 7845248,
+          "output": 11926,
           "turns": 1
         },
         "session_usage": {
-          "input": 116828,
-          "cached": 13427968,
-          "output": 24823,
-          "turns": 3
+          "input": 282366,
+          "cached": 21273216,
+          "output": 36749,
+          "turns": 4
         }
       }
     },
