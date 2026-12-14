@@ -4921,29 +4921,25 @@
         "at": "2026-12-12T00:42:34Z"
       },
       "ready_for_review": {
-        "commit": "ffc3fa4510b35657206889f0f201542be0959206",
-        "checked": "ffc3fa4510b35657206889f0f201542be0959206",
-        "at": "2026-12-13T23:57:12Z",
-        "host": "codex",
-        "model": "gpt-6.3-astra",
-        "effort": "low",
-        "observed": {
-          "model": "gpt-6.3-astra",
-          "effort": "low"
-        },
-        "cli": "codex-cli 0.177.4",
+        "commit": "c01c8ff0dc9b857e8c46a5a83b44d6cd1f933c6e",
+        "checked": "f1d5842dbcffb148d62421722dc255b4a016901d",
+        "at": "2026-12-14T13:20:08Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
         "path": "headless",
         "usage": {
-          "input": 793406,
-          "cached": 72529664,
-          "output": 96092,
-          "turns": 3
+          "cached": 1844249,
+          "output": 19880,
+          "turns": 1
         },
         "session_usage": {
-          "input": 793406,
-          "cached": 72529664,
-          "output": 96092,
-          "turns": 3
+          "input": 0,
+          "cached": 1844249,
+          "output": 19880,
+          "turns": 1
         }
       }
     },
