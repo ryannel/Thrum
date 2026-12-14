@@ -1077,3 +1077,12 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   Suggestions 2 (`native.rs` `#[cfg` guard, `creation-counters,test-support`, `wasm32`-clean `Provider.native_records`,
   CPU `WP30.1` split from GPU `WP30.2`), 3 (`WP17` panel sitting), 4 (`U2.3` ask) and 6 (thermal wording); left 5.
   [Full entry](../../../.orchestrate/evidence/APPLE-PRESENTATION/log-entries.md#entry-7)
+
+- 2026-12-14 WP28 drains a per-request Objective-C autorelease pool inside `FrameWorker` on `macos` and `ios`
+  (`crates/thrum-render/src/frame.rs`, `run_request`), leaving `FrameWorker::start`, the Mac render actor and the
+  iPhone render owner unchanged and compiling as a plain call on non-Apple targets. Verified on macOS (`mac-metal`)
+  that an Objective-C object autoreleased during each of 100 consecutive requests is deallocated before the reply is
+  published and before the next request starts (`frame_worker_drains_autorelease_pool_between_requests`, 0.028 s),
+  verified cross-target compilation for `aarch64-apple-ios`, `aarch64-apple-ios-sim` and `x86_64-unknown-linux-gnu`,
+  and verified `./dev gpu-tests --short` (`PASS [0.699s]`).
+  [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP28/README.md)

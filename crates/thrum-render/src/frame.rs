@@ -77,6 +77,16 @@ mod native {
     const SHUTDOWN_WAIT: Duration = Duration::from_millis(100);
     const SHUTDOWN_POLL: Duration = Duration::from_millis(1);
 
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    fn run_request<Reply>(work: impl FnOnce() -> Reply) -> Reply {
+        objc2::rc::autoreleasepool(|_| work())
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    fn run_request<Reply>(work: impl FnOnce() -> Reply) -> Reply {
+        work()
+    }
+
     struct Slot<T> {
         value: Mutex<Option<T>>,
         ready: Condvar,
@@ -224,7 +234,7 @@ mod native {
                             None => continue,
                         }
                     };
-                    let reply = work(request);
+                    let reply = run_request(|| work(request));
                     let mut slot = worker
                         .shared
                         .reply
@@ -544,6 +554,88 @@ mod native {
                 "published reply remains consumable"
             );
             assert!(matches!(worker.try_send(3), Err(SendFault::Closed(3))));
+            worker.shutdown();
+        }
+
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[expect(
+            unsafe_code,
+            reason = "NSObject subclass and init for the autorelease-pool drain test"
+        )]
+        #[test]
+        fn frame_worker_drains_autorelease_pool_between_requests() {
+            use objc2::{AnyThread, define_class, msg_send, rc::Retained, runtime::NSObject};
+            use std::sync::atomic::AtomicUsize;
+
+            struct DeallocCounter(Arc<AtomicUsize>);
+
+            impl Drop for DeallocCounter {
+                fn drop(&mut self) {
+                    self.0.fetch_add(1, Ordering::AcqRel);
+                }
+            }
+
+            define_class!(
+                // SAFETY: NSObject has no subclass invariants; the counter ivar
+                // is thread-safe and only increments an atomic on dealloc.
+                #[unsafe(super = NSObject)]
+                #[thread_kind = AnyThread]
+                #[ivars = DeallocCounter]
+                struct AutoreleaseProbe;
+            );
+
+            impl AutoreleaseProbe {
+                fn new(deallocated: Arc<AtomicUsize>) -> Retained<Self> {
+                    let probe = Self::alloc().set_ivars(DeallocCounter(deallocated));
+                    // SAFETY: the superclass initializer owns the allocated NSObject.
+                    unsafe { msg_send![super(probe), init] }
+                }
+            }
+
+            const REQUESTS: usize = 100;
+            let deallocated = Arc::new(AtomicUsize::new(0));
+            let worker_counter = Arc::clone(&deallocated);
+            let worker = FrameWorker::start(
+                "frame-autorelease-test",
+                move |index: usize| {
+                    let before = worker_counter.load(Ordering::Acquire);
+                    let probe = AutoreleaseProbe::new(Arc::clone(&worker_counter));
+                    let _raw = Retained::autorelease_ptr(probe);
+                    let during = worker_counter.load(Ordering::Acquire);
+                    (index, before, during)
+                },
+                || {},
+            )
+            .expect("worker starts");
+
+            for index in 0..REQUESTS {
+                worker
+                    .try_send(index)
+                    .unwrap_or_else(|_| panic!("request {index} queued"));
+                let (reply_index, before, during) = worker
+                    .recv_timeout(Duration::from_secs(1))
+                    .expect("worker reply");
+                assert_eq!(reply_index, index);
+                assert_eq!(
+                    before, index,
+                    "autoreleased object from prior request must be deallocated before request {index} starts"
+                );
+                assert_eq!(
+                    during, index,
+                    "autoreleased object for request {index} must stay alive until its pool drains"
+                );
+                assert_eq!(
+                    deallocated.load(Ordering::Acquire),
+                    index + 1,
+                    "autoreleased object for request {index} must be deallocated before the reply is published"
+                );
+            }
+
+            assert_eq!(
+                deallocated.load(Ordering::Acquire),
+                REQUESTS,
+                "all autoreleased objects must be deallocated before worker shutdown"
+            );
             worker.shutdown();
         }
     }

@@ -1636,7 +1636,7 @@
     {
       "id": "WP28",
       "name": "A long Mac or iPhone session no longer collects Objective-C objects on the render thread",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The render thread of a shipped Metal game: whatever one frame's work autoreleases is gone before the next frame's work starts, as wgpu's own Metal backend arranges around its command buffers. Nothing is judged by eye.",
       "items": [
         {
@@ -1644,8 +1644,8 @@
           "statement": "On macOS, an Objective-C object autoreleased inside one request's work on a `FrameWorker` thread has been deallocated before the worker starts the next request's work, for each of 100 consecutive requests. The pool is inside `FrameWorker`: `FrameWorker::start` keeps its signature, the Mac render actor and the iPhone render owner are not edited, and the same code is compiled for iOS and left out on other targets.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(frame_worker_drains)\"",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP28/README.md"
         }
       ],
       "failed_reviews": 0,

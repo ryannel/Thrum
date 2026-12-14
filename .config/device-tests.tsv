@@ -1452,6 +1452,7 @@ thrum-render	contribution::views::record::tests::record_matches_wgsl	cpu	feature
 thrum-render	frame::native::tests::busy_slot_retains_request_and_reply_order	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/frame.rs
 thrum-render	frame::native::tests::close_wakes_an_idle_worker_even_when_start_and_shutdown_race	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/frame.rs
 thrum-render	frame::native::tests::delayed_worker_classifies_a_consumed_display_target_as_late	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/frame.rs
+thrum-render	frame::native::tests::frame_worker_drains_autorelease_pool_between_requests	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/frame.rs
 thrum-render	frame::native::tests::panicking_job_closes_worker_and_wakes_the_window	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/frame.rs
 thrum-render	frame::native::tests::panicking_wake_does_not_retry_or_leave_a_live_worker	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/frame.rs
 thrum-render	frame::native::tests::shutdown_does_not_wait_forever_for_an_in_flight_job	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/frame.rs
