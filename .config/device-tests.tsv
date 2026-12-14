@@ -3371,6 +3371,7 @@ thrum-water	quality::tests::quality_preset_governor_steps_start_at_the_preset_an
 thrum-water	quality::tests::quality_preset_levels_are_ordered_and_named	cpu	workspace	crates/thrum-water/src/quality/tests.rs
 thrum-water	quality::tests::quality_preset_change_request_is_taken_at_preparation	cpu	workspace	crates/thrum-water/src/quality/tests.rs
 thrum-water	quality::tests::quality_preset_live_declarations_match_launch_in_both_directions	cpu	workspace	crates/thrum-water/src/quality/tests.rs
+thrum-water	quality::tests::quality_preset_surf_and_flow_exclude_open_crest_spray	cpu	workspace	crates/thrum-water/src/quality/tests.rs
 water-scene	settings::tests::quality_launch_value_names_a_preset_or_levels	cpu	workspace	examples/water/src/settings.rs
 thrum-npc::it	cadence::each_tick_scores_the_same_characters_on_one_worker_many_and_after_a_rewind	cpu	workspace	crates/thrum-npc/tests/cadence.rs
 thrum-npc::it	cadence::a_mark_scores_in_the_same_tick_above_the_pass_and_the_next_below_it	cpu	workspace	crates/thrum-npc/tests/cadence.rs
