@@ -222,6 +222,14 @@ pub struct WaterReport {
     pub submitted_mirror_visibility: bool,
 }
 
+// Only open-water whitewater has the crest particle tail. Surf and flow
+// supply their own births and transport instead.
+enum FoamSource {
+    OpenWater,
+    Surf,
+    Flow,
+}
+
 /// A single contribution containing the ambient passes and the displaced surface.
 pub struct Water {
     report: Arc<Mutex<WaterReport>>,
@@ -245,7 +253,7 @@ pub struct Water {
     display_only: [bool; 3],
     offshore_base: [f32; 2],
     offshore_displacement: [f32; 2],
-    has_surf: bool,
+    foam_source: FoamSource,
     surf_cache_bounds: Option<[f32; 3]>,
     lens_horizontal: f64,
     /// What the effective profile is resolved from: the scene's own profile.
@@ -429,8 +437,7 @@ impl Water {
             caustics: self.requested.caustics,
             shafts: self.requested.shafts,
             foam: self.foam.is_some(),
-            thrown_water: !self.has_surf
-                && self.flow.is_none()
+            thrown_water: matches!(self.foam_source, FoamSource::OpenWater)
                 && self.foam.is_some()
                 && (self.crest_wind.is_some() || self.live_waves.is_some()),
         }
@@ -560,9 +567,15 @@ impl Water {
             None
         };
         let rain_quality = (!profile.omit_waves && guard.rain().is_some()).then(rain::quality);
-        let has_surf = mapped && !profile.omit_waves && guard.surf_profile().is_some();
         let flow = (!profile.omit_waves && mapped && guard.flow_bands().is_some())
             .then(|| flow::Flow::new(&guard));
+        let foam_source = if flow.is_some() {
+            FoamSource::Flow
+        } else if mapped && !profile.omit_waves && guard.surf_profile().is_some() {
+            FoamSource::Surf
+        } else {
+            FoamSource::OpenWater
+        };
         drop(guard);
         if !row.level.is_finite() {
             return Err(WaterError::InvalidLevel);
@@ -642,7 +655,7 @@ impl Water {
             display_only,
             offshore_base: offshore_displacement,
             offshore_displacement,
-            has_surf,
+            foam_source,
             surf_cache_bounds,
             lens_horizontal,
             underwater,

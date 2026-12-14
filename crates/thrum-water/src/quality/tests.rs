@@ -433,7 +433,8 @@ fn quality_preset_surf_and_flow_exclude_open_crest_spray() {
         .expect("surf");
     let mut flow = map();
     flow.set_flow_bands(Some(
-        thrum_water_model::FlowBands::new(Default::default()).expect("flow"),
+        thrum_water_model::FlowBands::new(thrum_water_model::FlowBandsProfile::default())
+            .expect("flow"),
     ));
     for mapped in [surf, flow] {
         let mut water = Water::mapped(Arc::new(Mutex::new(mapped)), spectrum(), Profile::default())
