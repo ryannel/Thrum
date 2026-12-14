@@ -380,7 +380,7 @@
     {
       "id": "WP5",
       "name": "Main and mirror views report Sun cascade coverage and texel size before pose selection",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The current frame\u2019s final Sun caster matrices and viewport sizes are the reference for upload.",
       "items": [
         {
@@ -391,8 +391,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SCENE-VIEWS/WP5/proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SCENE-VIEWS/WP5-review.md"
         }
       ],
       "failed_reviews": 0,

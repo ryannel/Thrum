@@ -463,7 +463,33 @@
     },
     "WP5": {
       "definitions": "cd3ad11ac07d9170353ac8f779b50df5d2f4e833211c406bdda9a2e3ad673d20",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "0a1d03cb2b6b435621590ae9a98d3570fb677aa6",
+          "review": ".orchestrate/evidence/SCENE-VIEWS/WP5-review.md",
+          "items": {
+            "WP5.1": "pass"
+          },
+          "summary": "WP5 passes. Contributions receive the current main and requested mirror footprints before supplying caster bounds, and the layer keys match the final Sun draws. Extending depth preserves lateral coverage and metres per texel, including shifted samples and the single shared height map.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 59656,
+            "cached": 1277042,
+            "output": 4415,
+            "turns": 1
+          },
+          "at": "2026-12-14T02:27:34Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "ANIMATION WP3 needs something no plan provides yet. The builder wrote: SCENE-VIEWS must expose shadow cascade footprints",
@@ -492,6 +518,13 @@
           "output": 21357,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0a1d03cb2b6b435621590ae9a98d3570fb677aa6",
+        "review": ".orchestrate/evidence/SCENE-VIEWS/WP5-review.md",
+        "checked": "d08743cade4e024cc949e4faccddf507539c7b38",
+        "at": "2026-12-14T02:27:34Z"
       }
     }
   },
