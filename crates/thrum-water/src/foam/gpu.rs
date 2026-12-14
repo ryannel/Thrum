@@ -213,6 +213,7 @@ impl Foam {
         plunge_capacity: Option<usize>,
         waves: bool,
         spray: bool,
+        previous: Option<&Self>,
     ) -> Self {
         use wgpu::BufferUsages as Usage;
         use wgpu::ShaderStages as Stages;
@@ -358,11 +359,6 @@ impl Foam {
         if spray {
             source.push_str(include_str!("spray.wgsl"));
         }
-        source.push_str(if spray {
-            "const OPEN_CREST_FOAM: bool = true;\n"
-        } else {
-            "const OPEN_CREST_FOAM: bool = false;\n"
-        });
         if let Some((profile, first)) = flow {
             use std::fmt::Write;
             source.push_str(&crate::flow::constants(profile, first));
@@ -390,7 +386,10 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 cache: None,
             })
         };
-        let pipelines = ENTRY_POINTS.map(pipeline);
+        // Only the parcel tail changes on a spray edit. The stock kernels
+        // use the same layout and read the selected mode from the settings.
+        let pipelines =
+            previous.map_or_else(|| ENTRY_POINTS.map(pipeline), |foam| foam.pipelines.clone());
         let prepare_shore_births = surf.map(|_| pipeline("prepare_shore_births"));
         let emit_spray = spray.then(|| pipeline("emit_crest_spray"));
         Self {
@@ -635,6 +634,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             }
         }
         settings.hold[1] = seconds as f32;
+        settings.hold[2] = f32::from(self.has_spray());
         settings.time_wind[2..].copy_from_slice(&self.whitewater.wind);
         settings.jacobian_variance = self.whitewater.jacobian_variance;
         settings.long_bounds = self.whitewater.long_bounds;

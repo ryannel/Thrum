@@ -13,6 +13,7 @@ pub struct SceneContributions {
     pass_counts: Vec<usize>,
     tick_counts: Vec<usize>,
     after_counts: Vec<usize>,
+    staged: Option<Vec<bool>>,
 }
 
 impl SceneContributions {
@@ -23,6 +24,7 @@ impl SceneContributions {
             pass_counts: Vec::new(),
             tick_counts: Vec::new(),
             after_counts: Vec::new(),
+            staged: None,
         }
     }
 
@@ -32,7 +34,14 @@ impl SceneContributions {
         attaching: bool,
     ) -> Result<(), FrameError> {
         let mut first = 0;
+        let staged = self.staged.take();
+        let mut index = 0;
         self.rebuild_entries(|entry| {
+            let changed = staged.as_ref().is_none_or(|members| members[index]);
+            index += 1;
+            if !changed && !attaching {
+                return Ok(());
+            }
             let end = first + entry.secondary_view_slots().len();
             let mut member = surface.clone();
             if !entry.secondary_views_enabled() {
@@ -446,9 +455,23 @@ impl SceneContribution for SceneContributions {
             .unwrap_or_default()
     }
     fn stage_reprepare(&mut self, mut sun_path: Option<&mut crate::sun_path::SunPathProvider>) {
+        // With identical primary bindings and no secondary views, siblings can
+        // keep their validated materials. Recount all graph offsets either way.
+        let before = sun_path.as_deref().copied();
+        let primary_only = self.secondary_view_slots().is_empty();
+        let mut changed = Vec::with_capacity(self.entries.len());
         for entry in &mut self.entries {
-            entry.stage_reprepare(sun_path.as_deref_mut());
+            let pending = entry.wants_reprepare();
+            changed.push(pending);
+            if pending {
+                entry.stage_reprepare(sun_path.as_deref_mut());
+            }
         }
+        self.staged = (primary_only
+            && self.secondary_view_slots().is_empty()
+            && before == sun_path.as_deref().copied()
+            && changed.contains(&true))
+        .then_some(changed);
     }
     fn reprepare_ready(&mut self) -> bool {
         self.entries.iter_mut().all(|entry| entry.reprepare_ready())

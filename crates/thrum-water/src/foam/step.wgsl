@@ -32,12 +32,12 @@ fn step_foam(@builtin(global_invocation_id) id: vec3<u32>) {
     let catch_up = level == 0u && dt > 0.024;
     // Keep the wider offset within the radius for ordinary steps. The
     // fine-level catch-up retains its existing bound with larger movement.
-    let reach_limit = select(0.74, 0.95, OPEN_CREST_FOAM && !catch_up);
-    let spread_speed = select(11.0, 15.0, OPEN_CREST_FOAM);
+    let reach_limit = select(0.74, 0.95, (foam_settings.hold.z > 0.0) && !catch_up);
+    let spread_speed = select(11.0, 15.0, (foam_settings.hold.z > 0.0));
     let reach = min(reach_limit, spread_speed * dt / FOAM_SPACING[level]);
     let offset = reach * streak * direction;
     let radius = select(2, 3, streak > 0.0 || catch_up);
-    let weights = select(vec3(0.52, 0.39, 0.09), vec3(0.44, 0.50, 0.06), OPEN_CREST_FOAM);
+    let weights = select(vec3(0.52, 0.39, 0.09), vec3(0.44, 0.50, 0.06), (foam_settings.hold.z > 0.0));
     var sum = vec4(0.0);
     for (var z = -radius; z <= radius; z++) {
         for (var x = -radius; x <= radius; x++) {

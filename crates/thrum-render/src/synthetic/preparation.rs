@@ -22,44 +22,6 @@ use crate::records::{CloudField, ClusterHead, LocalSource};
 use std::sync::Arc;
 
 impl PreparedSynthetic {
-    pub(crate) fn resize_sun_path(
-        &mut self,
-        provider: crate::sun_path::SunPathProvider,
-    ) -> Result<(), RenderError> {
-        if self
-            .sun_path
-            .as_ref()
-            .is_none_or(|target| target.source() != provider.source)
-        {
-            return Err(RenderError::SunPathLayout);
-        }
-        let device = self.capabilities.device();
-        self.sun_path = Some(crate::sun_path::SunPathTarget::new(device, provider)?);
-        self.light = forward::LightBindings {
-            directional: &self.directional_buffer,
-            environment_light: &self.environment_light,
-            local: &self.local_light_buffer,
-            heads: &self.cluster_head_buffer,
-            indices: &self.cluster_index_buffer,
-            atmosphere: self.atmosphere.as_ref(),
-            cloud: self.cloud.as_ref(),
-            wetness: self.wetness.as_ref(),
-            sun_path: self.sun_path.as_ref(),
-            aerial: None,
-        }
-        .bind(
-            device,
-            &self.map_light_layout,
-            &self.exposure.samples,
-            None,
-            None,
-            None,
-            None,
-        );
-        self.invalidate_ray_light_groups()?;
-        Ok(())
-    }
-
     pub(super) async fn prepare_with_meshes(
         capabilities: &DeviceCapabilities,
         queue: &wgpu::Queue,
@@ -161,11 +123,14 @@ impl PreparedSynthetic {
             .as_ref()
             .is_some_and(SunOpticalDepth::has_ground_band);
         let atmosphere_lit = matches!(lighting, FrameLighting::Atmosphere(_));
+        let receiver = scene
+            .sun_path
+            .and_then(crate::sun_path::SunPathProvider::active);
         let (light_entries, mapped) = light_layout_entries(LightFeatures {
             atmosphere: atmosphere_lit,
             overlay: scene.sky_overlay,
             cloud: crate::shaders::CloudVariant::from_provider(scene.sun_optical_depth.as_ref()),
-            sun_path: scene.sun_path.is_some(),
+            sun_path: receiver.is_some(),
             wetness: scene.wetness.is_some(),
             trace_lights,
             ambient_enabled,
@@ -177,7 +142,7 @@ impl PreparedSynthetic {
             .any(|entry| entry.binding >= limits.max_bindings_per_bind_group)
             || atmosphere_lit
                 && limits.max_samplers_per_shader_stage
-                    < 3 + u32::from(shadow_enabled) + u32::from(scene.sun_path.is_some())
+                    < 3 + u32::from(shadow_enabled) + u32::from(receiver.is_some())
         {
             return Err(AbiError::DeviceLimits.into());
         }
@@ -186,11 +151,10 @@ impl PreparedSynthetic {
             + u32::from(scene.sun_optical_depth.is_some())
             + u32::from(has_ground_band)
             + u32::from(scene.wetness.is_some())
-            + 2 * u32::from(scene.sun_path.is_some())
+            + 2 * u32::from(receiver.is_some())
             + 2 * u32::from(soft_sun_enabled);
         admit_forward_textures(limits, forward_textures, ambient_selection)?;
-        let sun_path = scene
-            .sun_path
+        let sun_path = receiver
             .map(|provider| crate::sun_path::SunPathTarget::new(device, provider))
             .transpose()?;
         let wetness = scene

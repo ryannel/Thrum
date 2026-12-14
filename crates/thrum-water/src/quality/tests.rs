@@ -235,7 +235,10 @@ fn quality_preset_off_level_declares_no_pass_and_no_resource() {
         "no mirror view is declared"
     );
     assert!(
-        low.sun_path_provider() == Some(caustics::idle_provider()),
+        low.sun_path_provider()
+            .expect("registered")
+            .active()
+            .is_none(),
         "the registered receiver has no active field"
     );
     let names: Vec<_> = knobs(&low).into_iter().map(|knob| knob.name).collect();
@@ -413,8 +416,35 @@ fn quality_preset_live_declarations_match_launch_in_both_directions() {
                 direct.secondary_view_slots().len()
             );
             assert_eq!(receiver, direct.sun_path_provider());
+            assert_eq!(
+                receiver.expect("registered").active().is_some(),
+                next != Preset::Low
+            );
             assert_eq!(live.profile.shafts, direct.profile.shafts);
             assert_eq!(live.spray(), direct.spray());
+        }
+    }
+}
+
+#[test]
+fn quality_preset_surf_and_flow_exclude_open_crest_spray() {
+    let mut surf = map();
+    surf.enable_surf(thrum_water_model::SurfProfile::default())
+        .expect("surf");
+    let mut flow = map();
+    flow.set_flow_bands(Some(
+        thrum_water_model::FlowBands::new(Default::default()).expect("flow"),
+    ));
+    for mapped in [surf, flow] {
+        let mut water = Water::mapped(Arc::new(Mutex::new(mapped)), spectrum(), Profile::default())
+            .expect("water");
+        water.enable_foam([19.0, 0.0]).expect("foam");
+        let mut water = water.with_crest_wind([19.0, 0.0]).with_quality(Preset::Low);
+        for preset in Preset::ALL {
+            water.quality_control().request(preset);
+            water.stage_reprepare(None);
+            assert!(water.quality().absent.contains(&Setting::ThrownWater));
+            assert!(!water.spray());
         }
     }
 }

@@ -1438,7 +1438,12 @@ impl PreparedSynthetic {
     }
 
     fn validate_forward_providers(&self, scene: &SyntheticScene) -> Result<(), RenderError> {
-        match (&self.sun_path, scene.sun_path) {
+        match (
+            &self.sun_path,
+            scene
+                .sun_path
+                .and_then(crate::sun_path::SunPathProvider::active),
+        ) {
             (None, None) => {}
             (Some(target), Some(provider)) if target.accepts(provider) => {}
             _ => return Err(RenderError::SunPathLayout),

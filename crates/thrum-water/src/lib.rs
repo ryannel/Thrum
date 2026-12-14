@@ -245,6 +245,7 @@ pub struct Water {
     display_only: [bool; 3],
     offshore_base: [f32; 2],
     offshore_displacement: [f32; 2],
+    has_surf: bool,
     surf_cache_bounds: Option<[f32; 3]>,
     lens_horizontal: f64,
     /// What the effective profile is resolved from: the scene's own profile.
@@ -383,7 +384,8 @@ impl Water {
 
     /// Whether the crest spray of thrown water is emitted and drawn at the resolved quality.
     fn spray(&self) -> bool {
-        self.quality.runs.level(quality::Setting::ThrownWater) > 0
+        !self.quality.absent.contains(&quality::Setting::ThrownWater)
+            && self.quality.runs.level(quality::Setting::ThrownWater) > 0
     }
 
     /// Draw the water at a quality preset, or at a level for each quality setting. With none
@@ -427,7 +429,9 @@ impl Water {
             caustics: self.requested.caustics,
             shafts: self.requested.shafts,
             foam: self.foam.is_some(),
-            thrown_water: self.foam.is_some()
+            thrown_water: !self.has_surf
+                && self.flow.is_none()
+                && self.foam.is_some()
                 && (self.crest_wind.is_some() || self.live_waves.is_some()),
         }
     }
@@ -556,6 +560,7 @@ impl Water {
             None
         };
         let rain_quality = (!profile.omit_waves && guard.rain().is_some()).then(rain::quality);
+        let has_surf = mapped && !profile.omit_waves && guard.surf_profile().is_some();
         let flow = (!profile.omit_waves && mapped && guard.flow_bands().is_some())
             .then(|| flow::Flow::new(&guard));
         drop(guard);
@@ -637,6 +642,7 @@ impl Water {
             display_only,
             offshore_base: offshore_displacement,
             offshore_displacement,
+            has_surf,
             surf_cache_bounds,
             lens_horizontal,
             underwater,
@@ -685,14 +691,14 @@ impl Water {
         Ok(water)
     }
     /// Register the profile's direct-Sun receiver even when launching with caustics off.
-    /// The inactive receiver returns unit light until the water prepares a caustic field.
+    /// A disabled registration declares no shader bindings or resources.
     #[must_use]
     pub fn sun_path_provider(&self) -> Option<thrum_render::sun_path::SunPathProvider> {
         self.requested.caustics.then(|| {
             if self.profile.caustics {
                 caustics::provider()
             } else {
-                caustics::idle_provider()
+                caustics::provider().disabled()
             }
         })
     }

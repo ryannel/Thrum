@@ -809,6 +809,8 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     visual_owner: Arc<()>,
     contribution: Option<Box<dyn SceneContribution>>,
     contribution_error: Option<String>,
+    #[cfg(target_arch = "wasm32")]
+    pending_receiver: Option<governor::PendingReceiver>,
     repreparation: governor::Repreparation,
     creations: creation::Ledger,
     initial_preparation: InitialPreparation,
@@ -1522,6 +1524,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             visual_owner: Arc::new(()),
             contribution: None,
             contribution_error: None,
+            #[cfg(target_arch = "wasm32")]
+            pending_receiver: None,
             repreparation: governor::Repreparation::Ready,
             creations: capabilities.site().ledger(),
             initial_preparation: InitialPreparation::Pending,

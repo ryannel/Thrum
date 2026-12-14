@@ -887,8 +887,8 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         false
     }
     /// Commit pending presentation choices before the host reads view declarations.
-    /// A registered Sun-path producer can change its field dimensions here, keeping
-    /// the receiver shader and binding layout fixed.
+    /// A registered Sun-path producer can enable or disable its field here. The host
+    /// prepares the matching lighting layout before rebuilding members.
     fn stage_reprepare(&mut self, _sun_path: Option<&mut crate::sun_path::SunPathProvider>) {}
     /// Poll dependencies that must be restored before the first view after a live
     /// re-preparation. Returning false holds the previous picture, never the world.

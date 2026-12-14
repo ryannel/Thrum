@@ -825,7 +825,7 @@ pub(super) fn new(
         map_gpu.as_ref().zip(map_view.as_ref()),
         interaction.as_ref(),
     );
-    let spray = (live_waves || static_crests) && surf.is_none() && flow.is_none() && thrown_water;
+    let spray = thrown_water;
     let mut carried_foam = carried.foam;
     let foam = if carried_foam
         .as_ref()
@@ -852,6 +852,7 @@ pub(super) fn new(
                 plunge_capacity,
                 ambient.is_some(),
                 spray,
+                carried_foam.as_ref(),
             );
             if let Some(previous) = carried_foam.take() {
                 foam.inherit_stocks(previous);

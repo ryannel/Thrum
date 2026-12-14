@@ -59,7 +59,7 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
                 // the older film carried downwind by the transport kernel.
                 var shed_rate = 0.88;
                 var retained = 1.0;
-                if OPEN_CREST_FOAM && level == 0u && exposed > 0.0 {
+                if (foam_settings.hold.z > 0.0) && level == 0u && exposed > 0.0 {
                     // Behind the breaking ridge the loose film drains, leaving
                     // wind-aligned ribbons. Shape the transfer here so an
                     // existing ribbon keeps its form through a wind edit.

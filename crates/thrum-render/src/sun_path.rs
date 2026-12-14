@@ -18,16 +18,31 @@ pub(crate) const COLUMN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba3
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SunPathProvider {
     pub(crate) source: &'static str,
+    enabled: bool,
     side: u32,
     rungs: u32,
 }
 
 impl SunPathProvider {
+    /// Keep a producer registered for live edits without declaring a lighting input.
+    #[must_use]
+    pub const fn disabled(mut self) -> Self {
+        self.enabled = false;
+        self
+    }
+
+    /// The field admitted to the lighting layout, if enabled.
+    #[must_use]
+    pub const fn active(self) -> Option<Self> {
+        if self.enabled { Some(self) } else { None }
+    }
+
     /// Describe a square depth ladder and its column map. Preparation checks
     /// these dimensions against the selected device.
     #[must_use]
     pub const fn new(source: &'static str, side: u32, rungs: u32) -> Self {
         Self {
+            enabled: true,
             source,
             side,
             rungs,

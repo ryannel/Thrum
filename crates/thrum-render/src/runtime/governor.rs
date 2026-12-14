@@ -9,6 +9,11 @@ use crate::{
 };
 use std::{sync::Arc, time::Duration};
 
+// Browser validation scopes resolve on a later event-loop turn.
+#[cfg(target_arch = "wasm32")]
+pub(super) type PendingReceiver =
+    std::pin::Pin<Box<dyn Future<Output = Result<PreparedSynthetic, FrameError>>>>;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Repreparation {
     Ready,
@@ -74,6 +79,16 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// why the contribution refused re-preparation; it is then detached, as after any failed
     /// rebuild, and the base scene remains usable.
     pub fn reprepare_scene_contribution(&mut self) -> Result<(), FrameError> {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(candidate) = &mut self.pending_receiver {
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            if let std::task::Poll::Ready(result) = candidate.as_mut().poll(&mut context) {
+                self.pending_receiver = None;
+                self.install_receiver(result?)?;
+                self.restore_contribution()?;
+            }
+            return Ok(());
+        }
         if self.contribution.is_none() {
             return Ok(());
         }
@@ -86,14 +101,71 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if let Some(contribution) = &mut self.contribution {
             contribution.stage_reprepare(provider.as_mut());
         }
-        if provider != self.scene.sun_path
-            && let (Some(scene), Some(next)) = (self.prepared.three_d_mut(), provider)
-        {
-            scene
-                .resize_sun_path(next)
-                .map_err(|error| FrameError::Scene(error.to_string()))?;
+        if provider != self.scene.sun_path && self.prepared.three_d().is_some() {
+            // Adding/removing a field changes both the lighting shader and its
+            // layout. Re-admit the scene with exactly the active bindings.
             self.scene.sun_path = provider;
+            let candidate = self.prepare_receiver()?;
+            #[cfg(not(target_arch = "wasm32"))]
+            self.install_receiver(pollster::block_on(Box::pin(candidate))?)?;
+            #[cfg(target_arch = "wasm32")]
+            {
+                self.pending_receiver = Some(Box::pin(candidate));
+                self.repreparation = Repreparation::Draining;
+                return Ok(());
+            }
         }
+        self.restore_contribution()
+    }
+
+    fn prepare_receiver(
+        &self,
+    ) -> Result<impl Future<Output = Result<PreparedSynthetic, FrameError>> + use<W, V>, FrameError>
+    {
+        let lighting = self
+            .replacement_frame(self.render_extent, self.visual_lighting)?
+            .lighting;
+        let previous = self.prepared.three_d().expect("3D receiver");
+        let capabilities = previous.capabilities().clone();
+        let selection = previous.ray_structure_selection();
+        let exposure = previous.fallback_exposure();
+        let queue = self.queue.clone();
+        let scene = self.scene.clone();
+        #[cfg(not(target_arch = "wasm32"))]
+        let retained = previous.retained_ray_meshes();
+        #[cfg(target_arch = "wasm32")]
+        let retained = None;
+        Ok(async move {
+            PreparedSynthetic::prepare_host_candidate(
+                &capabilities,
+                &queue,
+                &scene,
+                lighting,
+                exposure,
+                retained,
+                selection,
+            )
+            .await
+            .map_err(|error| FrameError::gpu("Sun-path lighting layout", error))
+        })
+    }
+
+    fn install_receiver(&mut self, mut next: PreparedSynthetic) -> Result<(), FrameError> {
+        let previous = self.prepared.three_d_mut().expect("3D receiver");
+        next.interface_inputs.clone_from(&previous.interface_inputs);
+        next.inherit_submitted_view(previous);
+        #[cfg(not(target_arch = "wasm32"))]
+        if next
+            .stage_mesh_rows(previous, &self.queue)
+            .map_err(|error| FrameError::gpu("Sun-path mesh rows", error))?
+        {
+            next.commit_mesh_rows(previous);
+        }
+        self.install_prepared_for_display(super::PreparedRenderer::ThreeD(Box::new(next)));
+        Ok(())
+    }
+
+    fn restore_contribution(&mut self) -> Result<(), FrameError> {
         self.contribution_error = None;
         self.rebuild_contribution();
         self.repreparation = Repreparation::Restoring;

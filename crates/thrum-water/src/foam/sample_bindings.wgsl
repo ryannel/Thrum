@@ -13,7 +13,7 @@ struct FoamSettings {
     hulls: array<FoamHull, HULL_LIMIT>,
     components: array<Component, COMPONENT_LIMIT>,
     window: vec4<u32>,
-    hold: vec4<f32>, // elapsed hold, presentation seconds, unused, unused
+    hold: vec4<f32>, // elapsed hold, presentation seconds, open crest foam, unused
 }
 struct SprayParcel {
     origin_time: vec4<f32>,

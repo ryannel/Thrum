@@ -403,17 +403,6 @@ impl PreparedSynthetic {
         })
     }
 
-    pub(super) fn invalidate_ray_light_groups(&self) -> Result<(), RenderError> {
-        if let Some(structure) = &self.ray_structure {
-            structure
-                .state
-                .lock()
-                .map_err(|_| RenderError::GraphPassMismatch)?
-                .light_groups = None;
-        }
-        Ok(())
-    }
-
     pub(super) fn create_ambient_light_groups(
         &self,
         structure: Option<&wgpu::Tlas>,
