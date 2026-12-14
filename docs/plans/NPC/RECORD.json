@@ -539,7 +539,33 @@
     },
     "WP13": {
       "definitions": "26b67a665435e90b29805777a34f006dffdf03c31efe8667b20b6dc39793e1e4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "d147d9025c1e3be341e32e9ed0f6cdeece2f79e1",
+          "review": ".orchestrate/evidence/NPC/WP13-review.md",
+          "items": {
+            "WP13.1": "pass"
+          },
+          "summary": "WP13 passes. The mistaken call now goes to deer 7, and both recorded and forced-parallel replay dropped one claim while matching the straight run and all 1,800 retained digests.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 35315,
+            "cached": 324139,
+            "output": 1867,
+            "turns": 1
+          },
+          "at": "2026-12-14T10:12:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SIM-2D WP8 needs something no plan provides yet. The builder wrote: NPC must update its recorded bank input to restore t",
@@ -570,6 +596,13 @@
           "output": 4615,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d147d9025c1e3be341e32e9ed0f6cdeece2f79e1",
+        "review": ".orchestrate/evidence/NPC/WP13-review.md",
+        "checked": "df6aa2fb2f5cf3b2f0e086287c420e5b092d6e7e",
+        "at": "2026-12-14T10:12:31Z"
       }
     }
   },

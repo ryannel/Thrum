@@ -460,7 +460,7 @@
     {
       "id": "WP13",
       "name": "The reference bank rewind drops a claim with either keyed draw",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Only the recipient of the mistaken call changes. The corrected run still matches the retained bank trace tick for tick.",
       "items": [
         {
@@ -471,8 +471,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP13/nextest.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP13-review.md"
         }
       ],
       "failed_reviews": 0,
