@@ -164,6 +164,7 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
         sky.sun_elevation_degrees = 4.2;
         sky.sun_azimuth_degrees = 0.;
     })
+    .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?
     .with_meshes(meshes)?
     .with_recipe_temporal_sampling()
     .with_sun_path(Some(path))
@@ -192,7 +193,8 @@ fn main() -> Result<(), Failure> {
         Some("native") => DeviceProfile::Native,
         _ => return Err("select portable or native".into()),
     };
-    let (game, tap) = scene(args.next().ok_or("fog amount")?.parse()?)?;
+    let amount = args.next().ok_or("fog amount")?.parse()?;
+    let (game, tap) = scene(amount)?;
     let mode = args.next().ok_or("linear, still, motion or cost")?;
     let station = args
         .next()
@@ -221,6 +223,7 @@ fn main() -> Result<(), Failure> {
     eprintln!("{:?} {:?}", gpu.adapter.get_info(), caps.recipe());
     let mut run = Offscreen::new(game, &gpu.device, &caps, &gpu.queue, [1280, 720])?;
     run.parameters(&format!(r#"{{"ridge.station":{station}}}"#))?;
+    run.parameters(r#"{"profiler.enabled":true}"#)?;
     run.set_timing_requested(true);
     let cost = mode == "cost";
     let linear = mode == "linear";
@@ -240,7 +243,12 @@ fn main() -> Result<(), Failure> {
         tick += 1;
         let warm = run.step_at(Duration::ZERO)?;
         gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
-        while run.completed()?.is_some() {}
+        if warm.submitted {
+            drop(completed(&mut run));
+        }
+        if let Some(error) = run.host().contribution_error() {
+            return Err(error.to_owned().into());
+        }
         if !cost && warm.submitted {
             let image = submitted(&mut run, &gpu.device);
             run.recycle(image);
@@ -260,6 +268,7 @@ fn main() -> Result<(), Failure> {
         30,
         thrum_app::offscreen::clock::Timebase::Elapsed,
     )?;
+    let mut timed = 0;
     for i in 0..if motion {
         200
     } else if cost {
@@ -291,12 +300,17 @@ fn main() -> Result<(), Failure> {
             }
         }
         gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
-        while let Some(sample) = run.completed()? {
-            if let Some(times) = sample.gpu_pass_ns {
-                for pass in times.passes() {
-                    println!("{i} {} {}", pass.name, pass.nanoseconds);
-                }
+        if let Some(error) = run.host().contribution_error() {
+            return Err(error.to_owned().into());
+        }
+        let sample = completed(&mut run);
+        if let Some(times) = sample.gpu_pass_ns {
+            timed += 1;
+            for pass in times.passes() {
+                println!("{i} {} {}", pass.name, pass.nanoseconds);
             }
+        } else if cost {
+            eprintln!("timing fault {:?}", sample.timing_fault);
         }
         if !cost {
             let image = submitted(&mut run, &gpu.device);
@@ -319,6 +333,9 @@ fn main() -> Result<(), Failure> {
             run.recycle(image);
         }
     }
+    if cost && timed < 24 {
+        return Err("missing pass timings".into());
+    }
     if linear {
         use thrum_test_support::readback::{self, Mip};
         let ground = tap
@@ -330,11 +347,20 @@ fn main() -> Result<(), Failure> {
         ] {
             eprintln!("{name} {:?} {:?}", texture.size(), texture.format());
             let bytes = readback::texture(&gpu.device, &gpu.queue, &texture, Mip::level(0), ..);
-            std::fs::write(dir.join(name), bytes)?;
+            std::fs::write(dir.join(name), &bytes)?;
+            if (name == "band" || amount > 0.) && bytes.iter().all(|&b| b == 0) {
+                return Err(format!("empty {name}").into());
+            }
         }
     }
     Ok(())
 }
+fn completed(run: &mut Offscreen<SkyGame>) -> thrum_render::runtime::FrameSample {
+    thrum_test_support::wait::until("ridge frame", Duration::from_secs(30), || {
+        run.completed().expect("frame timing")
+    })
+}
+
 fn submitted(
     run: &mut Offscreen<SkyGame>,
     device: &wgpu::Device,
