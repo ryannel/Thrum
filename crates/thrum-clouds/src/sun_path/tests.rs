@@ -30,6 +30,7 @@ fn batched_rows_respect_age_across_uneven_submissions_and_a_shorter_bound() {
 fn sun_shader_and_uniform_layout_validate() {
     let plain = format!("{}\n{}", super::SHADER, include_str!("without_placed.wgsl"));
     let shaped = super::shaped_shader();
+    validate_uniform_layout(super::COMPOSE_SHADER);
     for use_textures in [false, true] {
         let prefix = format!(
             "{}\n{}\n",
@@ -37,12 +38,21 @@ fn sun_shader_and_uniform_layout_validate() {
             crate::weather_volume::read_impl(use_textures),
         );
         for local_volumes in [false, true] {
-            for source in [
-                plain.as_str(),
-                shaped.as_str(),
-                super::GROUND_REFERENCE_SHADER,
-            ] {
-                validate_uniform_layout(&key_shader(format!("{prefix}{source}"), local_volumes));
+            for has_coarse in [false, true] {
+                if has_coarse && !local_volumes {
+                    continue;
+                }
+                for source in [
+                    plain.as_str(),
+                    shaped.as_str(),
+                    super::GROUND_REFERENCE_SHADER,
+                ] {
+                    validate_uniform_layout(&key_shader(
+                        format!("{prefix}{source}"),
+                        local_volumes,
+                        has_coarse,
+                    ));
+                }
             }
         }
     }

@@ -57,3 +57,113 @@ fn shader_record_matches_rust_offsets() {
         )],
     );
 }
+
+#[test]
+fn trace_shader_variants_validate_and_omit_dead_entry_points() {
+    use wgpu::naga;
+    const ENV_STUB: &str = r"
+const PI: f32 = 3.14159265;
+struct AtmosphereStub {
+    camera_altitude: vec4<f32>,
+    sun_lux: vec4<f32>,
+}
+struct AerialStub {
+    transmission: vec3<f32>,
+    scatter: vec3<f32>,
+}
+@group(0) @binding(0) var<uniform> atmosphere: AtmosphereStub;
+fn environment_storage_scale() -> f32 { return 1.0; }
+fn environment_sky_radiance(dir: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
+fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> AerialStub {
+    return AerialStub(vec3(1.0), vec3(0.0));
+}
+fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
+";
+    let cases = [
+        // Centre + shapes + plumes + no coarse + no light cache + no sparse trace
+        (Stops::Centre, true, true, false, false, true, false),
+        // SparseSky + stride 1 + plumes + no coarse + no light cache + no sparse trace
+        (Stops::SparseSky, false, true, false, false, true, false),
+        // SparseSky + stride 1 + plumes + coarse + light cache + no sparse trace
+        (Stops::SparseSky, false, true, true, false, true, true),
+        // SparseSky + stride > 1 + plumes + coarse + light cache + sparse trace
+        (Stops::SparseSky, false, true, true, true, true, true),
+        // SparseSky + stride > 1 + portable buffers + no coarse + no light cache + sparse trace
+        (Stops::SparseSky, false, false, false, true, true, false),
+        // PerPixel + plumes + coarse + no light cache + no sparse trace
+        (Stops::PerPixel, false, true, false, false, true, true),
+        // Centre + puffs (local_volumes = false)
+        (Stops::Centre, false, false, false, false, false, false),
+    ];
+    for (
+        stops,
+        shapes,
+        use_textures,
+        light_cache_enabled,
+        compile_sparse_trace,
+        local_volumes,
+        has_coarse,
+    ) in cases
+    {
+        let source = crate::weather_volume::key_shader(
+            prepare::trace_shader_source(
+                ENV_STUB,
+                shapes,
+                stops,
+                use_textures,
+                light_cache_enabled,
+                4,
+                compile_sparse_trace,
+            ),
+            local_volumes,
+            has_coarse,
+        );
+        let module = naga::front::wgsl::parse_str(&source).expect("parse trace WGSL");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("validate trace WGSL");
+        let entries: Vec<&str> = module
+            .entry_points
+            .iter()
+            .map(|ep| ep.name.as_str())
+            .collect();
+        assert!(entries.contains(&"trace"), "trace always present");
+        assert!(
+            !entries.contains(&"fill_light_cache"),
+            "fill_light_cache compiles in its own module outside trace"
+        );
+        assert_eq!(
+            entries.contains(&"trace_sky"),
+            compile_sparse_trace,
+            "trace_sky matches compile_sparse_trace"
+        );
+        assert_eq!(
+            entries.contains(&"trace_surface"),
+            compile_sparse_trace,
+            "trace_surface matches compile_sparse_trace"
+        );
+    }
+    for use_textures in [false, true] {
+        let source = crate::weather_volume::key_shader(
+            prepare::fill_light_shader_source(ENV_STUB, use_textures, 4),
+            true,
+            true,
+        );
+        let module = naga::front::wgsl::parse_str(&source).expect("parse fill_light WGSL");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("validate fill_light WGSL");
+        let entries: Vec<&str> = module
+            .entry_points
+            .iter()
+            .map(|ep| ep.name.as_str())
+            .collect();
+        assert_eq!(entries, vec!["fill_light_cache"]);
+    }
+}

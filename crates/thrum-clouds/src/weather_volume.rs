@@ -57,13 +57,13 @@ const MAX_LEVELS: usize = 8;
 pub(super) const VIEW_HEADER_WORDS: usize = 1 + 3 * MAX_LEVELS;
 pub(super) const VIEW_FIXED_WORDS: usize = VIEW_HEADER_WORDS + 1 + far::HEADER_WORDS;
 
-pub(crate) fn key_shader(mut source: String, local_volumes: bool) -> String {
+pub(crate) fn key_shader(mut source: String, local_volumes: bool, has_coarse: bool) -> String {
     use std::fmt::Write as _;
     let side = thrum_cloud_model::HEAPED_PLUME_SIDE;
     let profile_count = thrum_cloud_model::HEAPED_PLUME_PROFILES.len() / (side * side * side);
     writeln!(
         source,
-        "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\nconst PLUME_SIDE: u32 = {side}u;\nconst PLUME_PROFILE_COUNT: u32 = {profile_count}u;"
+        "\nconst WEATHER_SHARED_KEYS: bool = {local_volumes};\nconst WEATHER_HAS_COARSE: bool = {has_coarse};\nconst PLUME_SIDE: u32 = {side}u;\nconst PLUME_PROFILE_COUNT: u32 = {profile_count}u;"
     )
     .expect("write to a string");
     source.push_str(&crate::noise::heaped_constants());
@@ -806,6 +806,10 @@ impl WeatherVolume {
         self.reader = reader;
     }
 
+    pub(crate) fn has_coarse(&self) -> bool {
+        self.sparse.is_some()
+    }
+
     /// Whether readers walk the formation index outside the fine levels in
     /// the current recording.
     pub fn walks_formations(&self) -> bool {
@@ -922,7 +926,7 @@ impl WeatherVolume {
     pub fn read_shader() -> &'static str {
         static SOURCE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
         // The column recipe binds its packed profiles as a storage buffer.
-        SOURCE.get_or_init(|| key_shader(format!("{READ_SHADER}\n{READ_BUFFERS}"), false))
+        SOURCE.get_or_init(|| key_shader(format!("{READ_SHADER}\n{READ_BUFFERS}"), false, false))
     }
 
     /// Publish the selected keys only after their encoder is submitted.

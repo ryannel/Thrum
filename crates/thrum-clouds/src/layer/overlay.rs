@@ -65,6 +65,10 @@ pub(super) struct Overlay {
 }
 
 impl Overlay {
+    #[expect(
+        clippy::fn_params_excessive_bools,
+        reason = "independent shader composition switches"
+    )]
     pub(super) fn new(
         surface: &SceneSurface<'_>,
         texture: wgpu::Texture,
@@ -73,6 +77,7 @@ impl Overlay {
         shapes: Option<&crate::shapes::Shapes>,
         ground: bool,
         local_volumes: bool,
+        has_coarse: bool,
         use_textures: bool,
     ) -> Self {
         let device = surface.device;
@@ -132,6 +137,7 @@ impl Overlay {
                         use_textures,
                     ),
                     local_volumes,
+                    has_coarse,
                 )
                 .into(),
             ),

@@ -276,16 +276,32 @@ impl Layer {
             bind_group_layouts: &layouts,
             immediate_size: 0,
         });
+        let quality = accepted.map_or(
+            super::Quality {
+                stride: profile.refresh_stride,
+                light_samples: profile.light_samples,
+                layer_percent: 100,
+                step: profile.step,
+                cap: super::MAX_TRACE_SAMPLES,
+            },
+            |layer| layer.quality,
+        );
         let local_volumes = weather.volume.local_volumes();
+        let has_coarse = weather.volume.has_coarse();
+        let light_cache_enabled = light_cache.enabled();
+        let compile_sparse_trace = stops == Stops::SparseSky && quality.stride > 1;
         let source = crate::weather_volume::key_shader(
             trace_shader(
                 &environment,
                 shapes.is_some(),
                 stops,
                 use_textures,
+                light_cache_enabled,
                 light_cache.requests,
+                compile_sparse_trace,
             ),
             local_volumes,
+            has_coarse,
         );
         let overlay = surface.sky_overlay_target().map(|target| {
             super::overlay::Overlay::new(
@@ -296,11 +312,28 @@ impl Layer {
                 shapes,
                 ground.is_some(),
                 local_volumes,
+                has_coarse,
                 use_textures,
             )
         });
-        let (trace, trace_sparse, fill_light) =
-            trace_pipelines(device, &source, &pipeline_layout, stops == Stops::SparseSky);
+        let fill_source = light_cache_enabled.then(|| {
+            crate::weather_volume::key_shader(
+                fill_light_shader_source(
+                    &environment.shader_source,
+                    use_textures,
+                    light_cache.requests,
+                ),
+                local_volumes,
+                has_coarse,
+            )
+        });
+        let (trace, trace_sparse, fill_light) = trace_pipelines(
+            device,
+            &source,
+            fill_source.as_deref(),
+            &pipeline_layout,
+            compile_sparse_trace,
+        );
         let (field_layout, field_group) = field_bindings(
             device,
             weather,
@@ -336,16 +369,7 @@ impl Layer {
         };
         Ok((
             Self {
-                quality: accepted.map_or(
-                    super::Quality {
-                        stride: profile.refresh_stride,
-                        light_samples: profile.light_samples,
-                        layer_percent: 100,
-                        step: profile.step,
-                        cap: super::MAX_TRACE_SAMPLES,
-                    },
-                    |layer| layer.quality,
-                ),
+                quality,
                 environment,
                 lighting,
                 temporal,
@@ -396,8 +420,9 @@ impl Layer {
 fn trace_pipelines(
     device: &thrum_render::runtime::DeviceSite,
     source: &str,
+    fill_source: Option<&str>,
     pipeline_layout: &wgpu::PipelineLayout,
-    sparse_stops: bool,
+    compile_sparse_trace: bool,
 ) -> (
     wgpu::ComputePipeline,
     Option<[wgpu::ComputePipeline; 2]>,
@@ -407,37 +432,59 @@ fn trace_pipelines(
         label: Some(TRACE),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
-    let make = |label, entry| {
+    let make = |module: &wgpu::ShaderModule, label, entry| {
         device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(label),
             layout: Some(pipeline_layout),
-            module: &shader,
+            module,
             entry_point: Some(entry),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         })
     };
-    let trace = make(TRACE, "trace");
-    let sparse = sparse_stops.then(|| {
+    let trace = make(&shader, TRACE, "trace");
+    let sparse = compile_sparse_trace.then(|| {
         [
-            make("cloud trace sky", "trace_sky"),
-            make("cloud trace surface", "trace_surface"),
+            make(&shader, "cloud trace sky", "trace_sky"),
+            make(&shader, "cloud trace surface", "trace_surface"),
         ]
     });
-    let fill = sparse_stops.then(|| make("cloud local light cache", "fill_light_cache"));
+    let fill = fill_source.map(|fill_source| {
+        let fill_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("cloud local light cache"),
+            source: wgpu::ShaderSource::Wgsl(fill_source.into()),
+        });
+        make(&fill_shader, "cloud local light cache", "fill_light_cache")
+    });
     (trace, sparse, fill)
 }
+
+const FILL_LIGHT_SHADER: &str = concat!(
+    include_str!("../layer.wgsl"),
+    include_str!("billow.wgsl"),
+    include_str!("trace_library.wgsl"),
+    include_str!("light_cache.wgsl"),
+    include_str!("light_cache_fill.wgsl"),
+);
 
 const TRACE_SHADER: &str = concat!(
     include_str!("../layer.wgsl"),
     include_str!("billow.wgsl"),
     "@group(1) @binding(0) var scene_depth:texture_depth_2d;\n",
     include_str!("trace_library.wgsl"),
-    include_str!("light_cache.wgsl"),
     include_str!("stop_pixels.wgsl"),
     include_str!("trace_stops.wgsl"),
     include_str!("trace.wgsl"),
 );
+const DISABLED_LIGHT_CACHE_STUB: &str = r"
+struct CloudLightCacheSample { day: vec2<f32>, low: vec2<f32>, probes: vec3<f32>, sky_far: f32, weight: f32 }
+fn cloud_light_cache_none() -> CloudLightCacheSample { return CloudLightCacheSample(vec2(0.0), vec2(0.0), vec3(0.0), 0.0, 0.0); }
+fn cloud_light_cache_selected() -> bool { return false; }
+fn cloud_light_cache_read(point: vec3<f32>, distance: f32) -> CloudLightCacheSample { return cloud_light_cache_none(); }
+fn cloud_daylight_cached(world: vec3<f32>, cache: CloudLightCacheSample, distance: f32, transmission: f32, shared_sun: f32) -> CloudDaylightLight { return CloudDaylightLight(0.0, 0.0, vec3(0.0)); }
+fn cloud_valley_low_cached(world: vec3<f32>, point: vec3<f32>, cache: CloudLightCacheSample, distance: f32, twilight: f32, refine: f32) -> vec2<f32> { return vec2(0.0); }
+fn cloud_valley_low_cached_light(cache: CloudLightCacheSample, distance: f32, transmission: f32) -> CloudLowLight { return CloudLowLight(0.0, vec3(0.0), 0.0); }
+";
 const OVERLAY_SHADER: &str = concat!(
     include_str!("../layer.wgsl"),
     include_str!("billow.wgsl"),
@@ -446,15 +493,61 @@ const OVERLAY_SHADER: &str = concat!(
     include_str!("overlay.wgsl"),
 );
 
+pub(super) fn fill_light_shader_source(
+    environment_shader: &str,
+    use_textures: bool,
+    requests: u32,
+) -> String {
+    let source = layer_shader(
+        environment_shader,
+        FILL_LIGHT_SHADER,
+        false,
+        false,
+        false,
+        use_textures,
+    );
+    format!("const LIGHT_REQUESTS: u32 = {requests}u;\n{source}")
+}
+
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "independent shader composition switches"
+)]
 pub(super) fn trace_shader(
     environment: &thrum_render::atmosphere::EnvironmentProducts,
     shapes: bool,
     stops: Stops,
     use_textures: bool,
+    light_cache_enabled: bool,
     requests: u32,
+    compile_sparse_trace: bool,
+) -> String {
+    trace_shader_source(
+        &environment.shader_source,
+        shapes,
+        stops,
+        use_textures,
+        light_cache_enabled,
+        requests,
+        compile_sparse_trace,
+    )
+}
+
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "independent shader composition switches"
+)]
+pub(super) fn trace_shader_source(
+    environment_shader: &str,
+    shapes: bool,
+    stops: Stops,
+    use_textures: bool,
+    light_cache_enabled: bool,
+    requests: u32,
+    compile_sparse_trace: bool,
 ) -> String {
     let source = layer_shader(
-        environment,
+        environment_shader,
         TRACE_SHADER,
         shapes,
         stops == Stops::PerPixel,
@@ -462,16 +555,31 @@ pub(super) fn trace_shader(
         use_textures,
     );
     let surface = stops != Stops::Centre;
-    let land = if stops == Stops::SparseSky {
-        include_str!("land_history.wgsl")
+    let sparse_stops = stops == Stops::SparseSky;
+    let light_cache = if light_cache_enabled {
+        format!(
+            "const LIGHT_CACHE_ENABLED: bool = true;\nconst LIGHT_REQUESTS: u32 = {requests}u;\n{}",
+            include_str!("light_cache.wgsl")
+        )
     } else {
-        "fn cloud_land_carry(texel: vec2<u32>, depths: vec4<f32>, distances: vec4<f32>,
-                            camera: vec3<f32>) -> bool { return false; }
-         fn cloud_land_defer(texel: vec2<u32>) {}
-         fn cloud_land_listed(index: u32) -> vec2<u32> { return vec2(0xffffffffu); }"
+        format!("const LIGHT_CACHE_ENABLED: bool = false;\n{DISABLED_LIGHT_CACHE_STUB}")
+    };
+    let (sparse_entries, land) = if compile_sparse_trace {
+        (
+            include_str!("trace_sparse.wgsl"),
+            include_str!("land_history.wgsl"),
+        )
+    } else {
+        (
+            "",
+            "fn cloud_land_carry(texel: vec2<u32>, depths: vec4<f32>, distances: vec4<f32>,
+                                camera: vec3<f32>) -> bool { return false; }
+             fn cloud_land_defer(texel: vec2<u32>) {}
+             fn cloud_land_listed(index: u32) -> vec2<u32> { return vec2(0xffffffffu); }",
+        )
     };
     format!(
-        "const LIGHT_REQUESTS: u32 = {requests}u;\n{source}\n{land}\nconst SURFACE_STOPS: bool = {surface};"
+        "{light_cache}\n{source}\n{sparse_entries}\n{land}\nconst SURFACE_STOPS: bool = {surface};\nconst SPARSE_STOPS: bool = {sparse_stops};"
     )
 }
 
@@ -480,7 +588,7 @@ pub(super) fn trace_shader(
     reason = "independent shader composition switches"
 )]
 fn layer_shader(
-    environment: &thrum_render::atmosphere::EnvironmentProducts,
+    environment_shader: &str,
     transport: &str,
     shapes: bool,
     ground: bool,
@@ -489,8 +597,7 @@ fn layer_shader(
 ) -> String {
     let placed = placed_source(3, shapes, !coarse, coarse || ground);
     format!(
-        "{}\n{}\n{transport}\n{}\n{}\n{}\n{}\n{}\n{}\n{placed}\n{}",
-        environment.shader_source,
+        "{environment_shader}\n{}\n{transport}\n{}\n{}\n{}\n{}\n{}\n{}\n{placed}\n{}",
         include_str!("params.wgsl"),
         density_and_light_source(2, use_textures, ground),
         include_str!("light.wgsl"),
@@ -557,7 +664,7 @@ pub(super) fn overlay_source(
     use_textures: bool,
 ) -> String {
     layer_shader(
-        environment,
+        &environment.shader_source,
         OVERLAY_SHADER,
         shapes,
         ground,

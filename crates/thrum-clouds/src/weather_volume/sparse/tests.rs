@@ -342,7 +342,7 @@ fn compare_with_walk() {
             include_str!("../../erosion.wgsl").to_string(),
             include_str!("../threshold.wgsl").to_string(),
             bindings.to_string(),
-            key_shader(format!("{READ_SHADER}\n{read}"), true),
+            key_shader(format!("{READ_SHADER}\n{read}"), true, true),
             r"
 @group(0) @binding(1) var<storage, read> weather_volume: WeatherVolumeView;
 @group(0) @binding(2) var<storage, read_write> probes: array<vec4<f32>>;

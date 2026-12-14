@@ -2610,7 +2610,7 @@
     {
       "id": "WP53",
       "name": "The plume cloud device checks compile only the pipelines they run, and the hourly GPU check stops timing out on them",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "All device assertions on submitted cloud uniform headers, centre-ray transmission, Sun optical depth, placed-caster clearing and anchored weather-volume keys hold with rendered cloud output and Play-phase pipeline closure unchanged, and `./dev gpu-tests -p thrum-clouds` passes on the first attempt inside the 60 s guard with ambient machine load recorded alongside the run and no timeout, retry or `UNJUDGED` verdict.",
       "items": [
@@ -2632,8 +2632,8 @@
             ".config/nextest.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP53/WP53-evidence.md",
           "verdict": "",
           "review": ""
         },
@@ -2642,8 +2642,8 @@
           "statement": "The three `HeapedForm::Plumes` `Shade` device cases in `thrum-clouds` compile fewer heavy shader pipelines and pass `./dev gpu-tests -p thrum-clouds` on the first attempt inside `.config/nextest.toml`'s 60 s guard, with no timeout, retry or `UNJUDGED` (`exit 75`) verdict. Record: an evidence note in `.orchestrate/evidence/CLOUDS/WP53/` giving before-and-after created-pipeline counts and phase timings (pipeline preparation and shader compilation versus frame submission and readback, noting cold versus warm Metal compiler cache state) for `heaped_knobs_reach_the_submitted_recording`, `anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key` and `local_volume_traversal_keeps_placed_cloud_and_shadow_in_clear_weather`, ambient runnable-thread load sampled on the shared 14-processor Mac alongside the `./dev gpu-tests -p thrum-clouds` run (recording whatever machine load is present without requiring busy sibling builders), and the retained `./dev gpu-tests -p thrum-clouds` output showing every selected case's duration and first-pass verdict.",
           "ask": "From the evidence record in `.orchestrate/evidence/CLOUDS/WP53/`: 1. Do the before-and-after created-pipeline counts and preparation-versus-execution phase timings show that the 60 s timeouts at `86c5bf423` were in `WEATHER_SHARED_KEYS = true` pipeline compilation and that WP53 reduced compiled pipeline work in all three `HeapedForm::Plumes` `Shade` cases? 2. Does the WP53 evidence note record ambient runnable-thread load against the 14 processors sampled alongside the `./dev gpu-tests -p thrum-clouds` run, and does the retained `./dev gpu-tests -p thrum-clouds` output show every selected `thrum-clouds` device case\u2014including `heaped_knobs_reach_the_submitted_recording`, `anchored_bank_reaches_the_submitted_view_and_sun_on_the_same_key` and `local_volume_traversal_keeps_placed_cloud_and_shadow_in_clear_weather`\u2014passing on its first attempt within the 60 s guard with zero timeouts, retries or `UNJUDGED` verdicts?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP53/WP53-evidence.md",
           "verdict": "",
           "review": ""
         }

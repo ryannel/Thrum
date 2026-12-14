@@ -101,6 +101,24 @@ pub(super) async fn run(
     target_point: [f32; 3],
     sun: [f32; 3],
 ) {
+    run_frames(device, caps, queue, shade, camera, target_point, sun, 64, 1).await;
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "test fixture forwards explicit camera, lighting and frame controls"
+)]
+pub(super) async fn run_frames(
+    device: &wgpu::Device,
+    caps: &DeviceCapabilities,
+    queue: &wgpu::Queue,
+    shade: Box<dyn SceneContribution>,
+    camera: [f32; 3],
+    target_point: [f32; 3],
+    sun: [f32; 3],
+    ground_size: u32,
+    frames: u64,
+) {
     let format = wgpu::TextureFormat::Bgra8Unorm;
     let target = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("shadow capability presentation"),
@@ -129,7 +147,7 @@ pub(super) async fn run(
     )
     .expect("camera");
     scene.sun_optical_depth =
-        Some(SunOpticalDepth::gpu_target([64, 64], 1).expect("ground target"));
+        Some(SunOpticalDepth::gpu_target([ground_size, ground_size], 1).expect("ground target"));
     let source = Source {
         view: scene.view,
         light: FrameLighting::Atmosphere(
@@ -154,19 +172,21 @@ pub(super) async fn run(
     .await
     .expect("public frame host");
     host.set_scene_contribution(shade).expect("attach clouds");
-    assert!(
-        host.drive(
-            Duration::ZERO,
-            Some(&thrum_render::runtime::SurfaceOutput {
-                view: &target,
-                extent: [64, 64]
-            })
-        )
-        .expect("submit complete cloud scene")
-        .submitted
-    );
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("complete fixture GPU work");
-    while host.poll_completed().expect("completed fixture").is_some() {}
+    for frame in 0..frames {
+        assert!(
+            host.drive(
+                Duration::from_millis(17 * frame),
+                Some(&thrum_render::runtime::SurfaceOutput {
+                    view: &target,
+                    extent: [64, 64]
+                })
+            )
+            .expect("submit complete cloud scene")
+            .submitted
+        );
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("complete fixture GPU work");
+        while host.poll_completed().expect("completed fixture").is_some() {}
+    }
 }

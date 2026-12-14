@@ -1,13 +1,22 @@
 //! Focused lighting diagnosis on a real Metal scene contribution.
 mod fixture;
 use super::*;
-use std::{path::Path, time::Duration};
+use std::{
+    collections::VecDeque,
+    path::Path,
+    sync::atomic::{AtomicUsize, Ordering},
+    time::Duration,
+};
 use thrum_render::contribution::EffectTime;
 
 /// Whether each submitted recording walked formations, and its view word.
 type ReaderRecords = Arc<Mutex<Vec<(bool, u32)>>>;
+/// Queued local-light knob values and the header words each submission wrote.
+type LocalLightRecords = (VecDeque<u32>, Arc<Mutex<Vec<u32>>>);
 
 struct Observed {
+    observe_stages: bool,
+    rebuilds: Arc<AtomicUsize>,
     probe: Option<crate::layer::diagnostic::Probe>,
     shade: Shade,
     output: Arc<Mutex<Option<Vec<wgpu::Texture>>>>,
@@ -15,9 +24,9 @@ struct Observed {
     /// When present, selects the formation walk through the quality knob at
     /// preparation and records what each submitted recording read.
     reader: Option<ReaderRecords>,
-    /// When present, selects the local light taps through the quality knob at
-    /// preparation and records the selection word each recording wrote.
-    local_light: Option<(u32, Arc<Mutex<Vec<u32>>>)>,
+    /// When present, steps through local light knob values across consecutive
+    /// submissions on one prepared host and records the header word each wrote.
+    local_light: Option<LocalLightRecords>,
 }
 
 impl SceneContribution for Observed {
@@ -25,6 +34,7 @@ impl SceneContribution for Observed {
         self.shade.passes()
     }
     fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
+        self.rebuilds.fetch_add(1, Ordering::Relaxed);
         self.shade.rebuild(surface)?;
         if self.reader.is_some() {
             self.shade
@@ -32,21 +42,26 @@ impl SceneContribution for Observed {
                 .expect("reader knob");
             self.shade.commit_quality_knobs();
         }
-        if let Some((value, _)) = &self.local_light {
+        if let Some((values, _)) = &mut self.local_light
+            && let Some(value) = values.pop_front()
+        {
             self.shade
-                .set_quality_knob(quality::LOCAL_LIGHT, *value)
+                .set_quality_knob(quality::LOCAL_LIGHT, value)
                 .expect("local light knob");
             self.shade.commit_quality_knobs();
         }
-        let gpu = self.shade.gpu.as_mut().expect("prepared clouds");
-        let sky = gpu.sky.as_mut().expect("visible clouds");
-        let probe = crate::layer::diagnostic::Probe::new(sky, surface.device);
-        *self.buffers.lock().expect("buffers") =
-            Some(vec![probe.output.clone(), sky.products(0).hemisphere_light]);
-        let mut textures = gpu.weather.textures()[..2].to_vec();
-        textures.push(sky.products(0).fresh_transport);
-        *self.output.lock().expect("textures") = Some(textures);
-        self.probe = Some(probe);
+        if self.observe_stages {
+            let gpu = self.shade.gpu.as_mut().expect("prepared clouds");
+            let has_coarse = gpu.weather.volume.has_coarse();
+            let sky = gpu.sky.as_mut().expect("visible clouds");
+            let probe = crate::layer::diagnostic::Probe::new(sky, has_coarse, surface.device);
+            *self.buffers.lock().expect("buffers") =
+                Some(vec![probe.output.clone(), sky.products(0).hemisphere_light]);
+            let mut textures = gpu.weather.textures()[..2].to_vec();
+            textures.push(sky.products(0).fresh_transport);
+            *self.output.lock().expect("textures") = Some(textures);
+            self.probe = Some(probe);
+        }
         Ok(())
     }
     fn effect_graph(&self) -> EffectGraph {
@@ -73,8 +88,10 @@ impl SceneContribution for Observed {
         frame: &ContributionFrame,
     ) {
         self.shade.encode_after_opaque(index, pass, frame);
-        if index == 1 {
-            self.probe.as_ref().expect("prepared observer").encode(pass);
+        if index == 1
+            && let Some(probe) = &self.probe
+        {
+            probe.encode(pass);
         }
     }
     fn after_opaque_runs(&self, index: usize, frame: &ContributionFrame) -> bool {
@@ -103,7 +120,7 @@ impl SceneContribution for Observed {
                 .push((volume.walks_formations(), volume.reader_word()));
         }
         self.shade.submitted(history);
-        if let Some((_, words)) = &self.local_light {
+        if let Some((values, words)) = &mut self.local_light {
             let sky = self
                 .shade
                 .gpu
@@ -117,6 +134,12 @@ impl SceneContribution for Observed {
                 .lock()
                 .expect("local light")
                 .push(u32::from(!record.cached));
+            if let Some(next) = values.pop_front() {
+                self.shade
+                    .set_quality_knob(quality::LOCAL_LIGHT, next)
+                    .expect("next local light knob");
+                self.shade.commit_quality_knobs();
+            }
         }
     }
 }
@@ -264,6 +287,8 @@ fn lighting_stage_snapshots() {
             let textures = Arc::new(Mutex::new(None));
             let buffers = Arc::new(Mutex::new(None));
             let observed = Observed {
+                observe_stages: true,
+                rebuilds: Arc::new(AtomicUsize::new(0)),
                 probe: None,
                 shade,
                 output: Arc::clone(&textures),
@@ -444,6 +469,8 @@ fn valley_plume_stage_comparison() {
             let textures = Arc::new(Mutex::new(None));
             let buffers = Arc::new(Mutex::new(None));
             let observed = Observed {
+                observe_stages: true,
+                rebuilds: Arc::new(AtomicUsize::new(0)),
                 probe: None,
                 shade,
                 output: Arc::clone(&textures),
@@ -559,74 +586,91 @@ fn heaped_knobs_reach_the_submitted_recording() {
     )
     .expect("static weather");
     let mut c = config();
-    c.volume.coarse = vec![crate::CoarseLevel {
-        voxel: [200.0, 100.0],
-        side: 4,
-    }];
-    c.volume.coarse_slots = 16;
+    c.weather.size = 4;
+    c.sun.size = 4;
+    c.sun.ground_size = 8;
+    for level in &mut c.sun.levels {
+        level.slices = 8;
+    }
+    c.volume = WeatherVolumeProfile {
+        size: 12,
+        voxels: vec![50.0, 100.0],
+        parts: [2, 1],
+        key_interval: 2,
+        coarse: vec![crate::CoarseLevel {
+            voxel: [200.0, 100.0],
+            side: 4,
+        }],
+        coarse_slots: 16,
+    };
     let sky = crate::SkyProfile {
-        extent: [258, 258],
+        extent: [64, 64],
         step: 42.0,
         light_samples: 0,
         refresh_stride: 1,
     };
-    for value in [0, 1] {
-        let shade = Shade::new(c.clone())
-            .expect("shade")
-            .with_heaped_form(HeapedForm::Plumes)
-            .with_sky(sky)
-            .expect("sky");
-        let knob = |name| {
-            shade
-                .quality_knobs()
-                .iter()
-                .find(|knob| knob.name == name)
-                .map(|knob| knob.value)
-        };
-        assert_eq!(
-            knob(quality::READER),
-            Some(0),
-            "coarse levels declare the reader knob, sparse by default"
-        );
-        assert_eq!(
-            knob(quality::LOCAL_LIGHT),
-            Some(0),
-            "coarse levels declare the local light knob, the cache by default"
-        );
+    let shade = Shade::new(c.clone())
+        .expect("shade")
+        .with_heaped_form(HeapedForm::Plumes)
+        .with_sky(sky)
+        .expect("sky");
+    let knob = |name| {
         shade
-            .input()
-            .publish(Arc::new(state.clone()))
-            .expect("weather");
-        let reader = Arc::new(Mutex::new(Vec::new()));
-        let words = Arc::new(Mutex::new(Vec::new()));
-        let observed = Observed {
-            probe: None,
-            shade,
-            output: Arc::new(Mutex::new(None)),
-            buffers: Arc::new(Mutex::new(None)),
-            reader: Some(Arc::clone(&reader)),
-            local_light: Some((value, Arc::clone(&words))),
-        };
-        pollster::block_on(fixture::run(
-            &device,
-            &caps,
-            &queue,
-            Box::new(observed),
-            [0.0, 1200.0, 0.0],
-            [0.0, 1800.0, -3000.0],
-            [0.0, 0.5, 0.866],
-        ));
-        let records = reader.lock().expect("reader").clone();
-        assert!(!records.is_empty(), "a submitted recording");
-        assert!(
-            records.iter().all(|&(walks, word)| walks && word == 1),
-            "the walk selection reaches the submitted view: {records:?}"
-        );
-        let words = words.lock().expect("local light").clone();
-        assert!(!words.is_empty(), "a submitted recording");
-        assert!(
-            words.iter().all(|&word| word == value),
-            "local light knob {value} reaches the submitted header: {words:?}"
-        );
-    }
+            .quality_knobs()
+            .iter()
+            .find(|knob| knob.name == name)
+            .map(|knob| knob.value)
+    };
+    assert_eq!(
+        knob(quality::READER),
+        Some(0),
+        "coarse levels declare the reader knob, sparse by default"
+    );
+    assert_eq!(
+        knob(quality::LOCAL_LIGHT),
+        Some(0),
+        "coarse levels declare the local light knob, the cache by default"
+    );
+    shade.input().publish(Arc::new(state)).expect("weather");
+    let rebuilds = Arc::new(AtomicUsize::new(0));
+    let reader = Arc::new(Mutex::new(Vec::new()));
+    let words = Arc::new(Mutex::new(Vec::new()));
+    let observed = Observed {
+        observe_stages: false,
+        rebuilds: Arc::clone(&rebuilds),
+        probe: None,
+        shade,
+        output: Arc::new(Mutex::new(None)),
+        buffers: Arc::new(Mutex::new(None)),
+        reader: Some(Arc::clone(&reader)),
+        local_light: Some((VecDeque::from([0, 1]), Arc::clone(&words))),
+    };
+    pollster::block_on(fixture::run_frames(
+        &device,
+        &caps,
+        &queue,
+        Box::new(observed),
+        [0.0, 1200.0, 0.0],
+        [0.0, 1800.0, -3000.0],
+        [0.0, 0.5, 0.866],
+        c.sun.ground_size,
+        2,
+    ));
+    assert_eq!(
+        rebuilds.load(Ordering::Relaxed),
+        1,
+        "local light knob changes must not rebuild pipelines"
+    );
+    let records = reader.lock().expect("reader").clone();
+    assert_eq!(records.len(), 2, "two submitted recordings");
+    assert!(
+        records.iter().all(|&(walks, word)| walks && word == 1),
+        "the walk selection reaches the submitted view: {records:?}"
+    );
+    let words = words.lock().expect("local light").clone();
+    assert_eq!(
+        words,
+        vec![0, 1],
+        "both local light knob values reach the submitted header: {words:?}"
+    );
 }

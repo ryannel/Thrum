@@ -9,7 +9,11 @@ pub(crate) struct Probe {
 }
 
 impl Probe {
-    pub(crate) fn new(layer: &Layer, device: &thrum_render::runtime::DeviceSite) -> Self {
+    pub(crate) fn new(
+        layer: &Layer,
+        has_coarse: bool,
+        device: &thrum_render::runtime::DeviceSite,
+    ) -> Self {
         let output = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("cloud lighting stage observation"),
             size: (6152 + 16384) * 16,
@@ -39,11 +43,14 @@ impl Probe {
                             false,
                             super::Stops::Centre,
                             device.limits().max_sampled_textures_per_shader_stage >= 18,
+                            false,
                             layer.light_cache.requests,
+                            false,
                         ),
                         include_str!("diagnostic.wgsl")
                     ),
                     layer.stops == super::Stops::SparseSky,
+                    has_coarse,
                 )
                 .into(),
             ),

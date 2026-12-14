@@ -158,7 +158,9 @@ fn sample(device: &DeviceSite, queue: &wgpu::Queue, noise: &Noise, plumes: bool)
     source.push('}');
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("heaped material point probes"),
-        source: wgpu::ShaderSource::Wgsl(crate::weather_volume::key_shader(source, plumes).into()),
+        source: wgpu::ShaderSource::Wgsl(
+            crate::weather_volume::key_shader(source, plumes, false).into(),
+        ),
     });
     let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
         label: Some("heaped material point probes"),

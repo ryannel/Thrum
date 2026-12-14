@@ -23,6 +23,7 @@ sha2 = "=0.10.9"
 thrum-asset = { path = "../thrum-asset" }
 thrum-cook = { path = "../thrum-cook" }
 thrum-core = { path = "../thrum-core" }
+thrum-render = { path = "../thrum-render", features = ["creation-counters"] }
 pollster = "=1.0.1"
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
 

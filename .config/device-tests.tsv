@@ -514,6 +514,7 @@ thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_
 thrum-clouds	layer::tests::shader_record_matches_rust_offsets	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::sparse_view_admission_uses_layer_pixels	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::sun::cumulative_depth_stays_monotone_without_ringing_or_negative_extinction	device	workspace	crates/thrum-clouds/src/layer/tests/sun.rs
+thrum-clouds	layer::tests::trace_shader_variants_validate_and_omit_dead_entry_points	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::weather_lapse_rejects_stale_refresh_phases	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	noise::tests::heaped_material_is_invariant_to_sampling_origin_on_metal	device	workspace	crates/thrum-clouds/src/noise/tests.rs
 thrum-clouds	shade::tests::lighting_stage_snapshots	device	ignored:workspace	crates/thrum-clouds/src/shade/tests.rs

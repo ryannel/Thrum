@@ -35,7 +35,7 @@ struct WeatherVolumeView {
 // The diagnostic selection: outside the fine levels, walk the formations
 // listed for each sample's bin instead of reading the coarse levels.
 fn weather_formation_walk() -> bool {
-    return weather_volume.far_index.w != 0u;
+    return !WEATHER_HAS_COARSE || weather_volume.far_index.w != 0u;
 }
 
 // The older and newer keys at a fine level's sample.
@@ -98,7 +98,7 @@ fn weather_coarse(level: WeatherVolumeLevel, point: vec3<f32>) -> WeatherCoarse 
 // the empty-space bounds keep the whole reconstructed margin.
 fn weather_apron(point: vec3<f32>) -> f32 {
     var apron = weather_volume.far_grid.w;
-    if weather_formation_walk() { return apron; }
+    if !WEATHER_HAS_COARSE || weather_formation_walk() { return apron; }
     let size = f32(weather_volume.grid.x);
     for (var index = 0u; index < weather_volume.grid.w; index++) {
         let level = weather_volume.levels[index];
@@ -127,7 +127,7 @@ fn weather_heaped_key(point: vec3<f32>, thresholds: vec2<f32>, single_key: bool)
     var result = vec2<f32>(0.0);
     for (var index = 0u; index < weather_volume.grid.w; index++) {
         let level = weather_volume.levels[index];
-        if level.shape.y > 0.5 {
+        if WEATHER_HAS_COARSE && level.shape.y > 0.5 {
             if weather_formation_walk() { break; }
             let coarse = weather_coarse(level, point);
             let weight = coarse.weight * (1.0 - result.y);
@@ -219,7 +219,7 @@ fn weather_heaped_lazy(
     var reach = 0.0;
     for (var index = 0u; index < weather_volume.grid.w; index++) {
         let level = weather_volume.levels[index];
-        if level.shape.y > 0.5 {
+        if WEATHER_HAS_COARSE && level.shape.y > 0.5 {
             if weather_formation_walk() { break; }
             // As the walk filters each formation by the footprint, up to four
             // profile cells, a coarse level finer than the footprint hands its
@@ -506,6 +506,7 @@ fn weather_ray_interval_with_apron(point: vec3<f32>, ray: vec3<f32>, deck: f32, 
 // least a baked cell, so it raises every node within reach above 1/255.
 // Returns the level count where no level bounds the point.
 fn weather_page_level(point: vec3<f32>, footprint: f32) -> u32 {
+    if !WEATHER_HAS_COARSE { return weather_volume.grid.w; }
     let size = f32(weather_volume.grid.x);
     var outside_fine = true;
     var first = true;
@@ -549,7 +550,7 @@ fn weather_mask_base() -> u32 {
 // which selects the bounding level.
 fn weather_page_interval(point: vec3<f32>, ray: vec3<f32>, deck: f32,
                          distance: f32, spread: f32) -> vec2<f32> {
-    if weather_volume.far_index.x == 0u || max(deck, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) > 0.0 {
+    if !WEATHER_HAS_COARSE || weather_volume.far_index.x == 0u || max(deck, max(weather_volume.far_decks.x, weather_volume.far_decks.y)) > 0.0 {
         return vec2(0.0, 1e20);
     }
     let sign = select(vec3(-1.0), vec3(1.0), ray >= vec3(0.0));

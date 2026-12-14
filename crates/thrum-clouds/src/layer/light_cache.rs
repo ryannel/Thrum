@@ -250,6 +250,10 @@ impl LightCache {
         }
     }
 
+    pub(crate) fn enabled(&self) -> bool {
+        self.enabled
+    }
+
     pub(crate) fn set_selection(&mut self, selection: LocalLight) {
         self.selection = selection;
     }

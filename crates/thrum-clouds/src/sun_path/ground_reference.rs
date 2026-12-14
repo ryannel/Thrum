@@ -26,6 +26,7 @@ impl GroundReference {
                         super::GROUND_REFERENCE_SHADER
                     ),
                     weather.volume.local_volumes(),
+                    weather.volume.has_coarse(),
                 )
                 .into(),
             ),

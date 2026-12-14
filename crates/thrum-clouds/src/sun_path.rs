@@ -32,6 +32,11 @@ const SHADER: &str = concat!(
     include_str!("erosion.wgsl")
 );
 
+const COMPOSE_SHADER: &str = concat!(
+    include_str!("sun_path/params.wgsl"),
+    include_str!("sun_path/compose.wgsl"),
+);
+
 #[cfg(any(test, target_arch = "wasm32"))]
 const GROUND_REFERENCE_SHADER: &str = concat!(
     include_str!("sun_path/params.wgsl"),
@@ -209,11 +214,20 @@ impl SunPath {
             ),
         );
         let layout = shapes.map(|shapes| shaped_path_layout(device, &shapes.layout, use_textures));
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        let path_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("cloud Sun path"),
             source: wgpu::ShaderSource::Wgsl(
-                crate::weather_volume::key_shader(shader, weather.volume.local_volumes()).into(),
+                crate::weather_volume::key_shader(
+                    shader,
+                    weather.volume.local_volumes(),
+                    weather.volume.has_coarse(),
+                )
+                .into(),
             ),
+        });
+        let compose_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("cloud Sun ground and far"),
+            source: wgpu::ShaderSource::Wgsl(COMPOSE_SHADER.into()),
         });
         let shape_noise = Noise::new(device, SHAPE_SIZE, "cloud shape noise");
         let noise_preparation = Some(shape_noise.prepare(device, weather.seed(), "shape"));
@@ -221,7 +235,11 @@ impl SunPath {
             device.compute(&wgpu::ComputePipelineDescriptor {
                 label: Some(["cloud Sun path", GROUND_PASS, FAR_PASS][i]),
                 layout: if i == 0 { layout.as_deref() } else { None },
-                module: &module,
+                module: if i == 0 {
+                    &path_module
+                } else {
+                    &compose_module
+                },
                 entry_point: Some(["path", "ground", "far"][i]),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 cache: None,

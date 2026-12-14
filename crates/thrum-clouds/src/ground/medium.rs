@@ -172,6 +172,7 @@ impl Medium {
                 crate::weather_volume::key_shader(
                     layer::prepare::density_and_light_source(1, weather.volume.use_textures(), true),
                     weather.volume.local_volumes(),
+                    weather.volume.has_coarse(),
                 ),
                 include_str!("../erosion.wgsl"),
                 include_str!("../layer/billow.wgsl"),
