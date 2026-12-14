@@ -29,9 +29,17 @@ For WP2.3, follow the shader selected for that detail-enabled placement from the
 
 TERRAIN WP1 owns the valley integration and its final walk. The witness and the material binding can be built independently of the unmerged terrain branch.
 
+## WP7 A game can read one sampled texture total across cooked draws
+
+Take this first among unstarted features after [round one](../ARCHITECTURE.md#river-bend-priority)
+and CONTENT-LOOP WP24. Leave any running builder in place. Use [generated draws](DESIGN.md#sampled-texture-bytes-per-generation)
+on both targets. Build the three modes of `scripts/check_draw_residency.py` in WP7.
+Give the lead the verified revision, feature flag, query and profile results
+for the external retest. Keep private inputs and receipts out of qualification and Git.
+
 ## WP5 Rigid material hooks scroll with world time
 
-Take this in the external valley group immediately behind track 12 round one, before
+Stay in the same external valley group, before
 WP4 and other unstarted features. Start with the [scroll example](DESIGN.md#world-time-in-cooked-material-hooks)
 and a legacy hook. Use generated fixtures only. Give the lead the supported call, clock
 setup, verified revision and target results for the private valley handoff.

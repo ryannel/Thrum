@@ -218,6 +218,50 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP7",
+      "name": "A game can read one sampled texture total across cooked draws",
+      "status": "not_started",
+      "depends_on": [
+        "CONTENT-LOOP:WP24"
+      ],
+      "quality_bar": "Exact logical mip bytes of the distinct textures bound for one submitted generation on Metal and hardware Chrome WebGPU.",
+      "items": [
+        {
+          "id": "WP7.1",
+          "statement": "Check production counting against independent RGBA8, BC and ASTC mip totals including partial blocks, array layers and shrinking volume depth. Repeat an identity across roles, then add an equal-sized distinct identity. Compare generated totals at and just above 48, 64 and 72 MiB using the game limits as inputs.",
+          "check": "python3 scripts/check_draw_residency.py cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Does the probe follow the actual bindings at publication and restoration without a second profile decision, per-frame scan or GPU readback?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.2",
+          "statement": "On Metal compare submitted totals with independent fixture sums for defaults, rigid and skinned colours and details, row colours and volume. Add foliage sharing a mask, a distinct mask and multiple crown batches sharing both atlases. Alias a compatible sampled product across a placement and a lease, include an unused lease and verify the atlas breakdown separately. Culling and a discarded edit leave the total unchanged. Submitting a replacement removes the old contribution exactly once.",
+          "check": "python3 scripts/check_draw_residency.py mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP7.3",
+          "statement": "In hardware Chrome submit generated foliage and crowns sharing atlas and mask bindings with a cross-role alias and unused lease. Compare the drawn generation and exact total including defaults against independent mip sums for Portable, a WP24 enabled compressed placement alongside portable maps, then forced Portable recovery at unchanged HEAD. Verify actual resident formats and require a fresh submission on each device. Reject software rendering and stale totals.",
+          "check": "python3 scripts/check_draw_residency.py chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "Rigid material hooks scroll with world time",
       "status": "not_started",

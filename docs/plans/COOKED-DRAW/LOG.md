@@ -126,3 +126,10 @@
   “The VEGETATION material fix planned today, which makes hooks apply to foliage batches, should get the same input.”
   “Put it ahead of other unstarted feature work, behind round one.” WP5 exposes the committed
   world endpoint. WP6 checks the same hook after VEGETATION WP12. The game owns the look.
+
+- 2026-12-14 User via the lead, “Outcome: one figure that includes impostor atlases and wind masks, with no double count when one resource serves more than one role, on native and browser.”
+  “Put it ahead of other unstarted feature work, behind round one.” WP7 follows CONTENT-LOOP WP24 for the enabled browser formats.
+  “The game's Chrome texture allowance is now 72 MiB per resident generation.” “Keep the 48 and 64 MiB studies as comparison cases.”
+  Separate fix referrals for the lead, outside WP24 and WP7, with generated reproducers only:
+  1. PLATFORM-RUNTIME-WEB — trace animation callbacks through acquisition, skips and submission on a moving crown scene, fix missed opportunities and compare submitted intervals and p95 under matched load with diagnostics off and on.
+  2. CULLING with PLATFORM-RUNTIME-WEB — trace Chrome’s zero-instance Sun warnings from synthetic/shadow.rs to the issuing pass. Skip empty direct draws, retain required clears and valid casters, and check empty and populated cascades for warnings and shadow coverage. Confirm the issuer before assigning the repair.

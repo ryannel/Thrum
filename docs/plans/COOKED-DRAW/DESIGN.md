@@ -422,9 +422,49 @@ The cooked forward surface supplies one unit world-space shading normal to the e
 
 Author a small bare rock witness with identifiable ledges or fractures, a sloping and a steep face meeting across a tile join. Use a redistributable authored or scan-derived normal source with documented scale and provenance. Hold geometry, factors, colour and camera fixed while switching the normal on and off under each of two grazing light directions. Use a G6 hook that varies both base colour and roughness on the enabled witness. In one fixed near view under one grazing Sun, compare the authored binding with two edits made separately through the ordinary scene launch. Use a near face of known extent along a world projection axis so the reviewer can read metres between repeats of the same ridge. Doubling metres per repeat doubles that spacing. Reducing strength to a smaller positive value weakens the ridge lighting at the same positions. Then walk from near to receding rock at normal speed. Use the same witness on Mac and hardware Chrome. Pair its material sample counts and resource bytes with capture-off frame times, extent, recipe and concurrent load. A missing measurement or a performance collapse fails the tripwire. TERRAIN applies the proven material to its own pinned walk.
 
+## Sampled texture bytes per generation
+
+WP7 lets a game choose detail from the submitted generation's
+`DrawResidency.sampled_textures` with `draw-probe` enabled on Mac and Chrome.
+The existing field measures unpadded sampled payload. It excludes GPU heap overhead,
+upload alignment, staging and other generations. C05 still accounts for overlap during
+replacement. The rigid level-of-detail diagnostic keeps its narrower meaning.
+
+In `thrum-asset-gpu`, the current `draw.rs` walk misses the leases that foliage and
+crown batches bind. Follow the same resolved indices used at binding. Include wind masks
+and both colour and data atlases in the same set of underlying GPU textures as the three
+default texels (12 bytes), rigid, foliage and skinned colours and details, volume and
+published row colour bindings. Include bound levels even when culled. Exclude unrelated
+leases, CPU opacity companions and unselected variants. Count aliases across roles,
+views and batches once. Equal-sized independent allocations each cost their full size.
+Keep `resident_atlas_bytes` as a breakdown. Adding it to a role subtotal loses masks
+and can charge a shared allocation twice.
+
+[CONTENT-LOOP WP24](../CONTENT-LOOP/DESIGN.md#browser-texture-selection-wp24) owns
+profile choice and recovery. Use the actual texture for each binding, since a single
+generation can mix formats. Reuse `draw_probe::texture_bytes` over all mip levels,
+rounding each axis up to format blocks and including layers or shrinking volume depth.
+Compute at binding or publication in linear expected time in references plus distinct
+mip levels. Publish with the matching drawn generation, including restored bindings.
+Leave the previous live value on discard or failed edit. Never present a lost generation
+as current. Steady frames need no new traversal, allocation or readback.
+
+For River Bend alone compare one resident generation against 72 MiB of Chrome textures,
+64 MiB of Chrome mesh and 4 MiB of uploads per frame. Native textures stay at 64 MiB.
+Keep 48 and 64 MiB as Chrome texture comparison cases. These are game inputs.
+Engine limits, admission rules and earlier studies stay unchanged.
+
+Prove the sum with small generated products. Derive expected bytes independently from
+fixture dimensions, selected formats and known sharing. For example, a 4×4 RGBA8 chain
+costs 84 bytes even through two views. A separate copy adds 84. A 4×4 BC7 chain costs
+48 bytes because even its last two levels occupy one block each. Compare the public
+statistic to those independent sums after real submissions, without relying on private
+content or on a timing threshold.
+
 ## Sampling the current surface
 
 WP4 extends WP2 for [C05 surface references](../CONTENT-LOOP/DESIGN.md#resident-surface-layers).
+Include newly bound surface maps in [the same texture total](#sampled-texture-bytes-per-generation).
 Direct and indirect fetch the reference from the actual placed instance in the submitted
 generation. Carry a flat selector through compaction. Resolve it inside the engine, keeping
 physical indices, bindings and sampler names private. Capture unwrapped world gradients
