@@ -1659,8 +1659,16 @@
       "items": [
         {
           "id": "WP30.1",
-          "statement": "The renderer's library and all of its test targets type-check for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` with `runtime/tests/device/native.rs` still compiled on every target (no OS condition on the test module or its cases), and `native_recording_refused` still passes on Metal. Record: one run of the Linux and Windows renderer type-checks and the Metal lost-device case; the scheduled `cross-target` and `gpu-tests` main-branch checks (and `GATE-TIME` WP49's merge type-check once landed) guard them from then on.",
-          "check": "rustup run stable cargo check --locked --offline -p thrum-render --all-targets --target x86_64-unknown-linux-gnu && rustup run stable cargo check --locked --offline -p thrum-render --all-targets --target x86_64-pc-windows-msvc && THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E 'test(native_recording_refused)'",
+          "statement": "With creation-counters and test-support enabled, every library, example, test and bench target of thrum-render type-checks for x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc from this Mac while the native-segment device test module and its cases remain compiled on every platform without OS conditional-compilation attributes. Record: one Linux and Windows cross-target type-check of thrum-render with its test features enabled (guarded on main by the scheduled cross-target check, and at merge once GATE-TIME:WP49 lands).",
+          "check": "set -eu; test -f crates/thrum-render/src/runtime/tests/device/native.rs && ! grep -Eq '#!?\\[cfg' crates/thrum-render/src/runtime/tests/device/native.rs; shims=$(mktemp -d \"${TMPDIR:-/tmp}/thrum-wp30-cross.XXXXXX\"); trap 'rm -rf \"$shims\"' EXIT; printf '%s\\n' '#!/usr/bin/env bash' 'out=\"\"; prev=\"\"' 'for a in \"$@\"; do' '  if [ \"$prev\" = \"-o\" ]; then out=\"$a\"; fi' '  case \"$a\" in -Fo*|/Fo*) out=\"${a:3}\";; esac' '  prev=\"$a\"' 'done' 'if [ -n \"$out\" ]; then : >\"$out\"; fi' 'exit 0' >\"$shims/fakecc\"; printf '%s\\n' '#!/usr/bin/env bash' 'for a in \"$@\"; do' '  case \"$a\" in' '    -out:*|/OUT:*|/out:*) : >\"${a#*:}\"; exit 0;;' '    *.a|*.lib) : >\"$a\"; exit 0;;' '  esac' 'done' 'exit 0' >\"$shims/fakear\"; chmod +x \"$shims/fakecc\" \"$shims/fakear\"; for n in x86_64-linux-gnu-gcc x86_64-linux-gnu-g++ ml64.exe; do ln -s \"$shims/fakecc\" \"$shims/$n\"; done; PATH=\"$(dirname \"$(rustup which --toolchain stable rustc)\"):$shims:$PATH\" RUSTC_WRAPPER= CC_x86_64_unknown_linux_gnu=\"$shims/fakecc\" CXX_x86_64_unknown_linux_gnu=\"$shims/fakecc\" AR_x86_64_unknown_linux_gnu=\"$shims/fakear\" CC_x86_64_pc_windows_msvc=\"$shims/fakecc\" CXX_x86_64_pc_windows_msvc=\"$shims/fakecc\" AR_x86_64_pc_windows_msvc=\"$shims/fakear\" cargo check --locked --offline -p thrum-render --features creation-counters,test-support --all-targets --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP30.2",
+          "statement": "On Metal with a GPU required, the existing native_recording_refused device test still runs and passes: a destroyed device refuses raw Metal recording with zero recorded native frames, no submitted or completed native count and invalidated history, while a healthy device records, submits and completes one native frame. Only a Metal device exercises raw Metal command-buffer refusal. Record: one Metal run of the existing native_recording_refused case (guarded on main by the scheduled gpu-tests check).",
+          "check": "PATH=\"$(dirname \"$(rustup which --toolchain stable rustc)\"):$PATH\" RUSTC_WRAPPER= THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E 'test(native_recording_refused)'",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1842,9 +1850,9 @@
       "items": [
         {
           "id": "U2.3",
-          "statement": "Cargo uses the two verified vendor copies. An independent reviewer has read the complete HAL archive and core header patches against their wgpu 30.0.1 counterparts. The review cites the code compared, its findings and their resolution in the final diffs.",
+          "statement": "Cargo uses the two verified vendor copies. An independent reviewer has read the complete HAL archive and core header patches, as left by WP29, against their wgpu 30.0.1 counterparts. The review cites the code compared, its findings and their resolution in the final diffs.",
           "check": "python3 scripts/apple_presentation.py wgpu-pin --crate wgpu-hal --crate wgpu-core",
-          "ask": "Read both patches and the surrounding wgpu implementations. Do feature admission and adapter validation follow wgpu's existing paths? Are Metal object lifetimes, shared archive access, unsafe operations and temporary-file cleanup justified on success and error? Does a scoped policy restore the previous state? Can the code distinguish a known Metal archive miss from another device error, and preserve existing hits after partial repair? Identify and verify the fix for each defect found.",
+          "ask": "Read both patches and the surrounding wgpu implementations. Do feature admission and adapter validation follow wgpu's existing paths? Are Metal object lifetimes, shared archive access, unsafe operations and temporary-file cleanup justified on success and error? Does a scoped policy restore the previous state? Under Fallback and Repair, does a failed archived creation retry without the archive regardless of Metal's error text (reading error text only to label Strict failures) and preserve existing hits after partial repair? Identify and verify the fix for each defect found.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

@@ -783,7 +783,8 @@ prepared steps and a declared history invalidation: none, marks age, or resets i
 the governor's own knob. Any engine module registers others through `thrum-render`'s public interface without
 `thrum-render` naming it, which is how `WATERS` and `CLOUDS` add theirs; WP7 registers the aerial lookup's
 cadence as the first, in the atmosphere files under [seam 7's ruling](../ARCHITECTURE.md#interfaces). The policy
-lowers scale first and effect knobs by tier after it, and a thermal state above nominal lowers the tier. The
+lowers scale first and effect knobs by tier after it, and a thermal state above nominal holds a minimum tier
+without changing the scale. The
 governor's state, which is scale, tier, each knob's value and the reason for the last change, is in the frame
 record and readable by the game.
 
@@ -1443,10 +1444,11 @@ scale with that cut and near 62% without it. The fit is where to start looking a
 **The full-refresh sitting.** Whether every 120 Hz interval is served is a claim about the game on this Mac,
 and a busy host misses intervals the game did not cause: in the planner's takes the display link sent no
 callback for five of 721 intervals at a load of 4, and sent none or a late one for six of 720 at a load of 22.
-So the takes that decide are made in one sitting with the other builders paused, which
+So the takes that decide are made in one **panel sitting** (`scripts/panel_sitting.py`, opened by the lead or
+under a sitting grant) that asks for the quiet window with the other builders paused, which
 [the settings](../../../ORCHESTRATE.md#targets) allow where a design asks for it by name because smoothness at
 1x is judged in it. The builder prepares the release and other proofs first, then ends `BLOCKED` asking
-the lead for the sitting. Keep a timestamped record of the lead's builder pause, hold on new admission and
+the lead for the panel sitting. Keep a timestamped record of the lead's builder pause, hold on new admission and
 confirmation that active main checks and their build and test workers have finished. For each selection take,
 closing attempt and D17.6 timing arm, match its run window to that record and to process activity during the
 take. Admit the take only when those records establish the drain and show no overlapping repository work.
@@ -1937,9 +1939,20 @@ gates on Metal at run time (`whole-file-gpu-gate`). WP27 (`9903a54e5`) added cal
 `thrum-render --all-targets` for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` in the main-branch
 check `cross-target` (`3ecba15d9a60`).
 
-**The mechanism.** `native_witness::test_support::native_records` is available on every target with the same
-signature, returning the provider's recorded native count (zero where the native recording hook is not
-compiled), without gating the test module by operating system or weakening `native_recording_refused` on Metal.
+**The mechanism.** `#[cfg(test)] native_witness::test_support::native_records` is available on every target with
+the same signature: it checks `binding.prepared::<Binding>()?` on every target and returns the provider's
+recorded native count on macOS and iOS, or `Some(0)` off Apple targets where the native recording hook is not
+compiled. `Provider.native_records` itself stays under `#[cfg(any(target_os = "macos", target_os = "ios"))]` so
+non-Apple library builds (including `wasm32-unknown-unknown` under `./dev check` with `-D warnings`) carry no
+unread field. Neither `runtime/tests/device/native.rs` nor any function in it gains an OS `#[cfg]`, and
+`native_recording_refused` stays intact on Metal.
+
+**Proof.** `WP30.1` checks `thrum-render --features creation-counters,test-support --all-targets` for
+`x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` on CPU (without holding a GPU slot, and without
+editing `TEST-SUPPORT`'s `scripts/check_cross_target.sh`), putting rustup's `stable` toolchain `bin` and
+temporary C/archiver/MASM stand-ins (`mktemp -d` under `${TMPDIR:-/tmp}`, removed on `EXIT`) ahead on `PATH`
+with `RUSTC_WRAPPER=` and `CC_*`/`CXX_*`/`AR_*` set as `scripts/check_cross_target.sh` does, and confirms
+`native.rs` has no `#[cfg` attribute. `WP30.2` runs `native_recording_refused` on Metal under the `gpu` lock.
 
 ### The render worker drains its autorelease pool every request (WP28, findings U1-2 and GAP6-3)
 

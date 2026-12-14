@@ -110,8 +110,11 @@ Findings U1-2 and GAP6-3. Do not measure the growth first.
 
 ## WP30 The renderer's unit tests compile for Linux and Windows again
 
-Keep `runtime/tests/device/native.rs` compiled on every platform (`whole-file-gpu-gate`), and expose
-`native_witness::test_support::native_records` off Apple targets too.
+Keep `runtime/tests/device/native.rs` free of `#[cfg]` attributes (`whole-file-gpu-gate` and `WP30.1`), keep
+`Provider.native_records` gated to `macos`/`ios` so `wasm32` `--lib` stays warning-clean under `-D warnings`,
+expose `#[cfg(test)] native_witness::test_support::native_records` on every target (checking
+`binding.prepared::<Binding>()?` and returning `Some(0)` off Apple targets), and do not edit
+`scripts/check_cross_target.sh` (`TEST-SUPPORT` owns it and `ATMOSPHERE:WP29.1` asserts it is unchanged).
 [Design](DESIGN.md#non-apple-compilation-of-the-native-recording-witness-wp30)
 
 ## WP29 A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says

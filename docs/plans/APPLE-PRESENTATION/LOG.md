@@ -1071,3 +1071,9 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   immediately after active WP28 and ahead of WP29 so `thrum-render --all-targets` type-checks for Linux and
   Windows without gating the test module by OS; also marked Done WP22–WP27 in `PLAN.md`.
   [Design](DESIGN.md#non-apple-compilation-of-the-native-recording-witness-wp30)
+- 2026-12-14 Planner, on [the design review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md) at
+  `46d3822d3c47` (one Must Fix): `WP30.1` now puts rustup's `stable` `rustc` and temporary C/archiver/MASM stand-ins on
+  `PATH` with `RUSTC_WRAPPER=` and `CC_*`/`CXX_*`/`AR_*`, matching `check_cross_target.sh` without editing it. Took
+  Suggestions 2 (`native.rs` `#[cfg` guard, `creation-counters,test-support`, `wasm32`-clean `Provider.native_records`,
+  CPU `WP30.1` split from GPU `WP30.2`), 3 (`WP17` panel sitting), 4 (`U2.3` ask) and 6 (thermal wording); left 5.
+  [Full entry](../../../.orchestrate/evidence/APPLE-PRESENTATION/log-entries.md#entry-7)
