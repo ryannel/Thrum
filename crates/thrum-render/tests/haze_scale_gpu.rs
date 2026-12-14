@@ -69,16 +69,28 @@ async fn clear_exposure_follows_falling_sun(gpu: &thrum_test_support::Opened) {
 }
 
 #[test]
-fn sky_overlay_with_sun_path_and_solar_only_haze() {
-    let Some(gpu) = thrum_test_support::open(
-        "haze scale",
+fn sky_overlay_with_sun_path() {
+    if let Some(gpu) = metal() {
+        pollster::block_on(combined_lighting(&gpu));
+    }
+}
+
+fn metal() -> Option<thrum_test_support::Opened> {
+    let gpu = thrum_test_support::open(
+        "overlay lighting",
         Some(wgpu::Backend::Metal),
         thrum_test_support::Profile::Portable,
         &thrum_test_support::Restriction::default(),
-    ) else {
+    )?;
+    assert_eq!(gpu.gpu.adapter.get_info().backend, wgpu::Backend::Metal);
+    Some(gpu)
+}
+
+#[test]
+fn metal_clear_is_identity_and_clouds_scale_only_solar_scatter() {
+    let Some(gpu) = metal() else {
         return;
     };
-    assert_eq!(gpu.gpu.adapter.get_info().backend, wgpu::Backend::Metal);
     let query = format!(
         "{BINDINGS}
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id:vec3<u32>) {{
@@ -97,7 +109,6 @@ fn sky_overlay_with_sun_path_and_solar_only_haze() {
         [25_000.0, 0.0, 0.0, 0.0],
     ];
     pollster::block_on(async {
-        combined_lighting(&gpu).await;
         clear_exposure_follows_falling_sun(&gpu).await;
         for night in [false, true] {
             let frame = AtmosphereFrame::new([0.0, -0.2, 0.979_795_9], 70_000.0, [1.0; 3], 40.0, 1)

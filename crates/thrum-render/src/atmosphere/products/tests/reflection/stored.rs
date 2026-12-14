@@ -85,15 +85,10 @@ fn table_query(x: f64, y: f64) -> [f32; 4] {
     ]
 }
 
-#[test]
-fn metal_split_sum_reads_stored_table() {
-    let Some(gpu) = thrum_test_support::gpu("H5 stored table", Some(wgpu::Backend::Metal)) else {
-        return;
-    };
-    let (device, queue, _, prepared, _) = fixture(&gpu);
-    let surface = prepared.scene_surface(&queue);
+fn check_table(device: &wgpu::Device, queue: &wgpu::Queue, prepared: &PreparedSynthetic) {
+    let surface = prepared.scene_surface(queue);
     let table = &surface.environment.as_ref().unwrap().reflection.dfg;
-    let texels = reference::read_texture(&device, &queue, &reference::reader(&device), table, 0);
+    let texels = reference::read_texture(device, queue, &reference::reader(device), table, 0);
     assert_eq!(table.width(), 65);
     assert_eq!(table.height(), 65);
     let texel = |x: usize, y: usize, c: usize| f64::from(texels[y * 65 + x][c]);
@@ -111,8 +106,8 @@ fn metal_split_sum_reads_stored_table() {
     }
     let queries: Vec<_> = cases.iter().map(|case| case.0).collect();
     for exposure in [1.0, 2.0] {
-        let products = filtered::with_exposure(&prepared, &queue, exposure);
-        let actual = observer::sample(&device, &queue, &products, PAIR, &queries, 0);
+        let products = filtered::with_exposure(prepared, queue, exposure);
+        let actual = observer::sample(device, queue, &products, PAIR, &queries, 0);
         assert_eq!(actual[0][3].to_bits(), exposure.to_bits());
         let mut wrong_queries = Vec::new();
         let mut comparisons = Vec::new();
@@ -153,7 +148,7 @@ fn metal_split_sum_reads_stored_table() {
                 comparisons.extend([(query, expected, limits); 3]);
             }
         }
-        let wrong = observer::sample(&device, &queue, &products, PAIR, &wrong_queries, 0);
+        let wrong = observer::sample(device, queue, &products, PAIR, &wrong_queries, 0);
         for (index, (value, (query, expected, limits))) in
             wrong.into_iter().zip(comparisons).enumerate()
         {
@@ -304,11 +299,15 @@ fn check_cube(
 }
 
 #[test]
-fn metal_reflection_reads_stored_cube() {
-    let Some(gpu) = thrum_test_support::gpu("H5 stored cube", Some(wgpu::Backend::Metal)) else {
+fn metal_reflection_reads_stored_cube_and_split_sum_table() {
+    let Some(gpu) =
+        thrum_test_support::gpu("H5 stored reflection products", Some(wgpu::Backend::Metal))
+    else {
         return;
     };
     let (device, queue, scene, mut prepared, mut target) = fixture(&gpu);
+    // Check both lent products from the same submission before replacing the cube.
+    check_table(&device, &queue, &prepared);
     let surface = prepared.scene_surface(&queue);
     write_cube(
         &device,
