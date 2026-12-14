@@ -97,3 +97,12 @@
   [Mac bank tests](../../../.orchestrate/evidence/NPC/WP13/nextest.log) passed on the current draw.
   Recorded and parallel replay each changed one rewind and dropped a claim. The straight run did
   neither. All three matched the existing 1,800 digests. SIM-2D WP8 verifies the new draw on all targets.
+
+## WP4 rework
+
+- 2026-12-14 The next deer approaches while the drinker still holds the spot. Waiting deer
+  stand beside the route out and walkers keep clear of the drinker on the slope.
+- Verified on Mac Metal at 783f111f7 in [three realtime views](../../../.orchestrate/evidence/NPC/WP4/final/inspection.md).
+  In 12 minutes in the authored valley all 32 deer drank and all 56 birds perched.
+  The longest of 77 handovers after arrival took eight seconds. Other thirst draws
+  before the last slide fix showed longer gaps, up to 37.9 seconds.

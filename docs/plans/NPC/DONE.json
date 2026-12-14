@@ -672,8 +672,8 @@
           "statement": "On the Mac, in the proving ground's valley, the herd that reached the riverbank takes turns at three drinking spots on the bank and the flock takes turns at perches on the posts, each a spot of a smart object.",
           "inspect": "Run the proving ground on the Mac with the wildlife selection, its drinking spots and perches placed, and let the herd arrive at the bank and stay for several turns. Inspect a T2 realtime sequence from across the river and one from above, and a T2 realtime sequence of the perches, at normal size. The stand-in models and how legs, necks and wings move are not judged. 1. Seen whole, would the bank pass as animals drinking at a river in the reference: some at the water, the rest nearby, places changing hands calmly? 2. Is there never more than one animal at a drinking spot, and does no animal stand in another? 3. Do animals that are waiting stand back or graze, without crowding the spot, shuffling on the spot or being pushed by passers? 4. After an animal leaves, does another take the spot within a moment, and does every animal you follow get a turn? 5. Does an animal walk to its spot directly and stop at it facing the water? 6. Is there one bird to a perch, and does a bird with no free perch keep circling and take one when it is freed?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Mac Metal 783f111f7, all six inspection points pass. See .orchestrate/evidence/NPC/WP4/final/inspection.md and final/mac/ for the three T2 realtime sequences. In the 12-minute valley watch (rework/extended.txt), 77 changes of drinker after arrival, median gap 5.6 s, longest 8.0 s, all 32 deer drank and 56 birds perched, no crowded ticks or pushed drinkers.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP4-review.md"
         },
