@@ -21,7 +21,10 @@
       "output": 1914,
       "turns": 1
     },
-    "at": "2026-12-13T14:46:12Z"
+    "at": "2026-12-13T14:46:12Z",
+    "items_owed": [
+      "WP48"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4263,6 +4266,15 @@
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
         "at": "2026-12-13T08:42:38Z"
       }
+    },
+    "WP48": {
+      "definitions": "f87524d551760bdf06897d648338d7ec563aaddd38257f2ebe4e25ec35b9c0cb",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Merge checks are taking about 40 minutes and blocking delivery. On 14 Dec the merge lock was held for over 30 minutes tw",
+        "at": "2026-12-14T15:00:16Z"
+      }
     }
   },
   "tasks": [
@@ -4444,11 +4456,15 @@
     {
       "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with the same data in result.json; refuted.md and uncertain.md hold what didn't survive). It was taken at revision 038917660. Every finding there was confirmed by an independent verifier: 64 must fix, 261 medium and 236 nitpick.\n\nThe outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work. Bring in a medium finding where it shares the fix or the root cause with a must-fix; the rest of the medium tier is a later round. In the plan, say how you grouped the must-fix items, and name any you judged not worth fixing, with the reason.\n\nAbout a third of the must-fix tier is about Thrum's guardrails rather than engine code: merge and main checks whose verdicts depend on machine load, configurations no check compiles (iOS, the SDK's Chrome code, feature-gated tests, the shipped creation_off path), test selection that misses the tests reading changed data, and cost scripts that write their own justification for overruns. Those decide whether any builder's proof can be trusted, so they come first. The owner is willing to pause feature building to get them in. GATE-TIME already has delivery-efficiency work planned that overlaps some of this; reconcile with it rather than duplicate it. Findings located in orchestrate itself (GAP3-1, GAP3-2, GAP3-3, merge --no-check) aren't Thrum's to fix and have gone to the orchestrate maintainers; leave them out.\n\nThe findings are evidence from a frozen revision. Main has moved since, and some may already be fixed or changed shape.\n\nWhen you finish, say whether feature building should pause while this lands, which work packages it would wait for, and how much of the fix work can run in parallel without builders colliding.\n\nThe failure mode to avoid is any one agent given so much that it trades depth for turn time. That applies to you, with 64 findings across about 20 crates, and to the work packages you write: each should be something a builder can finish and prove properly in one session.",
       "at": "2026-12-13T08:42:38Z"
+    },
+    {
+      "task": "Merge checks are taking about 40 minutes and blocking delivery. On 14 Dec the merge lock was held for over 30 minutes twice, from the game-sdk and atmosphere worktrees, with 3 to 6 merges queued for up to 70 minutes. In both, the batch check (_MERGE-BATCH merge_verify.py, under xtask check) spent long stretches in 'scripts/sim2d_profile.py controls' and then 'sim2d_profile.py check'. The second ran 17+ minutes, running cargo clippy and cargo check on tmp/sim2d/profile-controls/... checkouts in merge-cargo-v3, before the nextest merge-first tier started. The machine was loaded with 8 builders, so treat the timings as diagnostic. Owner rules (20 and 21 Nov): the fastest merge check possible, with small worlds, CPU first, and long or soak work on main rather than in the merge check. Find what the merge check runs that doesn't belong there, or runs when the change can't affect it. The SIM-2D profile controls look like the first candidate. Move it to the main-branch tier or the selection, keeping the guarantee it gives, and measure the merge-check wall time before and after. Leave STATUS.md alone: the script writes it.",
+      "at": "2026-12-14T15:00:16Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-13T08:42:38Z"
+    "host": "antigravity",
+    "at": "2026-12-14T15:00:16Z"
   },
   "design_history": [
     {
