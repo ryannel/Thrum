@@ -21,7 +21,11 @@
       "output": 2348,
       "turns": 1
     },
-    "at": "2026-12-14T07:36:27Z"
+    "at": "2026-12-14T07:36:27Z",
+    "items_owed": [
+      "WP19",
+      "WP20"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -453,6 +457,24 @@
         "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one)",
         "at": "2026-12-14T07:13:11Z"
       }
+    },
+    "WP19": {
+      "definitions": "3d4051ee09d032be460f4000dd91172ca47aaa3b3afa0e21e12aa4dfa5586393",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner priority, raised by the external valley showcase: foliage visibly changes as the player moves. Grass appears in fr",
+        "at": "2026-12-14T21:05:08Z"
+      }
+    },
+    "WP20": {
+      "definitions": "3d2c34ff0657527d4ab48c977a464576b20dd7096e26e7e9a5c0cc2106ecf097",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner priority, raised by the external valley showcase: foliage visibly changes as the player moves. Grass appears in fr",
+        "at": "2026-12-14T21:05:08Z"
+      }
     }
   },
   "tasks": [
@@ -519,11 +541,15 @@
     {
       "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). Small repeated objects must stay on the ground across banks and page seams. The game and its art keep their owners.\n\nAt 073b7de20, the public FoliageInstance carries an ID, a root, a uniform scale and a yaw.\n- A rigid twig needs full orientation.\n- A multi-contact scatter, such as needle litter, must follow the rendered terrain triangles across its whole footprint.\n- The valley's workarounds duplicate geometry per site.\n\nOutcome: a reusable capability on Metal and in the browser.\n- Instances stay shared and keep their authored poses.\n- A headless client can read position and residency evidence.\n- **Test:** a grounded sample spans a tile edge. It is seen near-parallel and from above, across a detail transition, after the terrain changes.\n- **Rigid objects:** a support point stays in contact.\n- **Scatter:** each independent piece touches the new surface.\n- **Cost:** account for it at forest scale, natively and in the browser.\n\nEvidence, private and local only, never used in qualification or source control:\n- **Captures:** /Users/ryannel/Workspace/asset-library/tmp/grove/qa/gravity170.jpg shows native captures before and after the valley's asset-side workaround. The right pair shows the ground problem.\n- **Failing run.** From /Users/ryannel/Workspace/asset-library run:\n    node factory/scripts/grove/integration/needle-contact.mjs tmp/grove/studio/exhibit/river-bend-63848287de3f6cbf6f33\n  - It reads the player floor, the instance stream and the GLBs.\n  - It finds 85,758 of 292,494 near-tier needles whose lowest vertex sits over 1 cm high.\n  - The asset alone accounts for 17,720 of those, even on a flat plane.\n  - A fitted tangent alone still leaves more than 33,000.\n- **Passing run:** the same command on tmp/grove/studio/exhibit/river-bend-06fea9bde534588a7470, the valley's per-site workaround. It uses 4 grounded quads per catch, 16 groups and 91,952 vertices for an 80 x 88 m study.\n\nPlan it in VEGETATION with TERRAIN, which owns the rendered ground surface and its pages and detail, and name any CONTENT-LOOP or GAME-SDK change. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Leave STATUS.md alone: the script writes it.",
       "at": "2026-12-14T07:13:11Z"
+    },
+    {
+      "task": "Owner priority, raised by the external valley showcase: foliage visibly changes as the player moves. Grass appears in front of the player, and whole plants switch off, and the developer judged the image below a high-end game. Keep the existing shading work (WP9 and others) as planned.\n\nOutcome: an ordinary game built on the SDK keeps a stable plant stand on Chrome and Metal while the player walks. Plants don't appear or vanish visibly through detail changes, culling or a change of internal resolution (dynamic render scale), and transitions are continuous within a real frame budget. Today a detail band chooses by render extent, so a tuft about 7 internal pixels high drops out, and at half scale that happens at about 4 m.\n\nInvestigate what the engine should do (for example, how detail selection relates to render scale, and how transitions are made continuous), and plan it in VEGETATION, with any other module that owns part of it. Prove it with the same moving view before and after, with its frame cost, on Thrum-owned scenes on Chrome and Metal. Name any SDK hooks a game can use before then.\n\nThe valley's run, figures and what it wants are in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/foliage-popping-controls.md. They are private and local only: use them to diagnose, never in qualification or source control.",
+      "at": "2026-12-14T21:05:08Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-14T07:13:11Z"
+    "host": "antigravity",
+    "at": "2026-12-14T21:05:08Z"
   },
   "design_history": [
     {
