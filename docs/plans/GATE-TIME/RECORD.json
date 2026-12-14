@@ -4029,12 +4029,12 @@
       }
     },
     "WP40": {
-      "definitions": "6fd9cd0507b3986108c66acfbf1b11454af3e9a80e81e5260cf5559a9e4ad7c4",
+      "definitions": "8bd66ffdde3d63ffaad59064bef5935a8541ca086b1b0e727081048a966b8ef9",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
-        "at": "2026-12-12T08:32:58Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fi",
+        "at": "2026-12-14T21:09:11Z"
       }
     },
     "WP41": {
@@ -4262,21 +4262,21 @@
       }
     },
     "WP48": {
-      "definitions": "f87524d551760bdf06897d648338d7ec563aaddd38257f2ebe4e25ec35b9c0cb",
+      "definitions": "3ee8381bb602b9140f74960aeaad0cf3a74df00a11c313aeb87617066f8deeea",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Merge checks are taking about 40 minutes and blocking delivery. On 14 Dec the merge lock was held for over 30 minutes tw",
-        "at": "2026-12-14T15:00:16Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fi",
+        "at": "2026-12-14T21:09:11Z"
       }
     },
     "WP49": {
-      "definitions": "a6c166a9da54d454ce5e03a3e34e0b10eb85980d7da30101abd42765de5c3b86",
+      "definitions": "26baeb413c4cf518c9858d24751840ed4a7cf7fd25f629e7e2e50603183fe869",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:",
-        "at": "2026-12-14T20:33:18Z"
+        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fi",
+        "at": "2026-12-14T21:09:11Z"
       }
     }
   },
@@ -4467,11 +4467,15 @@
     {
       "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:\n\n1. examples/v1-game/examples/ridge.rs uses thrum_app (lines 8 and 368), which isn't available for that target. ATMOSPHERE WP25 added it (e38d90a8e, 08ccb2ec6). WP25 is Done.\n2. crates/thrum-render/src/runtime/tests/device/native.rs (lines 264, 320, 350 and 401) calls crate::synthetic::native_witness::test_support::native_records, which doesn't exist for that target. APPLE-PRESENTATION WP27 changed it in 9903a54e5. WP27 is still building.\n\nThe logs are in /Users/ryannel/Workspace/thrum/.git/orchestrate/main-checks/cross-target/logs/20261214-202624-3ecba15d9a60-3844-731.stderr.\n\nOutcome: main's cross-target check passes again. Plan the fix for break 1 in ATMOSPHERE. Fold break 2 into APPLE-PRESENTATION WP27's open work, or plan it as a fix there. Also find out why the merge check let a target-specific compile break through, and plan that guard in GATE-TIME if it's cheap.",
       "at": "2026-12-14T20:33:18Z"
+    },
+    {
+      "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fix findings.",
+      "at": "2026-12-14T21:09:11Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T20:33:18Z"
+    "at": "2026-12-14T21:09:11Z"
   },
   "design_history": [
     {

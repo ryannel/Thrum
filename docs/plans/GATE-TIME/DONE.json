@@ -1805,7 +1805,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/step_selection/)' && rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/merge_tier_trim/)' && python3 -m unittest discover -s scripts -p test_merge_verify.py",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP48.2",
@@ -1813,7 +1815,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/narrow_merge_reach/)'",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP48.3",
@@ -1821,7 +1825,9 @@
           "ask": "From the recorded logs: do the paired before-and-after runs use the same warm build setup, report the load during each run, and show wall-time and step-time drops on both the `thrum-render` change (no `2D profile guard`, no `test_game_rules.py`, fewer than 40 selected packages) and the `sim2d_profile.py` + `.config/long-tests.txt` change (no `controls`, no whole-workspace fallback, shape suites run once)? Does `./dev check-all` still run `sim2d_profile.py controls` and `sdk_surface.py controls` while `steps::select` still marks touched guard-control inputs for main-tier callers, and do `selection::select` and `--check-proof` still share one `package_inputs` function? Do `ORCHESTRATE.md` and `CONTRIBUTING.md` match the built rules?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
@@ -1843,7 +1849,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/windows_type_check/)' && python3 -m unittest discover -s scripts -p test_merge_verify.py",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP49.2",
@@ -1852,7 +1860,9 @@
           "ask": "From the recorded logs: does a second warm Windows type-check execute zero build scripts, what were its wall time, load and `target/x86_64-pc-windows-msvc` size, and did the negative control fail `./dev check` specifically in `type-check, windows`? Does `scripts/check_cross_target.sh` reuse the stable shims outside the checkout while keeping all six configurations passing, and do `ORCHESTRATE.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml` match what was built?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
