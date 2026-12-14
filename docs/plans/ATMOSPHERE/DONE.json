@@ -1455,7 +1455,9 @@
           "check": "python3 .orchestrate/evidence/ATMOSPHERE/WP26/check.py",
           "lock": "chrome",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
