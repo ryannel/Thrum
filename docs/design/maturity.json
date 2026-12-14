@@ -3547,6 +3547,13 @@
     {
       "id": "E1.atmosphere",
       "name": "Atmosphere and sky",
+      "ground_fog_ridge_evidence": {
+        "implementation": "ATMOSPHERE WP25 resolves direct fog lighting with the lower of cascade and ground band visibility on common support. The band apron blends back to the cascades.",
+        "correctness": "A finite Metal read separates lit foreground from shaded receiver and checks diffuse light and transmission. At the blocked ridge the repaired Portable centre matches the direct-disabled control. Both Mac recipes retain the open gap profile.",
+        "visuals": "The compact orange spot disappears from the held diagnostic ridge on both Metal recipes. Forest motion review remains open.",
+        "device": "M3 Max capture-off aerial perspective medians under shared load were 0.990 ms Portable and 0.998 ms Apple Tile with fog, 0.917 and 0.821 ms clear. Host load also changed unaffected passes.",
+        "record": "../../.orchestrate/evidence/ATMOSPHERE/WP25/review.md"
+      },
       "moonless_exit_depth_evidence": {
         "implementation": "ATMOSPHERE WP21 adds a default-off exit night calibration for the finite aerial column and incident exposure. The terminal sky profile and the shared transmittance and irradiance remain unchanged.",
         "correctness": "Matched Portable Metal term probes locate the lost contrast after aerial transmission and in-scatter, with a second loss at the stock camera floor. Native stock bytes and the noon and twilight controls matched. Chrome fixed controls preserved the meter and appearance at independently settled ordinals.",

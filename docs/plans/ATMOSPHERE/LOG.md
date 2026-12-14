@@ -1691,3 +1691,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-12-14 Owner, valley case: “Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.” “The target is 120 Hz with a 30 fps floor.” The lead requires matching diagnostics across arms. RIVERS WP18 supplies the first comparable measurements.
 - 2026-12-14 WP27.1–3 compare Shade controls and guard sky and shadow motion on both targets. WP28.1–4 isolate mist visibility, preserve volume history rules and repeat the hidden-Sun review. The exploratory island probe sets no budget.
 - 2026-12-14 The owner superseded WP24’s removal assumption. WP24.2 compares with equal diagnostics and checks the shipped full filter. WP24.5 guards the quality round trip during a spread refresh.
+- 2026-12-14 WP25. Interpolation across the ridge admitted sunlight into sheltered fog.
+  Disabling the direct droplet term removed the peak at fixed density and exposure.
+  Resolve local blockers with the existing cascades and retain the ground band for distant
+  terrain. Both Mac recipes retain the open gap profile. See
+  `.orchestrate/evidence/ATMOSPHERE/WP25/review.md` for controls and pass times.
