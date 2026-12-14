@@ -9,6 +9,7 @@ fn omitted_capability_and_live_knob_endpoints() {
     use std::time::Duration;
     use thrum_app::sky::StillWorld;
     use thrum_render::{contribution::QualityInvalidation, runtime::FrameWorld};
+    use thrum_water::quality::Preset;
     use thrum_water::query::{BodyQuery, QueryPoint};
     let Some(gpu) = thrum_test_support::gpu("water mirror capability", Some(wgpu::Backend::Metal)) else { return };
     let (mut off, report, _) = mirrors::fixture(&gpu, false);
@@ -22,7 +23,6 @@ fn omitted_capability_and_live_knob_endpoints() {
     assert!(off.host.quality_knobs().iter().all(|knob| !knob.name.starts_with("water.mirror")));
     drop(off);
 
-    use thrum_water::quality::Preset;
     let (mut rig, report, queries, control) = mirrors::fixture_at(&gpu, true, Preset::Low);
     rig.frame_at(Duration::ZERO);
     assert!(report.lock().expect("Low launch").submitted_mirrors.is_none());
