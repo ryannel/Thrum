@@ -2684,7 +2684,7 @@
     {
       "id": "WP36",
       "name": "Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Red Dead Redemption 2's water settings on PC set how a preset behaves: each level is the same water with less detail, never a different or a broken one, and the top level withholds nothing. Grand Theft Auto VI's weakest console, with its flatter water and softer reflections, sets how far Low may fall. High keeps the looks accepted in WP10, WP13, WP14 and WP16.",
       "items": [
@@ -2693,8 +2693,8 @@
           "statement": "The water takes a quality preset (Low, Medium, High or Ultra) or a level for each of the design's seven quality settings, beside its profile and apart from it. With none named it is High, and High prepares the passes, resources and knob values the water prepared before this work package. Ultra holds every setting at its highest level. At all four presets the prepared physical profile and the bands admitted to the body query are equal. A capability the profile leaves out stays absent at every preset, and a level that is off declares no pass and no resource. A level the device cannot run resolves to the highest it can, and the resolved selection names what was asked and what runs. The governor's steps for each knob start at the preset's value and never exceed it. Guard: CPU tests of the resolved preparation in `thrum-water`, with no device.",
           "check": "bash -o pipefail -c 'cargo test --locked --offline -p thrum-water --lib quality_preset | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\"'",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/live/README.md. cpu.log passes all ten thrum-water quality_preset tests including launch versus live declarations. On portable Metal probe.log shows both texture taps, shaft and crest spray passes returning after Low from either launch direction, and disappearing on Low. mirror2.log checks actual submitted mirrors on both host paths (0, 2, 0, 1, 0, 2).",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2714,9 +2714,9 @@
           "statement": "On the Apple recipe with MetalFX at the 67% render scale, every preset reads as the same water at its own level of detail, High is the accepted look, Ultra shows nothing less than High, and a change of preset under way settles without a flash. Record: T2 `realtime` sequences of the four views at each preset and of one change take.",
           "inspect": "Watch at 1\u00d7 and native size, as a player would, before opening any still: the Gale chase, the dawn lake hold with the craft crossing, the Trade beach from the sand, and the dive to the Breeze bed, each at Low, Medium, High and Ultra; then one Gale chase that goes Ultra, Low, Ultra under way. 1. At every preset, would this pass as water in a shipped high-end game at that setting, as Red Dead Redemption 2's does from its lowest water setting to its highest? Say what gives it away where it would not. 2. Is High the look that WP10, WP13, WP14 and WP16 accepted in these views? 3. Does Ultra show everything High shows, with nothing coarser, dimmer or missing? 4. At Medium and at Low, is each loss one of detail (a softer or simpler reflection, a coarser net of light, fewer shafts or none, less spray or none), with no black or blank reflection, hole, seam, flicker or pop? 5. At Low, does a float still sit on the surface that is drawn, does the craft keep its wake and its foam trail, and does the far shore still reflect in the still lake in some form? 6. In the change take, does the picture settle within a second with no flash, and do the craft, its wake and its foam carry on unbroken?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/live/README.md. Apple MetalFX at 67% on 97de31d6f. mac-gale-chase, mac-lake-hold, mac-trade-beach and mac-breeze-dive at all four presets, mac-lake-wind at Low and High and mac-gale-chase-change. T2 realtime records, hash-checked frames and ordered comparisons. See also ../crest/t71.png, t86.png and t85.png for the corrected near crest alongside the originals. No native-speed display playback.",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
         {
@@ -2726,7 +2726,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP36/live/README.md. Hardware Chrome T2 realtime lake and gale runs at fixed-low, high and ultra retain shore reflections, wake and float contact. In lake-fixed-switch-low and gale-fixed-switch-ultra see run.json quality_changes and changes.jpg. All eight edits across all four presets match Asked and Runs on submissions within 167 ms. No fallback flash or lost scene. Ordered frame analysis and strips, no native-speed display playback.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
         {
@@ -2751,27 +2751,25 @@
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "Raising quality from Low on the mirror lake removes the scene",
+          "name": "First Gale change to Low exceeds one second",
+          "item": "WP36.3",
+          "different": "The earlier Medium caustic flicker is resolved. This is a timed interruption during an Ultra to Low edit.",
           "repeat": false
         },
         {
-          "name": "The page changes the selected preset but keeps running the launch preset",
-          "item": "WP36.4",
-          "different": "The earlier Low reflection loss is fixed. Live page control edits in both directions leave the launch selection running, even on the Gale chase.",
-          "repeat": false
-        },
-        {
-          "name": "Ultra reports full shafts but prepares none after a Low launch",
+          "name": "Caustics Off still allocates Sun-path resources",
           "item": "WP36.1",
+          "different": "Ultra now restores shafts. Low retains dedicated receiver textures, sampler and buffer with caustics disabled.",
           "repeat": false
         },
         {
-          "name": "Ultra reports thrown water on but lacks crest spray after a Low launch",
+          "name": "Surf maps report thrown water available without a crest spray pass",
           "item": "WP36.1",
+          "different": "The earlier Low launch carryover is fixed. This mismatch occurs even on direct Ultra because preparation excludes surf and the capability report does not.",
           "repeat": false
         }
       ]

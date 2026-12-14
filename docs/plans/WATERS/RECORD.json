@@ -5121,7 +5121,7 @@
         {
           "verdict": "fail",
           "commit": "2480009e943aed78b97c3f271ee1c7b00aeccf32",
-          "review": ".orchestrate/evidence/WATERS/WP36-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP36-review-2.md",
           "items": {
             "WP36.1": "fail",
             "WP36.2": "pass",
@@ -5169,6 +5169,56 @@
             "turns": 1
           },
           "at": "2026-12-14T00:07:28Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "4ed5bc9a5af7f6b5902a6312ce9dab4593d27ffa",
+          "review": ".orchestrate/evidence/WATERS/WP36-review.md",
+          "items": {
+            "WP36.1": "fail",
+            "WP36.2": "pass",
+            "WP36.3": "fail",
+            "WP36.4": "pass",
+            "WP36.5": "pass",
+            "WP36.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "First Gale change to Low exceeds one second",
+              "item": "WP36.3",
+              "different": "The earlier Medium caustic flicker is resolved. This is a timed interruption during an Ultra to Low edit.",
+              "repeat": false
+            },
+            {
+              "name": "Caustics Off still allocates Sun-path resources",
+              "item": "WP36.1",
+              "different": "Ultra now restores shafts. Low retains dedicated receiver textures, sampler and buffer with caustics disabled.",
+              "repeat": false
+            },
+            {
+              "name": "Surf maps report thrown water available without a crest spray pass",
+              "item": "WP36.1",
+              "different": "The earlier Low launch carryover is fixed. This mismatch occurs even on direct Ultra because preparation excludes surf and the capability report does not.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP36 fails because the first Gale switch to Low took 1.87 seconds, longer than the one-second limit. Low also allocates resources for disabled caustics, and the quality report claims crest spray is available on surf maps where no spray pass runs. The six earlier Must Fixes are resolved, including live Chrome edits and restoring the lake scene.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 148672,
+            "cached": 10368533,
+            "output": 19388,
+            "turns": 1
+          },
+          "at": "2026-12-14T07:41:34Z"
         }
       ],
       "authorised": {
