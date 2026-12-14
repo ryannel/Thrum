@@ -458,6 +458,25 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP13",
+      "name": "The reference bank rewind drops a claim with either keyed draw",
+      "status": "not_started",
+      "quality_bar": "Only the recipient of the mistaken call changes. The corrected run still matches the retained bank trace tick for tick.",
+      "items": [
+        {
+          "id": "WP13.1",
+          "statement": "At tick 1200 the recorded bank calls deer 7. Recorded and parallel runs each change one rewind and drop at least one claim. The straight run has neither event. All three reproduce the existing 1,800 corrected digests on the current draw.",
+          "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^bank::/)' --no-tests=fail",
+          "ask": "Does the bank diff change only the mistaken call’s recipient from slot 6 to slot 7 in examples/herd-3d/src/bank_trace.rs, leaving the corrected input, rules, witness counts, assertions and retained digests untouched?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP4",
       "name": "Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did",
       "status": "blocked",

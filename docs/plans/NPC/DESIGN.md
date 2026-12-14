@@ -1120,6 +1120,11 @@ place, looks about and tries four more before giving up. Each is added beside th
 byte. A scene's options, needs, routes and weights are that scene's own rules and stand in for a game's. None of
 them depends on `thrum-nav`: routes are authored points and edges are lists.
 
+In the reference bank, a mistaken call at tick 1200 grants a deer a spot on the abandoned run.
+Four ticks later an eight-tick rewind removes the call. The replay must drop the claim and match
+the straight run on all 1,800 ticks. WP13 changes only whom the recorded input calls, so the same
+case exercises both keyed draws across the SIM-2D WP8 migration.
+
 **In the proving ground.** WP3 adds a **wildlife selection** to `examples/v1-game`, built on the navigation
 selection that [NAVIGATION WP2](../NAVIGATION/DESIGN.md#the-valley-in-the-proving-ground) delivers: the valley, its
 solid bank boulders, its stand of posts, its fallen-log gate and its deep river closed to walkers. It is where the

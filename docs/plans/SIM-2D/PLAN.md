@@ -93,6 +93,9 @@ case number once, not as tick and entity both.
 
 Criteria: WP8.1–WP8.5 in the done-when file.
 
+Take NPC WP13 from main before resuming the migration at `7c6ed02bb90f`. Keep its recorded bank
+input and rerun retention for all three scenes and the WP8 checks on the combined tree.
+
 `NPC`'s files: `crates/thrum-npc` (wander in `src/steering.rs`, and its tests), `examples/herd-3d`,
 `examples/npc-run`, and the wildlife selection in `examples/v1-game/src/wildlife`.
 `scripts/npc_conformance.py retain --scene` makes each scene's digests again. Move the call sites and retain;

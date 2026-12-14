@@ -4,8 +4,6 @@ Non-player characters steer, keep together, sense and choose on the committed ti
 [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md#track-10-game-ai) ·
 [research](../../design/research/GAME-AI-2026-12-09.md)
 
-The owner approved the design on 10 December 2026. WP7 and WP9 stay parked.
-
 ## Open for the user
 
 - Assumption: a game writes its characters' decisions in Rust, with no editor, behaviour asset, planner or script language. A routine nests in four forms, four deep, and its progress is world state.
@@ -21,30 +19,22 @@ The owner approved the design on 10 December 2026. WP7 and WP9 stay parked.
 - Assumption: WP4 and WP5 are inspected on the Mac alone, and rivals (WP8) are proved headless.
 - Assumption: a flow field's nodes are grid cells, one for each floor. A change of cost keeps it readable and a change of ground restarts it.
 
-## WP1 A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator
+## WP1 A herd keeps together over hills and a flock wheels above a ridge, stepped the same on the Mac, in Chrome and on the iPhone simulator: done
 
-`crates/thrum-sim3d` is the pattern for the crate, its one test binary and its registration as a rule package.
-`examples/crowd-2d` with `examples/crowd-2d-run` and `examples/walk-3d` with `examples/sim3d-run` are the pattern
-for the reference herd and flock and their runner, and `scripts/sim3d_conformance.py` for the conformance command.
-Call SIM-2D's and SIM-3D's helpers unchanged. `CircleIndex::nearest` returns no work counts and takes no body to leave out, so the pass leaves the member out
-itself. The herd walks straight toward its goal: paths come in WP3.
+[Review and rework](LOG.md#wp1-review)
 
-## WP2 Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching
+## WP2 Ground characters pass one another, squeeze through a gap and stay on walkable ground without touching: done
 
-Everything here is tested against listed edges: `thrum-nav` is
-never a dependency. `ColliderIndex` and `CircleIndex` each hold one layer, so a second layer is a second index the
-group queries. Mechanism 3 names two kinds of edge: the crowd's gap and WP2.7's doorway are wall edges, and
-WP2.2 tests both kinds. The crowd is a second scene in `examples/herd-3d` with its own trace, and the herd's trace and
-retained digests stay byte for byte. WP2.7's rows are taken after the kernels pass.
+[Review and rework](LOG.md#wp2-review)
 
-## WP3 Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome
+## WP3 Watch a herd cross the valley to the river and a flock circle over the trees, on the Mac and in Chrome: done
 
-[The design](DESIGN.md#the-reference-scenes) says what the wildlife selection holds and what it must leave alone.
-NAVIGATION WP2 delivers the navigation selection, its walker and `thrum-nav-overlay` in `examples/v1-game`: build
-on that selection and change none of its pieces. `examples/clearing` has the fixture animal and its walk loop.
-VEGETATION's trees are not solid and are not waited for. Each herd member holds a route, which NAVIGATION WP7
-delivers, and the selection follows no path in code of its own. The headless guard (WP3.3) comes before the
-captures, because it is where the mesh's own edges first meet avoidance.
+[Review and rework](LOG.md#wp3-review)
+
+## WP13 The reference bank rewind drops a claim with either keyed draw
+
+Change only the mistaken call's recipient to deer 7 and run the existing bank tests on main.
+SIM-2D WP8 then moves the draw, retains the new digests and verifies replay on all three devices.
 
 ## WP4 Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did
 

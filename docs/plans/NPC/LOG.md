@@ -49,6 +49,9 @@
   - Suggestions taken. 1: WP11.9 says the steering answer, with a character in the way, equals the wanted velocity and facing the same character has when the walk moves it, so a plain seek does not pass. 2: WP11.3 and WP11.9 say the ended event names the carried thing and the held body. 4: mechanism 6, its interface row, the step and sleep-step lines and "What the host connects" say "day clock", the glossary's name, in place of "a clock of the game's".
   - Left. 3 (a hold during a crossing, and a holder that is held): an edge case no game of the three rounds met, and a new rule would want its own item. 5: one clause in GAME-SDK's design, which this task does not reach. 6: the carried ones, which no part of this task reaches.
 - 2026-12-10 The owner approved the game AI design, recorded as: "Fold in, then unpark". At the lead's task, "Return every work package of NPC, NAVIGATION and ANIMATION that was parked waiting for that approval to the build queue, in each plan's existing order", WP1, WP2, WP3, WP4, WP10, WP11, WP5, WP12, WP6 and WP8 are Not Started, in that order. WP7 and WP9 stay parked on their other reason, a game with a crowd that shares goals and a scene that asks for an ambient swarm. No item, dependency or line of the design changed, so the owner's approval of the design stands.
+
+## WP1 review
+
 - 2026-12-11 WP1 built by Claude Opus 5.5 ([notes](../../../.orchestrate/evidence/NPC/WP1/notes.md)): `thrum-npc` (the neighbour pass in 3D and 2D, the steering terms, `Limits` and `Intent`), the `herd-3d` reference rule package, the `npc-run` runner and `scripts/npc_conformance.py`.
   - Verified, at `c3a206bfb5` through the script's check: WP1.1 to WP1.7 each pass their check command. Herd digests match the retained Mac timeline in release and debug, straight, rewind and parallel, in Chrome and on the iPhone simulator; a changed digest is refused at tick 100. Route corners 3 of 3, final spread 5.92 (limit 9), no flyer below the ground or below the band floor over the ridge, one query per member per tick. The profile check passes for `thrum-npc` and `herd-3d`. The cost record passes its check.
   - Not verified here: the merge check's full `./dev check` failed only in other modules' tests (`thrum-river-model`, and `thrum-cli` and `thrum-engine` cases) at the 10 s merge-tier limit with machine load 60 to 160; the whole workspace ran because `Cargo.lock` changed. Probably load, and left to their owners.
@@ -57,85 +60,36 @@
   - Verified: the cause was the limiter keeping the wanted speed while turning by its limit, so no turn-limited body could reverse. It now keeps the part of the wanted velocity along the turned heading. Arrive settles and stays from ten starts at four decelerations up to the acceleration limit, the limits hold over 20,000 random cases, and the reviewer's probe settles in all 40 cases. Every WP1 item's check passes at `43d423dcd`; the herd's digests were retained again because the limiter changed, and Chrome and the simulator reproduce them.
   - Suspected, not measured: that herd members had orbited the herd's stopped goal before the fix.
   - Suggestions 1 to 3 taken (queries counted at the index call, spaced cost runs, `match_heading`); 4 left.
-- 2026-12-11 WP2 built by Claude Opus 5.5 ([notes](../../../.orchestrate/evidence/NPC/WP2/notes.md)). Added to `thrum-npc`:
-  - avoidance: ORCA in the plane, through linear programs 1 to 3;
-  - edge sources of wall or boundary edges;
-  - neighbour lists merged over named layers;
-  - paces and avoidance priority in `Limits`.
 
-  Also added: the reference crowd in `herd-3d`, the `crowd` command and its tests in `npc-run`, and `crowd`, `retain --scene` and `costs --work-package WP2` in the conformance command.
-  - Beyond RVO2, each added because a WP2 fixture failed without it:
-    - a hard per-tick gap half-plane by halves, with a gap rounded below zero counted as none, which proves no overlap after the tick;
-    - when hard lines conflict, the gaps are broken by the least amount and the soft lines set aside;
-    - a keep-right lean of 1/8 when the wanted velocity breaks a line;
-    - a yield in entity order between two held-up bodies, with gap lines kept;
-    - a 1/1024 margin at boundary edges;
-    - a touching wall line that moves a slipped centre back out.
+## WP2 review
 
-    WP2.2's corridor is 2.2 wide, because one exactly two bodies wide is only approached in the limit. These are the design's mechanism 3 made concrete. The design text is unchanged.
-  - Verified at `516ac8eb7`: every WP2 item's check command passes, and `./dev check` passes with no lint suppression in the rule packages.
-    - The crowd reproduces its 660 retained digests in release and debug, straight, rewind and parallel, in Chrome and on the simulator. A changed digest is refused at tick 100.
-    - The crowd's witnesses: 0 overlaps, 0 wall breaches, all 100 members through the gap by tick 566. The herd's retained digests are unchanged.
-    - The cost record has two clean runs. WP1's record still passes its check.
-  - Found, not a failure: in the doorway record, opposing groups of 64 stay locked with 8 of 128 through after 3,000 ticks, while groups of 4 and 16 pass in 408 and 2,271 ticks, all with no overlap. That is mechanism 7's question for flow fields or lane forming.
-  - Probably true, not measured: the cost times were taken under load averages of 51 to 59, so they are high. The crowd's wall breaches came from SIM-3D's kinematic move slipping up to 0.0012 from the velocity it was given on the slopes.
-- 2026-12-11 WP2 after its [review](../../../.orchestrate/evidence/NPC/WP2-review.md) failed WP2.2 (a corridor exactly two bodies wide locked the pair; the test had widened it to 2.2) ([notes](../../../.orchestrate/evidence/NPC/WP2/notes.md#rework-after-the-review)).
-  - Verified, cause: the hard gap and touching wall lines allowed exact fits only in the limit. Hard lines now allow closing to within 1/2048 of contact, and a touching band of 1/64 keeps edge lines well conditioned near contact.
-  - Verified, two further defects found beyond the reported example and fixed:
-    - the keep-right lean held bodies against walls beside an opening; it now leans only for body conflicts, with no push along a broken edge;
-    - the entity-order yield could crush a body between two earlier ones, locking 11 of 216 jittered gap runs. Right of way now goes to the body with less distance left, then entity order.
-  - Verified at `459f743ee`: every WP2 item's check passes, and `./dev check` passes.
-    - The corridor is back to exactly 2.0. New tests cover offset starts and paces, an exact-width wall gap, and gap starts that locked before. Removing any one fix fails at least one of them.
-    - Sweeps: 0 jams in corridors 2.0 to 2.2 and in 216 jittered gap runs.
-    - The crowd digests were re-retained; Chrome and the simulator reproduce them. The doorway rows were retaken.
-  - Suspected, not proved: the 64-per-group doorway lock (10 of 128 through) is opposing streams, not the exact-width fit.
-  - Suggestions 1 to 3 taken; 4 (when an arriving character becomes standing) left for WP3.
-- 2026-12-12 WP3 built by Claude Opus 5.5 ([notes](../../../.orchestrate/evidence/NPC/WP3/notes.md)). Added the wildlife selection to `examples/v1-game` (`src/wildlife.rs` and `wildlife/{herd,flock,drive}.rs`), switched on by `THRUM_WILDLIFE=1` natively and `--wildlife on` in Chrome, with `scripts/nav_valley_routes.py --wildlife` views, the `wildlife_cost` example and `costs --work-package WP3` in the conformance command.
-  - Verified at `13c928f6e` (binary from `9cb62486e`):
-    - WP3.3's check passes: 7 `npc_valley` tests. The herd holds one NAVIGATION route a member and walks to `next_step`'s corner; avoidance reads `boundary_edges` as boundary edges; bodies move by `move_shape`. Every tick: no member off the mesh, no pair overlap past 0.01, no reach into a boulder or post past 0.01. The falling log made routes stale and the herd went round. The flock stays above ground and canopy, keeps within 30 m of its middle and on its circuit. Two runs give the same digest every tick.
-    - WP3.4's record has two clean release runs with revision and load, and passes its check.
-    - `./dev check` passes.
-    - Mac and Chrome stills of every view match (mean difference under 0.34 of 255). The T2 stills and realtime takes were judged against the seven points in `inspect-mac.md` and `inspect-chrome.md`.
-  - The selection's own host rules, beyond the design, each added because the crossing failed without it:
-    - every member gets a mesh-checked place on the bank 2 m from the others;
-    - a member held below 0.4 m/s for 45 ticks asks for its route again;
-    - a member held up on the bank stands where it is;
-    - the log's tiles are rebuilt at once after `piece_changed`.
-  - Deviations:
-    - The herd starts on the ridge's western slope at the top of the stand, [29, 12], not on the crest. The crest is too steep for the walker, and its pockets are cut off from the valley.
-    - The animals and birds are drawn as stand-in solids through the navigation overlay, not the clearing's fixture animal. Models are not judged.
-  - Found and fixed by measurement, not by the tests:
-    - the herd's facing flipped (7,893 reversals over a crossing, now 11);
-    - birds snapped from a near stop (3,184 bird-ticks above 8 rad/s, now none);
-    - a bird could reach a hillside, so a floor guard now holds birds 2 m up, lifting at most 0.11 m in 0.76% of bird-ticks.
+- 2026-12-11 WP2 added ground avoidance. All 100 crowd members passed the gap without overlap or wall breaches.
+  The first corridor test used a wider passage than the two bodies required.
+  [Build and measurements](../../../.orchestrate/evidence/NPC/WP2-log.md#build)
+- 2026-12-11 WP2.2 review found an exact-width jam. Changes to contact limits, steering and right of way
+  cleared the corridor and all 216 jittered gap runs at `459f743ee`. Opposing groups of 64 still locked at the doorway.
+  [Review and retest](../../../.orchestrate/evidence/NPC/WP2-log.md#rework)
 
-    An intermediate fix, `73ab8ecbd`, dispersed the flock, and the flock test passed because it checked only height. The test now checks the flock's spread too.
-  - Found, not fixed: ORCA returns no velocity to a walker boxed in at the boulder gap. Over a crossing, 9 walking stalls last 30 ticks or more, and there are 70 one-tick stops from above 0.6 m/s. 31 of 32 members stand by tick 3,900 and all by about 4,800.
-  - Suspected, not proved, for NAVIGATION: avoidance can carry a body past a post-side corner, so the route's next corner lies behind the post with no new search. The host's re-ask covers it.
-  - Probably true, not measured: the realtime takes failed twice from "world overload" under load averages of about 88 and passed on retry, which suggests machine load, not the selection. The costs were taken under load averages of 34 to 58.
-- 2026-12-12 WP3 after its [review](../../../.orchestrate/evidence/NPC/WP3-review.md) failed WP3.1 and WP3.2: the herd packed into a knot at the bank-boulder gap, and 12 of 32 stood short, 5 of them in the gap ([notes](../../../.orchestrate/evidence/NPC/WP3/notes.md#rework-after-the-review-must-fix-1-the-jam-at-the-bank-boulder-gap-commit-252f42805)).
-  - Verified, cause: every member set off for a fixed place, some of them deep among the boulders, and took the shortest route through the gap. A member held up anywhere within 14 m of the goal stood where it was. Places 2 m apart left no way between standing members.
-  - Verified, fix (`examples/v1-game/src/wildlife/herd.rs`):
-    - bank places keep 1.75 m clear of the bank boulders, sit 2.5 m apart and are reachable from the goal, on a bank 22 m either way along the water and 9 m inland;
-    - a member coming onto the bank takes the free place nearest the water;
-    - a member held up within 2 m of its place stands. One held up on the bank further off walks to a nearer free place, or stands. Elsewhere it asks its route again.
-  - Verified, a second defect found while sweeping seeds and present before the rework: SIM-3D's `move_shape` refuses some level moves on a floor crease and turns level moves aside on tilted floors. That drift carried centres off the mesh into an obstacle's hole, where avoidance held them. The walk now retries such moves along the floor, and a centre off the mesh reads no boundary edges.
-  - Verified at `99b16b4c6` (binaries from `252f42805`, same code), on the default seed and seeds 1, 3, 8 and 9 (`rework/probe-after.txt`):
-    - the longest knot of 7 walkers within 2 m fell from 0.5–5.9 s to at most 0.6 s;
-    - stood short fell from 10–19 to 0–5;
-    - every member stands within 1 m of its place, at most 9.5 m inland (before, 13.9–14 m);
-    - the seeds the reviewer never saw failed the same way before and pass after.
-  - Verified, tests: `npc_valley`'s bank-leg test now asserts on two seeds: no knot for a second, every member within 2 m of its place, at most a quarter stood short, and every member within the bank. Both seeds fail on the reviewed code and pass now. All 8 tests pass.
-  - Verified: the cost record was re-run at `252f42805` and passes its check, and `./dev check` passes. Mac (14) and Chrome takes were retaken and judged in `inspect-mac.md` and `inspect-chrome.md`. The flock was retaken from the valley floor with the stand in frame (review Suggestion 4). The bank-leg test was tightened (Suggestion 1).
-  - Found, not fixed: centres stray up to 0.37 m past the mesh's pulled-back edge at the water's edge (before, at most 0.16 m), in about 1,500 member-ticks a crossing. The walker's 0.5 m radius keeps the body on dry ground.
-  - Suspected, not proved: an intermediate build's crawl on seed 3, turn-limited while avoidance pushed back, came from the off-mesh drift. It has not appeared since that fix.
-  - For other modules:
-    - SIM-3D's crease refusal.
-    - thrum-npc's boundary edges carry no side, so a centre already past one is held beyond it. thrum-nav winds its edges consistently, so a wound source could fix this, but it would be a contract change.
-  - Suggestions 2 (smoothing one-tick stops), 3 (fixture animal) and 5 (start on the crest) not taken.
+## WP3 review
+
+- 2026-12-12 WP3 added the wildlife selection. The herd followed navigation routes and the flock cleared
+  the canopy. Headless checks passed, but walkers stalled at the boulder gap.
+  [Build and measurements](../../../.orchestrate/evidence/NPC/WP3-log.md#build)
+- 2026-12-12 WP3.1 and WP3.2 review found a jam at the bank. Revised places and floor movement cut the
+  longest knot to 0.6 seconds across six seeds. Centres still strayed up to 0.37 m past the inset mesh edge.
+  [Review, retest and remaining issues](../../../.orchestrate/evidence/NPC/WP3-log.md#rework)
+
+## WP4
+
 - 2026-12-13 WP4: smart objects, scored choice, think cadence and the record in `thrum-npc`; the reference bank; turns at the proving ground's drinking spots and perches ([evidence](../../../.orchestrate/evidence/NPC/WP4/inspect-mac.md)).
   - Verified: every item check passes. The bank reproduces its 1,800 retained digests on the Mac, in Chrome and in the iPhone simulator, with no crowded tick and no pushes.
   - Verified, valley, full plan over four minutes on the CPU: no spot crowded, no drinker pushed, 22 of 32 deer drank, 45 birds perched.
   - Verified, fixed while building: the bank below the mesh is too steep to walk, so the step from an approach to the water and back is a set move. Deer sent to far spots crawled through the herd, so a deer now takes its nearest spot or one at most 8 m farther.
   - Probably true: handovers take 7–25 s, and spots are in use about 40% of the time.
   - Found, not fixed: about 25 headway give-ups in four minutes through the standing herd.
+
+## WP13
+
+- 2026-12-14 WP13 precedes WP4's remaining wildlife work because the reference bank already landed.
+  With SIM-2D WP8's draw, deer 6 already held a spot at the mistaken call. The [Mac probes](../../../.orchestrate/evidence/SIM-2D/WP8/diagnosis.md)
+  found that deer 7 restored the dropped claim with both draws and preserved each corrected timeline.
