@@ -1005,7 +1005,7 @@
     {
       "id": "WP10",
       "name": "A long search reuses the coarse graph, so its cost no longer grows with the size of the level",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness, not a look: keeping the coarse graph changes no bit of any answer or count on any device, and a search works out none of it. The route cost record's times are a tripwire for later work and are never a gate.",
       "items": [
         {
@@ -1028,8 +1028,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/10 Mac tests passed. Each of five snapshots compared 32 paths and 64 routes. Activation, rebuild and eviction computed 3, 3 and 0 edges. See lake.log and review.md.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP10-review.md"
         },
         {
           "id": "WP10.2",
@@ -1037,7 +1037,9 @@
           "check": "python3 scripts/nav_conformance.py routes --check .orchestrate/evidence/NAVIGATION/WP10/routes.json",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/Mac release routes.json and probe.log. Five allowances, two bursts each, 20,000 searches served and zero joins. wp7-rerun.json was regenerated with the WP7 command from c833dfd18 because the original ignored record was absent. Loaded runs, no speed claim."
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/Mac release routes.json and probe.log. Five allowances, two bursts each, 20,000 searches served and zero joins. wp7-rerun.json was regenerated with the WP7 command from c833dfd18 because the original ignored record was absent. Loaded runs, no speed claim.",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP10-review.md"
         },
         {
           "id": "WP10.3",
@@ -1065,7 +1067,9 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/mac-metal.json reproduces the retained vectors and both 120-tick treks in release and development. Both changed digests were refused at tick 61. No retained files changed."
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/mac-metal.json reproduces the retained vectors and both 120-tick treks in release and development. Both changed digests were refused at tick 61. No retained files changed.",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP10-review.md"
         },
         {
           "id": "WP10.4",
@@ -1093,7 +1097,9 @@
           ],
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/chrome-webgpu.json reproduces the vectors and both treks as Wasm in Chrome, including rewinds."
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/chrome-webgpu.json reproduces the vectors and both treks as Wasm in Chrome, including rewinds.",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP10-review.md"
         },
         {
           "id": "WP10.5",
@@ -1121,7 +1127,9 @@
           ],
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/ios-sim.json reproduces the vectors and both treks in the iPhone simulator, including rewinds. Function only."
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/ios-sim.json reproduces the vectors and both treks in the iPhone simulator, including rewinds. Function only.",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP10-review.md"
         }
       ],
       "failed_reviews": 0,

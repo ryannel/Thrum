@@ -942,7 +942,37 @@
     },
     "WP10": {
       "definitions": "adbb85bf5c50cf6e0b06da0de2c110c50c09c49243a8843de3b88fa86c8d03a8",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "621290be624f7b2b24e52200062b4db1ccd1d1ec",
+          "review": ".orchestrate/evidence/NAVIGATION/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass"
+          },
+          "summary": "WP10 passes all five items. The mesh maintains joins when tiles change, and 288 additional lake crossings matched across different insertion orders, replacements and a cold cache without computing a join during a query. All three targets reproduced the retained answers, and the loaded Mac measurements establish no speedup.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 65436,
+            "cached": 913686,
+            "output": 5086,
+            "turns": 1
+          },
+          "at": "2026-12-14T10:13:40Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
@@ -979,6 +1009,13 @@
           "output": 25265,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "621290be624f7b2b24e52200062b4db1ccd1d1ec",
+        "review": ".orchestrate/evidence/NAVIGATION/WP10-review.md",
+        "checked": "df6aa2fb2f5cf3b2f0e086287c420e5b092d6e7e",
+        "at": "2026-12-14T10:13:40Z"
       }
     }
   },
