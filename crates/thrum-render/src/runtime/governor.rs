@@ -146,6 +146,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         }))
     }
 
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "native installs can fail while staging ray mesh rows"
+        )
+    )]
     fn install_receiver(&mut self, mut next: PreparedSynthetic) -> Result<(), FrameError> {
         let previous = self.prepared.three_d_mut().expect("3D receiver");
         next.interface_inputs.clone_from(&previous.interface_inputs);
