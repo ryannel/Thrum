@@ -21,7 +21,10 @@
       "output": 2542,
       "turns": 1
     },
-    "at": "2026-12-14T05:40:47Z"
+    "at": "2026-12-14T05:40:47Z",
+    "items_owed": [
+      "WP15"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -417,6 +420,15 @@
         "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round on",
         "at": "2026-12-14T05:34:28Z"
       }
+    },
+    "WP15": {
+      "definitions": "385d5d574d820cb7082a127b82fc66509bf1b4d2fc09191aa2aee87dbf6812ae",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A material capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind r",
+        "at": "2026-12-14T06:10:58Z"
+      }
     }
   },
   "tasks": [
@@ -475,11 +487,15 @@
     {
       "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). WP12 and WP13 already cover authored materials and per-instance colour on batches.\n\n**1. Silent detail-normal residency (defect).** At 3700e1af9, MeshPlacement.detail_normal on a FoliageBatch silently allocates and uploads a texture the renderer never samples. See crates/thrum-asset-gpu/src/draw/foliage.rs, around line 287.\n- Dropping every batch-only detail binding saved 7,012,432 resident bytes natively, and all nine frames matched exactly.\n- It saved about 5.67 MiB in the Chrome study.\n- Batches also draw stones and stumps.\n- Outcome: detail relief that works in batches, or a refusal at setup that names the binding. Never silent residency.\n- Evidence: /Users/ryannel/Workspace/asset-library/tmp/grove/tests/norm109 (compare coarse with muted, and plain as the control), with the store in /Users/ryannel/Workspace/asset-library/tmp/grove/studio/exhibit/river-bend-9f0791d20f3dfdd2e77c.\n\n**2. Per-frame placement cost (performance).**\n- Removing ground cover cut median CPU time around drain and frame from 16.3 to 8.7 ms in Chrome.\n- The full view references 355,630 foliage entries for 126,041 distinct sites across tiers.\n- Outcome: spatial or incremental admission, so a game can keep off-trail near detail without visiting the whole stand every frame.\n- It relates to WP5, \"A forest view that has not changed costs no work for each plant\", and to the earlier streaming request. Fold it into WP5 or make a new work package.\n- Its cost must be accounted for at forest scale. The measurements were taken under concurrent load and are diagnostic.\n\nAll inputs are private and local only: never use them in qualification or source control. Plan in VEGETATION, naming any COOKED-DRAW or CONTENT-LOOP change. Put item 1 ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
       "at": "2026-12-14T05:34:28Z"
+    },
+    {
+      "task": "A material capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). It follows VEGETATION's existing valley fixes.\n\nThin foliage needs light passing through it at walking distance. At 1a3bde58f, CookedMaterial and CookedSurface give a game no way to describe leaf transmission.\n- A game can author the cutout, base colour and roughness, and nothing for light through the leaf.\n- The valley's own leaf tint is too dark, and it is correcting that itself.\n- The black slivers on stems are already VEGETATION WP11.\n- This item is about light through the leaf itself.\n\nOutcomes, for a player crossing a shrub at about 64 m in Chrome and in the native app:\n- facing the Sun reveals coloured light filtered through the blade, with less through its veins;\n- a cloud or branch shadow reduces it;\n- walking around the same shoot still reveals a shaded face;\n- bark and stone stay opaque.\n\nAccount for the cost on native and browser at forest scale, in batches and at every detail tier. Give the game a supported way to verify that the material is in use, such as a residency or diagnostic field, and never a silent ignore. It must hold on the batch and cutout paths that WP12 is fixing.\n\nReference, private and local only, never used in qualification or source control: /Users/ryannel/Workspace/asset-library/tmp/grove/qa/backlight161.jpg. Row 1 is the current close view, row 2 removes the valley's tint, and row 3 reverses sunlight with the original tint. The full frames are /Users/ryannel/Workspace/asset-library/tmp/grove/tests/pearl161/{base,plain,reverse}/0000{1,4}.png.\n\nPlan it in VEGETATION, naming any COOKED-DRAW material-contract or ATMOSPHERE light-input change. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-14T06:10:58Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T05:34:28Z"
+    "at": "2026-12-14T06:10:58Z"
   },
   "design_history": [
     {
