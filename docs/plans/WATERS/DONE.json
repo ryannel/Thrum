@@ -2684,7 +2684,7 @@
     {
       "id": "WP36",
       "name": "Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Red Dead Redemption 2's water settings on PC set how a preset behaves: each level is the same water with less detail, never a different or a broken one, and the top level withholds nothing. Grand Theft Auto VI's weakest console, with its flatter water and softer reflections, sets how far Low may fall. High keeps the looks accepted in WP10, WP13, WP14 and WP16.",
       "items": [
@@ -2693,9 +2693,9 @@
           "statement": "The water takes a quality preset (Low, Medium, High or Ultra) or a level for each of the design's seven quality settings, beside its profile and apart from it. With none named it is High, and High prepares the passes, resources and knob values the water prepared before this work package. Ultra holds every setting at its highest level. At all four presets the prepared physical profile and the bands admitted to the body query are equal. A capability the profile leaves out stays absent at every preset, and a level that is off declares no pass and no resource. A level the device cannot run resolves to the highest it can, and the resolved selection names what was asked and what runs. The governor's steps for each knob start at the preset's value and never exceed it. Guard: CPU tests of the resolved preparation in `thrum-water`, with no device.",
           "check": "bash -o pipefail -c 'cargo test --locked --offline -p thrum-water --lib quality_preset | tee /dev/stderr | grep -E \"^test result: ok\\. [1-9][0-9]* passed; 0 failed;\"'",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/items-check-cb42b7598.log: cargo test -p thrum-water --lib quality_preset PASS at cb42b7598 (the merged head with main), after the review fixes.",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
         {
@@ -2716,7 +2716,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP36/takes/README.md: final/ takes at 84df58de5 (Apple recipe, MetalFX, 67%): four views x four presets, the change take, and the dawn lake with the wind rising at Low and High. Review Must Fix 2 fixed: Medium caustics a soft net, frame difference 0.69 steady (High 0.74), no alternation. Sheets in review-v2/. Gale and change retakes after the crest fix at db962fb1b in takes/fix/, with tick comparisons in crest/README.md.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
         {
@@ -2724,8 +2724,8 @@
           "statement": "In hardware Chrome the four presets resolve from the page's control, High is the accepted look, and Low and Ultra hold up. Record: T2 `realtime` sequences of the Gale chase and the dawn lake hold at Low, High and Ultra.",
           "inspect": "Watch the Gale chase and the dawn lake hold at 1\u00d7 at Low, High and Ultra. 1. At each, would this pass as water in a shipped high-end game at that setting? 2. Is High the look WP10 and WP14 accepted in Chrome? 3. Does Ultra show nothing less than High, and does the page say which levels resolved lower because Chrome cannot run them? 4. At Low, is each loss one of detail, with no blank reflection, hole, seam, flicker or pop?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/takes/README.md: final-chrome/ takes at 84df58de5 in hardware Chrome (ANGLE Metal, M3 Max): Gale chase and dawn lake at Low, High, Ultra; Asked = Runs on every page. Review Must Fix 1 fixed: Low keeps a rippled reflection of hill, trees and boat under breeze and Trade (review-v2/chrome-lake-lhu.png). All six retaken at db962fb1b in takes/fix-chrome/ after the crest fix. See crest/README.md.",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2751,17 +2751,27 @@
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Medium caustics flicker as twinkling speckle",
-          "item": "WP36.3",
+          "name": "Raising quality from Low on the mirror lake removes the scene",
           "repeat": false
         },
         {
-          "name": "Low drops the scenery reflection on a rippled lake",
+          "name": "The page changes the selected preset but keeps running the launch preset",
           "item": "WP36.4",
+          "different": "The earlier Low reflection loss is fixed. Live page control edits in both directions leave the launch selection running, even on the Gale chase.",
+          "repeat": false
+        },
+        {
+          "name": "Ultra reports full shafts but prepares none after a Low launch",
+          "item": "WP36.1",
+          "repeat": false
+        },
+        {
+          "name": "Ultra reports thrown water on but lacks crest spray after a Low launch",
+          "item": "WP36.1",
           "repeat": false
         }
       ]
