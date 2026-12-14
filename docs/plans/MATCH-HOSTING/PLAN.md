@@ -52,6 +52,12 @@ deployment or spending, including setup on a free tier.
 
 [Review](../../../.orchestrate/evidence/MATCH-HOSTING/WP7-review.md)
 
+## WP9 Launcher tests wait for their own match service on a busy Mac
+
+[Service readiness](DESIGN.md#service-readiness-in-the-launcher-tests-wp9) covers the failing main check.
+Run the release binary with the same parallelism as the main check. Keep delayed starts and fault injection
+in the one-off proof. WP8 still owns the other waits, UDP port allocation and the move back to the merge tier.
+
 ## WP8 The match service's launcher and bounds tests run before every merge again, and pass on a busy Mac
 
 [The design](DESIGN.md#the-launcher-and-bounds-tests-wait-for-the-service-not-for-the-clock-wp8) says what

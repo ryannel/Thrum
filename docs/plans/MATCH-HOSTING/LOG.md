@@ -94,3 +94,7 @@
 - 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP8 ahead of WP3 for finding GR2-6 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): the fifteen launcher and bounds cases
   that `GATE-TIME` WP33 moved to the long tier on 8 December return to the merge tier, waiting for what the
   service reports and not for the clock. `GATE-TIME` WP47 names this work package on their line.
+- 2026-12-14 Planned WP9 before WP8 for the main long-tests failure. In a scratch launcher run a 6.3 s
+  pre-exec delay reproduced fixture.rs:333. With only the startup allowance extended all nine passed,
+  including three starts in the orphan case. A substitute listener received POST /create and reproduced
+  fixture.rs:406. The historical reset's peer is unknown. The unchanged release control passed 15 in 3.56 s.

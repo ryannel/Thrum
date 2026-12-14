@@ -522,6 +522,8 @@ owner’s parking decision for both hosted work packages.
 | WP2 | Mechanism 6: the profile proved on Linux, the operator's package with the proof host in the game's place, the image and the recipe run from a copy of it, a Linux host joined from the Mac and Chrome, and the operator's guide | Nothing more |
 | WP6 | Run the guide’s HTTPS proxy against the local Linux recipe and prove its admission behaviour | WP2 |
 | WP7 | Place a host and recover a live invite across a service restart using the Google Cloud stand-in | WP1’s launch contract and proof host, available locally |
+| WP9 | Each launcher test reaches its own service even after a delayed start | WP1's service process |
+| WP8 | Return the fifteen launcher and bounds cases to the merge tier | WP9's service readiness |
 | WP3 | Run an SDK game locally under the recipe. A friend follows the exported website’s invite link to its exported host. Two matches save to the same slot name and share nothing | `GAME-SDK:WP26` and `GAME-SDK:WP27` |
 | WP4 (parked) | Run Linux conformance on the Google Cloud machine’s architecture, then the recipe behind public HTTPS. Verify clients on other networks reach the same host and repeat WP6’s two admission cases | WP3 and the owner un-parking the first deployment |
 | WP5 (parked) | Allocate and release a regional host on Google Cloud. Friends reach its UDP endpoint and stay in the match across a service restart | WP4 and the owner un-parking live regional allocation |
@@ -533,11 +535,34 @@ owner’s parking decision for both hosted work packages.
 - **Whether hosts in the image are one program for one game or several.** WP2 builds one. An operator who
   hosts several games runs the recipe once for each until a later plan says otherwise.
 
+## Service readiness in the launcher tests (WP9)
+
+The 13 and 14 December long-tests logs show nine and eight six-second failures respectively. Only
+`Process::start_with_stdout` uses that limit in the launcher tests. After spawning `thrum-matches` it
+checks for exit and tries a TCP connection. The loop can time out before sampling again after a scheduling
+gap. The stand-in warm-up covers a different executable. The service validates settings, installs signal
+handlers and binds before it accepts a request or launches a host. No host report, log burst or shutdown
+can gate that bind. The logs cannot distinguish a slow child from a delayed observer.
+
+There is also a race. The fixture releases its chosen port before spawn and accepts any listener there.
+The 00:27 run's ninth failure was a response header reset. A substitute listener can receive the create
+request and reproduce that reset, though the log does not identify the peer. Treat a reset after verified
+readiness as a separate failure to trace through accept, request and exit. Never replay a create.
+
+Let the service bind loopback port zero and learn the assigned address from that child's complete
+`listening` line, emitted by `serve` after bind. Each restart needs its own announcement. Leave file logs
+intact and consume only the announcement on a pipe, so the closed, blocked and saturated sinks still see
+the same host traffic. No probe connection should enter request accounting. Fail on early exit, EOF or
+invalid output with the phase and child status. The ignored Cargo run has no per-case timeout, so bound
+a silent live child with a diagnostic startup watchdog (60 seconds), check for readiness once more at
+expiry and reap on failure. Proceed immediately on readiness. WP8 hands that bound to the merge runner.
+Keep service deadlines and all post-start assertions unchanged.
+
 ## The launcher and bounds tests wait for the service, not for the clock (WP8)
 
 Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), finding GR2-6. Fifteen cases of `thrum-matches`, in
 `tests/launcher.rs` and `tests/bounds.rs`, start the service or a host as a child process and assert on what
-it does. They take 3.3 s in all. Under load they fail: the fixture's wait for a child to report gives up after
+it does. They take 3.3 s in all. Under load they fail: the old fixture's wait for a service socket gave up after
 six seconds, and several assertions hold a report to a window of 650 ms to one second. On 8 December
 `GATE-TIME` WP33 moved them to the long tier, where they run every four hours and still fail, in six of
 twelve runs to 12 December. A regression in the service's launcher or its bounds therefore passes every merge.
