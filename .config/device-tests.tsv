@@ -2238,16 +2238,16 @@ thrum-test-support	tests::scratch_is_new_and_removed_when_dropped_even_on_panic	
 thrum-test-support	tests::scratch_owner_removes_root_when_case_never_reads_its_path	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::terminated_cooked_scratch_preserves_live_case	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-test-support	tests::wait_returns_the_first_value_and_fails_at_its_deadline	cpu	workspace	crates/thrum-test-support/src/tests.rs
-thrum-transport	conditioner::tests::delay_raises_measured_rtt_by_twice_one_way_delay	cpu	workspace	crates/thrum-transport/src/conditioner.rs
-thrum-transport	conditioner::tests::loss_and_recondition_preserve_reliable_order_and_report_counts	cpu	workspace	crates/thrum-transport/src/conditioner.rs
-thrum-transport	native::tests::idle_timeout_survives_http3_capsule_and_stream_error_wrappers	cpu	workspace	crates/thrum-transport/src/native/tests.rs
-thrum-transport::it	link_script::deterministic_lanes_and_duplicate_control	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/link_script.rs
-thrum-transport::it	link_script::lifecycle_idle_cut_startup_close_and_new_identity	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/link_script.rs
-thrum-transport::it	link_script::loss_observer_can_poll_the_link_that_sent_the_datagram	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/link_script.rs
-thrum-transport::it	link_script::queue_limits_expire_without_more_sends_and_stack_arrives_late	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/link_script.rs
-thrum-transport::it	link_script::shared_limits_script_and_ticket_identity	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/link_script.rs
-thrum-transport::it	ticket_address::late_client_packet_preserves_the_return_route	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/ticket_address.rs
-thrum-transport::it	ticket_address::same_host_at_another_address_and_port_keeps_its_pin	cpu	feature:thrum-transport:native, workspace	crates/thrum-transport/tests/ticket_address.rs
+thrum-transport	conditioner::tests::delay_raises_measured_rtt_by_twice_one_way_delay	cpu	feature:thrum-transport:native,conditioner	crates/thrum-transport/src/conditioner.rs
+thrum-transport	conditioner::tests::loss_and_recondition_preserve_reliable_order_and_report_counts	cpu	feature:thrum-transport:native,conditioner	crates/thrum-transport/src/conditioner.rs
+thrum-transport	native::tests::idle_timeout_survives_http3_capsule_and_stream_error_wrappers	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/src/native/tests.rs
+thrum-transport::it	link_script::deterministic_lanes_and_duplicate_control	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/link_script.rs
+thrum-transport::it	link_script::lifecycle_idle_cut_startup_close_and_new_identity	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/link_script.rs
+thrum-transport::it	link_script::loss_observer_can_poll_the_link_that_sent_the_datagram	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/link_script.rs
+thrum-transport::it	link_script::queue_limits_expire_without_more_sends_and_stack_arrives_late	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/link_script.rs
+thrum-transport::it	link_script::shared_limits_script_and_ticket_identity	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/link_script.rs
+thrum-transport::it	ticket_address::late_client_packet_preserves_the_return_route	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/ticket_address.rs
+thrum-transport::it	ticket_address::same_host_at_another_address_and_port_keeps_its_pin	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/ticket_address.rs
 thrum-transport::untrusted	a_valid_stream_cut_at_every_byte_decodes_to_exactly_what_was_encoded	cpu	workspace	crates/thrum-transport/tests/untrusted.rs
 thrum-transport::untrusted	prefix_lengths_at_and_beyond_the_limit_are_decoded_or_refused_before_any_body	cpu	workspace	crates/thrum-transport/tests/untrusted.rs
 thrum-transport::untrusted	random_streams_either_decode_to_what_was_encoded_or_are_refused_within_the_cap	cpu	workspace	crates/thrum-transport/tests/untrusted.rs

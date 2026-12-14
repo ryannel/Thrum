@@ -1,6 +1,6 @@
 # The main-tier list: every test binary whose ignored tests are long tests, and every package whose
-# tests sit behind a Cargo feature, with those features. `./dev long-tests` runs what is named here,
-# and nothing else; the main-branch check `long-tests` in ORCHESTRATE.md runs it on main after merges.
+# tests sit behind a Cargo feature, with those features. `./dev long-tests` runs the ignored long tests and the
+# feature lines’ device cases on main. The CPU tiers cover the feature lines’ CPU cases.
 # See docs/plans/GATE-TIME/DESIGN.md#mechanisms and ORCHESTRATE.md#test-tiers.
 #
 # Long tests. A long test is `#[ignore = "long: ..."]` and sits in a binary listed here: `./dev
@@ -28,8 +28,8 @@ thrum-water-model shore_blend release
 thrum-sea it release # forward_cache_gpu portable light and high wind: base-texel addressing, edge-block averaging and high/low carry faults in production-size filtered fields through the last mip, early and a day in
 
 # Tests behind a Cargo feature. `./dev check` builds and lints the tests of each package named here
-# with these features on; `./dev long-tests` runs its tests that are not ignored, in the debug build,
-# with the features on and a GPU required (an ignored test there is a measurement a cost script runs).
+# with these features on. The CPU tiers run the selected CPU cases once. `./dev long-tests` runs
+# the non-ignored device cases in the debug build with the features on and a GPU required.
 # With no binary named, a line covers every test binary of the package, the library's own tests
 # included, so a new gated file runs with no edit here. The binary `lib` names the library's own
 # tests. `./dev check-docs` fails when a test target's `required-features`, or a `cfg` that gates test
@@ -56,6 +56,6 @@ v1-game features=draw-probe mesh_stage_gpu
 # CLOUDS WP8.9 compares the named capabilities using the creation ledger.
 thrum-clouds features=thrum-render/creation-counters capabilities_gpu
 
-thrum-transport features=native it # A re-addressed ticket pins the original host on a live loopback link.
+thrum-transport features=native,conditioner lib it # Conditioner timing and loss, and ticket pinning on loopback.
 
 thrum-engine features=multiplayer,dev lib
