@@ -21,7 +21,10 @@
       "output": 2392,
       "turns": 1
     },
-    "at": "2026-12-14T10:15:28Z"
+    "at": "2026-12-14T10:15:28Z",
+    "items_owed": [
+      "WP20"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1965,6 +1968,15 @@
         "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
         "at": "2026-12-14T10:13:06Z"
       }
+    },
+    "WP20": {
+      "definitions": "167f9dae43e3af17e3104e528f714bad0fe09217371f669f50e792525bcd8898",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes:",
+        "at": "2026-12-14T19:07:40Z"
+      }
     }
   },
   "tasks": [
@@ -2146,11 +2158,15 @@
     {
       "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). The goal is that River Bend and a second valley, Cinder Reach, hold up in Chrome and on Metal at play speed, with visible river currents and mist.\n\nThe valley ran the same 191 camera poses through River Bend on an M3 Max: 1280x720, offscreen Metal, the Portable recipe and pipelined diagnostics. Every run had 0 omissions and identical eye and tick pairs. Median GPU spans:\n\n| Run | Median GPU span |\n|---|---|\n| Controls | 81 ms and 85.8 ms |\n| Without the atmospheric contribution | 62.7 ms |\n| Without atmosphere or mapped river | 22.8 ms |\n| With atmosphere and river, no foliage batches | 72 ms |\n\nThe passes overlap and the machine was busy, so treat these as diagnostic. They say the river chart and the sky together cost most of the frame here.\n\nDiagnose where that time goes in the mapped river (RIVERS, with WATERS where it renders) and in the atmospheric contribution (ATMOSPHERE), then plan the fixes in the owning modules:\n- Reproduce on a Thrum-owned scene of similar extent. Use the valley's data only as a diagnostic.\n- Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.\n- The target is 120 Hz with a 30 fps floor.\n- Name GAME-SDK WP85, \"A maker sees which systems took time, held memory and culled work in one frame\", if per-system attribution would have answered this directly.\n\nReproduction, private and local only, never used in qualification or source control. From /Users/ryannel/Workspace/asset-library, run:\n  sh tmp/grove/incidents/basins/repro.sh disk\nReplace disk with all, clear, dry, low, treeless, empty or control.\n- Manifests and measure.json: /Users/ryannel/Workspace/asset-library/tmp/grove/tests/cost171.\n- An 83 m Chrome walk at adaptive resolution: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser/sessions/53c414bfa667c77b621c/measure-YAZdgM/video/live.mp4.\n\nExchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Leave STATUS.md alone: the script writes it.\n\nRetry note (lead, 14 Dec 10:40 CET): the first planner on this hit the 2-hour turn limit; its notes are in the latest stash, 'planner: A performance case from the external valley showcase'. Read them first. Don't profile inside the planning turn. Where the cause needs measurement, plan a first work package that measures it on a Thrum scene, with diagnostics on equally in both arms, and fix work packages after it. Keep the turn well under an hour.",
       "at": "2026-12-14T10:13:06Z"
+    },
+    {
+      "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes: across the retained runs, these failed 30 to 50 times each:\n- thrum-water foam_gpu::resizing_active_foam_recovers_both_endpoint_banks\n- water-scene flow_bands_gpu map_without_flow_keeps_the_pre_wp5_graph_and_storage\n- v1-game clouds_directed_gpu low_deck_keeps_placed_extinction_in_the_trace_and_overlay\n- v1-game clouds_depth_contract_gpu metal_directed_cloud_keeps_its_far_stop_with_clear_ground_rows\n- v1-game sprite_scene_3d_control v1_game_3d_graphs_match_before_sprite_preparation\n\nThe bisect named CLOUDS WP46 (f3b8b2b97a1e), a clouds-only change, which can't explain the water failures, so treat that as unconfirmed. The run records and logs are in .git/orchestrate/main-checks/gpu-tests/.\n\nOutcome: main's gpu-tests passes. For each failing test, find whether it is a real regression (and which commit), a test whose expectation went stale, or a test that fails only under machine load. Then plan a fix work package for each cause in the module that owns that test. Where a fix needs a judgement about how something should look, make the test correct without changing the look.",
+      "at": "2026-12-14T19:07:40Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-14T10:13:06Z"
+    "host": "antigravity",
+    "at": "2026-12-14T19:07:40Z"
   },
   "design_history": [
     {
