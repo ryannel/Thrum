@@ -25,14 +25,13 @@
   },
   "work_packages": {
     "WP2": {
-      "definitions": "681b0ad2f0d1b32599973052183235444eed1dad1cac4a1efe493ee84910a25c",
+      "definitions": "649de0eacedb6a3bd687c8b66d92b4ab24035751f4f9def9e821f71ec15e6fd0",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "A defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). I",
-        "at": "2026-12-14T05:30:20Z"
-      },
-      "ends_stretch": true
+        "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for chang",
+        "at": "2026-12-14T05:51:54Z"
+      }
     },
     "WP3": {
       "definitions": "10bb8cf20ec8be38322e309ea1b3108c754506de14ecc35437bbd844803590e2",
@@ -53,11 +52,15 @@
     {
       "task": "A defect from the external valley showcase. Run it after the current PLATFORM-RUNTIME-WEB pacing plan.\n\nIn Chrome 158 on Apple Metal at 23e74a41d, browser GPU timing disappears when a game has no active shadow casters:\n- With shadow casting off on every placement and impostor, all 1,150 callbacks read source None, Native, tier 0 and Initial. The governor never gets feedback.\n- The two controls had GPU feedback on 1,111 and 1,117 of 1,150 callbacks.\n- With only the understory casters suppressed, 1,125 callbacks still had feedback.\n- The likely cause is a timestamp in a pass that doesn't run, but the valley hasn't isolated it.\n- A whole valley falling into shade, with a low Sun behind a hill, must still produce usable timing.\n\nOutcome: timing feedback that survives zero casters and a skipped Sun or shadow pass. Name ATMOSPHERE or the shadow owner if they own the pass.\n\nEvidence, private and local only, never used in qualification or source control: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser/sessions/4aa5a273e80962c53196/isolate-V8IFE1/trials.json, and the subfolders 00-baseline, 03-lowShadow, 04-shadow and 10-baseline. Each has scene.json, measure.json (rows[].quality), events.json, receipt.json and 00000.png. Plan it in PLATFORM-RUNTIME-WEB, beside WP2's frame-slot fix. Put it ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
       "at": "2026-12-14T05:38:21Z"
+    },
+    {
+      "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for changes, with 2 Must Fix findings. (1) WP2's Chrome comparison must keep fresh, ordered, correctly attributed profiler samples while they are supported, requested and have capacity, including after pressure clears, so lost profiler output can't pass as a speedup. (2) The warning about zero-instance Sun-pass draws needs a scheduled repair in ATMOSPHERE: identify the issuing draw from a reachable engine scene, and verify in Chrome that the warning disappears at its source while required clears and populated shadows survive and GPU-owned indirect counts are preserved. That finding names docs/plans/ATMOSPHERE/{DESIGN.md,PLAN.md,DONE.json}, so this revision may edit both modules. Leave STATUS.md alone: the script writes it.",
+      "at": "2026-12-14T05:51:54Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T05:38:21Z"
+    "at": "2026-12-14T05:51:54Z"
   },
   "design_history": [
     {

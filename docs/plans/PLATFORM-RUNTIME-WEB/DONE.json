@@ -22,7 +22,9 @@
           "ask": "Do the matched traces isolate the cause of the occupied callbacks by changing one source of work at a time and separating GPU measurements from queue and CPU time?",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP2.2",
@@ -30,7 +32,9 @@
           "check": "sh -c 'cargo test --locked -p thrum-render --lib web_frame_admission -- --list | grep \"web_frame_admission.*: test\" && cargo test --locked -p thrum-render --lib web_frame_admission'",
           "target": "stand_in:chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP2.3",
@@ -39,7 +43,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP2.4",
@@ -47,7 +53,9 @@
           "ask": "Do repeated Chrome traces show fewer avoidable occupied callbacks or less work at the identified cause after accounting for samples delivered per submission, with unchanged scene output and no credit for dropped timing work? Does the production fix preserve capture and native timing?",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
