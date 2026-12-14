@@ -1676,3 +1676,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   the overlay and ground band with and without the mapped Sun path, for haze and the view volume.
   This proves binding and submission. No visual qualification is claimed. Evidence at
   `.orchestrate/evidence/ATMOSPHERE/WP23/review.md`.
+- 2026-12-14 WP23. The clean verifier stopped the combined case at ten seconds. The Sun-path guard
+  now runs its four draws independently of the exposure and haze probes. The stored reflection checks
+  share one prepared scene and device, keeping all assertions and the device case count. The timeout
+  is unchanged. See `.orchestrate/evidence/ATMOSPHERE/WP23/review.md` for the rerun.
