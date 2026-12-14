@@ -686,7 +686,7 @@
         {
           "verdict": "fail",
           "commit": "36da1c4bbe1dd7cd26a268140a263125c38a8b11",
-          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review-5.md",
           "items": {
             "WP8.1": "pass",
             "WP8.2": "pass",
@@ -717,6 +717,35 @@
             "turns": 1
           },
           "at": "2026-12-14T00:29:18Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "272454a46d307626edfd091010adc619256e6eab",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "summary": "WP8 passes all five items and resolves all eight earlier Must Fixes. The damaged gate stop no longer guides movement, even when the route has to wait for service, and valid saves survived 50 consecutive restores through opening and reclosing the gate. The resting routes and retained target comparisons meet the correctness bar.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 56248,
+            "cached": 989546,
+            "output": 4944,
+            "turns": 1
+          },
+          "at": "2026-12-14T03:06:32Z"
         }
       ],
       "authorised": {
@@ -756,6 +785,13 @@
           "output": 36749,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "272454a46d307626edfd091010adc619256e6eab",
+        "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+        "checked": "448f115b8b40db1314916b059f03446ab4898672",
+        "at": "2026-12-14T03:06:32Z"
       }
     },
     "WP9": {
