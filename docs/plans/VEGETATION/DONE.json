@@ -298,11 +298,43 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP14",
+      "name": "Batch setup names and refuses unsupported detail normals",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "GAME-SDK:WP46",
+        "CONTENT-LOOP:WP12",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8"
+      ],
+      "quality_bar": "A game learns which placement and texture to fix before a batch can consume upload or resident bytes. Rigid relief and ordinary batches remain usable together.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "Device-free tests through CookedAssets::new refuse a solid stone, a reduced banded stump and a cutout plant with a named detail_normal, each at positive and zero strength, in both setter orders. In a mixed set with a valid rigid placement first, the typed setup error identifies the offending index, mesh, FoliageBatch, detail_normal and texture name and tells the caller to remove the batch binding. Cover a shared rigid texture and a batch-only name. With only the batch binding removed the same set succeeds and retains rigid detail. Exercise the mapped and fetched configurations without opening a store or device.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --no-tests=fail -E 'test(/foliage_detail_binding/)'",
+          "ask": "Trace both configurations from setup to detail staging. Does refusal precede product resolution, lease creation for the binding, allocation and upload, including when a rigid draw enables detail? Does the public placement documentation give the same remedy?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "A forest view that has not changed costs no work for each plant",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "As lean as the instance path of a shipped open-world renderer: what a plant is gets computed once when it is bound, and a frame in which nothing changed uploads nothing. What is drawn does not change by one instance.",
+      "quality_bar": "A held view does no per-plant staging once history settles. A walk visits local candidates and required casters while retaining off-trail detail. Ordered submissions match exhaustive selection.",
       "items": [
         {
           "id": "WP5.1",
@@ -326,6 +358,17 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": ""
+        },
+        {
+          "id": "WP5.3",
+          "statement": "The staging checker compares a generated forest with and without remote rejected cells on Mac Metal and hardware Chrome. The full case has at least 126,041 distinct sites and 355,630 tier entries. For the held, travelling, off-trail and return frames in the design it verifies matching ordered output against exhaustive selection, including actual off-trail near detail. After history settles, a repeated frame visits zero entries in admission and staging. During local motion, adding remote cells wholly outside both views and caster demand adds zero entry visits and the full case visits fewer distinct entries than the stand contains. Reject missing or mismatched before/after forest records, absent cost fields, extra uploads over baseline or a whole-frame collapse under the canopy rule. Report costs by target in the log.",
+          "check": "python3 scripts/check_canopy_cost.py staging",
+          "ask": "Trace candidate discovery, history advance and submission, including the Sun and mirror. Do the counters cover entry visits in clears, copies, comparisons and scans even when no instance is emitted? Can a rejected cell force any of these over its entries after bind?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

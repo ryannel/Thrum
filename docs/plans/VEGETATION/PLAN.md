@@ -34,13 +34,21 @@ Take the [material repair](DESIGN.md#batch-materials-wp12) after WP11 in the sam
 repair group behind track 12 round one, before WP5 and all unstarted features. Reproduce the
 silent failure before changing promotion. Use generated inputs only.
 
+## WP14 Batch setup names and refuses unsupported detail normals
+
+Take the [setup repair](DESIGN.md#batch-detail-normals-wp14) after WP12 behind track 12
+round one, before WP5 and all unstarted features. Return the diagnostic and a supported
+mixed placement example to the lead for the valley handoff.
+
 ## WP5 A forest view that has not changed costs no work for each plant
 
 The code review's AS1-1. [Staging plants each frame](DESIGN.md#staging-plants-each-frame-wp5) Add the counts and
 take the `before` half of the record on the otherwise unchanged stage paths before changing them, because it
 cannot be taken afterwards. `scripts/prove_vegetation_ridge.py` already runs the four held ridge views and the
 ridge walk on both targets, and `FoliageDraws` already reaches its records. The record's timings are taken
-beside other builders and are a tripwire; the counts are what the check holds.
+beside other builders and are a tripwire; the counts are what the check holds. Include the generated forest walk and its reduced
+control in the baseline before changing admission. Keep the off-trail sites resident in
+both. Return the visit counts and costs by target to the lead.
 
 ## Open for the user
 

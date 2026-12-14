@@ -88,3 +88,7 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
 - 2026-12-14 Design review at `0f55600de0fc`, Must Fix 1. WP12.1 now checks two points in one triangle
   against the rigid draw in both views. Passing the planting root throughout would miss the height split.
   WP12.2 and WP12.3 inspect the same split on solid and cutout cards on Mac and Chrome.
+- 2026-12-14 Owner via valley handoff. “Outcome: detail relief that works in batches, or a refusal at setup that names the binding. Never silent residency.”
+  WP14 chooses setup refusal after WP12. “Put item 1 ahead of other unstarted feature work, behind round one.”
+- 2026-12-14 Owner via valley handoff. “Outcome: spatial or incremental admission, so a game can keep off-trail near detail without visiting the whole stand every frame.”
+  WP5 includes moving admission and generated forest costs. “The measurements were taken under concurrent load and are diagnostic.”

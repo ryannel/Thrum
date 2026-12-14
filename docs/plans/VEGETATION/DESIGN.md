@@ -144,6 +144,27 @@ matched ticks. Only the device can show which compiled variant the submitted fra
 Extend the existing small Metal cooked-view case. Keep private valley assets, binaries,
 captures and receipts out of qualification and source control.
 
+## Batch detail normals (WP14)
+
+A game placing stones, stumps or plants in a batch must learn at setup when the requested
+relief cannot appear. At 3700e1af9 the placement loader stages the detail texture while
+both foliage forward paths in `draw/foliage.rs` use the ordinary scene entry. WP12's
+material hook does not evaluate that normal. Choose refusal now. Supporting relief would
+require proving the projection, deformed surface and two-sided lighting in both views.
+
+In `thrum-asset-gpu`, validate the final `MeshPlacement` at `CookedAssets::new` before
+CONTENT-LOOP's mapped or fetched resolution and staging. Any `detail_normal` binding
+on a `FoliageBatch` fails the whole setup through the existing placement error boundary.
+Name the index, mesh, batch mode, field and bound texture. Tell the caller to omit the
+binding on the batch. Zero strength still requests residency. Never strip the binding
+silently or change a rigid neighbour sharing its texture. A rejected setup costs zero
+detail allocations, uploads or resident bytes and cannot replace a live contribution.
+
+VEGETATION owns this batch restriction and the placement API documentation. COOKED-DRAW
+keeps its rigid world-projected relief and CONTENT-LOOP keeps its product, validation,
+deduplication and publication rules. Neither needs an interface change. WP8's authored
+UV tangent maps are separate. Use generated placements only for the regression.
+
 ## Instance colour (WP13)
 
 Expose an optional planting-ID to RGB input on the existing cooked scene configuration
@@ -348,14 +369,31 @@ The code review of 12 December found (AS1-1, also filed as PERF2-2 and AS2-5) th
 `crates/thrum-asset-gpu/src/draw/foliage.rs` and `draw/foliage/impostor.rs` redo fixed work for every plant, in
 every view, every frame: each plant's model matrix is derived again from its root, scale and turn in f64, the
 working lists are allocated afresh, and the whole admitted list is written to the GPU even when it equals what
-the buffer already holds. It reaches every impostor batch and every geometry batch with a detail band. The cost
-was estimated, never measured. Main is unchanged in these files since the review.
+the buffer already holds. It reaches every impostor batch and every geometry batch with a detail band.
+The valley ground-cover removal changed several costs together under load.
+Measure admission separately. A player can turn away from the trail and walk into dense
+near cover anywhere in the resident stand.
 
-- **What a plant is, is computed once.** At bind a batch keeps each plant's model matrix, wind phase, scale,
-  crown pivot and rest box. No stage path derives a placement again.
-- **Selection stays on the CPU, a view at a time, and keeps its working lists.** Each view still tests its cells
-  and plants and applies the same band, hysteresis and history rules, so what is drawn does not change by one
-  instance. The lists it fills live on the batch and are reused; a steady frame allocates nothing a plant long.
+- **Prepare once.** Keep each entry's matrix, phase, scale, pivot and rest bounds at bind.
+  Index conservative spatial groups within large batches so even one spread-out batch
+  can skip remote sites. Bound all member sizes, wind displacement and the widest retained
+  band. Use the existing CPU selection on both targets. A cache keyed only by the camera
+  would miss the moving case. A GPU compaction pass would still scan its input and need
+  to preserve submitted history and order.
+- **Visit candidates only.** Query separately for the main and reflected eyes and retain
+  Sun-only candidates even behind the eye. Reject a group only when no member can contribute
+  under the existing view, band and caster rules. Where a caster volume is unavailable
+  at staging, retain possible casters. Descend on uncertain bounds, including WP11's depth
+  guard. Apply exact tests at leaves. Restore original entry order within visible and
+  Sun-only lists and keep boxes aligned. Preserve unbanded cell behaviour and bypass.
+- **Reuse submitted selections.** Track active entries sparsely per view and tier. Advance
+  exits and history flags without clearing or copying stand-sized arrays. Commit history
+  only on submission. Once stable, reuse lists, counts and buffer state without even a
+  per-entry equality scan. Invalidate affected results on changed view or slot, extent,
+  wind envelope, Sun, culling mode, history reset or publication. Keep the small time
+  sample independent. Discarded work must leave the next draw with matching buffer data.
+  Bind or evict the index with its resident batch. GAME-SDK WP84 owns streaming policy.
+  No CONTENT-LOOP format or COOKED-DRAW interface change is needed.
 - **A buffer is written when its contents change, and only then.** The instance data of a view depend on that
   view's admitted plants and their order, each plant's history flag and, for a far crown, the atlas views chosen
   from the eye. The Sun caster instances of a far crown depend on the admitted casters and the direction to the
@@ -365,10 +403,31 @@ was estimated, never measured. Main is unchanged in these files since the review
   derived, instance buffer writes and instance bytes written, and the processor time the stage paths took. The
   canopy cost checker gains a `staging` record of them, taken on the unchanged code first.
 
-Moving selection to the GPU (a compute pass that compacts into an indirect draw, the review's further remedy)
-is not planned. On a moving camera each view still tests every plant of a visible or casting cell and rewrites
-far crowns whose atlas views changed, and the `staging` record says what that costs on both targets. A planner
-takes it up if that record or WP4's `cover` record shows it matters.
+### Forest cost and controls
+
+Generate at least 126,041 sites across at least 355,630 tier entries, split below the
+65,536 per-batch limit. A full pass over two views alone would touch 711,260 entries
+at that scale, before separate caster work. Charge storage per entry even where tiers
+share a site. Report bind time, index and prepared bytes, peak scratch and GPU buffer
+bytes. Bound recurring work by groups visited, candidate entries, prior active entries
+that leave and output size. A wide view or Sun may legitimately select the stand.
+
+Keep identical local entries in both arms, including a large batch spanning many cells,
+a casting tree with a mirror-only neighbour and noncasting near cover. In the full arm
+add distant, wholly rejectable noncasting cover to those same batches. Hold until
+history settles, walk across cell and band boundaries, turn off trail to reveal previously
+hidden close cover, then retrace and hold. Pin poses, ticks, extent and lighting across
+runs. Compare ordered IDs, tiers, history flags, atlas data and caster boxes per frame
+against a separate exhaustive replay. Check dropped submission and re-entry on CPU.
+
+For both arms before and after, use the same capture-off runs as the ridge protocol on
+each target. Count groups, distinct entries and total entry visits by view and Sun,
+including history maintenance and buffer comparisons. Record staging CPU time, host
+drain and frame CPU time, instance counts, writes, bytes, whole-frame time and load.
+Separate downstream cascade draws from admission. Keep the exhaustive oracle outside
+timing. Apply the canopy collapse tripwire to matched runs. The private observations
+are diagnostic only. Use independent generated data and routes throughout. Keep private
+inputs and records local and outside qualification and source control.
 
 WP4's carpet keeps the same rule at its far higher counts: its work each frame is by cell, and nothing is
 computed or uploaded for a plant that did not change.
