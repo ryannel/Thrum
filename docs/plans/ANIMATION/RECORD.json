@@ -323,34 +323,29 @@
         "at": "2026-12-13T22:49:41Z"
       },
       "ready_for_review": {
-        "commit": "a49e66437aeacc445f81b405505fae7095f4bede",
-        "checked": "a49e66437aeacc445f81b405505fae7095f4bede",
-        "at": "2026-12-14T12:34:51Z",
+        "commit": "8e4ff05d3cbfce0f52b3b182a3cb0a96f5208fcd",
+        "checked": "8e4ff05d3cbfce0f52b3b182a3cb0a96f5208fcd",
+        "at": "2026-12-14T21:58:36Z",
         "reused": [
           "WP3.3",
-          "WP3.4",
-          "WP3.6"
+          "WP3.4"
         ],
-        "host": "codex",
-        "model": "gpt-6.3-astra",
-        "effort": "low",
-        "observed": {
-          "model": "gpt-6.3-astra",
-          "effort": "low"
-        },
-        "cli": "codex-cli 0.177.4",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
         "path": "headless",
         "usage": {
-          "input": 523434,
-          "cached": 57151693,
-          "output": 94083,
-          "turns": 7
+          "cached": 49273132,
+          "output": 276152,
+          "turns": 3
         },
         "session_usage": {
-          "input": 523434,
-          "cached": 57151693,
-          "output": 94083,
-          "turns": 7
+          "input": 0,
+          "cached": 49273132,
+          "output": 276152,
+          "turns": 3
         }
       }
     },
