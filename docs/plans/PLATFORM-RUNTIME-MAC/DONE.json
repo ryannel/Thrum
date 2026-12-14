@@ -547,7 +547,7 @@
     {
       "id": "WP17",
       "name": "Mac power and process checks still find the right records when another app emits invalid UTF-8",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "With a malformed byte in a name, the same PIDs, events and counts survive as in a clean report. A failed command still reports failure where checked.",
       "items": [
         {
@@ -558,8 +558,8 @@
           "ask": "Do the Mac Python readers of pmset reports, system-wide ps listings, ioreg, system_profiler and the ColorSync log tolerate malformed captured output on both streams while retaining valid text, existing command failure handling and the filters that select records?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17/proof.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17-review.md"
         }
       ],
       "failed_reviews": 0,

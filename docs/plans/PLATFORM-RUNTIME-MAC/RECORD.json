@@ -1118,7 +1118,30 @@
     },
     "WP17": {
       "definitions": "81bc867965c34b77b655bf8f9a9d6d50a2416f7558534d7edf50f52310d226ff",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ad3f75125b2d8a0fb6380c82ba92b327f36c2dd0",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17-review.md",
+          "items": {
+            "WP17.1": "pass"
+          },
+          "summary": "WP17 passes. Every Mac Python reader of `pmset -g`, system-wide `ps` listings, `ioreg`, `system_profiler` and the ColorSync unified log in `scripts/` now decodes captured output with `encoding=\"utf-8\", errors=\"replace\"`, preserving valid text, line boundaries, record selection and command-failure handling while keeping strict decoding for Thrum's own protocols and files. Both `SystemReportTests` and my additional synthetic byte probes passed without creating a virtual display or touching the display host.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 7439854,
+            "output": 58918,
+            "turns": 1
+          },
+          "at": "2026-12-14T13:40:02Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The workspace-tests main-branch check failed at d49ed7bd9478. The failing test was scripts/test_background_launch.py, Di",
@@ -1145,6 +1168,13 @@
           "output": 62316,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ad3f75125b2d8a0fb6380c82ba92b327f36c2dd0",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17-review.md",
+        "checked": "9b67bbbcd1a7501facd88882634814508dc50d4d",
+        "at": "2026-12-14T13:40:02Z"
       }
     }
   },
