@@ -4840,7 +4840,7 @@
         {
           "verdict": "fail",
           "commit": "7c9ed15e5845cb6582a8dfcdcaf8753bcfd1f931",
-          "review": ".orchestrate/evidence/CLOUDS/WP47-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP47-review-1.md",
           "items": {
             "WP47.1": "pass",
             "WP47.2": "fail",
@@ -4879,6 +4879,40 @@
             "turns": 1
           },
           "at": "2026-12-13T19:04:53Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "9f4c7ac22a3ca6b2739ab4f8131bfa3951785582",
+          "review": ".orchestrate/evidence/CLOUDS/WP47-review.md",
+          "items": {
+            "WP47.1": "fail",
+            "WP47.2": "pass",
+            "WP47.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "The after window predates the production lighting and resolve repairs",
+              "item": "WP47.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP47 fails on the cost record. The repaired release preserves WP46\u2019s banks on Metal and Chrome, and all three previous Must Fixes are resolved. The measured saving belongs to an earlier renderer, so the record does not establish that the lighting and whole-frame costs are still lower after the repairs.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 277458,
+            "cached": 11881216,
+            "output": 19138,
+            "turns": 1
+          },
+          "at": "2026-12-14T01:06:43Z"
         }
       ],
       "authorised": {
