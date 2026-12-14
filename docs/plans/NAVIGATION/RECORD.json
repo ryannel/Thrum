@@ -646,7 +646,7 @@
         {
           "verdict": "fail",
           "commit": "9330e6ecf4e71ff672c17cc0a6d58a23fbabf6df",
-          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review-4.md",
           "items": {
             "WP8.1": "fail",
             "WP8.2": "pass",
@@ -682,6 +682,41 @@
             "turns": 1
           },
           "at": "2026-12-13T23:04:02Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "36da1c4bbe1dd7cd26a268140a263125c38a8b11",
+          "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Decoded stop on the correct segment lets the walker cross a shut gate before stopping",
+              "repeat": false
+            }
+          ],
+          "summary": "WP8 fails because a one-byte change to an on-segment gate stop lets the walker walk through a shut nav gate and wait more than ten metres beyond it. All five listed proofs pass, including the corrected closed-room endpoint and the panic-safety sweep. The seven earlier findings are resolved within their stated bounds.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 64449,
+            "cached": 794624,
+            "output": 4545,
+            "turns": 1
+          },
+          "at": "2026-12-14T00:29:18Z"
         }
       ],
       "authorised": {

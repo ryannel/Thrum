@@ -727,7 +727,7 @@
     {
       "id": "WP8",
       "name": "A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: a route at rest asks for no search, and no bytes given to the decoder can make the route pass panic, the same on every device.",
       "items": [
         {
@@ -748,9 +748,9 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
-          "verdict": "fail",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
         {
@@ -770,8 +770,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -800,8 +800,8 @@
             "examples/trek-routes/"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -830,8 +830,8 @@
             "examples/trek-routes/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         },
@@ -860,22 +860,17 @@
             "examples/trek-routes/"
           ],
           "target": "ios-sim",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP8/room-stops.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP8-review.md"
         }
       ],
-      "failed_reviews": 4,
+      "failed_reviews": 5,
       "failed_reviews_with_repeat": 0,
       "findings": [
         {
-          "name": "Decoded gate stop lies beyond its segment and directs the walker through a shut nav gate",
-          "repeat": false
-        },
-        {
-          "name": "Closed-room route stops farther away than a reachable point",
-          "item": "WP8.1",
+          "name": "Decoded stop on the correct segment lets the walker cross a shut gate before stopping",
           "repeat": false
         }
       ]
