@@ -18,7 +18,10 @@
       "output": 28636,
       "turns": 1
     },
-    "at": "2026-12-14T20:38:40Z"
+    "at": "2026-12-14T20:38:40Z",
+    "items_owed": [
+      "WP30"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -2554,6 +2557,15 @@
         "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:",
         "at": "2026-12-14T20:33:18Z"
       }
+    },
+    "WP30": {
+      "definitions": "9565e71f957a8da2852d9355f431afe4fdc6421623a824c377b07e872f6e1415",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "ATMOSPHERE WP25 (Ground fog softens a wooded ridge without showing a second Sun) is Done, and the valley showcase confir",
+        "at": "2026-12-14T21:02:18Z"
+      }
     }
   },
   "tasks": [
@@ -2768,11 +2780,15 @@
     {
       "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:\n\n1. examples/v1-game/examples/ridge.rs uses thrum_app (lines 8 and 368), which isn't available for that target. ATMOSPHERE WP25 added it (e38d90a8e, 08ccb2ec6). WP25 is Done.\n2. crates/thrum-render/src/runtime/tests/device/native.rs (lines 264, 320, 350 and 401) calls crate::synthetic::native_witness::test_support::native_records, which doesn't exist for that target. APPLE-PRESENTATION WP27 changed it in 9903a54e5. WP27 is still building.\n\nThe logs are in /Users/ryannel/Workspace/thrum/.git/orchestrate/main-checks/cross-target/logs/20261214-202624-3ecba15d9a60-3844-731.stderr.\n\nOutcome: main's cross-target check passes again. Plan the fix for break 1 in ATMOSPHERE. Fold break 2 into APPLE-PRESENTATION WP27's open work, or plan it as a fix there. Also find out why the merge check let a target-specific compile break through, and plan that guard in GATE-TIME if it's cheap.",
       "at": "2026-12-14T20:33:18Z"
+    },
+    {
+      "task": "ATMOSPHERE WP25 (Ground fog softens a wooded ridge without showing a second Sun) is Done, and the valley showcase confirms it on still views: on Metal and Chrome the Sun now hides behind a 1.01 m trunk and two ridge crossings, the mist stays, and the Sun still shows through an opening.\n\nIn motion it still fails. On the real Metal walk at 86c5bf423, with TAAU, the Sun's disk comes through the trunk, disappears, then shows through again before the trunk's edge. The camera poses and simulation times match an earlier walk exactly, so this is the engine and not the scene.\n\nOutcome: a Sun disk hidden by an opaque object stays hidden for the whole crossing while the camera moves, with temporal upscaling on, and an opening in the same view stays bright. The valley has since found that the crossing also fails with a stationary camera held at the same poses, so camera motion and temporal history are not the cause. Plan a fix work package in ATMOSPHERE, or in the module that owns the cause if it sits elsewhere, proved on a Thrum-owned crossing at both held and moving poses.\n\nThe valley's reproduction, video and frames are in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/atmosphere-wp25-controls.md (last section), and in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/wp25-moving-crossing.md, whose Held poses section has a shorter 14-pose reproduction with matched pairs. They are private and local only: use them to diagnose, never in qualification or source control.\n\nAn earlier planner turn on this task finished, but its plan couldn't merge because docs/plans/ATMOSPHERE/LOG.md changed meanwhile. Its work is in the stash 'planner: ATMOSPHERE WP25 (Ground fog softens a wooded ridge without s' (git stash list; read it with git stash show -p). Reuse it on the current main and redo only the conflicting LOG.md lines.",
+      "at": "2026-12-14T21:02:18Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T20:33:18Z"
+    "at": "2026-12-14T21:02:18Z"
   },
   "design_history": [
     {
