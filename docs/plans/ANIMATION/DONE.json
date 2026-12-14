@@ -574,7 +574,7 @@
     {
       "id": "WP4",
       "name": "Each device skins the way that measured fastest for it",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Nothing looks different: Red Dead Redemption 2's deer, as WP1 and WP3 left them, on either skinning path. The gain is the measured one.",
       "items": [
         {
@@ -582,8 +582,8 @@
           "statement": "With skinning once forced on, the clearing's pace take and views take and the herd take look the same as with vertex skinning.",
           "inspect": "Run the clearing's pace take and views take and the herd take on the Mac, each once with vertex skinning and once with skinning once forced on. The views take has several near and mid animals, each seen at once in the main view, reflected in the pool and casting a shadow in both. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. In the views take, do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both runs? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.1.md; .orchestrate/evidence/ANIMATION/WP4/mac-metal/parity.json; .orchestrate/evidence/ANIMATION/WP4/mac-metal/",
           "verdict": "",
           "review": ""
         },
@@ -592,8 +592,8 @@
           "statement": "With skinning once forced on, the clearing's pace take and views take and the herd take look the same as with vertex skinning.",
           "inspect": "Run the clearing's pace take and views take and the herd take in hardware Chrome, each once with vertex skinning and once with skinning once forced on. The views take has several near and mid animals, each seen at once in the main view, reflected in the pool and casting a shadow in both. Inspect the paired T2 fixed and realtime sequences side by side at normal size. 1. Seen whole, could you tell the two runs apart? 2. In the views take, do the animals' bodies, shadows and mirror images hold the same poses at the same moments in both runs? 3. Is any limb torn, missing, a frame late or left behind in a shadow or the mirror? 4. Do moving limbs stay as sharp as with vertex skinning, with no added smear or ghost?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.2.md; .orchestrate/evidence/ANIMATION/WP4/chrome-webgpu/parity.json; .orchestrate/evidence/ANIMATION/WP4/chrome-webgpu/",
           "verdict": "",
           "review": ""
         },
@@ -615,8 +615,8 @@
             "crates/thrum-render/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.3-trace.md; .orchestrate/evidence/ANIMATION/WP4/WP4-checks.log",
           "verdict": "",
           "review": ""
         },
@@ -639,8 +639,8 @@
           ],
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.4-trace.md; .orchestrate/evidence/ANIMATION/WP4/WP4-checks.log",
           "verdict": "",
           "review": ""
         },
@@ -650,8 +650,8 @@
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP4",
           "ask": "Do the two retained run logs for each device support the default the code sets for that device, by the design's rule? Do the rows state which path ran, from the path's own report, so a fallback cannot stand in for skinning once?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.5-note.md; .orchestrate/evidence/ANIMATION/WP4/cost/summary.json; .orchestrate/evidence/ANIMATION/WP4/cost/",
           "verdict": "",
           "review": ""
         }

@@ -303,6 +303,8 @@ pub struct SceneSurface<'a> {
     pub queue: &'a wgpu::Queue,
     /// Device generation; resources from another generation must not be used.
     pub generation: u64,
+    /// Adapter identity and backend facts of this generation.
+    pub adapter: &'a wgpu::AdapterInfo,
     /// Device features and limits of this generation.
     pub features: wgpu::Features,
     /// Adapter execution flags; unknown on an adapter-less record.

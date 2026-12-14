@@ -96,6 +96,13 @@ impl Bound {
             .any(crate::skin::draw::Instance::selects_far)
     }
 
+    /// Whether a frame drawing this set dispatches compute-once skinning work.
+    pub(crate) fn skins_compute(&self) -> bool {
+        self.skins
+            .iter()
+            .any(crate::skin::draw::Instance::needs_compute_skin)
+    }
+
     pub(crate) fn select_lods(&self, frame: &ContributionFrame) {
         for lod in &self.lods {
             let (level, visible) = lod.select(frame);
@@ -558,10 +565,14 @@ impl Pipelines {
             queue: surface.queue.clone(),
             mesh,
             skin: (!config.skinned.is_empty()).then(|| {
+                let selection = config
+                    .skinning
+                    .resolve(&crate::SkinningCapabilities::from_surface(surface));
                 crate::skin::draw::Pipelines::new(
                     surface,
                     target,
                     config.skinned.iter().any(|s| s.tiers),
+                    selection,
                 )
             }),
             #[cfg(target_os = "macos")]
@@ -1019,6 +1030,9 @@ impl Pipelines {
             }
         }
         if let Some(skin) = &self.skin {
+            let selection = skin.selection();
+            stats.skinning_path = Some(selection.path);
+            stats.skinning_fallback = selection.reason;
             skin.stage_far(
                 &self.device,
                 &self.queue,
@@ -1422,7 +1436,7 @@ impl Pipelines {
         mesh: Option<&MeshPipelines>,
         view_offset: u32,
         draw_skinned: bool,
-    ) {
+    ) -> usize {
         let pipelines = mesh.unwrap_or(&self.mesh);
         let (main, stages) = pipelines
             .dry
@@ -1432,8 +1446,9 @@ impl Pipelines {
                 (&dry.main, dry.stages.as_ref())
             });
         Self::draw_meshes(bound, pass, main, stages, view_offset);
+        let mut skin_draws = 0;
         if draw_skinned && let Some(skin) = &self.skin {
-            skin.draw(&bound.skins, pass, self.draws_dry());
+            skin_draws = skin.draw(&bound.skins, pass, self.draws_dry());
         }
         if let Some((group, _)) = &bound.volume {
             pass.set_pipeline(&self.volume);
@@ -1453,6 +1468,7 @@ impl Pipelines {
                 impostor.draw(batch, pass);
             }
         }
+        skin_draws
     }
 
     pub(crate) fn draw_ambient_receivers(

@@ -70,7 +70,17 @@ pub(super) fn run(output: &Path) -> Outcome {
         extra: &[5.],
         realtime: Some((0., if name == "travel" { 10. } else { 3. })),
     });
-    let takes = if super::herd::enabled() {
+    let views = [Take {
+        name: "views",
+        shot: 0,
+        start: 0.5,
+        step: 0.6,
+        extra: &[4.2, 7.8],
+        realtime: Some((0.0, 5.0)),
+    }];
+    let takes = if super::views::enabled() {
+        &views[..]
+    } else if super::herd::enabled() {
         &herd[..]
     } else {
         &TAKES[..]

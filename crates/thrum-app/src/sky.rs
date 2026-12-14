@@ -769,6 +769,8 @@ pub struct SkyGame {
     /// The files `reload` reads, watched by the window and a live capture.
     #[cfg(target_os = "macos")]
     reload_files: Vec<PathBuf>,
+    #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+    cooked_stats: Option<Arc<Mutex<CookedStats>>>,
 }
 
 impl SkyGame {
@@ -882,6 +884,8 @@ impl SkyGame {
             reload: None,
             #[cfg(target_os = "macos")]
             reload_files: Vec::new(),
+            #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+            cooked_stats: None,
         }
     }
 
@@ -1183,8 +1187,14 @@ impl SkyGame {
         initial: Option<(&str, &str)>,
         textures: &[&str],
     ) -> Result<(Self, thrum_asset_gpu::ProductLease), CookedSetupError> {
-        let (game, lease, _) =
-            self.with_cooked_draws(meshes, Vec::new(), false, initial, textures)?;
+        let (game, lease, _) = self.with_cooked_draws(
+            meshes,
+            Vec::new(),
+            false,
+            thrum_asset_gpu::SkinningRequest::Auto,
+            initial,
+            textures,
+        )?;
         Ok((game, lease))
     }
 
@@ -1199,8 +1209,27 @@ impl SkyGame {
         skins: Vec<SkinnedPlacement>,
         isolate_skin_draw: bool,
     ) -> Result<(Self, Arc<Mutex<CookedStats>>), CookedSetupError> {
+        self.with_skinned_meshes_request(
+            meshes,
+            skins,
+            isolate_skin_draw,
+            thrum_asset_gpu::SkinningRequest::Auto,
+        )
+    }
+
+    /// Draw skinned and static meshes with an explicit skinning path request.
+    ///
+    /// # Errors
+    /// Returns the same asset and placement errors as [Self::with_meshes].
+    pub fn with_skinned_meshes_request(
+        self,
+        meshes: Vec<MeshPlacement>,
+        skins: Vec<SkinnedPlacement>,
+        isolate_skin_draw: bool,
+        skinning: thrum_asset_gpu::SkinningRequest,
+    ) -> Result<(Self, Arc<Mutex<CookedStats>>), CookedSetupError> {
         let (game, _, stats) =
-            self.with_cooked_draws(meshes, skins, isolate_skin_draw, None, &[])?;
+            self.with_cooked_draws(meshes, skins, isolate_skin_draw, skinning, None, &[])?;
         Ok((game, stats))
     }
 
@@ -1209,6 +1238,7 @@ impl SkyGame {
         meshes: Vec<MeshPlacement>,
         skins: Vec<SkinnedPlacement>,
         isolate_skin_draw: bool,
+        skinning: thrum_asset_gpu::SkinningRequest,
         initial: Option<(&str, &str)>,
         textures: &[&str],
     ) -> Result<(Self, thrum_asset_gpu::ProductLease, Arc<Mutex<CookedStats>>), CookedSetupError>
@@ -1229,6 +1259,7 @@ impl SkyGame {
         let status_names = names.clone();
         let mut config = CookedConfig::new(source, meshes);
         config.skinned = skins;
+        config.skinning = skinning;
         config.isolate_skin_draw = isolate_skin_draw;
         config.leased = textures
             .iter()
@@ -1253,6 +1284,8 @@ impl SkyGame {
         }
         let kept = Arc::clone(&stats);
         let observation = Arc::clone(&stats);
+        #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+        let capture_stats = Arc::clone(&stats);
         let mut shown = 0;
         let mut game =
             self.with_contribution(Box::new(assets), move || match cooked_status(&stats) {
@@ -1282,6 +1315,10 @@ impl SkyGame {
                     status
                 }
             });
+        #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+        {
+            game.cooked_stats = Some(capture_stats);
+        }
         game.kept = Some(Box::new(move || {
             kept.lock()
                 .map_or_else(|_| Vec::new(), |stats| {
@@ -1763,6 +1800,33 @@ fn cooked_status(stats: &Mutex<CookedStats>) -> ContentStatus {
         (Some(generation), _) => ContentStatus::Drawn(generation),
         (None, Some(error)) => ContentStatus::Failed(error.clone()),
         (None, None) => ContentStatus::Loading,
+    }
+}
+
+/// Read one query parameter from the browser URL (returns `None` off wasm32 or when absent).
+#[must_use]
+pub fn browser_query_param(name: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let window = web_sys::window()?;
+        let location =
+            js_sys::Reflect::get(&window, &wasm_bindgen::JsValue::from_str("location")).ok()?;
+        let search = js_sys::Reflect::get(&location, &wasm_bindgen::JsValue::from_str("search"))
+            .ok()?
+            .as_string()?;
+        let query = search.strip_prefix('?').unwrap_or(&search);
+        for pair in query.split('&') {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            if key == name {
+                return Some(value.to_owned());
+            }
+        }
+        None
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = name;
+        None
     }
 }
 

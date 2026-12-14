@@ -22,6 +22,7 @@ mod gait;
 mod ground;
 mod herd;
 mod route;
+mod views;
 
 use gait::{MIRROR_X, mirror};
 use route::{
@@ -63,7 +64,8 @@ fn main() {
     thrum_app::sky::run(
         thrum_app::Config::new("fauna-clearing", "Roe clearing"),
         || {
-            build(false)
+            let isolate = thrum_app::sky::browser_query_param("isolate").is_some();
+            build(isolate)
                 .map(|(game, _)| game)
                 .map_err(thrum_app::sky::SkyBuildError::Scene)
         },
@@ -72,11 +74,24 @@ fn main() {
 
 type Built = (SkyGame, Arc<Mutex<CookedStats>>);
 
+fn requested_skinning() -> thrum_asset_gpu::SkinningRequest {
+    let raw = thrum_app::sky::browser_query_param("skinning")
+        .or_else(|| option_env!("THRUM_SKINNING").map(str::to_owned))
+        .or_else(|| std::env::var("THRUM_SKINNING").ok());
+    raw.as_deref()
+        .and_then(thrum_asset_gpu::SkinningRequest::parse)
+        .unwrap_or(thrum_asset_gpu::SkinningRequest::Auto)
+}
+
 fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
-    if herd::enabled() {
-        return herd::build(isolate_skin_draw, true);
+    let skinning = requested_skinning();
+    if views::enabled() {
+        return views::build(isolate_skin_draw, skinning);
     }
-    build_on(isolate_skin_draw, true)
+    if herd::enabled() {
+        return herd::build(isolate_skin_draw, true, skinning);
+    }
+    build_on(isolate_skin_draw, true, skinning)
 }
 
 /// The clearing, its animals standing on the published ground when `grounded`; without it they
@@ -86,7 +101,11 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     clippy::cast_sign_loss,
     reason = "the shot slider admits only finite integers from 0 to 18"
 )]
-fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Error>> {
+fn build_on(
+    isolate_skin_draw: bool,
+    grounded: bool,
+    skinning: thrum_asset_gpu::SkinningRequest,
+) -> Result<Built, Box<dyn Error>> {
     let mut controls = Controls::new();
     let side = controls
         .slider(
@@ -178,7 +197,8 @@ fn build_on(isolate_skin_draw: bool, grounded: bool) -> Result<Built, Box<dyn Er
             mirror(seconds, shown)
         }),
     );
-    let (game, stats) = game.with_skinned_meshes(landscape(), skins, isolate_skin_draw)?;
+    let (game, stats) =
+        game.with_skinned_meshes_request(landscape(), skins, isolate_skin_draw, skinning)?;
     let follow = Arc::clone(&state);
     let game = game.with_endpoint_camera(move |source, alpha| {
         let shot = Shot::from_index(follow.shot.load(Ordering::Relaxed));

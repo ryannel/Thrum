@@ -27,6 +27,7 @@ from pathlib import Path
 import platform
 import statistics
 import subprocess
+import sys
 import threading
 import time
 
@@ -174,7 +175,144 @@ def check_ground(evidence):
     print(json.dumps(figures, indent=2))
 
 
+def check_wp4_arm(directory, take, backend_token):
+    record = json.loads((directory / "run.json").read_text())
+    for name in ("build", "system", "binary_sha256", "store_head_sha256", "logical_cpus"):
+        assert record[name], f"{directory}: missing {name}"
+    assert len(record["concurrent_load"]) >= 2, f"{directory}: missing concurrent load"
+    for row in record["concurrent_load"]:
+        assert len(row["load_1_5_15"]) == 3 and all(math.isfinite(x) and x >= 0 for x in row["load_1_5_15"])
+    for name in ("adapter.txt", "vertex.csv", "compute_once.csv"):
+        assert digest(directory / name) == record["inputs"][name], f"{directory}: changed {name}"
+    adapter = (directory / "adapter.txt").read_text()
+    assert backend_token in adapter and "Viewport:" in adapter and "TimerResolutionNs:" in adapter, \
+        f"{directory}: adapter.txt missing backend/viewport/timer resolution"
+
+    num_fields = (
+        "skin_compute_dispatches", "instances", "views", "joints", "sampled_joints",
+        "near", "mid", "far", "main_draws", "secondary_draws", "main_shadow_draws",
+        "secondary_shadow_draws", "skinning_pass_gpu_ns", "skinned_draws_gpu_ns",
+        "frame_gpu_ns", "frame_cpu_ns", "animation_cpu_ns", "timer_resolution_ns",
+        "palette_bytes", "record_bytes",
+    )
+    out = {
+        "build": record["build"],
+        "adapter": adapter.splitlines()[0],
+        "viewport": next(line for line in adapter.splitlines() if line.startswith("Viewport:")),
+        "load_1min": [round(row["load_1_5_15"][0], 2) for row in record["concurrent_load"][::max(1, len(record["concurrent_load"]) // 6)]],
+    }
+    seconds = {}
+    for arm, expected_path in (("vertex", "vertex"), ("compute_once", "compute-once")):
+        with (directory / f"{arm}.csv").open() as stream:
+            raw_rows = list(csv.DictReader(stream))
+        assert len(raw_rows) == SAMPLES, f"{directory} {arm}: expected {SAMPLES} samples, got {len(raw_rows)}"
+        rows = []
+        for row in raw_rows:
+            assert row["skinning_path"] == expected_path, \
+                f"{directory} {arm}: expected skinning_path={expected_path}, got {row['skinning_path']}"
+            parsed = {"sample": int(row["sample"]), "seconds": float(row["seconds"]), "submission": int(row["submission"])}
+            for key in num_fields:
+                val = float(row[key])
+                assert math.isfinite(val) and val >= 0.0, f"{directory} {arm}: non-finite {key}={val}"
+                parsed[key] = val
+            rows.append(parsed)
+        assert [r["sample"] for r in rows] == list(range(SAMPLES)), f"{directory} {arm}: sample indices"
+        assert all(a["submission"] < b["submission"] for a, b in zip(rows, rows[1:])), f"{directory} {arm}: submissions"
+        seconds[arm] = [round(r["seconds"], 6) for r in rows]
+        for r in rows:
+            assert r["joints"] > 0, f"{directory} {arm}: missing joints"
+            assert r["frame_gpu_ns"] > 0, f"{directory} {arm}: missing frame_gpu_ns"
+            assert r["frame_cpu_ns"] > 0, f"{directory} {arm}: missing frame_cpu_ns"
+            assert r["timer_resolution_ns"] > 0, f"{directory} {arm}: missing timer_resolution_ns"
+            if take == "views":
+                assert r["instances"] == 8, f"{directory} {arm}: expected 8 views instances, got {r['instances']}"
+                assert r["near"] > 0 and r["mid"] > 0 and r["far"] == 0, \
+                    f"{directory} {arm}: views take must have near and mid animals (near={r['near']} mid={r['mid']} far={r['far']})"
+                assert r["near"] + r["mid"] == 8
+                assert r["main_draws"] == 8, f"{directory} {arm}: main_draws={r['main_draws']}"
+                assert r["secondary_draws"] == 8, f"{directory} {arm}: secondary_draws={r['secondary_draws']}"
+                assert r["main_shadow_draws"] >= 8, f"{directory} {arm}: main_shadow_draws={r['main_shadow_draws']}"
+                assert r["secondary_shadow_draws"] >= 8, f"{directory} {arm}: secondary_shadow_draws={r['secondary_shadow_draws']}"
+                assert r["views"] >= 4, f"{directory} {arm}: views={r['views']}"
+                expected_dispatches = 8 if arm == "compute_once" else 0
+                assert r["skin_compute_dispatches"] == expected_dispatches, \
+                    f"{directory} {arm}: skin_compute_dispatches={r['skin_compute_dispatches']}"
+            else:
+                assert r["instances"] == 2000, f"{directory} {arm}: expected 2000 herd instances"
+                assert r["far"] > 0 and r["near"] + r["mid"] + r["far"] == 2000
+                expected_dispatches = (r["near"] + r["mid"]) if arm == "compute_once" else 0
+                assert r["skin_compute_dispatches"] == expected_dispatches, \
+                    f"{directory} {arm}: herd skin_compute_dispatches={r['skin_compute_dispatches']} vs expected {expected_dispatches}"
+
+        def p95(seq):
+            return sorted(seq)[math.ceil(len(seq) * 0.95) - 1]
+
+        skin_total = [r["skinning_pass_gpu_ns"] + r["skinned_draws_gpu_ns"] for r in rows]
+        out[arm] = {
+            "skinning_path": expected_path,
+            "instances": int(rows[0]["instances"]),
+            "views": int(statistics.median([r["views"] for r in rows])),
+            "joints": int(rows[0]["joints"]),
+            "near": round(statistics.mean([r["near"] for r in rows]), 1),
+            "mid": round(statistics.mean([r["mid"] for r in rows]), 1),
+            "far": round(statistics.mean([r["far"] for r in rows]), 1),
+            "main_draws": round(statistics.mean([r["main_draws"] for r in rows]), 1),
+            "secondary_draws": round(statistics.mean([r["secondary_draws"] for r in rows]), 1),
+            "main_shadow_draws": round(statistics.mean([r["main_shadow_draws"] for r in rows]), 1),
+            "secondary_shadow_draws": round(statistics.mean([r["secondary_shadow_draws"] for r in rows]), 1),
+            "skin_compute_dispatches": round(statistics.mean([r["skin_compute_dispatches"] for r in rows]), 1),
+            "skinning_pass_gpu_median_ns": statistics.median([r["skinning_pass_gpu_ns"] for r in rows]),
+            "skinned_draws_gpu_median_ns": statistics.median([r["skinned_draws_gpu_ns"] for r in rows]),
+            "skin_total_gpu_median_ns": statistics.median(skin_total),
+            "skin_total_gpu_p95_ns": p95(skin_total),
+            "frame_gpu_median_ns": statistics.median([r["frame_gpu_ns"] for r in rows]),
+            "frame_gpu_p95_ns": p95([r["frame_gpu_ns"] for r in rows]),
+            "frame_cpu_median_ns": statistics.median([r["frame_cpu_ns"] for r in rows]),
+            "frame_cpu_p95_ns": p95([r["frame_cpu_ns"] for r in rows]),
+            "timer_resolution_ns": rows[0]["timer_resolution_ns"],
+        }
+    assert seconds["vertex"] == seconds["compute_once"], f"{directory}: mismatched sample interval"
+    return out
+
+
+def check_wp4(evidence):
+    root = evidence / "WP4" / "cost"
+    summary = {}
+    for device, token in (("mac-metal", "Metal"), ("chrome-webgpu", "BrowserWebGpu")):
+        dev_summary = {}
+        wins = []
+        collapse = False
+        for run_name in ("run1", "run2"):
+            views = check_wp4_arm(root / device / run_name / "views", "views", token)
+            herd = check_wp4_arm(root / device / run_name / "herd", "herd", token)
+            res = max(views["vertex"]["timer_resolution_ns"], views["compute_once"]["timer_resolution_ns"])
+            delta_ns = views["vertex"]["skin_total_gpu_median_ns"] - views["compute_once"]["skin_total_gpu_median_ns"]
+            won = delta_ns > res
+            wins.append(won)
+            for take_name, take_data in (("views", views), ("herd", herd)):
+                v_p95 = take_data["vertex"]["frame_gpu_p95_ns"]
+                c_p95 = take_data["compute_once"]["frame_gpu_p95_ns"]
+                if c_p95 > max(33_333_333.0, 2.5 * v_p95 + 2_000_000.0):
+                    collapse = True
+            dev_summary[run_name] = {
+                "views": views,
+                "herd": herd,
+                "views_skin_gpu_delta_ns": delta_ns,
+                "timer_resolution_ns": res,
+                "compute_once_won": won,
+            }
+        dev_summary["both_runs_won"] = all(wins)
+        dev_summary["frame_collapse"] = collapse
+        dev_summary["recommended_default"] = "compute-once" if (all(wins) and not collapse) else "vertex"
+        summary[device] = dev_summary
+    (root / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary, indent=2))
+
+
 def check(evidence, package):
+    if package == "WP4":
+        check_wp4(evidence)
+        return
     if package == "WP3":
         root = evidence / package / "cost"
         figures = run(root, True, ("tiers", "near"), herd=True)
@@ -202,7 +340,7 @@ def check(evidence, package):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("command", choices=["capture", "check"])
-    cli.add_argument("package", choices=["WP1", "WP2", "WP3"])
+    cli.add_argument("package", choices=["WP1", "WP2", "WP3", "WP4"])
     cli.add_argument("--binary", type=Path, default=Path("target/release/fauna-clearing"))
     cli.add_argument("--store", type=Path)
     cli.add_argument("--fauna-binary", type=Path, help="the clearing built at FAUNA's last change")
@@ -211,7 +349,15 @@ if __name__ == "__main__":
     cli.add_argument("--evidence", type=Path, default=Path(".orchestrate/evidence/ANIMATION"))
     args = cli.parse_args()
     root = args.evidence / args.package / "cost"
-    if args.command == "capture" and args.package == "WP3":
+    if args.command == "capture" and args.package == "WP4":
+        if args.store is None:
+            cli.error("capture WP4 needs --store")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        for run_name in ("run1", "run2"):
+            capture(root / "mac-metal" / run_name / "views", args.binary.resolve(), args.store.resolve(), head, ("vertex", "compute_once"), "skinning-views")
+            capture(root / "mac-metal" / run_name / "herd", args.binary.resolve(), args.store.resolve(), head, ("vertex", "compute_once"), "skinning-herd")
+        sys.exit(0)
+    elif args.command == "capture" and args.package == "WP3":
         if args.store is None:
             cli.error("capture WP3 needs --store")
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()

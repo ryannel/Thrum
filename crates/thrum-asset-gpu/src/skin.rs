@@ -10,6 +10,12 @@ use crate::MeshPlacement;
 
 pub(crate) mod draw;
 pub(crate) mod resident;
+pub(crate) mod selection;
+
+pub use selection::{
+    DeformedVertex, SkinningCapabilities, SkinningFallback, SkinningFramePlan,
+    SkinningInstancePlan, SkinningPath, SkinningRequest, SkinningSelection, has_recorded_win,
+};
 
 /// Secondary clip cursor used when cross-fading between two clips on the same skeleton.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -366,4 +372,18 @@ pub struct AnimationStats {
     pub legs_solved: usize,
     /// Ground queries made while bringing bodies to the frame's tick.
     pub ground_queries: usize,
+    /// Resolved skinning path prepared for near and mid instances.
+    pub skinning_path: Option<SkinningPath>,
+    /// Reason when a request to skin once fell back to vertex skinning.
+    pub skinning_fallback: Option<SkinningFallback>,
+    /// Near/mid instances skinned by the compute pass in the submitted frame (0 on vertex path).
+    pub skin_compute_dispatches: usize,
+    /// Skinned draws issued in the main view (near/mid + far).
+    pub main_draws: usize,
+    /// Skinned draws issued in secondary views (near/mid + far).
+    pub secondary_draws: usize,
+    /// Skinned draws issued in main Sun shadow cascades (near/mid + far).
+    pub main_shadow_draws: usize,
+    /// Skinned draws issued in secondary-view Sun shadow cascades (near/mid + far).
+    pub secondary_shadow_draws: usize,
 }

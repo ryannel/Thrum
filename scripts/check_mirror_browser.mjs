@@ -127,7 +127,11 @@ try {
     if (response.exceptionDetails) throw Error(response.result.description);
     return response.result.value;
   };
-  await cdp.call('Page.navigate', { url }, sessionId);
+  const navUrl = new URL(url);
+  if (process.env.THRUM_VIEWS) navUrl.searchParams.set('views', '1');
+  if (process.env.THRUM_HERD) navUrl.searchParams.set('herd', '1');
+  if (process.env.THRUM_SKINNING) navUrl.searchParams.set('skinning', process.env.THRUM_SKINNING);
+  await cdp.call('Page.navigate', { url: navUrl.toString() }, sessionId);
   const drawn = await waitFor(async () => {
     const status = await evaluate(`[document.querySelector('#status')?.textContent,
       document.querySelector('#problems')?.textContent, globalThis.mirrorErrors]`);
@@ -253,7 +257,9 @@ try {
   if (clearing) {
     // The takes of `TAKES` in examples/clearing/src/inspection.rs: shot, name, 13 fixed samples
     // from a start every step, extra moments, then a realtime run from a start for its seconds.
-    for (const [shot, name, start, step, extra, realtime] of process.env.THRUM_HERD ? [
+    for (const [shot, name, start, step, extra, realtime] of process.env.THRUM_VIEWS ? [
+      [0, 'views', 0.5, 0.6, [4.2, 7.8], [0, 5]],
+    ] : process.env.THRUM_HERD ? [
       [0, 'wide', 0, 0.8, [5], [0, 3]],
       [1, 'travel', 0, 0.8, [5], [0, 10]],
       [2, 'pool', 0, 0.8, [5], [0, 3]],
@@ -326,7 +332,7 @@ try {
   results.errors = await evaluate('mirrorErrors');
   assert.deepEqual(results.errors, []);
   assert.deepEqual(results.consoleErrors, []);
-  if (clearing && process.env.THRUM_HERD) {
+  if (clearing) {
     // Release the scene and its device before asking the browser to exit.
     await cdp.call('Target.closeTarget', { targetId });
     await waitFor(async () => !(await cdp.call('Target.getTargets')).targetInfos

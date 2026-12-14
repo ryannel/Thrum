@@ -16,13 +16,19 @@ use thrum_render::{
     runtime::DeviceSite,
 };
 
-use super::{AnimationSample, AnimationStats, SkinnedPlacement, resident::Resident};
+use super::{
+    AnimationSample, AnimationStats, DeformedVertex, SkinnedPlacement, SkinningPath,
+    SkinningSelection, resident::Resident, selection::COMPUTE_WORKGROUP_SIZE,
+};
 
 const LABEL: &str = "cooked skin";
 pub(crate) const COST_PASS: &str = "skinned draw";
 const DEFORM: &str = include_str!("deform.wgsl");
+const COMPUTE: &str = include_str!("compute.wgsl");
 const FORWARD: &str = include_str!("forward.wgsl");
+const PRESKINNED_FORWARD: &str = include_str!("preskinned_forward.wgsl");
 const SHADOW: &str = include_str!("shadow.wgsl");
+const PRESKINNED_SHADOW: &str = include_str!("preskinned_shadow.wgsl");
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Pod, Zeroable)]
@@ -39,7 +45,48 @@ struct PaletteJoint {
     previous: [[f32; 4]; 4],
 }
 
+struct ComputeSkin {
+    layout: wgpu::BindGroupLayout,
+    pipeline: wgpu::ComputePipeline,
+}
+
+impl ComputeSkin {
+    fn new(device: &DeviceSite) -> Self {
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("cooked skin compute"),
+            entries: &[
+                binding::storage(0, wgpu::ShaderStages::COMPUTE, true, 0),
+                binding::storage(1, wgpu::ShaderStages::COMPUTE, true, 0),
+                binding::storage(2, wgpu::ShaderStages::COMPUTE, false, 0),
+            ],
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("cooked skin compute"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("cooked skin compute"),
+            source: wgpu::ShaderSource::Wgsl(format!("{DEFORM}\n{COMPUTE}").into()),
+        });
+        let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some("cooked skin compute"),
+            layout: Some(&pipeline_layout),
+            module: &module,
+            entry_point: Some("skin_compute"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
+        Self {
+            layout: layout.into_raw(),
+            pipeline,
+        }
+    }
+}
+
 pub(crate) struct Pipelines {
+    selection: SkinningSelection,
+    compute: Option<ComputeSkin>,
     far: Option<far::Far>,
     layout: wgpu::BindGroupLayout,
     main: wgpu::RenderPipeline,
@@ -55,22 +102,70 @@ impl Pipelines {
         surface: &SceneSurface<'_>,
         targets: &crate::material::Target,
         tiers: bool,
+        selection: SkinningSelection,
     ) -> Self {
-        let mut result = Self::build(surface, targets, false);
+        let preskinned = selection.path == SkinningPath::ComputeOnce;
+        let mut result = Self::build(surface, targets, false, preskinned, selection);
+        if preskinned {
+            result.compute = Some(ComputeSkin::new(surface.device));
+        }
         if tiers {
             result.far = Some(far::Far::new(
                 surface.device,
-                Self::build(surface, targets, true),
+                Self::build(surface, targets, true, false, selection),
                 surface.downlevel,
             ));
         }
         result
     }
 
+    pub(crate) const fn selection(&self) -> SkinningSelection {
+        self.selection
+    }
+
+    pub(crate) const fn uses_compute_skinning(&self) -> bool {
+        self.compute.is_some()
+    }
+
+    pub(crate) fn skin_compute(
+        &self,
+        instances: &[Instance],
+        pass: &mut wgpu::ComputePass<'_>,
+    ) -> usize {
+        let Some(compute) = &self.compute else {
+            return 0;
+        };
+        let mut selected = instances
+            .iter()
+            .filter(|instance| instance.needs_compute_skin())
+            .peekable();
+        if selected.peek().is_none() {
+            return 0;
+        }
+        pass.set_pipeline(&compute.pipeline);
+        let mut dispatched = 0;
+        for instance in selected {
+            if let Some(group) = &instance.compute_group {
+                let workgroups = instance
+                    .resident
+                    .vertex_count
+                    .div_ceil(COMPUTE_WORKGROUP_SIZE);
+                if workgroups > 0 {
+                    pass.set_bind_group(0, group, &[]);
+                    pass.dispatch_workgroups(workgroups, 1, 1);
+                    dispatched += 1;
+                }
+            }
+        }
+        dispatched
+    }
+
     fn build(
         surface: &SceneSurface<'_>,
         targets: &crate::material::Target,
         textured: bool,
+        preskinned: bool,
+        selection: SkinningSelection,
     ) -> Self {
         let device = surface.device;
         let mut entries = vec![binding::storage(4, wgpu::ShaderStages::VERTEX, true, 0)];
@@ -101,6 +196,7 @@ impl Pipelines {
         // select the detail variant on the shared attachment target.
         let main = forward(
             textured,
+            preskinned,
             device,
             &main_layout,
             &targets.main,
@@ -110,6 +206,7 @@ impl Pipelines {
         let dry = surface.dry_shader_source.map(|source| {
             forward(
                 textured,
+                preskinned,
                 device,
                 &main_layout,
                 &targets.main,
@@ -120,6 +217,7 @@ impl Pipelines {
         let receiver = targets.receiver.as_ref().map(|target| {
             forward(
                 textured,
+                preskinned,
                 device,
                 &main_layout,
                 target,
@@ -145,6 +243,7 @@ impl Pipelines {
                     });
                 forward(
                     textured,
+                    preskinned,
                     device,
                     &pipeline_layout,
                     target,
@@ -156,17 +255,19 @@ impl Pipelines {
         let shadow = surface
             .shadow
             .as_ref()
-            .map(|view| caster(device, &layout, view, textured));
+            .map(|view| caster(device, &layout, view, textured, preskinned));
         let secondary_shadow = surface
             .secondary_surfaces
             .iter()
             .map(|view| {
                 view.shadow
                     .as_ref()
-                    .map(|view| caster(device, &layout, view, textured))
+                    .map(|view| caster(device, &layout, view, textured, preskinned))
             })
             .collect();
         Self {
+            selection,
+            compute: None,
             far: None,
             layout: layout.into_raw(),
             main,
@@ -178,18 +279,24 @@ impl Pipelines {
         }
     }
 
-    pub(crate) fn draw(&self, instances: &[Instance], pass: &mut wgpu::RenderPass<'_>, dry: bool) {
+    pub(crate) fn draw(
+        &self,
+        instances: &[Instance],
+        pass: &mut wgpu::RenderPass<'_>,
+        dry: bool,
+    ) -> usize {
         let pipeline = self.dry.as_ref().filter(|_| dry).unwrap_or(&self.main);
-        Self::draw_colour(pipeline, instances, pass, None);
-        self.draw_far(instances, pass, far::View::Camera(None), |p| {
+        let near = Self::draw_colour(pipeline, instances, pass, None);
+        let _ = self.draw_far(instances, pass, far::View::Camera(None), |p| {
             Some(p.dry.as_ref().filter(|_| dry).unwrap_or(&p.main))
         });
+        near
     }
 
     pub(crate) fn draw_receiver(&self, instances: &[Instance], pass: &mut wgpu::RenderPass<'_>) {
         if let Some(pipeline) = &self.receiver {
-            Self::draw_colour(pipeline, instances, pass, None);
-            self.draw_far(instances, pass, far::View::Camera(None), |p| {
+            let _ = Self::draw_colour(pipeline, instances, pass, None);
+            let _ = self.draw_far(instances, pass, far::View::Camera(None), |p| {
                 p.receiver.as_ref()
             });
         }
@@ -200,12 +307,15 @@ impl Pipelines {
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         index: usize,
-    ) {
+    ) -> usize {
         if let Some(pipeline) = self.secondary.get(index) {
-            Self::draw_colour(pipeline, instances, pass, Some(index));
-            self.draw_far(instances, pass, far::View::Camera(Some(index)), |p| {
+            let near = Self::draw_colour(pipeline, instances, pass, Some(index));
+            let _ = self.draw_far(instances, pass, far::View::Camera(Some(index)), |p| {
                 p.secondary.get(index)
             });
+            near
+        } else {
+            0
         }
     }
 
@@ -214,7 +324,7 @@ impl Pipelines {
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         index: Option<usize>,
-    ) {
+    ) -> usize {
         let mut selected = instances
             .iter()
             .filter(|instance| instance.far.get().is_none())
@@ -224,13 +334,16 @@ impl Pipelines {
             })
             .peekable();
         if selected.peek().is_none() {
-            return;
+            return 0;
         }
         pass.set_pipeline(pipeline);
+        let mut count = 0;
         for instance in selected {
             pass.set_bind_group(2, &instance.material, &[]);
             instance.draw(pass, 3);
+            count += 1;
         }
+        count
     }
 
     pub(crate) fn draw_shadow(
@@ -277,6 +390,10 @@ impl Pipelines {
 }
 
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Uint32x4, 4 => Float32x4];
+const DEFORMED_VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 4] =
+    wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32x2];
+const DEFORMED_SHADOW_ATTRIBUTES: [wgpu::VertexAttribute; 1] =
+    wgpu::vertex_attr_array![0 => Float32x3];
 
 fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     wgpu::VertexBufferLayout {
@@ -286,8 +403,21 @@ fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
+fn deformed_vertex_layout(shadow: bool) -> wgpu::VertexBufferLayout<'static> {
+    wgpu::VertexBufferLayout {
+        array_stride: size_of::<DeformedVertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: if shadow {
+            &DEFORMED_SHADOW_ATTRIBUTES
+        } else {
+            &DEFORMED_VERTEX_ATTRIBUTES
+        },
+    }
+}
+
 fn forward(
     textured: bool,
+    preskinned: bool,
     device: &DeviceSite,
     layout: &wgpu::PipelineLayout,
     target: &crate::material::MeshSurface,
@@ -296,6 +426,8 @@ fn forward(
 ) -> wgpu::RenderPipeline {
     let forward = if textured {
         far::shader(false)
+    } else if preskinned {
+        PRESKINNED_FORWARD.to_owned()
     } else {
         FORWARD.to_owned()
     };
@@ -307,6 +439,11 @@ fn forward(
         label: Some(LABEL),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
+    let buffer_layout = if preskinned {
+        deformed_vertex_layout(false)
+    } else {
+        vertex_layout()
+    };
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(LABEL),
         layout: Some(layout),
@@ -314,7 +451,7 @@ fn forward(
             module: &module,
             entry_point: Some("skin_forward"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers: &[Some(buffer_layout)],
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: Some(target.depth()),
@@ -335,6 +472,7 @@ fn caster(
     palette: &wgpu::BindGroupLayout,
     surface: &SceneShadowSurface<'_>,
     textured: bool,
+    preskinned: bool,
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(LABEL),
@@ -348,6 +486,8 @@ fn caster(
                 "{DEFORM}\n{}",
                 if textured {
                     far::shader(true)
+                } else if preskinned {
+                    PRESKINNED_SHADOW.to_owned()
                 } else {
                     SHADOW.to_owned()
                 }
@@ -355,6 +495,11 @@ fn caster(
             .into(),
         ),
     });
+    let buffer_layout = if preskinned {
+        deformed_vertex_layout(true)
+    } else {
+        vertex_layout()
+    };
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(LABEL),
         layout: Some(&layout),
@@ -362,7 +507,7 @@ fn caster(
             module: &module,
             entry_point: Some("skin_caster"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: &[Some(vertex_layout())],
+            buffers: &[Some(buffer_layout)],
         },
         primitive: crate::draw::caster_primitive(),
         depth_stencil: Some(crate::draw::caster_depth(surface)),
@@ -487,6 +632,8 @@ pub(crate) struct Instance {
     material: wgpu::BindGroup,
     storage: wgpu::Buffer,
     group: wgpu::BindGroup,
+    deformed: Option<wgpu::Buffer>,
+    compute_group: Option<wgpu::BindGroup>,
     poses: RefCell<Poses>,
     batch: Option<RefCell<far::Batch>>,
     pub(crate) far: Cell<Option<far::Record>>,
@@ -521,6 +668,37 @@ impl Instance {
                 resource: storage.as_entire_binding(),
             }],
         });
+        let (deformed, compute_group) = if let Some(compute) = &pipelines.compute {
+            let deformed_size =
+                (u64::from(resident.vertex_count) * size_of::<DeformedVertex>() as u64).max(4);
+            let deformed = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("cooked skin deformed vertices"),
+                size: deformed_size,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::VERTEX,
+                mapped_at_creation: false,
+            });
+            let compute_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("cooked skin compute"),
+                layout: &compute.layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: resident.vertices.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: storage.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: deformed.as_entire_binding(),
+                    },
+                ],
+            });
+            (Some(deformed), Some(compute_group))
+        } else {
+            (None, None)
+        };
         let mut base_model = Mat4::from_cols_array_2d(&placement.geometry.transform);
         if placement.geometry.rest_on_ground {
             let low = resident
@@ -539,6 +717,8 @@ impl Instance {
             material,
             storage,
             group,
+            deformed,
+            compute_group,
             poses: RefCell::default(),
             batch: None,
             far: Cell::default(),
@@ -556,9 +736,18 @@ impl Instance {
             .is_some_and(|batch| batch.borrow().has_active_lists())
     }
 
+    pub(crate) fn needs_compute_skin(&self) -> bool {
+        if self.compute_group.is_none() || self.far.get().is_some() {
+            return false;
+        }
+        let visible = self.visible.get();
+        visible.main || visible.secondary != 0 || self.caster.get().is_some()
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>, palette_group: u32) {
         pass.set_bind_group(palette_group, &self.group, &[]);
-        pass.set_vertex_buffer(0, self.resident.vertices.slice(..));
+        let vertices = self.deformed.as_ref().unwrap_or(&self.resident.vertices);
+        pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(self.resident.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.resident.count, 0, 0..1);
     }

@@ -14,3 +14,4 @@ mod wgsl_records;
 mod skin_binding;
 mod skin_fixture;
 mod skinned_motion;
+mod skinning_selection;

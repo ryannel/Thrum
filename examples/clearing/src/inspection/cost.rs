@@ -7,6 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 use thrum_app::{offscreen::Offscreen, sky::headless_device};
+use thrum_asset_gpu::SkinningRequest;
 
 pub(in crate::inspection) const COST_NAME: &str = "skinned draw";
 
@@ -21,11 +22,18 @@ const PACE: [Arm; 2] = [("near", 0, true, 5.4), ("far", 3, true, 5.4)];
 const GROUND: [Arm; 2] = [("on", 5, true, 40.0), ("off", 5, false, 40.0)];
 
 pub(crate) fn run(output: &Path) -> Outcome {
+    let pair_env = std::env::var("THRUM_CLEARING_COST_PAIR").ok();
+    if matches!(
+        pair_env.as_deref(),
+        Some("skinning-views" | "skinning-herd")
+    ) {
+        return run_skinning_pair(output, pair_env.as_deref() == Some("skinning-herd"));
+    }
     // `THRUM_CLEARING_COST_PAIR=ground` records WP2's pair, otherwise WP1's.
-    let herd = std::env::var("THRUM_CLEARING_COST_PAIR").is_ok_and(|p| p == "herd");
+    let herd = pair_env.as_deref() == Some("herd");
     let pair = if herd {
         [("tiers", 0, true, 1.), ("near", 0, false, 1.)]
-    } else if std::env::var("THRUM_CLEARING_COST_PAIR").is_ok_and(|p| p == "ground") {
+    } else if pair_env.as_deref() == Some("ground") {
         GROUND
     } else {
         PACE
@@ -44,9 +52,9 @@ pub(crate) fn run(output: &Path) -> Outcome {
     )?;
     for (name, shot, grounded, from) in pair {
         let (game, stats) = if herd {
-            crate::herd::build(true, grounded)?
+            crate::herd::build(true, grounded, SkinningRequest::Auto)?
         } else {
-            crate::build_on(true, grounded)?
+            crate::build_on(true, grounded, SkinningRequest::Auto)?
         };
         let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
         scene.set_timing_requested(true);
@@ -113,6 +121,121 @@ pub(crate) fn run(output: &Path) -> Outcome {
                 animation.record_bytes,
                 animation.far_poses,
                 animation.far_palette_bytes,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn is_skinned_draw_pass(name: &str, animation: &thrum_asset_gpu::AnimationStats) -> bool {
+    name.ends_with(COST_NAME)
+        || (animation.secondary_draws > 0 && name.contains("secondary view opaque"))
+        || (animation.main_shadow_draws > 0
+            && (name.contains("Sun shadow") || name.contains("air shadow heights")))
+        || (animation.secondary_shadow_draws > 0 && name.contains("secondary view Sun cascade"))
+}
+
+fn run_skinning_pair(output: &Path, herd: bool) -> Outcome {
+    fs::create_dir_all(output)?;
+    let (device, queue, caps) = pollster::block_on(headless_device())?;
+    let timer_resolution_ns = f64::from(queue.get_timestamp_period());
+    fs::write(
+        output.join("adapter.txt"),
+        format!(
+            "Adapter: {:?}\nRecipe: {:?}\nViewport: {}x{}\nTimerResolutionNs: {timer_resolution_ns}\nMode: WP4 skinning pair ({}), capture off\n",
+            caps.adapter(),
+            caps.recipe(),
+            EXTENT[0],
+            EXTENT[1],
+            if herd { "herd" } else { "views" },
+        ),
+    )?;
+    let arms = [
+        ("vertex", SkinningRequest::Vertex),
+        ("compute_once", SkinningRequest::ForceComputeOnce),
+    ];
+    let from = 1.0_f32;
+    let shot = 0usize;
+    for (name, request) in arms {
+        let (game, stats) = if herd {
+            crate::herd::build(true, true, request)?
+        } else {
+            crate::views::build(true, request)?
+        };
+        let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
+        scene.set_timing_requested(true);
+        warm(&mut scene, &device, &stats)?;
+        let mut out = BufWriter::new(File::create(output.join(format!("{name}.csv")))?);
+        writeln!(
+            out,
+            "sample,seconds,submission,skinning_path,skin_compute_dispatches,instances,views,joints,sampled_joints,near,mid,far,main_draws,secondary_draws,main_shadow_draws,secondary_shadow_draws,skinning_pass_gpu_ns,skinned_draws_gpu_ns,frame_gpu_ns,frame_cpu_ns,animation_cpu_ns,timer_resolution_ns,palette_bytes,record_bytes"
+        )?;
+        for before in (1..=3).rev() {
+            parameters(&mut scene, shot, from - before as f32 / 60.0)?;
+            scene.step()?;
+            wait(&device)?;
+            while scene.completed()?.is_some() {}
+        }
+        for sample in 0..72 {
+            let time = from + sample as f32 / 60.0;
+            parameters(&mut scene, shot, time)?;
+            let start = Instant::now();
+            let cpu_start = Instant::now();
+            while !scene.step()?.submitted {
+                wait(&device)?;
+                while scene.completed()?.is_some() {}
+                if start.elapsed() > Duration::from_secs(8) {
+                    return Err("diagnostic frame did not submit".into());
+                }
+            }
+            let frame_cpu_ns = cpu_start.elapsed().as_nanos();
+            let order = scene.last_submission().ok_or("no submission order")?;
+            let frame = complete(&mut scene, &device, order)?;
+            let animation = stats.lock().map_err(|_| "animation observation")?.animation;
+            let report = frame
+                .gpu_pass_ns
+                .as_ref()
+                .ok_or("missing GPU pass timings")?;
+            let skinning_pass_gpu_ns: f64 = report
+                .passes()
+                .iter()
+                .filter(|pass| pass.name.contains("contribution compute"))
+                .map(|pass| pass.nanoseconds)
+                .sum();
+            let skinned_draws_gpu_ns: f64 = report
+                .passes()
+                .iter()
+                .filter(|pass| is_skinned_draw_pass(&pass.name, &animation))
+                .map(|pass| pass.nanoseconds)
+                .sum();
+            let frame_gpu_ns = report.sum();
+            let path = animation
+                .skinning_path
+                .map_or("none", thrum_asset_gpu::SkinningPath::as_str);
+            let views = usize::from(animation.main_draws > 0)
+                + usize::from(animation.secondary_draws > 0)
+                + usize::from(animation.main_shadow_draws > 0)
+                + usize::from(animation.secondary_shadow_draws > 0);
+            if frame.render_extent != EXTENT {
+                return Err("diagnostic pair changed render extent".into());
+            }
+            writeln!(
+                out,
+                "{sample},{time},{order},{path},{},{},{views},{},{},{},{},{},{},{},{},{},{skinning_pass_gpu_ns},{skinned_draws_gpu_ns},{frame_gpu_ns},{frame_cpu_ns},{},{timer_resolution_ns},{},{}",
+                animation.skin_compute_dispatches,
+                animation.instances,
+                animation.joints,
+                animation.sampled_joints,
+                animation.near_instances,
+                animation.mid_instances,
+                animation.far_instances,
+                animation.main_draws,
+                animation.secondary_draws,
+                animation.main_shadow_draws,
+                animation.secondary_shadow_draws,
+                animation.cpu_time.as_nanos(),
+                animation.palette_bytes,
+                animation.record_bytes,
             )?;
         }
     }

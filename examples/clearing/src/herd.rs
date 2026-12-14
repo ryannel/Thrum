@@ -4,10 +4,12 @@ use super::{
     LOCOMOTION, MeshPlacement, Ordering, Pool, PoolPlane, SkinnedPlacement, SkyGame, TICK_RATE,
     coat,
 };
-use thrum_asset_gpu::Published;
+use thrum_asset_gpu::{Published, SkinningRequest};
 
 pub(super) fn enabled() -> bool {
-    option_env!("THRUM_HERD").is_some() || std::env::var_os("THRUM_HERD").is_some()
+    thrum_app::sky::browser_query_param("herd").is_some()
+        || option_env!("THRUM_HERD").is_some()
+        || std::env::var_os("THRUM_HERD").is_some()
 }
 
 fn seed(mut n: u32) -> f32 {
@@ -73,7 +75,11 @@ fn camera(shot: u32, t: f32) -> Camera {
     clippy::cast_sign_loss,
     reason = "bounded take time and shot slider"
 )]
-pub(super) fn build(measure: bool, tiers: bool) -> Result<Built, Box<dyn Error>> {
+pub(super) fn build(
+    measure: bool,
+    tiers: bool,
+    skinning: SkinningRequest,
+) -> Result<Built, Box<dyn Error>> {
     let mut controls = Controls::new();
     let shot = controls
         .slider("clearing.shot", "Herd (wide, travel, mirror)", 0.0..=2.0)
@@ -121,7 +127,7 @@ pub(super) fn build(measure: bool, tiers: bool) -> Result<Built, Box<dyn Error>>
         })
         .collect();
     let ground = clearing();
-    let (game, stats) = game.with_skinned_meshes(ground, skins, measure)?;
+    let (game, stats) = game.with_skinned_meshes_request(ground, skins, measure, skinning)?;
     let follow = Arc::clone(&state);
     let probe_reach = std::env::var_os("THRUM_HERD_REACH").is_some();
     let game = game.with_endpoint_camera(move |source, alpha| {

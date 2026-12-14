@@ -312,6 +312,75 @@ impl BrowserScene {
     pub fn end_capture(&mut self) {
         self.page.shell.end_submitted_capture();
     }
+    /// Enable or disable GPU pass timestamping and frame cost observation for diagnostics.
+    pub fn set_timing_requested(&mut self, enabled: bool) {
+        self.page.shell.set_timing_enabled(enabled);
+    }
+    /// Latest completed frame's GPU pass timings, CPU cost and animation stats as JSON.
+    pub fn timing_info(&self) -> String {
+        use std::fmt::Write as _;
+        let mut out = String::from("{");
+        let period = self.page.shell.timestamp_period_ns();
+        let _ = write!(out, "\"timestamp_period_ns\":{period}");
+        if let Some(cost) = self.page.shell.frame_cost() {
+            let cpu_ms = cost.acquire.unwrap_or(0.0)
+                + cost.submit.unwrap_or(0.0)
+                + cost.present.unwrap_or(0.0)
+                + cost.completion.unwrap_or(0.0);
+            let _ = write!(out, ",\"frame_cpu_ms\":{cpu_ms}");
+        }
+        if let Some(sample) = self.page.shell.observed_frame() {
+            let _ = write!(
+                out,
+                ",\"submission\":{},\"extent\":[{},{}]",
+                sample.submission_order, sample.render_extent[0], sample.render_extent[1]
+            );
+            if let Some(timings) = &sample.gpu_pass_ns {
+                let _ = write!(out, ",\"gpu_sum_ns\":{}", timings.sum());
+                if let Some(span) = timings.timed_pass_span_nanoseconds() {
+                    let _ = write!(out, ",\"gpu_span_ns\":{span}");
+                }
+                out.push_str(",\"gpu_passes\":{");
+                for (index, pass) in timings.passes().iter().enumerate() {
+                    if index > 0 {
+                        out.push(',');
+                    }
+                    let escaped = pass.name.replace('\\', "\\\\").replace('"', "\\\"");
+                    let _ = write!(out, "\"{escaped}\":{}", pass.nanoseconds);
+                }
+                out.push('}');
+            }
+        }
+        if let Some(stats) = &self.page.game.cooked_stats
+            && let Ok(guard) = stats.lock()
+        {
+            let a = guard.animation;
+            let path = a.skinning_path.map_or("none", |p| p.as_str());
+            let _ = write!(
+                out,
+                ",\"animation\":{{\"skinning_path\":\"{path}\",\"skin_compute_dispatches\":{},\"instances\":{},\"near\":{},\"mid\":{},\"far\":{},\"joints\":{},\"sampled_joints\":{},\"palette_bytes\":{},\"record_bytes\":{},\"main_instances\":{},\"secondary_instances\":{},\"main_draws\":{},\"secondary_draws\":{},\"main_shadow_draws\":{},\"secondary_shadow_draws\":{},\"far_poses\":{},\"far_palette_bytes\":{}}}",
+                a.skin_compute_dispatches,
+                a.instances,
+                a.near_instances,
+                a.mid_instances,
+                a.far_instances,
+                a.joints,
+                a.sampled_joints,
+                a.palette_bytes,
+                a.record_bytes,
+                a.main_instances,
+                a.secondary_instances,
+                a.main_draws,
+                a.secondary_draws,
+                a.main_shadow_draws,
+                a.secondary_shadow_draws,
+                a.far_poses,
+                a.far_palette_bytes,
+            );
+        }
+        out.push('}');
+        out
+    }
 }
 fn js(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())

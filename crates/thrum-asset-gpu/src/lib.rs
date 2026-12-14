@@ -50,7 +50,11 @@ pub mod records;
 pub mod rows;
 mod skin;
 mod staging;
-pub use skin::{AnimationSample, AnimationStats, ClipSample, MAX_LIMB_REACHES, SkinnedPlacement};
+pub use skin::{
+    AnimationSample, AnimationStats, ClipSample, DeformedVertex, MAX_LIMB_REACHES,
+    SkinnedPlacement, SkinningCapabilities, SkinningFallback, SkinningFramePlan,
+    SkinningInstancePlan, SkinningPath, SkinningRequest, SkinningSelection, has_recorded_win,
+};
 pub use thrum_animation::{Ground, GroundHit, Label, Published, Support};
 pub use thrum_asset::animation::LimbReach;
 
@@ -327,6 +331,8 @@ pub struct CookedConfig {
     pub mesh_lods: Vec<MeshLod>,
     /// Portable drawn skins sharing this resident publication.
     pub skinned: Vec<SkinnedPlacement>,
+    /// Skinning path requested for near and mid skinned placements.
+    pub skinning: SkinningRequest,
     /// Measure main-view skin drawing at a render pass boundary on a diagnostic run.
     pub isolate_skin_draw: bool,
     /// A density volume to draw, if any. Default: none.
@@ -380,6 +386,7 @@ impl CookedConfig {
             meshes,
             mesh_lods: Vec::new(),
             skinned: Vec::new(),
+            skinning: SkinningRequest::Auto,
             isolate_skin_draw: false,
             volume: None,
             upload_budget: DEFAULT_UPLOAD_BUDGET,
@@ -691,6 +698,11 @@ struct Live {
     pipelines: Option<draw::Pipelines>,
     secondary_views: Vec<thrum_render::contribution::SecondaryViewFrame>,
     animation: AnimationStats,
+    skin_compute_dispatches: std::cell::Cell<usize>,
+    skin_main_draws: std::cell::Cell<usize>,
+    skin_secondary_draws: std::cell::Cell<usize>,
+    skin_main_shadow_draws: std::cell::Cell<usize>,
+    skin_secondary_shadow_draws: std::cell::Cell<usize>,
     secondary_count: usize,
     pending: Option<Pending>,
     current: Option<(Arc<load::ResidentSet>, Option<draw::Bound>)>,
@@ -867,8 +879,24 @@ impl Live {
         self.draw_pipelines().skin.is_some() && self.drawn().is_some_and(draw::Bound::selects_far)
     }
 
+    fn skins_compute(&self) -> bool {
+        self.draw_pipelines()
+            .skin
+            .as_ref()
+            .is_some_and(skin::draw::Pipelines::uses_compute_skinning)
+            && self.drawn().is_some_and(draw::Bound::skins_compute)
+    }
+
     fn computes(&self) -> bool {
-        self.culls() || self.selects_far()
+        self.culls() || self.selects_far() || self.skins_compute()
+    }
+
+    fn reset_skin_counters(&self) {
+        self.skin_compute_dispatches.set(0);
+        self.skin_main_draws.set(0);
+        self.skin_secondary_draws.set(0);
+        self.skin_main_shadow_draws.set(0);
+        self.skin_secondary_shadow_draws.set(0);
     }
 
     /// The material replacement this frame draws instead of the accepted mesh pipeline.
@@ -1213,6 +1241,11 @@ impl CookedAssets {
             secondary_views: Vec::with_capacity(secondary_count),
             secondary_count,
             animation: AnimationStats::default(),
+            skin_compute_dispatches: std::cell::Cell::new(0),
+            skin_main_draws: std::cell::Cell::new(0),
+            skin_secondary_draws: std::cell::Cell::new(0),
+            skin_main_shadow_draws: std::cell::Cell::new(0),
+            skin_secondary_shadow_draws: std::cell::Cell::new(0),
             pending: None,
             current,
             readback,
@@ -1507,10 +1540,12 @@ impl CookedAssets {
         if let Some(live) = &self.live
             && let Some(bound) = live.drawn()
         {
-            let draws = live.draw_pipelines().draw_shadow(bound, pass, cascade)
-                + live.draw_pipelines().skin.as_ref().map_or(0, |skin| {
-                    skin.draw_shadow(&bound.skins, pass, None, cascade)
-                });
+            let skin_draws = live.draw_pipelines().skin.as_ref().map_or(0, |skin| {
+                skin.draw_shadow(&bound.skins, pass, None, cascade)
+            });
+            live.skin_main_shadow_draws
+                .set(live.skin_main_shadow_draws.get() + skin_draws);
+            let draws = live.draw_pipelines().draw_shadow(bound, pass, cascade) + skin_draws;
             #[cfg(not(feature = "draw-probe"))]
             let _ = draws;
             #[cfg(feature = "draw-probe")]
@@ -1588,7 +1623,9 @@ impl SceneContribution for CookedAssets {
             live.draw_pipelines()
                 .draw_view(bound, pass, index, live.mesh_override());
             if let Some(skin) = &live.draw_pipelines().skin {
-                skin.draw_secondary(&bound.skins, pass, index);
+                let draws = skin.draw_secondary(&bound.skins, pass, index);
+                live.skin_secondary_draws
+                    .set(live.skin_secondary_draws.get() + draws);
             }
         }
     }
@@ -1605,7 +1642,9 @@ impl SceneContribution for CookedAssets {
             live.draw_pipelines()
                 .draw_view_shadow(bound, pass, index, cascade);
             if let Some(skin) = &live.draw_pipelines().skin {
-                skin.draw_shadow(&bound.skins, pass, Some(index), Some(cascade));
+                let draws = skin.draw_shadow(&bound.skins, pass, Some(index), Some(cascade));
+                live.skin_secondary_shadow_draws
+                    .set(live.skin_secondary_shadow_draws.get() + draws);
             }
         }
     }
@@ -1696,6 +1735,7 @@ impl SceneContribution for CookedAssets {
         if let Some(live) = self.live.as_mut() {
             live.tentative = None;
             live.secondary_views.clear();
+            live.reset_skin_counters();
         }
         let Some(live) = self
             .live
@@ -1911,6 +1951,9 @@ impl SceneContribution for CookedAssets {
             && let Some(bound) = live.drawn()
         {
             if let Some(skin) = &live.draw_pipelines().skin {
+                let dispatched = skin.skin_compute(&bound.skins, pass);
+                live.skin_compute_dispatches
+                    .set(live.skin_compute_dispatches.get() + dispatched);
                 skin.select_far(&bound.skins, pass);
             }
             live.draw_pipelines().cull(bound, pass, frame);
@@ -1945,13 +1988,15 @@ impl SceneContribution for CookedAssets {
             && let Some(bound) = live.drawn()
         {
             let view_offset = live.tentative.map_or(0, |record| record.view_offset);
-            live.draw_pipelines().draw(
+            let skin_draws = live.draw_pipelines().draw(
                 bound,
                 pass,
                 live.mesh_override(),
                 view_offset,
                 !self.config.isolate_skin_draw,
             );
+            live.skin_main_draws
+                .set(live.skin_main_draws.get() + skin_draws);
         }
     }
 
@@ -1983,7 +2028,8 @@ impl SceneContribution for CookedAssets {
             && let Some(bound) = live.drawn()
             && let Some(skin) = &live.draw_pipelines().skin
         {
-            skin.draw(&bound.skins, pass, live.draw_pipelines().draws_dry());
+            let draws = skin.draw(&bound.skins, pass, live.draw_pipelines().draws_dry());
+            live.skin_main_draws.set(live.skin_main_draws.get() + draws);
         }
     }
 
@@ -2057,7 +2103,13 @@ impl SceneContribution for CookedAssets {
         }
         if let Ok(mut stats) = self.stats.lock() {
             stats.submitted_frames += 1;
-            stats.animation = live.animation;
+            let mut animation = live.animation;
+            animation.skin_compute_dispatches = live.skin_compute_dispatches.get();
+            animation.main_draws = live.skin_main_draws.get();
+            animation.secondary_draws = live.skin_secondary_draws.get();
+            animation.main_shadow_draws = live.skin_main_shadow_draws.get();
+            animation.secondary_shadow_draws = live.skin_secondary_shadow_draws.get();
+            stats.animation = animation;
             stats.last_frame_history = tentative.history;
             stats.mesh_lod_history_upload_bytes = tentative.lod_history_upload_bytes;
             stats.mesh_lods.clear();

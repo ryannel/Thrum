@@ -9,6 +9,7 @@ pub(crate) struct Resident {
     pub(crate) product: Arc<SkinnedProduct>,
     pub(crate) vertices: wgpu::Buffer,
     pub(crate) indices: wgpu::Buffer,
+    pub(crate) vertex_count: u32,
     pub(crate) count: u32,
     /// The locomotion set admitted for the skeleton, for placements posed from committed motion.
     pub(crate) locomotion: Option<Arc<thrum_animation::Locomotion>>,
@@ -35,6 +36,8 @@ impl Resident {
         locomotion: Option<Arc<thrum_animation::Locomotion>>,
     ) -> Result<Self, &'static str> {
         let product = Arc::new(product);
+        let vertex_count =
+            u32::try_from(product.skin().vertices().len()).map_err(|_| "skin vertex count")?;
         let count =
             u32::try_from(product.skin().indices().len()).map_err(|_| "skin index count")?;
         let buffer = |plan: &mut StagingPlan, vertex, label, usage| {
@@ -56,7 +59,7 @@ impl Resident {
             plan,
             true,
             "cooked skin vertices",
-            wgpu::BufferUsages::VERTEX,
+            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
         )?;
         let indices = buffer(
             plan,
@@ -68,6 +71,7 @@ impl Resident {
             product,
             vertices,
             indices,
+            vertex_count,
             count,
             locomotion,
         })

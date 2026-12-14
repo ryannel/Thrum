@@ -8,7 +8,7 @@ use std::{
 use thrum_asset::{AssetStore, Head, Profile};
 use thrum_asset_gpu::{
     AnimationSample, CookedAssets, CookedConfig, CookedDrawPath, CookedStats, MeshPlacement,
-    SkinnedPlacement,
+    SkinnedPlacement, SkinningRequest,
 };
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_render::{
@@ -111,6 +111,15 @@ pub(super) fn ground() -> MeshPlacement {
         .at([0.0, -0.8, 0.0])
 }
 
+pub(super) fn host_with_skinning(
+    device: &Opened,
+    root: PathBuf,
+    placements: &[([f32; 3], Driver)],
+    skinning: SkinningRequest,
+) -> (Host, Arc<Mutex<CookedStats>>) {
+    host_with_mesh_and_skinning(device, root, placements, None, None, false, skinning)
+}
+
 pub(super) fn host_with_mesh(
     device: &Opened,
     root: PathBuf,
@@ -118,6 +127,26 @@ pub(super) fn host_with_mesh(
     static_mesh: Option<MeshPlacement>,
     detail: Option<&str>,
     sun_shadows: bool,
+) -> (Host, Arc<Mutex<CookedStats>>) {
+    host_with_mesh_and_skinning(
+        device,
+        root,
+        placements,
+        static_mesh,
+        detail,
+        sun_shadows,
+        SkinningRequest::Auto,
+    )
+}
+
+fn host_with_mesh_and_skinning(
+    device: &Opened,
+    root: PathBuf,
+    placements: &[([f32; 3], Driver)],
+    static_mesh: Option<MeshPlacement>,
+    detail: Option<&str>,
+    sun_shadows: bool,
+    skinning: SkinningRequest,
 ) -> (Host, Arc<Mutex<CookedStats>>) {
     let view = if sun_shadows {
         view()
@@ -156,6 +185,7 @@ pub(super) fn host_with_mesh(
     .expect("host");
     let mut config = CookedConfig::new(root, static_mesh.into_iter().collect());
     config.draw_path = CookedDrawPath::Direct;
+    config.skinning = skinning;
     config.skinned = placements
         .iter()
         .map(|(origin, driver)| {

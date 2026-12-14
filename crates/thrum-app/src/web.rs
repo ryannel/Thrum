@@ -162,6 +162,7 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     profile_enabled: bool,
     observed_frame: Option<FrameSample>,
     observe_completion: bool,
+    diagnostic_timing: bool,
     picture: crate::next_picture::NextPicture,
     held_contribution: Option<Box<dyn SceneContribution>>,
     attach_error: Option<String>,
@@ -278,6 +279,7 @@ where
         profile_enabled: false,
         observed_frame: None,
         observe_completion: false,
+        diagnostic_timing: false,
         picture: crate::next_picture::NextPicture::default(),
         held_contribution: None,
         attach_error: None,
@@ -346,10 +348,10 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         #[cfg(feature = "interface")]
         game.interface_tick(now);
         let demand = game.frame_timing_demand();
-        self.observe_completion = demand == Some(true);
+        self.observe_completion = self.diagnostic_timing || demand == Some(true);
         if let Some(requested) = demand {
             self.host
-                .set_timing_requested(requested || self.profile_enabled);
+                .set_timing_requested(self.diagnostic_timing || requested || self.profile_enabled);
         }
         let picture = self.picture.arm(&mut self.host, game.picture_request());
         let result = self.frame_with_edits(timestamp_ms, |host, replaced| {
@@ -394,7 +396,8 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         if !self.clock.visible() || self.graphics.is_lost() {
             self.profile_minimum = self.host.last_submission().map_or(0, |order| order + 1);
         }
-        self.host.set_timing_requested(writes_report || enabled);
+        self.host
+            .set_timing_requested(self.diagnostic_timing || writes_report || enabled);
         self.profile
             .set_available(self.clock.visible() && !self.graphics.is_lost());
         self.profile
@@ -484,6 +487,22 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
     /// Enable the detailed CPU observer on this canvas.
     pub fn observe_frame_cost(&mut self) {
         self.frame_cost = Some(WebFrameCost::default());
+    }
+
+    /// Request GPU pass timestamps and retain the latest completed frame sample.
+    pub fn set_timing_enabled(&mut self, enabled: bool) {
+        self.diagnostic_timing = enabled;
+        self.observe_completion = enabled;
+        self.host.set_timing_requested(enabled);
+        if enabled && self.frame_cost.is_none() {
+            self.observe_frame_cost();
+        }
+    }
+
+    /// Most recent completed frame sample when completion observation is enabled.
+    #[must_use]
+    pub fn observed_frame(&self) -> Option<&FrameSample> {
+        self.observed_frame.as_ref()
     }
 
     /// Most recent CPU observer results on the page clock.

@@ -177,6 +177,7 @@ impl PreparedSynthetic {
             device: self.capabilities.device(),
             queue,
             generation: self.key.device_generation,
+            adapter: self.capabilities.adapter(),
             features: self.capabilities.features(),
             downlevel: self.capabilities.downlevel(),
             limits: self.capabilities.limits().clone(),

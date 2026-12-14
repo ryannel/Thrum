@@ -79,6 +79,15 @@ show the whole herd, travel to a walking roe and back over ten seconds, and look
 The seeded rule in `src/herd.rs` publishes 2,000 transforms at 60 ticks per second. The draw
 selects a single pose for every animal from all camera and Sun requests.
 
+## The views take and skinning paths
+
+Set `THRUM_VIEWS=1` (or `?views=1` in the browser) for the ANIMATION WP4 views take (`src/views.rs`):
+four near and four mid roe drawn at once in the main view, reflected in the pool and casting shadows
+in both. `THRUM_SKINNING` (or `?skinning=vertex|force-compute-once|auto`) selects the skinning path.
+Use `scripts/animation_cost.py capture WP4 --store …` on Metal and
+`scripts/clearing_skinning_chrome.mjs --take views|herd` in hardware Chrome to record the paired
+skinning rows checked by `scripts/animation_cost.py check WP4`.
+
 Use the same inspection commands with `THRUM_HERD=1` for Metal and Chrome. The take names
 are `wide`, `travel` and `pool`. For the Metal shadow check also set `THRUM_HERD_REACH=1`.
 It holds the camera and time while varying mirror Sun reach, writing `reach.txt` in the
