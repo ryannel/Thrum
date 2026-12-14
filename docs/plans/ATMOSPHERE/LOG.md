@@ -1691,13 +1691,16 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-12-14 Owner, valley case: “Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.” “The target is 120 Hz with a 30 fps floor.” The lead requires matching diagnostics across arms. RIVERS WP18 supplies the first comparable measurements.
 - 2026-12-14 WP27.1–3 compare Shade controls and guard sky and shadow motion on both targets. WP28.1–4 isolate mist visibility, preserve volume history rules and repeat the hidden-Sun review. The exploratory island probe sets no budget.
 - 2026-12-14 The owner superseded WP24’s removal assumption. WP24.2 compares with equal diagnostics and checks the shipped full filter. WP24.5 guards the quality round trip during a spread refresh.
-- 2026-12-14 WP25. Interpolation across the ridge admitted sunlight into sheltered fog.
-  Disabling the direct droplet term removed the peak at fixed density and exposure.
-  Resolve local blockers with the existing cascades and retain the ground band for distant
-  terrain. Both Mac recipes retain the open gap profile. Forest stills and 14 s realtime
-  crossings with Shade, ground fog and `Water::sun_path_provider()` active together passed
-  independent visual review on both Portable (TAAU) and Apple Tile (MetalFX) with no false
-  disk on the sheltered hillside, layered shaded mist depth, soft backlit mist in the open
-  saddle, and clean emergence/return of the real solar disk. See
-  `.orchestrate/evidence/ATMOSPHERE/WP25/review.md` for controls, captures and pass times.
+- 2026-12-14 WP25. Interpolation across the ridge admitted sunlight into sheltered fog, and disabling the direct
+  droplet term removed the peak at fixed density and exposure. Resolving local blockers with the existing cascades
+  while retaining the ground band for distant terrain passed independent visual review on Portable (TAAU) and Apple
+  Tile (MetalFX) stills and 14 s realtime crossings with Shade, ground fog and `Water::sun_path_provider()`, with no
+  false disk on the hillside and clean real-disk emergence.
+  [Controls, captures and pass times](../../../.orchestrate/evidence/ATMOSPHERE/WP25/review.md)
 - 2026-12-14 WP26. Verified in hardware Chrome (`Chrome/158.0.8127.108`, Apple Metal 3) on `examples/clearing` (`SkyGame::with_ground(None)` -> `SyntheticScene::grid(1)` with `sun_shadows = true`, `bucket_route = None`, `active_count() == 0`) at affected revision `cee8901d7`: all 20 Sun shadow passes emitted raw zero-instance warnings (`Calling [RenderPassEncoder "synthetic Sun shadow near"].Draw with an instance count of 0 is unusual.`, etc.) correlated with `drawIndexed(36, 0, 0, 0, 0)` from `Shadow::encode_cascade`. Added `caster_command` in `crates/thrum-render/src/synthetic/shadow.rs` to skip only direct draws with `instances == 0`, preserving depth clears (`clear: 0.0`), concurrent `CasterContribution` draws, and all `draw_indexed_indirect` submissions independent of CPU instance counts or readback, with a CPU guard test in `shadow/tests/layout.rs`. Paired hardware Chrome check (`python3 .orchestrate/evidence/ATMOSPHERE/WP26/check.py`) confirmed 0 Sun zero-instance warnings and 0 empty Sun draws on the repaired clearing build, clear-on-removal and bit-identical restoration on one shadow target, retained shadow for a concurrent populated contribution with an empty direct draw, and bit-identical depth between GPU-culled (`Frustum`, indirect) and `Direct` mesh-route casters. Observed separately (out of WP26 scope): `examples/clearing` also emits a zero-instance warning on `"synthetic forward opaque"` from `camera_culling.rs`. See `.orchestrate/evidence/ATMOSPHERE/WP26/README.md` and `.orchestrate/evidence/ATMOSPHERE/WP26/verify.json`.
+- 2026-12-14 Planner: the main-branch check `cross-target` fails on `3ecba15d9a60` because WP25 (`08ccb2ec6`,
+  `e38d90a8e`, now Done) added `examples/v1-game/examples/ridge.rs` with unconditional `thrum_app` imports, while
+  `examples/v1-game` links `thrum-app` only on macOS, iOS and `wasm32` (and `thrum_app::offscreen` is macOS-only).
+  Planned WP29 immediately after active WP26 and ahead of WP27, depending on `APPLE-PRESENTATION:WP30` (the second
+  break on `3ecba15d9a60`), so `ridge.rs` gates its macOS offscreen Metal harness and proves `scripts/check_cross_target.sh`
+  green end to end. [Cross-target compilation](DESIGN.md#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)

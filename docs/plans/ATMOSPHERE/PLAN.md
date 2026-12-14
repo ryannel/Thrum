@@ -73,15 +73,18 @@ select. `sun_path.rs` is `WATERS`' and `wetness.rs` is `PUDDLES`': change only w
 
 ## WP25 Ground fog softens a wooded ridge without showing a second Sun in front of it
 
-Use a fresh engine scene and the production Shade contribution. Keep the private report, probe, assets and
-captures out of tests, qualification and Git. Name the small device test `ground_fog_sun_visibility`.
-[Low Sun in ground fog](DESIGN.md#low-sun-in-ground-fog-wp25)
-
 ## WP26 Chrome draws Sun shadows without a zero-instance warning
 
 Follow [empty Sun draws](DESIGN.md#empty-sun-draws-wp26) independently of the browser timing work.
 Use engine-owned inputs. Keep the Chrome check, affected revision ID and paired traces in the
 WP26 working folder so the reviewer can match the original warning to the repaired scene.
+
+## WP29 The wooded-ridge fog example compiles in the cross-target check
+
+Wait for `APPLE-PRESENTATION` WP30 so `scripts/check_cross_target.sh` passes end to end. Compile `ridge.rs`'s
+`thrum_app` offscreen Metal harness on macOS and give other targets a non-macOS `main` stub, as `examples/v1-game`'s
+other macOS-only harnesses do.
+[Cross-target compilation](DESIGN.md#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)
 
 ## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves
 

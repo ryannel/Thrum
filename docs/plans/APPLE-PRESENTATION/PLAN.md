@@ -85,54 +85,34 @@ Reconstruction, display and the quality governor (gate G4), governed by
 ## WP21 Numbered Mac submissions can deliver three ordered timing reports across two render slots: done
 [review record](RECORD.json)
 
-## WP23 MetalFX delivers the clear setting Sun’s gradient to the display pass
+## WP23 MetalFX delivers the clear setting Sun’s gradient to the display pass: done
+[review record](RECORD.json)
 
-Start with the three-arm capture at `8518f5c5f6cf` on `build/apple-presentation-4677b76c`.
-Its diagnostic patch and raw captures are in the [builder’s handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP22/README.md).
-Trace the colour and exposure bindings in the native scaler encode, repair the provider, and
-hand WP22 the repaired capture after review. [Reconstruction design](DESIGN.md#metalfx-and-the-clear-setting-sun-wp23)
+## WP22 The clear setting Sun retains highlight detail on the Apple output at headroom two: done
+[review record](RECORD.json)
 
-## WP22 The clear setting Sun retains highlight detail on the Apple output at headroom two
+## WP24 The bright core of the setting Sun retains detail in SDR on Mac and Chrome: done
+[review record](RECORD.json)
 
-Use WP23’s reviewed 32 post-MetalFX samples and their GPU exposure for the Metal RGBA16Float
-guard. Tune the scene-wide shoulder and inspect the submitted half-float output alongside the
-WP6 identity controls.
-[Display design](DESIGN.md#clear-sun-detail-at-headroom-two-wp22)
+## WP25 Distant scatter stays steady in the held Chrome view: done
+[review record](RECORD.json)
 
-## WP24 The bright core of the setting Sun retains detail in SDR on Mac and Chrome
+## WP26 A nearer moving beam stays in front of a thin post: done
+[review record](RECORD.json)
 
-Start with the [Portable shoulder audit and three submitted disks](../../../.orchestrate/evidence/SHOWCASE/WP8/integrated-release/fixed/README.md).
-Use release `6212c6c7f46a` from `build/showcase-29afac37`, with the same 32 positions and resolved
-exposure through quantization. Keep WP24 and WP25 independently selectable for APPLE-TILE WP18.
-[SDR shoulder](DESIGN.md#the-clear-sun-on-an-sdr-surface-wp24)
-
-## WP25 Distant scatter stays steady in the held Chrome view
-
-Use the reviewed shader at `845ac63e8658` as the starting point. WP25.1 has two fixed stage
-witnesses and a capture-off cost pair. Reuse the reviewed records when the shader, selection and
-inputs match. WP25.2 is the visual decision. Play the half-draw dusk in context before opening crops.
-If a square still catches the eye, use the accepted submissions around that flash to isolate what the
-resolve added. The existing reveal and moving-light checks guard changes to the candidate.
-[Reviewed stages, timing and player view](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP25-review.md) ·
-[Resolve design](DESIGN.md#temporal-stability-of-distant-scatter-in-chrome-wp25)
-
-## WP26 A nearer moving beam stays in front of a thin post
-
-Extend the crossing already in the hardware reveal fixture with the dark-green beam at 0.81 over
-the pale post at 0.80. Use the retained failing shader as the negative control. Give APPLE-TILE
-WP18 the reviewed resolve and the WP25 dusk and cost evidence for the shader it will activate.
-[Crossing design](DESIGN.md#opaque-beam-crossing-a-post-wp26)
-
-## WP27 A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on
-
-Finding U1-1 of the 12 December code review. The lost-device case in `runtime/tests/device/native.rs` destroys
-the device after encoding; this one destroys it before.
-[Design](DESIGN.md#a-native-segment-on-a-device-that-has-just-been-lost-wp27-finding-u1-1)
+## WP27 A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on: done
+[review record](RECORD.json)
 
 ## WP28 A long Mac or iPhone session no longer collects Objective-C objects on the render thread
 
 Findings U1-2 and GAP6-3. Do not measure the growth first.
 [Design](DESIGN.md#the-render-worker-drains-its-autorelease-pool-every-request-wp28-findings-u1-2-and-gap6-3)
+
+## WP30 The renderer's unit tests compile for Linux and Windows again
+
+Keep `runtime/tests/device/native.rs` compiled on every platform (`whole-file-gpu-gate`), and expose
+`native_witness::test_support::native_records` off Apple targets too.
+[Design](DESIGN.md#non-apple-compilation-of-the-native-recording-witness-wp30)
 
 ## WP29 A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says
 

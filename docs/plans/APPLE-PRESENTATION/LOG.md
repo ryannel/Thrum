@@ -1060,11 +1060,14 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   [Design](DESIGN.md#fixes-from-the-code-review-of-12-december-2026-wp27-to-wp29)
 
 - 2026-12-14 WP27 handles a refused raw Metal command buffer during native segment encoding (`apple_tile/metal.rs`
-  `record` returns `Option<Receipt>` using `?` on both `as_hal_mut` and `raw_command_buffer`, and `NativeFrame::encode`
-  marks the candidate failed with `recording_refused`, keeping no receipt and never calling `record_native`). Verified
-  on Metal (`mac-metal`) that destroying the device after `advance` and before `encode_scene` returns without panicking,
-  abandons cleanly with zero provider records, zero added submitted/completed counts and invalidated history, while a
-  healthy device still records, submits and completes a native frame; also verified on CPU and Metal that a host
-  submitting without a post-encode check still fails the segment without incrementing submitted/completed counts or
-  validating history. Verified `./dev gpu-tests --short` and `THRUM_MERGE_VERIFY=1 ./dev check`.
+  `record` returns `Option<Receipt>`, and `NativeFrame::encode` fails the candidate with `recording_refused`, keeping
+  no receipt and never calling `record_native`). Verified on Metal (`mac-metal`) and CPU that pre-encode device loss
+  and post-encode unchecked submissions abandon without panic, provider records, added native counts or valid history,
+  while healthy native recording and `./dev gpu-tests --short` pass.
   [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP27/README.md)
+- 2026-12-14 Planner: the main-branch check `cross-target` fails on `3ecba15d9a60` because WP27 (`9903a54e5`, now
+  Done after passing review at `4e968c40a`) gated `native_witness::test_support::native_records` to macOS and iOS
+  while `runtime/tests/device/native.rs` compiles on every platform (`whole-file-gpu-gate`). Planned WP30
+  immediately after active WP28 and ahead of WP29 so `thrum-render --all-targets` type-checks for Linux and
+  Windows without gating the test module by OS; also marked Done WP22–WP27 in `PLAN.md`.
+  [Design](DESIGN.md#non-apple-compilation-of-the-native-recording-witness-wp30)

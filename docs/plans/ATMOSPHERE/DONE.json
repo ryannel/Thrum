@@ -1466,6 +1466,27 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP29",
+      "name": "The wooded-ridge fog example compiles in the cross-target check",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP30"
+      ],
+      "quality_bar": "A multi-platform workspace whose macOS-only offscreen Metal example still builds its modes on macOS while compiling cleanly in the workspace's Linux and Windows type-checks. Nothing is judged by eye.",
+      "items": [
+        {
+          "id": "WP29.1",
+          "statement": "The proving ground's `ridge` example still type-checks its `thrum_app` offscreen Metal harness on macOS, and `scripts/check_cross_target.sh`, unchanged, passes for `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc` and all four lint configurations. Record: one run of the macOS `ridge` check and `scripts/check_cross_target.sh`; the scheduled `cross-target` main-branch check (and `GATE-TIME` WP49's merge type-check once landed) guard it from then on.",
+          "target": "mac-metal",
+          "check": "git diff --quiet d7d21664e -- scripts/check_cross_target.sh && rustup run stable cargo check --locked --offline -p v1-game --example ridge && bash scripts/check_cross_target.sh",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP27",
       "name": "A maker can lower cloud tracing and Sun refresh cost while mist still moves",
       "status": "not_started",

@@ -20,17 +20,18 @@ Work in the order below and preserve the engine behaviour each test asserts.
 - Assumption: CPU tests behind a Cargo feature run in every merge that reaches their package, one more test binary for the SDK, not only in the four-hourly long tests.
 - Assumption: only a work package a planner wrote can hold a test out of its tier. A builder cannot move a failing test to the long tier alone.
 - Assumption: guard refusal controls (2D profile and SDK surface) run on main in `workspace-tests`, not in a merge's check. Each guard's check on workspace packages and the repository guard's profile-file parity check stay in the merge check.
+- Assumption: on macOS a merge that compiles Rust type-checks the workspace for Windows (`x86_64-pc-windows-msvc`), warnings allowed. Linux and the four shipped and iPhone Clippy runs stay in four-hourly `cross-target` on main.
 
-## WP1 The gale, stepped-hour, flythrough and shore-blend tests run on main, not in a merge's check: done
+## WP1 Long water, exit, flythrough and shore-blend tests run on main: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
 
-## WP6 A change that breaks a test behind a Cargo feature fails its merge's check: done
+## WP6 Feature-gated test breaks fail the merge check: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP6-review.md)
 
-## WP8 A merge's check runs its tests side by side and says where its time went: done
+## WP8 Merge tests run side by side with step timings: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP8-review.md)
 
-## WP7 A merge's check runs only the tests of the packages its change can reach: done
+## WP7 Merge checks run only tests reachable from the change: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP7-review.md)
 
 ## WP2 Nothing in a merge's check is built and run twice: done
@@ -39,19 +40,19 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP10 A record shows where a builder's session goes: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP10-review.md)
 
-## WP12 A merge's check refuses an unplanned limit exemption, main-tier test or test binary: done
+## WP12 Merge checks refuse unplanned limit exemptions, main-tier tests or binaries: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP12-review.md)
 
-## WP9 Every test in a merge's check takes about ten seconds or less: done
+## WP9 Merge-tier tests take ten seconds or less: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP9-review.md)
 
-## WP13 A test over ten seconds in a merge's check is stopped: done
+## WP13 Merge-tier tests over ten seconds are stopped: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP13-review.md)
 
-## WP11 Each package's integration tests build into one test binary: done
+## WP11 Package integration tests build into one binary: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP11-review.md)
 
-## WP3 The water scene's slow tests leave a merge's check or are made fast: done
+## WP3 Slow water-scene tests move to main or are made fast: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP3-review.md)
 
 ## WP4 Three GPU reference tests become short behaviour tests: done
@@ -123,22 +124,22 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP34 A builder run reuses its module's build cache: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP34-review.md)
 
-## WP36 A merge that will fail on formatting, a guard or a lint is told so at its first failed step: done
+## WP36 A merge fails fast at its first failed format, guard or lint step: done
 [review record](RECORD.json)
 
-## WP37 A main-branch check fails only for a fault, and a case a busy Mac stopped twice blames no commit: done
+## WP37 Main-branch checks distinguish load timeouts from faults: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP37-review.md)
 
-## WP38 A change that reaches no package compiles nothing in its check, and each guard and suite runs by what it reads: done
+## WP38 Merge steps and suites run only when changes reach their inputs: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP38-review.md)
 
-## WP43 A merge's retry is judged on the processor time the test itself used: done
+## WP43 Merge retries judge a test on its own processor time: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP43-review.md)
 
-## WP44 A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check: done
+## WP44 Browser SDK and AudioWorklet lints run in the merge check: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP44-review.md)
 
-## WP45 Every CPU test the workspace compiles runs before a merge that reaches it: done
+## WP45 Every compiled CPU test runs in a CPU tier: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP45-review.md)
 
 ## WP46 A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes
@@ -152,6 +153,11 @@ Edit neither `scripts/sim2d_profile.py` nor `GAME-SDK`'s scripts. Keep real-grap
 filter so Nextest does not spawn ten `cargo metadata` and Python AST scans at once under load. Set
 `THRUM_MERGE_CACHE=0` beside `THRUM_MERGE_VERIFY=1` for the paired timings so the baseline run leaves
 `merge-cargo-v3` free; verify `merge-cargo-v3` cleanup on the new code separately.
+
+## WP49 A change that breaks non-Apple compilation fails its merge's check
+
+Share one stable shim folder outside the checkout between `xtask` and `scripts/check_cross_target.sh` so warm runs
+re-execute zero `cc` or `bindgen` build scripts, and preserve `check_cross_target.sh --list` and all six main-tier configurations.
 
 ## WP47 A test held out of its tier names the work package that will return it, and the docs check fails a line that names none
 

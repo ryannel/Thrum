@@ -3239,6 +3239,18 @@ aerial read remain ATMOSPHERE's responsibility.
 Use only engine-owned controls and captures for proof. Review the moving view against the existing
 Red Dead Redemption 2 mist bar, with the owner's soft fade into forest as the deciding cue.
 
+### Cross-target compilation of the wooded-ridge fog example (WP29)
+
+`examples/v1-game/Cargo.toml` links `thrum-app` only on macOS, iOS and `wasm32`, and `thrum_app::offscreen` is
+macOS-only (`#[cfg(target_os = "macos")]` in `crates/thrum-app/src/lib.rs`). WP25 (`08ccb2ec6`, `e38d90a8e`) added
+`examples/v1-game/examples/ridge.rs` with top-level `thrum_app` imports and a Metal offscreen harness, breaking
+`x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` in `scripts/check_cross_target.sh` (`3ecba15d9a60`).
+
+Matching `examples/v1-game`'s other macOS-only harnesses (`src/bin/apple_tile_residency.rs`,
+`examples/interface_cost.rs`), `ridge.rs` compiles its `thrum_app` offscreen Metal modes under
+`#[cfg(target_os = "macos")]` and provides a `#[cfg(not(target_os = "macos"))] fn main()` stub elsewhere, so
+macOS runs are unchanged while `--all-targets` type-checks cleanly on Linux and Windows.
+
 ## Empty Sun draws (WP26)
 
 Reproduce the zero-instance warning on hardware Chrome WebGPU with a small engine scene through

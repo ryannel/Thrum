@@ -1652,6 +1652,25 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP30",
+      "name": "The renderer's unit tests compile for Linux and Windows again",
+      "status": "not_started",
+      "quality_bar": "A multi-platform Rust renderer crate whose unit tests compile cleanly on every checked target without OS-gating test modules or weakening Metal device assertions. Nothing is judged by eye.",
+      "items": [
+        {
+          "id": "WP30.1",
+          "statement": "The renderer's library and all of its test targets type-check for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` with `runtime/tests/device/native.rs` still compiled on every target (no OS condition on the test module or its cases), and `native_recording_refused` still passes on Metal. Record: one run of the Linux and Windows renderer type-checks and the Metal lost-device case; the scheduled `cross-target` and `gpu-tests` main-branch checks (and `GATE-TIME` WP49's merge type-check once landed) guard them from then on.",
+          "check": "rustup run stable cargo check --locked --offline -p thrum-render --all-targets --target x86_64-unknown-linux-gnu && rustup run stable cargo check --locked --offline -p thrum-render --all-targets --target x86_64-pc-windows-msvc && THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E 'test(native_recording_refused)'",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP29",
       "name": "A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says",
       "status": "not_started",

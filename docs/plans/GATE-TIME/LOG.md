@@ -705,3 +705,10 @@
   WP48 moves guard controls to `./dev check-all`, bounds `dev` reach and SDK feature reach, trims `.config/` shared
   inputs, deduplicates shape suites, and shortens Done WP38/WP43–WP45 in `PLAN.md`.
   [Planning record](../../../.orchestrate/evidence/GATE-TIME/planning/wp48-merge-trim-2026-12-14.md).
+- 2026-12-14 Planner: `./dev check` missed the `3ecba15d9a60` and 9–13 Dec `cross-target` breaks because `--all-targets`
+  steps compiled for the Mac host only while `ClippyWasm` compiled `--lib` on five configurations, and
+  `check_cross_target.sh`'s `mktemp -d` shim paths invalidated `cc`/`bindgen` build scripts on warm runs (11.6 s warm).
+  Planned WP49 after WP48 (depending on `ATMOSPHERE:WP29` and `APPLE-PRESENTATION:WP30`): share stable shims outside
+  the checkout, run a macOS Windows workspace type-check under `Part::Compile`, evict `target/x86_64-pc-windows-msvc`
+  in `merge_verify.py`, shorten Done headings in `PLAN.md`, and add one assumption.
+  [Design](DESIGN.md#a-non-apple-type-check-runs-before-a-merge-that-compiles-rust-wp49) · [Planning record](../../../.orchestrate/evidence/GATE-TIME/planning/wp49-cross-target-guard-2026-12-14.md)

@@ -1828,6 +1828,37 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP49",
+      "name": "A change that breaks non-Apple compilation fails its merge's check",
+      "status": "not_started",
+      "depends_on": [
+        "ATMOSPHERE:WP29",
+        "APPLE-PRESENTATION:WP30"
+      ],
+      "quality_bar": "As dependable as a native workspace check: an Apple-only or Unix-only dependency, import or cfg mismatch in an un-gated crate, example or test fails before merge in seconds on a warm cache, without recompiling C/C++ build scripts on every run or slowing docs-only landings.",
+      "items": [
+        {
+          "id": "WP49.1",
+          "statement": "When `Part::Compile` is selected on macOS, `./dev check` and `./dev check-all` schedule the Windows workspace type-check step (`type-check, windows`: `cargo check --locked --offline --workspace --all-targets --target x86_64-pc-windows-msvc`, warnings allowed) in `RUST` and `AFTER_TEST_BUILD`, and skip it when `Part::Compile` is not selected (such as docs-only, plans-only or script-only changes) and on non-macOS hosts. Cross-target shim preparation uses a deterministic directory outside the checkout and rewrites its compiler, archiver, tool symlinks and `libcxx/__config_site` stand-ins only when missing or changed, so consecutive preparations keep identical paths, contents and modification times. `scripts/merge_verify.py` evicts `target/x86_64-pc-windows-msvc` beside `target/wasm32-unknown-unknown` after linked test binaries and before resetting `target`. Guard: tests in xtask whose names contain `windows_type_check`, and `scripts/test_verification_admission.py`, run in `./dev check`.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/windows_type_check/)' && python3 -m unittest discover -s scripts -p test_verification_admission.py",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP49.2",
+          "statement": "On this Mac: (1) `bash scripts/check_cross_target.sh --list` still prints all six configurations and `bash scripts/check_cross_target.sh` passes using the shared stable shim directory without leaving untracked files in the checkout; (2) a warm second run of the `x86_64-pc-windows-msvc` workspace type-check executes zero `build-script-build` units and records its wall time, load and `target/x86_64-pc-windows-msvc` byte size; (3) an un-gated scratch `#[cfg(target_os = \"macos\")]` helper called from an un-gated test or example fails `./dev check` in `type-check, windows` while passing host `cargo check`. `.github/workflows/ci.yml` and `CONTRIBUTING.md` include `x86_64-pc-windows-msvc` in the pinned targets installed before `./dev check`, and `ORCHESTRATE.md` and `CONTRIBUTING.md` state that `./dev check` type-checks Windows on macOS when compiling Rust while four-hourly `cross-target` checks Linux and the four shipped and iPhone Clippy configurations. Record: the warm build-script reuse log, step time, load, target-directory size and negative-control failure log in the evidence folder.",
+          "check": "grep -q 'x86_64-pc-windows-msvc' .github/workflows/ci.yml && grep -q 'x86_64-pc-windows-msvc' CONTRIBUTING.md && test \"$(bash scripts/check_cross_target.sh --list | wc -l | tr -d ' ')\" = 6",
+          "ask": "From the recorded logs: does a second warm Windows type-check execute zero build scripts, what were its wall time, load and `target/x86_64-pc-windows-msvc` size, and did the negative control fail `./dev check` specifically in `type-check, windows`? Does `scripts/check_cross_target.sh` reuse the stable shims outside the checkout while keeping all six configurations passing, and do `ORCHESTRATE.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml` match what was built?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP47",
       "name": "A test held out of its tier names the work package that will return it, and the docs check fails a line that names none",
       "status": "not_started",

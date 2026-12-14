@@ -2131,6 +2131,72 @@ before WP47 unblocks four waiting modules. From WP48:
 Trimming `scripts/sim2d_profile.py`'s own 78-invocation target-and-profile matrix or its `--target` host flag on
 native builds belongs to `SIM-2D`, which owns that script, and is not edited here.
 
+### A non-Apple type-check runs before a merge that compiles Rust (WP49)
+
+Added 14 December 2026 after main's `cross-target` check failed on `3ecba15d9a60` with two `x86_64-pc-windows-msvc`
+(and `x86_64-unknown-linux-gnu`) compile errors that merged green through `THRUM_MERGE_VERIFY=1 ./dev check`:
+`ATMOSPHERE` WP25 (`08ccb2ec6`, `e38d90a8e`) imported `thrum_app` at the top of `examples/v1-game/examples/ridge.rs`
+where `examples/v1-game/Cargo.toml` links `thrum-app` only on macOS, iOS and `wasm32`, and `APPLE-PRESENTATION` WP27
+(`9903a54e5`) called `crate::synthetic::native_witness::test_support::native_records` from un-gated
+`crates/thrum-render/src/runtime/tests/device/native.rs` while gating `native_records` to macOS and iOS. Three
+earlier landings in the same week (`FAUNA` WP2 on 9 December, `GAME-SDK` WP18 on 10 December and `GATE-TIME` WP36's
+`std::os::unix` test import on 13 December) broke `cross-target` the same way.
+
+**Why `./dev check` let them through:**
+
+- **Host-only `--all-targets` compilation.** Every `--workspace --all-targets` Cargo step in `./dev check`
+  (`ClippyWorkspace`, `ClippyFeatureTests`, `WorkspaceTests`, `DocTests`) compiles only for the Mac host
+  (`aarch64-apple-darwin`).
+- **Library-only Wasm lint on Apple/Wasm dependencies.** The one non-host step, `ClippyWasm` (`check_web`), compiles
+  `--lib` only on five library configurations (plus `thrum-starter --all-targets`) for `wasm32-unknown-unknown`. It
+  compiles neither `examples/v1-game`'s examples and integration tests — and `examples/v1-game` links `thrum-app` on
+  `wasm32` (`Cargo.toml`), just as `crates/thrum` links `thrum-asset` on `wasm32` — nor `thrum-render`'s unit tests
+  (`--lib` without `--tests`).
+- **Un-gated test modules with four-hourly main detection.** `whole-file-gpu-gate` forbids OS conditions on test
+  modules so non-GPU logic compiles everywhere, while `TEST-SUPPORT` mechanism 7 (`scripts/check_cross_target.sh`)
+  was placed on main on 20 November and widened from hourly to four-hourly on 11 December. A text rule in
+  `scripts/repo_check.py` cannot see cross-module symbol or method `cfg` mismatches (`FAUNA` WP2,
+  `APPLE-PRESENTATION` WP27) or Unix-only standard-library imports (`GATE-TIME` WP36), whereas one `cargo check` for
+  `x86_64-pc-windows-msvc` catches both Apple-only and Unix-only breaks.
+
+**Why a Windows workspace type-check is cheap — and what made warm `cross-target` runs recompile C/C++ crates:**
+
+- In the `cross-target` run logs, 210 s of the 381 s cold run (`3ecba15d9a60`, load 77.5) is the four `TEST-SUPPORT`
+  WP9 Apple Clippy invocations; a warm `cargo check --workspace --all-targets --target x86_64-pc-windows-msvc` took
+  11.6 s even at load 173.9 (`ce1f5e9336d6`), and an `.rmeta`-only target folder uses ~150–350 MB
+  (`target/wasm32-unknown-unknown` is 149 MB and `target/aarch64-apple-ios-sim` is 199 MB, against 14+ GiB for
+  linked host test binaries).
+- `scripts/check_cross_target.sh` created a fresh `mktemp -d "${TMPDIR:-/tmp}/thrum-cross-target.XXXXXX"` path on
+  every run and exported it in `CC_*`, `CXX_*`, `AR_*` and `BINDGEN_EXTRA_CLANG_ARGS`. Because `cc` and `bindgen`
+  emit `cargo:rerun-if-env-changed` on those variables, every warm run invalidated and rebuilt `bindgen`, `meshopt`,
+  `ring`, `zstd-sys` and `astcenc-sys` and re-checked their dependents (`zstd`, `rustls`, `quinn`, `astcenc-rs`,
+  `thrum-cook`, `thrum-transport`, `v1-game`).
+
+From WP49 (placed right after WP48 so WP46 and WP48 shrink merge checks without waiting, and depending on
+`ATMOSPHERE` WP29 and `APPLE-PRESENTATION` WP30 so main compiles cleanly before the guard turns on):
+
+1. **Stable cross-target shims outside the checkout.** `xtask` and `scripts/check_cross_target.sh` prepare their
+   stand-in compiler, archiver, tool symlinks and availability-stripped `libcxx/__config_site` in a deterministic
+   per-user folder under `${TMPDIR:-/tmp}` (keyed so an Xcode SDK change updates `libcxx/__config_site`), writing a
+   file only when it is missing or its bytes differ. The checkout stays clean, and `CC_*`, `CXX_*`, `AR_*` and
+   `BINDGEN_EXTRA_CLANG_ARGS` stay identical across warm runs, checkouts and module build-cache takeovers, so an
+   unchanged warm check executes zero `cc` or `bindgen` build scripts.
+2. **One Windows type-check step in `./dev check` on macOS when `Part::Compile` is selected.** On macOS
+   (`cfg!(target_os = "macos")`; Linux and Windows hosts already compile `--workspace --all-targets` natively off
+   Apple/Unix), `./dev check` and `./dev check-all` run `Step::CheckWindows` (`type-check, windows`):
+   `cargo check --locked --offline --workspace --all-targets --target x86_64-pc-windows-msvc` with warnings allowed
+   and the stable shim environment. Running `--workspace --all-targets` matches the workspace feature unification so
+   nothing thrashes `merge-cargo-v3`. The step sits in `RUST` and `AFTER_TEST_BUILD` with the other Cargo metadata
+   writers, fails fast with the `rustup target add --toolchain stable x86_64-pc-windows-msvc` remedy if the target
+   standard library is missing, and does not run on docs-only, plans-only or script-only changes where `Part::Compile`
+   is not selected.
+3. **Cache eviction and tier split.** `scripts/merge_verify.py` adds `target/x86_64-pc-windows-msvc` beside
+   `target/wasm32-unknown-unknown` in `trim()`, reclaiming linked test binaries first and cross-target `.rmeta`
+   trees before resetting `target/`. `x86_64-unknown-linux-gnu` and the four warnings-denied iPhone and shipped-Mac
+   Clippy configurations remain in four-hourly `cross-target` (`scripts/check_cross_target.sh`, with `--list` and
+   all six configurations preserved), an assumption in [the plan](PLAN.md). `.github/workflows/ci.yml`,
+   `ORCHESTRATE.md` and `CONTRIBUTING.md` record the target prerequisite and the split.
+
 ## Interfaces
 
 | Interface | For |
@@ -2155,6 +2221,7 @@ native builds belongs to `SIM-2D`, which owns that script, and is not edited her
 | The CPU tiers' reach, from WP44 and WP45: the merge lints the SDK's Chrome code and the AudioWorklet module, runs the `cpu` cases of a selected package's feature lines, and fails on a compiled case with no inventory row or a selected row with no compiled case ([design](#every-cpu-test-the-workspace-compiles-runs-in-a-cpu-tier-wp45)) | `GAME-SDK` and `AUDIO`, whose browser code must lint clean; every module that adds a test by a macro or renames a test module: its inventory rows move in the same landing |
 | The inputs of a test, from WP46 and WP48: one function (`package_inputs`) that the merge selection and the GPU proof fingerprint share, crossing at most one `dev-dependency` hop and transitive normal/build dependencies ([design](#profile-controls-move-to-main-and-selection-stops-at-what-compiles-wp48)); a Markdown file inside a package selects the package; and `./dev check` fails on a path literal that leaves its package with no declared edge ([design](#a-change-to-data-selects-the-tests-that-read-it-wp46)) | Every module that adds a test reading another package's files, `docs/` or the root `tests/fixtures/`: the check now names the edge it must declare. A reviewer who relies on `--check-proof` |
 | A held-out line, from WP47: a `not-run` line or a line that keeps a fast test in the long tier for a failure names an open work package as `owner=<MODULE>:WP<n>`, and the docs check fails it otherwise ([design](#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47)) | Every planner, who writes that work package before the line can land, with an item that removes the line; every builder, who can no longer move a failing test out of the merge tier alone |
+| The merge Windows type-check, from WP49: on macOS, when `Part::Compile` is selected, `./dev check` runs `cargo check --locked --offline --workspace --all-targets --target x86_64-pc-windows-msvc` (warnings allowed) with stable C/C++ and `bindgen` shims outside the checkout; four-hourly `cross-target` keeps Linux and the four warnings-denied shipped/iPhone Clippy configurations ([design](#a-non-apple-type-check-runs-before-a-merge-that-compiles-rust-wp49)) | Every module that edits `Cargo.toml` target dependencies, platform `cfg` gates or un-gated tests and examples: an Apple-only or Unix-only symbol in un-gated code now fails `./dev check` before merge |
 
 ## Whose code this is built in
 
@@ -2224,7 +2291,8 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP45 | The CPU case selection, the feature-line build and the listing step in `tools/xtask/src/`, with tests; the long-test command where it stops running `cpu` cases; `scripts/device_tests.py` and its suite only where the guard's messages point to the new comparison; `.config/device-tests.tsv` rows the comparison finds stale or missing; the bullet *A test behind a Cargo feature* in `ORCHESTRATE.md` and the matching text of `CONTRIBUTING.md` | WP44 | `GAME-SDK`, whose `multiplayer,dev` tests now run in its merges |
 | WP46 | The path rules, the declared edges, the inputs function and the new guard in `tools/xtask/src/selection.rs` and beside it; the proof fingerprint in `tools/xtask/src/device_tests/proof.rs`; their tests; the bullets *The merge tier is targeted* and *The risk the selection accepts* in `ORCHESTRATE.md`, the matching paragraphs of `CONTRIBUTING.md`, and the line of the engineering skill that names `--check-proof` | WP45 | WP38 edited the same selection: build on what it landed. Every module with a test that reads another package's files or root test data: its edge may be added here |
 | WP48 | Guard control dispatch, shape-suite deduplication, one-hop `dev-dependency` graph reach, feature-scoped guard and suite package inputs, and `.config/` reader rules in `tools/xtask/src/` (`main.rs`, `selection.rs`, `selection/steps.rs`, `selection/steps/tests.rs`, `selection/suites.rs`, `device_tests/proof.rs`) with tests; removal of `PROFILE_CONTROLS` retention in `scripts/merge_verify.py` and its tests in `scripts/test_verification_admission.py`; the step-selection, shared-input and risk paragraphs of `ORCHESTRATE.md` and `CONTRIBUTING.md`; the before-and-after merge-check timing record in the working folder | WP46 | Placed ahead of WP47 and WP39 to WP42 so merge checks shrink without interrupting WP46's active builder. `SIM-2D` owns `scripts/sim2d_profile.py` and `GAME-SDK` owns `scripts/sdk_surface.py` and `scripts/test_game_rules.py`: this work package edits none of those scripts |
-| WP47 | The main-tier list check in `scripts/repo_check.py` with its suite; the header comments and the held-out lines of `.config/long-tests.txt`; the 7 December rule in `ORCHESTRATE.md` and the long-test paragraph of `CONTRIBUTING.md` | WP48 | `MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 each delete a line of the same file |
+| WP49 | `Step::CheckWindows` (`type-check, windows`), macOS `Part::Compile` dispatch and stable cross-target shim setup in `tools/xtask/src/` (`main.rs`, `check_schedule.rs`, `selection/steps.rs`) with tests; shared stable shim directory in `scripts/check_cross_target.sh`; `target/x86_64-pc-windows-msvc` cap eviction in `scripts/merge_verify.py` and `scripts/test_verification_admission.py`; `x86_64-pc-windows-msvc` target installation in `.github/workflows/ci.yml` and `CONTRIBUTING.md`; the Merge, Main and `cross-target` descriptions in `ORCHESTRATE.md` and `CONTRIBUTING.md`; the warm timing and negative-control record in the working folder | WP48, `ATMOSPHERE` WP29 and `APPLE-PRESENTATION` WP30 | Placed after WP48 so WP46 and WP48 land while `ATMOSPHERE` WP29 and `APPLE-PRESENTATION` WP30 repair `main`, and ahead of WP47 and WP39 to WP42. `TEST-SUPPORT` owns `scripts/check_cross_target.sh` and has no active builder; `--list` and all six configurations stay intact |
+| WP47 | The main-tier list check in `scripts/repo_check.py` with its suite; the header comments and the held-out lines of `.config/long-tests.txt`; the 7 December rule in `ORCHESTRATE.md` and the long-test paragraph of `CONTRIBUTING.md` | WP48 (or WP49 when ready) | `MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 each delete a line of the same file |
 | WP39 | The pass record and the change of a checkout equal to main in `tools/xtask/src/`, with their tests; `scripts/merge_verify.py` and its suite only where the launcher must hand the record's place to the check; in `ORCHESTRATE.md`, the bullet *The risk the selection accepts*; the matching paragraph of `CONTRIBUTING.md` | WP47 | The script's own reuse of a merge's pass is unchanged. Merge verification, batches and the main-branch checks each run in a checkout of their own and share the one store |
 | WP40 | The three main-branch commands' use of the pass record, and the failure record, in `tools/xtask/src/`, with tests; `scripts/test_gpu_tests_schedule.py`; the `workspace-tests` line, the Main row and the `gpu-tests` incident paragraph in `ORCHESTRATE.md`; the cadence cells of `CONTRIBUTING.md` | WP39 | The lead fast-forwards the main checkout after the settings line lands, because the scheduler reads it there |
 | WP41 | The device runner and the long-test command in `tools/xtask/src/`, with tests; a helper under `scripts/` if the lock command is reached through one; `scripts/test_gpu_tests_schedule.py`; the `gpu-tests` and `long-tests` lines and the bullet *A lock is about capacity* in `ORCHESTRATE.md`; the matching rows of `CONTRIBUTING.md`; the run record in the working folder | WP40 | The quiet motion batch counts an hourly runner by its run lock, not by the `gpu` lock, and is unchanged. The lead fast-forwards the main checkout after the lines land |

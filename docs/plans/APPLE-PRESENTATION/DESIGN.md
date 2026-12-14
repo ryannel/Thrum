@@ -1928,6 +1928,19 @@ answering as Metal is handled the same way.
 worker's own recording and the recording that runs beside the helper thread; the first native frame of a
 generation and a later one with accepted history.
 
+### Non-Apple compilation of the native recording witness (WP30)
+
+**What goes wrong.** `crates/thrum-render/src/runtime/tests/device/native.rs` compiles on every platform and
+gates on Metal at run time (`whole-file-gpu-gate`). WP27 (`9903a54e5`) added calls there to
+`crate::synthetic::native_witness::test_support::native_records`, while gating `Provider.native_records` and
+`test_support::native_records` to `#[cfg(any(target_os = "macos", target_os = "ios"))]`. That broke
+`thrum-render --all-targets` for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc` in the main-branch
+check `cross-target` (`3ecba15d9a60`).
+
+**The mechanism.** `native_witness::test_support::native_records` is available on every target with the same
+signature, returning the provider's recorded native count (zero where the native recording hook is not
+compiled), without gating the test module by operating system or weakening `native_recording_refused` on Metal.
+
 ### The render worker drains its autorelease pool every request (WP28, findings U1-2 and GAP6-3)
 
 **What goes wrong.** `thrum_render::frame::FrameWorker` runs every frame of the Mac game and of the iPhone
