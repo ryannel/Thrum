@@ -1,11 +1,5 @@
 @group(3) @binding(4) var<storage, read> skin_instance: SkinInstance;
 
-fn skin_octahedral(normal: vec3<f32>) -> vec2<f32> {
-    let n = normal / (abs(normal.x) + abs(normal.y) + abs(normal.z));
-    return select((1.0 - abs(n.yx)) * select(vec2(-1.0), vec2(1.0), n.xy >= vec2(0.0)),
-        n.xy, n.z >= 0.0);
-}
-
 @vertex fn skin_forward(input: SkinInput) -> VertexOutput {
     let a = skin_instance.palette[input.joint.x];
     let b = skin_instance.palette[input.joint.y];

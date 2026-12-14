@@ -20,6 +20,7 @@ mod inspection;
 
 mod gait;
 mod ground;
+mod herd;
 mod route;
 
 use gait::{MIRROR_X, mirror};
@@ -72,6 +73,9 @@ fn main() {
 type Built = (SkyGame, Arc<Mutex<CookedStats>>);
 
 fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
+    if herd::enabled() {
+        return herd::build(isolate_skin_draw, true);
+    }
     build_on(isolate_skin_draw, true)
 }
 

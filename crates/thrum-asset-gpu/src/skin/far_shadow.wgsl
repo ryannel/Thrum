@@ -1,0 +1,6 @@
+@group(0) @binding(0) var<uniform> light_view_projection: mat4x4<f32>;
+@vertex fn skin_caster(input: SkinInput, @builtin(instance_index) index: u32) -> @builtin(position) vec4<f32> {
+    let now = far_pairs[index].current;
+    if now.clip.y == 0u { return vec4(0.0); }
+    return light_view_projection * now.model * vec4((far_skin(input,now)*vec4(input.position,1.0)).xyz,1.0);
+}

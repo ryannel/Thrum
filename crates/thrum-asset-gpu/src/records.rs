@@ -53,3 +53,31 @@ pub struct Material {
 pub const CULL_SHADER: &str = concat!(include_str!("meshlet_cull.wgsl"), include_str!("cull.wgsl"));
 /// Actual contribution appended to the scene's forward shader.
 pub const COOKED_SHADER: &str = include_str!("cooked.wgsl");
+
+/// Stable pose-texture slot shared by the camera and Sun draws.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub struct FarRecord {
+    /// Column-major published transform.
+    pub model: [[f32; 4]; 4],
+    /// First row, row count (zero for an absent slot), one-shot flag.
+    pub clip: [u32; 3],
+    /// Normalised position in the clip.
+    pub phase: f32,
+    /// Contributing view bits, indexed by the batch's stable list order.
+    pub views: [u32; 4],
+}
+
+impl FarRecord {
+    /// The complete input write for a batch of stable slots.
+    pub fn stage<'a>(
+        slots: &'a [Self],
+        stats: &mut crate::AnimationStats,
+        path: crate::CookedDrawPath,
+    ) -> &'a [u8] {
+        let bytes = bytemuck::cast_slice(slots);
+        stats.record_bytes += bytes.len() as u64;
+        stats.far_path = Some(path);
+        bytes
+    }
+}

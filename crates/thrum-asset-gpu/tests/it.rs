@@ -5,6 +5,7 @@
 mod await_drawn;
 mod cooked_view_gpu;
 mod drawn_publication;
+mod far_instances;
 mod mapped_indices;
 mod placement_detail;
 mod static_scene;

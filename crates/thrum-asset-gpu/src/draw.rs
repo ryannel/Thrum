@@ -550,8 +550,13 @@ impl Pipelines {
             device: wgpu::Device::clone(device),
             queue: surface.queue.clone(),
             mesh,
-            skin: (!config.skinned.is_empty())
-                .then(|| crate::skin::draw::Pipelines::new(surface, target)),
+            skin: (!config.skinned.is_empty()).then(|| {
+                crate::skin::draw::Pipelines::new(
+                    surface,
+                    target,
+                    config.skinned.iter().any(|s| s.tiers),
+                )
+            }),
             #[cfg(target_os = "macos")]
             measure_skin: config.isolate_skin_draw,
             foliage,
@@ -929,7 +934,8 @@ impl Pipelines {
         skinned: &[crate::SkinnedPlacement],
     ) -> Vec<crate::skin::draw::Instance> {
         self.skin.as_ref().map_or_else(Vec::new, |pipelines| {
-            set.skins
+            let mut instances: Vec<_> = set
+                .skins
                 .iter()
                 .zip(skinned)
                 .map(|(placed, placement)| {
@@ -950,7 +956,9 @@ impl Pipelines {
                         material,
                     )
                 })
-                .collect()
+                .collect();
+            crate::skin::draw::far::bind(&self.device, &self.queue, pipelines, &mut instances);
+            instances
         })
     }
 
@@ -995,7 +1003,23 @@ impl Pipelines {
         let mut stats = crate::AnimationStats::default();
         let casters = self.shadow.is_some() || views.iter().any(|view| view.shadow_count != 0);
         for skin in &bound.skins {
+            let before = thrum_animation::loop_poses_evaluated();
+            let bytes = stats.palette_bytes;
             skin.sample(&self.queue, frame, views, casters, &mut stats);
+            if skin.far.get().is_some() {
+                stats.far_poses += thrum_animation::loop_poses_evaluated() - before;
+                stats.far_palette_bytes += stats.palette_bytes - bytes;
+            }
+        }
+        if let Some(skin) = &self.skin {
+            skin.stage_far(
+                &self.device,
+                &self.queue,
+                &bound.skins,
+                frame,
+                views,
+                &mut stats,
+            );
         }
         #[cfg(target_os = "macos")]
         if let Some(elapsed) = start.and_then(|clock| clock.try_elapsed().ok()) {

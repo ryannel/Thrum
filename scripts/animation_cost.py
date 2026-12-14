@@ -76,7 +76,7 @@ def capture(directory, binary, store, build, labels=("near", "far"), pair=None):
     (directory / "run.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
-def run(directory, locomotion, labels=("near", "far"), ground=False):
+def run(directory, locomotion, labels=("near", "far"), ground=False, herd=False):
     record = json.loads((directory / "run.json").read_text())
     for name in ("build", "system", "binary_sha256", "store_head_sha256", "logical_cpus"):
         assert record[name], f"{directory}: missing {name}"
@@ -99,21 +99,33 @@ def run(directory, locomotion, labels=("near", "far"), ground=False):
         assert all(a["submission"] < b["submission"] for a, b in zip(rows, rows[1:]))
         fields = FIELDS + (("locomotion_poses", "legs_solved") if locomotion else ()) \
             + (("ground_queries",) if ground else ())
+        if herd:
+            fields += ("near", "mid", "far", "record_bytes", "far_poses", "far_palette_bytes")
         values = {key: [row[key] for row in rows] for key in fields}
         assert all(math.isfinite(v) and v >= 0 for seq in values.values() for v in seq), "non-finite"
-        assert all(i == 2 for i in values["instances"]), f"{label}: not both animals"
+        assert all(i == (2000 if herd else 2) for i in values["instances"]), f"{label}: not both animals"
         assert min(values["joints"]) > 0 and min(values["joints"]) == max(values["joints"])
         assert min(values["animation_cpu_ns"]) > 0, f"{label}: missing animation CPU time"
         assert sum(values["skinned_draw_gpu_ns"]) > 0, f"{label}: missing skinned draw GPU time"
-        if locomotion:
+        if herd:
+            for row in rows:
+                assert row["near"] + row["mid"] + row["far"] == 2000
+                assert row["far_poses"] == row["far_palette_bytes"] == 0
+                if label == "tiers":
+                    assert row["far"] > 0 and row["record_bytes"] > 0
+                else:
+                    assert row["near"] == row["locomotion_poses"] == 2000
+        elif locomotion:
             # One locomotion pose for each animal on each frame, and never two gaits blended.
             assert all(p == 2 for p in values["locomotion_poses"]), f"{label}: poses evaluated"
 
         def p95(key):
             return sorted(values[key])[math.ceil(len(rows) * .95) - 1]
 
-        assert p95("animation_cpu_ns") <= CPU_P95_LIMIT_NS, f"{directory} {label}: animation CPU collapse"
-        assert p95("skinned_draw_gpu_ns") < GPU_P95_LIMIT_NS, f"{directory} {label}: skinned draw collapse"
+        # For the 2,000-body take a full 60 Hz frame on either processor is a collapse.
+        if not herd or label == "tiers":
+            assert p95("animation_cpu_ns") <= (GPU_P95_LIMIT_NS if herd else CPU_P95_LIMIT_NS), f"{directory} {label}: animation CPU collapse"
+            assert p95("skinned_draw_gpu_ns") < GPU_P95_LIMIT_NS, f"{directory} {label}: skinned draw collapse"
         seconds[label] = [row["seconds"] for row in rows]
         figures[label] = {
             "palette_joints": values["joints"][0], "sampled_joints": sum(values["sampled_joints"]),
@@ -124,6 +136,9 @@ def run(directory, locomotion, labels=("near", "far"), ground=False):
         if locomotion:
             figures[label]["locomotion_poses"] = sum(values["locomotion_poses"])
             figures[label]["legs_solved"] = sum(values["legs_solved"])
+        if herd:
+            for field in ("near", "mid", "far", "record_bytes"):
+                figures[label][field] = statistics.mean(values[field])
         if ground:
             figures[label]["ground_queries"] = sum(values["ground_queries"])
     first, second = labels
@@ -151,6 +166,12 @@ def check_ground(evidence):
 
 
 def check(evidence, package):
+    if package == "WP3":
+        root = evidence / package / "cost"
+        figures = run(root, True, ("tiers", "near"), herd=True)
+        assert figures["tiers"]["palette_bytes"] < figures["near"]["palette_bytes"]
+        print(json.dumps(figures, indent=2))
+        return
     if package == "WP2":
         check_ground(evidence)
         return
@@ -171,7 +192,7 @@ def check(evidence, package):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("command", choices=["capture", "check"])
-    cli.add_argument("package", choices=["WP1", "WP2"])
+    cli.add_argument("package", choices=["WP1", "WP2", "WP3"])
     cli.add_argument("--binary", type=Path, default=Path("target/release/fauna-clearing"))
     cli.add_argument("--store", type=Path)
     cli.add_argument("--fauna-binary", type=Path, help="the clearing built at FAUNA's last change")
@@ -180,7 +201,12 @@ if __name__ == "__main__":
     cli.add_argument("--evidence", type=Path, default=Path(".orchestrate/evidence/ANIMATION"))
     args = cli.parse_args()
     root = args.evidence / args.package / "cost"
-    if args.command == "capture" and args.package == "WP2":
+    if args.command == "capture" and args.package == "WP3":
+        if args.store is None:
+            cli.error("capture WP3 needs --store")
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        capture(root, args.binary.resolve(), args.store.resolve(), head, ("tiers", "near"), "herd")
+    elif args.command == "capture" and args.package == "WP2":
         if args.store is None:
             cli.error("capture WP2 needs --store")
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()

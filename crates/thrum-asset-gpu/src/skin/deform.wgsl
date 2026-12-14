@@ -28,3 +28,8 @@ fn skin_normal(transform: mat4x4<f32>, normal: vec3<f32>) -> vec3<f32> {
     let deformed = (cofactors * normal) * sign_of_det;
     return normalize(select(normal, deformed, dot(deformed, deformed) > 1e-20));
 }
+fn skin_octahedral(normal: vec3<f32>) -> vec2<f32> {
+    let n = normal / (abs(normal.x) + abs(normal.y) + abs(normal.z));
+    return select((1.0 - abs(n.yx)) * select(vec2(-1.0), vec2(1.0), n.xy >= vec2(0.0)),
+        n.xy, n.z >= 0.0);
+}

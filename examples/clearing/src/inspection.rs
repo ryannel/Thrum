@@ -55,7 +55,24 @@ pub(super) fn run(output: &Path) -> Outcome {
             .as_ref()
             .is_none_or(|list| list.split(',').any(|n| n == name))
     };
-    for take in TAKES.iter().filter(|take| wanted(take.name)) {
+    let herd = ["wide", "travel", "pool"].map(|name| Take {
+        name,
+        shot: match name {
+            "wide" => 0,
+            "travel" => 1,
+            _ => 2,
+        },
+        start: 0.,
+        step: 0.8,
+        extra: &[5.],
+        realtime: Some((0., if name == "travel" { 10. } else { 3. })),
+    });
+    let takes = if super::herd::enabled() {
+        &herd[..]
+    } else {
+        &TAKES[..]
+    };
+    for take in takes.iter().filter(|take| wanted(take.name)) {
         let directory = output.join(format!("{}-fixed", take.name));
         fs::create_dir(&directory)?;
         let mut ledger = ledger(&directory)?;

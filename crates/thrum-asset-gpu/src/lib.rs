@@ -495,7 +495,9 @@ impl CookedDrawPath {
         (indexed, why.map(str::to_owned))
     }
 
-    fn select(flags: Option<wgpu::DownlevelFlags>) -> Self {
+    /// Resolve indexed draws conservatively when the adapter facts are absent.
+    #[must_use]
+    pub fn select(flags: Option<wgpu::DownlevelFlags>) -> Self {
         if flags.is_some_and(|flags| flags.contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION)) {
             Self::Indirect
         } else {
@@ -1900,6 +1902,9 @@ impl SceneContribution for CookedAssets {
         if let Some(live) = self.live_for(frame)
             && let Some(bound) = live.drawn()
         {
+            if let Some(skin) = &live.draw_pipelines().skin {
+                skin.select_far(&bound.skins, pass);
+            }
             live.draw_pipelines().cull(bound, pass, frame);
             live.draw_pipelines()
                 .cull_views(bound, pass, &live.secondary_views);

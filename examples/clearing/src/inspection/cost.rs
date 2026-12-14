@@ -22,7 +22,10 @@ const GROUND: [Arm; 2] = [("on", 5, true, 40.0), ("off", 5, false, 40.0)];
 
 pub(crate) fn run(output: &Path) -> Outcome {
     // `THRUM_CLEARING_COST_PAIR=ground` records WP2's pair, otherwise WP1's.
-    let pair = if std::env::var("THRUM_CLEARING_COST_PAIR").is_ok_and(|p| p == "ground") {
+    let herd = std::env::var("THRUM_CLEARING_COST_PAIR").is_ok_and(|p| p == "herd");
+    let pair = if herd {
+        [("tiers", 0, true, 1.), ("near", 0, false, 1.)]
+    } else if std::env::var("THRUM_CLEARING_COST_PAIR").is_ok_and(|p| p == "ground") {
         GROUND
     } else {
         PACE
@@ -40,14 +43,18 @@ pub(crate) fn run(output: &Path) -> Outcome {
         ),
     )?;
     for (name, shot, grounded, from) in pair {
-        let (game, stats) = crate::build_on(true, grounded)?;
+        let (game, stats) = if herd {
+            crate::herd::build(true, grounded)?
+        } else {
+            crate::build_on(true, grounded)?
+        };
         let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
         scene.set_timing_requested(true);
         warm(&mut scene, &device, &stats)?;
         let mut out = BufWriter::new(File::create(output.join(format!("{name}.csv")))?);
         writeln!(
             out,
-            "sample,seconds,submission,instances,joints,sampled_joints,locomotion_poses,legs_solved,ground_queries,animation_cpu_ns,palette_bytes,skinned_draw_gpu_ns"
+            "sample,seconds,submission,instances,joints,sampled_joints,locomotion_poses,legs_solved,ground_queries,animation_cpu_ns,palette_bytes,skinned_draw_gpu_ns,near,mid,far,record_bytes,far_poses,far_palette_bytes"
         )?;
         // Bring the bodies to the interval first, so its first sample does not replay the
         // routes up to it.
@@ -82,14 +89,16 @@ pub(crate) fn run(output: &Path) -> Outcome {
                 })
                 .ok_or("missing isolated skinned draw GPU sample")?
                 .nanoseconds;
-            if animation.main_instances != 2 || frame.render_extent != EXTENT {
+            if animation.main_instances != if herd { 2000 } else { 2 }
+                || frame.render_extent != EXTENT
+            {
                 return Err(
                     "diagnostic pair did not draw both fixtures at the fixed viewport".into(),
                 );
             }
             writeln!(
                 out,
-                "{sample},{time},{order},{},{},{},{},{},{},{},{},{duration}",
+                "{sample},{time},{order},{},{},{},{},{},{},{},{},{duration},{},{},{},{},{},{}",
                 animation.instances,
                 animation.joints,
                 animation.sampled_joints,
@@ -98,6 +107,12 @@ pub(crate) fn run(output: &Path) -> Outcome {
                 animation.ground_queries,
                 animation.cpu_time.as_nanos(),
                 animation.palette_bytes,
+                animation.near_instances,
+                animation.mid_instances,
+                animation.far_instances,
+                animation.record_bytes,
+                animation.far_poses,
+                animation.far_palette_bytes,
             )?;
         }
     }

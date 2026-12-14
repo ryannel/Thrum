@@ -1,3 +1,4 @@
+pub(crate) mod far;
 mod requests;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
@@ -39,6 +40,7 @@ struct PaletteJoint {
 }
 
 pub(crate) struct Pipelines {
+    far: Option<far::Far>,
     layout: wgpu::BindGroupLayout,
     main: wgpu::RenderPipeline,
     dry: Option<wgpu::RenderPipeline>,
@@ -49,11 +51,40 @@ pub(crate) struct Pipelines {
 }
 
 impl Pipelines {
-    pub(crate) fn new(surface: &SceneSurface<'_>, targets: &crate::material::Target) -> Self {
+    pub(crate) fn new(
+        surface: &SceneSurface<'_>,
+        targets: &crate::material::Target,
+        tiers: bool,
+    ) -> Self {
+        let mut result = Self::build(surface, targets, false);
+        if tiers {
+            result.far = Some(far::Far::new(
+                surface.device,
+                Self::build(surface, targets, true),
+                surface.downlevel,
+            ));
+        }
+        result
+    }
+
+    fn build(
+        surface: &SceneSurface<'_>,
+        targets: &crate::material::Target,
+        textured: bool,
+    ) -> Self {
         let device = surface.device;
+        let mut entries = vec![binding::storage(4, wgpu::ShaderStages::VERTEX, true, 0)];
+        if textured {
+            entries.push(binding::texture(
+                5,
+                wgpu::ShaderStages::VERTEX,
+                wgpu::TextureSampleType::Float { filterable: false },
+                wgpu::TextureViewDimension::D2,
+            ));
+        }
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(LABEL),
-            entries: &[binding::storage(4, wgpu::ShaderStages::VERTEX, true, 0)],
+            entries: &entries,
         });
         let groups = [
             Some(surface.view_layout),
@@ -69,6 +100,7 @@ impl Pipelines {
         // Use the entry from each original scene shader. A rigid placement may
         // select the detail variant on the shared attachment target.
         let main = forward(
+            textured,
             device,
             &main_layout,
             &targets.main,
@@ -77,6 +109,7 @@ impl Pipelines {
         );
         let dry = surface.dry_shader_source.map(|source| {
             forward(
+                textured,
                 device,
                 &main_layout,
                 &targets.main,
@@ -86,6 +119,7 @@ impl Pipelines {
         });
         let receiver = targets.receiver.as_ref().map(|target| {
             forward(
+                textured,
                 device,
                 &main_layout,
                 target,
@@ -110,6 +144,7 @@ impl Pipelines {
                         immediate_size: 0,
                     });
                 forward(
+                    textured,
                     device,
                     &pipeline_layout,
                     target,
@@ -121,17 +156,18 @@ impl Pipelines {
         let shadow = surface
             .shadow
             .as_ref()
-            .map(|view| caster(device, &layout, view));
+            .map(|view| caster(device, &layout, view, textured));
         let secondary_shadow = surface
             .secondary_surfaces
             .iter()
             .map(|view| {
                 view.shadow
                     .as_ref()
-                    .map(|view| caster(device, &layout, view))
+                    .map(|view| caster(device, &layout, view, textured))
             })
             .collect();
         Self {
+            far: None,
             layout: layout.into_raw(),
             main,
             dry,
@@ -145,11 +181,17 @@ impl Pipelines {
     pub(crate) fn draw(&self, instances: &[Instance], pass: &mut wgpu::RenderPass<'_>, dry: bool) {
         let pipeline = self.dry.as_ref().filter(|_| dry).unwrap_or(&self.main);
         Self::draw_colour(pipeline, instances, pass, None);
+        self.draw_far(instances, pass, far::View::Camera(None), |p| {
+            Some(p.dry.as_ref().filter(|_| dry).unwrap_or(&p.main))
+        });
     }
 
     pub(crate) fn draw_receiver(&self, instances: &[Instance], pass: &mut wgpu::RenderPass<'_>) {
         if let Some(pipeline) = &self.receiver {
             Self::draw_colour(pipeline, instances, pass, None);
+            self.draw_far(instances, pass, far::View::Camera(None), |p| {
+                p.receiver.as_ref()
+            });
         }
     }
 
@@ -161,6 +203,9 @@ impl Pipelines {
     ) {
         if let Some(pipeline) = self.secondary.get(index) {
             Self::draw_colour(pipeline, instances, pass, Some(index));
+            self.draw_far(instances, pass, far::View::Camera(Some(index)), |p| {
+                p.secondary.get(index)
+            });
         }
     }
 
@@ -172,6 +217,7 @@ impl Pipelines {
     ) {
         let mut selected = instances
             .iter()
+            .filter(|instance| instance.far.get().is_none())
             .filter(|instance| {
                 let visible = instance.visible.get();
                 index.map_or(visible.main, |i| visible.in_view(i))
@@ -194,6 +240,11 @@ impl Pipelines {
         secondary: Option<usize>,
         cascade: Option<SecondaryShadowCascade>,
     ) -> usize {
+        let key = cascade.map_or(thrum_render::contribution::SunLayerKey::Height, |c| c.key);
+        let far = self.draw_far(instances, pass, far::View::Sun(key), |p| match secondary {
+            None => p.shadow.as_ref(),
+            Some(i) => p.secondary_shadow.get(i).and_then(Option::as_ref),
+        });
         let pipeline = match secondary {
             None => self.shadow.as_ref(),
             Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
@@ -201,6 +252,7 @@ impl Pipelines {
         let Some(pipeline) = pipeline else { return 0 };
         let mut selected = instances
             .iter()
+            .filter(|instance| instance.far.get().is_none())
             .filter(|instance| {
                 instance.caster.get().is_some_and(|bounds| {
                     cascade.is_none_or(|view| {
@@ -212,10 +264,10 @@ impl Pipelines {
             })
             .peekable();
         if selected.peek().is_none() {
-            return 0;
+            return far;
         }
         pass.set_pipeline(pipeline);
-        let mut count = 0;
+        let mut count = far;
         for instance in selected {
             instance.draw(pass, 1);
             count += 1;
@@ -235,14 +287,20 @@ fn vertex_layout() -> wgpu::VertexBufferLayout<'static> {
 }
 
 fn forward(
+    textured: bool,
     device: &DeviceSite,
     layout: &wgpu::PipelineLayout,
     target: &crate::material::MeshSurface,
     source: &str,
     fragment_entry: &str,
 ) -> wgpu::RenderPipeline {
+    let forward = if textured {
+        far::shader(false)
+    } else {
+        FORWARD.to_owned()
+    };
     let source = format!(
-        "{source}\n{}\n{DEFORM}\n{FORWARD}",
+        "{source}\n{}\n{DEFORM}\n{forward}",
         crate::draw::cooked_vertex_source(source)
     );
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -276,6 +334,7 @@ fn caster(
     device: &DeviceSite,
     palette: &wgpu::BindGroupLayout,
     surface: &SceneShadowSurface<'_>,
+    textured: bool,
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(LABEL),
@@ -284,7 +343,17 @@ fn caster(
     });
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(LABEL),
-        source: wgpu::ShaderSource::Wgsl(format!("{DEFORM}\n{SHADOW}").into()),
+        source: wgpu::ShaderSource::Wgsl(
+            format!(
+                "{DEFORM}\n{}",
+                if textured {
+                    far::shader(true)
+                } else {
+                    SHADOW.to_owned()
+                }
+            )
+            .into(),
+        ),
     });
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(LABEL),
@@ -419,6 +488,8 @@ pub(crate) struct Instance {
     storage: wgpu::Buffer,
     group: wgpu::BindGroup,
     poses: RefCell<Poses>,
+    batch: Option<RefCell<far::Batch>>,
+    pub(crate) far: Cell<Option<far::Record>>,
     requests: RefCell<requests::Requests>,
     visible: Cell<Visible>,
     pub(crate) caster: Cell<Option<ShadowBounds>>,
@@ -467,6 +538,8 @@ impl Instance {
             storage,
             group,
             poses: RefCell::default(),
+            batch: None,
+            far: Cell::default(),
             requests: RefCell::default(),
             visible: Cell::default(),
             caster: Cell::default(),
@@ -480,6 +553,80 @@ impl Instance {
         pass.draw_indexed(0..self.resident.count, 0, 0..1);
     }
 
+    fn admit(
+        &self,
+        frame: &ContributionFrame,
+        views: &[SecondaryViewFrame],
+        shadows: bool,
+        model: Mat4,
+        reaches: bool,
+        stats: &mut AnimationStats,
+    ) -> Option<Tier> {
+        let product = &self.resident.product;
+        let reach_margin = if reaches || self.placement.locomoted.is_some() {
+            thrum_asset::animation::MAX_REACH_CORRECTION + thrum_asset::animation::MAX_BODY_DROP
+        } else {
+            0.0
+        };
+        let r = (product.radius() + reach_margin) * model.x_axis.truncate().length();
+        let centre = model.w_axis.truncate();
+        let visible = Visible::select(frame, views, centre, r);
+        let caster = (shadows && self.placement.geometry.casts_shadows)
+            .then(|| ShadowBounds::new((centre - r).into(), (centre + r).into()))
+            .flatten()
+            .filter(|&bounds| {
+                visible.main
+                    || frame
+                        .sun_casters
+                        .is_some_and(|volume| volume.overlaps(bounds))
+                    || views.iter().any(|view| {
+                        view.sun_casters
+                            .is_some_and(|volume| volume.overlaps(bounds))
+                    })
+            });
+        let (tier, caster) = if self.placement.tiers {
+            let mut requests = self.requests.borrow_mut();
+            let tier = requests.select(frame, views, visible, centre, r, caster);
+            (tier, caster.filter(|_| requests.has_shadow()))
+        } else {
+            (Tier::Near, caster)
+        };
+        if !visible.main && visible.secondary == 0 && caster.is_none() {
+            return None;
+        }
+        self.visible.set(visible);
+        self.caster.set(caster);
+        stats.instances += 1;
+        stats.main_instances += usize::from(visible.main);
+        stats.secondary_instances += usize::from(visible.secondary != 0);
+        stats.secondary_only_instances +=
+            usize::from(!visible.main && visible.secondary != 0 && caster.is_none());
+        stats.joints += product.skeleton().joints().len();
+        Some(tier)
+    }
+
+    fn stage_record(
+        &self,
+        source: &super::Locomoted,
+        rig: &thrum_animation::Locomotion,
+        model: Mat4,
+        frame: &ContributionFrame,
+    ) {
+        let mut poses = self.poses.borrow_mut();
+        let phase = poses.moved.phase(source, rig, self.base_model, frame);
+        let clip = &rig.set().loops()[phase.clip];
+        self.far.set(Some(far::Record {
+            model: model.to_cols_array_2d(),
+            clip: [
+                clip.first,
+                clip.frames,
+                u32::from(clip.role() == thrum_asset::animation::LoopRole::Once),
+            ],
+            phase: phase.phase,
+            views: [0; 4],
+        }));
+    }
+
     pub(crate) fn sample(
         &self,
         queue: &wgpu::Queue,
@@ -488,6 +635,7 @@ impl Instance {
         shadows: bool,
         stats: &mut AnimationStats,
     ) {
+        self.far.set(None);
         self.visible.set(Visible::default());
         self.caster.set(None);
         let product = &self.resident.product;
@@ -525,45 +673,30 @@ impl Instance {
         }
         let model = sample.model(self.base_model);
         let reaches = sample.reach.iter().any(Option::is_some);
-        let reach_margin = if reaches || locomotion.is_some() {
-            thrum_asset::animation::MAX_REACH_CORRECTION + thrum_asset::animation::MAX_BODY_DROP
-        } else {
-            0.0
-        };
-        let r = (product.radius() + reach_margin) * model.x_axis.truncate().length();
-        let centre = model.w_axis.truncate();
-        let visible = Visible::select(frame, views, centre, r);
-        let caster = (shadows && sample.casts_shadows && self.placement.geometry.casts_shadows)
-            .then(|| ShadowBounds::new((centre - r).into(), (centre + r).into()))
-            .flatten()
-            .filter(|&bounds| {
-                visible.main
-                    || frame
-                        .sun_casters
-                        .is_some_and(|volume| volume.overlaps(bounds))
-                    || views.iter().any(|view| {
-                        view.sun_casters
-                            .is_some_and(|volume| volume.overlaps(bounds))
-                    })
-            });
-        let (tier, caster) = if self.placement.tiers {
-            let mut requests = self.requests.borrow_mut();
-            let tier = requests.select(frame, views, visible, centre, r, caster);
-            (tier, caster.filter(|_| requests.has_shadow()))
-        } else {
-            (Tier::Near, caster)
-        };
-        if !visible.main && visible.secondary == 0 && caster.is_none() {
+        let Some(tier) = self.admit(
+            frame,
+            views,
+            shadows && sample.casts_shadows,
+            model,
+            reaches,
+            stats,
+        ) else {
             return;
+        };
+        let visible = self.visible.get();
+        let centre = model.w_axis.truncate();
+        if let Some((source, rig)) = locomotion {
+            if tier == Tier::Far && rig.set().pose_texture().is_some() {
+                self.stage_record(source, rig, model, frame);
+                stats.far_instances += 1;
+                return;
+            }
+            if tier == Tier::Near {
+                stats.near_instances += 1;
+            } else {
+                stats.mid_instances += 1;
+            }
         }
-        self.visible.set(visible);
-        self.caster.set(caster);
-        stats.instances += 1;
-        stats.main_instances += usize::from(visible.main);
-        stats.secondary_instances += usize::from(visible.secondary != 0);
-        stats.secondary_only_instances +=
-            usize::from(!visible.main && visible.secondary != 0 && caster.is_none());
-        stats.joints += product.skeleton().joints().len();
         let distance = centre.distance(Vec3::from(frame.camera));
         let far = distance > self.placement.far_distance;
         let quantize = |clip_index: usize, raw_seconds: f32, looping: bool| {
@@ -795,7 +928,7 @@ impl Instance {
             return;
         }
         let mut poses = self.poses.borrow_mut();
-        poses.history_selected = self.visible.get().main;
+        poses.history_selected = self.visible.get().main && self.far.get().is_none();
         if poses.history_selected {
             let Poses {
                 current, history, ..

@@ -325,6 +325,20 @@ fn clip_time(time: EffectTime, duration: f32) -> f32 {
 /// Last submitted animation cost, measured over CPU preparation and palette writes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AnimationStats {
+    /// Full body samples requested.
+    pub near_instances: usize,
+    /// Reduced samples requested.
+    pub mid_instances: usize,
+    /// Texture records requested.
+    pub far_instances: usize,
+    /// Loop samples measured while staging texture instances.
+    pub far_poses: u64,
+    /// Joint upload bytes measured while staging texture instances.
+    pub far_palette_bytes: u64,
+    /// Bytes written to stable instance slots.
+    pub record_bytes: u64,
+    /// Indexed path selected for the pose texture.
+    pub far_path: Option<crate::CookedDrawPath>,
     /// Active instances selected by the visibility union.
     pub instances: usize,
     /// Palette entries selected across those instances.

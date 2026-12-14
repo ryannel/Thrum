@@ -225,7 +225,11 @@ try {
   if (clearing) {
     // The takes of `TAKES` in examples/clearing/src/inspection.rs: shot, name, 13 fixed samples
     // from a start every step, extra moments, then a realtime run from a start for its seconds.
-    for (const [shot, name, start, step, extra, realtime] of [
+    for (const [shot, name, start, step, extra, realtime] of process.env.THRUM_HERD ? [
+      [0, 'wide', 0, 0.8, [5], [0, 3]],
+      [1, 'travel', 0, 0.8, [5], [0, 10]],
+      [2, 'pool', 0, 0.8, [5], [0, 3]],
+    ] : [
       [0, 'side', 5.6, 0.1, [0.8, 2.0, 3.2, 8.6, 11.2, 14.4, 16.8, 20.0, 22.6], [0.5, 22.0]],
       [1, 'silhouette', 1.4, 0.12, [4.0, 6.4, 11.0], [1.0, 8.0]],
       [4, 'above', 9.8, 0.25, [2.6, 6.2, 16.2, 17.0, 19.4, 20.2], [9.5, 12.5]],
