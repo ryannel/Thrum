@@ -1364,7 +1364,7 @@
     {
       "id": "WP23",
       "name": "A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Clouds, ground fog and underwater caustics draw together on Metal. A collision fails on CPU before device creation and tells the contributor which two features claim the slot.",
       "items": [
         {
@@ -1375,8 +1375,8 @@
           "ask": "1. Does every forward light-group layout entry and WGSL declaration take its number from the table or have a test comparing it with that table? 2. Where does a collision in each representation identify both owners before validation can discard a duplicate? 3. Is WATERS Sun-path mapping the only slot that moved, consistently through admission, layout, bound resource and shader?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP23/review.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP23-review.md"
         },
         {
           "id": "WP23.2",
@@ -1386,8 +1386,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP23/review.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP23-review.md"
         }
       ],
       "failed_reviews": 0,

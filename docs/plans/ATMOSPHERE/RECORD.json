@@ -2329,7 +2329,34 @@
     },
     "WP23": {
       "definitions": "f1f08e76d983637a87289bd43e52a7ca232d38f93c1e4925480a128e92a67efb",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "119c373699db4896bccfad2f604b6760ef070842",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass"
+          },
+          "summary": "WP23 passes. The forward light group keeps chart lighting at 30 and moves Sun-path mapping to 32 throughout the renderer. The CPU guard reports both owners of a collision, and the offscreen Metal test submitted the combined scene with both forms of near air.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 48657,
+            "cached": 622912,
+            "output": 4220,
+            "turns": 1
+          },
+          "at": "2026-12-14T07:37:07Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Two concrete findings from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind ",
@@ -2360,6 +2387,13 @@
           "output": 36910,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "119c373699db4896bccfad2f604b6760ef070842",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP23-review.md",
+        "checked": "b706b7a369d3bff27b30d8a0e3c569912b63af18",
+        "at": "2026-12-14T07:37:07Z"
       }
     },
     "WP24": {
