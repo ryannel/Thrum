@@ -1026,8 +1026,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/10 Mac tests passed. Each of five snapshots compared 32 paths and 64 routes. Activation, rebuild and eviction computed 3, 3 and 0 edges. See lake.log and review.md.",
           "verdict": "",
           "review": ""
         },
@@ -1036,8 +1036,8 @@
           "statement": "On the Mac the route cost record is taken again from a release run on the mesh of the proving ground's navigation selection, with the build and the machine's load: 2,000 routes with goals at short, middle and valley-long range, all set on one tick and later all given a new goal on one tick, under at least three per-tick allowances. For each allowance the record has, on each tick, the searches run, the searches served, the routes left waiting, the polygons visited, the coarse nodes settled and the tile edges whose joins were worked out, with the ticks until every route has its path, and the time the route pass took on a tick that served searches and on a tick that served none. On every tick row the searches run equal the searches served and no tile edge's joins were worked out. Beside each allowance's time for a tick that served searches it sets the time WP7's record gave, both divided by the searches served, and it states the allowance chosen as the default in the unit the pass now counts, and why. The command fails on a missing row or count, on a row where the searches run and served differ, and on a row that worked out a join, and never on a time. Record: the route cost record.",
           "check": "python3 scripts/nav_conformance.py routes --check .orchestrate/evidence/NAVIGATION/WP10/routes.json",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/Mac release routes.json and probe.log. Five allowances, two bursts each, 20,000 searches served and zero joins. wp7-rerun.json was regenerated with the WP7 command from c833dfd18 because the original ignored record was absent. Loaded runs, no speed claim."
         },
         {
           "id": "WP10.3",
@@ -1064,8 +1064,8 @@
             "examples/trek-routes/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/mac-metal.json reproduces the retained vectors and both 120-tick treks in release and development. Both changed digests were refused at tick 61. No retained files changed."
         },
         {
           "id": "WP10.4",
@@ -1092,8 +1092,8 @@
             "examples/trek-routes/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/chrome-webgpu.json reproduces the vectors and both treks as Wasm in Chrome, including rewinds."
         },
         {
           "id": "WP10.5",
@@ -1120,8 +1120,8 @@
             "examples/trek-routes/"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": "At 9fdea066f in .orchestrate/evidence/NAVIGATION/WP10/ios-sim.json reproduces the vectors and both treks in the iPhone simulator, including rewinds. Function only."
         }
       ],
       "failed_reviews": 0,
