@@ -872,7 +872,7 @@
     {
       "id": "WP9",
       "name": "The route pass does only the work its allowance counts, and throws none away",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Correctness, not a look: every search run is served, all its work is counted, the count is the same for any number of workers, and every device gives the same bits. Times are recorded in WP10 and judged nowhere.",
       "items": [
         {
