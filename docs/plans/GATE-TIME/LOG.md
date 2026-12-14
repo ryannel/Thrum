@@ -693,3 +693,9 @@
 - 2026-12-13 WP44 built. The merge's Wasm Clippy step now lints the SDK defaults, SDK defaults with
   `multiplayer,dev`, and the AudioWorklet with `mix-module`. On the M3 Max, the clean lint passed and each
   scratch unused binding failed at its own source line. [WP44.1 proof](../../../.orchestrate/evidence/GATE-TIME/WP44/record.md).
+
+- 2026-12-14 WP45. The CPU tiers compare compiled listings with the inventory and run selected feature cases
+  once. Feature device cases remain on main. On the M3 Max the candidate passed 2,345 workspace and 71 additional
+  CPU cases. A broken SDK feature assertion failed the check and a fifth macro invocation exposed all three
+  missing rows. Load varied across the four runs, so the timings do not establish a speedup.
+  [Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP45/record.md)

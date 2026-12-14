@@ -1740,8 +1740,8 @@
           "statement": "With this work, a scratch commit that breaks one assertion of a `thrum-engine` case that exists only with `multiplayer,dev` fails `./dev check`, and a scratch fifth `version_match_cases!` in `tools/thrum-cli/tests/version_match.rs` with no new inventory rows fails it and names the three cases. The record gives the wall time of `./dev check` for a one-line change in `crates/thrum` on the commit before this work and with it, each taken beside builders with the load, and the time the listing took. On the merged tip the inventory and the compiled tests agree. `ORCHESTRATE.md`'s bullet on a test behind a Cargo feature and the matching text of `CONTRIBUTING.md` say that a feature line's CPU cases run in the merge and in `check-all`, that its device cases stay in the main tier, and that the check holds the inventory to the compiled tests. Record: the two failing outputs and the four timed runs' logs, in the evidence folder.",
           "ask": "Do the two outputs show the check failing on the broken feature-gated case and naming the three unlisted cases? Do the timed logs show what the merge gained, and the feature line's cases running in a process each under the merge's limit and retry? Does `./dev long-tests` still run every device case it ran before? Do the two documents state the rule as the design does?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP45/record.md",
           "verdict": "",
           "review": ""
         }
