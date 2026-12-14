@@ -464,7 +464,7 @@
     {
       "id": "WP3",
       "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CULLING:WP3",
         "SCENE-VIEWS:WP3",
@@ -509,7 +509,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3-rework.log (5/5 tiers tests including multi-cadence 60/23/120 Hz tier+pose parity at 7c22e1fbb)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         },
         {
@@ -564,24 +564,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.6-rework.log; .orchestrate/evidence/ANIMATION/WP3/WP3.6-trace.md; .orchestrate/evidence/ANIMATION/WP3/gpu-proof-rework.json (4/4 far_instances + 3/3 skin::draw unit tests + 25/25 workspace thrum-asset-gpu GPU tests at 7c22e1fbb)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Far instances never run selection compute or draw on the direct path or without indirect rigid meshes",
-          "item": "WP3.6",
-          "repeat": false
-        },
-        {
-          "name": "Tier hysteresis advances per drawn frame rather than per published tick and lacks a draw-cadence tier test",
-          "item": "WP3.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP4",

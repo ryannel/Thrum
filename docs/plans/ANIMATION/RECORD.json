@@ -280,7 +280,7 @@
         {
           "verdict": "fail",
           "commit": "ea9a8597411598eddef1dc4867c4901d8f1189c7",
-          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review-1.md",
           "items": {
             "WP3.1": "pass",
             "WP3.2": "pass",
@@ -315,6 +315,33 @@
             "turns": 1
           },
           "at": "2026-12-14T13:18:56Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "2d37a59dfb210d6bb434979182f80bed17c8d1cd",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass"
+          },
+          "summary": "WP3 passes all six items. Both Must Fix findings from the first review are resolved: `CookedAssets::computes` now includes `Live::selects_far()` alongside rigid meshlet culling so `select_far` dispatches on `CookedDrawPath::Direct` and in scenes without indirect rigid meshes while keeping `meshlet_compute_cull` rigid-only (`WP3.6`), and `thrum-animation` now provides tick-stepped `TierState` with multi-cadence `60 / 23 / 120 Hz` tier-and-pose parity tests and tentative/committed rollback in `Requests` (`WP3.3`). Fresh T2 fixed and realtime captures built from `2d37a59dfb21` (builder commit `8e4ff05d3cbf`) on Mac Metal and hardware Chrome WebGPU confirm 2,000 individually animated animals across the main view, shadows and the pool mirror with seamless tier crossings, zero CPU pose evaluations or palette uploads for far instances, and an 8.36\u00d7 upload reduction.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 21938113,
+            "output": 92244,
+            "turns": 1
+          },
+          "at": "2026-12-14T22:16:23Z"
         }
       ],
       "authorised": {
@@ -347,6 +374,13 @@
           "output": 276152,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2d37a59dfb210d6bb434979182f80bed17c8d1cd",
+        "review": ".orchestrate/evidence/ANIMATION/WP3-review.md",
+        "checked": "8e4ff05d3cbfce0f52b3b182a3cb0a96f5208fcd",
+        "at": "2026-12-14T22:16:23Z"
       }
     },
     "WP4": {
