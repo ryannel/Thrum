@@ -581,6 +581,19 @@ the test's own, as WP11's are. WP12 creates no display, runs no live arm of
 `scripts/check_background_windows.py` and does not stop or replace the running host, so it spends nothing from
 the boot's budget. The new host code takes effect at the next logout or restart.
 
+### Reading Mac system reports (WP17)
+
+Another app can put arbitrary bytes in an assertion name or command line. In the Mac Python checks and
+probes, decode captured system reports as UTF-8 with replacement for malformed bytes on both stdout and
+stderr. Keep valid text and line boundaries so one bad name cannot hide a hold or lower a load reading.
+Apply this at the tool boundary, keeping existing exit, timeout and parsing rules. Thrum's own protocols
+and files keep their existing decoding.
+
+This covers the idle host test and both background-window assertion queries, the wake log, the display
+host's ColorSync log and the background checks' process and idle readings. Include the same system-wide
+reads across the scripts for Mac qualification, capture and cost reporting (including recipe and showcase
+power reports) wherever they read `pmset -g`, process tables from `ps`, `ioreg` or `system_profiler`.
+
 ### The built-in panel is for panel sittings only (WP13 to WP16)
 
 Owner's rule, restated by the lead on 13 December 2026: "unattended work never uses the built-in panel or holds

@@ -545,6 +545,25 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP17",
+      "name": "Mac power and process checks still find the right records when another app emits invalid UTF-8",
+      "status": "not_started",
+      "quality_bar": "With a malformed byte in a name, the same PIDs, events and counts survive as in a clean report. A failed command still reports failure where checked.",
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "The idle host check and both background-window assertion readers return only the requested PID's assertions when an unrelated name contains byte 0xa5 before the match and the matching name itself contains an invalid byte. An unrelated assertion alone yields no match. With malformed bytes in surrounding text, the wake check still finds outside user activity, the process scan finds a foreign helper and the display host counts the in-window ColorSync requests. Invalid bytes in captured stderr also leave successful results intact, and a nonzero log exit still gives an unavailable reading. Guard: fast SystemReportTests inject raw bytes through the actual decoding paths without a live display, host or idle wait.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_background_launch.SystemReportTests",
+          "target": "mac-metal",
+          "ask": "Do the Mac Python readers of pmset reports, system-wide ps listings, ioreg, system_profiler and the ColorSync log tolerate malformed captured output on both streams while retaining valid text, existing command failure handling and the filters that select records?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP13",
       "name": "A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting",
       "status": "blocked",

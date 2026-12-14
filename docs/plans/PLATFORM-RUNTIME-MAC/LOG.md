@@ -480,3 +480,6 @@ loss after the present call. Times are relative to the measured arm's start.
   follows a saved gate, including limits that equal the host's, so a looser successor uses the saved limits.
   Verified on the Mac with private state and fake allocation, including read and write failures and both
   limits through host replacement. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP12/recheck.md)
+- 2026-12-14 Planner added WP17 before WP13. The workspace-tests traceback at d49ed7bd9478 shows
+  strict decoding of the system-wide assertion list failed on byte 0xa5 before PID selection. The input
+  was transient. WP17 guards the readers with synthetic bytes and retains the idle host check.

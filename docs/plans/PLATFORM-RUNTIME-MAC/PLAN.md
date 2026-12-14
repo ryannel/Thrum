@@ -88,6 +88,12 @@ new host. The six worktrees the audit names today are the lead's to clear.
 ## WP9 A background window never outlives its run or keeps the display awake: done
 [design](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)
 
+## WP17 Mac power and process checks still find the right records when another app emits invalid UTF-8
+
+Run before WP13. The failure at d49ed7bd9478 depends on what other apps have asserted. Reproduce it
+with bytes fed to the readers without waiting for the host's idle minute. As in WP14, keep edits in
+other checks to the Mac tool calls covered by [the design](DESIGN.md#reading-mac-system-reports-wp17).
+
 ## WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting
 
 Build parts 1 and 2 of [the design](DESIGN.md#the-built-in-panel-is-for-panel-sittings-only-wp13-to-wp16):
