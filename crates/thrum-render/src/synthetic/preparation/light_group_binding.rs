@@ -1,6 +1,6 @@
 //! Inspect raw claims before a keyed collection or validation can hide a collision.
 use crate::{
-    light_group::CLAIMS,
+    light_group::tests::CLAIMS,
     shaders::{self, Shader},
 };
 

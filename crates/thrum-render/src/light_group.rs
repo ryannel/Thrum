@@ -4,7 +4,10 @@ macro_rules! bindings {
     ($($name:ident = $slot:literal, $owner:literal;)+) => {
         $(pub(crate) const $name: u32 = $slot;)+
         #[cfg(test)]
-        pub(crate) const CLAIMS: &[(&str, u32, &str)] = &[$((stringify!($name), $name, $owner)),+];
+        pub(crate) mod tests {
+            pub(crate) const CLAIMS: &[(&str, u32, &str)] =
+                &[$((stringify!($name), super::$name, $owner)),+];
+        }
     };
 }
 
