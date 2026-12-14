@@ -1605,7 +1605,7 @@
     {
       "id": "WP27",
       "name": "A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "A shipped Mac game's handling of a lost graphics device: the frame in flight is dropped and the game goes on to recover, with MetalFX on exactly as with it off. Nothing is judged by eye, and no picture or exact baseline changes on a healthy device.",
       "items": [
         {
