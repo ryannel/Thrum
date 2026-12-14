@@ -86,6 +86,15 @@ Wait for `APPLE-PRESENTATION` WP30 so `scripts/check_cross_target.sh` passes end
 other macOS-only harnesses do.
 [Cross-target compilation](DESIGN.md#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)
 
+## WP30 A trunk or ridge in mist hides the Sun across the whole crossing while moving and held still, while an opening stays bright
+
+Prove on a Thrum-owned crossing in the proving ground with a near/mid trunk and branch inside live ground fog,
+a distant ridge and an open gap in the same view, at both stationary held poses spanning near depth-slice
+boundaries and moving walks with temporal upscaling active. Extend `ground_fog_sun_visibility` rather than adding
+a new GPU test case so the workspace device-test count does not rise, and stay within WebGPU's 16 sampled-texture
+stage limit. Keep all private diagnostic notes, scenes, assets and captures out of tests, qualification and Git.
+[Hidden Sun across thin blockers](DESIGN.md#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30)
+
 ## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves
 
 Use [cloud light at play speed](DESIGN.md#cloud-light-at-play-speed-wp27) after RIVERS WP18.

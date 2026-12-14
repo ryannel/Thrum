@@ -1704,3 +1704,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   Planned WP29 immediately after active WP26 and ahead of WP27, depending on `APPLE-PRESENTATION:WP30` (the second
   break on `3ecba15d9a60`), so `ridge.rs` gates its macOS offscreen Metal harness and proves `scripts/check_cross_target.sh`
   green end to end. [Cross-target compilation](DESIGN.md#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)
+- 2026-12-14 Planner: planned WP30 immediately after WP29 (which already took ID `WP29` for `ridge.rs`'s cross-target
+  guard) and ahead of WP27. WP25 still leaks the solar disk through thin near/mid trunks across froxel depth-slice
+  overruns (`d_back < z_high`) and `8 × 8`-pixel silhouette bleed at both held and moving poses. WP30 resolves
+  finite-receiver direct solar visibility strictly on `(0, d)` along the fragment ray within WebGPU's 16-texture limit;
+  detail in [DESIGN.md](DESIGN.md#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30).

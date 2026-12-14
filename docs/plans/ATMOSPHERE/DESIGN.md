@@ -30,7 +30,7 @@ ambient occlusion to the default path".
 [One table for the forward light group's bindings](#one-table-for-the-forward-light-groups-bindings-wp23)
 governs WP23 and [the reflection prefilter](#the-reflection-prefilter-wp24) governs WP24, both added on
 13 December for the code review's two must-fix findings in this module.
-[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25, followed by [empty Sun draws](#empty-sun-draws-wp26) before WP27, WP28 and WP24.
+[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25 (with its cross-target guard in [WP29](#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)), followed by [empty Sun draws](#empty-sun-draws-wp26) and [hidden Sun across thin blockers in motion and held views](#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30) (WP30) before WP27, WP28 and WP24.
 
 **The owner's bar, 17 November 2026:** "Ok let's lower the bar." Thrum is a game engine, and the aim is the most
 plausible result as fast as possible, not physical accuracy. Rendering work is judged against its inspection list at
@@ -3250,6 +3250,107 @@ Matching `examples/v1-game`'s other macOS-only harnesses (`src/bin/apple_tile_re
 `examples/interface_cost.rs`), `ridge.rs` compiles its `thrum_app` offscreen Metal modes under
 `#[cfg(target_os = "macos")]` and provides a `#[cfg(not(target_os = "macos"))] fn main()` stub elsewhere, so
 macOS runs are unchanged while `--all-targets` type-checks cleanly on Linux and Windows.
+
+## Hidden Sun across thin blockers in motion and held views (WP30)
+
+WP25 routed near-field fog visibility to the Sun cascades before the ground band, which hid the
+disk behind a thick close trunk and behind a deep solid hillside. Across a crossing past a finite
+opaque trunk or branch in mist, however, the solar disk still punches through the solid trunk,
+vanishes, then reappears before the trunk's exit edge — both during a camera walk with temporal
+upscaling active and at stationary held poses taken along the same path. Along trunk and branch
+silhouettes, `8 × 8`-pixel glowing steps also bleed over the opaque surface.
+
+**Why the pre-integrated froxel grid leaks on finite opaque receivers.** `atmosphere aerial perspective`
+(`view_volume_main`) integrates on a `160 × 90 × 80` froxel grid (`8 × 8` pixels per cell at
+`1280 × 720`, with 40 near quadratic slices $z_k = 500(k/40)^2$: `0.00, 0.31, 1.25, 2.81, 5.00,
+7.81 m, …`) ahead of `synthetic forward opaque`, without opaque surface depth. Two coupled geometry
+errors follow whenever the view direction approaches the Sun's narrow forward Mie peak:
+
+1. **Radial depth-slice overrun past thin opaque blockers.** For an opaque surface hit at distance
+   $d \in [z_{\text{low}}, z_{\text{high}}]$ whose back face $d_{\text{back}}$ is shallower than the
+   slice's Gauss–Legendre points ($b = 50\%$, $c = 88.73\%$ of $[z_{\text{low}}, z_{\text{high}}]$)
+   or the jittered air-shadow sample, those sample points lie at $t > d_{\text{back}}$ in sunlit air
+   up-Sun of the blocker. In the reverse-Z orthographic Sun cascade they sit closer to the Sun than
+   the caster (`p.z > shadow_depth`), and `ground_band` holds terrain height only, so both report
+   unshadowed sunlight (`1.0`). `scatter_out[high]` therefore accumulates the `> 100–1,000×` forward
+   solar peak from behind the opaque object, and `aerial_sample(d, uv)` blends
+   `(d - z_low) / (z_high - z_low)` of `scatter_out[high]` onto the front face. As the camera moves
+   or holds poses across `1.25..7.81 m`, the blocker's chord crosses successive slice quadrature
+   points, hiding the disk where $c < d_{\text{back}}$ and shining it straight through the solid
+   trunk wherever $c > d_{\text{back}}$.
+2. **Lateral froxel straddling and bilinear bleed across silhouettes.** Near any trunk, branch or
+   ridge edge — and across stems or distant trunks narrower than two froxels — one `8 × 8`-pixel
+   cell straddles both the opaque hit at $d$ and open sky at infinity, and bilinear `uv` filtering
+   blends neighbouring froxels whose centre rays miss the blocker into sunlit air outside its shadow
+   cone. No single pre-integrated froxel value can represent both rays simultaneously.
+
+**Mechanism.** Keep single-pass opaque rendering: do not add an opaque depth prepass ahead of
+`atmosphere aerial perspective` (preserving Apple Tile TBDR and avoiding a second foliage raster
+pass), do not mask aerial scatter by the receiver surface's own Sun shadow (`receiver_shadow`), do
+not clamp luminance or alter authored fog density, and do not add a new sampled texture binding to
+forward Group 1 (`admit_forward_textures` already reaches WebGPU's 16 sampled-textures-per-stage
+ceiling when atmosphere, Sun shadows, clouds, ground band, wetness and Water Sun-path are active
+together).
+
+Separate smooth transport from the sharp direct solar term inside the existing view volume and
+resolve direct solar visibility to the exact surface hit in the forward pass:
+
+- **Smooth volume terms stay on the froxel grid.** Joint transmittance (`trans.rgb`), diffuse medium
+  light (`scatter.a`), night scatter (`trans.a`), multiple-scattered air and the sky terminal pair
+  (`volume_sky.wgsl` on `opaque_depth == 0`, preserving WP7.13) vary smoothly in space and angle and
+  stay on the existing `160 × 90` volume layers `0..82`. Compute probes and unshadowed views keep
+  `aerial_sample(d, uv)` unchanged.
+- **Smooth cumulative unshadowed direct solar curve in extra `aerial_scatter` array layers.** In
+  `view_volume_main`, store cumulative unshadowed direct solar scatter $U(z)$ (attenuated by joint
+  ray transmittance, before local Sun-shadow visibility, alongside the non-direct / multi-scattered
+  base) in an additional layer bank of the already-bound `AERIAL_SCATTER` `D2Array` texture (Group 1
+  slot 4; total array layers remain well inside WebGPU's 256-layer limit, adding zero Group 1 slots
+  and zero sampled textures). Because $U(z)$ depends only on air and placed/procedural fog density
+  and ray transmittance, it has no shadow discontinuity behind $d_{\text{back}}$ and no silhouette
+  step across `8 × 8` froxel borders; trilinear interpolation of $U(z)$ to any $(uv, t)$ on $[0, d]$
+  is smooth and bounded to $[0, d]$.
+- **Exact `[0, d]` pixel-ray visibility for finite opaque receivers.** In `synthetic forward opaque`
+  when `AtmosphereVariant::ViewVolume` and Sun shadows are active (shared across terrain, synthetic
+  instances, cooked meshes, foliage and crown impostors), partition $[0, d]$ into $N$ monotonic
+  sub-intervals $0 = a_0 < b_0 = a_1 < \dots < b_{N-1} = d$ (using `sqrt`-distance / volume-grid
+  spacing, matching `synthetic_aerial_camera_shadowed.wgsl` so near-camera slices and mid-range mist
+  both receive support) and accumulate
+  $$\sum_{j=0}^{N-1} \bigl(U(b_j, uv) - U(a_j, uv)\bigr)\,V_{\text{sun}}\!\bigl(\text{eye} + \tau_j V_{\text{pixel}}, \tau_j\bigr)$$
+  with every sample $\tau_j \in (a_j, b_j) \subset (0, d)$ strictly in front of the opaque surface
+  hit $W = \text{eye} + d\,V_{\text{pixel}}$ along the fragment's own unit ray $V_{\text{pixel}}$,
+  evaluated against the already-bound Sun shadow (`sun_cascades` or traced Sun shadow, `ground_band`
+  beyond local cascade support, and `cloud_optical_depth`, without double-counting attenuation as
+  guarded by WP7.4).
+
+**Range and cost.** When $V_{\text{sun}} \equiv 1$ on $(0, d)$, the increments telescope identically
+to $U(d, uv)$. When any opaque trunk, branch or ridge hides the Sun — from sub-metre near slices
+through mid-range trunks in fog out to distant ridges, thick or thin, at the blocker's centre or one
+pixel inside its silhouette edge, held still or moving under TAAU and MetalFX — every $\tau_j \in (0, d)$
+lies strictly between the eye and $W$ along $V_{\text{pixel}}$ inside the blocker's shadow, yielding
+zero direct solar scatter across the entire crossing while diffuse mist (`scatter.a`) and extinction
+(`trans.rgb`) stay intact. An open gap beside the blocker keeps the real solar disk and backlit mist
+bright, and sunlit foreground mist in front of a shaded hillside (`WP25.1`) retains its positive
+foreground increments $\Delta U_j$ where $V_{\text{sun}}(\tau_j) = 1$.
+
+Non-`ViewVolume` scenes (including all five registered exact baselines) keep WP7.1 off-parity
+bit-for-bit. When `ViewVolume` is active, the extra `Rgba16Float` array layers add ~9.3 MB of static
+volume storage and zero extra passes. Gate the forward `[0, d]` visibility loop cleanly when
+$\lVert U(d, uv) \rVert$ is negligible (night, shadowless directions or zero direct source), keep
+$N$ small (4–6 stratified intervals on $(0, d)$), and record paired before/after GPU timings for
+`atmosphere aerial perspective` and `synthetic forward opaque` on Portable, Apple Tile and Chrome
+WebGPU with fog on and off.
+
+**How it is proved.** Build a Thrum-owned crossing in the proving ground (extending
+`examples/v1-game/examples/ridge.rs` or a companion crossing fixture, keeping macOS-only `thrum_app`
+offscreen harnesses under `#[cfg(target_os = "macos")]` per WP29) with a thin near/mid tree
+trunk and branch inside live ground fog, a distant wooded ridge and an open sky gap in the same
+view, with Shade, ground fog and `Water::sun_path_provider()` active together. Keep private diagnostic
+files, probes, assets and captures strictly out of tests, qualification and Git. Prove the repair
+with CPU interval/admission guards (WP30.1), an extension of `ground_fog_sun_visibility` in
+`haze_scale_gpu` so the workspace GPU test count does not rise (WP30.2), matched before/after
+scene-linear profiles across slice-straddling held poses and pass-time records (WP30.3), and
+independent T2 `fixed` held-pose plus T2 `realtime` moving inspections with temporal upscaling active
+on Portable, Apple Tile and hardware Chrome WebGPU (WP30.4, WP30.5).
 
 ## Empty Sun draws (WP26)
 
