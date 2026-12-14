@@ -22,7 +22,10 @@
       "output": 2238,
       "turns": 1
     },
-    "at": "2026-12-13T12:47:13Z"
+    "at": "2026-12-13T12:47:13Z",
+    "items_owed": [
+      "WP17"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -1115,6 +1118,15 @@
         "at": "2026-12-13T12:45:06Z"
       },
       "ends_stretch": true
+    },
+    "WP17": {
+      "definitions": "81bc867965c34b77b655bf8f9a9d6d50a2416f7558534d7edf50f52310d226ff",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The workspace-tests main-branch check failed at d49ed7bd9478. The failing test was scripts/test_background_launch.py, Di",
+        "at": "2026-12-14T00:38:19Z"
+      }
     }
   },
   "tasks": [
@@ -1217,11 +1229,15 @@
     {
       "task": "The design review of PLATFORM-RUNTIME-MAC at .orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-13T12:45:06Z"
+    },
+    {
+      "task": "The workspace-tests main-branch check failed at d49ed7bd9478. The failing test was scripts/test_background_launch.py, DisplayBudgetTests.test_01_with_no_lease_held_the_host_keeps_its_display_well_past_the_old_idle_minute, at line 701, inside assertions_owned_by. It runs `/usr/bin/pmset -g assertions` with text=True, and the decode raised UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa5. pmset lists power assertions from every process on the Mac, and another app's assertion name can carry non-UTF-8 bytes, for example a MacRoman bullet. That byte was gone when I ran pmset again, so the failure depends on what else is running. It is not a regression in Thrum code. The log is .git/orchestrate/main-checks/workspace-tests/logs/20261214-012843-d49ed7bd9478-57511-608.stderr. Plan a small fix so that both this test and any production code that reads pmset or other system-wide tool output tolerate bytes that aren't UTF-8. A fast test should feed such output in. Put it before the module's first unfinished work package.",
+      "at": "2026-12-14T00:38:19Z"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-13T12:45:06Z"
+    "host": "codex",
+    "at": "2026-12-14T00:38:19Z"
   },
   "design_history": [
     {
