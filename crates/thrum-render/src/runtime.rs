@@ -809,7 +809,7 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     visual_owner: Arc<()>,
     contribution: Option<Box<dyn SceneContribution>>,
     contribution_error: Option<String>,
-    reprepare_waiting: bool,
+    repreparation: governor::Repreparation,
     creations: creation::Ledger,
     initial_preparation: InitialPreparation,
     #[cfg(feature = "creation-counters")]
@@ -1522,7 +1522,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             visual_owner: Arc::new(()),
             contribution: None,
             contribution_error: None,
-            reprepare_waiting: false,
+            repreparation: governor::Repreparation::Ready,
             creations: capabilities.site().ledger(),
             initial_preparation: InitialPreparation::Pending,
             #[cfg(feature = "creation-counters")]

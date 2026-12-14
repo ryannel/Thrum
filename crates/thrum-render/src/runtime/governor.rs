@@ -9,6 +9,13 @@ use crate::{
 };
 use std::{sync::Arc, time::Duration};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Repreparation {
+    Ready,
+    Draining,
+    Restoring,
+}
+
 /// Quality committed for one encoded frame.
 #[derive(Clone, Debug)]
 pub struct GovernorFrame {
@@ -89,8 +96,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         }
         self.contribution_error = None;
         self.rebuild_contribution();
+        self.repreparation = Repreparation::Restoring;
         self.reset_replacement_history();
-        self.request_history_reset(true);
         if let Some(governor) = &mut self.governor {
             governor.refresh();
         }
@@ -108,17 +115,18 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .as_ref()
             .is_some_and(|entry| entry.wants_reprepare())
         {
-            self.reprepare_waiting = true;
-            if self.pending_frames() != 0 {
-                return Ok(());
-            }
+            self.repreparation = Repreparation::Draining;
+        }
+        if self.repreparation == Repreparation::Draining && self.pending_frames() == 0 {
             self.reprepare_scene_contribution()?;
         }
-        if self.reprepare_waiting {
-            self.reprepare_waiting = self
+        if self.repreparation == Repreparation::Restoring
+            && self
                 .contribution
                 .as_mut()
-                .is_some_and(|entry| !entry.reprepare_ready());
+                .is_none_or(|entry| entry.reprepare_ready())
+        {
+            self.repreparation = Repreparation::Ready;
         }
         Ok(())
     }
