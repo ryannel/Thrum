@@ -872,7 +872,7 @@
     {
       "id": "WP9",
       "name": "The route pass does only the work its allowance counts, and throws none away",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness, not a look: every search run is served, all its work is counted, the count is the same for any number of workers, and every device gives the same bits. Times are recorded in WP10 and judged nowhere.",
       "items": [
         {
@@ -1000,13 +1000,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Raising the lake route limit from 160 to 161 strands the walker on the near shore",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP10",

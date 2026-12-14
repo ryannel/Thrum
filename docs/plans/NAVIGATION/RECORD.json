@@ -839,7 +839,7 @@
         {
           "verdict": "fail",
           "commit": "3ed6a259373092f25a9dd6db3e791b3cffbe6322",
-          "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP9-review-2.md",
           "items": {
             "WP9.1": "pass",
             "WP9.2": "pass",
@@ -870,6 +870,35 @@
             "turns": 1
           },
           "at": "2026-12-14T06:20:45Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "35fdf36272bf1136518c529a01bafd74a750652a",
+          "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass",
+            "WP9.4": "pass",
+            "WP9.5": "pass"
+          },
+          "summary": "WP9 passes all five items. All 56 lake walks arrived within 1,600 ticks, including both previously stranded searches, and every tick stayed within the route's combined search limit. The earlier mixed queue overrun stayed fixed and all three targets reproduced the unchanged navigation references.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 53294,
+            "cached": 709386,
+            "output": 3728,
+            "turns": 1
+          },
+          "at": "2026-12-14T07:46:04Z"
         }
       ],
       "authorised": {
@@ -902,6 +931,13 @@
           "output": 26703,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "35fdf36272bf1136518c529a01bafd74a750652a",
+        "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md",
+        "checked": "9ceb84ebbc67a2f358e55195820dcd5943d3f79c",
+        "at": "2026-12-14T07:46:04Z"
       }
     },
     "WP10": {
