@@ -83,6 +83,11 @@ fn vector(output: &mut String, value: Vector3) {
     }
 }
 
+/// Compare seeded cases by their geometry and motion, independent of their answers.
+pub fn seeded_inputs(case: u64) -> impl PartialEq {
+    seeded::inputs(case)
+}
+
 fn append_seeded(output: &mut String) {
     for case in 0_u64..1_000 {
         let seeded::Inputs {

@@ -114,16 +114,13 @@ fn first_difference(expected: &str, actual: &str) -> Option<String> {
     }
 }
 
-#[path = "../src/seeded.rs"]
-mod seeded;
-
 #[test]
 fn seeded_corpus_has_distinct_inputs_and_both_answers() {
     let mut inputs = Vec::new();
     let mut rows = PAIR.lines().filter(|row| row.starts_with("seeded/"));
     let mut positives = [0; 3];
     for case in 0..1_000 {
-        let input = seeded::inputs(case);
+        let input = sim3d_run::seeded_inputs(case);
         assert!(!inputs.contains(&input), "duplicate inputs at {case}");
         inputs.push(input);
         for query in ["distance", "overlap", "depth", "ray", "sweep"] {

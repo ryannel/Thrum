@@ -32,6 +32,7 @@ sim3d-run::it	move_vectors::required_move_cases_are_present_and_unique	cpu	works
 sim3d-run::it	vectors::changed_word_names_the_vector	cpu	workspace	examples/sim3d-run/tests/vectors.rs
 sim3d-run::it	vectors::retained_index_covers_both_frames_and_the_deep_start	cpu	workspace	examples/sim3d-run/tests/vectors.rs
 sim3d-run::it	vectors::retained_vectors_match	cpu	workspace	examples/sim3d-run/tests/vectors.rs
+sim3d-run::it	vectors::seeded_corpus_has_distinct_inputs_and_both_answers	cpu	workspace	examples/sim3d-run/tests/vectors.rs
 sim3d-run::it	walk::recorded_walk_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/sim3d-run/tests/walk.rs
 skylark::it	skylark_rules::a_buffered_press_before_landing_jumps_once	cpu	workspace	examples/skylark/tests/skylark_rules.rs
 skylark::it	skylark_rules::enters_a_route_reads_settings_and_runs_the_pickup_group_only_in_its_two_phases	cpu	workspace	examples/skylark/tests/skylark_rules.rs
