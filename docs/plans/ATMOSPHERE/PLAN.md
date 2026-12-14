@@ -92,7 +92,8 @@ Prove on a Thrum-owned crossing in the proving ground with a near/mid trunk and 
 a distant ridge and an open gap in the same view, at both stationary held poses spanning near depth-slice
 boundaries and moving walks with temporal upscaling active. Extend `ground_fog_sun_visibility` rather than adding
 a new GPU test case so the workspace device-test count does not rise, and stay within WebGPU's 16 sampled-texture
-stage limit. Keep all private diagnostic notes, scenes, assets and captures out of tests, qualification and Git.
+stage and 256 array-layer limits. Keep all private diagnostic notes, scenes, assets and captures out of tests,
+qualification and Git.
 [Hidden Sun across thin blockers](DESIGN.md#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30)
 
 ## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves

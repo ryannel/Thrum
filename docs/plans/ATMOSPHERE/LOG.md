@@ -1709,3 +1709,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   overruns (`d_back < z_high`) and `8 × 8`-pixel silhouette bleed at both held and moving poses. WP30 resolves
   finite-receiver direct solar visibility strictly on `(0, d)` along the fragment ray within WebGPU's 16-texture limit;
   detail in [DESIGN.md](DESIGN.md#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30).
+- 2026-12-14 Planner: revised WP30 after the [design review at `da03be39d0c8`](../../../.orchestrate/evidence/ATMOSPHERE/design-review.md).
+  Split the forward-resolve RGB curves into two 81-layer banks ($U(z_s)$ in `AERIAL_SCATTER`, $M(z_s)$ in `AERIAL_TRANSMITTANCE`,
+  `163` / `243 <= 256` layers at `factor` 1 and 2, zero new Group 1 slots), specified `0..intervals + 2` sub-range views and
+  base-layer indexing, updated WP30.1, and took Suggestion 2 on Forward Group 0's non-comparison shadow compare and fade.
+  [Revision detail](../../../.orchestrate/evidence/ATMOSPHERE/WP30-design-revision.md)

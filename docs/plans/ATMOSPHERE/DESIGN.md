@@ -3295,48 +3295,83 @@ together).
 Separate smooth transport from the sharp direct solar term inside the existing view volume and
 resolve direct solar visibility to the exact surface hit in the forward pass:
 
-- **Smooth volume terms stay on the froxel grid.** Joint transmittance (`trans.rgb`), diffuse medium
-  light (`scatter.a`), night scatter (`trans.a`), multiple-scattered air and the sky terminal pair
-  (`volume_sky.wgsl` on `opaque_depth == 0`, preserving WP7.13) vary smoothly in space and angle and
-  stay on the existing `160 × 90` volume layers `0..82`. Compute probes and unshadowed views keep
-  `aerial_sample(d, uv)` unchanged.
-- **Smooth cumulative unshadowed direct solar curve in extra `aerial_scatter` array layers.** In
-  `view_volume_main`, store cumulative unshadowed direct solar scatter $U(z)$ (attenuated by joint
-  ray transmittance, before local Sun-shadow visibility, alongside the non-direct / multi-scattered
-  base) in an additional layer bank of the already-bound `AERIAL_SCATTER` `D2Array` texture (Group 1
-  slot 4; total array layers remain well inside WebGPU's 256-layer limit, adding zero Group 1 slots
-  and zero sampled textures). Because $U(z)$ depends only on air and placed/procedural fog density
-  and ray transmittance, it has no shadow discontinuity behind $d_{\text{back}}$ and no silhouette
-  step across `8 × 8` froxel borders; trilinear interpolation of $U(z)$ to any $(uv, t)$ on $[0, d]$
-  is smooth and bounded to $[0, d]$.
+- **Smooth volume terms stay on the base froxel layers, exposed through base-range views.** Base layers
+  `0..intervals + 2` (`80` intervals and `82` base layers at `volume_depth_factor = 1`, `160` intervals and
+  `162` base layers at `volume_depth_factor = 2`, with the sky terminal pair at `intervals + 1`) keep their
+  existing contents: `AERIAL_SCATTER` (`rgb` = froxel-shadowed `joint`, `a` = `ambient` diffuse medium light;
+  terminal = sky delta and medium transmission) and `AERIAL_TRANSMITTANCE` (`rgb` = joint transmittance,
+  `a` = night scatter; terminal `.a` = sky diffuse/night delta). `volume_sky` / `volume_sky_diffuse`,
+  `VolumeStars` (`stars.rs`, with `AtmospherePrepared::terminal_read` declaring `intervals + 1 .. intervals + 2`),
+  lent `EnvironmentProducts` (`products.rs` / `products_terminal.wgsl`) and `aerial_sampled()` compute probes
+  bind sub-range `D2Array` `TextureView`s covering `0..intervals + 2` (`array_layer_count = Some(intervals + 2)`),
+  so `textureNumLayers` in every base-only reader stays `intervals + 2` with the sky terminal pair at
+  `textureNumLayers - 1` (preserving WP7.13 and `far_terminal`). `ViewVolume::new` derives `intervals` from
+  `frame.volume_depth_factor` (`80 * depth_factor`) rather than `depth_or_array_layers() - 2`, and
+  `PreparedSynthetic::view_volume_witness` (with `examples/v1-game/tests/view_volume/fixture.rs`) exposes and
+  reads the `intervals + 2` base layers (`0..intervals + 2`) while `ViewVolumeStorage` reports the full
+  allocated texture bytes.
+- **Two 81-layer RGB forward-resolve banks across `AERIAL_SCATTER` and `AERIAL_TRANSMITTANCE`.** Because base
+  layers `0..=intervals` already fill all four `f16` channels of both textures, `synthetic forward opaque` needs
+  six additional RGB channels to separate direct solar light from sky air-light without orange chromaticity leak
+  or 10-bit `f16` luma-ratio quantization: cumulative unshadowed direct solar scatter $U(z) \in \mathbb{R}^3$
+  (warm direct air and direct medium scatter attenuated by joint air+medium transmittance, before local
+  Sun-shadow and cloud-shadow visibility) and the cumulative non-direct / multiple-scattered base
+  $M(z) \in \mathbb{R}^3$ (cool multiple-scattered sky air-light attenuated by joint air+medium transmittance,
+  with $U(z) = \max(\mathbf{0}, T_{\text{unshadowed}}(z) - M(z))$ at `SKY_LUT_GAIN` scale). Store one fixed
+  `81`-layer (`INTERVALS + 1`, covering the 80 canonical depth slices `s in 0..=80`, strided by
+  `volume_depth_factor` when `volume_depth_factor = 2`) forward-resolve bank in each already-bound `D2Array`
+  texture:
+  - $U(z_s)$ in layers `(intervals + 2) .. (intervals + 2 + 81)` of `AERIAL_SCATTER` (Forward Group 1 slot 4;
+    `view_volume_main` Group 0 storage binding 3); and
+  - $M(z_s)$ in layers `(intervals + 2) .. (intervals + 2 + 81)` of `AERIAL_TRANSMITTANCE` (Forward Group 1
+    slot 5; `view_volume_main` Group 0 storage binding 4).
+  Both textures hold `82 + 81 = 163 <= 256` layers at `volume_depth_factor = 1` and `162 + 81 = 243 <= 256`
+  layers at `volume_depth_factor = 2` (`with_double_view_volume_slices()`), staying inside WebGPU's
+  `max_texture_array_layers = 256` limit on `Profile::Portable` while adding zero Group 1 slots and zero sampled
+  textures. Forward Group 1 binds the full `0..intervals + 2 + 81` `D2Array` views on slots 4 and 5; when the
+  full forward view is bound, `aerial_sample(d, uv)` (called by unshadowed `ViewVolume` views and by
+  `ambient_transmission.wgsl` when screen-space or traced ambient occlusion is active) indexes the base
+  `0..=intervals` slices (`textureNumLayers - 2 - 81`, yielding `80` at factor `1` and `160` at factor `2`)
+  rather than `textureNumLayers - 2`. Because $U(z)$ and $M(z)$ depend only on air and placed/procedural fog
+  coefficients and joint ray transmittance, neither has a shadow discontinuity behind $d_{\text{back}}$ or a
+  silhouette step across `8 × 8` froxel borders, trilinear interpolation of $M(d, uv)$ and $U(t, uv)$ on
+  $[0, d]$ is smooth and bounded to $[0, d]$, and $M(z)$ remains independent of terrain and cloud shadow.
 - **Exact `[0, d]` pixel-ray visibility for finite opaque receivers.** In `synthetic forward opaque`
   when `AtmosphereVariant::ViewVolume` and Sun shadows are active (shared across terrain, synthetic
   instances, cooked meshes, foliage and crown impostors), partition $[0, d]$ into $N$ monotonic
   sub-intervals $0 = a_0 < b_0 = a_1 < \dots < b_{N-1} = d$ (using `sqrt`-distance / volume-grid
   spacing, matching `synthetic_aerial_camera_shadowed.wgsl` so near-camera slices and mid-range mist
-  both receive support) and accumulate
-  $$\sum_{j=0}^{N-1} \bigl(U(b_j, uv) - U(a_j, uv)\bigr)\,V_{\text{sun}}\!\bigl(\text{eye} + \tau_j V_{\text{pixel}}, \tau_j\bigr)$$
-  with every sample $\tau_j \in (a_j, b_j) \subset (0, d)$ strictly in front of the opaque surface
-  hit $W = \text{eye} + d\,V_{\text{pixel}}$ along the fragment's own unit ray $V_{\text{pixel}}$,
-  evaluated against the already-bound Sun shadow (`sun_cascades` or traced Sun shadow, `ground_band`
-  beyond local cascade support, and `cloud_optical_depth`, without double-counting attenuation as
-  guarded by WP7.4).
+  both receive support) and evaluate cumulative finite-path scatter
+  $$M(d, uv) + \sum_{j=0}^{N-1} \bigl(U(b_j, uv) - U(a_j, uv)\bigr)\,V_{\text{sun}}\!\bigl(\text{eye} + \tau_j V_{\text{pixel}}, \tau_j\bigr)$$
+  composited with base-grid joint transmittance (`trans.rgb`), diffuse medium (`scatter.a`) and night
+  scatter (`trans.a`), with every sample $\tau_j \in (a_j, b_j) \subset (0, d)$ strictly in front of the
+  opaque surface hit $W = \text{eye} + d\,V_{\text{pixel}}$ along the fragment's own unit ray $V_{\text{pixel}}$.
+  Because Forward Group 0 binds `shadow_maps` (`@group(0) @binding(3)`) with `shadow_filter_sampler`
+  (`@group(0) @binding(8)`, `SamplerBindingType::NonFiltering`) rather than a `sampler_comparison`, the mapped
+  air-point visibility helper $V_{\text{sun}}$ uses `sun_cascade_choice` with `shadows.cascade_metrics[index].w`
+  constant bias and a lightweight 1-tap / 2×2 reverse-Z depth compare (`textureGather` on Metal gather variants,
+  `textureLoad` on WebGPU `Scalar` variants — not 45-tap surface PCSS `mapped_sun_visibility`), or the traced
+  Sun query when `SunShadowMethod::Traced` is active. It fades cleanly to `1.0` beyond cascade reach via
+  `choice.fade` when `ground_band` is absent (matching `volume_terrain_visibility` in `volume_cascade.wgsl`),
+  combines with `ground_band` beyond local cascade support (matching `volume_medium_visibility` without
+  double-multiplying local and band visibility) and `cloud_optical_depth` (`cloud_factor`) when present, and
+  counts terrain and cloud attenuation once (WP7.4, `view_volume_shadow_gpu`).
 
-**Range and cost.** When $V_{\text{sun}} \equiv 1$ on $(0, d)$, the increments telescope identically
-to $U(d, uv)$. When any opaque trunk, branch or ridge hides the Sun — from sub-metre near slices
+**Range and cost.** When $V_{\text{sun}} \equiv 1$ on $(0, d)$, the increments telescope identically to
+$M(d, uv) + U(d, uv)$. When any opaque trunk, branch or ridge hides the Sun — from sub-metre near slices
 through mid-range trunks in fog out to distant ridges, thick or thin, at the blocker's centre or one
 pixel inside its silhouette edge, held still or moving under TAAU and MetalFX — every $\tau_j \in (0, d)$
-lies strictly between the eye and $W$ along $V_{\text{pixel}}$ inside the blocker's shadow, yielding
-zero direct solar scatter across the entire crossing while diffuse mist (`scatter.a`) and extinction
-(`trans.rgb`) stay intact. An open gap beside the blocker keeps the real solar disk and backlit mist
-bright, and sunlit foreground mist in front of a shaded hillside (`WP25.1`) retains its positive
-foreground increments $\Delta U_j$ where $V_{\text{sun}}(\tau_j) = 1$.
+lies strictly between the eye and $W$ along $V_{\text{pixel}}$ inside the blocker's shadow, yielding pure cool
+non-direct sky air-light $M(d, uv)$ with zero direct solar scatter and zero warm chromaticity leak across the
+entire crossing while diffuse mist (`scatter.a`) and extinction (`trans.rgb`) stay intact. An open gap beside
+the blocker keeps the real solar disk and backlit mist bright, and sunlit foreground mist in front of a shaded
+hillside (`WP25.1`) retains its positive foreground increments $\Delta U_j$ where $V_{\text{sun}}(\tau_j) = 1$.
 
 Non-`ViewVolume` scenes (including all five registered exact baselines) keep WP7.1 off-parity
-bit-for-bit. When `ViewVolume` is active, the extra `Rgba16Float` array layers add ~9.3 MB of static
-volume storage and zero extra passes. Gate the forward `[0, d]` visibility loop cleanly when
+bit-for-bit. When `ViewVolume` is active, the two 81-layer `Rgba16Float` forward-resolve banks add ~18.7 MB of
+static volume storage and zero extra passes. Gate the forward `[0, d]` visibility loop cleanly when
 $\lVert U(d, uv) \rVert$ is negligible (night, shadowless directions or zero direct source), keep
-$N$ small (4–6 stratified intervals on $(0, d)$), and record paired before/after GPU timings for
+$N$ small (4–8 stratified intervals on $(0, d)$), and record paired before/after GPU timings for
 `atmosphere aerial perspective` and `synthetic forward opaque` on Portable, Apple Tile and Chrome
 WebGPU with fog on and off.
 
