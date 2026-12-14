@@ -11,6 +11,7 @@ use std::{
 
 mod check_schedule;
 mod device_tests;
+mod harness;
 mod load_verdict;
 mod merge_build_overlap;
 // platform-only tests: verify Darwin file lease inheritance and process lifecycle for Mac merge checks.
@@ -504,27 +505,13 @@ fn feature_test_command(entry: &FeatureTests) -> Command {
             "main-tier",
             "--ignore-default-filter",
             "--no-tests=fail",
-            "-p",
-            &entry.package,
-            "--features",
         ])
-        .arg(entry.features.join(","));
-    if entry.binaries.is_empty() {
-        // Every test binary, the library's own tests included.
-        command.arg("--tests");
-    }
-    for binary in &entry.binaries {
-        if binary == "lib" {
-            command.arg("--lib");
-        } else {
-            command.args(["--test", binary]);
-        }
-    }
+        .args(entry.targets());
     command
 }
 
 /// Runs the main tier: the ignored tests of every long-test binary on the list, each binary once,
-/// then the non-ignored tests behind each feature line, in separate processes in a debug build.
+/// then the non-ignored device tests behind each feature line, in separate processes in a debug build.
 /// A GPU is required: without one the command is unjudged (exit 75). Any failed line fails the
 /// command after the other lines have run. A feature-line case its time limit stopped runs once
 /// more, alone, after every line; stopped again on a busy Mac it leaves the command unjudged
@@ -561,12 +548,18 @@ fn long_tests() -> Result<u8, Box<dyn Error>> {
     }
     let junit = Path::new(NEXTEST_STORE).join("main-tier").join("junit.xml");
     let mut stopped = Vec::new();
+    let inventory = device_tests::Inventory::read(Path::new("."))?;
     for (index, entry) in list.features.iter().enumerate() {
+        let cases = entry.device_cases(&inventory);
+        if cases.is_empty() {
+            continue;
+        }
         match std::fs::remove_file(&junit) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
             _ => {}
         }
         let code = feature_test_command(entry)
+            .args(device_tests::nextest_filter_args(&cases))
             .status()
             .map(|status| status.code())
             .map_err(|error| error.to_string());
@@ -1102,7 +1095,7 @@ impl TestRequirements {
             };
             for variant in variants.split(", ") {
                 let map = match variant {
-                    "workspace" => &mut result.workspace,
+                    v if v == "workspace" || v.starts_with("feature:") => &mut result.workspace,
                     "draw-probe" => &mut result.draw_probe,
                     _ => continue,
                 };
@@ -1241,7 +1234,8 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
                         &store,
                         chosen,
                         all,
-                        cpu_only.then_some(cpu_cases.as_slice()),
+                        &inventory,
+                        &cpu_cases,
                     )
                 },
             )
@@ -1336,7 +1330,8 @@ fn run_check_step(
     store: &Path,
     chosen: &selection::CheckSelection,
     all: bool,
-    cpu_cases: Option<&[device_tests::TestCase]>,
+    inventory: &device_tests::Inventory,
+    cpu_cases: &[device_tests::TestCase],
 ) -> TaskResult {
     use check_schedule::Step;
     use selection::steps::Part;
@@ -1375,13 +1370,17 @@ fn run_check_step(
             "warnings",
         ]),
         Step::ClippyWasm => check_web(),
-        // Tests behind a Cargo feature, from the main-tier list; `./dev long-tests` runs them.
+        // Lint all test targets behind a Cargo feature.
         Step::ClippyFeatureTests => lint_feature_tests(),
-        // Build once with workspace features; the selection only decides which CPU tests run.
-        Step::WorkspaceTests if !all && merge_build_overlap::enabled() => {
-            merge_build_overlap::run(record, store, &chosen.rust, cpu_cases.unwrap_or(&[]))
+        Step::WorkspaceTests => {
+            if !all && merge_build_overlap::enabled() {
+                merge_build_overlap::run(record, store, &chosen.rust, cpu_cases, inventory)?;
+            } else {
+                harness::verify(inventory, "workspace", &["--workspace"])?;
+                workspace_cpu_tests(record, store, cpu_cases, all)?;
+            }
+            harness::run_features(record, store, inventory, &chosen.rust, cpu_cases)
         }
-        Step::WorkspaceTests => workspace_cpu_tests(record, store, cpu_cases.unwrap_or(&[]), all),
         Step::DocTests => {
             cargo_cpu_only(&["test", "--locked", "--offline", "--workspace", "--doc"])
         }
@@ -1493,7 +1492,7 @@ const HELP: &[&str] = &[
     "  gpu-tests (--workspace | --changed | --short | -p <package>... | --case '<binary-id> <case>'... | --check-proof <path>) [--paths | --path <p>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]",
     "                         Run device tests from .config/device-tests.tsv (--workspace, --changed, -p, or exact --case) or the under-one-minute shared render/GPU crate check (--short, from .config/shared-gpu-checks.tsv) with a GPU required, separate admission/build/setup/execution times, and per-case verdicts; a case stopped at 60 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one, as does an unavailable device (75) or any assertion (1); --record writes a reusable proof record and --check-proof verifies whether effective GPU inputs are unchanged",
     "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
-    "  long-tests             The main tier from .config/long-tests.txt (long tests, and tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it",
+    "  long-tests             The main tier from .config/long-tests.txt (long tests, and device tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it",
     "  check-docs             Links, metadata, design hashes and crate policy",
     "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
     "  check-web              Lint the SDK, AudioWorklet, transport, V1 game, app and starter for wasm32-unknown-unknown",

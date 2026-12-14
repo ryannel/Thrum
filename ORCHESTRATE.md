@@ -292,13 +292,14 @@ before. The two rules for how a test is written need nothing built: they bind a 
   `BLOCKED main_broken:` with the test's name, and the lead has the commit fixed or reverted. *(planner's
   assumption until the owner answers: the other choice selects the Ready for Review run by the work package's own
   change, which needs a change to the orchestrate script)*
-- **A test behind a Cargo feature** (`creation-counters`, `draw-probe`, `fault-probe`) is compiled in the merge
-  tier and run in the main tier: the main-tier list names its package and features beside the long tests, whole
-  or by test binary, and `./dev long-tests` runs it. The docs check reads the test files as well as the
+- **A test behind a Cargo feature** belongs to a line in the main-tier list, by package and features,
+  optionally limited to named test binaries. `./dev check` runs each selected package's feature-line CPU
+  cases under the merge limit and retry. `./dev check-all` runs every line's CPU cases. Both run a case
+  already covered by the workspace once and compare compiled test listings (including ignored cases)
+  with the inventory in both directions. Feature-line device cases stay in the main tier under
+  `./dev long-tests`. The docs check reads the test files as well as the
   manifests: a feature named in a test file's `cfg`, or required by a test target, that the list does not cover
   fails it. A feature that no tier names is a fault in the list, not a way to keep a test out of a tier.
-  *(planner's assumption until the owner answers: the other choice runs these only in the item checks that name
-  them)*
 - <a id="what-keeps-the-merge-tier-fast"></a>**What keeps the merge tier fast.** `./dev check` runs tests side by side and ends with the time of each of
   its steps and its ten slowest tests, and from `GATE-TIME` WP12 with the summed time of its tests and of its GPU
   tests. Those are reports: nothing fails on how long a check takes, because checks run beside builders. The following

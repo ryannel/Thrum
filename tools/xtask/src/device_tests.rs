@@ -47,11 +47,16 @@ impl TestCase {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Classification {
+    pub(crate) device: bool,
+    pub(crate) ignored: bool,
+}
+
 /// Parsed `.config/device-tests.tsv` for the workspace, draw-probe and ignored device variants.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Inventory {
-    workspace: BTreeMap<TestCase, bool>,
-    draw_probe: BTreeMap<TestCase, bool>,
+    variants: BTreeMap<String, BTreeMap<TestCase, Classification>>,
     ignored_device: BTreeSet<TestCase>,
 }
 
@@ -100,18 +105,16 @@ impl Inventory {
                 name: (*name).to_owned(),
             };
             for variant in variants.split(", ") {
-                if variant.starts_with("ignored:") {
-                    if device {
-                        inventory.ignored_device.insert(case.clone());
-                    }
-                    continue;
+                let ignored = variant.starts_with("ignored:");
+                if ignored && device {
+                    inventory.ignored_device.insert(case.clone());
                 }
-                let target = match variant {
-                    "workspace" => &mut inventory.workspace,
-                    "draw-probe" => &mut inventory.draw_probe,
-                    _ => continue,
-                };
-                if target.insert(case.clone(), device).is_some() {
+                let variant = variant.strip_prefix("ignored:").unwrap_or(variant);
+                let target = inventory.variants.entry(variant.into()).or_default();
+                if target
+                    .insert(case.clone(), Classification { device, ignored })
+                    .is_some()
+                {
                     return Err(format!(
                         "{INVENTORY_PATH}:{}: duplicate classification for {variant} {}",
                         index + 1,
@@ -135,7 +138,7 @@ impl Inventory {
         device: bool,
         packages: Option<&BTreeSet<String>>,
     ) -> Vec<TestCase> {
-        select_cases(&self.workspace, device, packages)
+        self.select_cases("workspace", device, packages)
     }
 
     /// Sorted draw-probe-variant cases matching `device`, optionally restricted to `packages`.
@@ -144,22 +147,30 @@ impl Inventory {
         device: bool,
         packages: Option<&BTreeSet<String>>,
     ) -> Vec<TestCase> {
-        select_cases(&self.draw_probe, device, packages)
+        self.select_cases("draw-probe", device, packages)
     }
-}
+    pub(crate) fn cases(
+        &self,
+        variant: &str,
+    ) -> impl Iterator<Item = (&TestCase, &Classification)> {
+        self.variants.get(variant).into_iter().flatten()
+    }
 
-fn select_cases(
-    entries: &BTreeMap<TestCase, bool>,
-    device: bool,
-    packages: Option<&BTreeSet<String>>,
-) -> Vec<TestCase> {
-    entries
-        .iter()
-        .filter(|(case, is_device)| {
-            **is_device == device && packages.is_none_or(|allowed| allowed.contains(case.package()))
-        })
-        .map(|(case, _)| case.clone())
-        .collect()
+    pub(crate) fn select_cases(
+        &self,
+        variant: &str,
+        device: bool,
+        packages: Option<&BTreeSet<String>>,
+    ) -> Vec<TestCase> {
+        self.cases(variant)
+            .filter(|(case, class)| {
+                !class.ignored
+                    && class.device == device
+                    && packages.is_none_or(|allowed| allowed.contains(case.package()))
+            })
+            .map(|(case, _)| case.clone())
+            .collect()
+    }
 }
 
 /// Exact Nextest `-E <filter>` arguments for `cases`, grouped one `-E` per binary ID.

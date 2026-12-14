@@ -1716,7 +1716,7 @@
     {
       "id": "WP45",
       "name": "Every CPU test the workspace compiles runs before a merge that reaches it: tests behind a Cargo feature run, and a test missing from the inventory fails the check",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As complete as a test runner that discovers its own tests: nothing that compiles as a CPU test is left out of the tier that runs CPU tests, and a list kept by hand is held to what was compiled.",
       "items": [
         {

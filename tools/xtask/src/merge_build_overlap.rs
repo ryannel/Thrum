@@ -459,6 +459,7 @@ pub(crate) fn run(
     store: &Path,
     selection: &Selection,
     cpu_cases: &[device_tests::TestCase],
+    inventory: &device_tests::Inventory,
 ) -> TaskResult {
     let scratch = Scratch::new(store)?;
     let path = &scratch.0;
@@ -526,6 +527,7 @@ pub(crate) fn run(
             Ok(())
         },
         || {
+            crate::harness::verify(inventory, "workspace", &reuse_args(&metadata, &full)?)?;
             let mut document = read_json(&full)?;
             let binaries = test_binaries(&mut document)?;
             for (id, dispatched) in early {
