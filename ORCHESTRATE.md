@@ -403,5 +403,5 @@ judges the record and reruns what it retains.
 |-----------------|----------------------|------------------------|--------|
 | Planner         | gpt-6.3-astra medium | gemini-4-carbon medium | -      |
 | Builder         | gpt-6.3-astra low    | gemini-4-neon medium   | -      |
-| Reviewer        | gpt-6.3-astra medium | claude-opus-5-5 medium | -      |
+| Reviewer        | gpt-6.3-astra medium | gemini-4-carbon medium | -      |
 | Design reviewer | gpt-6.3-astra medium | claude-opus-5-5 medium | -      |
