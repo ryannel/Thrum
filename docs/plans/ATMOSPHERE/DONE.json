@@ -1364,7 +1364,7 @@
     {
       "id": "WP23",
       "name": "A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Clouds, ground fog and underwater caustics draw together on Metal. A collision fails on CPU before device creation and tells the contributor which two features claim the slot.",
       "items": [
         {

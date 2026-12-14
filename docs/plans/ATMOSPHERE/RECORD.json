@@ -2334,6 +2334,32 @@
         "by": "plan",
         "task": "Two concrete findings from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind ",
         "at": "2026-12-13T21:06:15Z"
+      },
+      "ready_for_review": {
+        "commit": "b706b7a369d3bff27b30d8a0e3c569912b63af18",
+        "checked": "b706b7a369d3bff27b30d8a0e3c569912b63af18",
+        "at": "2026-12-14T07:23:25Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 371969,
+          "cached": 27044558,
+          "output": 36910,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 371969,
+          "cached": 27044558,
+          "output": 36910,
+          "turns": 6
+        }
       }
     },
     "WP24": {
