@@ -276,7 +276,47 @@
     },
     "WP3": {
       "definitions": "270e5267d98c4e80fd0494c463ce7444e5944b86bcc31aa2007e4a1a4ebd04fe",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ea9a8597411598eddef1dc4867c4901d8f1189c7",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "fail",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "fail"
+          },
+          "findings": [
+            {
+              "name": "Far instances never run selection compute or draw on the direct path or without indirect rigid meshes",
+              "item": "WP3.6",
+              "repeat": false
+            },
+            {
+              "name": "Tier hysteresis advances per drawn frame rather than per published tick and lacks a draw-cadence tier test",
+              "item": "WP3.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails on two Must Fix defects in `WP3.6` and `WP3.3`, while `WP3.1`, `WP3.2`, `WP3.4` and `WP3.5` pass. In the proving ground's herd take on Mac Metal and hardware Chrome WebGPU, all 2,000 animals animate continuously across views, shadows and the pool mirror with seamless tier crossings and an 8.36\u00d7 reduction in uploaded bytes, because the clearing also contains indirect-culled rigid meshes. However, `CookedAssets::computes` reports only rigid meshlet indirect culling, so `select_far` never dispatches and 100% of far instances vanish on `CookedDrawPath::Direct`, in skin-only or foliage-only scenes, and on `CookedDrawPath::MeshStages` without an active secondary view (`WP3.6`); and tier hysteresis mutates once per drawn frame rather than advancing on published ticks, causing divergent tiers and poses at identical `(tick, alpha)` samples across draw cadences with no multi-cadence tier test (`WP3.3`).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 23783478,
+            "output": 164968,
+            "turns": 1
+          },
+          "at": "2026-12-14T13:18:56Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "ANIMATION WP3 needs something no plan provides yet. The builder wrote: SCENE-VIEWS must expose shadow cascade footprints",

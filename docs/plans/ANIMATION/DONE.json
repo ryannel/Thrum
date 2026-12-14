@@ -464,7 +464,7 @@
     {
       "id": "WP3",
       "name": "Two thousand animals animate in view at once, and the far ones are posed by the GPU alone",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "CULLING:WP3",
         "SCENE-VIEWS:WP3",
@@ -479,8 +479,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP3/metal-2813945b8.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -489,8 +489,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP3/chrome-2813945b8.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         },
         {
           "id": "WP3.3",
@@ -507,10 +507,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3-6b0f43716.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         },
         {
           "id": "WP3.4",
@@ -531,8 +531,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.4-6b0f43716.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         },
         {
           "id": "WP3.5",
@@ -541,8 +541,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.5-6b0f43716.log and .orchestrate/evidence/ANIMATION/WP3/cost/",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         },
         {
           "id": "WP3.6",
@@ -562,14 +562,26 @@
             "crates/thrum-render/"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP3/far-trace.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Far instances never run selection compute or draw on the direct path or without indirect rigid meshes",
+          "item": "WP3.6",
+          "repeat": false
+        },
+        {
+          "name": "Tier hysteresis advances per drawn frame rather than per published tick and lacks a draw-cadence tier test",
+          "item": "WP3.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP4",
