@@ -5055,9 +5055,9 @@
         "at": "2026-12-13T10:49:12Z"
       },
       "ready_for_review": {
-        "commit": "886b998505317e9226f9534cbb87a186717c4576",
-        "checked": "886b998505317e9226f9534cbb87a186717c4576",
-        "at": "2026-12-14T09:17:57Z",
+        "commit": "96a1fced763910cf7daffe4702d24f7fab6cc947",
+        "checked": "96a1fced763910cf7daffe4702d24f7fab6cc947",
+        "at": "2026-12-14T12:11:57Z",
         "host": "codex",
         "model": "gpt-6.3-astra",
         "effort": "low",
@@ -5068,16 +5068,16 @@
         "cli": "codex-cli 0.177.4",
         "path": "headless",
         "usage": {
-          "input": 252050,
-          "cached": 19716945,
-          "output": 28917,
-          "turns": 2
+          "input": 43872,
+          "cached": 12086044,
+          "output": 11694,
+          "turns": 1
         },
         "session_usage": {
-          "input": 252050,
-          "cached": 19716945,
-          "output": 28917,
-          "turns": 2
+          "input": 295922,
+          "cached": 31802989,
+          "output": 40611,
+          "turns": 3
         }
       }
     },
