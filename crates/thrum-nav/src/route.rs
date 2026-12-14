@@ -14,12 +14,7 @@ use thrum_sim3d::Vector3;
 
 use crate::{NavFilter, NavMesh, NavPath, PathOutcome, PolyRef, TileStatus, n};
 
-/// The per-tick route allowance a host starts from, in polygons the served
-/// searches visit. From the route cost record (WP7.10): on the proving
-/// ground's selection it serves a crowd of 2,000 routes that all want a
-/// search in 20 ticks, a third of a second at 60 ticks a second, about 100
-/// searches a tick; four times as much shortens that to 5 ticks but makes a
-/// serving pass about twice as long, longer than a 60 Hz tick on its own.
+/// Default per-tick allowance in polygons visited plus coarse nodes settled.
 pub const DEFAULT_ROUTE_ALLOWANCE: u64 = 8_000;
 
 /// A route's search work limit when the game gives none, in polygons visited.
@@ -200,6 +195,8 @@ pub struct RouteView {
 /// What one route pass did. The counts are the same on every machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RoutePassReport {
+    /// Searches run, including any completed by the serial fallback.
+    pub run: usize,
     /// Searches served.
     pub served: usize,
     /// The routes served, in the order served.
@@ -210,6 +207,8 @@ pub struct RoutePassReport {
     pub waiting: usize,
     /// Polygons the served searches visited.
     pub visited: usize,
+    /// Coarse nodes settled by the served searches.
+    pub coarse: usize,
 }
 
 /// One search the route pass may serve. Its result is a pure function of
@@ -480,7 +479,7 @@ impl NavMesh {
     /// moved along its held path and given its next step, from the path it
     /// held when the pass began. Then searches are served round robin in
     /// entity order, from the route after the last one served, while the
-    /// polygons the tick's searches visited are fewer than `allowance`. A
+    /// sum of polygons visited and coarse nodes settled is below `allowance`. A
     /// path served now is followed from the next pass. `run` executes the
     /// searches, side by side if it likes; the results are taken in order.
     pub fn route_pass<R>(
@@ -523,10 +522,18 @@ impl NavMesh {
         wanting.rotate_left(split);
         let mut report = RoutePassReport::default();
         let mut spent = 0u64;
-        let mut batch = 8usize;
+        let mut dearest = 1u64;
         let mut at = 0;
         let mut served = Vec::new();
-        'serve: while at < wanting.len() && spent < allowance {
+        while at < wanting.len() && spent < allowance {
+            // Sample one, then budget each slot at the highest cost seen
+            // this tick. Bound exposure to a sudden change in search cost
+            // and keep at most eight search workspaces live together.
+            let batch = if at == 0 {
+                1
+            } else {
+                ((allowance - spent) / dearest).clamp(1, 8) as usize
+            };
             let end = (at + batch).min(wanting.len());
             let mut jobs: Vec<RouteSearch> = wanting[at..end]
                 .iter()
@@ -545,28 +552,31 @@ impl NavMesh {
                 .collect();
             let mesh = &*self;
             run(&mut jobs, &|job: &mut RouteSearch| {
-                job.path = mesh.route_search(job);
-                job.ran = true;
+                if !job.ran {
+                    job.path = mesh.route_search(job);
+                    job.ran = true;
+                }
             });
             for mut job in jobs {
-                if spent >= allowance {
-                    break 'serve;
-                }
                 let path = if job.ran {
                     job.path.take()
                 } else {
                     self.route_search(&job)
                 };
-                let visited = path.as_ref().map_or(0, |p| p.visited);
-                spent = spent.saturating_add(visited as u64);
-                report.visited += visited;
+                report.run += 1;
+                if let Some(path) = &path {
+                    let cost = path.visited as u64 + path.coarse as u64;
+                    dearest = dearest.max(cost);
+                    spent = spent.saturating_add(cost);
+                    report.visited += path.visited;
+                    report.coarse += path.coarse;
+                }
                 report.served += 1;
                 report.stale += usize::from(wanting[at].2);
                 report.served_routes.push(job.id);
                 served.push((job.id, job.goal, path));
                 at += 1;
             }
-            batch = batch.saturating_mul(2);
         }
         report.waiting = wanting.len() - report.served;
         for (id, goal, path) in served {

@@ -13,6 +13,7 @@ mod overlay;
 mod overlay_routes;
 mod queries;
 mod route;
+mod route_allowance;
 mod route_bytes;
 mod route_pass;
 mod route_rest;

@@ -31,7 +31,7 @@ fn id(k: u64) -> StableId {
 }
 
 /// Starts west of the wall, goals east of it, spread so searches differ.
-fn ends(k: u64) -> (Vector3, Vector3) {
+pub(super) fn ends(k: u64) -> (Vector3, Vector3) {
     let k = i32::try_from(k).expect("few routes");
     let start = Vector3::new(
         n(2 + (k % 8) * 2),
