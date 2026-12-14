@@ -1192,12 +1192,12 @@
       }
     },
     "WP23": {
-      "definitions": "5656de237e6a95f1fe2abde8e3f86c20b4496cfa6acfd23ad4182ce99d2f7da6",
+      "definitions": "b261921f5057ac5a1b99b4f28aabc84f626761bb727908a498da92a84d6b9d9d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-sc",
-        "at": "2026-12-13T23:18:05Z"
+        "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 M",
+        "at": "2026-12-14T01:14:51Z"
       }
     },
     "WP24": {
@@ -1306,11 +1306,15 @@
     {
       "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) now draws and walks River Bend in Chrome WebGPU, through a second external client of the same cooked game. It needs the browser to use the compressed textures the live device supports.\n\nFindings at 70d6a1ee1 on Chrome 158.0.8127.108:\n- navigator.gpu reports Apple Metal 3 with ASTC and BC.\n- The shell at crates/thrum-app/src/web/recovery.rs asks for DeviceProfile::Portable.\n- crates/thrum-render/src/capabilities/device.rs requests content compression only for Native.\n- An ASTC-only feed loads, then fails with 'asset unavailable in the requested profiles'.\n- So in Chrome a game can't use native texture compression even where the device has it. The valley now cooks a separate, lower-resolution RGBA8 set as a workaround.\n\nWhat a browser game needs:\n1. The SDK exposes the texture profiles the live device will actually sample, early enough to choose a download.\n2. The game can opt into native compression where it is supported.\n3. A device replacement, after loss or recovery, may change that choice, and the game finds out.\n4. A failure names the logical product that was unavailable and the profiles that were tried.\n\nEvidence: a first 1280x720 proof in /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser/sessions/b6d7fc81bbaefb762cd1. See inspect-6vnKdw/{00000.png,00004.png,receipt.json,startup.json,events.json} and measure-coFtXM/{measure,receipt}.json.\n- Sampled textures reached 58.6 MB and mesh buffers 49.7 MB. 28 upload frames peaked at 4 MiB.\n- Measured headless, with draw diagnostics on, on a shared machine: about 12 frames/s and a 167 ms p95 interval. Of 1,050 animation callbacks, 836 had no free frame slot.\n- Zero-instance synthetic Sun passes warn in Chrome.\n- Treat these as diagnostics, not GPU timing.\n- The consumer source is /Users/ryannel/Workspace/asset-library/factory/scripts/grove/thrum-game/{browser,composition}.rs and factory/scripts/grove/browser-{client,host,pack}.mjs.\n- These are private local inputs: never use them in qualification or source control.\n\nPlan the profile negotiation and the opt-in in the module that owns cooked products and device profiles. Name the changes needed from GAME-SDK (the public browser API) and from the web shell. Also judge whether the free-slot figure (836 of 1,050) and the zero-instance Sun-pass warnings deserve their own fix, and route them if so. Put it ahead of other unstarted feature work, behind round one.",
       "at": "2026-12-14T01:07:43Z"
+    },
+    {
+      "task": "The design review of CONTENT-LOOP at .orchestrate/evidence/CONTENT-LOOP/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-14T01:14:51Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T01:07:43Z"
+    "at": "2026-12-14T01:14:51Z"
   },
   "design_history": [
     {
