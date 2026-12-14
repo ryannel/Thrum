@@ -796,7 +796,47 @@
     },
     "WP9": {
       "definitions": "a500962ef68f175995d1ddba41c44e62c076a2d0a13a6d9ec7eacc63718046b9",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2d0fd54bdf324e442bf0c222f3725f6afb1e7b91",
+          "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass",
+            "WP9.4": "pass",
+            "WP9.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "A lone lake search exceeds the tick allowance by more than its limit",
+              "repeat": false
+            },
+            {
+              "name": "A cheap first route admits a batch that overruns by several search limits",
+              "repeat": false
+            }
+          ],
+          "summary": "WP9 fails because a tick can exceed its allowance by more than one search limit, both on a lone lake crossing and on mixed short routes. All five named proofs pass, but neither case is in their runs. Mechanism 11 and the 13 December planning decision in the module log explicitly bound the overrun.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 58559,
+            "cached": 646107,
+            "output": 3979,
+            "turns": 1
+          },
+          "at": "2026-12-14T04:21:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
