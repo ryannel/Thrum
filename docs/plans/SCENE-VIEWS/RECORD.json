@@ -469,7 +469,30 @@
         "task": "ANIMATION WP3 needs something no plan provides yet. The builder wrote: SCENE-VIEWS must expose shadow cascade footprints",
         "at": "2026-12-13T22:49:41Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "d08743cade4e024cc949e4faccddf507539c7b38",
+        "checked": "d08743cade4e024cc949e4faccddf507539c7b38",
+        "at": "2026-12-14T02:23:24Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {},
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 112309,
+          "cached": 11541888,
+          "output": 21357,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 112309,
+          "cached": 11541888,
+          "output": 21357,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
