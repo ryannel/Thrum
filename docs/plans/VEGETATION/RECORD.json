@@ -1,31 +1,24 @@
 {
   "module": "VEGETATION",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/VEGETATION/design-review.md",
-    "commit": "9ceb84ebbc67a2f358e55195820dcd5943d3f79c",
-    "hash": "4237254b7975747ae8975e2cff1a00d057644d32b334857ac7064b9bee10df2b",
+    "commit": "13ca26bf13d51b75e9a159f6c30422bb2903721c",
+    "hash": "f1d78c828c069dc8d636f3306daa9d12dad9c2393d3b72d4c12649a413e110c7",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.177.4",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 39949,
-      "cached": 350082,
-      "output": 2348,
+      "input": 0,
+      "cached": 20240885,
+      "output": 149723,
       "turns": 1
     },
-    "at": "2026-12-14T07:36:27Z",
-    "items_owed": [
-      "WP19",
-      "WP20"
-    ]
+    "at": "2026-12-14T21:24:08Z"
   },
   "work_packages": {
     "WP1": {
@@ -968,6 +961,33 @@
         "WP16",
         "WP17",
         "WP18"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/VEGETATION/design-review-18.md",
+      "commit": "9ceb84ebbc67a2f358e55195820dcd5943d3f79c",
+      "hash": "4237254b7975747ae8975e2cff1a00d057644d32b334857ac7064b9bee10df2b",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 39949,
+        "cached": 350082,
+        "output": 2348,
+        "turns": 1
+      },
+      "at": "2026-12-14T07:36:27Z",
+      "items_owed": [
+        "WP19",
+        "WP20"
       ]
     }
   ]
