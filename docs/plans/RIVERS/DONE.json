@@ -822,6 +822,80 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP18",
+      "name": "Two valley walks show where mapped water and mist spend a frame",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "A matched replay isolates one variable per arm. Every measured submission has an identifiable camera, simulation time, workload and outcome.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "The generated bend and gorge each yield a repeatable 191-pose sequence. The comparator accepts an intact four-arm replay with overlapping passes and rejects a missing pose, a duplicate, a shifted tick, a changed eye or internal extent, unequal diagnostic flags or queue limits, and a substituted submission. An absent timer differs from measured zero. Guard: small CPU cases in the normal suite.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py guard replay"
+        },
+        {
+          "id": "WP18.2",
+          "statement": "Run both engine reaches on Portable Metal at 1280 × 720 with equal pipelined diagnostics, zero omissions, the four water/weather combinations and repeated controls. Report paired deltas by view and interaction, then isolate chart bounds, registration, gains, field cadence, refined depth, mirror, Ground, trace stride and sky refresh as in the design. Show the live band updates, mist and sky work in the full arm. Identify the largest repeatable changes and unresolved overlap. Record: paired runs and validated submission records under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal"
+        }
+      ]
+    },
+    {
+      "id": "WP19",
+      "name": "A player can walk both valleys with flowing water and drifting mist",
+      "status": "not_started",
+      "depends_on": [
+        "WATERS:WP51",
+        "ATMOSPHERE:WP24",
+        "CLOUDS:WP51"
+      ],
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "items": [
+        {
+          "id": "WP19.1",
+          "statement": "On Portable and Apple Metal replay both governed walks with visible flow and mist, at full and proposed play settings. Reconcile submissions, elapsed cadence, tail intervals, scale, omissions and misses against 120 Hz and the 30 fps floor. Reject missing measurements and collapsed runs. For a floor miss, show the next visible setting tried and assign an unresolved miss for repair without claiming qualification. Verify the documented controls restore full quality. Record: paired runs and validated submission records under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify RIVERS WP19 mac-metal"
+        },
+        {
+          "id": "WP19.2",
+          "statement": "On hardware Chrome WebGPU replay both governed walks with visible flow and mist, at full and proposed play settings. Reconcile submissions, elapsed cadence, tail intervals, scale, omissions and misses against 120 Hz and the 30 fps floor. Reject missing measurements and collapsed runs. For a floor miss, show the next visible setting tried and assign an unresolved miss for repair without claiming qualification. Verify the documented controls restore full quality. Record: paired runs and validated submission records under load.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify RIVERS WP19 chrome-webgpu"
+        },
+        {
+          "id": "WP19.3",
+          "statement": "The governed walk keeps current and mist together through the low-Sun turn and return. Record: full-quality and play takes on Metal with settings and frame times.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Can you follow ripples downstream past a fixed rock while the mist drifts independently? 3. Are the bank and shadow stable as scale changes? 4. Is motion free of repeated visible stalls or jumps through the walk?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.4",
+          "statement": "The governed walk keeps current and mist together through the low-Sun turn and return. Record: full-quality and play takes on hardware Chrome with settings and frame times.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Can you follow ripples downstream past a fixed rock while the mist drifts independently? 3. Are the bank and shadow stable as scale changes? 4. Is motion free of repeated visible stalls or jumps through the walk?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP6",
       "name": "A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool",
       "status": "parked",

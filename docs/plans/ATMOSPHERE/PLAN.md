@@ -10,7 +10,6 @@
 - Assumption: a one-frame delay is acceptable if the darkening follows an object that arrives or leaves within a few frames.
 - Assumption: off-screen and hidden objects contribute no screen-space occlusion, and mirrors show none. The traced method covers those cases.
 - Assumption: a scene requesting occlusion falls back to screen space where rays cannot run. A device with insufficient bindings refuses the scene.
-- Assumption: once WP24's inspection finds no visible loss, the reflection prefilter's 512 and 1,024 samples a texel are deleted and not kept as a quality setting, because they then buy nothing a player can see.
 - Assumption: at the `sunset-sun` stop, where the west ridge shades the whole view, the land may read in one even tone at the V1 exit. Light cannot separate it. The other choice is evening haze lying in the exit's valley, which is weather and would be planned across `CLOUDS` and `SHOWCASE`.
 
 ## WP5 Other modules read the one sky and Sun, and one cloud optical depth dims direct sunlight once
@@ -66,7 +65,7 @@ Keep separate controls for the two transitions. Hand the night and low-Sun selec
 
 ## WP23 A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed
 
-After track 12 round one, take the owner's valley findings in order WP23, WP25, WP26, then resume with WP24.
+After track 12 round one, take the owner's valley findings in order WP23, WP25, WP26, WP27 and WP28, then resume with WP24.
 WP23 also closes GAP2-2. Move WATERS' mapping off 30 and leave every other number in place.
 Name the CPU tests `light_group_binding…` and the device test `sky_overlay_with_sun_path…`, which the checks
 select. `sun_path.rs` is `WATERS`' and `wetness.rs` is `PUDDLES`': change only where each gets its number.
@@ -84,9 +83,19 @@ Follow [empty Sun draws](DESIGN.md#empty-sun-draws-wp26) independently of the br
 Use engine-owned inputs. Keep the Chrome check, affected revision ID and paired traces in the
 WP26 working folder so the reviewer can match the original warning to the repaired scene.
 
+## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves
+
+Use [cloud light at play speed](DESIGN.md#cloud-light-at-play-speed-wp27) after RIVERS WP18.
+Extend the replay checks. Keep trace and Sun scheduling with CLOUDS.
+
+## WP28 A player can see mist drift through light and shadow at play speed
+
+Use [mist at play speed](DESIGN.md#mist-at-play-speed-wp28). Measure the visibility term
+before adding a cheaper integration setting. Repeat the hidden-Sun review.
+
 ## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
 
-Code-review finding R5b-1. Keep the old tap counts selectable while you build, as the control for WP24.2 to
-WP24.4, and remove them before review. If a level cannot match its control at any count that still saves
-time, stop and say so in the log: whether the old counts stay as a setting is then the owner's.
+Code-review finding R5b-1. Retain the old counts as a selectable full-quality setting on both
+targets. Compare the settings in WP24.2–4 and keep the full choice as default unless the lower
+cost path wins with the same look.
 [Reflection prefilter](DESIGN.md#the-reflection-prefilter-wp24)

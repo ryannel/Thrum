@@ -1464,6 +1464,90 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP27",
+      "name": "A maker can lower cloud tracing and Sun refresh cost while mist still moves",
+      "status": "not_started",
+      "depends_on": [
+        "RIVERS:WP18"
+      ],
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "items": [
+        {
+          "id": "WP27.1",
+          "statement": "On both routes compare trace stride one and two, then change Sun row ages alone with the same weather, mist, observer settings and resolution. Report actual rays, resets, row ages, refresh work, bytes, trace, resolve, Sun, reflection and whole-frame times against repeats. Offer the tested choices through public settings, verify restoration of full quality and keep the prior default without a measured win. Record: matched Metal submissions under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify ATMOSPHERE WP27 mac-metal"
+        },
+        {
+          "id": "WP27.2",
+          "statement": "The sky and its moving shadows stay together above the mist at both settings. Record: full-quality and play takes on Metal with settings and frame times.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Do cloud contours remain continuous as the gorge reveals sky? 3. Do moving cloud shadows track the bank without a jump or lag? 4. Does the mist still drift over flowing water at the cheaper setting?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP27.3",
+          "statement": "The sky and its moving shadows stay together above the mist at both settings. Record: full-quality and play takes on hardware Chrome with settings and frame times.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Do cloud contours remain continuous as the gorge reveals sky? 3. Do moving cloud shadows track the bank without a jump or lag? 4. Does the mist still drift over flowing water at the cheaper setting?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP28",
+      "name": "A player can see mist drift through light and shadow at play speed",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "items": [
+        {
+          "id": "WP28.1",
+          "statement": "Guard the volume coordinates and history for clear air, a uniform bank, a shadow edge, a cut and device replacement. If play visibility ships, validate both shaders and reject incompatible history on a round trip through the setting. Guard: small CPU cases in the normal suite.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py guard mist"
+        },
+        {
+          "id": "WP28.2",
+          "statement": "With cloud settings fixed on both routes, isolate Ground and bound the cost of three visibility taps against a diagnostic bypass with identical observers. If above repeat variation, compare full and play at the same medium coverage and show fewer taps in smooth mist. Otherwise retain full visibility and report the bound. Include active cells, volume and history bytes, aerial time, GPU span and the WP25 hidden-Sun case. Record: matched submissions under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify ATMOSPHERE WP28 mac-metal"
+        },
+        {
+          "id": "WP28.3",
+          "statement": "The moving mist keeps depth and occlusion with the selected visibility. Record: full and selected takes on Metal with settings and frame times.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Does mist drift across the current with a distinct near bank and receding ridge? 3. Does the rim hide the disk without a second Sun? 4. Do shadows and mist remain continuous after the turn without trails or bands?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP28.4",
+          "statement": "The moving mist keeps depth and occlusion with the selected visibility. Record: full and selected takes on hardware Chrome with settings and frame times.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Does mist drift across the current with a distinct near bank and receding ridge? 3. Does the rim hide the disk without a second Sun? 4. Do shadows and mist remain continuous after the turn without trails or bands?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP24",
       "name": "Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome",
       "status": "not_started",
@@ -1480,9 +1564,9 @@
         },
         {
           "id": "WP24.2",
-          "statement": "On matched full refreshes of the valley, the seven reflection levels together, with any pass added to feed them charged to them, take less GPU time at the median than the old tap counts do, under a clear sky and under the sky overlay, in both run orders under comparable load. The passes that read the cube cost the same within repeat variation. Record: per-level and summed medians for both builds and both skies, the taps a texel takes at each level, and the count of matched refreshes.",
+          "statement": "On matched full refreshes of the valley, the seven reflection levels together, with any pass added to feed them charged to them, take less GPU time at the median than the old tap counts do, under a clear sky and under the sky overlay, in both run orders with identical diagnostics under comparable load. The passes that read the cube cost the same within repeat variation. Record: per-level and summed medians for both builds and both skies, the taps a texel takes at each level, and the count of matched refreshes.",
           "target": "mac-metal",
-          "ask": "1. What did the seven levels cost before and after at the median, clear and overlaid, in each run order, and how many matched refreshes stand behind each figure? 2. Is every pass the new filter added counted in the after figure? 3. Do the reader passes show no rise beyond repeat variation? 4. Does the code hold one filter for every recipe and cadence, with the old counts gone from the shipped path?",
+          "ask": "1. What did the seven levels cost before and after at the median, clear and overlaid, in each run order, and how many matched refreshes stand behind each figure? 2. Is every pass the new filter added counted in the after figure? 3. Do the reader passes show no rise beyond repeat variation? 4. Can both Mac recipes and Chrome restore the original filter at every cadence through the shipped quality control?",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -1507,6 +1591,14 @@
           "evidence": "",
           "verdict": "",
           "review": ""
+        },
+        {
+          "id": "WP24.5",
+          "statement": "A maker can select the original reflection counts, select the cheaper filter and restore the original counts on both targets. A change during a spread refresh leaves the encoding and source of each published level consistent. Guard: CPU round trip and partial refresh schedule.",
+          "target": "mac-metal",
+          "check": "python3 scripts/valley_cost.py guard reflection-quality",
+          "builder_result": "open",
+          "evidence": ""
         }
       ],
       "failed_reviews": 0,

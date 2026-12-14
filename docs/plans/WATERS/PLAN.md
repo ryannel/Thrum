@@ -154,6 +154,14 @@ Keep `check`'s command line as it is: WP37.1 runs it.
 Compare [River Bend](DESIGN.md#river-bend-mirrors-wp49) against WP36 High using RIVERS WP16.
 Give RIVERS WP17 the replay and off-screen interval.
 
+## WP50 A player can spend less time refining river depth and still see the current
+
+[Design](DESIGN.md#surveyed-surface-cost-wp50-and-wp51)
+
+## WP51 The bend draws less dry ground without cutting into its banks
+
+[Design](DESIGN.md#surveyed-surface-cost-wp50-and-wp51)
+
 ## WP42 The water's window grows and goes full screen with the camera under water or the field overlay on
 
 [Design](DESIGN.md#the-window-grows-with-the-lens-or-the-overlay-on-wp42)

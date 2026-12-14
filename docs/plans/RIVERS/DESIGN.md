@@ -1798,3 +1798,93 @@ here, and the wait is written in [the log](LOG.md) for a planner.
 The measure is the time Nextest reports: 2.0 s or less alone, from
 [the plan's target](PLAN.md#open-for-the-human), and 20 s or less in a whole `./dev gpu-tests --workspace`
 run beside another builder's work, a third of the guard.
+
+## Surveyed valley cost (WP18 and WP19)
+
+The owner wants River Bend and Cinder Reach playable with current and mist. Treat the private
+comparison only as a lead. The large changes when water or weather was removed
+suggest testing registered surface coverage and sky work first. Neither difference isolates a pass.
+Weather can change lighting on water, and air can remain without cloud or mist. The earlier
+planner's isolated probes lack verified diagnostic parity. Do not use them as baselines.
+Keep every external input, receipt, clip, reproduction and derived fixture out of Git and qualification.
+
+### WP18 — one replay for the three owners
+
+Extend WP16's example with two original procedural reaches on approximately 130 × 230 m beds
+at half-metre spacing. One bends behind a tree-lined bank with shallow riffles and a pool.
+The other winds between steep rock walls with a narrow sky opening and a low Sun behind the rim.
+Use engine terrain, opaque cover and instanced trees, the public registered chart with varying
+current and two active chop bands, graded reflection, production Shade with broken cloud and
+drifting Ground over water and land, and shipping reconstruction. Generate independently from
+primitives. Keep the existing qualification scenes frozen. No solve in the frame loop.
+
+Use 191 deterministic submitted poses per reach at 1280 × 720, including a stationary hold,
+a bank walk, a turn from mostly water to mostly sky and return. Replay identical eye, projection,
+tick, water time and weather time for every matched arm. Warm pipelines, residency and histories
+before collection. Fix internal extent and quality for diagnosis. On Portable Metal use two
+submissions in flight with delayed timing, no images or blocking readback. Enable the same
+pipelined diagnostics in **every** timing arm, including empty and repeated controls. Record
+effective observer flags, timestamp coverage, readback policy and queue depth for each arm.
+Reject comparisons that switch observers, counter instrumentation, capture or pacing. Drain
+delayed results after the walk and join by run, device generation and submission before pairing
+by pose. Require zero omissions. Distinguish an intentionally absent pass from a lost result.
+
+Cross registered water present/absent with weather present/absent, keeping physical sky, Sun, terrain and shadows
+fixed. Repeat the full control at both ends. Report paired frame deltas by view, including the
+interaction (change in water delta with weather). Use these additional matched pairs.
+
+- Plain chart with matching levels and current, registered with zero chop gains, then live gains.
+  Count flow updates and mips apart from surface indices, covered samples, refinement iterations
+  and mirror views. Compare flow-band cadence 1 and 2 at live gains with the same water clock.
+  Track submitted field age, chart sampling and uploads to separate CPU map work from drawing.
+  Registration changes several paths together. Within the registered arm hold the resources
+  fixed and bypass only the iterative solve, then separately disable the secondary view.
+  Compare equal wet area in tight and wide bounds. Use raster depth only for diagnosis.
+  Collect expensive counters on separate instrumented replays outside the timing runs.
+- Keep upper weather fixed while removing Ground, then hold Ground and vary sky trace stride.
+  Record coefficient cells, view volume dimensions, cloud rays, Sun-path slices refreshed,
+  chart refreshes by level, and the actual overlay, trace, resolve and compose passes. Compare
+  held and moving camera with fixed Sun. With water on, cross Ground and upper weather
+  independently, then compare fixed and advancing Sun with the same cloud motion. Time sky
+  product refreshes separately from application of aerial perspective.
+  Separate invalidations from ordinary steady cost.
+
+Use the same generator and submission keys for later comparisons. Store compact deterministic
+inputs and guard cases as test data, runs and one-off measurement tools in the working folder.
+The reusable replay and its small CPU validation belong with the engine example. Share the
+versioned record format, keyed by submission, with WATERS and ATMOSPHERE. Reject duplicate,
+omitted, shifted or reordered samples and changed controls. Use the existing timing feed.
+Where it only gives durations, leave exclusive time unknown. Rank the paired changes against
+control variation and route them to WATERS for surface and field work, ATMOSPHERE for air and
+sky products and CLOUDS for Shade scheduling. If the measured leader falls outside the fixes
+below, send the lead the comparison for a scoped repair before claiming the case closed.
+
+The replay can run before general profiling ships.
+GAME-SDK WP85, “A maker sees which systems took time, held memory and culled work in one frame”,
+would answer system attribution directly where intervals exist, retaining shared work separately.
+It cannot split one shader or establish the causal saving from an overlapping pass.
+
+### Measurement and promotion
+
+For each change take before and after in both orders with identical diagnostics. Repeat the
+control under the same device lock. Record revision, build, load, adapter, recipe, warm-up, quality, actual internal and
+output sizes, time series, CPU prepare/submit, GPU interval span and named overlapping intervals
+where available, memory, upload bytes and waits. Never sum pass times. Distinguish completion,
+browser callbacks, submissions, GPU time and OS presentation. Mark missing counters unavailable.
+Use repeated work counts and matched whole-frame results outside repeat variation for promotion.
+If noisy, retain the prior default and identify the unresolved comparison. No silent quality cut.
+
+WP19 repeats both routes at elapsed play speed over at least an 80 m walk per route with the
+governor active and its existing resolution limits. Run Portable and Apple on Metal and hardware
+Chrome WebGPU. Keep timing capture-free and pair it with separate T2 motion at the same settings.
+Record completed frames per elapsed second, p50/p95/p99 and worst intervals, counts beyond
+8.33 and 33.33 ms, longest consecutive misses and scale history. Aim for 120 Hz, floor 30 fps.
+Report each reach and target separately. For a missed floor, identify the limiting stage with
+a paired arm, try the next supported visible setting and record the remaining gap and owner.
+Shared-load figures are tripwires under ORCHESTRATE, never a quiet or panel claim. Leave a
+miss unqualified. Report the 30 fps floor separately for each target and route using
+the fewest completions in any full rolling second of the walk, alongside overall cadence. If a repeatable
+miss remains at the lowest visually accepted setting, return the limiting stage to its owner
+for another fix and replay. A shared-load record alone cannot certify the floor.
+Keep expensive settings reachable through the same public controls in both shells.
+Exclude results with absent current, frozen water, missing mist or missing draws.

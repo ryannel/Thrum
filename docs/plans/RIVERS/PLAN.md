@@ -8,6 +8,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Open for the human
 
+- Assumption: WP19 reports the 30 fps floor as the lowest count of completed frames in a rolling second of each walk. Report whole-walk cadence and consecutive misses separately.
 - Assumption: aim for about two seconds per fast test when run alone on a quiet Mac.
 - Assumption: keep the island's river selection opt-in until `WATERS` closes.
 - Assumption: RIVERS' river slice can close with the flow-band cadence control declared for the governor while waterfall rendering (WP6 and WP11) is parked; governor and MetalFX integration can follow.
@@ -80,6 +81,18 @@ runnable recipe with SDK documentation. Hand the same input path to WATERS WP49.
 After WATERS WP49, complete [River Bend in motion](DESIGN.md#river-bend-in-motion-wp17).
 The appearance clip and rejected still are `reels/river-bend.mp4` and `th-live2/00000.png`
 under `/Users/ryannel/Workspace/asset-library/tmp/grove`. Keep both target videos in evidence.
+
+## WP18 Two valley walks show where mapped water and mist spend a frame
+
+Use [surveyed valley cost](DESIGN.md#surveyed-valley-cost-wp18-and-wp19). Supply the reusable `scripts/valley_cost.py`
+guard and verify entry points. Guard runs the named CPU cases including the owning crate’s
+tests. Verify reads the named package’s working-folder records without opening a device.
+Reject absent, mismatched and partial runs. Keep collection separate under the device lock.
+Give WATERS and ATMOSPHERE separate extensions for their checks so they can build in parallel.
+
+## WP19 A player can walk both valleys with flowing water and drifting mist
+
+Use [measurement and promotion](DESIGN.md#measurement-and-promotion) after ATMOSPHERE WP24, including WP27–28, WATERS WP51 and CLOUDS WP51. Publish the settings and measured limits with the SDK example. Keep the full choices available. Report target and floor separately.
 
 ## WP6 A waterfall rolls over the rock, breaks into accelerating white water and throws spray above a churning pool
 

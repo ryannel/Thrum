@@ -4355,3 +4355,66 @@ approximation: a cell that a rising stage has just wetted holds no wave, and one
 until the next set comes into use, at most twice the lead.
 
 The first frame's labelling, 61 to 66 ms in the same records, is preparation and is not WP48's.
+
+## Surveyed surface cost (WP50 and WP51)
+
+Use [the engine replay](../RIVERS/DESIGN.md#surveyed-valley-cost-wp18-and-wp19) and its measurement
+and promotion rules. Both packages extend the replay guards and record verifier from RIVERS
+WP18. WP50 repeats the submitted river depth and body-query proofs at both quality settings.
+
+WP49's reflection can add a secondary view. Hold that selection fixed and
+report its cost separately. The flow spectrum passes alone do not measure the cost of using flow.
+
+The earlier bend and straight probes suggested a larger change with registration than with
+live chop gains, particularly when water filled the view. Their diagnostic settings were not
+verified alike. Test the hypothesis on WP18's matched registered arms before choosing defaults.
+If field updates dominate, first compare the existing flow-band cadence settings with continuous
+water time. Keep cadence one available and reject stepping or a stale field on return to view.
+
+### WP50 — spend refinement where depth can change the image
+
+map_gpu::sampled_river selects the refined draw for a registered reach with bands even at one
+gauge. flow/river_column.wgsl gives it full refinement weight. river_depth_steps.wgsl allows
+12 trials per owned fragment. Each trial can resample the chart and, on the untransformed path,
+evaluate three short-wave bands and two flow bands. Nonzero swell can add its own inverse and
+cubic reads. Zero swell already exits early. The transformed path instead corrects the datum.
+Count actual paths and exits. A worst-case loop bound is not a measurement.
+
+Expose river depth quality in the existing water settings. Retain the current full solver.
+For a single stage with no joins, specialise chart lookup to the known body and sample,
+retaining bed and ownership checks. Skip unused gauges and receiver searches only where
+preparation proves no overlapping body.
+For play, reuse the initial owned hit where coordinates agree, then use the existing sign bracket.
+Stop early only when the bracket bounds both the depth uncertainty within the depth guard
+and the horizontal shift within a pixel footprint on one wet sheet at the actual internal extent.
+A small height residual alone gives no such guarantee at grazing angles. Keep the existing
+tight residual exit. Use the existing bracket and best-owned fallback for unstable slopes,
+grazing views, ownership changes, shallow contacts, joins and submerged views. Keep full precision
+where the existing depth/query guards require it. Derive colour, motion, reactive output and
+depth from the same accepted hit. Preserve the evolving bands and filtered normal detail on both
+settings. Never change CPU queries, gauge state or time to buy speed. Bound work by the original
+trial cap, with no new full-frame buffers or history. Test the fallback independently of the
+choice of threshold. Count trials per owned sample by view and compare matched cost and motion
+before promoting a setting. Retain the portable path on both targets.
+
+### WP51 — keep dry ground out of the draw
+
+In thrum-water prepare.rs the inland grid spans surface_bounds, a padded rectangle, at 0.5 m
+or span/1024, whichever is larger. A full 130 × 230 m rectangle at 0.5 m is 239,200 triangles,
+even for a meander. The vertex shader reconstructs chart rows. Fragments evaluate ownership
+and derivatives before the discard in surface_shading.wgsl. This work scales with projected
+rectangle coverage, including dry banks. Do not equate the bed dimensions with the actual draw.
+
+An earlier CPU geometry probe on edbdf5d92 used the interaction fixture's Chart with a sinusoidal
+centreline (30 m amplitude, 12 m width) on a 128 × 230 m bed with 0.5 m cells, registered at
+one gauge with flow bands. Map::surface_bounds returned 72 × 230 m, or 66,240 grid squares.
+Only 11,921 touched one of the 11,016 footprint samples. This is potential dry work before
+conservative margins, not a cull count or a time saving.
+
+Keep the lattice, winding and shared vertices. At preparation compact the triangle index ranges
+against conservative chart support, including the interpolation halo, every reachable gauge and
+wetting transition, joins, displacement and the refined hit's possible shift. Where a bound
+is unknown keep the full range. Preserve neighbour access, lens and underwater rest lookup,
+the receiver and other bodies. No changed sample mask at a bank or a seam. Charge the one-time
+scan and resident indices (six indices per retained quad) and show submitted counts separately.
+No per-frame flood, allocation, index upload or GPU readback on camera or clock changes.

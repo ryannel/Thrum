@@ -750,3 +750,8 @@
   WP17.1 and WP17.2 now accept a complete sequence review on Metal and hardware Chrome, as does WATERS WP49.
   Keep player-speed videos. Before crops or diagnostics, compare the full takes and Godot opening
   at 1× or across every frame in presentation timestamp order. Record the method and its limits.
+
+- 2026-12-14 Added WP18 for the owner’s valley performance case. WP18.1 prevents a cheaper mismatched route passing. WP18.2 replaces overlapping whole-feature subtractions with an engine-owned factorial comparison and controlled shader probes.
+
+- 2026-12-14 Added WP19 for the owner’s valley performance case. WP19.1–2 put the combined cost and floor on each target after the renderer fixes. WP19.3–4 prevent trading away either moving cue.
+- 2026-12-14 Owner, valley case: “Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.” “The target is 120 Hz with a 30 fps floor.” The lead requires matching diagnostics across arms. RIVERS WP18 supplies the first comparable measurements.

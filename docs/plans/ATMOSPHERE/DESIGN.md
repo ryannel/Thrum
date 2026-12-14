@@ -30,7 +30,7 @@ ambient occlusion to the default path".
 [One table for the forward light group's bindings](#one-table-for-the-forward-light-groups-bindings-wp23)
 governs WP23 and [the reflection prefilter](#the-reflection-prefilter-wp24) governs WP24, both added on
 13 December for the code review's two must-fix findings in this module.
-[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25, followed by [empty Sun draws](#empty-sun-draws-wp26) before WP24.
+[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25, followed by [empty Sun draws](#empty-sun-draws-wp26) before WP27, WP28 and WP24.
 
 **The owner's bar, 17 November 2026:** "Ok let's lower the bar." Thrum is a game engine, and the aim is the most
 plausible result as fast as possible, not physical accuracy. Rendering work is judged against its inspection list at
@@ -3311,7 +3311,9 @@ PBR") uses it with about 32 samples a texel.
   count by the inspection, and a level may keep more where the look needs it.
 - **The overlay is read once a source texel**, not once a sample, so a cloudy refresh costs about what a clear
   one does.
-- **One filter everywhere.** Both Mac recipes, Chrome, governed and not. The governed Metal variant of the
+- **One choice across targets.** Both Mac recipes and Chrome offer the original full-resolution
+  filter and the filtered importance sampler at every cadence. Keep the former as default until
+  the latter wins with matching quality. The governed Metal variant of the
   shader stays only if it still measures faster.
 - **Readers see the same cube.** Its size, its seven levels, the roughness each level stands for, the
   per-level encoding tags and the split-sum table do not change, so the forward pass, `CLOUDS`, `WATERS` and
@@ -3337,7 +3339,7 @@ PBR") uses it with about 32 samples a texel.
 
 ### Exact baselines
 
-Every baseline with sky light reflected in it moves. The landing refreshes them under
+For a changed default, refresh affected reflected sky baselines under
 [the refresh procedure](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard) and lists each
 old and new digest in the log.
 
@@ -3348,6 +3350,9 @@ a third of level 0's texels. WP24.2 records what that is in GPU time. It is a co
 on the same refreshes, not a budget.
 
 ### How it is proved
+
+Keep the original 512 taps (1,024 on level 2) selectable through the public quality settings.
+Switches invalidate pending filtered levels without relabelling old data as newly refreshed.
 
 By the look and by the comparison. WP24.3 and WP24.4 judge the reflection on glossy to fully rough surfaces
 beside the old counts at the same pose, at the twilight horizon above all. A closed-form or f64 reference is
@@ -3363,3 +3368,55 @@ comparison of levels 1 to 6 take a wider tolerance, stated with the measured dif
   chart at the horizon, so it may need the chart's detail or a larger count. Level 1 has 6,144 texels, so even 128 a texel is a quarter of today's cost.
 - **A level filtered from the wrong refresh** under a spread, which shows as a level that lags or flashes.
   The schedule's order above is what prevents it, and the cadence cases and item 5 of the inspection look for it.
+
+## Cloud light at play speed (WP27)
+
+Use [the paired engine replay](../RIVERS/DESIGN.md#surveyed-valley-cost-wp18-and-wp19).
+Shade supplies the medium and cloud light. ATMOSPHERE integrates them with air. A long compose
+interval may overlap water. A cheaper cloud trace alone leaves the Sun paths, medium and air.
+Separate sky overlay, diffuse and reflection refresh from aerial perspective. Keep WP25's hidden
+Sun and WP26's empty draws fixed. CLOUDS WP47 owns march work, WP49 placed-map Sun refills and
+WP50–51 sparse refresh during weather and Sun motion. Use those controls and counters where
+available. Never duplicate Shade or take its refresh decisions into the atmosphere.
+
+An exploratory island run pointed to cloud trace and the near Sun path. It did not establish
+equal diagnostics. Use WP18's matched controls to rank them against aerial perspective and
+chart refresh. Charge the real stride after resets and the level rows actually updated.
+A cheaper mist integrator alone cannot address a dominant cloud trace.
+
+First supply a playable weather selection in the example through Shade's public settings.
+Keep Ground's per-pixel stops at the actual render extent. Compare stride one and two
+(cloud refresh exponent zero and one) and measure the effective stride including resets.
+At fixed stride compare near, middle and far Sun row ages at 100% and 200% of profile,
+recording rows refreshed and the age at each level. If still dominant, compare a smaller
+SunProfile window with proportionally wider texels at the same world reach. Account for
+storage as size squared times slices per level, work as rows refreshed times size times
+slices. Check cloud shadow lag at a moving bank, disocclusion and the low-Sun turn.
+Keep the original trace and Sun settings selectable. Publish only tested combinations.
+Changes to the scheduler itself stay with CLOUDS. Isolate the integration term in WP28.
+
+## Mist at play speed (WP28)
+
+Use the same [paired replay](../RIVERS/DESIGN.md#surveyed-valley-cost-wp18-and-wp19)
+with the selected cloud settings fixed.
+
+At normal depth gpu/view_volume.rs dispatches 160 × 90 columns, each walking 80 intervals in
+view_volume.wgsl, 1,152,000 segments per update even at lower output scale. The two rgba16float
+scatter and transmission outputs alone represent 16 bytes per stored cell, before history.
+medium_cell reads current coefficients and may sample history. A scattering cell can also take
+three visibility samples in medium_shadow. After the first medium hit joint transport continues
+through clear intervals. Skipping those intervals would lose the air behind mist.
+
+First bound the saving by bypassing shadow samples in a diagnostic arm. If the change is
+within control variation, record the bound and retain full visibility. Otherwise offer a play
+setting for medium Sun visibility in the existing quality selection. Retain the
+three-point integration as full quality. Use a single midpoint for smooth interiors, reserving
+three points for changing visibility near occluders, layer boundaries and invalid history.
+Use available visibility and history validity to classify conservatively. If classification
+costs the saving, compare a uniform midpoint setting against full on the same scenes. Keep the
+grid shared with the coefficient producer, the same history encoding, direct and ambient terms,
+extinction and cloud attenuation exactly once. Discard incompatible history on setting change,
+cut or device replacement. No new readback, volume copy or per-frame pipeline build. Count
+active cells and visibility taps, charge the classification and history cost. Promote only on
+a measured win with intact motion and shadow. WP24 separately keeps high tap counts selectable
+for reflections.

@@ -2840,6 +2840,98 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP50",
+      "name": "A player can spend less time refining river depth and still see the current",
+      "status": "not_started",
+      "depends_on": [
+        "RIVERS:WP18"
+      ],
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "items": [
+        {
+          "id": "WP50.1",
+          "statement": "Switch full to play and back with a fixed chart. Verify setting selection on both recipes, unchanged query and gauge answers, a shorter path in a smooth interior, and full fallback at a join, shallow contact, near-parallel ray and underwater view. Validate both generated shaders. Guard: small CPU cases in the normal suite.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py guard river-depth"
+        },
+        {
+          "id": "WP50.2",
+          "statement": "Show fewer trials per owned sample in the smooth reach at play quality with the same clock, live bands, coverage and mirror. Report iteration distributions, fallbacks and matched GPU spans on both reaches. Compare cadence one and two for field age and cost with full refinement. Include the existing submitted depth and query guard results for both settings. Record: paired runs and validated submission records under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify WATERS WP50 mac-metal"
+        },
+        {
+          "id": "WP50.3",
+          "statement": "At both settings, riffles travel with the surveyed current and water meets rocks at the same height. Record: full-quality and play takes on Metal with settings and frame times.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Is downstream clear during the hold? 3. Are shallow contacts continuous through the pan without sparkling gaps or double edges? 4. Does the pool retain its quieter reflection?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP50.4",
+          "statement": "At both settings, riffles travel with the surveyed current and water meets rocks at the same height. Record: full-quality and play takes on hardware Chrome with settings and frame times.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Is downstream clear during the hold? 3. Are shallow contacts continuous through the pan without sparkling gaps or double edges? 4. Does the pool retain its quieter reflection?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP51",
+      "name": "The bend draws less dry ground without cutting into its banks",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "items": [
+        {
+          "id": "WP51.1",
+          "statement": "Against exhaustive triangles on small straight, bent and joined charts, retain every potentially wet triangle at low, intermediate and high gauge, including a newly wetted edge, a displaced bank and an unknown displacement bound. Keep the receiver and underwater lookup intact. A sparse bend submits fewer indices than its rectangle and a camera move rebuilds none. Guard: small CPU cases in the normal suite.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py guard chart-support"
+        },
+        {
+          "id": "WP51.2",
+          "statement": "Compare full and compact draws at the same poses. Match colour, depth and motion for the culling-only change on the bend and gorge, including a bank crossing. Report prepared bytes, submitted indices, coverage and span with unchanged reflection selection. Record: paired runs and validated submission records under load.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "check": "python3 scripts/valley_cost.py verify WATERS WP51 mac-metal"
+        },
+        {
+          "id": "WP51.3",
+          "statement": "The compact draw keeps the full river silhouette and moving reflection. Record: full-quality and play takes on Metal with settings and frame times.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Is the wet edge continuous through both turns? 3. Do reflected banks stay attached without holes or flashes?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP51.4",
+          "statement": "The compact draw keeps the full river silhouette and moving reflection. Record: full-quality and play takes on hardware Chrome with settings and frame times.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "inspect": "Watch both reaches at walking speed through the hold, turn and return. 1. Would the whole scene pass beside the reference? 2. Is the wet edge continuous through both turns? 3. Do reflected banks stay attached without holes or flashes?",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP42",
       "name": "The water's window grows and goes full screen with the camera under water or the field overlay on",
       "status": "not_started",

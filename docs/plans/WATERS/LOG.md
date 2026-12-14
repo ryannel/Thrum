@@ -2926,3 +2926,7 @@
   WP49 now shares the motion review with RIVERS WP17, including the off-screen bank comparison at both winds.
   Keep player-speed videos. Before crops or diagnostics, compare the full takes and Godot opening
   at 1× or across every frame in presentation timestamp order. Record the method and its limits.
+
+- 2026-12-14 Added WP50 for the owner’s valley performance case. WP50.1 protects the depth and query boundary. WP50.2 separates repeated column solves from band generation. WP50.3–4 protect current and contact on both targets.
+- 2026-12-14 Added WP51 for the owner’s valley performance case. WP51.1 protects support beyond the initial gauge. WP51.2 isolates the rectangle cost. WP51.3–4 catch holes in motion on each renderer.
+- 2026-12-14 Owner, valley case: “Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.” “The target is 120 Hz with a 30 fps floor.” The lead requires matching diagnostics across arms. RIVERS WP18 supplies the first comparable measurements.
