@@ -1663,7 +1663,9 @@
           "check": "set -eu; test -f crates/thrum-render/src/runtime/tests/device/native.rs && ! grep -Eq '#!?\\[cfg' crates/thrum-render/src/runtime/tests/device/native.rs; shims=$(mktemp -d \"${TMPDIR:-/tmp}/thrum-wp30-cross.XXXXXX\"); trap 'rm -rf \"$shims\"' EXIT; printf '%s\\n' '#!/usr/bin/env bash' 'out=\"\"; prev=\"\"' 'for a in \"$@\"; do' '  if [ \"$prev\" = \"-o\" ]; then out=\"$a\"; fi' '  case \"$a\" in -Fo*|/Fo*) out=\"${a:3}\";; esac' '  prev=\"$a\"' 'done' 'if [ -n \"$out\" ]; then : >\"$out\"; fi' 'exit 0' >\"$shims/fakecc\"; printf '%s\\n' '#!/usr/bin/env bash' 'for a in \"$@\"; do' '  case \"$a\" in' '    -out:*|/OUT:*|/out:*) : >\"${a#*:}\"; exit 0;;' '    *.a|*.lib) : >\"$a\"; exit 0;;' '  esac' 'done' 'exit 0' >\"$shims/fakear\"; chmod +x \"$shims/fakecc\" \"$shims/fakear\"; for n in x86_64-linux-gnu-gcc x86_64-linux-gnu-g++ ml64.exe; do ln -s \"$shims/fakecc\" \"$shims/$n\"; done; PATH=\"$(dirname \"$(rustup which --toolchain stable rustc)\"):$shims:$PATH\" RUSTC_WRAPPER= CC_x86_64_unknown_linux_gnu=\"$shims/fakecc\" CXX_x86_64_unknown_linux_gnu=\"$shims/fakecc\" AR_x86_64_unknown_linux_gnu=\"$shims/fakear\" CC_x86_64_pc_windows_msvc=\"$shims/fakecc\" CXX_x86_64_pc_windows_msvc=\"$shims/fakecc\" AR_x86_64_pc_windows_msvc=\"$shims/fakear\" cargo check --locked --offline -p thrum-render --features creation-counters,test-support --all-targets --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP30.2",
@@ -1672,7 +1674,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

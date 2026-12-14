@@ -2101,12 +2101,12 @@
       }
     },
     "U2": {
-      "definitions": "5b02a526fca5ecf7d23960940a083db61e1b1aa78f1d1f811a926391ed10207d",
+      "definitions": "c69f15b17225d713627c5951ab5a93099ebdf2f0a91d897d3605695432bdfe5b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner answered U2.2 (offer the Metal pipeline-cache patches to wgpu on issue #8526, or stop). The owner's words, in ",
-        "at": "2026-11-27T04:36:45Z"
+        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
+        "at": "2026-12-14T21:58:24Z"
       },
       "human_feedback": [
         {
@@ -3348,12 +3348,12 @@
       }
     },
     "WP30": {
-      "definitions": "53409df06acc832216fd0d0aadb0f4ed905ca507c31faf1996790b08a07db13f",
+      "definitions": "aa732f1103dc45bffcc3c05a6cb83aeadb01f847ce3ddeea6a71c1894aa20a2c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:",
-        "at": "2026-12-14T20:33:18Z"
+        "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
+        "at": "2026-12-14T21:58:24Z"
       }
     }
   },
@@ -3537,11 +3537,15 @@
     {
       "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:\n\n1. examples/v1-game/examples/ridge.rs uses thrum_app (lines 8 and 368), which isn't available for that target. ATMOSPHERE WP25 added it (e38d90a8e, 08ccb2ec6). WP25 is Done.\n2. crates/thrum-render/src/runtime/tests/device/native.rs (lines 264, 320, 350 and 401) calls crate::synthetic::native_witness::test_support::native_records, which doesn't exist for that target. APPLE-PRESENTATION WP27 changed it in 9903a54e5. WP27 is still building.\n\nThe logs are in /Users/ryannel/Workspace/thrum/.git/orchestrate/main-checks/cross-target/logs/20261214-202624-3ecba15d9a60-3844-731.stderr.\n\nOutcome: main's cross-target check passes again. Plan the fix for break 1 in ATMOSPHERE. Fold break 2 into APPLE-PRESENTATION WP27's open work, or plan it as a fix there. Also find out why the merge check let a target-specific compile break through, and plan that guard in GATE-TIME if it's cheap.",
       "at": "2026-12-14T20:33:18Z"
+    },
+    {
+      "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-14T21:58:24Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T20:33:18Z"
+    "at": "2026-12-14T21:58:24Z"
   },
   "design_history": [
     {
