@@ -3,7 +3,6 @@ import json
 import math
 from pathlib import Path
 import struct
-import sys
 
 
 def row(path):
@@ -24,7 +23,7 @@ def interpolate(u):
 
 
 def shadow(band, point):
-    # The static field at station zero is centred on the grid origin.
+    # Coordinates are relative to the snapped field centre.
     x, y, z = point
     corners = [(i, j, a*b) for i, a in interpolate(32+x/80)
                for j, b in interpolate(32+z/80)]
@@ -33,7 +32,7 @@ def shadow(band, point):
                for k, f in interpolate(max(0, y-ground)/12))
 
 
-def trace(directory):
+def trace(directory, station):
     heights = json.loads(Path("tmp/ridge/heights.json").read_text())
     angle = math.radians(4.2)
     for x in (0, 75):
@@ -42,8 +41,9 @@ def trace(directory):
         hit = next(((d-5+5*a/(a-b))/math.cos(angle)
                     for (_, a), (d, b) in zip(clearance, clearance[1:]) if a > 0 >= b), None)
         print("station, eye ray hit, least vertical clearance", x, hit, min(clearance, key=lambda p:p[1]))
-        if x == 0:
-            cutoff = hit
+        if x == station:
+            cutoff = hit or 500.0
+    offset = station - round(station/80)*80
     band = (directory/"band").read_bytes()
     medium = (directory/"medium").read_bytes()
     assert len(medium) == 160*90*40*8
@@ -62,7 +62,7 @@ def trace(directory):
                 visible = 0
                 for t, w in ((0.112701665, 5), (0.5, 8), (0.887298335, 5)):
                     d = start + t*(end-start)
-                    visible += w/18*shadow(band, (d*ray[0], 2+d*ray[1], d*ray[2]))
+                    visible += w/18*shadow(band, (offset+d*ray[0], 2+d*ray[1], d*ray[2]))
                 # Diagnostic per unit incident light, excluding dry air. Match the finite read's
                 # interpolation between cumulative samples at the two interval boundaries.
                 weight = min(1, (cutoff-start)/(end-start))
@@ -73,10 +73,15 @@ def trace(directory):
 
 
 if __name__ == "__main__":
-    for arg in sys.argv[1:]:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--station", type=int, choices=[0, 75], default=0)
+    parser.add_argument("directories", nargs="+", type=Path)
+    args = parser.parse_args()
+    for arg in args.directories:
         folder = Path(arg)
         print(folder)
         for frame in sorted(folder.glob("*.rgba16f")):
             row(frame)
         if (folder/"band").exists():
-            trace(folder)
+            trace(folder, args.station)
