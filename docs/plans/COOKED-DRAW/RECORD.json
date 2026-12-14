@@ -4,8 +4,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/COOKED-DRAW/design-review.md",
-    "commit": "09fe5fcb4db689513973a457aa2522001591a454",
-    "hash": "2d342725fd4fcf80a958bed6afab27470daf4c8ef70f23fa821b3b45984073f0",
+    "commit": "62634beb1218e1a8c26b52c13946eeab4f419786",
+    "hash": "929f3de1683d16362a263e4ffe9e01d1418d19e8939b781ac75175ceaeb3a763",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -17,15 +17,12 @@
     "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 40642,
-      "cached": 393776,
-      "output": 2175,
+      "input": 36733,
+      "cached": 373937,
+      "output": 2550,
       "turns": 1
     },
-    "at": "2026-12-14T03:33:16Z",
-    "items_owed": [
-      "WP7"
-    ]
+    "at": "2026-12-14T05:20:24Z"
   },
   "work_packages": {
     "WP1": {
@@ -545,6 +542,32 @@
       "items_owed": [
         "WP5",
         "WP6"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/COOKED-DRAW/design-review-3.md",
+      "commit": "09fe5fcb4db689513973a457aa2522001591a454",
+      "hash": "2d342725fd4fcf80a958bed6afab27470daf4c8ef70f23fa821b3b45984073f0",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 40642,
+        "cached": 393776,
+        "output": 2175,
+        "turns": 1
+      },
+      "at": "2026-12-14T03:33:16Z",
+      "items_owed": [
+        "WP7"
       ]
     }
   ]
