@@ -1695,7 +1695,7 @@
     {
       "id": "WP44",
       "name": "A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As complete as the lint a published crate runs for each target it supports: the browser build of the SDK is held to the same warnings as the Mac's.",
       "items": [
         {
@@ -1706,8 +1706,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP44/record.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP44-review.md"
         }
       ],
       "failed_reviews": 0,
