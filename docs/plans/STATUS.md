@@ -526,7 +526,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed (ATMOSPHERE WP23): In Progress · [plan](ATMOSPHERE/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
 - The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47): In Progress · [plan](CLOUDS/PLAN.md) · [latest review](../../.orchestrate/evidence/CLOUDS/WP47-review.md)
-- The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator (SIM-2D WP6): Ready for Review · [plan](SIM-2D/PLAN.md)
+- The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices (SIM-2D WP7): Not Started · [plan](SIM-2D/PLAN.md)
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10): Not Started · [plan](RAY-TRACING/PLAN.md)
 - Every CPU test the workspace compiles runs before a merge that reaches it: tests behind a Cargo feature run, and a test missing from the inventory fails the check (GATE-TIME WP45): Not Started · [plan](GATE-TIME/PLAN.md)
 - `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does (GAME-SDK WP46): Not Started · [plan](GAME-SDK/PLAN.md)
@@ -539,6 +539,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator (SIM-2D WP6), 14 Dec · [review](../../.orchestrate/evidence/SIM-2D/WP6-review.md)
 - Launcher tests wait for their own match service on a busy Mac (MATCH-HOSTING WP9), 14 Dec · [review](../../.orchestrate/evidence/MATCH-HOSTING/WP9-review.md)
 - A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12), 14 Dec · [review](../../.orchestrate/evidence/CONTENT-LOOP/WP12-review.md)
 - A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused (NAVIGATION WP8), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP8-review.md)
@@ -645,7 +646,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP47 of 51 · In Progress |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, after [round one](ARCHITECTURE.md#river-bend-priority) | Waiting: On Dependency, WATERS:WP41, CLOUDS:WP48, MATCH-HOSTING:WP8, GATE-TIME:WP47, GAME-SDK:WP46 |
 | 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
-| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | WP6 of 9 · Ready for Review |
+| 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply |  | WP7 of 9 · Not Started |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth | Done 30 Nov |
 | 23 | SESSION | Two to four players share one run and keep seeing the same crowd, and a windowed game is stepped by its match | SIM-2D WP3 to start; TRANSPORT WP1 for its second work package and TRANSPORT WP2 for its socket work packages; RENDER-2D WP5 for its windowed match in WP7 | Done 6 Dec |
