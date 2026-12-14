@@ -48,41 +48,59 @@ type Component = ([i32; 2], u16);
 
 // The same tie order as a fresh scan in tile, side and portal order.
 type Edge = ([i32; 2], usize);
-type Node = (Edge, usize);
+type Order = (Edge, usize);
 
 struct Portal {
+    order: Order,
     middle: Vector3,
     ends: [Component; 2],
 }
 
 #[derive(Default)]
 pub(crate) struct Graph {
-    edges: BTreeMap<Edge, Vec<Portal>>,
-    incident: BTreeMap<Component, BTreeSet<Node>>,
-    count: usize,
+    edges: BTreeMap<Edge, Vec<usize>>,
+    incident: BTreeMap<Component, Vec<usize>>,
+    // Private storage indices can vary with activation order. Only Portal::order
+    // breaks ties. Recycle slots so streaming does not grow the graph forever.
+    portals: Vec<Portal>,
+    free: Vec<usize>,
 }
 
 impl Graph {
+    fn attach(&mut self, edge: Edge, portals: Vec<Portal>) {
+        let mut ids = Vec::with_capacity(portals.len());
+        for portal in portals {
+            let id = self.free.pop().unwrap_or(self.portals.len());
+            for end in portal.ends {
+                self.incident.entry(end).or_default().push(id);
+            }
+            if id == self.portals.len() {
+                self.portals.push(portal);
+            } else {
+                self.portals[id] = portal;
+            }
+            ids.push(id);
+        }
+        // Remember empty joins too, including when both tiles activate together.
+        self.edges.insert(edge, ids);
+    }
+
     pub(crate) fn detach(&mut self, coord: [i32; 2]) {
         for (edge, _) in borders(coord) {
-            if let Some(portals) = self.edges.remove(&edge) {
-                self.count -= portals.len();
-                for (index, portal) in portals.iter().enumerate() {
-                    for end in portal.ends {
+            if let Some(ids) = self.edges.remove(&edge) {
+                for id in ids {
+                    for end in self.portals[id].ends {
                         if let Some(nodes) = self.incident.get_mut(&end) {
-                            nodes.remove(&(edge, index));
+                            nodes.retain(|&other| other != id);
                             if nodes.is_empty() {
                                 self.incident.remove(&end);
                             }
                         }
                     }
+                    self.free.push(id);
                 }
             }
         }
-    }
-
-    fn portal(&self, (edge, index): Node) -> &Portal {
-        &self.edges[&edge][index]
     }
 }
 
@@ -96,11 +114,31 @@ fn borders([x, z]: [i32; 2]) -> [(Edge, [i32; 2]); 4] {
     ]
 }
 
-/// Only searches reaching a node pay for its distance.
+// Allocate only pages reached by this search, even if a large disconnected
+// part of the level is resident. Nearby portals usually share a page.
+const PAGE: usize = 64;
+
+#[derive(Default)]
+struct Distances(BTreeMap<usize, Box<[Option<Number>; PAGE]>>);
+
+impl Distances {
+    fn get(&self, id: usize) -> Option<Number> {
+        self.0.get(&(id / PAGE))?[id % PAGE]
+    }
+
+    fn set(&mut self, id: usize, cost: Number) {
+        let page = self
+            .0
+            .entry(id / PAGE)
+            .or_insert_with(|| Box::new([None; PAGE]));
+        page[id % PAGE] = Some(cost);
+    }
+}
+
 pub(crate) struct Coarse {
     goal: Vector3,
     goal_component: Component,
-    to_goal: BTreeMap<Node, Number>,
+    to_goal: Distances,
     /// Coarse nodes settled, for the search's counts.
     pub(crate) settled: usize,
 }
@@ -147,24 +185,14 @@ impl NavMesh {
                         (beyond, there.component[usize::from(theirs.poly)]),
                     ];
                     portals.push(Portal {
+                        order: (edge, portals.len()),
                         middle: (a + b) / crate::n(2),
                         ends: pair,
                     });
                 }
             }
             self.joined_edges += 1;
-            for (index, portal) in portals.iter().enumerate() {
-                for end in portal.ends {
-                    self.graph
-                        .incident
-                        .entry(end)
-                        .or_default()
-                        .insert((edge, index));
-                }
-            }
-            self.graph.count += portals.len();
-            // Remember empty joins too, including when both tiles activate together.
-            self.graph.edges.insert(edge, portals);
+            self.graph.attach(edge, portals);
         }
     }
 
@@ -172,34 +200,35 @@ impl NavMesh {
     pub(crate) fn coarse(&self, goal: NavPoint, budget: usize) -> Option<Coarse> {
         let graph = &self.graph;
         // A partial traversal cannot safely prune the fine search.
-        if graph.count > budget {
+        if graph.portals.len() - graph.free.len() > budget {
             return None;
         }
         let goal_component = self.component_of(goal.poly)?;
-        let mut to_goal = BTreeMap::new();
+        let mut to_goal = Distances::default();
         let mut open = BTreeSet::new();
         for &node in graph.incident.get(&goal_component).into_iter().flatten() {
-            let cost = (graph.portal(node).middle - goal.at).length();
-            to_goal.insert(node, cost);
-            open.insert((key(cost), node));
+            let cost = (graph.portals[node].middle - goal.at).length();
+            to_goal.set(node, cost);
+            open.insert((key(cost), graph.portals[node].order, node));
         }
         let mut settled = 0;
-        while let Some((_, node)) = open.pop_first() {
+        while let Some((_, _, node)) = open.pop_first() {
             settled += 1;
-            let cost = to_goal[&node];
-            let portal = graph.portal(node);
+            let cost = to_goal.get(node).unwrap_or(Number::ZERO);
+            let portal = &graph.portals[node];
             for component in portal.ends {
                 for &other in &graph.incident[&component] {
                     if other == node {
                         continue;
                     }
-                    let value = cost + (graph.portal(other).middle - portal.middle).length();
-                    if to_goal.get(&other).copied().is_none_or(|old| value < old) {
-                        if let Some(old) = to_goal.get(&other).copied() {
-                            open.remove(&(key(old), other));
+                    let value = cost + (graph.portals[other].middle - portal.middle).length();
+                    let old = to_goal.get(other);
+                    if old.is_none_or(|previous| value < previous) {
+                        if let Some(old) = old {
+                            open.remove(&(key(old), graph.portals[other].order, other));
                         }
-                        to_goal.insert(other, value);
-                        open.insert((key(value), other));
+                        to_goal.set(other, value);
+                        open.insert((key(value), graph.portals[other].order, other));
                     }
                 }
             }
@@ -225,8 +254,8 @@ impl Coarse {
         }
         let mut bound: Option<Number> = None;
         for &node in mesh.graph.incident.get(&component)? {
-            if let Some(&rest) = self.to_goal.get(&node) {
-                let value = (mesh.graph.portal(node).middle - at).length() + rest;
+            if let Some(rest) = self.to_goal.get(node) {
+                let value = (mesh.graph.portals[node].middle - at).length() + rest;
                 bound = Some(bound.map_or(value, |b: Number| b.min(value)));
             }
         }
