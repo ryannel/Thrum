@@ -1349,6 +1349,7 @@ thrum-rain-model::it	wet_look::dark_ground_darkens_more_than_pale_and_colours_de
 thrum-rain-model::it	wet_look::metal_keeps_its_colour_and_porosity_follows_roughness_where_a_material_gives_none	cpu	workspace	crates/thrum-rain-model/tests/wet_look.rs
 thrum-rain-model::it	wetness::ground_part_way_under_shelter_reads_between_the_stores_within_part_5_s_bound	cpu	workspace	crates/thrum-rain-model/tests/wetness.rs
 thrum-rain-model::it	wetness::shelter_walls_undersides_slopes_and_patterns	cpu	workspace	crates/thrum-rain-model/tests/wetness.rs
+thrum-render	apple_tile::segment::tests::refused_native_recording_never_counts_as_submitted_completed_or_valid_history	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/apple_tile/segment.rs
 thrum-render	atmosphere::cloud::tests::advection_samples_the_supplied_time_without_changing_source_or_contents	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/cloud/tests.rs
 thrum-render	atmosphere::cloud::tests::gpu_mapping_layout_matches_both_plain_and_atlas_shader	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/cloud/tests.rs
 thrum-render	atmosphere::cloud::tests::invalid_optical_depth_or_mapping_is_rejected_before_upload	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/cloud/tests.rs
@@ -1515,7 +1516,7 @@ thrum-render	runtime::tests::device::metal::metal_occlusion_timestamps_count_the
 thrum-render	runtime::tests::device::metal::occlusion_keeps_a_blended_contribution_on_top	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device.rs
 thrum-render	runtime::tests::device::native::metal_coordinator_native_history_reset_discard_and_exact_twin	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/native.rs
 thrum-render	runtime::tests::device::native::metal_native_generation_resources_survive_until_completion_delivery	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/native.rs
-thrum-render	runtime::tests::device::native::metal_native_submission_failure_loss_and_extent_replacement_reset_history	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/native.rs
+thrum-render	runtime::tests::device::native::metal_native_submission_failure_loss_native_recording_refused_and_extent_replacement_reset_history	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/native.rs
 thrum-render	runtime::tests::device::native::metal_native_two_slots_select_submitted_history_before_completion	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/native.rs
 thrum-render	runtime::tests::device::native::provider::native_provider_crop_changes_inside_one_generation_and_owns_timing	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/native/provider.rs
 thrum-render	runtime::tests::device::native::provider::native_provider_native_discard_and_rejection_reset_private_history	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/runtime/tests/device/native/provider.rs

@@ -117,6 +117,8 @@ struct Provider {
     state: Arc<NativeState>,
     side: AtomicUsize,
     phase: AtomicU64,
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    native_records: AtomicU64,
 }
 
 struct Pipelines {
@@ -341,6 +343,8 @@ impl Provider {
                 .state(PASS, "WGSL copy/select witness", true),
             side: AtomicUsize::new(0),
             phase: AtomicU64::new(0),
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            native_records: AtomicU64::new(0),
         })
     }
 }
@@ -412,6 +416,7 @@ impl PreparedProvider for Binding {
         reset: bool,
     ) {
         let provider = &self.provider;
+        provider.native_records.fetch_add(1, Ordering::Relaxed);
         let side = self.side();
         let raw = provider.raw.as_ref().expect("native textures prepared");
         provider
@@ -484,5 +489,16 @@ impl Binding {
 
     fn select_history(&self, reset: bool) -> bool {
         !reset && self.provider.phase.load(Ordering::Relaxed) % 2 == 1
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::*;
+
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    pub(crate) fn native_records(binding: &NativeBinding) -> Option<u64> {
+        let witness = binding.prepared::<Binding>()?;
+        Some(witness.provider.native_records.load(Ordering::Relaxed))
     }
 }

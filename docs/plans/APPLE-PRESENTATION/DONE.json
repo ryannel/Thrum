@@ -1605,7 +1605,7 @@
     {
       "id": "WP27",
       "name": "A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A shipped Mac game's handling of a lost graphics device: the frame in flight is dropped and the game goes on to recover, with MetalFX on exactly as with it off. Nothing is judged by eye, and no picture or exact baseline changes on a healthy device.",
       "items": [
         {
@@ -1614,16 +1614,16 @@
           "check": "THRUM_REQUIRE_GPU=1 rustup run stable cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E \"test(native_recording_refused)\"",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP27/README.md"
         },
         {
           "id": "WP27.2",
           "statement": "In the Mac render actor with the MetalFX provider active, a device lost between the check before the world advances and the check after encoding ends as an abandoned frame and a device-lost error to the shell, as it does with the portable reconstructor. This holds for both refusals wgpu gives (an invalid encoder, and a raw command buffer that could not be opened) and for both recording arrangements (on the render worker alone, and beside the helper thread).",
           "ask": "Read `record` in `apple_tile/metal.rs`, `NativeFrame::encode` in `apple_tile/segment.rs` and the Mac actor's frame path up to `check_encoded_device`. For each of the two refusals and each of the two recording arrangements: does encoding return with no unwrap of a raw Metal handle, with the candidate failed? Can a frame whose native recording was refused be counted as submitted or completed native work, or leave history the next frame accepts, in the Mac actor or in a host that submits without a check after encoding? Is what a provider sees on a healthy device unchanged?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP27/README.md",
           "verdict": "",
           "review": ""
         }

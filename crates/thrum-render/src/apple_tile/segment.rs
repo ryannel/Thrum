@@ -341,6 +341,7 @@ impl NativeBinding {
             reset,
             twin: state.report.twin.is_some(),
             fail_completion: std::mem::take(&mut state.fail_next),
+            recording_refused: std::cell::Cell::new(false),
             settled: false,
             #[cfg(any(target_os = "macos", target_os = "ios"))]
             receipt: Mutex::new(None),
@@ -359,6 +360,7 @@ pub(crate) struct NativeFrame {
     reset: bool,
     twin: bool,
     fail_completion: bool,
+    recording_refused: std::cell::Cell<bool>,
     settled: bool,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pass: &'static str,
@@ -447,9 +449,21 @@ impl NativeFrame {
                 self.recording.set(Some(timing));
             }
             segments.push(preceding);
-            *self.receipt.lock().expect("exclusive native receipt") = Some(receipt);
-            segments.push(raw);
+            if let Some(receipt) = receipt {
+                *self.receipt.lock().expect("exclusive native receipt") = Some(receipt);
+                segments.push(raw);
+            } else {
+                self.mark_recording_refused();
+            }
         }
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    fn mark_recording_refused(&self) {
+        self.recording_refused.set(true);
+        let mut state = self.binding.state.candidate.lock().expect("native state");
+        state.valid = false;
+        state.failed = true;
     }
 
     #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -463,24 +477,36 @@ impl NativeFrame {
         submission: u64,
         timing: bool,
     ) -> (NativeCompletion, NativeSegment) {
+        let refused = self.recording_refused.get();
         let mut state = self.binding.state.candidate.lock().expect("native state");
-        self.binding.provider.submitted(self.reset, self.twin);
-        state.report.submitted += 1;
-        state.valid = !state.failed;
+        if refused {
+            state.valid = false;
+            state.failed = true;
+            state.report.discarded += 1;
+        } else {
+            self.binding.provider.submitted(self.reset, self.twin);
+            state.report.submitted += 1;
+            state.valid = !state.failed;
+        }
         state.reserved = false;
         self.settled = true;
         let segment = NativeSegment {
             pass: state.report.pass,
             generation,
             submission,
-            outcome: Arc::new(Mutex::new(NativeOutcome::Pending)),
+            outcome: Arc::new(Mutex::new(if refused {
+                NativeOutcome::Failed
+            } else {
+                NativeOutcome::Pending
+            })),
         };
         (
             NativeCompletion {
                 state: Arc::clone(&self.binding.state),
                 segment: segment.clone(),
                 timing,
-                fail_completion: self.fail_completion,
+                fail_completion: self.fail_completion || refused,
+                recording_refused: refused,
                 #[cfg(any(target_os = "macos", target_os = "ios"))]
                 receipt: self
                     .receipt
@@ -530,6 +556,7 @@ pub(crate) struct NativeCompletion {
     segment: NativeSegment,
     timing: bool,
     fail_completion: bool,
+    recording_refused: bool,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     receipt: Option<super::metal::Receipt>,
     #[cfg(not(target_arch = "wasm32"))]
@@ -544,7 +571,9 @@ impl NativeCompletion {
             state.valid = false;
             state.failed = true;
         }
-        state.report.completed += 1;
+        if !self.recording_refused {
+            state.report.completed += 1;
+        }
         *self
             .segment
             .outcome
@@ -566,5 +595,159 @@ impl NativeCompletion {
         }
         let _ = self.timing;
         NativeOutcome::Unmeasured
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    impl NativeBinding {
+        pub(crate) fn history_valid(&self) -> bool {
+            self.state.candidate.lock().expect("native state").valid
+        }
+    }
+
+    fn mark_recording_refused(frame: &NativeFrame) {
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        {
+            frame.mark_recording_refused();
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        {
+            frame.recording_refused.set(true);
+            let mut state = frame.binding.state.candidate.lock().expect("native state");
+            state.valid = false;
+            state.failed = true;
+        }
+    }
+
+    struct DummyProvider {
+        submitted_calls: AtomicU64,
+    }
+
+    impl PreparedProvider for DummyProvider {
+        fn record_twin(&self, _: &mut wgpu::CommandEncoder, _: NativeFrameValues, _: bool) {
+            unreachable!("CPU candidate test does not record");
+        }
+
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        fn record_native(&self, _: &super::super::CommandBuffer, _: NativeFrameValues, _: bool) {
+            unreachable!("CPU candidate test does not record");
+        }
+
+        fn submitted(&self, _: bool, _: bool) {
+            self.submitted_calls.fetch_add(1, Ordering::Relaxed);
+        }
+
+        fn output(&self) -> &wgpu::Texture {
+            unreachable!("CPU candidate test does not inspect output");
+        }
+
+        fn output_view(&self) -> &wgpu::TextureView {
+            unreachable!("CPU candidate test does not inspect output view");
+        }
+    }
+
+    fn native_binding() -> (Arc<NativeBinding>, Arc<DummyProvider>) {
+        let state = Arc::new(NativeState {
+            twin_name: "twin",
+            twin_resets_on_discard: true,
+            candidate: Mutex::new(CandidateState {
+                report: NativeProviderReport {
+                    pass: "native",
+                    twin: None,
+                    encoded: 0,
+                    submitted: 0,
+                    discarded: 0,
+                    discards_kept_history: 0,
+                    resets: 0,
+                    completed: 0,
+                },
+                reserved: false,
+                valid: false,
+                failed: false,
+                fail_next: false,
+            }),
+        });
+        let provider = Arc::new(DummyProvider {
+            submitted_calls: AtomicU64::new(0),
+        });
+        let prepared = Arc::clone(&provider);
+        (NativeBinding::new(&state, prepared), provider)
+    }
+
+    fn values() -> NativeFrameValues {
+        NativeFrameValues {
+            content_origin: [0, 0],
+            content_extent: [16, 16],
+            raster_jitter: [0.0, 0.0],
+        }
+    }
+
+    #[test]
+    fn refused_native_recording_never_counts_as_submitted_completed_or_valid_history() {
+        let (binding, provider) = native_binding();
+        let healthy = binding.reserve(false, values()).unwrap();
+        let (completion, segment) = healthy.submitted(1, 1, false);
+        assert_eq!(segment.outcome(), NativeOutcome::Pending);
+        completion.completed();
+        assert_eq!(segment.outcome(), NativeOutcome::Unmeasured);
+        assert!(binding.history_valid());
+        assert_eq!(provider.submitted_calls.load(Ordering::Relaxed), 1);
+
+        // Refused recording abandoned before submission invalidates history.
+        let refused_abandon = binding.reserve(false, values()).unwrap();
+        assert!(!refused_abandon.reset);
+        mark_recording_refused(&refused_abandon);
+        assert!(!binding.history_valid());
+        drop(refused_abandon);
+        let report = binding.report();
+        assert_eq!(
+            (
+                report.encoded,
+                report.submitted,
+                report.discarded,
+                report.completed
+            ),
+            (2, 1, 1, 1)
+        );
+        assert!(!binding.history_valid());
+
+        // Refused recording submitted by a host without a post-encode check
+        // still fails the segment, keeps submitted/completed/provider counts
+        // unchanged, and leaves history invalid for subsequent frames.
+        let refused_submit = binding.reserve(false, values()).unwrap();
+        assert!(refused_submit.reset);
+        mark_recording_refused(&refused_submit);
+        let (completion, segment) = refused_submit.submitted(1, 2, false);
+        assert_eq!(segment.outcome(), NativeOutcome::Failed);
+        assert_eq!(provider.submitted_calls.load(Ordering::Relaxed), 1);
+        let report = binding.report();
+        assert_eq!(
+            (
+                report.encoded,
+                report.submitted,
+                report.discarded,
+                report.completed
+            ),
+            (3, 1, 2, 1)
+        );
+        assert!(!binding.history_valid());
+
+        completion.completed();
+        assert_eq!(segment.outcome(), NativeOutcome::Failed);
+        let report = binding.report();
+        assert_eq!(
+            (
+                report.encoded,
+                report.submitted,
+                report.discarded,
+                report.completed
+            ),
+            (3, 1, 2, 1)
+        );
+        assert!(!binding.history_valid());
     }
 }

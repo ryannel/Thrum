@@ -227,15 +227,208 @@ fn metal_coordinator_native_history_reset_discard_and_exact_twin() {
     });
 }
 
+async fn assert_native_recording_refused(test_gpu: &thrum_test_support::Gpu) {
+    // 1. First native frame of a generation: device destroyed after advance and
+    //    before scene encoding, then abandoned as a lost-device frame.
+    let (first_only, queue0) = gpu(&test_gpu.fresh_adapter(), 10).await;
+    let mut host0 = host(
+        &first_only,
+        &queue0,
+        Policy {
+            native: NativeWitness::Metal,
+            ..Policy::default()
+        },
+    )
+    .await;
+    let binding0 = Arc::clone(
+        host0.slots[0]
+            .target
+            .three_d()
+            .unwrap()
+            .native
+            .as_ref()
+            .unwrap(),
+    );
+    let flushes = super::super::super::tokens::staging_flush::attempts();
+    let lost0 = host0.device.clone();
+    let advanced0 = host0.advance(Duration::ZERO).unwrap();
+    lost0.destroy();
+    let encoded0 = advanced0.encode_scene().unwrap();
+    encoded0.abandon_lost_device();
+    assert_eq!(
+        super::super::super::tokens::staging_flush::attempts(),
+        flushes,
+        "lost-device abandon must not flush staging"
+    );
+    assert_eq!(
+        crate::synthetic::native_witness::test_support::native_records(&binding0),
+        Some(0),
+        "provider must record nothing when raw command buffer is refused"
+    );
+    let report0 = host0.native_witness_report().unwrap();
+    assert_eq!(
+        (
+            report0.encoded,
+            report0.submitted,
+            report0.discarded,
+            report0.completed
+        ),
+        (1, 0, 1, 0)
+    );
+    assert!(
+        !binding0.history_valid(),
+        "history must be invalid after refused first frame"
+    );
+
+    // 2. Healthy frame on the same host records, submits, and completes a native
+    //    frame with valid history; a subsequent pre-encode device loss abandons
+    //    without panicking, records nothing, counts no submitted/completed frame,
+    //    and invalidates history.
+    let (healthy_caps, queue1) = gpu(&test_gpu.fresh_adapter(), 11).await;
+    let mut host1 = host(
+        &healthy_caps,
+        &queue1,
+        Policy {
+            native: NativeWitness::Metal,
+            ..Policy::default()
+        },
+    )
+    .await;
+    let binding1 = Arc::clone(
+        host1.slots[0]
+            .target
+            .three_d()
+            .unwrap()
+            .native
+            .as_ref()
+            .unwrap(),
+    );
+    let view1 = output(healthy_caps.device(), [64, 64]);
+    let surface1 = SurfaceOutput {
+        view: &view1,
+        extent: [64, 64],
+    };
+    host1
+        .advance(Duration::ZERO)
+        .unwrap()
+        .encode_scene()
+        .unwrap()
+        .submit(Some(&surface1))
+        .unwrap();
+    drain(&mut host1);
+    assert_eq!(
+        crate::synthetic::native_witness::test_support::native_records(&binding1),
+        Some(1),
+        "healthy device must record one native frame"
+    );
+    let healthy_report = host1.native_witness_report().unwrap();
+    assert_eq!(
+        (
+            healthy_report.encoded,
+            healthy_report.submitted,
+            healthy_report.discarded,
+            healthy_report.completed,
+        ),
+        (1, 1, 0, 1)
+    );
+    assert!(
+        binding1.history_valid(),
+        "healthy submission must validate history"
+    );
+
+    let flushes = super::super::super::tokens::staging_flush::attempts();
+    let lost1 = host1.device.clone();
+    let advanced1 = host1.advance(Duration::ZERO).unwrap();
+    lost1.destroy();
+    let encoded1 = advanced1.encode_scene().unwrap();
+    encoded1.abandon_lost_device();
+    assert_eq!(
+        super::super::super::tokens::staging_flush::attempts(),
+        flushes
+    );
+    assert_eq!(
+        crate::synthetic::native_witness::test_support::native_records(&binding1),
+        Some(1),
+        "provider must record nothing for the lost-device frame"
+    );
+    let after_abandon = host1.native_witness_report().unwrap();
+    assert_eq!(
+        (
+            after_abandon.encoded,
+            after_abandon.submitted,
+            after_abandon.discarded,
+            after_abandon.completed,
+        ),
+        (2, 1, 1, 1)
+    );
+    assert!(
+        !binding1.history_valid(),
+        "provider history must be invalid after refused recording"
+    );
+
+    // 3. A host that submits without a post-encode device check still cannot
+    //    count the refused frame as submitted or completed, or leave valid history.
+    let (submit_caps, queue2) = gpu(&test_gpu.fresh_adapter(), 12).await;
+    let mut host2 = host(
+        &submit_caps,
+        &queue2,
+        Policy {
+            native: NativeWitness::Metal,
+            ..Policy::default()
+        },
+    )
+    .await;
+    let binding2 = Arc::clone(
+        host2.slots[0]
+            .target
+            .three_d()
+            .unwrap()
+            .native
+            .as_ref()
+            .unwrap(),
+    );
+    let view2 = output(submit_caps.device(), [64, 64]);
+    let surface2 = SurfaceOutput {
+        view: &view2,
+        extent: [64, 64],
+    };
+    let lost2 = host2.device.clone();
+    let advanced2 = host2.advance(Duration::ZERO).unwrap();
+    lost2.destroy();
+    let encoded2 = advanced2.encode_scene().unwrap();
+    drop(encoded2.submit(Some(&surface2)));
+    assert_eq!(
+        crate::synthetic::native_witness::test_support::native_records(&binding2),
+        Some(0)
+    );
+    let after_submit = host2.native_witness_report().unwrap();
+    assert_eq!(
+        (
+            after_submit.encoded,
+            after_submit.submitted,
+            after_submit.discarded,
+            after_submit.completed,
+        ),
+        (1, 0, 1, 0)
+    );
+    assert!(!binding2.history_valid());
+    assert!(matches!(
+        host2.check_native_completion(),
+        Err(FrameError::NativeCommandBuffer { generation: 12 })
+    ));
+}
+
 #[test]
-fn metal_native_submission_failure_loss_and_extent_replacement_reset_history() {
+fn metal_native_submission_failure_loss_native_recording_refused_and_extent_replacement_reset_history()
+ {
     pollster::block_on(async {
         let Some(test_gpu) = thrum_test_support::gpu(
-            "metal_native_submission_failure_loss_and_extent_replacement_reset_history",
+            "metal_native_submission_failure_loss_native_recording_refused_and_extent_replacement_reset_history",
             Some(wgpu::Backend::Metal),
         ) else {
             return;
         };
+        assert_native_recording_refused(&test_gpu).await;
         let (first, queue) = gpu(&test_gpu, 7).await;
         let mut host = host(
             &first,

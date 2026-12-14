@@ -1058,3 +1058,13 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   finding shares a fix or a cause with them: U1-5, GAP1-2, GAP1-3 and GAP1-5 wait for the medium round. None of
   the three is judged not worth fixing.
   [Design](DESIGN.md#fixes-from-the-code-review-of-12-december-2026-wp27-to-wp29)
+
+- 2026-12-14 WP27 handles a refused raw Metal command buffer during native segment encoding (`apple_tile/metal.rs`
+  `record` returns `Option<Receipt>` using `?` on both `as_hal_mut` and `raw_command_buffer`, and `NativeFrame::encode`
+  marks the candidate failed with `recording_refused`, keeping no receipt and never calling `record_native`). Verified
+  on Metal (`mac-metal`) that destroying the device after `advance` and before `encode_scene` returns without panicking,
+  abandons cleanly with zero provider records, zero added submitted/completed counts and invalidated history, while a
+  healthy device still records, submits and completes a native frame; also verified on CPU and Metal that a host
+  submitting without a post-encode check still fails the segment without incrementing submitted/completed counts or
+  validating history. Verified `./dev gpu-tests --short` and `THRUM_MERGE_VERIFY=1 ./dev check`.
+  [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP27/README.md)

@@ -76,17 +76,14 @@ pub(crate) fn texture(texture: &wgpu::Texture) -> Option<Texture> {
 pub(super) fn record(
     encoder: &mut wgpu::CommandEncoder,
     record: impl FnOnce(&CommandBuffer),
-) -> Receipt {
+) -> Option<Receipt> {
     // SAFETY: this encoder has no wgpu recording. The provider only records
     // on it and ends its own encoders; wgpu alone finishes and submits it.
     unsafe {
         encoder.as_hal_mut::<wgpu::hal::api::Metal, _, _>(|raw| {
-            let buffer = raw
-                .expect("registry admitted Metal")
-                .raw_command_buffer()
-                .expect("wgpu opened raw buffer");
+            let buffer = raw?.raw_command_buffer()?;
             record(buffer);
-            Receipt(buffer.into())
+            Some(Receipt(buffer.into()))
         })
     }
 }
