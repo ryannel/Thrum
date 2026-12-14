@@ -21,7 +21,10 @@
       "output": 1734,
       "turns": 1
     },
-    "at": "2026-12-14T03:01:00Z"
+    "at": "2026-12-14T03:01:00Z",
+    "items_owed": [
+      "WP14"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -329,12 +332,12 @@
       "ends_stretch": true
     },
     "WP5": {
-      "definitions": "94e0d91c4299639c193c200d79d07dd27c362babe0c2e4ec2718ce8f3a30bcf2",
+      "definitions": "d2e2da1a04e4de2e324eee40ae56337954f4504ec51f2a9e4e7e7250aeef1b2d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:24:15Z"
+        "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round on",
+        "at": "2026-12-14T05:34:28Z"
       }
     },
     "WP6": {
@@ -408,6 +411,15 @@
         "task": "A defect and a small request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, ",
         "at": "2026-12-14T02:34:22Z"
       }
+    },
+    "WP14": {
+      "definitions": "c9b5dd390b9e799461c216a3a0f410cd5c9de993285a65ff08003cfa596fe643",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round on",
+        "at": "2026-12-14T05:34:28Z"
+      }
     }
   },
   "tasks": [
@@ -462,11 +474,15 @@
     {
       "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-14T02:49:28Z"
+    },
+    {
+      "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). WP12 and WP13 already cover authored materials and per-instance colour on batches.\n\n**1. Silent detail-normal residency (defect).** At 3700e1af9, MeshPlacement.detail_normal on a FoliageBatch silently allocates and uploads a texture the renderer never samples. See crates/thrum-asset-gpu/src/draw/foliage.rs, around line 287.\n- Dropping every batch-only detail binding saved 7,012,432 resident bytes natively, and all nine frames matched exactly.\n- It saved about 5.67 MiB in the Chrome study.\n- Batches also draw stones and stumps.\n- Outcome: detail relief that works in batches, or a refusal at setup that names the binding. Never silent residency.\n- Evidence: /Users/ryannel/Workspace/asset-library/tmp/grove/tests/norm109 (compare coarse with muted, and plain as the control), with the store in /Users/ryannel/Workspace/asset-library/tmp/grove/studio/exhibit/river-bend-9f0791d20f3dfdd2e77c.\n\n**2. Per-frame placement cost (performance).**\n- Removing ground cover cut median CPU time around drain and frame from 16.3 to 8.7 ms in Chrome.\n- The full view references 355,630 foliage entries for 126,041 distinct sites across tiers.\n- Outcome: spatial or incremental admission, so a game can keep off-trail near detail without visiting the whole stand every frame.\n- It relates to WP5, \"A forest view that has not changed costs no work for each plant\", and to the earlier streaming request. Fold it into WP5 or make a new work package.\n- Its cost must be accounted for at forest scale. The measurements were taken under concurrent load and are diagnostic.\n\nAll inputs are private and local only: never use them in qualification or source control. Plan in VEGETATION, naming any COOKED-DRAW or CONTENT-LOOP change. Put item 1 ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-14T05:34:28Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T02:49:28Z"
+    "at": "2026-12-14T05:34:28Z"
   },
   "design_history": [
     {
