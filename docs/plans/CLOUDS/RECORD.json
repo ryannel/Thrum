@@ -4883,7 +4883,7 @@
         {
           "verdict": "fail",
           "commit": "9f4c7ac22a3ca6b2739ab4f8131bfa3951785582",
-          "review": ".orchestrate/evidence/CLOUDS/WP47-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP47-review-2.md",
           "items": {
             "WP47.1": "fail",
             "WP47.2": "pass",
@@ -4913,6 +4913,30 @@
             "turns": 1
           },
           "at": "2026-12-14T01:06:43Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "dab97848886806ddd028ec1cfe8de54924c367fb",
+          "review": ".orchestrate/evidence/CLOUDS/WP47-review.md",
+          "items": {
+            "WP47.1": "pass",
+            "WP47.2": "pass",
+            "WP47.3": "pass"
+          },
+          "summary": "WP47 passes. Re-measuring the delivered production shaders in one 2 m release window per launch shows both lighting arithmetic and whole-frame GPU time lower than WP46\u2019s build across both run orders, while skipping clear spans and lazy coarse reads halve erosion and level/page read cost. Independent release builds and 34 verified T2 sequences on M3 Max Metal and portable Chrome WebGPU preserve WP46\u2019s cloud banks, margins, relief and motion and confirm all four earlier Must Fixes remain resolved.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 47518043,
+            "output": 193591,
+            "turns": 1
+          },
+          "at": "2026-12-14T15:08:54Z"
         }
       ],
       "authorised": {
@@ -4941,6 +4965,13 @@
           "output": 19880,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "dab97848886806ddd028ec1cfe8de54924c367fb",
+        "review": ".orchestrate/evidence/CLOUDS/WP47-review.md",
+        "checked": "f1d5842dbcffb148d62421722dc255b4a016901d",
+        "at": "2026-12-14T15:08:54Z"
       }
     },
     "WP48": {

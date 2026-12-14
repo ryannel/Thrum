@@ -2569,7 +2569,7 @@
     {
       "id": "WP47",
       "name": "The cloud march spends its time only where cloud is, and the sky looks the same",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2580,7 +2580,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP47/WP47.1-recheck.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CLOUDS/WP47-review.md"
         },
         {
@@ -2605,14 +2605,7 @@
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The after window predates the production lighting and resolve repairs",
-          "item": "WP47.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP48",
