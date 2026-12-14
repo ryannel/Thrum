@@ -699,3 +699,9 @@
   CPU cases. A broken SDK feature assertion failed the check and a fifth macro invocation exposed all three
   missing rows. Load varied across the four runs, so the timings do not establish a speedup.
   [Mac proof](../../../.orchestrate/evidence/GATE-TIME/WP45/record.md)
+- 2026-12-14 Planned WP48 after in-progress WP46 (leaving WP46 untouched) and ahead of WP47 and WP39–WP42, after
+  30–54 m merge checks on 14 Dec spent 17+ m in `sim2d_profile.py controls`, selected 52 packages via transitive
+  `dev-dependencies`, and ran `sim2d_profile.py check` and `test_game_rules.py` via optional `thrum-engine` features.
+  WP48 moves guard controls to `./dev check-all`, bounds `dev` reach and SDK feature reach, trims `.config/` shared
+  inputs, deduplicates shape suites, and shortens Done WP38/WP43–WP45 in `PLAN.md`.
+  [Planning record](../../../.orchestrate/evidence/GATE-TIME/planning/wp48-merge-trim-2026-12-14.md).
