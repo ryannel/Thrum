@@ -2903,6 +2903,10 @@
   existing display-cadence check now runs inside that case on the same device rather than as its own case.
   Under the `gpu-tests` profile the combined case takes 17 s at load average about 60, inside its 60 s limit.
   One main-tier run under heavier contention took 108 s.
+- 2026-12-14 A live edit now reaches both frame paths before they ask for mirror slots. The scene holds its
+  last image while replacement materials validate. Raising Low rebuilds the Sun receiver and crest spray,
+  carrying the foam stock. [CPU, Metal and browser records](../../../.orchestrate/evidence/WATERS/WP36/live/README.md)
+  compare launches with repeated changes and check actual views, textures and passes alongside Asked and Runs.
 - 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP41 between WP36 and WP37 for finding SC3-1 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): `scripts/water_cost.py`
   leaves a tripwire that trips open until the builder has written what was found, where it wrote its own disposition.
   `check`'s command line is unchanged, so WP37.1 stands. Not planned here: this module's eight engine findings,
