@@ -321,6 +321,11 @@ thrum-audio::it	music::silence_fades_all_streams_immediately_and_frees_the_slots
 thrum-audio::it	music_replace::an_added_reordered_or_renamed_layer_leaves_registration_and_playback_untouched	cpu	workspace	crates/thrum-audio/tests/music_replace.rs
 thrum-audio::it	music_replace::an_idle_replacement_is_released_on_the_handle_and_played_on_the_next_say	cpu	workspace	crates/thrum-audio/tests/music_replace.rs
 thrum-audio::it	music_replace::replacing_a_playing_track_crossfades_from_frame_zero_and_retires_off_the_pull	cpu	workspace	crates/thrum-audio/tests/music_replace.rs
+thrum-audio::it	output_found::absent_at_start_opens_when_device_notifies	cpu	workspace	crates/thrum-audio/tests/output_found.rs
+thrum-audio::it	output_found::closed_and_suspended_outputs_respect_owner_intent	cpu	workspace	crates/thrum-audio/tests/output_found.rs
+thrum-audio::it	output_found::lost_and_replaced_recovers_via_service_alone	cpu	workspace	crates/thrum-audio/tests/output_found.rs
+thrum-audio::it	output_found::ready_late_recovers_within_five_seconds_without_notification	cpu	workspace	crates/thrum-audio/tests/output_found.rs
+thrum-audio::it	output_found::running_output_and_retry_rate_limit_and_healthy_route_change	cpu	workspace	crates/thrum-audio/tests/output_found.rs
 thrum-audio::it	output_open::failed_open_preserves_the_handle_and_starts_no_epoch	cpu	workspace	crates/thrum-audio/tests/output_open.rs
 thrum-audio::it	output_open::loss_closes_once_and_reopen_restores_current_emitter_and_music	cpu	workspace	crates/thrum-audio/tests/output_open.rs
 thrum-audio::it	output_open::open_during_pending_loss_does_not_restart_a_suspended_output	cpu	workspace	crates/thrum-audio/tests/output_open.rs
