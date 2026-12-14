@@ -167,6 +167,8 @@ pub struct NavMesh {
     cache: BTreeMap<TileId, Arc<Loaded>>,
     scratch: Vec<Primitive>,
     totals: ReadyCounts,
+    /// Saved crossings need the restored tile geometry once, before use.
+    restored_routes: bool,
 }
 
 impl NavMesh {
@@ -180,6 +182,7 @@ impl NavMesh {
             cache: BTreeMap::new(),
             scratch: Vec::new(),
             totals: ReadyCounts::default(),
+            restored_routes: false,
         }
     }
 
@@ -207,6 +210,7 @@ impl NavMesh {
     /// the state calls usable are readied again by [`Self::ready`].
     pub fn restore(&mut self, state: &NavState) {
         self.state.clone_from(state);
+        self.restored_routes = !state.routes.is_empty();
         self.resident.clear();
     }
 
@@ -501,6 +505,8 @@ impl NavMesh {
     /// that the cache lacks: from the cache by identity, then the store, then
     /// by building. `run` executes the builds, side by side if it likes; they
     /// are joined in grid order. Call it before the tick's first query.
+    /// After restore, a path whose gate entries contradict the ready tiles
+    /// is discarded and its route waits for a new search.
     pub fn ready<R>(&mut self, level: NavLevel<'_>, store: &dyn TileStore, run: R) -> ReadyCounts
     where
         R: FnOnce(&mut [BuildJob], &(dyn Fn(&mut BuildJob) + Sync)),
@@ -552,6 +558,9 @@ impl NavMesh {
                 .unwrap_or_else(|| TileBuilder::default().build(level, &agent, job.coord));
             self.place(job.coord, job.identity, tile);
             counts.built += 1;
+        }
+        if std::mem::take(&mut self.restored_routes) {
+            self.check_restored_routes();
         }
         let referenced: std::collections::BTreeSet<*const Loaded> = self
             .resident

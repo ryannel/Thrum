@@ -307,6 +307,111 @@ impl crate::NavState {
 }
 
 impl NavMesh {
+    /// Decode has no tile geometry. Once ready, discard a contradicted
+    /// path and its step together, keeping the request for normal service.
+    pub(crate) fn check_restored_routes(&mut self) {
+        let mut routes = std::mem::take(&mut self.state.routes);
+        for route in routes.values_mut() {
+            if let Some(held) = &route.held
+                && !self.valid_entries(held, route.progress, route.passed)
+            {
+                route.held = None;
+                route.next = Next::Searching;
+                route.progress = 0;
+                route.passed = 0;
+            }
+        }
+        self.state.routes = routes;
+    }
+
+    fn valid_entries(&self, held: &Held, progress: u32, passed: u32) -> bool {
+        // Stale tiles may have disappeared or changed polygon numbering.
+        // Leave those transitions to cut, but check the rest of the path.
+        let current = |poly: PolyRef| {
+            let slot = held
+                .generations
+                .binary_search_by_key(&poly.tile, |g| g.0)
+                .ok()?;
+            if self.generation(poly.tile)? != held.generations[slot].1 {
+                return None;
+            }
+            self.tile(poly.tile)
+        };
+        let mut seen = 0;
+        for (i, pair) in held.corridor.windows(2).enumerate() {
+            let (from, to) = (pair[0], pair[1]);
+            let crossing = held
+                .crossings
+                .get(seen)
+                .filter(|c| c.entry as usize == i + 1);
+            let previous = &held.crossings[..seen];
+            seen += usize::from(crossing.is_some());
+            let (Some(a), Some(b)) = (current(from), current(to)) else {
+                continue;
+            };
+            let (Some(a), Some(b)) = (
+                a.polygons.get(usize::from(from.poly)),
+                b.polygons.get(usize::from(to.poly)),
+            ) else {
+                return false;
+            };
+            let gate = b.gate.filter(|_| a.gate != b.gate);
+            if gate != crossing.map(|c| c.gate) {
+                return false;
+            }
+            if let Some(c) = crossing {
+                let Some((l, r)) = self.portal(from, to) else {
+                    return false;
+                };
+                if !self.matches_entry(held, previous, c, l, r) {
+                    return false;
+                }
+                if (seen <= passed as usize || c.index < progress)
+                    && self
+                        .state
+                        .gate(c.gate)
+                        .is_some_and(|g| !g.open && g.generation == c.generation)
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn matches_entry(
+        &self,
+        held: &Held,
+        previous: &[Crossing],
+        crossing: &Crossing,
+        l: Vector3,
+        r: Vector3,
+    ) -> bool {
+        let segment = previous.last().map_or(0, |p| p.index as usize - 1);
+        let matches = |start| {
+            let (j, point) = crate::query::gate_stop(&held.corners, segment, start, l, r);
+            j + 1 == crossing.index as usize && point == crossing.stop
+        };
+        // Held::new removed inserted stops. A gate whose generation changed
+        // since service might have been either open or shut at search time.
+        for prior in previous
+            .iter()
+            .rev()
+            .take_while(|p| p.index as usize == segment + 1)
+        {
+            if let Some(gate) = self.state.gate(prior.gate)
+                && gate.generation == prior.generation
+            {
+                if !gate.open {
+                    return matches(prior.stop);
+                }
+            } else if matches(prior.stop) {
+                return true;
+            }
+        }
+        matches(held.corners[segment])
+    }
+
     /// Set a character's route, replacing any it had. It gives Searching
     /// until the route pass has served its first search.
     pub fn set_route(&mut self, id: StableId, request: RouteRequest) {

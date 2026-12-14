@@ -604,3 +604,96 @@ fn two_gates_on_one_stretch_survive_restore() {
         Some(Next::Corner { last: true, .. })
     ));
 }
+
+#[test]
+fn restored_stops_must_match_the_gate_entry_before_walking() {
+    let mut scene = Scene::new();
+    let Some(Next::Gate { gate, stop }) = scene.mesh.next_step(GATE) else {
+        panic!("walker should be waiting at the gate");
+    };
+    assert_eq!(stop.x, n(20));
+    let bytes = encoded(scene.mesh.state());
+    let mut field = StateBytes::new(BUDGET);
+    field.record(|d| [stop.x, stop.y, stop.z].encode(d));
+    let field = field.into_bytes().unwrap();
+    let offset = bytes.windows(field.len()).position(|w| w == field).unwrap() + 8;
+    let places = scene.places.clone();
+    for x in [stop.x, ratio(255, 8), n(24), n(19), n(21), n(8), n(34)] {
+        let mut saved = bytes.clone();
+        saved[offset..offset + 4].copy_from_slice(&x.to_bits().to_le_bytes());
+        scene.places.clone_from(&places);
+        scene.mesh.restore(&decode(&saved).unwrap());
+        scene
+            .mesh
+            .ready(nav(&scene.level, &scene.gates), &NoStore, |jobs, build| {
+                jobs.iter_mut().for_each(build);
+            });
+        if x == stop.x {
+            assert_eq!(encoded(scene.mesh.state()), bytes);
+        } else {
+            assert_eq!(
+                scene.mesh.next_step(GATE),
+                Some(Next::Searching),
+                "stop {x:?}"
+            );
+            assert_eq!(scene.mesh.route(GATE).unwrap().corners_left, []);
+            assert_eq!(scene.mesh.next_step(ARRIVED), Some(Next::Arrived));
+        }
+        for tick in 0..70 {
+            scene.tick();
+            assert!(scene.places[&GATE].x < stop.x, "stop {x:?}, tick {tick}");
+            if tick > 0 {
+                assert_eq!(scene.mesh.next_step(GATE), Some(Next::Gate { gate, stop }));
+            }
+        }
+        scene.mesh.set_gate_open(gate, true);
+        for _ in 0..16 {
+            scene.tick();
+        }
+        assert!(scene.places[&GATE].x > n(21));
+    }
+}
+
+#[test]
+fn a_stale_entry_and_a_previous_gate_step_survive_restore() {
+    let mut scene = Scene::new();
+    let Some(step @ Next::Gate { stop, .. }) = scene.mesh.next_step(GATE) else {
+        panic!("walker should be waiting at the gate");
+    };
+    let original = encoded(scene.mesh.state());
+    let restore = |scene: &mut Scene, bytes: &[u8]| {
+        scene.mesh.restore(&decode(bytes).unwrap());
+        scene
+            .mesh
+            .ready(nav(&scene.level, &scene.gates), &NoStore, |jobs, build| {
+                jobs.iter_mut().for_each(build);
+            });
+        assert_eq!(encoded(scene.mesh.state()), bytes);
+    };
+    assert!(scene.mesh.level_changed(stop, stop).contains(&[2, 0]));
+    let stale = encoded(scene.mesh.state());
+    restore(&mut scene, &stale);
+    let at = scene.places[&GATE];
+    scene.tick();
+    assert_eq!(scene.places[&GATE], at);
+    scene
+        .mesh
+        .build_pending(nav(&scene.level, &scene.gates), &mut TileBuilder::default());
+    scene.tick();
+    scene.tick();
+    assert_eq!(scene.mesh.next_step(GATE), Some(step));
+
+    restore(&mut scene, &original);
+    // The new goal is on the approach side. The pass that serves the new
+    // path still gives the old gate step even though the path has no gate.
+    let (west, _) = across(n(6));
+    assert!(scene.mesh.set_route_goal(GATE, west));
+    scene.tick();
+    assert_eq!(scene.mesh.next_step(GATE), Some(step));
+    let served = encoded(scene.mesh.state());
+    restore(&mut scene, &served);
+    scene.tick();
+    assert!(
+        matches!(scene.mesh.next_step(GATE),Some(Next::Corner { at,last:true }) if at.x == west.x)
+    );
+}

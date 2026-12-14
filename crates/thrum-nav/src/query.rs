@@ -357,20 +357,7 @@ impl NavMesh {
             let Some(state) = self.state().gate(gate) else {
                 continue;
             };
-            // The first stretch at or after the last stop that crosses the portal.
-            let mut found = None;
-            for j in segment..corners.len().saturating_sub(1) {
-                if let Some(point) = crossing_point(corners[j], corners[j + 1], l, r) {
-                    found = Some((j, point));
-                    break;
-                }
-            }
-            let (j, stop) = found.unwrap_or_else(|| {
-                let j = segment.min(corners.len().saturating_sub(2));
-                let middle = (l + r) / n(2);
-                let (_, point) = closest_on_segment(corners[j], corners[j + 1], middle);
-                (j, point)
-            });
+            let (j, stop) = gate_stop(corners, segment, corners[segment], l, r);
             let shut = !state.open;
             let mut corner = j + 1;
             if shut {
@@ -520,7 +507,7 @@ impl NavMesh {
     }
 
     /// The portal between two neighbouring polygons, as (left, right).
-    fn portal(&self, from: PolyRef, to: PolyRef) -> Option<(Vector3, Vector3)> {
+    pub(crate) fn portal(&self, from: PolyRef, to: PolyRef) -> Option<(Vector3, Vector3)> {
         let mut portal = None;
         self.neighbors(from, |next, l, r| {
             if next == to && portal.is_none() {
@@ -965,6 +952,27 @@ impl NavMesh {
             }
         }
     }
+}
+
+/// The first stretch crossing the entry portal, or the projection used
+/// when rounding leaves no intersection. A prior shut gate may shorten
+/// the first stretch without changing its end.
+pub(crate) fn gate_stop(
+    corners: &[Vector3],
+    segment: usize,
+    start: Vector3,
+    l: Vector3,
+    r: Vector3,
+) -> (usize, Vector3) {
+    let mut from = start;
+    for (j, &to) in corners.iter().enumerate().skip(segment + 1) {
+        if let Some(point) = crossing_point(from, to, l, r) {
+            return (j - 1, point);
+        }
+        from = to;
+    }
+    let (_, point) = closest_on_segment(start, corners[segment + 1], (l + r) / n(2));
+    (segment, point)
 }
 
 /// Where the stretch from `a` to `b` crosses the portal from `l` to `r` on
