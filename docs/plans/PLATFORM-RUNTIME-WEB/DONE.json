@@ -34,7 +34,7 @@
         },
         {
           "id": "WP2.3",
-          "statement": "On the proving ground Chrome submits and presents moving frames in all four diagnostic combinations. Counts reconcile, completed targets incur no avoidable skipped callback and requested reports retain their frame identity or a counted refusal.",
+          "statement": "Chrome submits and presents moving frames in all four diagnostic combinations with reconciled callback counts and no avoidable skip on completed targets. In both enabled rows the live profiler receives exactly one fresh GPU sample per supported request with capacity, in submission order with the original generation, submission and resolved pass timings. The delayed-map control proves fresh delivery before saturation and from the first eligible submission after release. Refusals require the design's independent evidence of unavailability.",
           "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check.py",
           "lock": "chrome",
           "target": "chrome-webgpu",
@@ -43,8 +43,8 @@
         },
         {
           "id": "WP2.4",
-          "statement": "The fix reduces the reproduced cause at unchanged output and in-flight capacity.",
-          "ask": "Does the repeated Chrome comparison show fewer avoidable occupied callbacks or less work at the identified bottleneck with matching scene output, and does the production change remove that cause while preserving capture and native timing?",
+          "statement": "The reproduced bottleneck costs less at matched scene output, profiler delivery and in-flight capacity.",
+          "ask": "Do repeated Chrome traces show fewer avoidable occupied callbacks or less work at the identified cause after accounting for samples delivered per submission, with unchanged scene output and no credit for dropped timing work? Does the production fix preserve capture and native timing?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": ""

@@ -59,3 +59,8 @@
 
 - 2026-12-14 WP3 follows WP2 at the same priority. The owner reported missing browser GPU feedback
   with all casters disabled. A skipped pass is a hypothesis. This is separate from empty draw warnings.
+
+- 2026-12-14 Design review 2, Must Fix 1. WP2.3 tracks resolved timings into the live profiler
+  through saturation and recovery. WP2.4 excludes gains from reduced delivery.
+- 2026-12-14 Must Fix 2. Replaced the empty bucket assumption with ATMOSPHERE WP26, which
+  traces the actual issuer and checks the repair in Chrome independently of WP3.

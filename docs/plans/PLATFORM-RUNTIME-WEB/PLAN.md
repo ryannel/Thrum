@@ -12,6 +12,7 @@ The browser shell in `thrum_app::web` (gate G3b). [Design](DESIGN.md) · [log](L
 Take [River Bend priority](../ARCHITECTURE.md#river-bend-priority) after round one. Reproduce on
 Thrum's proving ground. Keep the outside runs private and out of tests, evidence and Git.
 Build the browser check in the working folder and retain the deterministic regression in the engine.
+Verify live profiler delivery through map pressure and recovery. ATMOSPHERE WP26 owns the Sun warning.
 The two original [follow-ups](DESIGN.md#follow-ups) remain outside this repair.
 
 ## WP3 Chrome keeps feeding GPU time to the governor when Sun shadows drop out

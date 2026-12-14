@@ -30,7 +30,7 @@ ambient occlusion to the default path".
 [One table for the forward light group's bindings](#one-table-for-the-forward-light-groups-bindings-wp23)
 governs WP23 and [the reflection prefilter](#the-reflection-prefilter-wp24) governs WP24, both added on
 13 December for the code review's two must-fix findings in this module.
-[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25 between those two packages.
+[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25, followed by [empty Sun draws](#empty-sun-draws-wp26) before WP24.
 
 **The owner's bar, 17 November 2026:** "Ok let's lower the bar." Thrum is a game engine, and the aim is the most
 plausible result as fast as possible, not physical accuracy. Rendering work is judged against its inspection list at
@@ -3238,6 +3238,26 @@ aerial read remain ATMOSPHERE's responsibility.
 
 Use only engine-owned controls and captures for proof. Review the moving view against the existing
 Red Dead Redemption 2 mist bar, with the owner's soft fade into forest as the deciding cue.
+
+## Empty Sun draws (WP26)
+
+Reproduce the zero-instance warning on hardware Chrome WebGPU with a small engine scene through
+production scene preparation. Correlate the unfiltered warning and Sun pass label with the encoded
+draw, its instance source and the scene input that reaches it. The mesh route drops empty segments.
+Check the fallback active count and contribution draws as candidates until the trace identifies
+the issuer. A fabricated empty bucket cannot establish reachability.
+
+At the issuing encoder skip only a direct draw whose instance count is known to be zero. Keep the
+pass's required depth clear and other caster contributions. Leave indirect commands and their
+GPU-written counts alone, without a CPU readback or a decision based on a direct count.
+
+Replay the same input in a fresh Chrome context on each build. Compare raw warnings and encoded
+calls before and after to exclude filtering or warning suppression. Probe shadow depth at a known
+caster footprint, then remove the caster on the same target where a clear is required and restore
+it. Require the populated control depth, the clear value without stale depth, then the original
+shadow again. Include a populated contribution with the empty draw if they coexist. Exercise GPU
+culling with a populated caster and compare its shadow to Direct. Only Chrome can tie the actual
+browser diagnostic to the submitted pass. Keep probes and tracing out of ordinary frames.
 
 ## The reflection prefilter (WP24)
 

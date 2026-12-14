@@ -1680,3 +1680,7 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   now runs its four draws independently of the exposure and haze probes. The stored reflection checks
   share one prepared scene and device, keeping all assertions and the device case count. The timeout
   is unchanged. See `.orchestrate/evidence/ATMOSPHERE/WP23/review.md` for the rerun.
+
+- 2026-12-14 PLATFORM-RUNTIME-WEB design review 2, Must Fix 2. Scheduled WP26 after WP25.
+  Trace a reachable Sun draw in Chrome and verify its removal, depth clears, populated shadows
+  and GPU ownership of indirect counts.

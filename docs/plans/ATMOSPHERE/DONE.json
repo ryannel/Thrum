@@ -1433,6 +1433,35 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP26",
+      "name": "Chrome draws Sun shadows without a zero-instance warning",
+      "status": "not_started",
+      "quality_bar": "The same Sun shadow depth and required clears in hardware Chrome, with the confirmed empty call gone at source.",
+      "items": [
+        {
+          "id": "WP26.1",
+          "statement": "A reachable engine scene identifies the zero-instance Sun draw in Chrome. The encoder omits the known empty direct call and preserves GPU ownership of indirect counts.",
+          "target": "chrome-webgpu",
+          "ask": "Which scene input, pass label and encoded call produced the recorded Chrome warning? Does the production change skip that empty call while leaving indirect submissions and GPU-written counts independent of CPU instance counts and readback?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP26.2",
+          "statement": "Replaying the reproducer in hardware Chrome removes both the traced empty call and the unfiltered zero-instance warning. The populated, cleared and restored depth probes match their controls, including any concurrent populated contribution. The GPU-culled caster casts the same shadow as Direct.",
+          "target": "chrome-webgpu",
+          "check": "python3 .orchestrate/evidence/ATMOSPHERE/WP26/check.py",
+          "lock": "chrome",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP24",
       "name": "Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome",
       "status": "not_started",

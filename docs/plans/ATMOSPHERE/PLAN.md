@@ -66,7 +66,7 @@ Keep separate controls for the two transitions. Hand the night and low-Sun selec
 
 ## WP23 A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed
 
-After track 12 round one, take the owner's valley findings in order WP23, WP25, then resume with WP24.
+After track 12 round one, take the owner's valley findings in order WP23, WP25, WP26, then resume with WP24.
 WP23 also closes GAP2-2. Move WATERS' mapping off 30 and leave every other number in place.
 Name the CPU tests `light_group_binding…` and the device test `sky_overlay_with_sun_path…`, which the checks
 select. `sun_path.rs` is `WATERS`' and `wetness.rs` is `PUDDLES`': change only where each gets its number.
@@ -77,6 +77,11 @@ select. `sun_path.rs` is `WATERS`' and `wetness.rs` is `PUDDLES`': change only w
 Use a fresh engine scene and the production Shade contribution. Keep the private report, probe, assets and
 captures out of tests, qualification and Git. Name the small device test `ground_fog_sun_visibility`.
 [Low Sun in ground fog](DESIGN.md#low-sun-in-ground-fog-wp25)
+
+## WP26 Chrome draws Sun shadows without a zero-instance warning
+
+Follow [empty Sun draws](DESIGN.md#empty-sun-draws-wp26) independently of the browser timing work.
+Use engine-owned inputs and keep the Chrome check and paired traces in the WP26 working folder.
 
 ## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
 

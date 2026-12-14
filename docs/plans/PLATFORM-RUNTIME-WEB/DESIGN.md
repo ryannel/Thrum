@@ -259,12 +259,23 @@ light render control. Require a reproducible reduction in the attributed work or
 blocked admissions at equal output, with the original failing case exercised. Keep inconclusive
 busy runs separate. No absolute cadence threshold or display qualification follows from this test.
 
-**Empty Sun draws.** [ATMOSPHERE's WP13 ruling](../ARCHITECTURE.md) covers
-`synthetic/shadow.rs`. Its direct caster loop encodes `0..draw.instances` even for zero.
-Give ATMOSPHERE the Chrome warning and pass label from an empty caster bucket alongside a
-populated one. Omit known empty draws at the encoder, preserving depth clears, contributions
-and indirect draws whose counts the GPU owns. Verify the warning disappears with the populated
-shadow intact. No console filtering in WebShell. This is a separate owner repair.
+**Profiler delivery (decision 1).** In both timing-on rows enable the live
+[profiler](../CREATOR/DESIGN.md) on timestamp-capable Chrome. Trace the profile window's intake
+before eviction, independently of the page's capped report. Match each supported, requested
+submission with free report capacity to exactly one usable GPU sample in submission order after
+drain. Match device generation, submission and pass timings back to that submission's resolved
+queries across slot reuse. Record capacity and outstanding reservations at demand and their
+release. A refusal needs evidence of exhausted storage, missing capability or a concrete device
+or query failure. An unsupported or faulted run cannot qualify the comparison.
+
+In a separate Chrome control delay collection of optional maps until storage fills, then release
+them while moving. Require distinct fresh samples before pressure and from new submissions
+starting with the first eligible one after capacity returns. Draining old reports alone fails.
+Leave the rate under saturation open. Compare work at matched diagnostic output, accounting for
+delivered samples per submission. Exclude savings from lost reports.
+
+**Empty Sun draws.** [ATMOSPHERE WP26](../ATMOSPHERE/DESIGN.md#empty-sun-draws-wp26)
+owns reproduction and repair independently of WP2 admission and WP3 governor feedback.
 
 ## Browser GPU feedback without Sun shadows (WP3)
 
