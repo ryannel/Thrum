@@ -30,7 +30,7 @@ type Failure = Box<dyn Error>;
     clippy::cast_possible_truncation,
     reason = "bounded terrain coordinates submitted as f32"
 )]
-fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> {
+fn scene(amount: f64, forest: bool) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> {
     let heights: Vec<f64> = serde_json::from_slice(&std::fs::read("tmp/ridge/heights.json")?)?;
     let origin = [-320., -500.];
     let nodes = heights
@@ -167,7 +167,14 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
         .step(0.01)
         .default(0.)
         .add()?;
-    let camera = |x| Camera::look_at([x, 2., 0.], [x, 9.34, -100.], 34.);
+    // Keep the low Sun inside the forest framing throughout the crossing.
+    let camera = move |x| {
+        if forest {
+            Camera::look_at([x, 2., 0.], [x, 12.5, -100.], 13.)
+        } else {
+            Camera::look_at([x, 2., 0.], [x, 9.34, -100.], 34.)
+        }
+    };
     let path = water
         .sun_path_provider()
         .ok_or("missing caustic provider")?;
@@ -209,8 +216,8 @@ fn main() -> Result<(), Failure> {
         _ => return Err("select portable or native".into()),
     };
     let amount = args.next().ok_or("fog amount")?.parse()?;
-    let (game, tap) = scene(amount)?;
-    let mode = args.next().ok_or("linear, still, motion or cost")?;
+    let mode = args.next().ok_or("linear, still, forest, motion or cost")?;
+    let (game, tap) = scene(amount, matches!(mode.as_str(), "forest" | "motion"))?;
     let station = args
         .next()
         .map(|arg| arg.parse::<f32>())
@@ -277,41 +284,19 @@ fn main() -> Result<(), Failure> {
     }
     tick = 0;
     run.invalidate_history();
-    let motion = mode == "motion";
-    let mut clock = thrum_app::offscreen::clock::OpportunityClock::new(
-        std::time::Instant::now(),
-        30,
-        thrum_app::offscreen::clock::Timebase::Elapsed,
-    )?;
+    eprintln!("reconstruction {:?}", run.host().resolved_reconstructor());
+    if mode == "motion" {
+        return crossing(&mut run, &dir);
+    }
     let mut timed = 0;
-    for i in 0..if motion {
-        200
-    } else if cost {
-        36
-    } else {
-        12
-    } {
-        if motion {
-            let next = clock.next_opportunity();
-            let elapsed = next.scenario_time.as_secs_f32();
-            let station = 38. * (1. - (elapsed.min(6.) * std::f32::consts::PI / 3.).cos());
-            run.parameters(&format!(r#"{{"ridge.station":{station}}}"#))?;
-            if !run.step_for(&next)?.submitted {
-                continue;
-            }
-            eprintln!("{i} {elapsed} {station}");
-            if elapsed > 6.2 {
+    for i in 0..if cost { 36 } else { 12 } {
+        loop {
+            tick += 1;
+            if run
+                .step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?
+                .submitted
+            {
                 break;
-            }
-        } else {
-            loop {
-                tick += 1;
-                if run
-                    .step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?
-                    .submitted
-                {
-                    break;
-                }
             }
         }
         gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
@@ -329,9 +314,7 @@ fn main() -> Result<(), Failure> {
         }
         if !cost {
             let image = submitted(&mut run, &gpu.device);
-            if motion {
-                std::fs::write(dir.join(format!("{i:04}.rgba")), &image.rgba)?;
-            } else if i == 0 || i == 11 {
+            if i == 0 || i == 11 {
                 eprintln!("{i} {:?} {:?}", image.extent, image.exposure_gpu_words);
                 if linear {
                     std::fs::write(dir.join(format!("{i}.rgba16f")), &image.rgba)?;
@@ -370,6 +353,64 @@ fn main() -> Result<(), Failure> {
     }
     Ok(())
 }
+fn crossing(run: &mut Offscreen<SkyGame>, dir: &std::path::Path) -> Result<(), Failure> {
+    use std::{collections::BTreeMap, io::Write};
+    use thrum_app::offscreen::clock::{OpportunityClock, Timebase};
+    let mut clock = OpportunityClock::new(std::time::Instant::now(), 30, Timebase::Elapsed)?;
+    let mut ledger = std::fs::File::create(dir.join("motion.tsv"))?;
+    let mut pending = BTreeMap::new();
+    let mut count = 0;
+    let mut finished = false;
+    loop {
+        while let Some(sample) = run.completed()? {
+            if let Some(times) = sample.gpu_pass_ns {
+                for pass in times.passes() {
+                    writeln!(
+                        ledger,
+                        "pass\t{}\t{}\t{}",
+                        sample.submission_order, pass.name, pass.nanoseconds
+                    )?;
+                }
+            }
+        }
+        while let Some(image) = run.image()? {
+            let order = image.sample.submission_order;
+            let (elapsed, station) = pending.remove(&order).ok_or("unknown motion frame")?;
+            writeln!(ledger, "frame\t{count}\t{order}\t{elapsed}\t{station}")?;
+            std::fs::write(dir.join(format!("{count:04}.rgba")), &image.rgba)?;
+            count += 1;
+            run.recycle(image);
+        }
+        if finished && pending.is_empty() {
+            break;
+        }
+        let next = clock.next_opportunity();
+        let elapsed = next.scenario_time.as_secs_f32();
+        if elapsed > 45. {
+            return Err("unretired motion frames".into());
+        }
+        if !finished && pending.len() < 3 {
+            let t = ((elapsed - 1.) / 12.).clamp(0., 1.);
+            let station = 38. * (1. - (t * std::f32::consts::TAU).cos());
+            run.parameters(&format!(r#"{{"ridge.station":{station}}}"#))?;
+            if run.step_for(&next)?.submitted {
+                pending.insert(
+                    run.last_submission().ok_or("missing frame number")?,
+                    (elapsed, station),
+                );
+                finished = elapsed >= 14.;
+            }
+            if let Some(error) = run.host().contribution_error() {
+                return Err(error.to_owned().into());
+            }
+        }
+    }
+    if run.omissions() != 0 || count < 24 {
+        return Err(format!("{count} frames, {} omissions", run.omissions()).into());
+    }
+    Ok(())
+}
+
 fn completed(run: &mut Offscreen<SkyGame>) -> thrum_render::runtime::FrameSample {
     thrum_test_support::wait::until("ridge frame", Duration::from_secs(30), || {
         run.completed().expect("frame timing")
