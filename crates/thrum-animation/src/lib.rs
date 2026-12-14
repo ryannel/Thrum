@@ -28,7 +28,7 @@ mod leg;
 mod look;
 mod sample;
 mod tiers;
-pub use tiers::{MidPose, Tier};
+pub use tiers::{MidPose, Tier, TierState};
 
 use std::sync::Arc;
 

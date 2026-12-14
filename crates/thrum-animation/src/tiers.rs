@@ -30,6 +30,73 @@ impl Tier {
     }
 }
 
+/// Tick-stepped tier hysteresis for one instance across its active views.
+///
+/// Advance once per published tick with [`Self::advance`] and query at a
+/// presentation fraction with [`Self::sample`], which does not mutate the
+/// retained hysteresis state. A view absent from a tick drops back to
+/// [`Tier::Far`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TierState {
+    views: Vec<(u64, Tier)>,
+    next: Vec<(u64, Tier)>,
+}
+
+impl TierState {
+    /// Hysteresis tier currently retained for `view`, or [`Tier::Far`] when
+    /// that view did not see the instance on the last advanced tick.
+    #[must_use]
+    pub fn tier_for(&self, view: u64) -> Tier {
+        self.views
+            .iter()
+            .find(|&&(id, _)| id == view)
+            .map_or(Tier::Far, |&(_, tier)| tier)
+    }
+
+    /// Richest tier currently retained across all active views.
+    #[must_use]
+    pub fn richest(&self) -> Tier {
+        self.views
+            .iter()
+            .fold(Tier::Far, |best, &(_, tier)| best.max(tier))
+    }
+
+    /// Advance every view's hysteresis state for one published tick and return
+    /// the richest tier requested.
+    pub fn advance(&mut self, views: impl IntoIterator<Item = (u64, f32)>) -> Tier {
+        self.next.clear();
+        let mut richest = Tier::Far;
+        for (view, pixels) in views {
+            let tier = self.tier_for(view).select(pixels);
+            if let Some((_, existing)) = self.next.iter_mut().find(|(id, _)| *id == view) {
+                *existing = (*existing).max(tier);
+            } else {
+                self.next.push((view, tier));
+            }
+            richest = richest.max(tier);
+        }
+        std::mem::swap(&mut self.views, &mut self.next);
+        richest
+    }
+
+    /// Evaluate the richest tier at a presentation fraction without mutating
+    /// the tick-stepped hysteresis state.
+    #[must_use]
+    pub fn sample(&self, views: impl IntoIterator<Item = (u64, f32)>) -> Tier {
+        let mut richest = Tier::Far;
+        for (view, pixels) in views {
+            richest = richest.max(self.tier_for(view).select(pixels));
+        }
+        richest
+    }
+
+    /// Reset all retained view tiers back to [`Tier::Far`].
+    pub fn clear(&mut self) {
+        self.views.clear();
+        self.next.clear();
+    }
+}
+
 /// A pair of adjacent local poses, retained per instance of a single rig.
 #[derive(Default)]
 pub struct MidPose {

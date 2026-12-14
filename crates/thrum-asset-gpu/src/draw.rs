@@ -84,9 +84,16 @@ impl Bound {
         }
     }
 
-    /// Whether a frame drawing this set dispatches any cull work.
+    /// Whether a frame drawing this set dispatches any rigid meshlet cull work.
     pub(crate) fn culls(&self, views: &[thrum_render::contribution::SecondaryViewFrame]) -> bool {
         self.visible.is_some() || self.culls_views(views)
+    }
+
+    /// Whether a frame drawing this set dispatches far-skin selection compute work.
+    pub(crate) fn selects_far(&self) -> bool {
+        self.skins
+            .iter()
+            .any(crate::skin::draw::Instance::selects_far)
     }
 
     pub(crate) fn select_lods(&self, frame: &ContributionFrame) {

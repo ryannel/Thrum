@@ -157,6 +157,14 @@ pub(super) struct Batch {
     indirect: bool,
 }
 
+pub(crate) fn args_usage(path: CookedDrawPath) -> U {
+    if path == CookedDrawPath::Indirect {
+        U::STORAGE | U::COPY_DST | U::INDIRECT
+    } else {
+        U::STORAGE
+    }
+}
+
 fn buffer(device: &wgpu::Device, size: u64, usage: U) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(LABEL),
@@ -170,7 +178,7 @@ impl Batch {
     fn list(&self, device: &wgpu::Device, far: &Far, view: View) -> List {
         let pairs = buffer(device, 2 * self.input.size(), U::STORAGE);
         let history = buffer(device, self.input.size(), U::STORAGE);
-        let args = buffer(device, 20, U::STORAGE | U::COPY_DST | U::INDIRECT);
+        let args = buffer(device, 20, args_usage(far.path));
         let params = buffer(
             device,
             size_of::<Selection>() as u64,
@@ -214,6 +222,10 @@ impl Batch {
         }
     }
 
+    pub(super) fn has_active_lists(&self) -> bool {
+        self.lists.iter().any(|l| l.active)
+    }
+
     fn count(&self) -> u32 {
         u32::try_from(self.members.len()).expect("storage buffer capacity")
     }
@@ -255,11 +267,13 @@ impl Batch {
                 + thrum_asset::animation::MAX_REACH_CORRECTION;
             let params = Selection::new(index, self.indirect, view, frame, views, radius);
             queue.write_buffer(&list.params, 0, bytemuck::bytes_of(&params));
-            queue.write_buffer(
-                &list.args,
-                0,
-                bytemuck::cast_slice(&[instances[self.members[0]].resident.count, 0, 0, 0, 0]),
-            );
+            if self.indirect {
+                queue.write_buffer(
+                    &list.args,
+                    0,
+                    bytemuck::cast_slice(&[instances[self.members[0]].resident.count, 0, 0, 0, 0]),
+                );
+            }
         }
         self.records.clear();
         for &idx in &self.members {

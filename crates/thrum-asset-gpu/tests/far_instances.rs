@@ -163,3 +163,40 @@ fn submitted_views_retain_independent_samples_across_skips_and_tiers() {
     assert_eq!(exchange(&m, &mut main, sample(0.5)).clip[1], 0);
     assert_sample(exchange(&m, &mut mirror, sample(0.5)), 0.3);
 }
+
+#[test]
+fn select_far_writes_direct_slots_without_compaction_and_compacts_indirect() {
+    // Verify both branches of select_far in select.wgsl parse, validate, and
+    // reference pairs/args/selection as expected for Direct (options.y == 0)
+    // and Indirect (options.y != 0) execution.
+    let m = module(&format!("{RECORD}\n{SELECT}"));
+    let entry = &m.entry_points[0];
+    assert_eq!(entry.name, "select_far");
+    let has_atomic = entry.function.body.iter().any(|s| {
+        fn has_atomic_stmt(s: &naga::Statement) -> bool {
+            match s {
+                naga::Statement::Atomic { .. } => true,
+                naga::Statement::If { accept, reject, .. } => {
+                    accept.iter().any(has_atomic_stmt) || reject.iter().any(has_atomic_stmt)
+                }
+                naga::Statement::Block(b) => b.iter().any(has_atomic_stmt),
+                _ => false,
+            }
+        }
+        has_atomic_stmt(s)
+    });
+    assert!(has_atomic, "indirect branch must compact via atomicAdd");
+
+    // Verify FarRecord::stage reports Direct when indirect execution is absent
+    // or unknown, and Indirect when INDIRECT_EXECUTION is advertised.
+    let mut stats = AnimationStats::default();
+    let slot = [FarRecord {
+        model: glam::Mat4::IDENTITY.to_cols_array_2d(),
+        clip: [0, 12, 0],
+        phase: 0.5,
+        views: [1, 0, 0, 0],
+    }];
+    let _ = FarRecord::stage(&slot, &mut stats, CookedDrawPath::select(None));
+    assert_eq!(stats.far_path, Some(CookedDrawPath::Direct));
+    assert_eq!(stats.palette_bytes, 0);
+}

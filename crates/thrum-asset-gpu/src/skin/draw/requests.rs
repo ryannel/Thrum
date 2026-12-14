@@ -1,13 +1,36 @@
 //! One decision per camera or Sun layer, made before advancing a body.
 use super::{ContributionFrame, Mat4, SecondaryViewFrame, ShadowBounds, Vec3, Visible};
-use thrum_animation::Tier;
+use thrum_animation::{Tier, TierState};
 use thrum_render::contribution::{SunLayerKey, SunLayers};
+
+const CAMERA_MAIN: u64 = 0;
+
+fn camera_key(slot: usize) -> u64 {
+    1 + slot as u64
+}
+
+fn shadow_key(key: SunLayerKey) -> u64 {
+    match key {
+        SunLayerKey::Height => 1 << 32,
+        SunLayerKey::Cascade {
+            slot,
+            cascade,
+            sample,
+        } => {
+            let slot_id = slot.map_or(0, |s| s + 1) as u64;
+            (2 << 32) | (slot_id << 16) | ((cascade as u64) << 8) | (sample as u64)
+        }
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Requests {
-    cameras: [Tier; 5],
-    shadows: Vec<(SunLayerKey, Tier)>,
-    pending: Vec<(SunLayerKey, Tier)>,
+    committed: TierState,
+    committed_tick: Option<u64>,
+    tentative: TierState,
+    tentative_tick: Option<u64>,
+    views: Vec<(u64, f32)>,
+    shadows: Vec<SunLayerKey>,
 }
 
 fn pixels(matrix: [[f32; 4]; 4], height: f32, centre: Vec3, radius: f32) -> f32 {
@@ -18,7 +41,7 @@ fn pixels(matrix: [[f32; 4]; 4], height: f32, centre: Vec3, radius: f32) -> f32 
 
 impl Requests {
     pub(super) fn casts(&self, key: SunLayerKey) -> bool {
-        self.shadows.iter().any(|&(k, _)| k == key)
+        self.shadows.contains(&key)
     }
 
     fn layers<const N: usize>(
@@ -36,22 +59,34 @@ impl Requests {
                 local
             };
             if reaches && layer.overlaps(bounds) {
-                let previous = self
-                    .shadows
-                    .iter()
-                    .find(|&&(k, _)| k == layer.key)
-                    .map_or(Tier::Far, |&(_, t)| t);
-                self.pending.push((
-                    layer.key,
-                    previous.select(diameter / layer.metres_per_texel),
-                ));
+                if !self.shadows.contains(&layer.key) {
+                    self.shadows.push(layer.key);
+                }
+                self.views
+                    .push((shadow_key(layer.key), diameter / layer.metres_per_texel));
             }
         }
+    }
+
+    fn resolve_tick(&mut self, tick: u64) -> Tier {
+        if self.committed_tick == Some(tick) {
+            self.tentative.clone_from(&self.committed);
+            self.tentative_tick = self.committed_tick;
+            return self.committed.sample(self.views.iter().copied());
+        }
+        if self.committed_tick.is_some_and(|old| tick < old) {
+            self.tentative.clear();
+        } else {
+            self.tentative.clone_from(&self.committed);
+        }
+        self.tentative_tick = Some(tick);
+        self.tentative.advance(self.views.iter().copied())
     }
 
     #[expect(clippy::cast_precision_loss, reason = "viewport fits exactly in f32")]
     pub(super) fn select(
         &mut self,
+        tick: u64,
         frame: &ContributionFrame,
         views: &[SecondaryViewFrame],
         visible: Visible,
@@ -59,27 +94,31 @@ impl Requests {
         r: f32,
         bounds: Option<ShadowBounds>,
     ) -> Tier {
-        let mut richest = Tier::Far;
+        self.views.clear();
+        self.shadows.clear();
         if visible.main {
-            self.cameras[0] = self.cameras[0].select(pixels(
-                frame.unjittered_view_proj,
-                frame.render_extent[1] as f32,
-                centre,
-                r,
+            self.views.push((
+                CAMERA_MAIN,
+                pixels(
+                    frame.unjittered_view_proj,
+                    frame.render_extent[1] as f32,
+                    centre,
+                    r,
+                ),
             ));
-            richest = self.cameras[0];
         }
         let mut any = false;
         for view in views {
             if visible.in_view(view.index) {
-                let t = &mut self.cameras[1 + view.index];
-                *t = t.select(pixels(
-                    view.record.unjittered_view_proj,
-                    view.record.extent[1],
-                    centre,
-                    r,
+                self.views.push((
+                    camera_key(view.index),
+                    pixels(
+                        view.record.unjittered_view_proj,
+                        view.record.extent[1],
+                        centre,
+                        r,
+                    ),
                 ));
-                richest = richest.max(*t);
             }
             if let Some(b) = bounds {
                 let local = view.sun_casters.is_some_and(|v| v.overlaps(b));
@@ -91,13 +130,25 @@ impl Requests {
             let local = frame.sun_casters.is_some_and(|v| v.overlaps(b));
             self.layers(&frame.sun_layers, b, 2. * r, local, local || any);
         }
-        std::mem::swap(&mut self.shadows, &mut self.pending);
-        self.pending.clear();
-        self.shadows.iter().fold(richest, |t, &(_, s)| t.max(s))
+        self.resolve_tick(tick)
+    }
+
+    pub(super) fn submitted(&mut self, advanced: bool) {
+        if advanced {
+            self.committed.clone_from(&self.tentative);
+            self.committed_tick = self.tentative_tick;
+        }
     }
 
     pub(super) fn has_shadow(&self) -> bool {
         !self.shadows.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(super) fn select_views(&mut self, tick: u64, views: &[(u64, f32)]) -> Tier {
+        self.views.clear();
+        self.views.extend_from_slice(views);
+        self.resolve_tick(tick)
     }
 }
 

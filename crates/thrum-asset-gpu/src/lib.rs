@@ -863,6 +863,14 @@ impl Live {
             .is_some_and(|bound| bound.culls(&self.secondary_views))
     }
 
+    fn selects_far(&self) -> bool {
+        self.draw_pipelines().skin.is_some() && self.drawn().is_some_and(draw::Bound::selects_far)
+    }
+
+    fn computes(&self) -> bool {
+        self.culls() || self.selects_far()
+    }
+
     /// The material replacement this frame draws instead of the accepted mesh pipeline.
     fn sample_skins(&mut self, frame: &ContributionFrame) {
         self.animation = self.drawn().map_or_else(AnimationStats::default, |bound| {
@@ -1895,7 +1903,7 @@ impl SceneContribution for CookedAssets {
         self.live
             .as_ref()
             .filter(|live| live.generation == frame.generation)
-            .is_some_and(Live::culls)
+            .is_some_and(Live::computes)
     }
 
     fn encode_compute(&mut self, pass: &mut wgpu::ComputePass<'_>, frame: &ContributionFrame) {

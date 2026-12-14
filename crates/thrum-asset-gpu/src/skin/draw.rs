@@ -550,6 +550,12 @@ impl Instance {
         }
     }
 
+    pub(crate) fn selects_far(&self) -> bool {
+        self.batch
+            .as_ref()
+            .is_some_and(|batch| batch.borrow().has_active_lists())
+    }
+
     fn draw(&self, pass: &mut wgpu::RenderPass<'_>, palette_group: u32) {
         pass.set_bind_group(palette_group, &self.group, &[]);
         pass.set_vertex_buffer(0, self.resident.vertices.slice(..));
@@ -559,6 +565,7 @@ impl Instance {
 
     fn admit(
         &self,
+        tick: u64,
         frame: &ContributionFrame,
         views: &[SecondaryViewFrame],
         shadows: bool,
@@ -590,7 +597,7 @@ impl Instance {
             });
         let (tier, caster) = if self.placement.tiers {
             let mut requests = self.requests.borrow_mut();
-            let tier = requests.select(frame, views, visible, centre, r, caster);
+            let tier = requests.select(tick, frame, views, visible, centre, r, caster);
             (tier, caster.filter(|_| requests.has_shadow()))
         } else {
             (Tier::Near, caster)
@@ -691,7 +698,11 @@ impl Instance {
         }
         let model = sample.model(self.base_model);
         let reaches = sample.reach.iter().any(Option::is_some);
+        let tick = locomotion.map_or(frame.time.tick, |(locomoted, _)| {
+            presented(locomoted, frame).0
+        });
         let Some(tier) = self.admit(
+            tick,
             frame,
             views,
             shadows && sample.casts_shadows,
@@ -943,6 +954,7 @@ impl Instance {
 
     pub(crate) fn submitted(&self, advanced: bool) {
         self.submitted_shadow_only.set(self.shadow_only.get());
+        self.requests.borrow_mut().submitted(advanced);
         if !advanced {
             return;
         }
