@@ -424,10 +424,16 @@ fn walk_on_mesh(
     level: &FixedLevel,
     start: Vector3,
     motion: Vector3,
+    drinking: &[Errand],
     counts: &mut HerdCounts,
 ) -> Vector3 {
     let end = walk(level, start, motion);
-    if mesh.nearest_point(end).is_none() && mesh.nearest_point(start).is_some() {
+    // A slide can reach the water even within snapping distance of the mesh.
+    // Only the holder steps down. Keep ordinary walkers a body away.
+    let diameter = walker().radius * n(2);
+    if drinking.iter().any(|spot| across(end, spot.at) < diameter)
+        || (mesh.nearest_point(end).is_none() && mesh.nearest_point(start).is_some())
+    {
         counts.kept_on += 1;
         start
     } else {
@@ -1150,7 +1156,14 @@ impl Herd {
             let end = if let Some(to) = stepping {
                 step(fixed, start, to, velocity.length() * dt())
             } else if velocity.length() > Number::ZERO {
-                walk_on_mesh(&self.mesh, fixed, start, velocity * dt(), &mut counts)
+                walk_on_mesh(
+                    &self.mesh,
+                    fixed,
+                    start,
+                    velocity * dt(),
+                    &self.drinking,
+                    &mut counts,
+                )
             } else {
                 start
             };
