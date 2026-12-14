@@ -1423,8 +1423,8 @@
           "statement": "At low Sun, fog can brighten softly in front of trees without painting a solar disk over opaque land. Record: matched T2 offscreen stills and realtime sequences on both Mac recipes with Shade, ground fog and the registered Water caustic provider active together.",
           "target": "mac-metal",
           "inspect": "Compare the engine ridge at 1\u00d7 and in motion with the morning mist reference. Look at fog off and on, then move across the crest into open sky and back. 1. Does the forest in mist as a whole pass for a shipped high-end game? 2. With the Sun hidden, is the hillside free of a compact luminous disk or hard halo? 3. Does light in exposed mist fade into the trees while shaded mist still separates the trunks in depth? 4. Does the real disk emerge only through open sky, with no flash, lingering spot or jump on return?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP25/review.md",
           "verdict": "",
           "review": ""
         }

@@ -95,15 +95,13 @@ fn scene(amount: f64, forest: bool) -> Result<(SkyGame, thrum_clouds::WeatherInp
     for i in 1..900 {
         let x = f64::from((i * 137 + i * i * 19) % 3891) / 10. - 194.;
         let z = -f64::from(450 + (i * 83 + i * i * 7) % 2911) / 10.;
-        // Fill the view corridor for the forest crossing. Retain the sparse
-        // wide scene for comparisons against the original radiance profiles.
-        let (x, z) = if forest {
-            (x * 0.54 + 38., z * 0.57 - 144.)
-        } else {
-            (x, z)
-        };
+        // Fill the view corridor across near, mid and ridge depths for the
+        // forest crossing. Retain the wide scene for diagnostic profiles.
+        let (x, z) = if forest { (x * 0.72 + 42., z) } else { (x, z) };
         let y = surface.sample([x, z])[0];
-        if y < 0.8 || (x.abs() < 4. && z > -252.) || (x - 76.).abs() < 8. {
+        let clear_diagnostic = !forest && x.abs() < 4. && z > -252.;
+        let clear_gap = (x - 76.).abs() < if forest { 11. } else { 8. };
+        if y < 0.8 || clear_diagnostic || clear_gap {
             continue;
         }
         let size = 2.0 + (i % 31) as f32 * 0.084;
@@ -135,14 +133,14 @@ fn scene(amount: f64, forest: bool) -> Result<(SkyGame, thrum_clouds::WeatherInp
         vec![Fog {
             liquid_water: 0.000_067,
             droplet_radius: 10e-6,
-            depth: 16.,
-            softness: 6.,
+            depth: if forest { 18. } else { 16. },
+            softness: if forest { 7. } else { 6. },
             depression: 0.,
             pooling: 0.,
             drifting: false,
             affinity: Affinity::Any,
-            centre: [0., -140.],
-            radius: [450., 450.],
+            centre: if forest { [20., -245.] } else { [0., -140.] },
+            radius: if forest { [280., 135.] } else { [450., 450.] },
             noise: 0.25,
             noise_scale: 45.,
             radiative: false,
@@ -182,7 +180,7 @@ fn scene(amount: f64, forest: bool) -> Result<(SkyGame, thrum_clouds::WeatherInp
     // Keep the low Sun inside the forest framing throughout the crossing.
     let camera = move |x| {
         if forest {
-            Camera::look_at([x, 2., 0.], [x, 13.5, -100.], 12.)
+            Camera::look_at([x, 4.5, 0.], [x, 12.5, -100.], 24.)
         } else {
             Camera::look_at([x, 2., 0.], [x, 9.34, -100.], 34.)
         }

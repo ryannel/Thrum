@@ -1694,5 +1694,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-12-14 WP25. Interpolation across the ridge admitted sunlight into sheltered fog.
   Disabling the direct droplet term removed the peak at fixed density and exposure.
   Resolve local blockers with the existing cascades and retain the ground band for distant
-  terrain. Both Mac recipes retain the open gap profile. See
-  `.orchestrate/evidence/ATMOSPHERE/WP25/review.md` for controls and pass times.
+  terrain. Both Mac recipes retain the open gap profile. Forest stills and 14 s realtime
+  crossings with Shade, ground fog and `Water::sun_path_provider()` active together passed
+  independent visual review on both Portable (TAAU) and Apple Tile (MetalFX) with no false
+  disk on the sheltered hillside, layered shaded mist depth, soft backlit mist in the open
+  saddle, and clean emergence/return of the real solar disk. See
+  `.orchestrate/evidence/ATMOSPHERE/WP25/review.md` for controls, captures and pass times.
