@@ -257,7 +257,7 @@
     {
       "id": "WP9",
       "name": "Launcher tests wait for their own match service on a busy Mac",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A slow start costs only the time it takes. A missing or wrong service cannot pass as ready.",
       "items": [
         {

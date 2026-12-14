@@ -230,14 +230,12 @@ impl Process {
         name: &str,
         stdout: Option<Stdio>,
     ) -> Self {
-        let socket = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("service port");
-        let listen = socket.local_addr().expect("service address");
-        drop(socket);
         let log = folder.0.join(format!("{name}.out"));
         let stdout = stdout.unwrap_or_else(|| File::create(&log).expect("stdout log file").into());
+        let started = Instant::now();
         let child = Command::new(env!("CARGO_BIN_EXE_thrum-matches"))
             .args(&cfg.host_args)
-            .env("THRUM_MATCH_LISTEN", listen.to_string())
+            .env("THRUM_MATCH_LISTEN", "127.0.0.1:0")
             .env("THRUM_MATCH_HOST", &cfg.host)
             .env(
                 "THRUM_MATCH_PORTS",
@@ -268,13 +266,91 @@ impl Process {
             .stdout(stdout)
             .spawn()
             .expect("service process");
-        let api = Api(listen.port());
-        let mut server = Self { api, child, log };
-        wait(Duration::from_secs(6), || {
-            assert!(server.child.try_wait().expect("service status").is_none());
-            api.socket(false).ok()
-        });
+        let mut server = Self {
+            api: Api(0),
+            child,
+            log,
+        };
+        let result = server.announcement(started);
+        let status = server.child.try_wait().expect("service status");
+        let line = match (result, status) {
+            (Ok(line), None) => line,
+            (result, status) => panic!(
+                "service {} waiting for listening line: {result:?}, status {}",
+                server.child.id(),
+                status.map_or_else(|| "running".to_owned(), |exit| exit.to_string())
+            ),
+        };
+        let Some(port) = line
+            .strip_prefix("listening 127.0.0.1:")
+            .and_then(|tail| tail.strip_suffix('\n'))
+            .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_digit()))
+            .and_then(|digits| digits.parse::<u16>().ok())
+            .filter(|port| *port != 0)
+        else {
+            panic!(
+                "service {} invalid listening line {line:?}, status running",
+                server.child.id()
+            );
+        };
+        server.api = Api(port);
+        writeln!(
+            std::io::stdout().lock(),
+            "ready {name} pid={} 127.0.0.1:{port} in {:?}",
+            server.child.id(),
+            started.elapsed()
+        )
+        .expect("startup trace");
         server
+    }
+
+    fn announcement(&mut self, started: Instant) -> std::io::Result<String> {
+        use std::io::Error;
+        let limit = Duration::from_secs(60);
+        let timeout = || Error::new(ErrorKind::TimedOut, "no listening line within 60s");
+        if let Some(mut pipe) = self.child.stdout.take() {
+            // Return the original pipe without reading ahead into host traffic.
+            let (send, receive) = std::sync::mpsc::channel();
+            thread::spawn(move || {
+                let mut line = String::new();
+                let result = BufReader::with_capacity(1, (&mut pipe).take(64)).read_line(&mut line);
+                drop(send.send((pipe, result, line)));
+            });
+            let (pipe, result, line) = receive
+                .recv_timeout(limit.saturating_sub(started.elapsed()))
+                .or_else(|_| receive.try_recv())
+                .map_err(|_| timeout())?;
+            self.child.stdout = Some(pipe);
+            if result? == 0 {
+                return Err(Error::new(
+                    ErrorKind::UnexpectedEof,
+                    "service stdout closed",
+                ));
+            }
+            return Ok(line);
+        }
+
+        // A regular file can reach temporary EOF between writes. Read through
+        // a separate offset, sampling once more after the watchdog expires.
+        let mut file = BufReader::new(File::open(&self.log)?.take(64));
+        let mut line = String::new();
+        loop {
+            let expired = started.elapsed() >= limit;
+            file.read_line(&mut line)?;
+            if line.ends_with('\n') || line.len() == 64 {
+                return Ok(line);
+            }
+            if self.child.try_wait()?.is_some() {
+                return Err(Error::new(
+                    ErrorKind::UnexpectedEof,
+                    format!("service exited after {line:?}"),
+                ));
+            }
+            if expired {
+                return Err(timeout());
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
     }
 
     pub(super) fn stop(&mut self) {
