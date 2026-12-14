@@ -539,8 +539,8 @@
           "check": "cargo nextest run --locked --offline -p sim3d-run --test it -E 'test(/seeded_corpus/)' --no-tests=fail && cargo nextest run --locked --offline -p sim3d-run --test it -E 'test(/^vectors::/)' --no-tests=fail && python3 scripts/sim3d_conformance.py vectors --target mac-metal",
           "ask": "Does the test count the six answers from the retained file the conformance command reads, and compare the cases' drawn inputs rather than their answers? If the corpus's ranges changed to reach the counts, is the change in `examples/sim3d-run/src/seeded.rs` alone, with no query, tolerance or oracle of `thrum-sim3d` touched? Do the rows of every other family of the pair vectors read as they did before?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.1.md",
           "verdict": "",
           "review": ""
         },
@@ -549,24 +549,24 @@
           "statement": "As Wasm in Chrome the 3D vectors, with the 1,000 seeded cases WP7.1 retained, reproduce the Mac's values.",
           "check": "python3 scripts/sim3d_conformance.py vectors --target chrome-webgpu",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.2.log"
         },
         {
           "id": "WP7.3",
           "statement": "In the iPhone simulator the 3D vectors, with the 1,000 seeded cases WP7.1 retained, reproduce the Mac's values.",
           "check": "python3 scripts/sim3d_conformance.py vectors --target ios-sim",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.3.log"
         },
         {
           "id": "WP7.4",
           "statement": "`crates/thrum-sim3d`, `examples/sim3d-run` and `examples/walk-3d` hold no call to a `folded_` name, and no comment that says the profile folds its key. `thrum-sim3d`'s index cases draw from `random_u64`, assert what they asserted, and pass, with any retained index vector they feed made again by its retain command.",
           "check": "sh -c '! rg -q \"folded_random|profile XORs\" crates/thrum-sim3d examples/sim3d-run examples/walk-3d' && cargo nextest run --locked --offline -p thrum-sim3d --test it --no-tests=fail && cargo nextest run --locked --offline -p sim3d-run --test it --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP7/WP7.4.log"
         }
       ],
       "failed_reviews": 0,
