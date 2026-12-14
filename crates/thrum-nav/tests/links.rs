@@ -189,7 +189,9 @@ fn link_cost_chooses_link_or_detour_and_counts_in_path_length() {
         .windows(2)
         .enumerate()
         .filter(|(i, _)| *i + 1 != path_cheap.links[0].corner)
-        .fold(Number::ZERO, |sum, (_, pair)| sum + (pair[1] - pair[0]).length());
+        .fold(Number::ZERO, |sum, (_, pair)| {
+            sum + (pair[1] - pair[0]).length()
+        });
     assert_eq!(path_cheap.length(), walked + n(20));
 
     // Custom cost above the way round: walks round the south end instead.
@@ -210,11 +212,8 @@ fn a_link_declared_for_one_nav_agent_is_not_taken_by_the_other() {
         walker(),
         &mut TileBuilder::default(),
     );
-    let mesh_small = NavMesh::build_whole(
-        NavLevel::new(&fixed),
-        small(),
-        &mut TileBuilder::default(),
-    );
+    let mesh_small =
+        NavMesh::build_whole(NavLevel::new(&fixed), small(), &mut TileBuilder::default());
     let west = vi(6, 0, 6);
     let roof = vi(5, 3, 17);
     assert!(mesh_walker.reachable(west, roof));

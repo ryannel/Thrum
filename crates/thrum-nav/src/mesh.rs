@@ -474,9 +474,7 @@ impl NavMesh {
         ]
         .iter()
         .all(|v| v.is_finite());
-        let cost_ok = link
-            .cost
-            .is_none_or(|c| c.is_finite() && c >= Number::ZERO);
+        let cost_ok = link.cost.is_none_or(|c| c.is_finite() && c >= Number::ZERO);
         if !finite || !cost_ok {
             return false;
         }
@@ -555,17 +553,19 @@ impl NavMesh {
                 if cost < straight {
                     self.has_shortcut_link = true;
                 }
-                self.links_from.entry(start.poly).or_default().push((idx, true));
+                self.links_from
+                    .entry(start.poly)
+                    .or_default()
+                    .push((idx, true));
                 if link.bidirectional {
                     self.links_from
                         .entry(end.poly)
                         .or_default()
                         .push((idx, false));
                 }
-                if let (Some(start_comp), Some(end_comp)) = (
-                    self.component_of(start.poly),
-                    self.component_of(end.poly),
-                ) {
+                if let (Some(start_comp), Some(end_comp)) =
+                    (self.component_of(start.poly), self.component_of(end.poly))
+                {
                     coarse.push(CoarseLink {
                         id,
                         kind: link.kind,

@@ -326,7 +326,14 @@ impl NavMesh {
                 );
             }
         };
-        relax_component(&mut to_goal, &mut open, goal_component, goal.at, Number::ZERO, None);
+        relax_component(
+            &mut to_goal,
+            &mut open,
+            goal_component,
+            goal.at,
+            Number::ZERO,
+            None,
+        );
         let mut settled = 0;
         while let Some((_, _, node)) = open.pop_first() {
             settled += 1;

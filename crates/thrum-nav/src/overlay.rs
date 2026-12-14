@@ -190,9 +190,7 @@ impl NavMesh {
             let end_pt = self.nearest_point(link.end);
             let start = start_pt.map_or(link.start, |p| p.at);
             let end = end_pt.map_or(link.end, |p| p.at);
-            let tile_missing = |p: Vector3| {
-                self.loaded(self.agent.tile_of(p.x, p.z)).is_none()
-            };
+            let tile_missing = |p: Vector3| self.loaded(self.agent.tile_of(p.x, p.z)).is_none();
             let state = if !link.open {
                 OverlayLinkState::Closed
             } else {
@@ -283,9 +281,7 @@ impl NavMesh {
             let end_pt = self.nearest_point(link.end);
             let start = start_pt.map_or(link.start, |p| p.at);
             let end = end_pt.map_or(link.end, |p| p.at);
-            let tile_missing = |p: Vector3| {
-                self.loaded(self.agent.tile_of(p.x, p.z)).is_none()
-            };
+            let tile_missing = |p: Vector3| self.loaded(self.agent.tile_of(p.x, p.z)).is_none();
             let state = if !link.open {
                 OverlayLinkState::Closed
             } else {

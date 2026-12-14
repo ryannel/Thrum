@@ -686,9 +686,8 @@ impl NavMesh {
                     let Some(gate_cost) = self.admits(filter, poly, next) else {
                         continue;
                     };
-                    let mut cost = node.cost
-                        + (near - node.position).length() * here
-                        + link.cost * scale;
+                    let mut cost =
+                        node.cost + (near - node.position).length() * here + link.cost * scale;
                     if gate_cost > Number::ZERO {
                         cost = cost + gate_cost;
                     }

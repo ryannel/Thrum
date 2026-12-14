@@ -4,8 +4,8 @@
 
 use thrum_core::profile::{StateBytes, StateDecode, StateEncode, StateReader};
 use thrum_nav::{
-    Demand, Interest, MemoryStore, NavLevel, NavLink, NavMesh, NavState, NoStore,
-    OverlayLinkState, PathOutcome, Stale, TileBuilder, TileStore, level_tiles,
+    Demand, Interest, MemoryStore, NavLevel, NavLink, NavMesh, NavState, NoStore, OverlayLinkState,
+    PathOutcome, Stale, TileBuilder, TileStore, level_tiles,
 };
 use thrum_nav_fixtures::levels::{n, ratio, solid, vi, walker};
 use thrum_sim3d::{FixedLevel, PieceBuilder};

@@ -86,7 +86,11 @@ impl LinkValley {
                 .ok_or_else(|| format!("link selection: no ground at ({x}, {z})").into())
         };
         let point = |xz: [f32; 2]| -> Result<Vector3, NavValleyError> {
-            Ok(Vector3::new(num(xz[0]), num(height(xz[0], xz[1])?), num(xz[1])))
+            Ok(Vector3::new(
+                num(xz[0]),
+                num(height(xz[0], xz[1])?),
+                num(xz[1]),
+            ))
         };
 
         // Seat the platform into the lowest ground under its footprint and raise
@@ -275,15 +279,20 @@ impl LinkWalker {
             self.mesh.set_link_open(JUMP_LINK, false);
         }
         if self.ticks == LINK_SET_OFF {
-            self.mesh
-                .set_route(LINK_WALKER, RouteRequest::to(valley.platform_top(), num(0.6)));
+            self.mesh.set_route(
+                LINK_WALKER,
+                RouteRequest::to(valley.platform_top(), num(0.6)),
+            );
         }
 
         let foot = self.foot;
-        self.mesh
-            .route_pass(&|id| (id == LINK_WALKER).then_some(foot), LINK_ROUTE_ALLOWANCE, |jobs, run| {
+        self.mesh.route_pass(
+            &|id| (id == LINK_WALKER).then_some(foot),
+            LINK_ROUTE_ALLOWANCE,
+            |jobs, run| {
                 jobs.iter_mut().for_each(run);
-            });
+            },
+        );
         let next = self.mesh.next_step(LINK_WALKER);
         self.next = next;
 
@@ -330,10 +339,8 @@ impl LinkWalker {
             Some(Next::Arrived) => {
                 if self.leg == 0 {
                     self.leg = 1;
-                    self.mesh.set_route(
-                        LINK_WALKER,
-                        RouteRequest::to(valley.after_drop(), num(0.6)),
-                    );
+                    self.mesh
+                        .set_route(LINK_WALKER, RouteRequest::to(valley.after_drop(), num(0.6)));
                 } else {
                     self.leg = 2;
                 }

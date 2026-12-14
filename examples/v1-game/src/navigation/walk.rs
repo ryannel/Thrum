@@ -686,8 +686,12 @@ pub fn prepare_links(
     let selection = selection(valley)?;
     let links = LinkValley::assemble(&selection)?;
     let overlay = NavOverlay::new(OverlayStyle::default());
-    let mut driver =
-        NavWalkDriver::links(Arc::new(selection), Arc::new(links), jump_open, overlay.feed());
+    let mut driver = NavWalkDriver::links(
+        Arc::new(selection),
+        Arc::new(links),
+        jump_open,
+        overlay.feed(),
+    );
     driver.advance(from);
     Ok((driver, overlay))
 }

@@ -128,7 +128,9 @@ fn link_becomes_usable_on_same_tick_across_four_runs_and_waits_for_tiles() {
                 if p.outcome == PathOutcome::Incomplete && p.links.is_empty() {
                     saw_incomplete = true;
                 }
-                if p.outcome == PathOutcome::Complete && !p.links.is_empty() && usable_tick.is_none()
+                if p.outcome == PathOutcome::Complete
+                    && !p.links.is_empty()
+                    && usable_tick.is_none()
                 {
                     usable_tick = Some(tick);
                     break;
@@ -144,7 +146,10 @@ fn link_becomes_usable_on_same_tick_across_four_runs_and_waits_for_tiles() {
     let (t4, inc4) = run(true, true);
 
     assert!(t1.is_some(), "link eventually becomes usable");
-    assert!(inc1 && inc2 && inc3 && inc4, "incomplete while far tile waits");
+    assert!(
+        inc1 && inc2 && inc3 && inc4,
+        "incomplete while far tile waits"
+    );
     assert_eq!(t1, t2);
     assert_eq!(t1, t3);
     assert_eq!(t1, t4);

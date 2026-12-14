@@ -765,7 +765,10 @@ fn attach_selected(
             contributions.push(Box::new(water));
         }
         let navigation = launch_value("THRUM_NAVIGATION");
-        if matches!(navigation.as_deref(), Ok("1" | "routes" | "links" | "links-closed")) {
+        if matches!(
+            navigation.as_deref(),
+            Ok("1" | "routes" | "links" | "links-closed")
+        ) {
             // THRUM_NAVIGATION_FROM opens the walk that many ticks on, for a held still or a later take.
             let from = match launch_value("THRUM_NAVIGATION_FROM") {
                 Ok(ticks) => ticks
