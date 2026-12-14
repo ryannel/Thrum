@@ -93,3 +93,7 @@
 - 2026-12-14 WP13 precedes WP4's remaining wildlife work because the reference bank already landed.
   With SIM-2D WP8's draw, deer 6 already held a spot at the mistaken call. The [Mac probes](../../../.orchestrate/evidence/SIM-2D/WP8/diagnosis.md)
   found that deer 7 restored the dropped claim with both draws and preserved each corrected timeline.
+- 2026-12-14 WP13.1 changed the mistaken call at tick 1200 from deer 6 to deer 7. All four
+  [Mac bank tests](../../../.orchestrate/evidence/NPC/WP13/nextest.log) passed on the current draw.
+  Recorded and parallel replay each changed one rewind and dropped a claim. The straight run did
+  neither. All three matched the existing 1,800 digests. SIM-2D WP8 verifies the new draw on all targets.

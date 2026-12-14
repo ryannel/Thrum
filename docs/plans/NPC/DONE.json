@@ -469,8 +469,8 @@
           "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^bank::/)' --no-tests=fail",
           "ask": "Does the bank diff change only the mistaken call\u2019s recipient from slot 6 to slot 7 in examples/herd-3d/src/bank_trace.rs, leaving the corrected input, rules, witness counts, assertions and retained digests untouched?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP13/nextest.log",
           "verdict": "",
           "review": ""
         }
