@@ -284,3 +284,12 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   gave 169 overlaps, 91 ray hits and 371 sweep hits. At `7cfb067bd` all 15,691 vectors matched
   on Mac, Chrome Wasm and the iPhone simulator. [Corpus review](../../../.orchestrate/evidence/SIM-2D/WP7/WP7.1.md)
   and [item checks](../../../.orchestrate/evidence/SIM-2D/WP7/final.json).
+
+- 2026-12-14 WP8. At `4ac64971f` the corrected keyed draw moved
+  `examples/npc-run/tests/fixtures/herd-digests.txt`, `crowd-digests.txt` and `bank-digests.txt`.
+  Each came from `npc_conformance.py retain --scene` on Mac. All 73 NPC and herd tests passed.
+  Herd and crowd reproduced on Mac, Chrome Wasm and iPhone simulator. On all three the bank
+  replay matched the retained digests but dropped zero claims instead of one.
+  For seed `0x4241_4e4b`, tick 0, entity 7, streams 1–4, deer 6 already held spot 0 at the
+  tick 1200 call. The old draw granted it spot 1 only on the abandoned timeline. NPC owns
+  the trace and the missing witness. [Reproduction and diagnostic runs](../../../.orchestrate/evidence/SIM-2D/WP8/diagnosis.md).

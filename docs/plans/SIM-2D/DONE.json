@@ -617,8 +617,8 @@
           "statement": "Every test of `thrum-npc` and `herd-3d` passes with its draws moved to `random`, asserting what it asserted.",
           "check": "cargo nextest run --locked --offline -p thrum-npc -p herd-3d --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": "At 4ac64971f all 73 thrum-npc and herd-3d tests passed on Mac. See .orchestrate/evidence/SIM-2D/WP8/WP8.4.stderr and .orchestrate/evidence/SIM-2D/WP8/review.txt for the source comparison."
         },
         {
           "id": "WP8.5",
