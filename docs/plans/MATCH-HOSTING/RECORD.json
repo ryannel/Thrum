@@ -557,6 +557,32 @@
         "by": "plan",
         "task": "The long-tests main-branch check keeps flaking in crates/thrum-matches/tests/launcher.rs.",
         "at": "2026-12-14T00:48:18Z"
+      },
+      "ready_for_review": {
+        "commit": "62634beb1218e1a8c26b52c13946eeab4f419786",
+        "checked": "62634beb1218e1a8c26b52c13946eeab4f419786",
+        "at": "2026-12-14T05:19:46Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 169252,
+          "cached": 7507955,
+          "output": 14090,
+          "turns": 3
+        },
+        "session_usage": {
+          "input": 169252,
+          "cached": 7507955,
+          "output": 14090,
+          "turns": 3
+        }
       }
     }
   },
