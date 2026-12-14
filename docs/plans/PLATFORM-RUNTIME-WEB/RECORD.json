@@ -3,8 +3,8 @@
   "design": {
     "verdict": "changes",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md",
-    "commit": "58fb669c22ce1561cca806b33940645f4efbbacc",
-    "hash": "d9b2c345fefe5d2755b4a5a0a148583479a6fe34863df568cf53b58beb7be660",
+    "commit": "81c7e97550a05d1b7e92603b2e14eab4806f94f0",
+    "hash": "7a97c2ee4082b8f3f57b6be8cb0465bdfbb92537c09006a12ef26538cf803476",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 70337,
-      "cached": 829506,
-      "output": 3220,
+      "input": 37336,
+      "cached": 265474,
+      "output": 2109,
       "turns": 1
     },
-    "at": "2026-12-14T05:33:22Z"
+    "at": "2026-12-14T05:40:55Z"
   },
   "work_packages": {
     "WP2": {
@@ -58,5 +58,30 @@
   "planner": {
     "host": "codex",
     "at": "2026-12-14T05:38:21Z"
-  }
+  },
+  "design_history": [
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review-1.md",
+      "commit": "58fb669c22ce1561cca806b33940645f4efbbacc",
+      "hash": "d9b2c345fefe5d2755b4a5a0a148583479a6fe34863df568cf53b58beb7be660",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 70337,
+        "cached": 829506,
+        "output": 3220,
+        "turns": 1
+      },
+      "at": "2026-12-14T05:33:22Z"
+    }
+  ]
 }
