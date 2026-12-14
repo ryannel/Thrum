@@ -1871,7 +1871,7 @@
     {
       "id": "WP46",
       "name": "`thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "SIM-2D:WP4"
       ],

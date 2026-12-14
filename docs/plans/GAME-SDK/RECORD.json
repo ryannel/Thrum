@@ -5020,6 +5020,32 @@
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
         "at": "2026-12-13T10:49:12Z"
+      },
+      "ready_for_review": {
+        "commit": "886b998505317e9226f9534cbb87a186717c4576",
+        "checked": "886b998505317e9226f9534cbb87a186717c4576",
+        "at": "2026-12-14T09:17:57Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 252050,
+          "cached": 19716945,
+          "output": 28917,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 252050,
+          "cached": 19716945,
+          "output": 28917,
+          "turns": 2
+        }
       }
     },
     "WP47": {
