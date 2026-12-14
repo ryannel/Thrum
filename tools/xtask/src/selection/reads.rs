@@ -232,7 +232,7 @@ pub(crate) fn scan_file(
     source: &str,
 ) -> Vec<FoundRead> {
     let clean = strip_comments(source);
-    let file_dir = Path::new(file).parent().map(slash_path).unwrap_or_default();
+    let file_dir = Path::new(file).parent().map_or_default(slash_path);
     let mut results = Vec::new();
     let mut derives_root = false;
 
