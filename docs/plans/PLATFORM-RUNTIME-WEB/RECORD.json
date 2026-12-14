@@ -1,0 +1,26 @@
+{
+  "module": "PLATFORM-RUNTIME-WEB",
+  "design": null,
+  "work_packages": {
+    "WP2": {
+      "definitions": "681b0ad2f0d1b32599973052183235444eed1dad1cac4a1efe493ee84910a25c",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). I",
+        "at": "2026-12-14T05:30:20Z"
+      },
+      "ends_stretch": true
+    }
+  },
+  "tasks": [
+    {
+      "task": "A defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). It runs River Bend in Chrome WebGPU through Thrum's web client, WebShell.\n\nTwo runs show the frame loop admitting few frames:\n1. 214 of 1,050 animation callbacks admitted a frame and 836 found no free frame slot. It presented about 12.2 frames/s with a 166.8 ms p95 interval.\n2. The first 790 callbacks of a sprint submitted 123 intervals: 9.35 Hz across the run, with a 216.7 ms p95.\n\nThe runs were headless or on a busy M3 Max, with draw diagnostics on. Treat them as diagnostic, not as GPU timing.\n\nFind why most callbacks find no free slot, whether that is GPU work, slot release, readback or diagnostics, and fix it at the cause. Prove it on a Thrum-owned browser scene, not on the valley's data.\n\nAlso, the web client warns about synthetic Sun passes that draw zero instances. Skip or silence those passes at the cause. Name ATMOSPHERE if it owns them.\n\nEvidence, private and local only, never used in qualification or source control, under /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser:\n- sessions/b6d7fc81bbaefb762cd1/measure-coFtXM/{measure,receipt}.json\n- sessions/211d665193c19a3c64ad/measure-wV24n7/receipt.json\n\nPlan the fix in PLATFORM-RUNTIME-WEB. Put it ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-14T05:30:20Z"
+    }
+  ],
+  "planner": {
+    "host": "codex",
+    "at": "2026-12-14T05:30:20Z"
+  }
+}

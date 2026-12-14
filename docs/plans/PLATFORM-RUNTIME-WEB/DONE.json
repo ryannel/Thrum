@@ -18,7 +18,7 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "The Chrome baseline accounts for every callback and distinguishes outstanding render work and browser delivery from host collection, readback and draw reporting using the design’s controls.",
+          "statement": "The Chrome baseline accounts for every callback and distinguishes outstanding render work and browser delivery from host collection, readback and draw reporting using the design\u2019s controls.",
           "ask": "Do the matched traces isolate the cause of the occupied callbacks by changing one source of work at a time and separating GPU measurements from queue and CPU time?",
           "target": "chrome-webgpu",
           "builder_result": "open",
@@ -49,7 +49,9 @@
           "builder_result": "open",
           "evidence": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
