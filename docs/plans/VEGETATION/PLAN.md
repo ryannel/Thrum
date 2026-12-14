@@ -28,6 +28,21 @@ Keep selection separate from lighting. Show the banded failure and unbanded cont
 the repair. Use only generated geometry and camera poses. Keep private valley inputs out of
 qualification, fixtures and source control.
 
+## WP19 Plants keep their range across render-scale changes and blend detail continuously
+
+Take [scale-invariant selection and continuous transitions](DESIGN.md#stable-stand-across-render-scale-and-movement-wp19wp20)
+immediately after WP11 behind track 12 round one, ahead of WP12, WP14, WP5 and all unstarted
+features, keeping WP9 and the planned shading work intact. Extend the existing
+`cooked_view_gpu` Metal test without adding a new device-test entry. Keep private valley
+inputs out of qualification, fixtures and source control.
+
+## WP20 A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome
+
+Run the [paired before-and-after walk and cost proof](DESIGN.md#frame-budget-immediate-sdk-hooks-and-two-target-walk-proof-wp19wp20)
+immediately after WP19 on a Thrum-owned meadow-and-canopy walk on Mac Metal and hardware
+Chrome WebGPU. Return the before/after moving captures, target frame costs, public hooks and
+verified replay revision to the lead for the valley handoff.
+
 ## WP12 Authored materials appear on solid and cutout plants
 
 Take the [material repair](DESIGN.md#batch-materials-wp12) after WP11 in the same River Bend
@@ -61,6 +76,8 @@ both. Return the visit counts and costs by target to the lead.
 - Assumption: the converter can preserve a custom `_WIND` pair and supply signed MikkTSpace tangents for the chosen UV0 bake. Questions are in the shared valley handoff.
 
 - Assumption: instance RGB is a static linear multiplier per planting in [0, 1], with white as the default.
+
+- Assumption: foliage detail bands measure angular projected height against a 720-pixel reference vertical view by default so dynamic render scale and display pixel density do not move plant boundaries, while an explicit quality setting or scene configuration can still scale foliage detail range.
 
 ## WP13 Plants in one batch keep individual colours across detail changes
 

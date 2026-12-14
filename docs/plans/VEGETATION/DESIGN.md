@@ -58,6 +58,127 @@ Expect N extra in an accepting reflected shadow pass when selected there and zer
 in a rejected pass. Count actual staged ranges and index counts. Record before/after
 instance bytes and triangle deltas for these poses with the guard results.
 
+## Stable stand across render scale and movement (WP19–WP20)
+
+Walking forward or letting the governor adapt internal resolution must not make grass
+appear in a front ahead of the player or switch whole plants off. At `67cd1c3a4`, four
+selection and transition defects in `crates/thrum-asset-gpu/src/foliage/lod.rs`,
+`draw/foliage.rs` and `draw/foliage/impostor.rs` produce visible pops:
+
+1. **Render-scale coupling.** Main staging passes `ContributionFrame::render_extent[1]`
+   and jittered `view_proj` into `projected_height_px`, and secondary staging passes
+   `SecondaryViewRecord::extent[1]` (which `WATERS` scales by `render_extent`) and
+   jittered `view_proj`. Halving `RenderScale` (`1280×720` output drawn at `640×360`
+   internal) halves every projected threshold in metres, dropping a ~7 px ground tuft
+   near 4 m even while TAAU or MetalFX reconstructs the full output grid, and stepping
+   `RenderScale` shifts every detail ring in one frame.
+2. **Jittered and under-padded culling.** Cell and instance frustum tests use jittered
+   `view_proj`, so edge plants can oscillate across the 32-phase Halton cycle. Impostor
+   rest bounds use unrotated `pivot` and `1.0 × half_extent` while `impostor.wgsl`
+   rotates `pivot` by instance yaw and expands the tilted billboard quad to
+   `1.35 × half_extent`. Leaving the camera frustum for one frame clears `retained[i]`,
+   wiping band hysteresis on head turns and leaving off-screen Sun casters with none.
+3. **One-frame outer dropout.** `FoliageDetailBand::admits` switches an unpaired outer
+   plant (`min_proj_px > 0` with no coarser tier) between `0` and `100%` in one frame,
+   at one uniform radius for equal-height tufts across flat ground.
+4. **Unblended tier overlap.** `Full` and `Reduced` geometry bands share a hard cutoff
+   (or double-draw opaque meshes across hysteresis), while `[transition_low_px,
+   transition_high_px]` draws both geometry and `CrownImpostorBatch` at full `0.5`
+   alpha coverage with no blend weight and double-casts fine Sun cascades until `200 px`.
+
+### Scale-invariant angular selection and conservative culling (WP19)
+
+Evaluate `projected_height_px` for main, reflected and Sun-caster selection from
+`unjittered_view_proj` against a fixed reference vertical height (`720.0` reference
+pixels by default) multiplied by an additive foliage detail scale (`1.0` by default on
+`CookedConfig`, validated finite and positive at setup, preserving existing constructors
+and struct literals). Projected size is then a pure function of angular height (`cot(fov/2)`
+and depth), invariant across `RenderScale` (`100%` through `50%`), window DPI, Mac
+full-screen output scale, mirror viewport scaling and Halton jitter, while preserving
+every `1280×720`-authored pixel threshold and WP11's near-plane guard. Expose one
+discoverable runtime `QualityKnob` (`QualityInvalidation::None`, `governor_steps: None`)
+so explicit quality presets may scale foliage range smoothly while automatic frame-time
+`RenderScale` changes never move a plant boundary.
+
+Admit a wind-expanded cell or plant box in main and secondary views whenever it overlaps
+either the unjittered clip volume or the jittered raster clip volume. Build each impostor's
+rest box around its yaw-rotated world pivot covering the tilted billboard quad's full
+`1.35` corner reach in every view and light direction, then expand by
+`wind_displacement_bound`. Separate per-view band-admission hysteresis (evaluated from
+angular size, retained across brief frustum exits and shared with off-camera Sun casters)
+from C07 screen correspondence (`was_drawn_in_view`, committed only in `submitted()`).
+
+### Continuous terminal root-sink and complementary tier dissolve (WP19)
+
+Index tier membership by `plant.id` across bound `FoliageBatch` placements and
+`CrownImpostorBatch`es once at `bind` (handling both matched cell lists and hierarchical
+sub-cells without per-frame ID searches):
+
+- **Co-tier and multi-tier dissolve (`Full ↔ Reduced` and `Geometry ↔ Impostor`).**
+  Placements over the same plant ID with identical `(min_proj_px, max_proj_px)` (such as
+  paired trunk `wood` and bough `cutout` batches) share one tier slot. Ordered tiers over
+  a plant ID partition `[0, 1)` into contiguous half-open coverage intervals `[lo_d, hi_d)`
+  (`[0, w_01) ⊔ [w_01, w_12) ⊔ [w_12, 1) = [0, 1)`) from `smoothstep` ramps over each
+  shared crossover band (adding an explicit `Full ↔ Reduced` transition width on
+  `DetailThresholds` and `FoliageDetailBand` alongside `transition_band_px`). Hysteresis
+  retains active state slightly past the ramp endpoints where the exiting tier's weight is
+  already `0`, so coverage is single-valued and jump-free on both approach and retreat.
+  In forward, secondary mirror, coverage replay and fine Sun shadow passes (`geometry_casts`),
+  discard fragments outside `[lo_d, hi_d)` using a spatially high-frequency, temporally
+  steady screen-pixel noise `d ∈ [0, 1)` before shading (keeping `read_surface_material`'s
+  single `material_hook_point` intact for WP12). Keep coarse Sun layers (`!geometry_casts`)
+  exclusively on the paired impostor throughout overlap with `[0, 1)` coverage so distant
+  shadows neither double-cast nor pop. Newly entering tier coverage marks C07 correspondence
+  invalid on its first submitted frame and emits valid motion thereafter.
+- **Terminal outer root-sink (unpaired `min_proj_px > 0` with no coarser tier).**
+  Where a plant ID has no coarser geometry or impostor tier below `min_proj_px` (such as
+  resident grass tufts and small herbs), keep `[lo_d, hi_d) = [0, 1)` so half-scale views
+  show no screen-door stipple. Derive a deterministic signed offset from `plant.id` within
+  a bounded dispersion fraction of `min_proj_px` (configurable on `FoliageDetailBand`, zero
+  on paired tier edges) so flat stands thin one plant at a time rather than along an
+  advancing ring. Over the outer fade window, ramp `w ∈ (0, 1]` with `smoothstep` and
+  contract deformed vertices and wind displacement smoothly into the planted root in
+  current, retained-previous, secondary and Sun-caster vertex evaluations. Commit retained
+  `w_prev` only in `submitted()` so discarded frames preserve exact C07 motion vectors for
+  rising and sinking blades.
+
+### Frame budget, immediate SDK hooks and two-target walk proof (WP19–WP20)
+
+Pack dissolve and sink weights into `ImpostorInstanceGpu`'s existing unused lanes (0 added
+bytes) and at most two extra 32-bit words per staged geometry instance, with no new textures,
+bind groups, draw calls or passes. Settled held views keep bit-identical staged data across
+jitter phases and `RenderScale` changes (preserving WP5's zero settled writes). Inside tier
+overlap, early complementary `discard` shades one tier per covered pixel rather than two;
+terminal root-sink shrinks outer cutout coverage as tufts recede. Extend `FoliageDraws`
+additively with terminal-fading instance count and effective reference height alongside
+`transition_overlap`. `GAME-SDK` WP71–WP72 inherit these behaviours automatically through
+`VEGETATION`'s public bindings.
+
+Before WP19–WP20 land, a game on today's public API can mitigate foreground dropout by:
+omitting `.foliage_detail(...)` on near streamed ground-cover cells so admission uses
+wind-expanded cell frustum culling alone; pinning `RenderScale` via
+`FrameHost::set_render_scale` / `BrowserShell::set_render_scale` or scaling authored
+`FoliageDetailBand` pixel thresholds by `GovernorFrame.scale.percent() / 100.0` (or
+authoring for the `RenderScale::Half` floor with wider `hysteresis_px`); widening
+`DetailThresholds` / `CrownImpostorBatch` `transition_band_px`; tagging alpha textures
+`.cutout.png` for coverage-preserving mips; and reading `CookedStats.foliage_draws` and
+`CookedConfig::observe_foliage_coverage()`.
+
+WP19 proves CPU selection, `RenderScale` and 32-phase jitter invariance (including a
+representative ~8 cm, 7 px tuft staying active past 7 m at `640×360` internal rather than
+dropping near 4 m), persistent hysteresis, three-tier `[0, 1)` partition and monotonic
+sink weights in `./dev check`, and extends the existing `cooked_view_gpu` Metal device case
+(adding zero device test cases to the ratchet) for actual rasterized complementary dissolve,
+root-sink shadow continuity and C07 motion. WP20 builds a Thrum-owned proving-ground walk
+at `1280×720` output across banded foreground grass tufts, two-tier understory shrubs,
+`Full`/`Reduced`/`Impostor` trees and the basin mirror, and compares the exact same moving
+view `before` (pre-WP19 `render_extent` step selection and jittered culling) and `after`
+on Mac Metal and hardware Chrome WebGPU under `Native` (`100%`), held `Half` (`50%`,
+`640×360` internal) and live `100% → 67% → 50% → 100%` `RenderScale` stepping, with T2
+`fixed` and `realtime` captures and paired capture-off workload and whole-frame cost
+records under the canopy tripwire. Private valley assets, runs and figures stay local and
+outside qualification and source control.
+
 ## Two-sided foliage at walking height (WP9)
 
 A turn past a leaf or under a branch must keep the moving surface smoothly lit on either side.

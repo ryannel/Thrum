@@ -245,6 +245,91 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP19",
+      "name": "Plants keep their range across render-scale changes and blend detail continuously",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "GAME-SDK:WP46",
+        "CONTENT-LOOP:WP12",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8"
+      ],
+      "quality_bar": "Staged plant tiers, dissolve intervals and root-sink weights stay invariant across RenderScale steps and Halton jitter phases. Overlapping tiers partition [0, 1) with conserved interior coverage and zero holes or double darkening.",
+      "items": [
+        {
+          "id": "WP19.1",
+          "statement": "In main, reflected and Sun-caster staging, projected size uses unjittered projection against the 720-pixel default reference height (or configured positive finite detail scale) and stays identical across RenderScale steps (100, 85, 75, 67 and 50%), 1280x720 vs 640x360 and 2560x1440 render extents, scaled mirror viewports and all 32 Halton jitter phases. At 58\u00b0 vertical FOV and 640x360 internal extent, an 8 cm tuft with a 7 px band remains active past 7 m rather than dropping near 4 m, disperses outer cutoffs deterministically by plant ID, ramps root-sink weight monotonically between 0 and 1 on approach and retreat, and commits previous sink weight only on submission across a discarded frame. Conservative frustum bounds cover unjittered and jittered clip volumes plus yaw-rotated tilted 1.35x impostor reach, retain band hysteresis across a one-frame frustum exit and for off-screen Sun casters, group co-tier wood and cutout batches into one interval, partition Full, Reduced and Impostor into contiguous [lo, hi) intervals summing to [0, 1), refuse nonfinite or nonpositive detail scales and inverted bands, expose the ungoverned quality knob (governor_steps None) and report terminal-fading counts in FoliageDraws. Guard: fast device-free selection, culling and transition tests in the thrum-asset-gpu library suite under ./dev check.",
+          "target": "mac-metal",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/foliage_scale_stability/)'",
+          "reads": [
+            "crates/thrum-asset-gpu/",
+            "Cargo.lock"
+          ],
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP19.2",
+          "statement": "On Metal through production foliage and impostor pipelines, a complementary two-tier pair across weights 0, 0.25, 0.5, 0.75 and 1 keeps 100% covered interior union without holes or double darkening and transitions blended luminance monotonically between distinct tier colours in main, mirror and fine Sun depth while coarse Sun depth stays solely on the paired impostor. A terminal root-sinking tuft shrinks covered pixels and caster shadow monotonically to zero, marks C07 correspondence invalid on first arrival and emits valid motion vectors on subsequent rising and sinking submissions, while preserving the single material_hook_point count. Guard: extended assertions inside the existing cooked_view_gpu Metal case without increasing the workspace device-test count. Record: device-free check of the recorded gpu-tests proof (--check-proof) and named CPU guards at the tested revision in the WP19 working folder.",
+          "target": "mac-metal",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP19/verify.py",
+          "ask": "1. Read main, secondary and Sun-caster staging in foliage.rs and impostor.rs. Does any detail band or impostor read render_extent or jittered view_proj for projected size, or declare governor_steps that let automatic RenderScale changes move plant boundaries? Both answers must be no. 2. Across co-tier wood and cutout batches, Reduced geometry and paired CrownImpostorBatch, do overlapping tiers partition [0, 1) without gap or double coverage in forward, mirror and fine Sun passes while coarse Sun layers stay solely on the impostor, and does retained sink weight advance only in submitted()?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP20",
+      "name": "A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Red Dead Redemption 2's Tall Trees forest floor and Mount Shann approach for close grass tufts, understory and shadows in motion; Horizon Forbidden West's trail-to-skyline forest for mid-to-far crown crossovers.",
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "On Mac Metal and hardware Chrome WebGPU, run the identical Thrum-owned proving-ground walk and turn (1280x720 output, banded foreground grass tufts, two-tier understory shrubs, Full/Reduced/Impostor trees and the basin mirror) before (pre-WP19 render_extent step selection and jittered culling) and after under three render-scale arms: Native (100%), held Half (50%, 640x360 internal) and live dynamic stepping (100% -> 67% -> 50% -> 100%). Match cooked family publications, placements, poses, ticks, wind and light. Verify that the before half-scale arm reproduces the ~4 m foreground tuft dropout and scale-step instance jumps, while the after arms keep identical staged tier and tuft counts across 100%, 67% and 50% at matched poses, zero single-frame full-to-zero plant drops, zero coarse-cascade double-casting, and capture-off CPU staging, foliage forward, Sun shadow and whole-frame timings (with host load, active instances, transition_overlap and terminal-fading counts) within the canopy collapse tripwire on both targets. Record: paired before-and-after T2 fixed and realtime receipts and capture-off workload and frame-cost records in the WP20 working folder.",
+          "target": "mac-metal",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP20/verify.py",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP20.2",
+          "statement": "Walking through grass tufts, shrubs and trees on mac-metal keeps a continuous, pop-free stand across detail transitions, frustum edges and half render scale.",
+          "target": "mac-metal",
+          "inspect": "On mac-metal, watch the T2 realtime forward-and-return walk and turn at normal viewing size across the Native (100%), held Half (640x360 internal -> 1280x720 output) and live stepped (100% -> 67% -> 50% -> 100%) takes beside the before takes, and inspect full-resolution fixed crops at 3-12 m ground range, tier crossovers and the basin mirror. 1. Seen in motion as a player walks, does the whole stand read with the stability and continuity of Red Dead Redemption 2's Tall Trees / Mount Shann floor and Horizon Forbidden West's forest canopy? 2. Do foreground grass tufts stay present past 4 m at half scale and rise or sink smoothly at their roots one plant at a time, with no advancing cutout ring or whole plant switching on or off? 3. Do shrubs and tree crowns cross Full, Reduced and Impostor and frustum edges without a pop, see-through trunk hole, double darkening, screen-door fizzing or shadow jump? 4. Across live RenderScale steps and in the basin reflection, does plant presence hold steady without rings shifting?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.3",
+          "statement": "Walking through grass tufts, shrubs and trees on chrome-webgpu keeps a continuous, pop-free stand across detail transitions, frustum edges and half render scale.",
+          "target": "chrome-webgpu",
+          "inspect": "On chrome-webgpu, watch the T2 realtime forward-and-return walk and turn at normal viewing size across the Native (100%), held Half (640x360 internal -> 1280x720 output) and live stepped (100% -> 67% -> 50% -> 100%) takes beside the before takes, and inspect full-resolution fixed crops at 3-12 m ground range, tier crossovers and the basin mirror. 1. Seen in motion as a player walks, does the whole stand read with the stability and continuity of Red Dead Redemption 2's Tall Trees / Mount Shann floor and Horizon Forbidden West's forest canopy? 2. Do foreground grass tufts stay present past 4 m at half scale and rise or sink smoothly at their roots one plant at a time, with no advancing cutout ring or whole plant switching on or off? 3. Do shrubs and tree crowns cross Full, Reduced and Impostor and frustum edges without a pop, see-through trunk hole, double darkening, screen-door fizzing or shadow jump? 4. Across live RenderScale steps and in the basin reflection, does plant presence hold steady without rings shifting?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP12",
       "name": "Authored materials appear on solid and cutout plants",
       "status": "not_started",
