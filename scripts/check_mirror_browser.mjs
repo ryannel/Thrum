@@ -152,8 +152,10 @@ try {
     return exporter.receive(request, response);
   });
   const runArm = async (name, initial, motion, length) => {
-    const plan = { name, initial, motion, duration: length ?? (clearing ? 4100 : 2850), upload: receiver.origin, ordinal: results.records.length };
-    return evaluate(`(async ({name, initial, motion, duration, upload, ordinal}) => {
+    const slots = clearing && motion && process.env.THRUM_HERD ? 3 : 1;
+    const plan = { name, initial, motion, slots, duration: length ?? (clearing ? 4100 : 2850),
+      upload: receiver.origin, ordinal: results.records.length };
+    return evaluate(`(async ({name, initial, motion, slots, duration, upload, ordinal}) => {
       mirrorManual = true;
       const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
       await sleep(100);
@@ -175,11 +177,42 @@ try {
       const start = performance.now();
       let last = -1, count = 0, uploadError;
       const pending = new Set();
+      // Overlap herd readback with rendering, keeping each opportunity tied to
+      // its actual submission. The T2 observer has three staging slots.
+      const awaiting = [];
+      // Keep network and compression off the herd clock. At 20 Hz the longest
+      // arm holds at most 200 independent RGBA copies (704 MiB) until export.
+      const deferred = [];
+      const submission = info => info.match(/submission=([0-9]+)/)[1];
+      const drain = () => {
+        const ready = game.frame_ready();
+        while (awaiting.length && pending.size < 3) {
+          const capture = game.capture();
+          if (!capture) break;
+          const {order, time, opportunity} = awaiting.shift();
+          if (submission(capture.frame) !== order || !capture.identity.includes('presented=true')) {
+            throw Error('unexpected capture ' + capture.identity + ' for ' + order);
+          }
+          count++;
+          if (slots > 1) {
+            if (deferred.length >= 200) throw Error('herd arm exceeds export capacity');
+            deferred.push({capture, time, opportunity});
+            continue;
+          }
+          const work = save(capture, time, opportunity);
+          pending.add(work);
+          work.then(() => pending.delete(work), error => { uploadError = error; pending.delete(work); });
+        }
+        if (awaiting.length && performance.now() > awaiting[0].deadline) throw Error('missing submitted image');
+        return ready;
+      };
       try {
         do {
+          const ready = drain();
           const now = performance.now(), time = now - start;
+          if (motion && time >= duration) break;
           const opportunity = Math.floor(time / 50);
-          if (opportunity === last || pending.size >= 3) {
+          if (!ready || opportunity === last || pending.size >= 3 || awaiting.length >= slots) {
             await sleep(2);
             continue;
           }
@@ -199,28 +232,23 @@ try {
           const before = mirrorSubmits;
           game.frame(now);
           if (mirrorSubmits === before) continue;
-          const deadline = performance.now() + 3500;
-          let capture;
-          do {
-            game.frame_ready();
-            capture = game.capture();
-            if (!capture) await sleep(2);
-          } while (!capture && performance.now() < deadline);
-          if (!capture) throw Error('missing submitted image');
-          if (!capture.identity.includes('presented=true')) throw Error(capture.identity);
-          count++;
-          const work = save(capture, time, opportunity);
-          pending.add(work);
-          work.then(() => pending.delete(work), error => { uploadError = error; pending.delete(work); });
-        } while (motion ? performance.now() - start < duration : count === 0);
+          awaiting.push({order: submission(game.frame_info()), time, opportunity, deadline: performance.now() + 3500});
+        } while (motion ? performance.now() - start < duration : !awaiting.length && count === 0);
+        while (awaiting.length) {
+          drain();
+          if (awaiting.length) await sleep(2);
+        }
         await Promise.all(pending);
         if (uploadError) throw uploadError;
         if (game.capture_omissions()) throw Error('submitted tap omitted frames');
+        while (deferred.length) {
+          await Promise.all(deferred.splice(0, 3).map(row => save(row.capture, row.time, row.opportunity)));
+        }
         return count;
       } finally {
         game.end_capture();
       }
-    })(${JSON.stringify(plan)})`, plan.duration + 15000);
+    })(${JSON.stringify(plan)})`, plan.duration + (slots > 1 ? 90000 : 15000));
   };
   if (clearing) {
     // The takes of `TAKES` in examples/clearing/src/inspection.rs: shot, name, 13 fixed samples
@@ -298,6 +326,12 @@ try {
   results.errors = await evaluate('mirrorErrors');
   assert.deepEqual(results.errors, []);
   assert.deepEqual(results.consoleErrors, []);
+  if (clearing && process.env.THRUM_HERD) {
+    // Release the scene and its device before asking the browser to exit.
+    await cdp.call('Target.closeTarget', { targetId });
+    await waitFor(async () => !(await cdp.call('Target.getTargets')).targetInfos
+      .some(target => target.targetId === targetId), 10000, 'herd scene shutdown');
+  }
 } catch (error) {
   results.failure = String(error);
   throw error;

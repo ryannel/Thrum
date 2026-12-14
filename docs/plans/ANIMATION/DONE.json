@@ -508,7 +508,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3-33f0c67e7.log",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3-6b0f43716.log",
           "verdict": "",
           "review": ""
         },
@@ -530,7 +530,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.4-33f0c67e7.log",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.4-6b0f43716.log",
           "verdict": "",
           "review": ""
         },
@@ -539,8 +539,8 @@
           "statement": "Paired runs of the herd take on the Mac, with tiers on and with every instance held at near, record build, device and backend, viewport, concurrent load, the instances in each tier, poses evaluated, animation CPU time, palette bytes uploaded and skinned draw GPU time. The check fails on a missing measurement, on a performance collapse in the run with tiers on, on a far instance with a pose evaluated or palette bytes uploaded, and unless the run with tiers on uploads fewer bytes than the all-near run. Record: shared-machine cost of each tier on the Mac.",
           "check": "python3 .orchestrate/evidence/ANIMATION/animation_cost.py check WP3",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.5-6b0f43716.log and .orchestrate/evidence/ANIMATION/WP3/cost/",
           "verdict": "",
           "review": ""
         },
