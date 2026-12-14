@@ -838,13 +838,15 @@
         },
         {
           "id": "WP18.2",
-          "statement": "Run both engine reaches on Portable Metal at 1280 × 720 with equal pipelined diagnostics, zero omissions, the four water/weather combinations and repeated controls. Report paired deltas by view and interaction, then isolate chart bounds, registration, gains, field cadence, refined depth, mirror, Ground, trace stride and sky refresh as in the design. Show the live band updates, mist and sky work in the full arm. Identify the largest repeatable changes and unresolved overlap. Record: paired runs and validated submission records under load.",
+          "statement": "Run both engine reaches on Portable Metal at 1280 \u00d7 720 with equal pipelined diagnostics, zero omissions, the four water/weather combinations and repeated controls. Report paired deltas by view and interaction, then isolate chart bounds, registration, gains, field cadence, refined depth, mirror, Ground, trace stride and sky refresh as in the design. Show the live band updates, mist and sky work in the full arm. Identify the largest repeatable changes and unresolved overlap. Record: paired runs and validated submission records under load.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
           "check": "python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal"
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP19",
@@ -855,7 +857,7 @@
         "ATMOSPHERE:WP24",
         "CLOUDS:WP51"
       ],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
       "items": [
         {
           "id": "WP19.1",
@@ -893,7 +895,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP6",

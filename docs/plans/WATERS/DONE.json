@@ -2846,7 +2846,7 @@
       "depends_on": [
         "RIVERS:WP18"
       ],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
       "items": [
         {
           "id": "WP50.1",
@@ -2884,14 +2884,16 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP51",
       "name": "The bend draws less dry ground without cutting into its banks",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
       "items": [
         {
           "id": "WP51.1",
@@ -2929,7 +2931,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP42",

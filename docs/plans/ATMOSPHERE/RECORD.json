@@ -21,7 +21,11 @@
       "output": 1801,
       "turns": 1
     },
-    "at": "2026-12-14T07:07:27Z"
+    "at": "2026-12-14T07:07:27Z",
+    "items_owed": [
+      "WP27",
+      "WP28"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -2397,12 +2401,12 @@
       }
     },
     "WP24": {
-      "definitions": "701af694364c128cc92e36d9e09da223fc9d72a85d0b38c1f751931a15834eca",
+      "definitions": "2f4c1f6fd9df921bdf4eb0e3b0ed0d8e7ff1cb04f4576dd5724e8060c0d5035b",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:31:50Z"
+        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
+        "at": "2026-12-14T10:13:06Z"
       },
       "ends_stretch": true
     },
@@ -2422,6 +2426,24 @@
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for chang",
         "at": "2026-12-14T06:03:16Z"
+      }
+    },
+    "WP27": {
+      "definitions": "2b0aa6ffe79a6c8cd524b70d72549ae9b5437c46c09b9cdccf6d35c55c1ee49b",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
+        "at": "2026-12-14T10:13:06Z"
+      }
+    },
+    "WP28": {
+      "definitions": "257098e7a376bee4198f9dac3a497714c3c1bcf0024a8ca64dc9fc568717abfa",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
+        "at": "2026-12-14T10:13:06Z"
       }
     }
   },
@@ -2629,11 +2651,15 @@
     {
       "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for changes, with its 2 Must Fix findings.\n\nA planner limited to PLATFORM-RUNTIME-WEB stopped. The end of its report:\nMust Fix 1 is addressed locally. WP2 now requires fresh, correctly attributed profiler samples after pressure, evidence for refusals and preserved diagnostic output.\n\nMust Fix 2 requires ATMOSPHERE\u2019s design, plan and acceptance items to schedule the source repair and Chrome regression. I corrected the unreachable reproducer guidance locally. The issuing draw remains unconfirmed.\n\n`./dev check-docs` and `git diff --check` passed. No optional suggestions or new assumptions. The local revisions remain unmerged.\n\nBLOCKED: needs ATMOSPHERE's files What it wrote is kept in the latest stash, 'planner: The design review of PLATFORM-RUNTIME-WEB at .orchestrate/ev'; reuse what holds up.",
       "at": "2026-12-14T06:03:16Z"
+    },
+    {
+      "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). The goal is that River Bend and a second valley, Cinder Reach, hold up in Chrome and on Metal at play speed, with visible river currents and mist.\n\nThe valley ran the same 191 camera poses through River Bend on an M3 Max: 1280x720, offscreen Metal, the Portable recipe and pipelined diagnostics. Every run had 0 omissions and identical eye and tick pairs. Median GPU spans:\n\n| Run | Median GPU span |\n|---|---|\n| Controls | 81 ms and 85.8 ms |\n| Without the atmospheric contribution | 62.7 ms |\n| Without atmosphere or mapped river | 22.8 ms |\n| With atmosphere and river, no foliage batches | 72 ms |\n\nThe passes overlap and the machine was busy, so treat these as diagnostic. They say the river chart and the sky together cost most of the frame here.\n\nDiagnose where that time goes in the mapped river (RIVERS, with WATERS where it renders) and in the atmospheric contribution (ATMOSPHERE), then plan the fixes in the owning modules:\n- Reproduce on a Thrum-owned scene of similar extent. Use the valley's data only as a diagnostic.\n- Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.\n- The target is 120 Hz with a 30 fps floor.\n- Name GAME-SDK WP85, \"A maker sees which systems took time, held memory and culled work in one frame\", if per-system attribution would have answered this directly.\n\nReproduction, private and local only, never used in qualification or source control. From /Users/ryannel/Workspace/asset-library, run:\n  sh tmp/grove/incidents/basins/repro.sh disk\nReplace disk with all, clear, dry, low, treeless, empty or control.\n- Manifests and measure.json: /Users/ryannel/Workspace/asset-library/tmp/grove/tests/cost171.\n- An 83 m Chrome walk at adaptive resolution: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser/sessions/53c414bfa667c77b621c/measure-YAZdgM/video/live.mp4.\n\nExchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Leave STATUS.md alone: the script writes it.\n\nRetry note (lead, 14 Dec 10:40 CET): the first planner on this hit the 2-hour turn limit; its notes are in the latest stash, 'planner: A performance case from the external valley showcase'. Read them first. Don't profile inside the planning turn. Where the cause needs measurement, plan a first work package that measures it on a Thrum scene, with diagnostics on equally in both arms, and fix work packages after it. Keep the turn well under an hour.",
+      "at": "2026-12-14T10:13:06Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T06:03:16Z"
+    "at": "2026-12-14T10:13:06Z"
   },
   "design_history": [
     {

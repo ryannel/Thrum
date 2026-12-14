@@ -1470,7 +1470,7 @@
       "depends_on": [
         "RIVERS:WP18"
       ],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
       "items": [
         {
           "id": "WP27.1",
@@ -1500,14 +1500,16 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP28",
       "name": "A player can see mist drift through light and shadow at play speed",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1× or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
+      "quality_bar": "Red Dead Redemption 2 for travelling riffles, legible banks and low mist layered against wooded ridges at walking speed, as in the river and ground fog reviews. Compare full-size elapsed-time takes at 1\u00d7 or every submitted frame in order with timestamps against the matched full-quality run. Inspect motion before crops.",
       "items": [
         {
           "id": "WP28.1",
@@ -1545,7 +1547,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP24",
@@ -1560,7 +1564,9 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --features creation-counters --lib -E 'test(/atmosphere::reflection::tests::/) | test(/atmosphere::products::tests::reflection::/) | test(/chart_schedule/) | test(/chart_cadence_gpu/)' --no-tests=fail --test-threads 1",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP24.2",
@@ -1598,7 +1604,9 @@
           "target": "mac-metal",
           "check": "python3 scripts/valley_cost.py guard reflection-quality",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

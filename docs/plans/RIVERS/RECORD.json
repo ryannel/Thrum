@@ -21,7 +21,11 @@
       "output": 1987,
       "turns": 1
     },
-    "at": "2026-12-13T22:44:15Z"
+    "at": "2026-12-13T22:44:15Z",
+    "items_owed": [
+      "WP18",
+      "WP19"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1947,6 +1951,24 @@
         "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with 1 Must Fix finding.",
         "at": "2026-12-13T22:41:52Z"
       }
+    },
+    "WP18": {
+      "definitions": "55141b05cc97e3ef9e3b71153a06621187459f9c7bf6702e5b023e3885d97ce8",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
+        "at": "2026-12-14T10:13:06Z"
+      }
+    },
+    "WP19": {
+      "definitions": "2444220e4f41ebb14ca70e6d824a23c9eaf9e5b39efd3028ed93f367ae6fe611",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
+        "at": "2026-12-14T10:13:06Z"
+      }
     }
   },
   "tasks": [
@@ -2124,11 +2146,15 @@
     {
       "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with 1 Must Fix finding. The RIVERS planner needed WATERS's files: revise WATERS WP49's quality bar together with RIVERS WP17, so that both accept a complete, timestamped sequence review. Settle the finding across both modules. The RIVERS change comes from the external valley showcase's glassy-river acceptance case and its mirror and flow findings. The originating task is in tmp/lead/rivers-valley-task.txt, and the confirmed flow finding is in tmp/valley-handoff/river-flow-finding.md. Make sure the plan covers the SDK diagnostic for flow with no registered river, and bank reflections holding up as wind rises.\n\nYour last turn on this was refused, for: changed docs/plans/STATUS.md, which the script writes from the records after each one it merges; leave it as it was. Its files are in the latest stash, 'planner: The design review of RIVERS at .orchestrate/evidence/RIVERS/' (`git stash list`, then `git stash show -p --include-untracked <stash>`); reuse what holds up.",
       "at": "2026-12-13T22:41:52Z"
+    },
+    {
+      "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). The goal is that River Bend and a second valley, Cinder Reach, hold up in Chrome and on Metal at play speed, with visible river currents and mist.\n\nThe valley ran the same 191 camera poses through River Bend on an M3 Max: 1280x720, offscreen Metal, the Portable recipe and pipelined diagnostics. Every run had 0 omissions and identical eye and tick pairs. Median GPU spans:\n\n| Run | Median GPU span |\n|---|---|\n| Controls | 81 ms and 85.8 ms |\n| Without the atmospheric contribution | 62.7 ms |\n| Without atmosphere or mapped river | 22.8 ms |\n| With atmosphere and river, no foliage batches | 72 ms |\n\nThe passes overlap and the machine was busy, so treat these as diagnostic. They say the river chart and the sky together cost most of the frame here.\n\nDiagnose where that time goes in the mapped river (RIVERS, with WATERS where it renders) and in the atmospheric contribution (ATMOSPHERE), then plan the fixes in the owning modules:\n- Reproduce on a Thrum-owned scene of similar extent. Use the valley's data only as a diagnostic.\n- Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.\n- The target is 120 Hz with a 30 fps floor.\n- Name GAME-SDK WP85, \"A maker sees which systems took time, held memory and culled work in one frame\", if per-system attribution would have answered this directly.\n\nReproduction, private and local only, never used in qualification or source control. From /Users/ryannel/Workspace/asset-library, run:\n  sh tmp/grove/incidents/basins/repro.sh disk\nReplace disk with all, clear, dry, low, treeless, empty or control.\n- Manifests and measure.json: /Users/ryannel/Workspace/asset-library/tmp/grove/tests/cost171.\n- An 83 m Chrome walk at adaptive resolution: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser/sessions/53c414bfa667c77b621c/measure-YAZdgM/video/live.mp4.\n\nExchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Leave STATUS.md alone: the script writes it.\n\nRetry note (lead, 14 Dec 10:40 CET): the first planner on this hit the 2-hour turn limit; its notes are in the latest stash, 'planner: A performance case from the external valley showcase'. Read them first. Don't profile inside the planning turn. Where the cause needs measurement, plan a first work package that measures it on a Thrum scene, with diagnostics on equally in both arms, and fix work packages after it. Keep the turn well under an hour.",
+      "at": "2026-12-14T10:13:06Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T22:41:52Z"
+    "at": "2026-12-14T10:13:06Z"
   },
   "design_history": [
     {
