@@ -71,9 +71,19 @@ def packet(kind, sources, output):
                                               "rest-feet", "pair-side", "pair-feet", "walker-side",
                                               "walker-front", "walker-feet")
                 for mode in ("fixed", "realtime")}
-    groups = (pace, ground, activity)
+    herd = {f"{shot}-{mode}" for shot in ("wide", "travel", "pool")
+            for mode in ("fixed", "realtime")}
+    if kind == "metal" and herd.intersection(records):
+        for name, rows in records.items():
+            if name in herd:
+                assert all(int(r["far_poses"]) == int(r["far_palette_bytes"]) == 0 for r in rows)
+            if name.startswith("wide-"):
+                assert all(int(r["main"]) == 2000 and int(r["far"]) > 0 for r in rows)
+            if name.startswith("pool-"):
+                assert all(int(r["secondary"]) > 0 for r in rows)
+    groups = (pace, ground, activity, herd)
     assert set(records) and any(set(records) == set().union(*(g for g, on in zip(groups, chosen) if on))
-                                for chosen in itertools.product((False, True), repeat=3)), sorted(records)
+                                for chosen in itertools.product((False, True), repeat=len(groups))), sorted(records)
     assert all(len(rows) >= 13 for rows in records.values())
     for name, rows in records.items():
         folder = output / name

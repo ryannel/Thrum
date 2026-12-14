@@ -708,8 +708,19 @@ impl Body {
             }
             phase
         };
-        let bend_goal = (rate * BEND_SECONDS).clamp(-1.0, 1.0);
-        let lean_goal = (LEAN_SHARE * (speed * rate / GRAVITY).atan()).clamp(-MAX_LEAN, MAX_LEAN);
+        // Posture never feeds the gait decision. The reduced tiers have
+        // no procedural joints to drive, even during a tight turn.
+        let (bend, lean) = if POSE {
+            let bend_goal = (rate * BEND_SECONDS).clamp(-1.0, 1.0);
+            let lean_goal =
+                (LEAN_SHARE * (speed * rate / GRAVITY).atan()).clamp(-MAX_LEAN, MAX_LEAN);
+            (
+                now.bend.step(bend_goal, self.dt, SETTLE_HALF_LIFE),
+                now.lean.step(lean_goal, self.dt, SETTLE_HALF_LIFE),
+            )
+        } else {
+            (Damped::default(), Damped::default())
+        };
         let mut snapshot = Snapshot {
             tick,
             at: next,
@@ -719,8 +730,8 @@ impl Body {
             phase,
             reached,
             transition,
-            bend: now.bend.step(bend_goal, self.dt, SETTLE_HALF_LIFE),
-            lean: now.lean.step(lean_goal, self.dt, SETTLE_HALF_LIFE),
+            bend,
+            lean,
             pace,
             swing,
             feet: now.feet,
