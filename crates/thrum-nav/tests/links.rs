@@ -221,5 +221,5 @@ fn a_link_declared_for_one_nav_agent_is_not_taken_by_the_other() {
     let p_walker = mesh_walker.path(west, vi(17, 0, 6), 10_000).expect("w");
     let p_small = mesh_small.path(west, vi(17, 0, 6), 10_000).expect("s");
     assert_eq!(p_walker.links.len(), 1);
-    assert!(p_small.links.is_empty());
+    assert_eq!(p_small.links.len(), 0);
 }

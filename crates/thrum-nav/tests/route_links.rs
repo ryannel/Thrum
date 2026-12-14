@@ -192,7 +192,7 @@ fn query_filter_refuses_and_scales_link_kinds_on_one_mesh() {
         .unwrap();
     let p_refuse = mesh.path_filtered(west, east, 10_000, &no_links).unwrap();
     assert_eq!(p_allow.links.len(), 1);
-    assert!(p_refuse.links.is_empty());
+    assert_eq!(p_refuse.links.len(), 0);
     assert!(p_refuse.corners.iter().any(|c| c.z > n(20)));
 
     let r_allow = mesh
@@ -207,7 +207,7 @@ fn query_filter_refuses_and_scales_link_kinds_on_one_mesh() {
     let cheap = NavFilter::new().link_scale(KIND_JUMP, ratio(1, 2));
     let p_dear = mesh.path_filtered(west, east, 10_000, &dear).unwrap();
     let p_cheap = mesh.path_filtered(west, east, 10_000, &cheap).unwrap();
-    assert!(p_dear.links.is_empty());
+    assert_eq!(p_dear.links.len(), 0);
     assert_eq!(p_cheap.links.len(), 1);
 }
 
@@ -264,5 +264,5 @@ fn links_near_lists_only_usable_attached_links_within_radius_once() {
 
     // Closing link 1 removes it from links_near.
     assert!(mesh.set_link_open(1, false));
-    assert!(mesh.links_near(vi(11, 0, 6), n(3)).is_empty());
+    assert_eq!(mesh.links_near(vi(11, 0, 6), n(3)).len(), 0);
 }

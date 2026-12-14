@@ -66,7 +66,8 @@ pub(crate) struct Snapshot {
 }
 
 impl OverlayFeed {
-    pub(crate) fn new(style: OverlayStyle) -> Self {
+    pub(crate) fn new(style: &OverlayStyle) -> Self {
+        let style = *style;
         let empty = |payload: batch::Payload| Part {
             revision: 0,
             payload: Arc::new(payload),

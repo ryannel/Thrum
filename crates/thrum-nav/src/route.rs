@@ -868,6 +868,10 @@ impl NavMesh {
     /// Move a route along its held path from the character's committed
     /// place: its next step, its progress and crossings passed, and whether
     /// it wants a search.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "route advancement checks link crossing, arrival, staleness, gates and corners together"
+    )]
     fn advance(&self, route: &Route, at: Vector3) -> (Next, u32, u32, bool) {
         let request = &route.request;
         let Some(held) = &route.held else {
@@ -1306,7 +1310,7 @@ impl StateEncode for Held {
             crossing.index.encode(digest);
             crossing.entry.encode(digest);
         }
-        let flags = u8::from(self.mesh_changed) | if !self.links.is_empty() { 2 } else { 0 };
+        let flags = u8::from(self.mesh_changed) | if self.links.is_empty() { 0 } else { 2 };
         flags.encode(digest);
         if !self.links.is_empty() {
             (self.links.len() as u64).encode(digest);

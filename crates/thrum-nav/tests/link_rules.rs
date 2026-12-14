@@ -84,8 +84,8 @@ fn rule_added_link_changes_no_tile_is_in_nav_state_and_overlay_and_stale_when_re
     assert_eq!(mesh.next_corner(&path, west, ratio(1, 4)), Err(Stale));
     let after_remove = mesh.path(west, east, 10_000).expect("no way");
     assert_eq!(after_remove.outcome, PathOutcome::NoWay);
-    assert!(after_remove.links.is_empty());
-    assert!(mesh.overlay([0, 0], [3, 2], None).links.is_empty());
+    assert_eq!(after_remove.links.len(), 0);
+    assert_eq!(mesh.overlay([0, 0], [3, 2], None).links.len(), 0);
 }
 
 #[test]

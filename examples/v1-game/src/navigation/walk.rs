@@ -467,8 +467,7 @@ impl NavWalkDriver {
             }
             let badge = match route.next {
                 Some(Next::Corner { .. }) => STATUS_CORNER,
-                Some(Next::Gate { .. }) => STATUS_GATE,
-                Some(Next::Link { .. }) => STATUS_GATE,
+                Some(Next::Gate { .. } | Next::Link { .. }) => STATUS_GATE,
                 Some(Next::Arrived) => STATUS_ARRIVED,
                 Some(Next::NoWay { .. }) => STATUS_NO_WAY,
                 Some(Next::Searching) | None => STATUS_SEARCHING,

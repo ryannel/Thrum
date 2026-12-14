@@ -473,7 +473,7 @@ impl NavMesh {
             link.end.z,
         ]
         .iter()
-        .all(|v| v.is_finite());
+        .all(StateEncode::is_finite);
         let cost_ok = link.cost.is_none_or(|c| c.is_finite() && c >= Number::ZERO);
         if !finite || !cost_ok {
             return false;

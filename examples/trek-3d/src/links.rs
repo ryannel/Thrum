@@ -495,6 +495,14 @@ struct LinkGame {
     restores: u64,
 }
 
+struct SearchJob {
+    walker: usize,
+    start: V,
+    goal: V,
+    path: Option<NavPath>,
+    stale_link: bool,
+}
+
 impl LinkGame {
     fn sync_candidate(&self, candidate: &mut LinkCandidate) {
         let nav_level = NavLevel::new(&self.level).with_links(&self.links);
@@ -538,9 +546,11 @@ impl LinkGame {
         for (actor, frame) in self.frames.iter().enumerate() {
             for &action in &frame.actions {
                 match action {
-                    LinkOrder::Goal(g) if actor < WALKERS => {
-                        candidate.staged.goals[actor] = Some(g);
-                        candidate.staged.paths[actor] = None;
+                    LinkOrder::Goal(g) => {
+                        if actor < WALKERS {
+                            candidate.staged.goals[actor] = Some(g);
+                            candidate.staged.paths[actor] = None;
+                        }
                     }
                     LinkOrder::LinkOpen(id, open) => {
                         for (i, mesh) in candidate.meshes.iter_mut().enumerate() {
@@ -554,19 +564,11 @@ impl LinkGame {
                             }
                         }
                     }
-                    _ => {}
                 }
             }
         }
 
         // Check staleness and run any needed path searches in parallel.
-        struct SearchJob {
-            walker: usize,
-            start: V,
-            goal: V,
-            path: Option<NavPath>,
-            stale_link: bool,
-        }
         let mut jobs: Vec<SearchJob> = Vec::new();
         for (i, &(_, w)) in entries.iter().enumerate() {
             if candidate.staged.crossings[i].is_some() {
@@ -842,7 +844,8 @@ pub fn run_links(straight: bool, parallel: bool) -> LinkTraceResult {
     runtime.publish_initial(&mut game, &mut candidate);
 
     let mut history = RuntimeHistory::new(&runtime, &game, LINK_WINDOW);
-    let mut ticks: Vec<LinkTickRecord> = Vec::with_capacity(usize::try_from(LINK_TICKS).unwrap());
+    let mut ticks: Vec<LinkTickRecord> =
+        Vec::with_capacity(usize::try_from(LINK_TICKS).unwrap_or(0));
     let mut witnesses = LinkWitnesses::default();
 
     for tick in 1..=LINK_TICKS {

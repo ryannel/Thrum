@@ -19,7 +19,7 @@ fn geometry() -> OverlayGeometry {
 
 #[test]
 fn the_same_geometry_again_changes_nothing() {
-    let feed = OverlayFeed::new(OverlayStyle::default());
+    let feed = OverlayFeed::new(&OverlayStyle::default());
     assert_eq!(feed.revisions(), [0; 4]);
     assert!(feed.set(&geometry()));
     assert_eq!(feed.revisions(), [1, 1, 1, 0]);
@@ -37,7 +37,7 @@ fn the_same_geometry_again_changes_nothing() {
 
 #[test]
 fn only_the_part_that_changed_is_rebuilt() {
-    let feed = OverlayFeed::new(OverlayStyle::default());
+    let feed = OverlayFeed::new(&OverlayStyle::default());
     feed.set(&geometry());
     let mut moved = geometry();
     moved.path[1] = v(2.0, 0.0, 1.0);
@@ -69,7 +69,7 @@ fn only_the_part_that_changed_is_rebuilt() {
 
 #[test]
 fn a_new_tile_grid_redraws_the_mesh_tile_edges_but_a_state_change_does_not() {
-    let feed = OverlayFeed::new(OverlayStyle::default());
+    let feed = OverlayFeed::new(&OverlayStyle::default());
     let mut shown = geometry();
     // The mesh arrives before any tiles: it has no tile edges yet.
     assert!(feed.set_mesh(&shown.polygons, &shown.portals));
@@ -101,7 +101,7 @@ fn a_new_tile_grid_redraws_the_mesh_tile_edges_but_a_state_change_does_not() {
 
 #[test]
 fn visibility_and_layers_reach_the_snapshot_without_a_rebuild() {
-    let feed = OverlayFeed::new(OverlayStyle::default());
+    let feed = OverlayFeed::new(&OverlayStyle::default());
     let layers = OverlayLayers {
         portals: false,
         path: false,
@@ -119,7 +119,7 @@ fn visibility_and_layers_reach_the_snapshot_without_a_rebuild() {
 
 #[test]
 fn a_held_feed_skips_the_frame_instead_of_waiting() {
-    let feed = OverlayFeed::new(OverlayStyle::default());
+    let feed = OverlayFeed::new(&OverlayStyle::default());
     let held = feed.lock();
     assert!(feed.try_snapshot().is_none());
     drop(held);

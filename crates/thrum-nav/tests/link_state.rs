@@ -70,7 +70,7 @@ fn closing_and_opening_a_link_marks_paths_stale_and_lives_in_nav_state() {
     assert_eq!(mesh.next_corner(&path, west, ratio(1, 4)), Err(Stale));
     let blocked = mesh.path(west, east, 10_000).expect("blocked path");
     assert_eq!(blocked.outcome, PathOutcome::NoWay);
-    assert!(blocked.links.is_empty());
+    assert_eq!(blocked.links.len(), 0);
 
     // Decoding the state from before the close restores open and earlier generation.
     let restored = decode(&before_bytes);
@@ -170,9 +170,9 @@ fn gate_change_under_link_end_disables_link_until_rebuilt_and_unattached_link_is
 
     // A piece change under the east link end leaves its tile waiting.
     let changed = mesh.level_changed(vi(15, 0, 7), vi(17, 2, 9));
-    assert!(!changed.is_empty());
+    assert_ne!(changed.len(), 0);
     let waiting = mesh.path(west, east, 10_000).expect("while waiting");
-    assert!(waiting.links.is_empty());
+    assert_eq!(waiting.links.len(), 0);
     assert_ne!(waiting.outcome, PathOutcome::Complete);
 
     // Rebuilding restores the link.
@@ -194,6 +194,6 @@ fn gate_change_under_link_end_disables_link_until_rebuilt_and_unattached_link_is
         &mut TileBuilder::default(),
     );
     let p = bad_mesh.path(west, east, 10_000).expect("path");
-    assert!(p.links.is_empty());
+    assert_eq!(p.links.len(), 0);
     assert_eq!(p.outcome, PathOutcome::NoWay);
 }

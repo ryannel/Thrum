@@ -344,10 +344,10 @@ pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlaySt
             let lift = arc_height * 4.0 * t * (1.0 - t);
             [a[0] + dx * t, a[1] + dy * t + lift, a[2] + dz * t]
         };
-        const STEPS: usize = 12;
-        for step in 0..STEPS {
-            let t0 = step as f32 / STEPS as f32;
-            let t1 = (step + 1) as f32 / STEPS as f32;
+        let steps = 12usize;
+        for step in 0..steps {
+            let t0 = step as f32 / steps as f32;
+            let t1 = (step + 1) as f32 / steps as f32;
             instances.push(LineInstance {
                 a: sample(t0),
                 colour,

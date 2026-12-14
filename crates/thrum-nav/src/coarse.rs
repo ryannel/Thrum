@@ -354,7 +354,7 @@ impl NavMesh {
                 let offset = node - portals_len;
                 let link_i = offset / 2;
                 let link = &graph.links[link_i];
-                if offset % 2 == 0 {
+                if offset.is_multiple_of(2) {
                     // Standing at link.start_pos in start_comp.
                     relax_component(
                         &mut to_goal,

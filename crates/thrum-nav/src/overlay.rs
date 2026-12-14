@@ -191,9 +191,7 @@ impl NavMesh {
             let start = start_pt.map_or(link.start, |p| p.at);
             let end = end_pt.map_or(link.end, |p| p.at);
             let tile_missing = |p: Vector3| self.loaded(self.agent.tile_of(p.x, p.z)).is_none();
-            let state = if !link.open {
-                OverlayLinkState::Closed
-            } else {
+            let state = if link.open {
                 match (start_pt, end_pt) {
                     (Some(_), Some(_)) => OverlayLinkState::Usable,
                     (None, Some(_)) => {
@@ -218,6 +216,8 @@ impl NavMesh {
                         }
                     }
                 }
+            } else {
+                OverlayLinkState::Closed
             };
             out.links.push(OverlayLink {
                 id,
@@ -276,49 +276,6 @@ impl NavMesh {
                 },
             })
             .collect();
-        for (id, link) in self.state().links() {
-            let start_pt = self.nearest_point(link.start);
-            let end_pt = self.nearest_point(link.end);
-            let start = start_pt.map_or(link.start, |p| p.at);
-            let end = end_pt.map_or(link.end, |p| p.at);
-            let tile_missing = |p: Vector3| self.loaded(self.agent.tile_of(p.x, p.z)).is_none();
-            let state = if !link.open {
-                OverlayLinkState::Closed
-            } else {
-                match (start_pt, end_pt) {
-                    (Some(_), Some(_)) => OverlayLinkState::Usable,
-                    (None, Some(_)) => {
-                        if tile_missing(link.start) {
-                            OverlayLinkState::WaitingForTile
-                        } else {
-                            OverlayLinkState::Unattached(LinkFault::Start)
-                        }
-                    }
-                    (Some(_), None) => {
-                        if tile_missing(link.end) {
-                            OverlayLinkState::WaitingForTile
-                        } else {
-                            OverlayLinkState::Unattached(LinkFault::End)
-                        }
-                    }
-                    (None, None) => {
-                        if tile_missing(link.start) || tile_missing(link.end) {
-                            OverlayLinkState::WaitingForTile
-                        } else {
-                            OverlayLinkState::Unattached(LinkFault::Both)
-                        }
-                    }
-                }
-            };
-            out.links.push(OverlayLink {
-                id,
-                start,
-                end,
-                kind: link.kind,
-                bidirectional: link.bidirectional,
-                state,
-            });
-        }
         out
     }
 }

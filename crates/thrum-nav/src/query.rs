@@ -531,6 +531,29 @@ impl NavMesh {
         out
     }
 
+    fn straight_heuristic_scale(&self, filter: &NavFilter, h: Number) -> Number {
+        if !self.has_shortcut_link {
+            return h;
+        }
+        let mut ratio = Number::ONE;
+        for link in &self.attached_links {
+            if !link.open || filter.refuses_link(link.kind) {
+                continue;
+            }
+            let dist = (link.end.at - link.start.at).length();
+            if dist > Number::ZERO {
+                ratio = ratio.min(link.cost / dist);
+            } else {
+                ratio = Number::ZERO;
+            }
+        }
+        h * ratio
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "A* search over polygon portals and nav links shares one open list and node table"
+    )]
     fn search(
         &self,
         from: NavPoint,
@@ -547,23 +570,7 @@ impl NavMesh {
             filter.lowest().min(Number::ONE)
         };
         let h = heuristic_scale() * lowest;
-        let straight_h = if self.has_shortcut_link {
-            let mut ratio = Number::ONE;
-            for link in &self.attached_links {
-                if !link.open || filter.refuses_link(link.kind) {
-                    continue;
-                }
-                let dist = (link.end.at - link.start.at).length();
-                if dist > Number::ZERO {
-                    ratio = ratio.min(link.cost / dist);
-                } else {
-                    ratio = Number::ZERO;
-                }
-            }
-            h * ratio
-        } else {
-            h
-        };
+        let straight_h = self.straight_heuristic_scale(filter, h);
         let start_estimate = coarse.and_then(|c| c.estimate(self, from.poly, from.at));
         // Prune by the coarse graph only when it joins the start to the goal.
         let coarse = coarse.filter(|_| start_estimate.is_some());
