@@ -33,16 +33,30 @@
         "at": "2026-12-14T05:30:20Z"
       },
       "ends_stretch": true
+    },
+    "WP3": {
+      "definitions": "10bb8cf20ec8be38322e309ea1b3108c754506de14ecc35437bbd844803590e2",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A defect from the external valley showcase. Run it after the current PLATFORM-RUNTIME-WEB pacing plan.",
+        "at": "2026-12-14T05:38:21Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
     {
       "task": "A defect from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). It runs River Bend in Chrome WebGPU through Thrum's web client, WebShell.\n\nTwo runs show the frame loop admitting few frames:\n1. 214 of 1,050 animation callbacks admitted a frame and 836 found no free frame slot. It presented about 12.2 frames/s with a 166.8 ms p95 interval.\n2. The first 790 callbacks of a sprint submitted 123 intervals: 9.35 Hz across the run, with a 216.7 ms p95.\n\nThe runs were headless or on a busy M3 Max, with draw diagnostics on. Treat them as diagnostic, not as GPU timing.\n\nFind why most callbacks find no free slot, whether that is GPU work, slot release, readback or diagnostics, and fix it at the cause. Prove it on a Thrum-owned browser scene, not on the valley's data.\n\nAlso, the web client warns about synthetic Sun passes that draw zero instances. Skip or silence those passes at the cause. Name ATMOSPHERE if it owns them.\n\nEvidence, private and local only, never used in qualification or source control, under /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser:\n- sessions/b6d7fc81bbaefb762cd1/measure-coFtXM/{measure,receipt}.json\n- sessions/211d665193c19a3c64ad/measure-wV24n7/receipt.json\n\nPlan the fix in PLATFORM-RUNTIME-WEB. Put it ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
       "at": "2026-12-14T05:30:20Z"
+    },
+    {
+      "task": "A defect from the external valley showcase. Run it after the current PLATFORM-RUNTIME-WEB pacing plan.\n\nIn Chrome 158 on Apple Metal at 23e74a41d, browser GPU timing disappears when a game has no active shadow casters:\n- With shadow casting off on every placement and impostor, all 1,150 callbacks read source None, Native, tier 0 and Initial. The governor never gets feedback.\n- The two controls had GPU feedback on 1,111 and 1,117 of 1,150 callbacks.\n- With only the understory casters suppressed, 1,125 callbacks still had feedback.\n- The likely cause is a timestamp in a pass that doesn't run, but the valley hasn't isolated it.\n- A whole valley falling into shade, with a low Sun behind a hill, must still produce usable timing.\n\nOutcome: timing feedback that survives zero casters and a skipped Sun or shadow pass. Name ATMOSPHERE or the shadow owner if they own the pass.\n\nEvidence, private and local only, never used in qualification or source control: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser/sessions/4aa5a273e80962c53196/isolate-V8IFE1/trials.json, and the subfolders 00-baseline, 03-lowShadow, 04-shadow and 10-baseline. Each has scene.json, measure.json (rows[].quality), events.json, receipt.json and 00000.png. Plan it in PLATFORM-RUNTIME-WEB, beside WP2's frame-slot fix. Put it ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-14T05:38:21Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T05:30:20Z"
+    "at": "2026-12-14T05:38:21Z"
   }
 }
