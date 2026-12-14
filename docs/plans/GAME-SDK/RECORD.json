@@ -5015,7 +5015,40 @@
     },
     "WP46": {
       "definitions": "fc3c6638192bd7dfde4d5d72f4a541eeaf9160069ecfb13e4d7ca08960fb51df",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d7d94deb1e077e32b90c2000cb65c329121e2fe7",
+          "review": ".orchestrate/evidence/GAME-SDK/WP46-review.md",
+          "items": {
+            "WP46.1": "fail"
+          },
+          "findings": [
+            {
+              "name": "Plain-data statics are rejected by type name alone",
+              "item": "WP46.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP46 fails because the checker rejects an immutable game-defined value when its type shares a name with a synchronization primitive. The tests exercise all 13 required refusals and their advice, but the passing array case misses this regression in the promise that plain data passes.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 67161,
+            "cached": 2140292,
+            "output": 6221,
+            "turns": 1
+          },
+          "at": "2026-12-14T09:23:38Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
