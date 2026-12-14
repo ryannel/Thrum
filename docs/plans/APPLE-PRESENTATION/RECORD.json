@@ -1,10 +1,10 @@
 {
   "module": "APPLE-PRESENTATION",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review.md",
-    "commit": "46d3822d3c47f23a645ae07ed8af862daad6cb09",
-    "hash": "265741fb81487b9f4399c8882b03d1e2f5867ea77fb87603e188294fdeb6c3c7",
+    "commit": "2d37a59dfb210d6bb434979182f80bed17c8d1cd",
+    "hash": "6cb9224455d78430babd6ad4ee0b8ecc5fd1776c2051386716c9be7ef06079f4",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,11 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 7340860,
-      "output": 52030,
+      "cached": 3050288,
+      "output": 22440,
       "turns": 1
     },
-    "at": "2026-12-14T21:34:30Z"
+    "at": "2026-12-14T22:03:01Z"
   },
   "work_packages": {
     "WP1": {
@@ -4602,6 +4602,26 @@
       "items_owed": [
         "WP30"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review-44.md",
+      "commit": "46d3822d3c47f23a645ae07ed8af862daad6cb09",
+      "hash": "265741fb81487b9f4399c8882b03d1e2f5867ea77fb87603e188294fdeb6c3c7",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 7340860,
+        "output": 52030,
+        "turns": 1
+      },
+      "at": "2026-12-14T21:34:30Z"
     }
   ],
   "decisions": [
