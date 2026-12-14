@@ -552,7 +552,35 @@
     },
     "WP9": {
       "definitions": "80ecc9d6655119a22b7fabe77aa4c587bd8728d342426a8808f3453719c5847f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "b90e28b2c5a200752cf1fce097d5c45c262d62ea",
+          "review": ".orchestrate/evidence/MATCH-HOSTING/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass"
+          },
+          "summary": "WP9 passes all three items. Each launcher start learns its address from its own child after bind, and the controlled runs show that delayed startup needs no probe or repeated create. The parallel release runs retained all fifteen cases and their post-start assertions.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 33021,
+            "cached": 300162,
+            "output": 2718,
+            "turns": 1
+          },
+          "at": "2026-12-14T05:22:13Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The long-tests main-branch check keeps flaking in crates/thrum-matches/tests/launcher.rs.",
@@ -583,6 +611,13 @@
           "output": 14090,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "b90e28b2c5a200752cf1fce097d5c45c262d62ea",
+        "review": ".orchestrate/evidence/MATCH-HOSTING/WP9-review.md",
+        "checked": "62634beb1218e1a8c26b52c13946eeab4f419786",
+        "at": "2026-12-14T05:22:13Z"
       }
     }
   },
