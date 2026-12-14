@@ -613,7 +613,38 @@
     },
     "WP5": {
       "definitions": "786046c0e873585fad987919b0020a12e0faeef91a10aa7fe9a83bc7a476ec3d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "505fcaef0b75e18065305be485f22835866f2f33",
+          "review": ".orchestrate/evidence/SIM-2D/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass"
+          },
+          "summary": "WP5 passes all six items. The keyed draw preserves all 288 input bits and matches Random123, and the existing callers retain their numbers. The three targets reproduced the same profile vectors, including both halves and the fraction of each new draw.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 55310,
+            "cached": 1153792,
+            "output": 6218,
+            "turns": 1
+          },
+          "at": "2026-12-14T00:59:13Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of SIM-2D at .orchestrate/evidence/SIM-2D/design-review.md asked for changes, with its 1 Must Fix find",
@@ -644,6 +675,13 @@
           "output": 7131,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "505fcaef0b75e18065305be485f22835866f2f33",
+        "review": ".orchestrate/evidence/SIM-2D/WP5-review.md",
+        "checked": "ffc3fa4510b35657206889f0f201542be0959206",
+        "at": "2026-12-14T00:59:13Z"
       }
     },
     "WP6": {

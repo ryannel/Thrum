@@ -415,7 +415,7 @@
     {
       "id": "WP5",
       "name": "A random draw keyed by seed, tick, entity and stream differs when any one of them does",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "As sound as Random123 used as published: every bit of the key has a place of its own in the generator, and the published vectors are kept as tests.",
       "items": [
@@ -427,8 +427,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP5/WP5.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -437,8 +437,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP5/WP5.2.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP5-review.md"
         },
         {
           "id": "WP5.3",
@@ -447,8 +447,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP5/mac-metal.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP5-review.md"
         },
         {
           "id": "WP5.4",
@@ -457,8 +457,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP5/chrome-webgpu.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP5-review.md"
         },
         {
           "id": "WP5.5",
@@ -467,8 +467,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP5/ios-sim.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP5-review.md"
         },
         {
           "id": "WP5.6",
@@ -477,8 +477,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP5/WP5.6.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP5-review.md"
         }
       ],
       "failed_reviews": 0,
