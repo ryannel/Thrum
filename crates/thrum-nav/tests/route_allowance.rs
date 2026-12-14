@@ -89,7 +89,7 @@ fn lone_search_keeps_its_limit() {
     let trace = run(
         mesh,
         &[(a, b)],
-        16 * allowance as u32,
+        u32::try_from(16 * allowance).expect("small level"),
         allowance,
         2,
         false,
