@@ -1138,7 +1138,7 @@
     {
       "id": "WP3",
       "name": "A shipped level loads its navigation tiles from the cooked store and builds none on first visit",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness, not a look: a store changes no tick and no bit of any answer, and one cook on the Mac serves the Mac, Chrome and the iPhone simulator.",
       "items": [
         {
@@ -1160,8 +1160,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.1-check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         },
         {
           "id": "WP3.2",
@@ -1181,8 +1181,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.2-check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         },
         {
           "id": "WP3.3",
@@ -1204,8 +1204,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.3-check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         },
         {
           "id": "WP3.4",
@@ -1234,8 +1234,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.4-check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         },
         {
           "id": "WP3.5",
@@ -1264,8 +1264,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/stored-trek-chrome.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         },
         {
           "id": "WP3.6",
@@ -1294,8 +1294,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/stored-trek-ios-sim.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         },
         {
           "id": "WP3.7",
@@ -1304,8 +1304,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/store-mac.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         },
         {
           "id": "WP3.8",
@@ -1314,8 +1314,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP3/store-chrome.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md"
         }
       ],
       "failed_reviews": 0,

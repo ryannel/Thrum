@@ -248,7 +248,37 @@
     },
     "WP3": {
       "definitions": "c5e7ec4bb0c4f6381f8ffee2748004b416c5315dc898086904cbe7ada86146be",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "663416a3943b20b70333cdb80a32582421592ebf",
+          "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "pass",
+            "WP3.6": "pass",
+            "WP3.7": "pass",
+            "WP3.8": "pass"
+          },
+          "summary": "WP3 passes all eight items. A nav tile's identity and admitted cost are derived deterministically from its tile input without building the tile, stored tiles decode safely with typed refusals, and connecting a Mac-cooked store changes no tick, nav state, or query answer across Mac, Chrome Wasm, and the iPhone simulator while eliminating first-visit tile builds on the reference trek and the proving ground's valley walk. Two minor hardening and API-hygiene notes are recorded as Suggestions.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 15243361,
+            "output": 102634,
+            "turns": 1
+          },
+          "at": "2026-12-14T13:36:40Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner (9 Dec) asked to dogfood the game-AI plan across several kinds of game so the SDK base design is solid and expands",
@@ -287,6 +317,13 @@
           "output": 13266,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "663416a3943b20b70333cdb80a32582421592ebf",
+        "review": ".orchestrate/evidence/NAVIGATION/WP3-review.md",
+        "checked": "fc571a19ca51a5b9628444dac50c60d071df2666",
+        "at": "2026-12-14T13:36:40Z"
       }
     },
     "WP4": {
