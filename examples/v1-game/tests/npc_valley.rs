@@ -577,22 +577,34 @@ fn the_herd_takes_turns_at_the_drinking_spots_and_the_flock_at_the_perches() {
     let mut wildlife = Wildlife::with_turns(&valley, plan, flock_plan());
     let spots = wildlife.herd().drinking_spots().to_vec();
     assert_eq!(spots.len(), 3);
-    let mut used = [false; 3];
-    for _ in 0..4_500 {
+    let mut last_drink = [None; 3];
+    let mut changed_hands = [false; 3];
+    for tick in 0..4_500 {
         wildlife.tick(&valley);
         for (k, spot) in spots.iter().enumerate() {
-            used[k] |= wildlife
+            if let Some(drinker) = wildlife
                 .herd()
                 .animals()
                 .iter()
-                .any(|a| a.standing && a.errand.is_some_and(|e| e.at == spot.at));
+                .position(|a| a.standing && a.errand.is_some_and(|e| e.at == spot.at))
+            {
+                if let Some((previous, end)) = last_drink[k]
+                    && previous != drinker
+                {
+                    // In this busy fixture the next deer has time to walk
+                    // up while the first drinks. Allow ten seconds to swap.
+                    assert!(tick - end <= 600, "spot {k} idle from {end} to {tick}");
+                    changed_hands[k] = true;
+                }
+                last_drink[k] = Some((drinker, tick));
+            }
         }
     }
     let turns = wildlife.turns().expect("turns");
     let counts = turns.counts();
     assert_eq!(counts.crowded, 0, "ticks with two animals at a spot");
     assert_eq!(counts.pushed, 0, "moves of an animal while it drank");
-    assert_eq!(used, [true; 3], "every drinking spot was used");
+    assert_eq!(changed_hands, [true; 3], "each spot changed hands");
     let drank = turns.thirst().filter(|need| need.turns > 0).count();
     let perched = turns.tiredness().filter(|need| need.turns > 0).count();
     assert!(drank >= 6, "{drank} of 20 animals drank");

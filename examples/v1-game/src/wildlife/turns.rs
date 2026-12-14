@@ -67,9 +67,12 @@ const DRINK_REACH: i32 = 30;
 /// How much farther than its nearest drinking spot a deer walks to another: one farther still
 /// is not worth crossing the herd for, and the deer waits for its own instead.
 const FARTHER: i32 = 8;
-/// How many times faster than thirst grows a drink takes it away: a drink lasts about fifteen
-/// seconds, time for the next deer to come to its waiting place.
-const DRINKING: i32 = 22;
+/// Thirst quenched per tick. An undisturbed deer takes small sips. When
+/// the next deer reaches the waiting place it finishes in a few seconds.
+/// Even if the other never arrives, it finishes and leaves on its own.
+const SIP: f32 = 0.000_25;
+const GULP: f32 = 0.003;
+const NEAR_QUEUE: f32 = 1.5;
 /// Seeds for thirst and tiredness.
 const SEED: u64 = 0x5455_524e_0004;
 
@@ -371,7 +374,21 @@ impl Turns {
             let need = &mut member.need;
             match member.choice.as_mut() {
                 Some(choice) if at && choice.option == Some(DRINK) => {
-                    need.level = (need.level - need.rate * n(DRINKING)).max(Number::ZERO);
+                    let waiting = held.is_some_and(|spot| {
+                        self.spots
+                            .holder(SpotRef {
+                                owner: spot.owner,
+                                index: 1,
+                            })
+                            .is_some_and(|next| {
+                                let other = &herd.animals()[next.0 as usize];
+                                other
+                                    .errand
+                                    .is_some_and(|e| across(other.foot, e.at) <= num(NEAR_QUEUE))
+                            })
+                    });
+                    let sip = num(if waiting { GULP } else { SIP });
+                    need.level = (need.level - sip).max(Number::ZERO);
                     if need.level <= hundredths(4) {
                         choice.done();
                         need.turns += 1;
@@ -462,12 +479,13 @@ impl Turns {
             let held: Vec<SpotRef> = self.spots.held_by(me).collect();
             let animal = &herd.animals()[i];
             for &spot in held.iter().filter(|&&spot| Some(spot) != wanted) {
-                // Given back once it has stepped off, so the next never walks into it; the next
-                // waits at the approach while it climbs past.
-                if self
-                    .spots
-                    .pose(spot)
-                    .is_none_or(|(place, _)| across(place, animal.foot) > num(STEPPED_OFF))
+                // Keep the claim through the climb. Otherwise the next deer
+                // leaves its waiting place and walks into the leaver's lane.
+                if animal.backing.is_none()
+                    && self
+                        .spots
+                        .pose(spot)
+                        .is_none_or(|(place, _)| across(place, animal.foot) > num(STEPPED_OFF))
                 {
                     self.spots.release(spot, me);
                     // A freed waiting place wakes those waiting too, so the thirstiest takes it
@@ -537,6 +555,8 @@ impl Turns {
                     },
                 };
                 if k < deer {
+                    // A new destination starts a fresh headway measurement.
+                    self.deer[k].nearest = None;
                     self.counts.granted += 1;
                     herd.send(k, errand);
                 } else {
@@ -687,6 +707,11 @@ fn score_deer(
             .is_some_and(|(place, _)| across(place, foot) <= num(AT_SPOT))
     });
     let reach = n(FARTHER);
+    // Compare distances when choosing a spot. Once in line, follow that
+    // reservation even if the route passes nearer another spot.
+    let reserved = spots
+        .held_by(me)
+        .find(|s| shunned.is_none_or(|(away, _)| away != s.owner));
     let mut free = 0;
     for k in 0..FIRST_PERCH {
         let question = Find::nearest(me, WATER, foot, n(DRINK_REACH)).of(Owner::Piece(k));
@@ -695,6 +720,7 @@ fn score_deer(
         let refuse = |owner| {
             let holds = spots.holder(SpotRef { owner, index: 0 }) == Some(me);
             shunned.is_some_and(|(away, _)| away == owner)
+                || reserved.is_some_and(|s| s.owner != owner)
                 || (!holds
                     && spots
                         .holder(SpotRef { owner, index: 1 })
@@ -704,7 +730,11 @@ fn score_deer(
             .find(&question, refuse)
             .filter(|found| Some(found.spot) != there)
         {
-            let farther = across(found.place, foot) - nearest;
+            let farther = if reserved.is_some() {
+                Number::ZERO
+            } else {
+                across(found.place, foot) - nearest
+            };
             free += u32::from(farther < reach);
             let _ = scoring
                 .score(GO)
@@ -715,7 +745,7 @@ fn score_deer(
                     Curve::rising(hundredths(30), hundredths(90)),
                 )
                 .by(
-                    "farther than the nearest spot",
+                    "extra distance for an unreserved spot",
                     farther,
                     Curve::falling(Number::ZERO, reach),
                 );
