@@ -1,7 +1,7 @@
 //! Hold each build's inventory to Nextest discovery, including ignored tests.
 //! A workspace build always covers the workspace, even for a scoped execution.
 //! Feature builds cover only the selected lines of the main-tier list.
-use std::{collections::BTreeSet, path::Path, process::Stdio, time::Instant};
+use std::{collections::BTreeSet, io::Write, path::Path, process::Stdio, time::Instant};
 
 use crate::{
     CheckRecord, FeatureTests, TaskResult, cargo_command,
@@ -76,7 +76,11 @@ pub(super) fn run_features(
         let mut args: Vec<_> = targets.iter().map(String::as_str).collect();
         verify(inventory, &variant, &args)?;
         let cases = entry.cpu_cases(inventory, &mut scheduled);
-        eprintln!("{variant}: {} additional CPU cases", cases.len());
+        writeln!(
+            std::io::stdout().lock(),
+            "{variant}: {} additional CPU cases",
+            cases.len()
+        )?;
         if !cases.is_empty() {
             let filters = nextest_filter_args(&cases);
             args.extend(filters.iter().map(String::as_str));
@@ -101,10 +105,11 @@ pub(super) fn verify(inventory: &Inventory, variant: &str, args: &[&str]) -> Tas
         command.args(["--locked", "--offline"]);
     }
     let output = command.args(args).stderr(Stdio::inherit()).output()?;
-    eprintln!(
+    writeln!(
+        std::io::stdout().lock(),
         "{variant}: Nextest listing including build {:.3}s",
         start.elapsed().as_secs_f64()
-    );
+    )?;
     if !output.status.success() {
         return Err(format!("{variant}: listing failed ({})", output.status).into());
     }
