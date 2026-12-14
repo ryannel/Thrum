@@ -21,7 +21,10 @@
       "output": 2327,
       "turns": 1
     },
-    "at": "2026-12-13T23:40:23Z"
+    "at": "2026-12-13T23:40:23Z",
+    "items_owed": [
+      "WP5"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -403,6 +406,15 @@
         "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-sc",
         "at": "2026-12-13T23:18:06Z"
       }
+    },
+    "WP5": {
+      "definitions": "575391fce70e3ecd968de6f8e3ff65c6b5459ac0a8603ebb5bfb3fdbcd09ed26",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one)",
+        "at": "2026-12-14T07:13:11Z"
+      }
     }
   },
   "tasks": [
@@ -425,11 +437,15 @@
     {
       "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) needs walking-scale terrain materials through a supported SDK path.\n\nThe goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget. The game wants to supply:\n- low-frequency terrain colour;\n- filtered material weights, such as gravel, loam, rock and wetness;\n- a small set of repeating, world-scale surface layers, each with colour, normal and roughness.\n\nThe engine must keep filtering and blending stable while walking across cell boundaries and detail changes. A game material also needs a documented, stable way to identify a surface and sample that surface's own layer data.\n\nToday the valley has a working but fragile experiment, with no changes inside the engine. It is not an SDK path:\n- It fits 66,970,528 bytes of texture payload into 64 MiB by packing material weights in tile alpha, and organic and mineral residuals in spare normal channels.\n- It depends on the internal names base_textures, normal_textures and material_sampler, and on layer 0 of a single-layer direct draw.\n- It tells surface classes apart by roughness.\n\nEvidence, observed offscreen on native Metal at f402f928:\n- /Users/ryannel/Workspace/asset-library/tmp/grove/qa/ground-change.jpg: the same two poses, with the lower row after the valley's ground work.\n- /Users/ryannel/Workspace/asset-library/tmp/grove/relief-d/00006.png: close to the ground.\n- The valley's shaders: /Users/ryannel/Workspace/asset-library/factory/scripts/grove/thrum-game/{soil,fine}.wgsl.\n- Its projection: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/exhibit/river-bend-477d7e110e45ccea2063/projection.json.\nThese are private local inputs: never use them in qualification or source control.\n\nPlan the supported path in the module that owns terrain materials, and name the changes needed in GAME-SDK, CONTENT-LOOP or COOKED-DRAW. Check first what GAME-SDK WP83 and WP84 (finer ground across a tile edge, and residency) and the existing terrain work already cover, and build on them. Answer what the game should target in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/requirements-reply.md, under a dated heading. Put it ahead of other unstarted feature work, behind round one.\n\nA planner limited to TERRAIN stopped. The end of its report:\nAdded the [dated valley handoff](/Users/ryannel/Workspace/thrum/tmp/valley-handoff/requirements-reply.md) and drafted TERRAIN\u2019s material design.\n\nWP83 and WP84 cover geometry and residency continuity. The supported material path requires coordinated changes in three modules.\n\n- **GAME-SDK** \u2014 public authoring schema, documentation and external-project proof.\n- **CONTENT-LOOP** \u2014 cooked layer products, shared residency and budget accounting.\n- **COOKED-DRAW** \u2014 stable surface identification, filtered layer sampling and blending.\n\nThe whole-project planner must settle these interfaces and schedule the work behind round one, ahead of other unstarted features.\n\n`./dev check-docs` passed. The TERRAIN draft remains unmerged under the session\u2019s scope restriction.\n\nBLOCKED: needs GAME-SDK's files, CONTENT-LOOP's files and COOKED-DRAW's files What it wrote is kept in the latest stash, 'planner: The external valley showcase (owner, 13 Dec: its needs come '; reuse what holds up.",
       "at": "2026-12-13T23:18:06Z"
+    },
+    {
+      "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). Small repeated objects must stay on the ground across banks and page seams. The game and its art keep their owners.\n\nAt 073b7de20, the public FoliageInstance carries an ID, a root, a uniform scale and a yaw.\n- A rigid twig needs full orientation.\n- A multi-contact scatter, such as needle litter, must follow the rendered terrain triangles across its whole footprint.\n- The valley's workarounds duplicate geometry per site.\n\nOutcome: a reusable capability on Metal and in the browser.\n- Instances stay shared and keep their authored poses.\n- A headless client can read position and residency evidence.\n- **Test:** a grounded sample spans a tile edge. It is seen near-parallel and from above, across a detail transition, after the terrain changes.\n- **Rigid objects:** a support point stays in contact.\n- **Scatter:** each independent piece touches the new surface.\n- **Cost:** account for it at forest scale, natively and in the browser.\n\nEvidence, private and local only, never used in qualification or source control:\n- **Captures:** /Users/ryannel/Workspace/asset-library/tmp/grove/qa/gravity170.jpg shows native captures before and after the valley's asset-side workaround. The right pair shows the ground problem.\n- **Failing run.** From /Users/ryannel/Workspace/asset-library run:\n    node factory/scripts/grove/integration/needle-contact.mjs tmp/grove/studio/exhibit/river-bend-63848287de3f6cbf6f33\n  - It reads the player floor, the instance stream and the GLBs.\n  - It finds 85,758 of 292,494 near-tier needles whose lowest vertex sits over 1 cm high.\n  - The asset alone accounts for 17,720 of those, even on a flat plane.\n  - A fitted tangent alone still leaves more than 33,000.\n- **Passing run:** the same command on tmp/grove/studio/exhibit/river-bend-06fea9bde534588a7470, the valley's per-site workaround. It uses 4 grounded quads per catch, 16 groups and 91,952 vertices for an 80 x 88 m study.\n\nPlan it in VEGETATION with TERRAIN, which owns the rendered ground surface and its pages and detail, and name any CONTENT-LOOP or GAME-SDK change. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Leave STATUS.md alone: the script writes it.",
+      "at": "2026-12-14T07:13:11Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T23:18:06Z"
+    "at": "2026-12-14T07:13:11Z"
   },
   "design_history": [
     {
