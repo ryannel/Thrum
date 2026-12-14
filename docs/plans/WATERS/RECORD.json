@@ -3,29 +3,22 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/WATERS/design-review.md",
-    "commit": "8124856ed45e4d302de8e2c1d6c083ba5bb1bba9",
-    "hash": "a3d5cf711a7a0c48a8808679b57f8f25a95b5adcb5600972ebdf7e2abcfba1e0",
+    "commit": "ea9a8597411598eddef1dc4867c4901d8f1189c7",
+    "hash": "7774c4aa0929c226a1e628221c1b506bf1c71e2d935011a77999d2c0ef8553e1",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.177.4",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 41396,
-      "cached": 369664,
-      "output": 2530,
+      "input": 0,
+      "cached": 10696737,
+      "output": 73654,
       "turns": 1
     },
-    "at": "2026-12-13T22:52:01Z",
-    "items_owed": [
-      "WP50",
-      "WP51"
-    ]
+    "at": "2026-12-14T12:47:16Z"
   },
   "work_packages": {
     "WP1": {
@@ -7669,6 +7662,33 @@
       "at": "2026-12-13T11:48:42Z",
       "items_owed": [
         "WP49"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/WATERS/design-review-76.md",
+      "commit": "8124856ed45e4d302de8e2c1d6c083ba5bb1bba9",
+      "hash": "a3d5cf711a7a0c48a8808679b57f8f25a95b5adcb5600972ebdf7e2abcfba1e0",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 41396,
+        "cached": 369664,
+        "output": 2530,
+        "turns": 1
+      },
+      "at": "2026-12-13T22:52:01Z",
+      "items_owed": [
+        "WP50",
+        "WP51"
       ]
     }
   ]
