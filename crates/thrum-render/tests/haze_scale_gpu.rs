@@ -219,3 +219,140 @@ fn sun_path(point: vec3<f32>, toward_sun: vec3<f32>) -> SunPathSample {
         }
     }
 }
+
+fn fill_fog<const DIRECT: bool>(surface: &thrum_render::contribution::SceneSurface<'_>) {
+    use thrum_render::atmosphere::ViewVolumeMediumTarget;
+    let device = surface.device;
+    let medium = surface.view_volume_medium_target().expect("fog volume");
+    let source = format!(
+        "{}
+        @compute @workgroup_size(8, 8)
+        fn fill(@builtin(global_invocation_id) cell: vec3<u32>) {{
+            if any(cell.xy >= textureDimensions(medium_out)) {{ return; }}
+            textureStore(medium_out, vec2<i32>(cell.xy), i32(cell.z),
+                vec4(0.01, select(0.0, 0.005, {DIRECT}), 0.25, 0.0));
+        }}",
+        medium.shader_source()
+    );
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("uniform ground fog"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("medium probe"),
+        entries: &ViewVolumeMediumTarget::layout_entries(),
+    });
+    let group = medium.bind(device, &layout);
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("medium probe"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
+        label: Some("uniform ground fog"),
+        layout: Some(&pipeline_layout),
+        module: &shader,
+        entry_point: Some("fill"),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        cache: None,
+    });
+    let size = medium.coefficients.size();
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(
+            size.width.div_ceil(8),
+            size.height.div_ceil(8),
+            size.depth_or_array_layers,
+        );
+    }
+    surface.queue.submit([encoder.finish()]);
+}
+
+#[test]
+fn ground_fog_sun_visibility() {
+    let Some(gpu) = metal() else { return };
+    let blocked = pollster::block_on(fog_sample(&gpu, [0.; 4], true));
+    let diffuse = pollster::block_on(fog_sample(&gpu, [0.; 4], false));
+    let open = pollster::block_on(fog_sample(&gpu, [1.; 4], true));
+    let front = pollster::block_on(fog_sample(&gpu, [1., 1., 0., 0.], true));
+    println!("T, diffuse, red scatter: {blocked:?} {diffuse:?} {front:?} {open:?}");
+    assert_eq!(blocked, diffuse);
+    for sample in [blocked, front, open] {
+        assert!((0.42..0.47).contains(&sample[0]));
+        assert!((13.0..14.5).contains(&sample[1]));
+        assert_eq!(sample[..2], blocked[..2]);
+    }
+    assert!(front[2] > blocked[2] && open[2] > front[2]);
+}
+
+async fn fog_sample(
+    gpu: &thrum_test_support::Opened,
+    visibility: [f32; 4],
+    direct: bool,
+) -> [f32; 4] {
+    use thrum_render::{
+        atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
+        synthetic::SyntheticScene,
+    };
+    let mut scene = SyntheticScene::grid(1).expect("receiver");
+    scene.instances[0].current[3] = [0., 40., 80., 1.];
+    scene.instances[0].previous = scene.instances[0].current;
+    let region = [-100., -40., 100., 140.];
+    let samples = std::array::from_fn::<_, 16, _>(|i| [0., 0., visibility[i / 2 % 4]]);
+    let band = GroundBand::new(
+        [2, 4, 2],
+        GroundBandMapping {
+            region,
+            top_m: 100.,
+            border_m: 5.,
+            padding: [0.; 2],
+        },
+        &samples,
+    )
+    .expect("ground band");
+    scene.sun_optical_depth = Some(
+        SunOpticalDepth::new([2; 2], &[0.; 4], 1500., region, 0.1, 1)
+            .expect("sky")
+            .with_ground_band(band),
+    );
+    let frame = AtmosphereFrame::new([0., 1., 0.], 4000., [1.; 3], 40., 1)
+        .expect("daylight")
+        .with_view_volume_medium(1);
+    let (mut host, products) = world_light_fixture::prepare_with_fill(
+        gpu,
+        frame,
+        None,
+        None,
+        scene,
+        if direct {
+            fill_fog::<true>
+        } else {
+            fill_fog::<false>
+        },
+    )
+    .await;
+    host.capture_pixels().expect("opaque receiver");
+    let env = products
+        .lock()
+        .expect("observer")
+        .take()
+        .expect("environment");
+    let query = format!(
+        "{BINDINGS}
+    @compute @workgroup_size(1) fn main() {{
+        let a = aerial_sample(queries[0].x,vec2(0.5));
+        output[0] = vec4(a.transmission.x,a.scatter.a,a.scatter.r,0.0);
+    }}"
+    );
+    probe(
+        &gpu.device,
+        &gpu.queue,
+        &env,
+        &[[80., 0., 0., 0.]],
+        &query,
+        1,
+    )[0]
+}

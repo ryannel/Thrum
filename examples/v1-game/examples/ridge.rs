@@ -1,0 +1,393 @@
+//! Low Sun over a cooked wooded ridge. Run ridge.py first and set THRUM_ASSET_STORE=tmp/ridge/store.
+use std::{
+    error::Error,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use thrum_app::{
+    offscreen::Offscreen,
+    sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame},
+};
+use thrum_cloud_model::{
+    Affinity, Fog, Ground, GroundProfile, GroundState, Parameters, Profile, State, Surface,
+    SurfacePoint, Type,
+};
+use thrum_clouds::{
+    GroundConfig, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile, WeatherProfile,
+};
+use thrum_render::{
+    atmosphere::Aerosol,
+    capabilities::{DeviceProfile, DeviceRecipe},
+    synthetic::CaptureSource,
+};
+use thrum_sea_model::{Cascade, Spectrum};
+use thrum_water::Water;
+use thrum_water_model::{Bed, Body, BodyKind, Map, Stage};
+type Failure = Box<dyn Error>;
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "bounded terrain coordinates submitted as f32"
+)]
+fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> {
+    let heights: Vec<f64> = serde_json::from_slice(&std::fs::read("tmp/ridge/heights.json")?)?;
+    let origin = [-320., -500.];
+    let nodes = heights
+        .iter()
+        .map(|&ground| SurfacePoint {
+            ground,
+            water: (ground < 0.7).then_some(0.7),
+        })
+        .collect::<Vec<_>>();
+    let surface = Surface::new(origin, [129; 2], 5., 3000., &nodes)?;
+    let bed = Bed::new(origin, 5., [129; 2], heights).map_err(|e| format!("{e:?}"))?;
+    let map = Map::prepare(
+        bed,
+        vec![Body {
+            kind: BodyKind::Sea,
+            name: "inlet".into(),
+            level: 0.7,
+            stage: Stage {
+                min: 0.,
+                max: 0.,
+                value: 0.,
+            },
+            fetch: 100.,
+            gains: [1.; 4],
+        }],
+        thrum_water_model::Profile {
+            margin_height: 1.,
+            swash_ratio: 0.7,
+        },
+    )
+    .map_err(|e| format!("{e:?}"))?;
+    let water = Water::new(
+        Arc::new(Mutex::new(map)),
+        0,
+        Spectrum {
+            long: Vec::new(),
+            cascades: [
+                Cascade::new(160., &[])?,
+                Cascade::new(37., &[])?,
+                Cascade::new(9., &[(5, 0, 0.005, 0.)])?,
+            ],
+            tail_slope_variance: 0.,
+        },
+        thrum_water::Profile {
+            caustics: true,
+            ..Default::default()
+        },
+    )?;
+    let mut meshes = vec![MeshPlacement::new("ridge", "soil")];
+    for i in 1..900 {
+        let x = f64::from((i * 137) % 389) - 194.;
+        let z = -f64::from(45 + (i * 83) % 291);
+        let y = surface.sample([x, z])[0];
+        if y < 0.8 || (x.abs() < 4. && z > -252.) || (x - 76.).abs() < 8. {
+            continue;
+        }
+        let size = 2.0 + (i % 31) as f32 * 0.084;
+        meshes.push(
+            MeshPlacement::new("pine", "white")
+                .at([x as f32, y as f32 - 0.3, z as f32])
+                .scale(size)
+                .yaw_degrees((i % 360) as f32)
+                .material(CookedMaterial {
+                    base_colour: [0.05, 0.105, 0.056, 1.],
+                    roughness: 0.95,
+                    metalness: 0.,
+                }),
+        );
+    }
+    let fog = Ground::new(
+        GroundProfile {
+            shore_margin: 4.,
+            calm: [2., 8.],
+            twilight: [-6., 10.],
+            cooling_seconds: 10800.,
+            warming_seconds: 3600.,
+        },
+        vec![Fog {
+            liquid_water: 0.000_067,
+            droplet_radius: 10e-6,
+            depth: 16.,
+            softness: 6.,
+            depression: 0.,
+            pooling: 0.,
+            drifting: false,
+            affinity: Affinity::Any,
+            centre: [0., -140.],
+            radius: [450., 450.],
+            noise: 0.25,
+            noise_scale: 45.,
+            radiative: false,
+        }],
+    )?;
+    let shade = Shade::new(profile())?
+        .with_sky_following_extent(SkyProfile {
+            extent: [64, 36],
+            step: 15.,
+            light_samples: 3,
+            refresh_stride: 1,
+        })?
+        .with_ground(GroundConfig {
+            surface: Arc::new(surface),
+            fog: Arc::new(fog),
+        });
+    let tap = shade.input();
+    let publication = tap.publisher();
+    let mut state = State::new(
+        Parameters {
+            coverage: 0.,
+            kind: 1.,
+            wind: [0.3, 0.1],
+            time_scale: 1.,
+        },
+        5.,
+        0,
+    )?;
+    state.set_ground(GroundState::new(vec![amount], 1., 244_000.)?);
+    let state = Arc::new(state);
+    let mut controls = Controls::new();
+    let station = controls
+        .slider("ridge.station", "Station", 0.0..=80.)
+        .step(0.01)
+        .default(0.)
+        .add()?;
+    let camera = |x| Camera::look_at([x, 2., 0.], [x, 9.34, -100.], 34.);
+    let game = SkyGame::new(controls, camera(0.), move |controls, sky| {
+        sky.camera = camera(controls.get(station));
+        sky.sun_elevation_degrees = 4.2;
+        sky.sun_azimuth_degrees = 0.;
+    })
+    .with_meshes(meshes)?
+    .with_recipe_temporal_sampling()
+    .with_sun_path(water.sun_path_provider())
+    .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
+    .with_sky_overlay(Some(Aerosol::default()))
+    .with_sun_optical_depth(shade.provider()?)
+    .and_fixed_update(move |_, _| {
+        publication
+            .publish(Arc::clone(&state))
+            .expect("fixed weather");
+    })
+    .with_contribution(Box::new(shade), || ContentStatus::Drawn(1));
+    Ok((game, tap))
+}
+#[expect(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "record submissions and pass times for inspection"
+)]
+fn main() -> Result<(), Failure> {
+    let mut args = std::env::args().skip(1);
+    let dir = PathBuf::from(args.next().ok_or("output folder")?);
+    std::fs::create_dir_all(&dir)?;
+    let profile = match args.next().as_deref() {
+        Some("portable") => DeviceProfile::Portable,
+        Some("native") => DeviceProfile::Native,
+        _ => return Err("select portable or native".into()),
+    };
+    let (game, tap) = scene(args.next().ok_or("fog amount")?.parse()?)?;
+    let mode = args.next().ok_or("linear, still or cost")?;
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+    desc.backends = wgpu::Backends::METAL;
+    let instance = wgpu::Instance::new(desc);
+    let gpu = pollster::block_on(
+        DeviceRecipe {
+            profile,
+            ..Default::default()
+        }
+        .open(&instance, None),
+    )
+    .map_err(|e| format!("{e:?}"))?;
+    eprintln!(
+        "{:?} {:?}",
+        gpu.adapter.get_info(),
+        gpu.capabilities.recipe()
+    );
+    let mut run = Offscreen::new(
+        game,
+        &gpu.device,
+        &gpu.capabilities,
+        &gpu.queue,
+        [1280, 720],
+    )?;
+    run.set_timing_requested(true);
+    let mut tick = 0;
+    loop {
+        tick += 1;
+        run.step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?;
+        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+        while run.completed()?.is_some() {}
+        match run.game().content_status() {
+            Some(ContentStatus::Drawn(_)) => break,
+            Some(ContentStatus::Failed(e)) => return Err(format!("{e:?}").into()),
+            _ if tick == 599 => return Err("content timeout".into()),
+            _ => {}
+        }
+    }
+    let cost = mode == "cost";
+    let linear = mode == "linear";
+    if !cost {
+        run.invalidate_history();
+        run.enable_capture_from(
+            1,
+            thrum_render::runtime::CaptureLimits::default(),
+            if linear {
+                CaptureSource::SceneLinear
+            } else {
+                CaptureSource::Sdr
+            },
+        )?;
+    }
+    let motion = mode == "motion";
+    let mut clock = thrum_app::offscreen::clock::OpportunityClock::new(
+        std::time::Instant::now(),
+        30,
+        thrum_app::offscreen::clock::Timebase::Elapsed,
+    )?;
+    for i in 0..if motion {
+        200
+    } else if cost {
+        36
+    } else {
+        12
+    } {
+        if motion {
+            let next = clock.next_opportunity();
+            let elapsed = next.scenario_time.as_secs_f32();
+            let station = 38. * (1. - (elapsed.min(6.) * std::f32::consts::PI / 3.).cos());
+            run.edit_control("ridge.station", thrum_controls::Value::Number(station))?;
+            if !run.step_for(&next)?.submitted {
+                continue;
+            }
+            eprintln!("{i} {elapsed} {station}");
+            if elapsed > 6.2 {
+                break;
+            }
+        } else {
+            loop {
+                tick += 1;
+                if run
+                    .step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?
+                    .submitted
+                {
+                    break;
+                }
+            }
+        }
+        gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
+        while let Some(sample) = run.completed()? {
+            if let Some(times) = sample.gpu_pass_ns {
+                for pass in times.passes() {
+                    println!("{i} {} {}", pass.name, pass.nanoseconds);
+                }
+            }
+        }
+        if !cost {
+            let image = run.image()?.ok_or("missing submission")?;
+            if motion {
+                std::fs::write(dir.join(format!("{i:04}.rgba")), &image.rgba)?;
+            } else if i == 0 || i == 11 {
+                eprintln!("{i} {:?} {:?}", image.extent, image.exposure_gpu_words);
+                if linear {
+                    std::fs::write(dir.join(format!("{i}.rgba16f")), &image.rgba)?;
+                } else {
+                    image::save_buffer(
+                        dir.join(format!("{i}.png")),
+                        &image.rgba,
+                        image.extent[0],
+                        image.extent[1],
+                        image::ColorType::Rgba8,
+                    )?;
+                }
+            }
+            run.recycle(image);
+        }
+    }
+    if linear {
+        use thrum_test_support::readback::{self, Mip};
+        let ground = tap
+            .ground_condensate_products()
+            .ok_or("missing ground products")?;
+        for (name, texture) in [
+            ("band", ground.band),
+            ("medium", ground.medium.coefficients),
+        ] {
+            eprintln!("{name} {:?} {:?}", texture.size(), texture.format());
+            let bytes = readback::texture(&gpu.device, &gpu.queue, &texture, Mip::level(0), ..);
+            std::fs::write(dir.join(name), bytes)?;
+        }
+    }
+    Ok(())
+}
+fn profile() -> ShadeConfig {
+    ShadeConfig {
+        seed: 39,
+        model: Profile {
+            pitch: 4600.0,
+            puff_fade: 300.0,
+            puff_erosion: 0.85,
+            period: 1800.0,
+            detail_mean: 0.5,
+            erosion: 0.61,
+        },
+        types: vec![
+            Type {
+                base: 1600.0,
+                depth: [465.0, 680.0],
+                liquid_water: 0.000_350,
+                droplet_radius: 10e-6,
+                deck: 1.0,
+                profile: [0.65, 0.19],
+            },
+            Type {
+                base: 1600.0,
+                depth: [1550.0, 2900.0],
+                liquid_water: 0.000_335,
+                droplet_radius: 11e-6,
+                deck: 0.5,
+                profile: [0.45, 0.33],
+            },
+            Type {
+                base: 1600.0,
+                depth: [1450.0, 3800.0],
+                liquid_water: 0.000_320,
+                droplet_radius: 12e-6,
+                deck: 0.0,
+                profile: [0.25, 0.47],
+            },
+        ],
+        volume: thrum_clouds::WeatherVolumeProfile::default(),
+        weather: WeatherProfile {
+            size: 256,
+            texels: vec![20.0, 80.0, 320.0, 1600.0],
+            maximum_age: 0.5,
+        },
+        sun: SunProfile {
+            size: 256,
+            levels: [
+                SunLevel {
+                    texel: 80.0,
+                    slices: 96,
+                    maximum_age: 8.0 / 120.0,
+                },
+                SunLevel {
+                    texel: 320.0,
+                    slices: 128,
+                    maximum_age: 32.0 / 120.0,
+                },
+                SunLevel {
+                    texel: 1600.0,
+                    slices: 128,
+                    maximum_age: 128.0 / 120.0,
+                },
+            ],
+            ground_size: 1024,
+            lowest_elevation: 2.0_f64.to_radians(),
+            border_fraction: 0.1,
+        },
+    }
+}

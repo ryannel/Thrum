@@ -1857,6 +1857,7 @@ thrum-render::graph_kinds	refuses_volume_layers	cpu	feature:thrum-render:creatio
 thrum-render::graph_kinds	refuses_volume_multisampling	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/graph_kinds_support/graph_kinds.rs
 thrum-render::graph_kinds	successive_mip_views_share_one_storage_binding_slot	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/graph_kinds_support/graph_kinds.rs
 thrum-render::graph_kinds	transient_reuse_requires_identical_dimension	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/graph_kinds_support/graph_kinds.rs
+thrum-render::haze_scale_gpu	ground_fog_sun_visibility	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/haze_scale_gpu.rs
 thrum-render::haze_scale_gpu	metal_clear_is_identity_and_clouds_scale_only_solar_scatter	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/haze_scale_gpu.rs
 thrum-render::haze_scale_gpu	sky_overlay_with_sun_path	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/haze_scale_gpu.rs
 thrum-render::interface_absent	presented_metalfx_and_its_twin_match_before_the_interface	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/interface_absent.rs

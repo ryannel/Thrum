@@ -17,6 +17,7 @@ pub(super) const BINDINGS: &str = r"
 
 type Overlay = fn(u32, u32, u32, u32) -> [f32; 4];
 struct Borrow {
+    fill: fn(&SceneSurface<'_>),
     products: Arc<Mutex<Option<EnvironmentProducts>>>,
     overlay: Option<Overlay>,
 }
@@ -28,6 +29,7 @@ impl SceneContribution for Borrow {
         &mut self,
         surface: &SceneSurface<'_>,
     ) -> Result<(), thrum_render::runtime::FrameError> {
+        (self.fill)(surface);
         if let Some(sample) = self.overlay {
             let target = surface.sky_overlay_target().expect("registered overlay");
             let edge = target.width();
@@ -104,7 +106,21 @@ pub(super) async fn prepare_scene(
     frame: AtmosphereFrame,
     overlay: Option<Overlay>,
     surface: Option<SurfaceProfile>,
+    scene: SyntheticScene,
+) -> (
+    crate::support::Host,
+    Arc<Mutex<Option<EnvironmentProducts>>>,
+) {
+    prepare_with_fill(opened, frame, overlay, surface, scene, |_| {}).await
+}
+
+pub(super) async fn prepare_with_fill(
+    opened: &thrum_test_support::Opened,
+    frame: AtmosphereFrame,
+    overlay: Option<Overlay>,
+    surface: Option<SurfaceProfile>,
     mut scene: SyntheticScene,
+    fill: fn(&SceneSurface<'_>),
 ) -> (
     crate::support::Host,
     Arc<Mutex<Option<EnvironmentProducts>>>,
@@ -134,6 +150,7 @@ pub(super) async fn prepare_scene(
     .await;
     let products = Arc::new(Mutex::new(None));
     host.set_scene_contribution(Box::new(Borrow {
+        fill,
         products: Arc::clone(&products),
         overlay,
     }))
