@@ -425,9 +425,9 @@
         "at": "2026-12-10T22:08:47Z"
       },
       "ready_for_review": {
-        "commit": "65f7ac9725d2e891e35a8a3507203da0c72178ed",
-        "checked": "65f7ac9725d2e891e35a8a3507203da0c72178ed",
-        "at": "2026-12-13T04:11:51Z",
+        "commit": "ebb5f8951f63982eb407dd0c2583d9a5305f0e3f",
+        "checked": "ebb5f8951f63982eb407dd0c2583d9a5305f0e3f",
+        "at": "2026-12-14T12:29:16Z",
         "reused": [
           "WP4.1",
           "WP4.2",
@@ -438,29 +438,26 @@
           "WP4.7",
           "WP4.9"
         ],
-        "host": "claude",
-        "model": "claude-opus-5-5",
-        "effort": "medium",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
         "observed": {
-          "model": "claude-opus-5-5"
+          "model": "gpt-6.3-astra",
+          "effort": "low"
         },
-        "cli": "2.1.319 (Claude Code)",
+        "cli": "codex-cli 0.177.4",
         "path": "headless",
         "usage": {
-          "input": 758429,
-          "cached": 42752537,
-          "output": 4225,
-          "incomplete_turns": 1,
-          "turns": 2,
-          "cost_usd": 23.945637
+          "input": 226067,
+          "cached": 28940653,
+          "output": 34560,
+          "turns": 2
         },
         "session_usage": {
-          "input": 758429,
-          "cached": 42752537,
-          "output": 4225,
-          "incomplete_turns": 1,
-          "turns": 2,
-          "cost_usd": 23.945637
+          "input": 226067,
+          "cached": 28940653,
+          "output": 34560,
+          "turns": 2
         }
       }
     },
