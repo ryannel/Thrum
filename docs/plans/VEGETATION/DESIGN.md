@@ -100,8 +100,16 @@ discoverable runtime `QualityKnob` (`QualityInvalidation::None`, `governor_steps
 so explicit quality presets may scale foliage range smoothly while automatic frame-time
 `RenderScale` changes never move a plant boundary.
 
-Admit a wind-expanded cell or plant box in main and secondary views whenever it overlaps
-either the unjittered clip volume or the jittered raster clip volume. Build each impostor's
+Admit a wind-expanded cell or plant box in main and secondary views against one
+deterministic, phase- and `RenderScale`-independent padded clip volume derived from
+`unjittered_view_proj` alone, widening its four side planes `(1 + pad_x) w ± x >= 0` and
+`(1 + pad_y) w ± y >= 0` by a fixed angular NDC margin `(pad_x, pad_y) = (1.0 / 160.0,
+1.0 / 90.0)` covering the worst-case 32-phase Halton shift down to the `160×90` internal
+floor (a `25%` mirror at `640×360` half render scale), and falling back to
+`1.0 / current_extent` only when a tiny diagnostic target below that floor is rendered. That
+single envelope covers both the unjittered and jittered raster clip volumes while keeping
+admission identical across all 32 Halton phases and across `100%, 85%, 75%, 67%, 50%`
+`RenderScale`. Build each impostor's
 rest box around its yaw-rotated world pivot covering the tilted billboard quad's full
 `1.35` corner reach in every view and light direction, then expand by
 `wind_displacement_bound`. Separate per-view band-admission hysteresis (evaluated from
@@ -112,15 +120,20 @@ from C07 screen correspondence (`was_drawn_in_view`, committed only in `submitte
 
 Index tier membership by `plant.id` across bound `FoliageBatch` placements and
 `CrownImpostorBatch`es once at `bind` (handling both matched cell lists and hierarchical
-sub-cells without per-frame ID searches):
+sub-cells without per-frame ID searches), establishing one canonical `(crown_height_m,
+crown_pivot_y_m)` per `plant.id` (refusing mismatched reference heights or pivots across
+geometry tiers of the same `plant.id` at setup) and evaluating `proj_px` once per
+`(plant.id, view)` so adjacent tier ramps agree identically:
 
 - **Co-tier and multi-tier dissolve (`Full ↔ Reduced` and `Geometry ↔ Impostor`).**
   Placements over the same plant ID with identical `(min_proj_px, max_proj_px)` (such as
   paired trunk `wood` and bough `cutout` batches) share one tier slot. Ordered tiers over
   a plant ID partition `[0, 1)` into contiguous half-open coverage intervals `[lo_d, hi_d)`
   (`[0, w_01) ⊔ [w_01, w_12) ⊔ [w_12, 1) = [0, 1)`) from `smoothstep` ramps over each
-  shared crossover band (adding an explicit `Full ↔ Reduced` transition width on
-  `DetailThresholds` and `FoliageDetailBand` alongside `transition_band_px`). Hysteresis
+  shared crossover band, using a sensible non-zero default `Full ↔ Reduced` crossover width
+  alongside `transition_band_px` and exposing optional crossover-width overrides through
+  additive builder methods on `MeshPlacement` or `CookedConfig` (keeping `DetailThresholds`,
+  `FoliageDetailBand` and `CrownImpostorBatch` struct literals unchanged). Hysteresis
   retains active state slightly past the ramp endpoints where the exiting tier's weight is
   already `0`, so coverage is single-valued and jump-free on both approach and retreat.
   In forward, secondary mirror, coverage replay and fine Sun shadow passes (`geometry_casts`),
@@ -134,7 +147,8 @@ sub-cells without per-frame ID searches):
   Where a plant ID has no coarser geometry or impostor tier below `min_proj_px` (such as
   resident grass tufts and small herbs), keep `[lo_d, hi_d) = [0, 1)` so half-scale views
   show no screen-door stipple. Derive a deterministic signed offset from `plant.id` within
-  a bounded dispersion fraction of `min_proj_px` (configurable on `FoliageDetailBand`, zero
+  a bounded dispersion fraction of `min_proj_px` (using a non-zero default when omitted,
+  overridable via an additive builder method on `MeshPlacement` or `CookedConfig`, and zero
   on paired tier edges) so flat stands thin one plant at a time rather than along an
   advancing ring. Over the outer fade window, ramp `w ∈ (0, 1]` with `smoothstep` and
   contract deformed vertices and wind displacement smoothly into the planted root in
@@ -164,20 +178,22 @@ authoring for the `RenderScale::Half` floor with wider `hysteresis_px`); widenin
 `.cutout.png` for coverage-preserving mips; and reading `CookedStats.foliage_draws` and
 `CookedConfig::observe_foliage_coverage()`.
 
-WP19 proves CPU selection, `RenderScale` and 32-phase jitter invariance (including a
-representative ~8 cm, 7 px tuft staying active past 7 m at `640×360` internal rather than
-dropping near 4 m), persistent hysteresis, three-tier `[0, 1)` partition and monotonic
-sink weights in `./dev check`, and extends the existing `cooked_view_gpu` Metal device case
+WP19 proves CPU selection, `RenderScale` and 32-phase jitter invariance (including edge
+plants in the Halton jitter strip outside unjittered NDC `±1`, and a representative ~8 cm,
+7 px tuft staying active past 7 m at `640×360` internal rather than dropping near 4 m),
+persistent hysteresis, canonical per-ID three-tier `[0, 1)` partition and monotonic sink
+weights in `./dev check`, and extends the existing `cooked_view_gpu` Metal device case
 (adding zero device test cases to the ratchet) for actual rasterized complementary dissolve,
 root-sink shadow continuity and C07 motion. WP20 builds a Thrum-owned proving-ground walk
 at `1280×720` output across banded foreground grass tufts, two-tier understory shrubs,
-`Full`/`Reduced`/`Impostor` trees and the basin mirror, and compares the exact same moving
-view `before` (pre-WP19 `render_extent` step selection and jittered culling) and `after`
-on Mac Metal and hardware Chrome WebGPU under `Native` (`100%`), held `Half` (`50%`,
-`640×360` internal) and live `100% → 67% → 50% → 100%` `RenderScale` stepping, with T2
-`fixed` and `realtime` captures and paired capture-off workload and whole-frame cost
-records under the canopy tripwire. Private valley assets, runs and figures stay local and
-outside qualification and source control.
+`Full`/`Reduced`/`Impostor` trees and the basin mirror (placing reflected basin plants clear
+of `WATERS`'s `0.13%` `858×482` mirror-aspect border), and compares the exact same moving
+view `before` (recorded against the named pre-WP19 `thrum-asset-gpu` revision rather than a
+retained legacy-selection branch on `main`) and `after` on Mac Metal and hardware Chrome
+WebGPU under `Native` (`100%`), held `Half` (`50%`, `640×360` internal) and live `100% →
+67% → 50% → 100%` `RenderScale` stepping, with T2 `fixed` and `realtime` captures and paired
+capture-off workload and whole-frame cost records under the canopy tripwire. Private valley
+assets, runs and figures stay local and outside qualification and source control.
 
 ## Two-sided foliage at walking height (WP9)
 

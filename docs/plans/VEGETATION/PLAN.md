@@ -40,8 +40,10 @@ inputs out of qualification, fixtures and source control.
 
 Run the [paired before-and-after walk and cost proof](DESIGN.md#frame-budget-immediate-sdk-hooks-and-two-target-walk-proof-wp19wp20)
 immediately after WP19 on a Thrum-owned meadow-and-canopy walk on Mac Metal and hardware
-Chrome WebGPU. Return the before/after moving captures, target frame costs, public hooks and
-verified replay revision to the lead for the valley handoff.
+Chrome WebGPU. Record the `before` takes and cost receipts by running the same walk harness
+against the pre-WP19 `thrum-asset-gpu` revision rather than retaining a legacy `render_extent`
+selection branch on `main`. Return the before/after moving captures, target frame costs,
+public hooks and verified replay revision to the lead for the valley handoff.
 
 ## WP12 Authored materials appear on solid and cutout plants
 
