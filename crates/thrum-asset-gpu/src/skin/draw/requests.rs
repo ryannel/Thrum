@@ -145,6 +145,47 @@ impl Requests {
     }
 }
 
+impl super::Moved {
+    pub(super) fn phase(
+        &mut self,
+        source: &super::super::Locomoted,
+        rig: &thrum_animation::Locomotion,
+        base: Mat4,
+        frame: &ContributionFrame,
+    ) -> thrum_animation::ClipPhase {
+        let (tick, alpha) = super::presented(source, frame);
+        let dt = frame.time.tick_duration.as_secs_f32();
+        let end = tick + 1;
+        if self
+            .playback
+            .as_ref()
+            .is_some_and(|(at, bits, _)| *at > end || *bits != dt.to_bits())
+        {
+            self.playback = None;
+        }
+        let (at, _, playback) = self.playback.get_or_insert_with(|| {
+            let start = source.start;
+            (
+                start,
+                dt.to_bits(),
+                thrum_animation::Playback::new(
+                    rig,
+                    source.entity,
+                    base,
+                    dt,
+                    start,
+                    (source.committed)(start),
+                ),
+            )
+        });
+        while *at < end {
+            *at += 1;
+            playback.advance(rig, (source.committed)(*at));
+        }
+        playback.sample(rig, alpha)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,46 +232,5 @@ mod tests {
 
         // Backward seek to tick 5 at 100 px -> resets hysteresis, so Far (not stale Mid).
         assert_eq!(select_views(&mut requests, 5, &[(0, 100.0)]), Tier::Far);
-    }
-}
-
-impl super::Moved {
-    pub(super) fn phase(
-        &mut self,
-        source: &super::super::Locomoted,
-        rig: &thrum_animation::Locomotion,
-        base: Mat4,
-        frame: &ContributionFrame,
-    ) -> thrum_animation::ClipPhase {
-        let (tick, alpha) = super::presented(source, frame);
-        let dt = frame.time.tick_duration.as_secs_f32();
-        let end = tick + 1;
-        if self
-            .playback
-            .as_ref()
-            .is_some_and(|(at, bits, _)| *at > end || *bits != dt.to_bits())
-        {
-            self.playback = None;
-        }
-        let (at, _, playback) = self.playback.get_or_insert_with(|| {
-            let start = source.start;
-            (
-                start,
-                dt.to_bits(),
-                thrum_animation::Playback::new(
-                    rig,
-                    source.entity,
-                    base,
-                    dt,
-                    start,
-                    (source.committed)(start),
-                ),
-            )
-        });
-        while *at < end {
-            *at += 1;
-            playback.advance(rig, (source.committed)(*at));
-        }
-        playback.sample(rig, alpha)
     }
 }
