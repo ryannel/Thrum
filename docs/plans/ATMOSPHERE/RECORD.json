@@ -2408,7 +2408,32 @@
     },
     "WP25": {
       "definitions": "50a9e1282e296753f846f22c733fbc6000d30fbe9988f9112f75d603b17d0a82",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "67e6918728afe7cdc4a84a75c6fe8449b2922d31",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP25-review.md",
+          "items": {
+            "WP25.1": "pass",
+            "WP25.2": "pass",
+            "WP25.3": "pass"
+          },
+          "summary": "WP25 passes. Taking the lower of cascade shadow visibility and ground-band visibility (`min(local, band.y)`) inside the ground band's support removes the leaked direct droplet forward-scatter spot over the opaque ridge while preserving shaded mist depth, extinction, diffuse light and backlit mist in open sky on both Mac recipes (`Portable` TAAU and `AppleTile` MetalFX). Independent T2 offscreen stills, 1\u00d7 native crops, storm-density edge captures and 14 s realtime crossings built from `67e6918728af` confirm clean emergence and return of the solar disk with no false second Sun on the hillside.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 11779759,
+            "output": 80474,
+            "turns": 1
+          },
+          "at": "2026-12-14T18:08:49Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Two concrete findings from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind ",
@@ -2435,6 +2460,13 @@
           "output": 65690,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "67e6918728afe7cdc4a84a75c6fe8449b2922d31",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP25-review.md",
+        "checked": "e38d90a8ee165c3d478ae72d323dd360df5bda8b",
+        "at": "2026-12-14T18:08:49Z"
       }
     },
     "WP26": {
