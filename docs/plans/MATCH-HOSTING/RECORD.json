@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/MATCH-HOSTING/design-review.md",
-    "commit": "e018d16affe30bfcc11bf317c71c34de16f842c4",
-    "hash": "93820da342f8c0d03e48a7f927cc983a6d94f647fcd0ea2a701eea032992f18f",
+    "commit": "5f31c0d643539233ecabaeceab6c65a503662d2e",
+    "hash": "155530779e716577c38ece6b8a6d72db17617a097c018f10f4c243a5577fd256",
     "by": "review",
-    "host": "antigravity",
-    "model": "claude-opus-5-5",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 262000,
-      "output": 4841,
+      "input": 36953,
+      "cached": 260224,
+      "output": 2228,
       "turns": 1
     },
-    "at": "2026-12-13T11:40:38Z",
-    "items_owed": [
-      "WP9"
-    ]
+    "at": "2026-12-14T00:51:02Z"
   },
   "work_packages": {
     "WP1": {
@@ -877,6 +877,29 @@
         "turns": 1
       },
       "at": "2026-12-13T11:36:35Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/MATCH-HOSTING/design-review-12.md",
+      "commit": "e018d16affe30bfcc11bf317c71c34de16f842c4",
+      "hash": "93820da342f8c0d03e48a7f927cc983a6d94f647fcd0ea2a701eea032992f18f",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 262000,
+        "output": 4841,
+        "turns": 1
+      },
+      "at": "2026-12-13T11:40:38Z",
+      "items_owed": [
+        "WP9"
+      ]
     }
   ]
 }
