@@ -69,8 +69,20 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
             long: Vec::new(),
             cascades: [
                 Cascade::new(160., &[])?,
-                Cascade::new(37., &[])?,
-                Cascade::new(9., &[(5, 0, 0.005, 0.)])?,
+                Cascade::new(
+                    37.,
+                    &[(4, 3, 0.024, 0.8), (-3, 6, 0.016, 1.3), (7, -5, 0.011, 2.4)],
+                )?,
+                Cascade::new(
+                    9.,
+                    &[
+                        (5, 2, 0.005, 0.),
+                        (3, -7, 0.004, 2.),
+                        (-8, 1, 0.003, 0.1),
+                        (9, 6, 0.002, 2.5),
+                        (-5, 11, 0.001, 1.1),
+                    ],
+                )?,
             ],
             tail_slope_variance: 0.,
         },
@@ -81,8 +93,8 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
     )?;
     let mut meshes = vec![MeshPlacement::new("ridge", "soil")];
     for i in 1..900 {
-        let x = f64::from((i * 137) % 389) - 194.;
-        let z = -f64::from(45 + (i * 83) % 291);
+        let x = f64::from((i * 137 + i * i * 19) % 3891) / 10. - 194.;
+        let z = -f64::from(450 + (i * 83 + i * i * 7) % 2911) / 10.;
         let y = surface.sample([x, z])[0];
         if y < 0.8 || (x.abs() < 4. && z > -252.) || (x - 76.).abs() < 8. {
             continue;
@@ -148,7 +160,7 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
         0,
     )?;
     state.set_ground(GroundState::new(vec![amount], 1., 244_000.)?);
-    let state = Arc::new(state);
+
     let mut controls = Controls::new();
     let station = controls
         .slider("ridge.station", "Station", 0.0..=80.)
@@ -171,9 +183,12 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
     .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
     .with_sky_overlay(Some(Aerosol::default()))
     .with_sun_optical_depth(shade.provider()?)
-    .and_fixed_update(move |_, _| {
+    .and_fixed_update(move |tick, step| {
+        if tick > 0 {
+            state.step(tick, step.as_secs_f64()).expect("weather tick");
+        }
         publication
-            .publish(Arc::clone(&state))
+            .publish(Arc::new(state.clone()))
             .expect("fixed weather");
     })
     .with_contribution(Box::new(shade), || ContentStatus::Drawn(1));
