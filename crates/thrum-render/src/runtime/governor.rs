@@ -10,7 +10,6 @@ use crate::{
 use std::{sync::Arc, time::Duration};
 
 // Browser validation scopes resolve on a later event-loop turn.
-#[cfg(target_arch = "wasm32")]
 pub(super) type PendingReceiver =
     std::pin::Pin<Box<dyn Future<Output = Result<PreparedSynthetic, FrameError>>>>;
 
@@ -107,10 +106,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             self.scene.sun_path = provider;
             let candidate = self.prepare_receiver()?;
             #[cfg(not(target_arch = "wasm32"))]
-            self.install_receiver(pollster::block_on(Box::pin(candidate))?)?;
+            self.install_receiver(pollster::block_on(candidate)?)?;
             #[cfg(target_arch = "wasm32")]
             {
-                self.pending_receiver = Some(Box::pin(candidate));
+                self.pending_receiver = Some(candidate);
                 self.repreparation = Repreparation::Draining;
                 return Ok(());
             }
@@ -118,10 +117,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.restore_contribution()
     }
 
-    fn prepare_receiver(
-        &self,
-    ) -> Result<impl Future<Output = Result<PreparedSynthetic, FrameError>> + use<W, V>, FrameError>
-    {
+    fn prepare_receiver(&self) -> Result<PendingReceiver, FrameError> {
         let lighting = self
             .replacement_frame(self.render_extent, self.visual_lighting)?
             .lighting;
@@ -135,7 +131,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let retained = previous.retained_ray_meshes();
         #[cfg(target_arch = "wasm32")]
         let retained = None;
-        Ok(async move {
+        Ok(Box::pin(async move {
             PreparedSynthetic::prepare_host_candidate(
                 &capabilities,
                 &queue,
@@ -147,7 +143,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             )
             .await
             .map_err(|error| FrameError::gpu("Sun-path lighting layout", error))
-        })
+        }))
     }
 
     fn install_receiver(&mut self, mut next: PreparedSynthetic) -> Result<(), FrameError> {
