@@ -356,3 +356,7 @@
 
 - 2026-12-14 User via the lead, “The goal: a developer authoring a valley gets ground that holds up both at 50 cm and across the whole valley, within the same residency budget.” “Put it ahead of other unstarted feature work, behind round one.”
   [Shared order](../ARCHITECTURE.md#walking-scale-terrain-materials). WP23 Tiles share filtered maps and repeating layers within one texture budget.
+
+- 2026-12-14 User via the lead, “The SDK exposes the texture profiles the live device will actually sample, early enough to choose a download.” “The game can opt into native compression where it is supported.” “A device replacement, after loss or recovery, may change that choice, and the game finds out.” “A failure names the logical product that was unavailable and the profiles that were tried.” “Put it ahead of other unstarted feature work, behind round one.”
+  WP24 follows WP12 and the remaining round-one gates. [Integration requests](DESIGN.md#browser-texture-selection-wp24) go to GAME-SDK and PLATFORM-RUNTIME-WEB. Use engine fixtures only.
+  Occupied slots show backpressure. Ask PLATFORM-RUNTIME-WEB to compare submission, completion and slot release with diagnostics off before proposing a pacing change. Route empty direct Sun draws to COOKED-DRAW for a separate warning fix. Preserve cascade clears, other casters and indirect draws.

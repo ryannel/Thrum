@@ -893,6 +893,54 @@ The earlier line of this design that "the cooker's version is in every action ke
 read as a new one" was true only while someone bumped the version; from WP12 it holds by construction for
 what the three parts cover. A change in a library the list leaves out, or in the compiler, is not covered.
 
+## Browser texture selection (WP24)
+
+A game choosing files before its first download needs the ordered profiles its live loader can
+sample. A manifest can supply a different winner for each logical name. This extends the existing
+DeviceRecipe and C05 paths examined for this change. It leaves the portable renderer, limits,
+baseline captures and native requests intact.
+
+- **Request.** Keep portable devices uncompressed by default. Allow an explicit option on the
+  portable request for supported 2D ASTC and BC only. Apply DeviceRestriction after intersecting
+  with the offer. Leave sliced 3D, volumes, timing and unrelated features under their existing
+  rules. An empty intersection opens normally. If optional compression alone prevents opening,
+  allow one clean portable attempt under the same restrictions, reporting the original failure
+  if opening still fails. Never advertise an attempted request as enabled.
+- **Choose once per device generation.** Use enabled device features with
+  `thrum_asset_gpu::texture_profiles` and the loader's preference filter in one place. With
+  default preferences take AppleAstc, DesktopBc, Portable in that order, omitting disabled
+  formats. Respect explicit supported order, remove duplicates and retain Portable as fallback.
+  Give the caller an owned generation and ordered list before it needs a feed. Feed that same
+  order to DevClient and residency. Fetch the first available variant per name, reuse verified
+  hashes and keep explicit portable companions for readers checking opacity. A regular compressed
+  placement needs no second copy. No device probe per frame or GPU readback.
+- **Replace.** Recompute on each successful device publication even when the list compares
+  equal. A prepared, abandoned or lost candidate cannot publish. Invalidate old download work by
+  device generation. Re-resolve the current manifest even at unchanged HEAD (a fresh initial
+  poll suffices), fetching newly needed bytes before staging. An old completion cannot install
+  into the replacement. Preserve complete publication and upload limits. A failed edit leaves
+  the last good set on a live device. After loss the lease stays empty until complete restaging.
+- **Explain refusal.** Replace generic resolution misses in placements, detail maps, row
+  bindings and leases with a typed error carrying logical name and actual ordered attempts.
+  Preserve these through loader reporting and display, including a Portable-only mesh or
+  required opacity companion. Keep wrong kind, bad bytes and transport errors distinct. An
+  unused manifest entry without a matching variant need not fail the whole feed.
+
+### Follow-up for the owning planners
+
+WP24 proves the recipe and loader directly. The following integration work can use it without
+making CONTENT-LOOP wait on a public API.
+
+- GAME-SDK should try two small public Rust clients first, one unchanged and one choosing a
+  download. Expose a pre-open opt-in, a ready point with the current generation and ordered
+  profiles before fetching or attaching content, replacement notification with the new snapshot
+  even for equal lists, and the named error. Keep backend handles private. Prove both clients
+  through the shell, including a late old response and downgrade at unchanged HEAD.
+- PLATFORM-RUNTIME-WEB should carry the choice through initial open and detached recovery in
+  `thrum_app::web`, expose readiness without waiting for assets, withdraw it on loss and notify
+  once after successful publication. Exercise forced feature removal, failed preparation and
+  successful retry in hardware Chrome. Surface fetch and residency failures to the client.
+
 ## Resident surface layers
 
 WP23 extends WP11 for the [optional surface](../GAME-SDK/DESIGN.md#authoring-surface-layers).
