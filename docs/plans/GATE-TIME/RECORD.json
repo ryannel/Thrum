@@ -4181,7 +4181,32 @@
     },
     "WP45": {
       "definitions": "a509f01f29066c30e1c11c708fdeca88711bb6c24566dcfd7ce922f41ae28f9e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "31d282d5c3a8fd840524845a4c33ac9a2507c6c2",
+          "review": ".orchestrate/evidence/GATE-TIME/WP45-review.md",
+          "items": {
+            "WP45.1": "pass",
+            "WP45.2": "pass",
+            "WP45.3": "pass"
+          },
+          "summary": "WP45 passes all three items. `./dev check` and `./dev check-all` now reconcile compiled Nextest listings (including ignored flags) against `.config/device-tests.tsv` without running tests, and run selected feature lines' non-ignored CPU cases once in their own processes under the command's limit and serial retry, while `./dev long-tests` retains every ignored long binary and all 461 feature-line device cases. Both scratch controls failed as required, the merged tip reconciled cleanly across the workspace and all eight feature lines, and `thrum-transport`'s two previously uncompiled `conditioner` CPU tests were caught and restored by the new check.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 11422968,
+            "output": 93637,
+            "turns": 1
+          },
+          "at": "2026-12-14T12:41:55Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
@@ -4212,6 +4237,13 @@
           "output": 43481,
           "turns": 8
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "31d282d5c3a8fd840524845a4c33ac9a2507c6c2",
+        "review": ".orchestrate/evidence/GATE-TIME/WP45-review.md",
+        "checked": "96a1fced763910cf7daffe4702d24f7fab6cc947",
+        "at": "2026-12-14T12:41:55Z"
       }
     },
     "WP46": {
