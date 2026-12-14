@@ -22,7 +22,10 @@
       "output": 2175,
       "turns": 1
     },
-    "at": "2026-12-14T03:33:16Z"
+    "at": "2026-12-14T03:33:16Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -322,6 +325,15 @@
         "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).",
         "at": "2026-12-14T03:30:34Z"
       }
+    },
+    "WP7": {
+      "definitions": "f8695abc0f1d371d600ff1e4059af04c54497a45a0b31fe2f59259e5a4bff7b3",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).",
+        "at": "2026-12-14T04:29:59Z"
+      }
     }
   },
   "tasks": [
@@ -356,11 +368,15 @@
     {
       "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).\n\nThe game has a waterfall beside a mapped reservoir. The lake uses Thrum's water. The falling sheet and its foam use a game-authored rigid CookedMaterial hook. At 45df7305e, CookedSurfacePoint in crates/thrum-asset-gpu/src/material.wgsl exposes UV, world position and normal, but nothing supported gives the time. A material hook can't animate.\n\nOutcome: a supported simulation-time input for cooked material hooks. It follows world time, not wall time: it freezes on pause and replays exactly.\n- Test it with a locked-camera scroll at two known simulation times.\n- It must move on native and browser, freeze on pause and match after a replay.\n- It must not republish assets or recompile shaders per frame.\n- If another supported route exists, name it instead.\n\nInputs, private and local only, never used in qualification or source control:\n- the game's shader, /Users/ryannel/Workspace/asset-library/factory/scripts/grove/thrum-game/works.wgsl;\n- the current native still, /Users/ryannel/Workspace/asset-library/tmp/grove/thrum-delta/build/grove/native/delta-8962a82ccb5e84986afa/stills-Z3PYTS/00010.png;\n- the same geometry with a game clock in another engine, /Users/ryannel/Workspace/asset-library/tmp/grove/delta2/build/grove/native/delta-6824cedf6cc6071e2a3c/revisit-G62Ea4/00016.png.\n\nThe game owns the spillway's geometry and look. Plan it in the module that owns the cooked material hook, naming any GAME-SDK, PLATFORM-RUNTIME-WEB or CREATOR change. The VEGETATION material fix planned today, which makes hooks apply to foliage batches, should get the same input. Put it ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
       "at": "2026-12-14T03:30:34Z"
+    },
+    {
+      "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).\n\n**1. One figure for sampled texture memory.** River Bend draws its distant forest with CrownImpostorBatch. To choose a detail level, a game needs one reliable figure for sampled texture memory that covers every representation, counting each bound resource once. At 7a4b4ba, the Chrome RGBA8 package carries 72,941,872 bytes of texture payload, mips included:\n- 60,883,152 bytes are colour and detail textures. DrawResidency.sampled_textures reports 60,883,164; the other 12 bytes are defaults.\n- 11,621,488 bytes are two shared 608 x 1792 crown maps used by seven species. They appear only in resident_atlas_bytes.\n- 437,232 bytes are fourteen wind masks, and they appear in neither figure.\n- The sampled_textures sum in crates/thrum-asset-gpu/src/draw.rs walks mesh colours and details, volumes and skins.\n\nOutcome: one figure that includes impostor atlases and wind masks, with no double count when one resource serves more than one role, on native and browser.\n\n**2. Chrome texture allowance.** The game's Chrome texture allowance is now 72 MiB per resident generation. Mesh stays at 64 MiB and uploads at 4 MiB per frame. Native textures stay at 64 MiB. This is not a general budget change. Keep the 48 and 64 MiB studies as comparison cases.\n\n**3. Frame pacing in Chrome.** This is still poor:\n- the first 790 animation callbacks of a sprint submitted 123 intervals;\n- 9.35 Hz over the run, with a 216.7 ms p95;\n- 3,931 distant crowns on one view;\n- measured on a busy M3 Max with diagnostics on, so treat it as diagnostic.\nThe web client also warns about Sun passes that draw zero instances. CONTENT-LOOP WP24 does not cover either issue. Route both to their owner, which is probably PLATFORM-RUNTIME-WEB, as a fix item each, if no plan holds them.\n\nEvidence, private and local only, never used in qualification or source control, under /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser:\n- sessions/211d665193c19a3c64ad/inspect-URC1IB/receipt.json\n- sessions/211d665193c19a3c64ad/measure-wV24n7/receipt.json\n- packages/river-bend-211d665193c19a3c64ad/scene.json\n- portable/f76fbbcdfd00854465bc/sizing.json\n\nPlan item 1 in COOKED-DRAW and coordinate it with CONTENT-LOOP WP24, browser texture profiles. Put it ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-14T04:29:59Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T03:30:34Z"
+    "at": "2026-12-14T04:29:59Z"
   },
   "design_history": [
     {
