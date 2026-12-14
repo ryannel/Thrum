@@ -266,6 +266,47 @@ populated one. Omit known empty draws at the encoder, preserving depth clears, c
 and indirect draws whose counts the GPU owns. Verify the warning disappears with the populated
 shadow intact. No console filtering in WebShell. This is a separate owner repair.
 
+## Browser GPU feedback without Sun shadows (WP3)
+
+On a timestamp-capable browser requesting timing, a shaded valley must still give the governor
+the cost of rendering it. A low Sun behind terrain can leave the pass running. Distinguish that
+case from an empty caster list, a clear with no draws and an omitted pass by recording the actual
+pass keys and draw activity. ATMOSPHERE owns the Sun shadow pass in `synthetic/shadow.rs`.
+If the fault requires changing that pass, give ATMOSPHERE the engine reproducer and first divergent
+pass through the lead. Keep the browser acceptance here.
+
+**Find the first loss.** Reuse WP2's bounded trace on hardware Chrome WebGPU on Apple Metal.
+With the governor active and profiler off, follow device generation and submission order from
+timing demand through graph selection, timestamp writes, resolve, map, validation, publication
+and governor observation. Compare expected and recorded keys and report refusal reasons.
+In particular, compare `SceneTimingLayout` with the selected graph before `validate_pass_timings`
+can cause a layout refusal in `collect_timing`. Check the cost actually reaches the policy.
+A persistent quality source can hide a stalled stream. Reproduce before changing the producer
+and isolate the first divergence. If WP2 already fixed it, demonstrate the loss on the earlier
+revision and retain regression coverage.
+
+**Timing rule.** Derive expected timed work from the selected graph and its execution decisions
+for that submission. Retain the expectation with the pending report across slot reuse. An omitted
+pass owes no query pair. A timed pass that runs still owes its pair, even when it only clears.
+Reject missing required data, duplicates and stale generations. Preserve the existing cost and
+overlap calculation for remaining work and the fallback when timestamps are unavailable.
+Keep WP2's bounded asynchronous collection. Reuse existing per-slot metadata and query capacity,
+with at most one walk of the timed passes for validation and no new waits, maps, dummy draws
+or per-frame allocations. Preserve native timing and shadow output.
+
+**Chrome proof.** Use a small engine scene on the proving ground with visible receivers and
+both placement and impostor casters. Hold camera route, extent, initial policy and scene fixed
+across full casting, understory disabled, all casting disabled and restored controls. Also run
+a verified Sun shadow pass omission and a low Sun occluded by terrain. Exercise the transition
+into shade and back with reports in flight. Keep frozen content unchanged. Record browser,
+adapter, timestamp support, settings and per-case callback, submission, refusal and observation
+counts before and after. Only the device run proves real WebGPU writes survive asynchronous
+delivery. After warm-up require fresh positive finite GPU costs from distinct submissions in
+both halves of each steady case, including sustained shade, and after restoration. Drain pending
+reports and reconcile eligible submissions with observations and documented exclusions. Fail on
+unexplained gaps, layout refusals or stale credit. Callback intervals and repeated source labels
+cannot supply samples. A scale or tier change is unnecessary.
+
 ## Follow-ups
 
 Neither is planned; each needs its own commission.

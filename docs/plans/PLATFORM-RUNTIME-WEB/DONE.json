@@ -52,6 +52,42 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP3",
+      "name": "Chrome keeps feeding GPU time to the governor when Sun shadows drop out",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Real GPU observations continue across changes in Sun visibility and caster membership at unchanged timing demand, with strict validation of work that ran.",
+      "items": [
+        {
+          "id": "WP3.1",
+          "statement": "The engine reproducer identifies where GPU feedback first disappears with zero casters and demonstrates why the repair restores it. Record: matched Chrome traces before and after.",
+          "ask": "Do the traces and production path explain the first lost sample by submission, distinguish an omitted pass from an empty draw and preserve WP2\u2019s bounded slot reuse without forcing shadow work?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.2",
+          "statement": "Valid populated, clear-only and omitted shadow layouts yield the measured remaining work across a layout change with delayed collection. Missing required pairs, duplicates and stale generations cannot supply GPU feedback. Guard: small CPU regression in the render library.",
+          "check": "sh -c 'cargo test --locked -p thrum-render --lib shadow_timing_feedback -- --list | grep \"shadow_timing_feedback.*: test\" && cargo test --locked -p thrum-render --lib shadow_timing_feedback'",
+          "target": "stand_in:chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP3.3",
+          "statement": "Hardware Chrome delivers fresh GPU costs to the governor in both halves of each warmed full, partial, zero, omitted-pass, terrain-shaded and restored case. The submission ledger reconciles through the shade transition without layout refusals or stale credit. Record: WebGPU query delivery and governor observations on the proving ground.",
+          "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/check.py",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

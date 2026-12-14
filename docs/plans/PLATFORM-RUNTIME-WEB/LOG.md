@@ -56,3 +56,6 @@
 
 - 2026-12-14 WP2: Planned the browser admission repair at the owner’s 13 December priority after round one.
   The outside reports motivate diagnosis only. ATMOSPHERE owns the separate empty Sun caster draw.
+
+- 2026-12-14 WP3 follows WP2 at the same priority. The owner reported missing browser GPU feedback
+  with all casters disabled. A skipped pass is a hypothesis. This is separate from empty draw warnings.

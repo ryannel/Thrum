@@ -13,3 +13,9 @@ Take [River Bend priority](../ARCHITECTURE.md#river-bend-priority) after round o
 Thrum's proving ground. Keep the outside runs private and out of tests, evidence and Git.
 Build the browser check in the working folder and retain the deterministic regression in the engine.
 The two original [follow-ups](DESIGN.md#follow-ups) remain outside this repair.
+
+## WP3 Chrome keeps feeding GPU time to the governor when Sun shadows drop out
+
+Follow WP2 immediately at the same [post-round-one priority](../ARCHITECTURE.md#river-bend-priority),
+ahead of other unstarted features. Use engine-owned inputs only. Keep the outside runs private and
+local, out of qualification, evidence and Git. ATMOSPHERE owns Sun shadow encoding.
