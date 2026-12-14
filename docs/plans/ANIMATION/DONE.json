@@ -507,8 +507,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3-rework.log (5/5 tiers tests including multi-cadence 60/23/120 Hz tier+pose parity at 7c22e1fbb)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         },
@@ -562,8 +562,8 @@
             "crates/thrum-render/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.6-rework.log; .orchestrate/evidence/ANIMATION/WP3/WP3.6-trace.md; .orchestrate/evidence/ANIMATION/WP3/gpu-proof-rework.json (4/4 far_instances + 3/3 skin::draw unit tests + 25/25 workspace thrum-asset-gpu GPU tests at 7c22e1fbb)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ANIMATION/WP3-review.md"
         }
