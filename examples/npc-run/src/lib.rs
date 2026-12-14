@@ -116,6 +116,35 @@ pub fn bank(straight: bool, parallel: bool) -> String {
     .to_string()
 }
 
+/// Run the recorded visit and return per-tick world digests and witness counts.
+///
+/// # Panics
+/// If the runtime refuses the trace or its history.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn visit(straight: bool, parallel: bool) -> String {
+    let result = herd_3d::run_visit(straight, parallel, None);
+    let timeline: Vec<String> = result
+        .timeline
+        .iter()
+        .map(|digest| format!("{digest:016x}"))
+        .collect();
+    json!({
+        "timeline": timeline,
+        "deer": herd_3d::VISIT_DEER,
+        "crowded_ticks": result.crowded_ticks,
+        "unheld_drink_ticks": result.unheld_drink_ticks,
+        "leaked_spot_ticks": result.leaked_spot_ticks,
+        "interrupted_walking": result.interrupted_walking,
+        "interrupted_drinking": result.interrupted_drinking,
+        "completed_drinks": result.completed_drinks,
+        "guard_timed_out": result.guard_timed_out,
+        "changed_rewinds": result.changed_rewinds,
+        "stepped": result.stepped,
+        "parallel_jobs": result.parallel_jobs,
+    })
+    .to_string()
+}
+
 /// The record of why an animal of the recorded bank chose what it did, as lines of text: its
 /// last scoring at or before a tick, or its last scoring of the trace. The first animal when
 /// none is named.
@@ -138,6 +167,35 @@ pub fn why(character: Option<u32>, tick: Option<u64>) -> String {
         .expect("the animal scored by then");
     let names = herd_3d::names(character < herd_3d::DEER);
     let mut text = record.lines(&names).join("\n");
+    text.push('\n');
+    text
+}
+
+/// The record of why a character of the recorded visit chose what it did and what its routine is
+/// doing, at or before `tick` (or the end of the trace when none is named).
+///
+/// # Panics
+/// If the runtime refuses the trace, or the character does not exist.
+pub fn why_visit(character: Option<u32>, tick: Option<u64>) -> String {
+    let character = character.unwrap_or(0);
+    assert!(
+        character < herd_3d::VISIT_CHARACTERS,
+        "the visit has characters 0 to {}",
+        herd_3d::VISIT_CHARACTERS - 1
+    );
+    let result = herd_3d::run_visit(false, false, Some(character));
+    let why = result
+        .whys
+        .iter()
+        .rev()
+        .find(|w| tick.is_none_or(|t| w.tick <= t));
+    let doing = result
+        .doings
+        .iter()
+        .rev()
+        .find(|d| tick.is_none_or(|t| d.tick <= t));
+    let lines = herd_3d::format_visit_why(why, doing, character == herd_3d::GUARD_SLOT);
+    let mut text = lines.join("\n");
     text.push('\n');
     text
 }

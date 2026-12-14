@@ -106,3 +106,10 @@
   In 12 minutes in the authored valley all 32 deer drank and all 56 birds perched.
   The longest of 77 handovers after arrival took eight seconds. Other thirst draws
   before the last slide fix showed longer gaps, up to 37.9 seconds.
+
+## WP10
+
+- 2026-12-14 WP10: routines (mechanism 11) and the standard order of the nine passes (mechanism 1) in `thrum-npc`, plus the reference `visit` scene and trace in `examples/herd-3d`, `examples/npc-run`, and `scripts/npc_conformance.py` ([notes](../../../.orchestrate/evidence/NPC/WP10/notes.md)).
+  - Verified: all 103 `thrum-npc` tests (WP10.1–WP10.6, WP10.10–WP10.13) and all 13 `npc-run` tests (`herd`, `crowd`, `bank`, `visit`) pass with zero Clippy warnings (`-D warnings`) and no suppressed lints.
+  - Verified: the reference `visit` reproduces its 400 retained digests bit-for-bit on `mac-metal` (debug & release, straight, rewind, parallel), `chrome-webgpu` (Wasm, rewind & straight), and `ios-sim` (function only, rewind & straight), with 0 crowded ticks, 0 unheld drinking ticks, 0 leaked spots, 6 completed drinks, 2 deer interrupted walking, 1 deer interrupted drinking, and the guard's search timing out before the fourth sweep. Earlier `herd`, `crowd`, and `bank` digests are unchanged.
+  - Verified: `why --trace visit` inspected for Deer 1 (drinking), Deer 2 (walk interrupted by alarm), and Guard 10 (search & timeout) in [WP10.5-why-visit.txt](../../../.orchestrate/evidence/NPC/WP10/WP10.5-why-visit.txt); fixed duplicate recent-step entries on rewind replay during inspection.

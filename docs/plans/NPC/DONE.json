@@ -706,7 +706,7 @@
     {
       "id": "WP10",
       "name": "A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Correctness for behaviour over time: a begun step ends exactly once and gives back what it took, on every device, and a print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -726,8 +726,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine:: tests pass)",
           "verdict": "",
           "review": ""
         },
@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_nesting:: tests pass)",
           "verdict": "",
           "review": ""
         },
@@ -770,8 +770,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_choice:: tests pass)",
           "verdict": "",
           "review": ""
         },
@@ -793,8 +793,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_state:: tests pass); .orchestrate/evidence/NPC/WP10/notes.md#wp104-ask--is-all-routine-progress-in-the-digested-entity-state",
           "verdict": "",
           "review": ""
         },
@@ -823,8 +823,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_record:: + why --trace visit); .orchestrate/evidence/NPC/WP10/WP10.5-why-visit.txt; .orchestrate/evidence/NPC/WP10/notes.md#wp105-inspection--why---trace-visit",
           "verdict": "",
           "review": ""
         },
@@ -845,8 +845,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (pass_order:: tests pass)",
           "verdict": "",
           "review": ""
         },
@@ -874,8 +874,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/visit-mac-metal.json; .orchestrate/evidence/NPC/WP10/check.log",
           "verdict": "",
           "review": ""
         },
@@ -903,8 +903,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/visit-chrome-webgpu.json; .orchestrate/evidence/NPC/WP10/check.log",
           "verdict": "",
           "review": ""
         },
@@ -932,8 +932,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/visit-ios-sim.json; .orchestrate/evidence/NPC/WP10/check.log",
           "verdict": "",
           "review": ""
         },
@@ -954,8 +954,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_spots:: tests pass)",
           "verdict": "",
           "review": ""
         },
@@ -976,8 +976,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_lifetime:: tests pass)",
           "verdict": "",
           "review": ""
         },
@@ -998,8 +998,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_endings:: tests pass)",
           "verdict": "",
           "review": ""
         },
@@ -1020,8 +1020,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (step_view:: tests pass)",
           "verdict": "",
           "review": ""
         }

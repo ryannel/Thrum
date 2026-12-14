@@ -10,7 +10,9 @@ mod choice;
 mod edges;
 mod error;
 mod neighbours;
+mod pass_order;
 mod plane;
+mod routine;
 mod smart;
 mod steering;
 
@@ -24,6 +26,20 @@ pub use choice::{
 pub use edges::{Edge, EdgeKind, EdgeList, EdgeSource, edge_distance};
 pub use error::NpcError;
 pub use neighbours::{GatherCounts, Group, Neighbour, NeighbourPass};
+pub use pass_order::{
+    Pass, PassEntry, PassNeed, PassOrderError, PassSpec, STANDARD_ORDER, check_pass_order,
+};
+pub use routine::{
+    ActInput, ActOutbox, ActState, ActiveRoutine, ActiveStepRecord, ActivityId, AfterExit, Arg,
+    CharacterWants, ClaimTarget, Cursor, CustomEndFn, CustomRunFn, CustomStepCtx, Doing, Empty,
+    EndStepCtx, EndedRecord, Ending, ExitActivity, ExitRecord, ExitState, FailReason, FrameState,
+    GestureId, GoTarget, LookTarget, MAX_RECENT, MAX_ROUTINE_DEPTH, OwnerRefuseFn, PendingStart,
+    QueryFilter, ReachTarget, Repeat, ResolvedArgs, RouteStatus, RouteWant, Routine, RoutineEnded,
+    RoutineError, RoutineFailure, RoutineId, RoutineNames, RoutineSet, RunningRecord, SideStack,
+    StanceId, StartRefused, Step, StepKind, StepOutcome, StepView, SupportId, WantSet,
+    act_character, despawn_character, finish_character_claim, settle_act_pass, start_routine,
+    think_with_routine, why_and_doing_lines,
+};
 pub use smart::{
     ClaimEnd, ClaimEnded, ClaimRequests, Entity, Find, Found, MAX_SPOTS, Owner, Pose, Spot,
     SpotRef, SpotTag, Spots,

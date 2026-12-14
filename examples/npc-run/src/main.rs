@@ -32,10 +32,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             npc_run::bank(straight, parallel) + "\n"
         }
+        Some("visit") => {
+            let (straight, parallel) = match arguments.next().as_deref() {
+                None => (false, false),
+                Some("straight") => (true, false),
+                Some("parallel") => (false, true),
+                Some(mode) => return Err(format!("unknown visit mode {mode}").into()),
+            };
+            npc_run::visit(straight, parallel) + "\n"
+        }
         Some("why") => {
             let character = arguments.next().map(|a| a.parse()).transpose()?;
             let tick = arguments.next().map(|a| a.parse()).transpose()?;
             npc_run::why(character, tick)
+        }
+        Some("why-visit") => {
+            let character = arguments.next().map(|a| a.parse()).transpose()?;
+            let tick = arguments.next().map(|a| a.parse()).transpose()?;
+            npc_run::why_visit(character, tick)
         }
         Some(command) => return Err(format!("unknown runner command {command}").into()),
     };

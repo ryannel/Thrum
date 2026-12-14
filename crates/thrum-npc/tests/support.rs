@@ -101,6 +101,32 @@ pub(crate) fn dt() -> N {
     N::ONE / n(10)
 }
 
+pub(crate) fn no_entity(_: thrum_npc::Entity) -> Option<V> {
+    None
+}
+
+pub(crate) fn act_input<'a, Ctx>(
+    character: thrum_npc::Entity,
+    position: V,
+    tick: u64,
+    route_status: thrum_npc::RouteStatus,
+    spots: &'a thrum_npc::Spots,
+    world: &'a Ctx,
+    entity_place: &'a dyn Fn(thrum_npc::Entity) -> Option<V>,
+) -> thrum_npc::ActInput<'a, Ctx> {
+    thrum_npc::ActInput {
+        character,
+        position,
+        tick,
+        dt: dt(),
+        seed: 99,
+        route_status,
+        spots,
+        world,
+        entity_place,
+    }
+}
+
 /// A body moved by its limited velocity, which fails the test the tick a limit is broken.
 pub(crate) struct Body {
     pub mover: Mover,

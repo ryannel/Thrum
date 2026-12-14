@@ -295,6 +295,8 @@ impl Limits {
 /// What a character is told to do: one term with its target.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Want {
+    /// Stand still: zero wanted velocity.
+    Stop,
     /// Close on a place.
     Seek(Vector3),
     /// Open the distance from a place.
@@ -327,7 +329,7 @@ impl Want {
     pub fn default_pace(self) -> Pace {
         match self {
             Self::Flee(_) | Self::Pursue { .. } | Self::Evade { .. } => Pace::RUN,
-            Self::Seek(_) | Self::Arrive { .. } => Pace::WALK,
+            Self::Stop | Self::Seek(_) | Self::Arrive { .. } => Pace::WALK,
         }
     }
 }
@@ -367,6 +369,7 @@ impl SteeringWant {
         let limits = limits.at(self.pace());
         let speed = limits.speed();
         let velocity = match self.want {
+            Want::Stop => Vector3::ZERO,
             Want::Seek(target) => seek(me.position, target, speed),
             Want::Flee(threat) => flee(me.position, threat, speed),
             Want::Pursue { quarry, horizon } => pursue(me, quarry, speed, horizon),
@@ -377,6 +380,148 @@ impl SteeringWant {
             } => arrive(me.position, target, speed, deceleration, dt),
         };
         (velocity, limits)
+    }
+}
+
+impl StateEncode for Pace {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.0.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        true
+    }
+}
+
+impl StateDecode for Pace {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self(u16::decode(reader)?))
+    }
+}
+
+impl StateEncode for Mover {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        words(self.position).encode(digest);
+        words(self.velocity).encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        words(self.position).is_finite() && words(self.velocity).is_finite()
+    }
+}
+
+impl StateDecode for Mover {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let [px, py, pz] = <[Number; 3]>::decode(reader)?;
+        let [vx, vy, vz] = <[Number; 3]>::decode(reader)?;
+        Ok(Self {
+            position: Vector3::new(px, py, pz),
+            velocity: Vector3::new(vx, vy, vz),
+        })
+    }
+}
+
+impl StateEncode for Want {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        match *self {
+            Self::Stop => 0_u8.encode(digest),
+            Self::Seek(target) => {
+                1_u8.encode(digest);
+                words(target).encode(digest);
+            }
+            Self::Flee(target) => {
+                2_u8.encode(digest);
+                words(target).encode(digest);
+            }
+            Self::Pursue { quarry, horizon } => {
+                3_u8.encode(digest);
+                quarry.encode(digest);
+                horizon.encode(digest);
+            }
+            Self::Evade { threat, horizon } => {
+                4_u8.encode(digest);
+                threat.encode(digest);
+                horizon.encode(digest);
+            }
+            Self::Arrive {
+                target,
+                deceleration,
+            } => {
+                5_u8.encode(digest);
+                words(target).encode(digest);
+                deceleration.encode(digest);
+            }
+        }
+    }
+    fn is_finite(&self) -> bool {
+        match *self {
+            Self::Stop => true,
+            Self::Seek(v) | Self::Flee(v) => words(v).is_finite(),
+            Self::Pursue { quarry, horizon } => quarry.is_finite() && horizon.is_finite(),
+            Self::Evade { threat, horizon } => threat.is_finite() && horizon.is_finite(),
+            Self::Arrive {
+                target,
+                deceleration,
+            } => words(target).is_finite() && deceleration.is_finite(),
+        }
+    }
+}
+
+impl StateDecode for Want {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(match u8::decode(reader)? {
+            0 => Self::Stop,
+            1 => {
+                let [x, y, z] = <[Number; 3]>::decode(reader)?;
+                Self::Seek(Vector3::new(x, y, z))
+            }
+            2 => {
+                let [x, y, z] = <[Number; 3]>::decode(reader)?;
+                Self::Flee(Vector3::new(x, y, z))
+            }
+            3 => Self::Pursue {
+                quarry: Mover::decode(reader)?,
+                horizon: Number::decode(reader)?,
+            },
+            4 => Self::Evade {
+                threat: Mover::decode(reader)?,
+                horizon: Number::decode(reader)?,
+            },
+            5 => {
+                let [x, y, z] = <[Number; 3]>::decode(reader)?;
+                Self::Arrive {
+                    target: Vector3::new(x, y, z),
+                    deceleration: Number::decode(reader)?,
+                }
+            }
+            _ => return Err(StateDecodeError::Invalid),
+        })
+    }
+}
+
+impl StateEncode for SteeringWant {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.want.encode(digest);
+        match self.pace {
+            Some(pace) => {
+                true.encode(digest);
+                pace.encode(digest);
+            }
+            None => false.encode(digest),
+        }
+    }
+    fn is_finite(&self) -> bool {
+        self.want.is_finite()
+    }
+}
+
+impl StateDecode for SteeringWant {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let want = Want::decode(reader)?;
+        let pace = if bool::decode(reader)? {
+            Some(Pace::decode(reader)?)
+        } else {
+            None
+        };
+        Ok(Self { want, pace })
     }
 }
 

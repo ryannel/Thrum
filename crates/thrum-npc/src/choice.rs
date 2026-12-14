@@ -421,6 +421,8 @@ pub enum Reason {
     Done,
     /// The game holds the choice: nothing was scored.
     Held,
+    /// A running routine step holds the choice until it ends: nothing was scored.
+    HeldByStep,
 }
 
 /// The record of one scoring of one character: every candidate, its considerations and score,
@@ -525,6 +527,13 @@ impl Why {
                     before.as_deref().unwrap_or("nothing")
                 );
             }
+            (Some(Reason::HeldByStep), _) => {
+                let _ = write!(
+                    head,
+                    "{} - held by the running step, nothing scored",
+                    before.as_deref().unwrap_or("nothing")
+                );
+            }
             (_, None) => head.push_str("no candidates - chooses nothing"),
             (Some(reason), Some(winner)) => {
                 let highest = self.highest.map_or_default(label);
@@ -543,7 +552,7 @@ impl Why {
                     ),
                     Reason::Event(event) => format!("event \"{event}\", then highest score"),
                     Reason::Done => "the last option was done, then highest score".to_owned(),
-                    Reason::Held => unreachable!("handled above"),
+                    Reason::Held | Reason::HeldByStep => unreachable!("handled above"),
                 };
                 let change = match &before {
                     Some(before) if *before == *winner => "keeps".to_owned(),
@@ -612,6 +621,8 @@ pub struct ThinkView {
     pub elapsed: u64,
     /// Its choice before this scoring.
     pub current: Choice,
+    /// The last routine failure or time-out on this character, if any.
+    pub last_failure: Option<crate::RoutineFailure>,
 }
 
 /// Run one character's turn of the think pass at a tick.
@@ -645,6 +656,7 @@ pub fn think(
         tick,
         elapsed: tick.saturating_sub(choice.last),
         current: *choice,
+        last_failure: None,
     };
     let wake = choice.wake.take();
     choice.last = tick;

@@ -19,7 +19,7 @@ from sim2d_conformance import ROOT, command, device_command, identity, load_cost
 import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/npc"
-RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank")}
+RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit")}
 SIM2D_COSTS = ROOT / "tests/fixtures/sim-2d/costs-mac-metal.json"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
@@ -171,16 +171,47 @@ def validate_bank(report, mode, target):
         raise ValueError(f"{target} bank {mode}: " + "; ".join(problems))
 
 
-VALIDATE = {"herd": validate, "crowd": validate_crowd, "bank": validate_bank}
+def validate_visit(report, mode, target):
+    """The visit's witnesses: one holder per spot, drinking holds spot, alarm interrupts walking
+    and drinking without leaking spots, guard search times out before the fourth sweep."""
+    problems = []
+    if report["deer"] < 8:
+        problems.append(f"only {report['deer']} deer")
+    if report["crowded_ticks"]:
+        problems.append(f"{report['crowded_ticks']} ticks with two holders at a spot")
+    if report["unheld_drink_ticks"]:
+        problems.append(f"{report['unheld_drink_ticks']} ticks drinking/head-up without holding a spot")
+    if report["leaked_spot_ticks"]:
+        problems.append(f"{report['leaked_spot_ticks']} ticks holding a spot outside drink routine")
+    if len(report["interrupted_walking"]) < 2:
+        problems.append(f"interrupted walking {report['interrupted_walking']}")
+    if len(report["interrupted_drinking"]) < 1:
+        problems.append(f"interrupted drinking {report['interrupted_drinking']}")
+    if report["completed_drinks"] <= 0:
+        problems.append("no animal completed a drink routine")
+    if report["guard_timed_out"] <= 0:
+        problems.append("guard search never timed out")
+    rewound = mode != "straight"
+    if (report["changed_rewinds"] > 0) != rewound:
+        problems.append(f"changed rewinds {report['changed_rewinds']}")
+    native = target != "chrome-webgpu"
+    if (report["parallel_jobs"] > 0) != (mode == "parallel" and native):
+        problems.append(f"parallel jobs {report['parallel_jobs']}")
+    if problems:
+        raise ValueError(f"{target} visit {mode}: " + "; ".join(problems))
 
 
-def why(character, tick):
-    """The bank's record for one animal at its last scoring by a tick, as lines of text."""
+VALIDATE = {"herd": validate, "crowd": validate_crowd, "bank": validate_bank, "visit": validate_visit}
+
+
+def why(trace, character, tick):
+    """The bank's or visit's record for one character at or before a tick, as lines of text."""
     artifact = build("mac-metal", "release")
+    subcommand = "why-visit" if trace == "visit" else "why"
     arguments = [str(character if character is not None else 0)]
     if tick is not None:
         arguments.append(str(tick))
-    return command([artifact, "why", *arguments])
+    return command([artifact, subcommand, *arguments])
 
 
 def conform(target, reference, scene="herd"):
@@ -424,18 +455,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for scene, what in (("herd", "the recorded herd and flock"), ("crowd", "the recorded crowd"),
-                        ("bank", "the recorded bank")):
+                        ("bank", "the recorded bank"), ("visit", "the recorded visit")):
         run = commands.add_parser(scene, help=f"compare {what} with the retained digests")
         run.add_argument("--target", required=True, choices=TARGETS)
         run.add_argument("--reference", default=RETAINED[scene], type=Path)
         run.add_argument("--output", type=Path, help="also write the report here")
     keep = commands.add_parser("retain", help="retain a straight, corrected Mac release run's digests")
     keep.add_argument("--scene", default="herd", choices=tuple(RETAINED))
-    record = commands.add_parser("why", help="print why an animal of a trace chose what it did: the first "
-                                             "animal at its last scoring when neither is named")
-    record.add_argument("--trace", required=True, choices=("bank",))
-    record.add_argument("--character", type=int, help="the animal's slot")
-    record.add_argument("--tick", type=int, help="its last scoring at or before this tick")
+    record = commands.add_parser("why", help="print why a character of a trace chose what it did: the first "
+                                             "character at its last scoring when neither is named")
+    record.add_argument("--trace", required=True, choices=("bank", "visit"))
+    record.add_argument("--character", type=int, help="the character's slot")
+    record.add_argument("--tick", type=int, help="its last record at or before this tick")
     costs = commands.add_parser("costs", help="record two Mac release cost runs, or check a record")
     mode = costs.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="measure and write the record here")
@@ -446,7 +477,7 @@ def main():
     args = parser.parse_args()
     if args.command == "why":
         try:
-            text = why(args.character, args.tick)
+            text = why(args.trace, args.character, args.tick)
         except (OSError, subprocess.CalledProcessError, RuntimeError) as error:
             print(error, file=sys.stderr)
             return 1
