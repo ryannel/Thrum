@@ -392,12 +392,12 @@
       }
     },
     "WP12": {
-      "definitions": "6e0905197321b8e89b1262f265e38137240d1579204fd9591b51badc52bd7665",
+      "definitions": "a4ec3ddbe676310bc8e5a8dd680eff3c13227e9e606bda2b42958c26ba453a96",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "A defect and a small request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, ",
-        "at": "2026-12-14T02:34:22Z"
+        "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must ",
+        "at": "2026-12-14T02:49:28Z"
       }
     },
     "WP13": {
@@ -458,11 +458,15 @@
     {
       "task": "A defect and a small request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).\n\n**Defect.** At 3700e1af9, a promoted MaterialHook affects rigid draws. Solid and cutout FoliageBatch draws silently keep their original material.\n\nThe minimal native case is in /Users/ryannel/Workspace/asset-library/tmp/grove/incidents/batch: pair.png, batch-material.json, six manifests, the measured executable and its source. It uses ../side/store, with the same two triangles every time.\n- The rows of pair.png are rigid, solid batch and cutout batch. The left column is default. The right column is a promoted hook on a white quad, roughness 0.937.\n- The hook changes 117,312 pixels in the rigid pair, taking the centre RGB from 143/142/138 to 39/38/40. It changes 0 pixels in both batch pairs.\n- In the full scene, toggling the foliage light-access factor also changed zero pixels across matched frames.\n- Compare crates/thrum-asset-gpu/src/draw/foliage.rs, around lines 263 and 318, with material.rs.\n\nTo replay, from /Users/ryannel/Workspace/asset-library:\n  node factory/scripts/grove/integration/batch-material.mjs tmp/grove/incidents/side tmp/grove/batch-replay tmp/grove/incidents/batch/grove-thrum-probe\nThese are private local inputs: never use them in qualification or source control.\n\nEither an authored material applies across the rigid, solid batch and cutout batch paths, or setup refuses an unsupported batch path by name. Never ignore it silently. Passing keeps geometry, motion, mask, shading and shadows, with the material visible in all three pairs.\n\n**Request.** A cheap per-instance RGB multiplier, kept across every detail tier, so a game can vary light access, age and wetness across a stand without splitting it by colour. This is separate from WP10's vertex pigment. Its cost must be accounted for at forest scale.\n\nPlan both in VEGETATION, naming any CONTENT-LOOP, COOKED-DRAW or GAME-SDK change. Put the defect ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
       "at": "2026-12-14T02:34:22Z"
+    },
+    {
+      "task": "The design review of VEGETATION at .orchestrate/evidence/VEGETATION/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-14T02:49:28Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-14T02:34:22Z"
+    "at": "2026-12-14T02:49:28Z"
   },
   "design_history": [
     {

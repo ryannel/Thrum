@@ -269,7 +269,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 .orchestrate/evidence/VEGETATION/WP12/verify.py"
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP12/verify.py",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP12.2",
