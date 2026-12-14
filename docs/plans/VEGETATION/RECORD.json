@@ -1,10 +1,10 @@
 {
   "module": "VEGETATION",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/VEGETATION/design-review.md",
-    "commit": "0f55600de0fcdfa6b20ea36aeb67594f86b91aab",
-    "hash": "f377e73a63470f42f442477fa2314219efbcc62fc584511e107151a55b8e66a3",
+    "commit": "a05fc56993184bf287d282a0e3950bdbd70a1ac5",
+    "hash": "b9fc89010f29458c97b71ce8bbb51ba47dc9e7c9d40d8afbd79bba9b9bcc0c5d",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -16,12 +16,12 @@
     "cli": "codex-cli 0.177.4",
     "path": "headless",
     "usage": {
-      "input": 51925,
-      "cached": 559006,
-      "output": 2599,
+      "input": 37377,
+      "cached": 260470,
+      "output": 1734,
       "turns": 1
     },
-    "at": "2026-12-14T02:37:45Z"
+    "at": "2026-12-14T03:01:00Z"
   },
   "work_packages": {
     "WP1": {
@@ -783,6 +783,29 @@
         "WP12",
         "WP13"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/VEGETATION/design-review-14.md",
+      "commit": "0f55600de0fcdfa6b20ea36aeb67594f86b91aab",
+      "hash": "f377e73a63470f42f442477fa2314219efbcc62fc584511e107151a55b8e66a3",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 51925,
+        "cached": 559006,
+        "output": 2599,
+        "turns": 1
+      },
+      "at": "2026-12-14T02:37:45Z"
     }
   ]
 }
