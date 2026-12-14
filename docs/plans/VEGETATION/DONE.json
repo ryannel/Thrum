@@ -265,7 +265,7 @@
       "items": [
         {
           "id": "WP12.1",
-          "statement": "The same promotion changes rigid, solid and cutout interiors together in main and reflected views, matching the rigid base and roughness controls. Patterned coverage, depth, resumed motion and Sun silhouettes survive. Guard: fast CPU reload tests under ./dev check cover a failed cutout variant with named diagnostic, supersession, skipped submission and rebuild. Extend the small cooked-view Metal device test for submitted pixels. Record: verify the original silent failure, named guard results and fixed pairs on both targets at this revision, plus matched default and hooked stand compile cost, foliage and frame timings under load. Reject empty samples, missing cases, skips or a performance collapse.",
+          "statement": "On both targets in main and reflected views, rigid, solid and cutout draws switch together and agree on base colour and roughness. With the height hook, only the lower of two covered points in one triangle darkens from default. Both changes on each batch match the rigid changes within output rounding. Patterned coverage, depth, resumed motion and Sun silhouettes survive. Fast CPU reload tests under ./dev check cover a failed cutout variant with named diagnostic, supersession, skipped submission and rebuild. The small cooked-view Metal test checks submitted pixels. Verify the original silent failure, named guard results and fixed pairs on both targets at this revision, plus matched default and hooked stand compile cost, foliage and frame timings under load. Reject empty samples, missing cases, skips or a performance collapse.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -277,7 +277,7 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "inspect": "On mac-metal, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do both batch modes take the rigid colour and highlight change together, also in the mirror? 3. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
+          "inspect": "On mac-metal, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
           "verdict": "",
           "review": ""
         },
@@ -287,7 +287,7 @@
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
-          "inspect": "On chrome-webgpu, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do both batch modes take the rigid colour and highlight change together, also in the mirror? 3. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
+          "inspect": "On chrome-webgpu, watch the realtime windy stand and its reflection through a turn, then compare fixed default and promoted pairs and the patterned card over its shadow. 1. Does the whole stand look as naturally lit and alive as the Mount Shann approach? 2. Do solid and cutout draws match the rigid colour and highlight changes together in both views? 3. In the height comparison, does each card darken only below the same world height as the rigid card, including in the mirror? 4. Do both faces keep smooth shading, moving tips, anchored roots, open holes and matching moving shadows without a persistent trail?",
           "verdict": "",
           "review": ""
         }

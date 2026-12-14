@@ -85,3 +85,6 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   The near-plane selection gap is independent of backface lighting. Generated CPU controls cover geometry and Sun cost.
 - 2026-12-14 River Bend handoff. WP12 joins WP9 and WP11 after round one to repair material promotion.
   WP13 follows the WP5 staging repair before other features. Instance colour spans geometry and impostors independently of WP10.
+- 2026-12-14 Design review at `0f55600de0fc`, Must Fix 1. WP12.1 now checks two points in one triangle
+  against the rigid draw in both views. Passing the planting root throughout would miss the height split.
+  WP12.2 and WP12.3 inspect the same split on solid and cutout cards on Mac and Chrome.

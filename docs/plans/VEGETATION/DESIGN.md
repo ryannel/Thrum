@@ -130,6 +130,14 @@ default and promoted dark base with roughness 0.937 for rigid, solid and cutout 
 mirror. Disable wind and temporal resolve for this comparison. Require occupied interior
 samples, a darkening in each pair and agreement with the rigid response within output
 rounding. Include a second light angle and a roughness-only control with a visible highlight.
+
+On the same still white quad, promote a hook that darkens only the base colour below a
+fixed world height through the middle of the quad. In each view sample two covered points
+inside one triangle, clear of the split and edges, one on each side of that height.
+For rigid, solid and cutout draws, compare each point with its own unhooked value.
+Only the lower point darkens. Both changes must match the corresponding rigid changes
+within output rounding. A hook given one position for the plant cannot produce both.
+
 Repeat on a patterned mask in crosswind with a shadow receiver and a neighbouring rigid
 draw. Compare coverage, depth, motion after history resumes and caster silhouettes at
 matched ticks. Only the device can show which compiled variant the submitted frame used.
