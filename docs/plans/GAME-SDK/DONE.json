@@ -1871,7 +1871,7 @@
     {
       "id": "WP46",
       "name": "`thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-2D:WP4"
       ],
@@ -1885,19 +1885,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP46/revision-1/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP46-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Plain-data statics are rejected by type name alone",
-          "item": "WP46.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP86",

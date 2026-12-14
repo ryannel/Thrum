@@ -5019,7 +5019,7 @@
         {
           "verdict": "fail",
           "commit": "d7d94deb1e077e32b90c2000cb65c329121e2fe7",
-          "review": ".orchestrate/evidence/GAME-SDK/WP46-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP46-review-1.md",
           "items": {
             "WP46.1": "fail"
           },
@@ -5047,6 +5047,28 @@
             "turns": 1
           },
           "at": "2026-12-14T09:23:38Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "2a0bc7ee875aca327335219078a7355f7ad78eb4",
+          "review": ".orchestrate/evidence/GAME-SDK/WP46-review.md",
+          "items": {
+            "WP46.1": "pass"
+          },
+          "summary": "WP46 passes. The earlier false refusal of plain-data statics whose type shares a name with a synchronization primitive is resolved: `StaticType` now rejects only unambiguous absolute external paths (`::std::sync::*`, `::std::sync::atomic::*`, `::core::sync::atomic::*`) at syntax time and lets Clippy's forced `disallowed_types` lint resolve relative, imported, aliased, and shadowed names semantically. All 13 required refusals, their default `thrum check` replacement advice, plain-data static controls, and byte-for-byte deterministic rules profile equality are verified through the shipped CLI.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 14369160,
+            "output": 86666,
+            "turns": 1
+          },
+          "at": "2026-12-14T12:36:26Z"
         }
       ],
       "authorised": {
@@ -5079,6 +5101,13 @@
           "output": 40611,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2a0bc7ee875aca327335219078a7355f7ad78eb4",
+        "review": ".orchestrate/evidence/GAME-SDK/WP46-review.md",
+        "checked": "96a1fced763910cf7daffe4702d24f7fab6cc947",
+        "at": "2026-12-14T12:36:26Z"
       }
     },
     "WP47": {
