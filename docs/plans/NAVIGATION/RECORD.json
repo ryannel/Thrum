@@ -947,6 +947,38 @@
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
         "at": "2026-12-13T11:33:22Z"
+      },
+      "ready_for_review": {
+        "commit": "df6aa2fb2f5cf3b2f0e086287c420e5b092d6e7e",
+        "checked": "df6aa2fb2f5cf3b2f0e086287c420e5b092d6e7e",
+        "at": "2026-12-14T10:10:01Z",
+        "reused": [
+          "WP10.1",
+          "WP10.3",
+          "WP10.4",
+          "WP10.5"
+        ],
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 137348,
+          "cached": 14019264,
+          "output": 25265,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 137348,
+          "cached": 14019264,
+          "output": 25265,
+          "turns": 2
+        }
       }
     }
   },
