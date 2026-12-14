@@ -1437,7 +1437,7 @@
     {
       "id": "WP26",
       "name": "Chrome draws Sun shadows without a zero-instance warning",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The same Sun shadow depth and required clears in hardware Chrome, with the confirmed empty call gone at source.",
       "items": [
         {
@@ -1447,8 +1447,8 @@
           "ask": "Which scene input, pass label and encoded call produced the recorded Chrome warning? Does the production change skip that empty call while leaving indirect submissions and GPU-written counts independent of CPU instance counts and readback?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP26/README.md; .orchestrate/evidence/ATMOSPHERE/WP26/verify.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP26-review.md"
         },
         {
           "id": "WP26.2",
@@ -1458,8 +1458,8 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP26/verify.json; .orchestrate/evidence/ATMOSPHERE/WP26/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP26-review.md"
         }
       ],
       "failed_reviews": 0,

@@ -2471,7 +2471,31 @@
     },
     "WP26": {
       "definitions": "7baf89a1940a6f60da7c38c7c65c8af740bc057bd148a36d82c0252cafab7b3d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "74b3f98893217221a6619f9cf51a5034e2ea5a70",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP26-review.md",
+          "items": {
+            "WP26.1": "pass",
+            "WP26.2": "pass"
+          },
+          "summary": "WP26 passes. `ShadowPrepared::encode_cascade` in `crates/thrum-render/src/synthetic/shadow.rs` now omits direct `draw_indexed` calls whose CPU instance count is zero (eliminating all 20 hardware Chrome zero-instance Sun shadow warnings reached through `SkyGame::with_ground(None)` in `examples/clearing`) while executing required depth clears, `SceneContribution` caster draws and GPU-culled `draw_indexed_indirect` submissions unchanged without CPU readback. Paired hardware Chrome traces (`Chrome/158.0.8127.108`, Apple Metal 3, `fallback: false`) confirm zero warnings and zero empty Sun draws on the repaired build alongside bit-identical populated, cleared, restored, contribution and GPU-culled shadow depth.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 6355811,
+            "output": 48880,
+            "turns": 1
+          },
+          "at": "2026-12-14T20:19:06Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for chang",
@@ -2498,6 +2522,13 @@
           "output": 109031,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "74b3f98893217221a6619f9cf51a5034e2ea5a70",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP26-review.md",
+        "checked": "60bc90bf7664565e0fb10d769f2c644bebc495b3",
+        "at": "2026-12-14T20:19:06Z"
       }
     },
     "WP27": {
