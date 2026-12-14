@@ -243,6 +243,25 @@ impl Rig {
                 }),
             )
             .expect("drive optical fixture");
+        self.completed_frame()
+    }
+
+    /// Use the same split admission and late output binding as the Mac window and browser.
+    pub(crate) fn split_frame_at(&mut self, time: Duration) -> FrameSample {
+        let advanced = self.host.advance(time).expect("advance optical fixture");
+        assert!(advanced.can_acquire_serial());
+        advanced
+            .encode_scene()
+            .expect("encode optical fixture")
+            .submit(Some(&SurfaceOutput {
+                view: &self.output,
+                extent: self.extent,
+            }))
+            .expect("submit optical fixture");
+        self.completed_frame()
+    }
+
+    fn completed_frame(&mut self) -> FrameSample {
         self.witness = self.host.submitted_temporal_witness().cloned();
         thrum_test_support::wait::until("fixed optical frame", Duration::from_secs(30), || {
             self.device.poll(wgpu::PollType::Poll).expect("device");

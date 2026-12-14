@@ -22,7 +22,30 @@ fn omitted_capability_and_live_knob_endpoints() {
     assert!(off.host.quality_knobs().iter().all(|knob| !knob.name.starts_with("water.mirror")));
     drop(off);
 
-    let (mut rig, report, queries) = mirrors::fixture(&gpu, true);
+    use thrum_water::quality::Preset;
+    let (mut rig, report, queries, control) = mirrors::fixture_at(&gpu, true, Preset::Low);
+    rig.frame_at(Duration::ZERO);
+    assert!(report.lock().expect("Low launch").submitted_mirrors.is_none());
+    // Two eligible basins make a missing view observable even at the middle preset.
+    for (preset, expected, split) in [
+        (Preset::Ultra, 2, true),
+        (Preset::Low, 0, true),
+        (Preset::Medium, 1, false),
+        (Preset::Low, 0, false),
+        (Preset::High, 2, true),
+    ] {
+        control.request(preset);
+        if split {
+            rig.split_frame_at(Duration::ZERO);
+        } else {
+            rig.frame_at(Duration::ZERO);
+        }
+        assert!(rig.host.contribution_error().is_none());
+        let state = report.lock().expect("mirror change");
+        assert_eq!(state.quality.as_ref().expect("resolved").runs.preset(), Some(preset));
+        let draws = state.submitted_mirrors.iter().flatten().flatten().count();
+        assert_eq!(draws, expected, "{preset:?}, split={split}");
+    }
     rig.host.set_timing_requested(true);
     let initial = rig.host.pipeline_creation_count().expect("creation counters");
     let knobs = rig.host.quality_knobs();

@@ -13,6 +13,20 @@ pub(crate) fn fixture(
     gpu: &thrum_test_support::Gpu,
     mirrors: bool,
 ) -> (Rig, water_scene::SharedReport, QueryMailbox) {
+    let (rig, report, queries, _) = fixture_at(gpu, mirrors, thrum_water::quality::Preset::High);
+    (rig, report, queries)
+}
+
+pub(crate) fn fixture_at(
+    gpu: &thrum_test_support::Gpu,
+    mirrors: bool,
+    preset: thrum_water::quality::Preset,
+) -> (
+    Rig,
+    water_scene::SharedReport,
+    QueryMailbox,
+    thrum_water::quality::Control,
+) {
     // Two dividing banks isolate the basins from the sea and each other.
     let ridge = [-3.0, -3.0, -3.0, 6.0, 2.0, 2.0, 2.0, 10.0, 6.0, 6.0, 10.0];
     let wall = [-3.0, -3.0, -3.0, 6.0, 6.0, 6.0, 6.0, 10.0, 10.0, 10.0, 10.0];
@@ -57,7 +71,9 @@ pub(crate) fn fixture(
         thrum_sea_model::Spectrum::still(),
         profile,
     )
-    .expect("fixture water");
+    .expect("fixture water")
+    .with_quality(preset);
+    let control = water.quality_control();
     let report = water.report();
     let queries = water.query_mailbox().expect("fixture query");
     let camera = camera([1.0, 22.0, -10.0], [1.0, 1.0, 1.0], 0.9, 1.0 / 2048.0);
@@ -65,5 +81,5 @@ pub(crate) fn fixture(
     rig.host
         .set_scene_contribution(Box::new(water))
         .expect("prepare mirror slots");
-    (rig, report, queries)
+    (rig, report, queries, control)
 }
