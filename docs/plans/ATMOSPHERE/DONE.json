@@ -1450,7 +1450,7 @@
         },
         {
           "id": "WP26.2",
-          "statement": "Replaying the reproducer in hardware Chrome removes both the traced empty call and the unfiltered zero-instance warning. The populated, cleared and restored depth probes match their controls, including any concurrent populated contribution. The GPU-culled caster casts the same shadow as Direct.",
+          "statement": "On identical engine input in hardware Chrome, the affected revision emits the raw zero-instance warning and the traced empty Sun draw. The repaired build reaches the same scene state with neither. At the caster footprint the populated depth differs from the clear value, removal clears the same target and restoration reproduces the populated depth. A concurrent populated contribution retains its shadow when present. The GPU-culled caster matches Direct.",
           "target": "chrome-webgpu",
           "check": "python3 .orchestrate/evidence/ATMOSPHERE/WP26/check.py",
           "lock": "chrome",

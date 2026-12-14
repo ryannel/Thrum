@@ -1684,3 +1684,6 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
 - 2026-12-14 PLATFORM-RUNTIME-WEB design review 2, Must Fix 2. Scheduled WP26 after WP25.
   Trace a reachable Sun draw in Chrome and verify its removal, depth clears, populated shadows
   and GPU ownership of indirect counts.
+
+- 2026-12-14 PLATFORM-RUNTIME-WEB review 2, Must Fix 2. WP26.2 pairs the failing revision
+  with the repaired scene and distinguishes populated depth from the clear value on one target.

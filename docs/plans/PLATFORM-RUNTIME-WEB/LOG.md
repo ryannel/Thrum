@@ -64,3 +64,8 @@
   through saturation and recovery. WP2.4 excludes gains from reduced delivery.
 - 2026-12-14 Must Fix 2. Replaced the empty bucket assumption with ATMOSPHERE WP26, which
   traces the actual issuer and checks the repair in Chrome independently of WP3.
+
+- 2026-12-14 Design review 2, Must Fix 1. WP2.3 now exercises saturation in both timing-on
+  rows and identifies the first eligible submission from reservations independently of delivery.
+- 2026-12-14 Must Fix 2. ATMOSPHERE WP26.2 now requires the affected Chrome run to show
+  both the raw warning and the issuing call before the repaired run can pass.

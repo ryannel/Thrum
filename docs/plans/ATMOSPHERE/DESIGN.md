@@ -3251,13 +3251,17 @@ At the issuing encoder skip only a direct draw whose instance count is known to 
 pass's required depth clear and other caster contributions. Leave indirect commands and their
 GPU-written counts alone, without a CPU readback or a decision based on a direct count.
 
-Replay the same input in a fresh Chrome context on each build. Compare raw warnings and encoded
-calls before and after to exclude filtering or warning suppression. Probe shadow depth at a known
-caster footprint, then remove the caster on the same target where a clear is required and restore
-it. Require the populated control depth, the clear value without stale depth, then the original
-shadow again. Include a populated contribution with the empty draw if they coexist. Exercise GPU
-culling with a populated caster and compare its shadow to Direct. Only Chrome can tie the actual
-browser diagnostic to the submitted pass. Keep probes and tracing out of ordinary frames.
+Replay the same input in a fresh Chrome context on each build. Start collecting raw browser
+diagnostics before the first submission. The pre-repair run must show both the warning and
+the corresponding empty draw. The repaired run must reach the same scene state with neither.
+If the current tip already omits the call, use the affected revision for the positive control.
+
+Probe shadow depth at a known caster footprint, then remove the caster on the same target
+where a clear is required and restore it. Require the populated control depth, the clear
+value without stale depth, then the original shadow again. Include a populated contribution
+with the empty draw if they coexist. Exercise GPU culling with a populated caster and compare
+its shadow to Direct. Only Chrome can tie the actual browser diagnostic to the submitted pass.
+Keep probes and tracing out of ordinary frames.
 
 ## The reflection prefilter (WP24)
 

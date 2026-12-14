@@ -38,7 +38,7 @@
         },
         {
           "id": "WP2.3",
-          "statement": "Chrome submits and presents moving frames in all four diagnostic combinations with reconciled callback counts and no avoidable skip on completed targets. In both enabled rows the live profiler receives exactly one fresh GPU sample per supported request with capacity, in submission order with the original generation, submission and resolved pass timings. The delayed-map control proves fresh delivery before saturation and from the first eligible submission after release. Refusals require the design's independent evidence of unavailability.",
+          "statement": "Chrome submits and presents moving frames in all four diagnostic combinations with reconciled callbacks and no avoidable skip on completed targets. With timing on and draw diagnostics both off and on, each supported request with space yields exactly one live profiler sample in submission order matching its generation, submission and resolved pass timings. Each control shows fresh delivery before saturation, a request at full capacity and fresh delivery from the first new submission with space through the end of the run. The reservation and failure traces account for each refusal.",
           "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check.py",
           "lock": "chrome",
           "target": "chrome-webgpu",

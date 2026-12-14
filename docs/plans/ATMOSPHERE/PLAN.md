@@ -81,7 +81,8 @@ captures out of tests, qualification and Git. Name the small device test `ground
 ## WP26 Chrome draws Sun shadows without a zero-instance warning
 
 Follow [empty Sun draws](DESIGN.md#empty-sun-draws-wp26) independently of the browser timing work.
-Use engine-owned inputs and keep the Chrome check and paired traces in the WP26 working folder.
+Use engine-owned inputs. Keep the Chrome check, affected revision ID and paired traces in the
+WP26 working folder so the reviewer can match the original warning to the repaired scene.
 
 ## WP24 Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome
 

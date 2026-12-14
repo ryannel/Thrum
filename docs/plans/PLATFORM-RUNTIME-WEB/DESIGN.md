@@ -268,11 +268,15 @@ queries across slot reuse. Record capacity and outstanding reservations at deman
 release. A refusal needs evidence of exhausted storage, missing capability or a concrete device
 or query failure. An unsupported or faulted run cannot qualify the comparison.
 
-In a separate Chrome control delay collection of optional maps until storage fills, then release
-them while moving. Require distinct fresh samples before pressure and from new submissions
-starting with the first eligible one after capacity returns. Draining old reports alone fails.
-Leave the rate under saturation open. Compare work at matched diagnostic output, accounting for
-delivered samples per submission. Exclude savings from lost reports.
+Repeat the delayed-map control with draw diagnostics off and on. Keep profiler demand active
+throughout. After fresh samples arrive, delay optional map collection until a request encounters
+full storage. Release the maps while the camera keeps moving. Use the reservation trace to
+identify the first new submission with space, independently of whether it produced a report.
+After drain, reconcile the requested submissions against profiler intake through the end of
+the control. Late samples from before saturation cannot count toward recovery.
+
+Compare work at matched diagnostic output and report capacity. Record delivered samples per
+submission in each run. Exclude savings from lost reports.
 
 **Empty Sun draws.** [ATMOSPHERE WP26](../ATMOSPHERE/DESIGN.md#empty-sun-draws-wp26)
 owns reproduction and repair independently of WP2 admission and WP3 governor feedback.
