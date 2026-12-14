@@ -4304,14 +4304,17 @@ pipeline closure:
 1. **Live-only `Layer` and `SunPath` pipeline compilation.** When `!light_cache.enabled` (fixed for the
    `Layer`'s lifetime when `volume.coarse` is empty or exceeds the storage binding limit), `Layer::new` skips
    compiling `fill_light_cache` and folds disabled local-light-cache code out of `trace_shader`. When
-   `Stops::SparseSky` is prepared at `refresh_stride == 1`, `Layer::new` skips compiling `trace_sparse`
-   (`trace_sky` and `trace_surface`) up front; gameplay (`refresh_stride > 1`) still compiles `trace_sparse`
-   at `Layer::new` so Play-phase pipeline closure holds, and if `cloud refresh exponent` later raises
-   `stride > 1` on a layer prepared at `1`, `Layer` prepares `trace_sparse` on that `EffectHistory` change so
-   sparse sky and surface tracing still run. `Layer`'s trace shader and `SunPath` fold compile-time `Stops`
-   (`SPARSE_STOPS`) and coarse-level presence so dead `ground_plume_path`, unused entry points and dead
-   coarse-brick traversal are omitted from compilation, and `SunPath` compiles its density-free `ground` and
-   `far` passes from a small module separate from the `WEATHER_SHARED_KEYS` volume-density module.
+   `Stops::SparseSky` is prepared at `refresh_stride == 1`, `Layer::new` leaves `trace_sparse` `None` for
+   that layer's lifetime and omits `trace_sky` and `trace_surface` from `trace_shader`: `Layer::encode`
+   (`self.trace`) and `resolve_sparse_sky` already execute sparse sky tracing at `stride > 1` whenever
+   `trace_sparse` is `None`, so raising `"cloud refresh exponent"` (`QualityInvalidation::EffectHistory`)
+   never compiles shaders or pipelines during Play ([the brief](../VISION.md), Decision 8 and G4;
+   [CONTRACTS](../../design/CONTRACTS.md#c06-gpu-execution-and-lifetime--v1), C04 and C06). Gameplay
+   (`Stops::SparseSky` prepared at `refresh_stride > 1`) still compiles `trace_sparse` up front at
+   `Layer::new`. `Layer`'s trace shader and `SunPath` fold compile-time `Stops` (`SPARSE_STOPS`) and
+   coarse-level presence so dead `ground_plume_path`, unused entry points and dead coarse-brick traversal are
+   omitted from compilation, and `SunPath` compiles its density-free `ground` and `far` passes from a small
+   module separate from the `WEATHER_SHARED_KEYS` volume-density module.
 2. **Single-host knob fixture without unused diagnostic probes.** `Observed` compiles and encodes
    `diagnostic::Probe` only when stage observation is requested (the ignored stage-snapshot diagnostics),
    never for `heaped_knobs_reach_the_submitted_recording`. `heaped_knobs_reach_the_submitted_recording`
@@ -4326,7 +4329,7 @@ pipeline closure:
    `gpu-tests` guard and zero retries unchanged, and `thrum-clouds`'s device-requiring test count no higher
    (WP53.1). Following [the project timing rule](../../../ORCHESTRATE.md#what-is-proved-and-how-hard), WP53.2
    invents no sub-60 s wall-time threshold on the shared machine: it records before-and-after created-pipeline
-   counts and preparation-versus-execution phase timings on the three `HeapedForm::Plumes` `Shade` cases and
-   verifies a `./dev gpu-tests -p thrum-clouds` run under recorded concurrent builder load in which every
-   selected case passes on its first attempt inside the 60 s guard with no timeout, retry or `UNJUDGED`
-   verdict.
+   counts and preparation-versus-execution phase timings on the three `HeapedForm::Plumes` `Shade` cases,
+   samples ambient runnable-thread load on the shared 14-processor Mac alongside a
+   `./dev gpu-tests -p thrum-clouds` run in the WP53 evidence note, and verifies that every selected case
+   passes on its first attempt inside the 60 s guard with no timeout, retry or `UNJUDGED` verdict.
