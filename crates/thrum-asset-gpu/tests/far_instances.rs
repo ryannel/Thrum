@@ -80,3 +80,86 @@ fn indexed_path_and_upload_are_reported() {
         assert_eq!(&bytes[76..80], &0.25_f32.to_ne_bytes());
     }
 }
+
+// Execute the straight-line history exchange from the selection shader on
+// host slots. Reject any other operation, index or binding instead of silently
+// substituting a CPU version of the algorithm.
+fn exchange(m: &naga::Module, slot: &mut FarRecord, current: FarRecord) -> FarRecord {
+    use naga::{Expression as E, Statement as S};
+    let (handle, f) = m
+        .functions
+        .iter()
+        .find(|(_, f)| f.name.as_deref() == Some("exchange_pose"))
+        .expect("exchange");
+    assert!(
+        m.entry_points[0]
+            .function
+            .body
+            .iter()
+            .any(|s| matches!(s,S::Call{function,..} if *function==handle))
+    );
+    let check_slot = |ptr| {
+        let E::Access { base, index } = f.expressions[ptr] else {
+            panic!("indexed history")
+        };
+        assert!(matches!(f.expressions[index], E::FunctionArgument(0)));
+        let E::GlobalVariable(buffer) = f.expressions[base] else {
+            panic!("history buffer")
+        };
+        let binding = m.global_variables[buffer].binding.as_ref().expect("bound");
+        assert_eq!((binding.group, binding.binding), (0, 3));
+    };
+    let mut loaded = None;
+    for statement in &f.body {
+        match statement {
+            S::Emit(range) => {
+                for expr in range.clone() {
+                    if let E::Load { pointer } = f.expressions[expr] {
+                        check_slot(pointer);
+                        loaded = Some((expr, *slot));
+                    }
+                }
+            }
+            S::Store { pointer, value } => {
+                check_slot(*pointer);
+                assert!(matches!(f.expressions[*value], E::FunctionArgument(1)));
+                *slot = current;
+            }
+            S::Return { value: Some(value) } => {
+                let (expr, old) = loaded.expect("history load");
+                assert_eq!(*value, expr);
+                return old;
+            }
+            other => panic!("unhandled exchange instruction {other:?}"),
+        }
+    }
+    panic!("no previous pose")
+}
+
+#[test]
+fn submitted_views_retain_independent_samples_across_skips_and_tiers() {
+    use bytemuck::Zeroable;
+    let m = module(&format!("{RECORD}\n{SELECT}"));
+    let mut main = FarRecord::zeroed();
+    let mut mirror = FarRecord::zeroed();
+    let sample = |phase| FarRecord {
+        model: glam::Mat4::from_translation(glam::Vec3::X * phase).to_cols_array_2d(),
+        clip: [23, 18, 0],
+        phase,
+        views: [0; 4],
+    };
+    let assert_sample = |actual: FarRecord, phase| {
+        let expected = sample(phase);
+        assert_eq!(bytemuck::bytes_of(&actual), bytemuck::bytes_of(&expected));
+    };
+    assert_eq!(exchange(&m, &mut main, sample(0.1)).clip[1], 0);
+    assert_eq!(exchange(&m, &mut mirror, sample(0.1)).clip[1], 0);
+    assert_sample(exchange(&m, &mut main, sample(0.2)), 0.1);
+    // No dispatch for the mirror on this submission.
+    assert_sample(exchange(&m, &mut main, sample(0.3)), 0.2);
+    assert_sample(exchange(&m, &mut mirror, sample(0.3)), 0.1);
+    // A non-far placement writes the empty slot on each active view.
+    assert_sample(exchange(&m, &mut main, FarRecord::zeroed()), 0.3);
+    assert_eq!(exchange(&m, &mut main, sample(0.5)).clip[1], 0);
+    assert_sample(exchange(&m, &mut mirror, sample(0.5)), 0.3);
+}

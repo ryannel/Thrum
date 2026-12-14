@@ -325,6 +325,9 @@ fn clip_time(time: EffectTime, duration: f32) -> f32 {
 /// Last submitted animation cost, measured over CPU preparation and palette writes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AnimationStats {
+    /// First entity that changed tier while seen only by Sun layers in
+    /// consecutive submissions, with its previous and current detail.
+    pub shadow_tier_change: Option<(u64, thrum_animation::Tier, thrum_animation::Tier)>,
     /// Full body samples requested.
     pub near_instances: usize,
     /// Reduced samples requested.

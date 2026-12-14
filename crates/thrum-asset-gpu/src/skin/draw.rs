@@ -491,6 +491,8 @@ pub(crate) struct Instance {
     batch: Option<RefCell<far::Batch>>,
     pub(crate) far: Cell<Option<far::Record>>,
     requests: RefCell<requests::Requests>,
+    shadow_only: Cell<Option<Tier>>,
+    submitted_shadow_only: Cell<Option<Tier>>,
     visible: Cell<Visible>,
     pub(crate) caster: Cell<Option<ShadowBounds>>,
 }
@@ -541,6 +543,8 @@ impl Instance {
             batch: None,
             far: Cell::default(),
             requests: RefCell::default(),
+            shadow_only: Cell::default(),
+            submitted_shadow_only: Cell::default(),
             visible: Cell::default(),
             caster: Cell::default(),
         }
@@ -594,6 +598,19 @@ impl Instance {
         if !visible.main && visible.secondary == 0 && caster.is_none() {
             return None;
         }
+        if !visible.main
+            && visible.secondary == 0
+            && let Some(source) = &self.placement.locomoted
+        {
+            self.shadow_only.set(Some(tier));
+            if let Some(old) = self.submitted_shadow_only.get()
+                && old != tier
+            {
+                stats
+                    .shadow_tier_change
+                    .get_or_insert((source.entity, old, tier));
+            }
+        }
         self.visible.set(visible);
         self.caster.set(caster);
         stats.instances += 1;
@@ -635,6 +652,7 @@ impl Instance {
         shadows: bool,
         stats: &mut AnimationStats,
     ) {
+        self.shadow_only.set(None);
         self.far.set(None);
         self.visible.set(Visible::default());
         self.caster.set(None);
@@ -924,6 +942,7 @@ impl Instance {
     }
 
     pub(crate) fn submitted(&self, advanced: bool) {
+        self.submitted_shadow_only.set(self.shadow_only.get());
         if !advanced {
             return;
         }

@@ -40,6 +40,9 @@ pub(super) fn run(output: &Path) -> Outcome {
     let (game, stats) = super::build(false)?;
     let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
     warm(&mut scene, &device, &stats)?;
+    if std::env::var_os("THRUM_HERD_REACH").is_some() {
+        return shadow_reach(&mut scene, &device, &stats, output);
+    }
     scene.enable_capture_with_limits(
         1,
         CaptureLimits {
@@ -461,7 +464,7 @@ fn ledger(directory: &Path) -> std::io::Result<BufWriter<File>> {
     let mut ledger = BufWriter::new(File::create(directory.join("frames.csv"))?);
     writeln!(
         ledger,
-        "file,opportunity,scenario_seconds,skipped,submission,tick,alpha,submitted_elapsed_ns,main,secondary,secondary_only,sampled_joints,palette_bytes,locomotion_poses,legs_solved"
+        "file,opportunity,scenario_seconds,skipped,submission,tick,alpha,submitted_elapsed_ns,main,secondary,secondary_only,sampled_joints,palette_bytes,locomotion_poses,legs_solved,near,mid,far,record_bytes,far_poses,far_palette_bytes"
     )?;
     Ok(ledger)
 }
@@ -479,7 +482,7 @@ fn save(
     fs::write(directory.join(&file), &image.rgba)?;
     writeln!(
         ledger,
-        "{file},{index},{time},{skipped},{},{},{},{},{},{},{},{},{},{},{}",
+        "{file},{index},{time},{skipped},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
         image.sample.submission_order,
         image.sample.tick,
         image.sample.presentation_alpha,
@@ -491,6 +494,66 @@ fn save(
         animation.palette_bytes,
         animation.locomotion_poses,
         animation.legs_solved,
+        animation.near_instances,
+        animation.mid_instances,
+        animation.far_instances,
+        animation.record_bytes,
+        animation.far_poses,
+        animation.far_palette_bytes,
     )?;
+    Ok(())
+}
+
+/// Keep the world and camera fixed while varying only the mirror request.
+/// Observe the first submitted sample after each change.
+fn shadow_reach(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+    stats: &Mutex<CookedStats>,
+    output: &Path,
+) -> Outcome {
+    let knob = scene
+        .host()
+        .quality_knobs()
+        .into_iter()
+        .find(|k| k.name.ends_with("view Sun reach metres"))
+        .ok_or("pool reach control")?;
+    let mut log = File::create(output.join("reach.txt"))?;
+    let mut witnessed = false;
+    for time in [1., 5., 8.] {
+        parameters(scene, 2, time)?;
+        for (i, reach) in [512, 512, 16, 512, 32, 512, 64, 512, 128, 512]
+            .into_iter()
+            .enumerate()
+        {
+            scene
+                .host_mut()
+                .set_quality_knob(&knob.name, reach)
+                .map_err(|e| format!("{e:?}"))?;
+            let start = Instant::now();
+            while !scene.step()?.submitted {
+                wait(device)?;
+                if start.elapsed() > Duration::from_secs(8) {
+                    return Err("reach sample not submitted".into());
+                }
+            }
+            wait(device)?;
+            while scene.completed()?.is_some() {}
+            let a = animation(stats)?;
+            writeln!(
+                log,
+                "time {time} submission {:?} reach {reach} near {} mid {} far {} shadow-only change {:?}",
+                scene.last_submission(),
+                a.near_instances,
+                a.mid_instances,
+                a.far_instances,
+                a.shadow_tier_change
+            )?;
+            witnessed |= i >= 2 && a.shadow_tier_change.is_some();
+        }
+    }
+    if !witnessed {
+        return Err("no shadow-only tier change on first submission".into());
+    }
     Ok(())
 }

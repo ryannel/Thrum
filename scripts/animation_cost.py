@@ -12,6 +12,10 @@ fixture animals through the ground take, with the ground layer on and then off, 
 the same figures and the ground queries made. `check WP2` fails on a missing measurement, a
 ground layer that makes no queries or one made with it off, or a performance collapse, and prints
 the ground layer's shared-machine cost on the Mac.
+
+`capture WP3 --store STORE` measures identical wide frames with tiers enabled and then all 2,000
+placements held near. Record bytes count the complete stable-slot write including empty slots.
+The gate compares records plus joint uploads and checks every frame for work on a far palette.
 """
 import argparse
 import csv
@@ -103,18 +107,22 @@ def run(directory, locomotion, labels=("near", "far"), ground=False, herd=False)
             fields += ("near", "mid", "far", "record_bytes", "far_poses", "far_palette_bytes")
         values = {key: [row[key] for row in rows] for key in fields}
         assert all(math.isfinite(v) and v >= 0 for seq in values.values() for v in seq), "non-finite"
-        assert all(i == (2000 if herd else 2) for i in values["instances"]), f"{label}: not both animals"
+        expected = 2000 if herd else 2
+        assert all(i == expected for i in values["instances"]), f"{label}: expected {expected} animals"
         assert min(values["joints"]) > 0 and min(values["joints"]) == max(values["joints"])
         assert min(values["animation_cpu_ns"]) > 0, f"{label}: missing animation CPU time"
         assert sum(values["skinned_draw_gpu_ns"]) > 0, f"{label}: missing skinned draw GPU time"
         if herd:
+            assert min(values["skinned_draw_gpu_ns"]) > 0, f"{label}: missing GPU sample"
             for row in rows:
+                assert math.isfinite(row["seconds"]) and row["submission"] > 0
                 assert row["near"] + row["mid"] + row["far"] == 2000
                 assert row["far_poses"] == row["far_palette_bytes"] == 0
                 if label == "tiers":
                     assert row["far"] > 0 and row["record_bytes"] > 0
                 else:
                     assert row["near"] == row["locomotion_poses"] == 2000
+                    assert row["record_bytes"] == 0
         elif locomotion:
             # One locomotion pose for each animal on each frame, and never two gaits blended.
             assert all(p == 2 for p in values["locomotion_poses"]), f"{label}: poses evaluated"
@@ -137,6 +145,7 @@ def run(directory, locomotion, labels=("near", "far"), ground=False, herd=False)
             figures[label]["locomotion_poses"] = sum(values["locomotion_poses"])
             figures[label]["legs_solved"] = sum(values["legs_solved"])
         if herd:
+            figures[label]["upload_bytes"] = sum(values["record_bytes"]) + sum(values["palette_bytes"])
             for field in ("near", "mid", "far", "record_bytes"):
                 figures[label][field] = statistics.mean(values[field])
         if ground:
@@ -170,6 +179,7 @@ def check(evidence, package):
         root = evidence / package / "cost"
         figures = run(root, True, ("tiers", "near"), herd=True)
         assert figures["tiers"]["palette_bytes"] < figures["near"]["palette_bytes"]
+        assert figures["tiers"]["upload_bytes"] < figures["near"]["upload_bytes"]
         print(json.dumps(figures, indent=2))
         return
     if package == "WP2":

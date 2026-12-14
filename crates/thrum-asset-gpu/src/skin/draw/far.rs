@@ -2,7 +2,7 @@
 //! visible slots and carries its own previous sample on the device.
 use super::{Instance, LABEL, Pipelines};
 use crate::{AnimationStats, CookedDrawPath};
-use bytemuck::Zeroable;
+use bytemuck::{Pod, Zeroable};
 use std::{cell::RefCell, sync::Arc};
 use thrum_render::{
     binding,
@@ -36,6 +36,64 @@ pub(super) enum View {
     Sun(SunLayerKey),
 }
 
+/// A camera selects by sphere against its seven normalised planes. A Sun
+/// pass instead selects from the layer memberships obtained during admission.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Selection {
+    options: [u32; 4],
+    planes: [[f32; 4]; 7],
+}
+
+impl Selection {
+    fn new(
+        index: usize,
+        indirect: bool,
+        view: View,
+        frame: &ContributionFrame,
+        views: &[SecondaryViewFrame],
+        radius: f32,
+    ) -> Self {
+        let mut result = Self {
+            options: [
+                u32::try_from(index).expect("bounded view count"),
+                u32::from(indirect),
+                u32::from(frame.history_reset),
+                0,
+            ],
+            planes: [[0.; 4]; 7],
+        };
+        let matrix = match view {
+            View::Sun(_) => return result,
+            View::Camera(None) => frame.view_proj,
+            View::Camera(Some(slot)) => {
+                let record = views
+                    .iter()
+                    .find(|v| v.index == slot)
+                    .expect("active camera")
+                    .record;
+                if record.options[0] != 0. {
+                    result.planes[6] = record.clip_plane;
+                }
+                record.view_proj
+            }
+        };
+        result.options[3] = radius.to_bits();
+        let [x, y, z, w] = glam::Mat4::from_cols_array_2d(&matrix)
+            .transpose()
+            .to_cols_array_2d()
+            .map(glam::Vec4::from);
+        for (out, p) in result
+            .planes
+            .iter_mut()
+            .zip([w + x, w - x, w + y, w - y, z, w - z])
+        {
+            *out = (p / p.truncate().length().max(f32::EPSILON)).into();
+        }
+        result
+    }
+}
+
 pub(super) struct Far {
     pub render: Box<Pipelines>,
     layout: wgpu::BindGroupLayout,
@@ -56,7 +114,7 @@ impl Far {
                 binding::storage(1, S::COMPUTE, false, 0),
                 binding::storage(2, S::COMPUTE, false, 0),
                 binding::storage(3, S::COMPUTE, false, 0),
-                binding::uniform(4, S::COMPUTE, 16),
+                binding::uniform(4, S::COMPUTE, size_of::<Selection>() as u64),
             ],
         });
         let pipeline = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -119,7 +177,11 @@ impl Batch {
         let pairs = buffer(device, 2 * self.input.size(), U::STORAGE);
         let history = buffer(device, self.input.size(), U::STORAGE);
         let args = buffer(device, 20, U::STORAGE | U::COPY_DST | U::INDIRECT);
-        let params = buffer(device, 16, U::UNIFORM | U::COPY_DST);
+        let params = buffer(
+            device,
+            size_of::<Selection>() as u64,
+            U::UNIFORM | U::COPY_DST,
+        );
         let mut binding = 0;
         let entries = [&self.input, &pairs, &args, &history, &params].map(|b| {
             let entry = wgpu::BindGroupEntry {
@@ -194,13 +256,11 @@ impl Batch {
                 });
             let list = &mut self.lists[index];
             list.active = true;
-            let params = [
-                u32::try_from(index).expect("bounded view count"),
-                u32::from(self.indirect),
-                u32::from(frame.history_reset),
-                0,
-            ];
-            queue.write_buffer(&list.params, 0, bytemuck::cast_slice(&params));
+            let radius = instances[self.members[0]].resident.product.radius()
+                + thrum_asset::animation::MAX_BODY_DROP
+                + thrum_asset::animation::MAX_REACH_CORRECTION;
+            let params = Selection::new(index, self.indirect, view, frame, views, radius);
+            queue.write_buffer(&list.params, 0, bytemuck::bytes_of(&params));
             queue.write_buffer(
                 &list.args,
                 0,
@@ -214,14 +274,10 @@ impl Batch {
                 self.records.push(Record::zeroed());
                 continue;
             };
-            let visible = instance.visible.get();
             for (i, list) in self.lists.iter().enumerate() {
                 if list.active
-                    && match list.view {
-                        View::Camera(None) => visible.main,
-                        View::Camera(Some(slot)) => visible.in_view(slot),
-                        View::Sun(key) => instance.requests.borrow().casts(key),
-                    }
+                    && let View::Sun(key) = list.view
+                    && instance.requests.borrow().casts(key)
                 {
                     record.views[i / 32] |= 1 << (i % 32);
                 }

@@ -71,3 +71,16 @@ take's pair with the ground layer on and off (`THRUM_CLEARING_COST_PAIR=ground`)
 render pass, so it is a tripwire, not the cost of the ordinary fused pass. Its FAUNA side is the
 clearing built at FAUNA's last change, whose own recorded pairs `scripts/fauna_animation_cost.py`
 still checks.
+
+## The herd take
+
+Set `THRUM_HERD=1` when running the clearing or building its browser scene. Shots 0, 1 and 2
+show the whole herd, travel to a walking roe and back over ten seconds, and look into the pool.
+The seeded rule in `src/herd.rs` publishes 2,000 transforms at 60 ticks per second. The draw
+selects a single pose for every animal from all camera and Sun requests.
+
+Use the same inspection commands with `THRUM_HERD=1` for Metal and Chrome. The take names
+are `wide`, `travel` and `pool`. For the Metal shadow check also set `THRUM_HERD_REACH=1`.
+It holds the camera and time while varying mirror Sun reach, writing `reach.txt` in the
+inspection folder. Run `python3 scripts/animation_cost.py capture WP3 --store STORE` under the GPU
+lock for the tiered and all-near comparison, using the release binary and the clearing's cooked store.

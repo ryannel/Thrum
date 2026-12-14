@@ -21,8 +21,8 @@ fn animal(i: u16, time: f32) -> Published {
     let offset = seed(u32::from(i) + 501);
     let speed = match lane % 5 {
         1 => 0.,
-        2 | 4 => 2.1 + 0.6 * r,
-        _ => 0.85 + 0.45 * r,
+        2 | 4 => 1.08 + 0.36 * r,
+        _ => 0.37 + 0.17 * r,
     };
     let direction = if lane % 3 == 2 { -1. } else { 1. };
     let yaw = if direction < 0. {
@@ -30,8 +30,15 @@ fn animal(i: u16, time: f32) -> Published {
     } else {
         0.
     };
-    let x = (f32::from(i % 50) - 24.5) * 2.65 + offset * 0.5 + direction * speed * (time - 5.);
-    let z = -5.0 - f32::from(lane) * 2.9 + 0.9 * seed(u32::from(i) + 2100);
+    // Keep at least a body length between neighbours. Walking and trotting
+    // lanes straddle the two authored speeds (0.44 and 1.27 m/s).
+    let x = (f32::from(i % 50) - 24.5) * 2.63
+        + (offset - 0.5) * 0.92
+        + (r - 0.5) * 2.1
+        + direction * speed * (time - 5.);
+    let z = -5.1 - f32::from(lane) * 2.9 + 1.8 * (seed(u32::from(i) + 2100) - 0.5);
+    // The nearest lane passes the pool lip in the reflection shot.
+    let z = if i == 29 { -4.25 } else { z };
     Published::at(
         [x, 0., z],
         yaw + if speed == 0. { offset * 2. - 1. } else { 0. },
@@ -49,7 +56,7 @@ fn camera(shot: u32, t: f32) -> Camera {
                 45.,
             )
         }
-        2 => Camera::look_at([12., 1.05, 1.8], [12., 0.05, -2.8], 50.),
+        2 => Camera::look_at([12., 1.35, 1.2], [12., 0., -0.95], 35.),
         _ => Camera::look_at([0., 53., 78.], [0., 0., -50.], 51.),
     }
 }
@@ -85,16 +92,21 @@ pub(super) fn build(measure: bool, tiers: bool) -> Result<Built, Box<dyn Error>>
     .with_tick_duration(Duration::from_secs_f64(1. / f64::from(TICK_RATE)))?;
     let clock = |s: &ControlState, t, alpha| {
         let (tick, a) = s.presented(t, alpha);
-        (tick % 600, a)
+        if tick == 600 && f32::from_bits(s.time.load(Ordering::Relaxed)) >= 0. {
+            (tick, a)
+        } else {
+            (tick % 600, a)
+        }
     };
     let skins = (0..2000_u16)
         .map(|i| {
             let state = Arc::clone(&state);
-            let placement = SkinnedPlacement::new(coat(0), "roe/skeleton", "roe/clip")
-                .moved_by(LOCOMOTION, u64::from(i) + 1, 0, move |tick| {
-                    animal(i, tick as f32 / TICK_RATE)
-                })
-                .presented_at(move |time| clock(&state, time.tick, time.alpha));
+            let placement =
+                SkinnedPlacement::new(coat(usize::from(i % 3 == 1)), "roe/skeleton", "roe/clip")
+                    .moved_by(LOCOMOTION, u64::from(i) + 1, 0, move |tick| {
+                        animal(i, tick as f32 / TICK_RATE)
+                    })
+                    .presented_at(move |time| clock(&state, time.tick, time.alpha));
             if tiers {
                 placement.with_view_tiers()
             } else {
