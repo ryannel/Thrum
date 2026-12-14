@@ -281,6 +281,6 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   On Mac, `python3 scripts/sim3d_conformance.py retain` regenerated the seeded rows of
   `pair-vectors.txt`, plus `index-inputs.txt` and `index-vectors.txt` for the corrected index draw.
   All 10,499 other pair rows stayed identical. With unchanged ranges the 1,000 distinct inputs
-  gave 169 overlaps, 91 ray hits and 371 sweep hits. At `24cff9e93` all 15,691 vectors matched
+  gave 169 overlaps, 91 ray hits and 371 sweep hits. At `7cfb067bd` all 15,691 vectors matched
   on Mac, Chrome Wasm and the iPhone simulator. [Corpus review](../../../.orchestrate/evidence/SIM-2D/WP7/WP7.1.md)
-  and [item checks](../../../.orchestrate/evidence/SIM-2D/WP7/check.json).
+  and [item checks](../../../.orchestrate/evidence/SIM-2D/WP7/final.json).
