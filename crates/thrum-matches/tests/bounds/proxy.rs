@@ -15,7 +15,6 @@ use std::{
 use super::*;
 
 const LIMIT: usize = 2;
-const WAIT: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 struct Slots {
@@ -63,7 +62,6 @@ impl Proxy {
         address: IpAddr,
         witness: Option<Witness>,
     ) -> io::Result<()> {
-        downstream.set_read_timeout(Some(Duration::from_secs(5)))?;
         let mut reader = BufReader::new(downstream);
         let mut head = String::new();
         loop {
@@ -82,7 +80,7 @@ impl Proxy {
         let Some(_lease) = self.reserve(address) else {
             if let Some(Witness::Refused(entered, release)) = witness {
                 entered.send(()).expect("busy refusal pending at proxy");
-                release.recv_timeout(WAIT).expect("finish local refusal");
+                release.recv().expect("finish local refusal");
             }
             let mut socket = reader.into_inner();
             let origin = if head.lines().any(|line| line == format!("Origin: {ORIGIN}")) {
@@ -135,10 +133,9 @@ impl Proxy {
 }
 
 #[test]
-#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish() {
     let folder = Folder::new();
-    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+    let mut cfg = fixture::config(&folder, folder.available_ports(1));
     cfg.unfinished = 3;
     cfg.unfinished_per_ip = LIMIT;
     cfg.request_wait = Duration::from_secs(5);
@@ -172,7 +169,7 @@ fn shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish() 
         // are on their upstream connections before we send the excess requests,
         // and neither original body is released until after the friend joins.
         for _ in 0..2 {
-            heads.recv_timeout(WAIT).expect("both upstream heads sent");
+            heads.recv().expect("both upstream heads sent");
         }
         let (entered, pending) = mpsc::channel();
         let (release_one, one) = mpsc::channel();
@@ -193,9 +190,7 @@ fn shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish() 
             ),
         ];
         for _ in 0..2 {
-            pending
-                .recv_timeout(WAIT)
-                .expect("both proxy refusals held");
+            pending.recv().expect("both proxy refusals held");
         }
         let friend = read_answer(proxy.request(scope, true, &completed, None));
         assert_eq!(friend.status, 200);

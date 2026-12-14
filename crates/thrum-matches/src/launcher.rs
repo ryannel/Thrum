@@ -7,7 +7,7 @@ use std::{
         mpsc::{self, SyncSender},
     },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde::Deserialize;
@@ -30,12 +30,12 @@ pub(crate) struct Report {
 }
 
 struct ReportLine {
-    arrived: Instant,
+    arrived: Duration,
     bytes: Vec<u8>,
 }
 
 impl ReportLine {
-    fn before(self, deadline: Instant) -> Result<Report, Refusal> {
+    fn before(self, deadline: Duration) -> Result<Report, Refusal> {
         if self.arrived >= deadline || !self.bytes.ends_with(b"\n") {
             return Err(Refusal::HostDidNotStart);
         }
@@ -142,7 +142,7 @@ fn drain(
         let complete =
             (bounded_line(&mut reader, &mut bytes, REPORT_BYTES) == Some(true)).then(|| {
                 ReportLine {
-                    arrived: Instant::now(),
+                    arrived: (service.clock)(),
                     bytes: std::mem::take(&mut bytes),
                 }
             });
@@ -158,13 +158,13 @@ fn drain(
 
 struct ChildLifetime {
     child: Child,
-    report_deadline: Instant,
-    live: Option<Instant>,
-    stopping: Option<Instant>,
+    report_deadline: Duration,
+    live: Option<Duration>,
+    stopping: Option<Duration>,
 }
 
 impl ChildLifetime {
-    fn stop(&mut self, now: Instant) {
+    fn stop(&mut self, now: Duration) {
         if self.stopping.is_none() {
             self.stopping = Some(now);
             drop(self.child.stdin.take());
@@ -181,7 +181,7 @@ impl ChildLifetime {
     ) -> Refusal {
         let mut failure = Refusal::HostDidNotStart;
         loop {
-            let now = Instant::now();
+            let now = (service.clock)();
             match self.child.try_wait() {
                 Ok(Some(status)) => {
                     service.log(format!("host {port} exit {status}"));
@@ -198,7 +198,7 @@ impl ChildLifetime {
                 if service.stopping()
                     || self
                         .live
-                        .is_some_and(|then| now.duration_since(then) >= service.config.longest)
+                        .is_some_and(|then| now.saturating_sub(then) >= service.config.longest)
                 {
                     self.stop(now);
                 } else if self.live.is_none() {
@@ -230,7 +230,7 @@ impl ChildLifetime {
                 }
             } else if self
                 .stopping
-                .is_some_and(|then| now.duration_since(then) >= service.config.stop_wait)
+                .is_some_and(|then| now.saturating_sub(then) >= service.config.stop_wait)
             {
                 drop(self.child.kill());
             }
@@ -302,14 +302,14 @@ fn run(
     else {
         return Refusal::HostDidNotStart;
     };
-    let started = Instant::now();
+    let started = (service.clock)();
     service.log(format!("host {port} start pid={}", child.id()));
     let output = child.stdout.take().expect("piped host stdout");
     let errors = child.stderr.take().expect("piped host stderr");
     let (send, report) = mpsc::sync_channel(1);
     let mut lifetime = ChildLifetime {
         child,
-        report_deadline: started + config.report_wait,
+        report_deadline: started.saturating_add(config.report_wait),
         live: None,
         stopping: None,
     };

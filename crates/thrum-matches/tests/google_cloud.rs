@@ -339,7 +339,7 @@ fn reserved_code(folder: &Folder) -> String {
     // Read the same private directory recovery uses. Create has not published
     // this code, and resolve must not release a ticket for it.
     let state = folder.0.join("launches/directory.json");
-    wait(LIMIT, || {
+    wait(|| {
         let bytes = std::fs::read(&state).ok()?;
         let directory: Value = serde_json::from_slice(&bytes).expect("complete atomic record");
         let code: Vec<u8> =
@@ -382,9 +382,7 @@ fn lost_reply_reuses_request_and_pending_operation_has_no_ticket() {
     let (send, receive) = std::sync::mpsc::channel();
     thread::scope(|scope| {
         scope.spawn(move || send.send(api.create()).expect("create receipt"));
-        wait(LIMIT, || {
-            (cloud.model.lock().expect("model").insert_ids.len() >= 2).then_some(())
-        });
+        wait(|| (cloud.model.lock().expect("model").insert_ids.len() >= 2).then_some(()));
         assert!(
             receive.try_recv().is_err(),
             "pending operation returned a ticket"
@@ -424,7 +422,7 @@ fn operation_error_and_wrong_build_retire_only_after_cleanup() {
         assert_eq!(answer.status, status);
         answer.refusal(reason);
         api.resolve(&code).refusal("no_such_match");
-        wait(LIMIT, || (api.health().body["in_use"] == 0).then_some(()));
+        wait(|| (api.health().body["in_use"] == 0).then_some(()));
         let model = cloud.model.lock().expect("model");
         assert_eq!(model.deletes, 1);
         assert!(!model.present);
@@ -449,7 +447,7 @@ fn restart_retires_unpublished_creates_even_before_their_deadline() {
             .write_all((crate::fixture::Api::headers("/create", body.len(), "") + &body).as_bytes())
             .expect("create request");
         let state = folder.0.join("launches/directory.json");
-        let row = wait(LIMIT, || {
+        let row = wait(|| {
             let directory: Value =
                 serde_json::from_slice(&std::fs::read(&state).ok()?).expect("atomic directory");
             let row = &directory["launches"][0];
@@ -468,9 +466,7 @@ fn restart_retires_unpublished_creates_even_before_their_deadline() {
             model.finish = true;
             model.report_visible = true;
         }
-        wait(LIMIT, || {
-            (cloud.model.lock().expect("model").deletes > 0).then_some(())
-        });
+        wait(|| (cloud.model.lock().expect("model").deletes > 0).then_some(()));
         let deadline = row["deadline_ms"].as_u64().expect("original deadline");
         assert!(
             std::time::SystemTime::now()
@@ -489,7 +485,7 @@ fn restart_retires_unpublished_creates_even_before_their_deadline() {
             assert_eq!(model.insert_ids.len(), 1);
             model.deletion = Deletion::Settle;
         }
-        wait(LIMIT, || (api.health().body["in_use"] == 0).then_some(()));
+        wait(|| (api.health().body["in_use"] == 0).then_some(()));
         assert!(!cloud.model.lock().expect("model").present);
     }
 }

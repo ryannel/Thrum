@@ -3,7 +3,7 @@
 use std::{
     io::{self, BufRead, BufReader, Read, Write},
     net::TcpStream,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde_json::{Value, json};
@@ -148,9 +148,10 @@ impl Head {
     }
 }
 
-pub(crate) struct Request {
+pub(crate) struct Request<'a> {
+    clock: &'a dyn Fn() -> Duration,
     reader: BufReader<TcpStream>,
-    deadline: Instant,
+    deadline: Duration,
     limit: usize,
 }
 
@@ -161,17 +162,24 @@ fn io_refusal(error: &io::Error) -> Refusal {
     }
 }
 
-impl Request {
-    pub(crate) fn new(socket: TcpStream, accepted: Instant, wait: Duration, limit: usize) -> Self {
+impl<'a> Request<'a> {
+    pub(crate) fn new(
+        socket: TcpStream,
+        clock: &'a dyn Fn() -> Duration,
+        accepted: Duration,
+        wait: Duration,
+        limit: usize,
+    ) -> Self {
         Self {
             reader: BufReader::with_capacity(4096, socket),
-            deadline: accepted + wait,
+            clock,
+            deadline: accepted.saturating_add(wait),
             limit,
         }
     }
 
     fn apply_deadline(&self) -> Result<(), Refusal> {
-        let left = self.deadline.saturating_duration_since(Instant::now());
+        let left = self.deadline.saturating_sub((self.clock)());
         if left.is_zero() {
             return Err(Refusal::TooSlow);
         }
@@ -185,7 +193,11 @@ impl Request {
         let mut line = Vec::new();
         loop {
             self.apply_deadline()?;
-            let buffer = self.reader.fill_buf().map_err(|e| io_refusal(&e))?;
+            // Socket timeouts wake the reader. Only the service clock decides expiry.
+            let buffer = match self.reader.fill_buf() {
+                Err(e) if io_refusal(&e) == Refusal::TooSlow => continue,
+                result => result.map_err(|e| io_refusal(&e))?,
+            };
             if buffer.is_empty() {
                 return Err(Refusal::NotUnderstood);
             }
@@ -241,10 +253,10 @@ impl Request {
         let mut offset = 0;
         while offset < size {
             self.apply_deadline()?;
-            let read = self
-                .reader
-                .read(&mut body[offset..])
-                .map_err(|e| io_refusal(&e))?;
+            let read = match self.reader.read(&mut body[offset..]) {
+                Err(e) if io_refusal(&e) == Refusal::TooSlow => continue,
+                result => result.map_err(|e| io_refusal(&e))?,
+            };
             if read == 0 {
                 return Err(Refusal::NotUnderstood);
             }

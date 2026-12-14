@@ -4,7 +4,7 @@ use std::{
     process::Command,
     sync::{Arc, Barrier},
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde_json::json;
@@ -12,11 +12,10 @@ use serde_json::json;
 use crate::fixture::{self, Answer, Api, Folder, InProcess, ORIGIN, RULE, read_answer, wait};
 
 #[test]
-#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn starting_hosts_count_against_capacity() {
     let folder = Folder::new();
     folder.mode("held");
-    let mut cfg = fixture::config(&folder, fixture::available_ports(3));
+    let mut cfg = fixture::config(&folder, folder.available_ports(3));
     cfg.matches = 1;
     let service = InProcess::start(cfg);
     let api = service.api;
@@ -32,12 +31,8 @@ fn starting_hosts_count_against_capacity() {
         let one = join();
         let two = join();
         start.wait();
-        wait(Duration::from_secs(1), || {
-            (api.health().body["in_use"] == 1).then_some(())
-        });
-        wait(Duration::from_secs(2), || {
-            (one.is_finished() || two.is_finished()).then_some(())
-        });
+        wait(|| (api.health().body["in_use"] == 1).then_some(()));
+        wait(|| (one.is_finished() || two.is_finished()).then_some(()));
         assert!(
             one.is_finished() ^ two.is_finished(),
             "one create stays pending until the report"
@@ -52,10 +47,9 @@ fn starting_hosts_count_against_capacity() {
 }
 
 #[test]
-#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn direct_rates_ignore_a_header_and_reset_on_the_manual_clock() {
     let folder = Folder::new();
-    let mut cfg = fixture::config(&folder, fixture::available_ports(5));
+    let mut cfg = fixture::config(&folder, folder.available_ports(5));
     cfg.creates_per_minute = 1;
     let service = InProcess::start(cfg);
     let api = service.api;
@@ -93,10 +87,9 @@ fn direct_rates_ignore_a_header_and_reset_on_the_manual_clock() {
 }
 
 #[test]
-#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn configured_proxy_counts_the_last_address_only_for_trusted_peers() {
     let folder = Folder::new();
-    let mut cfg = fixture::config(&folder, fixture::available_ports(5));
+    let mut cfg = fixture::config(&folder, folder.available_ports(5));
     cfg.creates_per_minute = 1;
     cfg.proxy_header = Some("X-Forwarded-For".into());
     cfg.proxies = vec!["127.0.0.0/24".parse().expect("trusted range")];
@@ -156,7 +149,7 @@ fn first_answer(mut sockets: Vec<TcpStream>) -> (Answer, Vec<TcpStream>) {
     for socket in &sockets {
         socket.set_nonblocking(true).expect("poll response");
     }
-    let answered = wait(Duration::from_secs(1), || {
+    let answered = wait(|| {
         sockets
             .iter()
             .position(|socket| socket.peek(&mut [0]).is_ok_and(|bytes| bytes > 0))
@@ -169,10 +162,9 @@ fn first_answer(mut sockets: Vec<TcpStream>) -> (Answer, Vec<TcpStream>) {
 }
 
 #[test]
-#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn direct_pending_total_form_and_deadline() {
     let folder = Folder::new();
-    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
+    let mut cfg = fixture::config(&folder, folder.available_ports(1));
     cfg.request_bytes = 512;
     cfg.request_wait = Duration::from_millis(450);
     cfg.unfinished = 4;
@@ -202,13 +194,14 @@ fn direct_pending_total_form_and_deadline() {
         200
     );
     let other = [pending(api, true, ""), pending(api, true, "")];
-    let start = Instant::now();
+
     let busy = api.send(
         true,
         &format!("OPTIONS /resolve HTTP/1.1\r\nHost: localhost\r\nOrigin: {ORIGIN}\r\n\r\n"),
     );
     busy.refusal("busy");
-    assert!(start.elapsed() < Duration::from_millis(250));
+    // The global refusal arrived at time zero with all four leases held.
+    service.set_seconds(1);
     assert!(!busy.head.contains("Access-Control-Allow-Origin:"));
     for socket in held.into_iter().chain(other) {
         read_answer(socket).refusal("too_slow");
@@ -217,11 +210,10 @@ fn direct_pending_total_form_and_deadline() {
 }
 
 #[test]
-#[ignore = "long: ./dev long-tests (thrum-matches it); load-only subprocess startup timeout at fixture.rs:333"]
 fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     let folder = Folder::new();
-    let mut cfg = fixture::config(&folder, fixture::available_ports(1));
-    cfg.request_wait = Duration::from_secs(3);
+    let mut cfg = fixture::config(&folder, folder.available_ports(1));
+    cfg.request_wait = Duration::from_millis(450);
     cfg.unfinished = 3;
     cfg.unfinished_per_ip = 2;
     cfg.proxy_header = Some("x-forwarded-for".into());
@@ -263,17 +255,34 @@ fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     assert_eq!(answer.body["ticket"], live.body["ticket"]);
     assert!(answer.head.contains(&allow));
 
+    // Stagger the two clients so the first pair can expire independently.
+    service.set_millis(200);
     let other = pending(api, false, &second);
     // The second client's connection is queued before the third connects.
     // The service reserves its global slot at accept, before reading its head.
     let busy = api.post(false, "/resolve", &body, &from("192.0.2.3"));
     busy.refusal("busy");
     assert!(!busy.head.contains("Access-Control-Allow-Origin:"));
-    for socket in held.into_iter().chain([other]) {
+    let check_late = |socket| {
         let late = read_answer(socket);
         late.refusal("too_slow");
         assert!(late.head.contains(&allow));
-    }
+    };
+    service.set_millis(450);
+    held.into_iter().for_each(check_late);
+
+    // Global admission alone does not prove that the second head was read.
+    // Fill its per-client quota too. A CORS refusal proves attribution before
+    // we advance past the remaining body deadlines.
+    let (busy, held) = first_answer(vec![
+        other,
+        pending(api, false, &second),
+        pending(api, false, &second),
+    ]);
+    busy.refusal("busy");
+    assert!(busy.head.contains(&allow));
+    service.set_seconds(1);
+    held.into_iter().for_each(check_late);
 }
 
 mod proxy;

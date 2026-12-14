@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use serde_json::json;
 
 use crate::fixture::{self, Folder, InProcess, OTHER, RULE, port, wait};
@@ -7,7 +5,7 @@ use crate::fixture::{self, Folder, InProcess, OTHER, RULE, port, wait};
 #[test]
 fn requests_reveal_only_a_live_code_for_the_same_build() {
     let folder = Folder::new();
-    let mut cfg = fixture::config(&folder, fixture::available_ports(3));
+    let mut cfg = fixture::config(&folder, folder.available_ports(3));
     cfg.matches = 3;
     let service = InProcess::start(cfg);
     let api = service.api;
@@ -51,9 +49,7 @@ fn requests_reveal_only_a_live_code_for_the_same_build() {
     assert_eq!(api.health().body, json!({"in_use": 1, "allowed": 3}));
 
     folder.end(port(&response.body));
-    wait(Duration::from_secs(1), || {
-        (api.health().body["in_use"] == 0).then_some(())
-    });
+    wait(|| (api.health().body["in_use"] == 0).then_some(()));
     assert_eq!(api.resolve(code).body, no_match.body);
     folder.mode("wrong");
     api.create().refusal("other_build");

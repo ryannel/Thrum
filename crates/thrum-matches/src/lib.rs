@@ -275,7 +275,7 @@ impl Service {
         self: &Arc<Self>,
         address: IpAddr,
         head: &Head,
-        request: &mut Request,
+        request: &mut Request<'_>,
         origin: Option<&str>,
     ) -> Result<Reply, Refusal> {
         let length = head.length()?;
@@ -325,10 +325,11 @@ impl Service {
         socket: TcpStream,
         peer: IpAddr,
         mut lease: Lease<'_>,
-        accepted: Instant,
+        accepted: Duration,
     ) {
         let mut request = Request::new(
             socket,
+            &*self.clock,
             accepted,
             self.config.request_wait,
             self.config.request_bytes,
@@ -390,7 +391,7 @@ fn rule_set(value: String) -> Result<String, Refusal> {
 }
 
 /// Run the service on a bound socket until the stop observer returns true.
-/// The supplied monotonic clock measures the service's per-address rate windows.
+/// The supplied monotonic clock measures rate windows, request deadlines and local host lifetimes.
 ///
 /// # Errors
 /// The configuration is invalid or the listening socket fails.
@@ -438,7 +439,7 @@ pub fn serve(
                     if socket.set_nonblocking(false).is_err() {
                         continue;
                     }
-                    let accepted = Instant::now();
+                    let accepted = (service.clock)();
                     let peer = peer.ip().to_canonical();
                     let direct = (!service.trusted(peer)).then_some(peer);
                     match service.admit(&socket, direct) {

@@ -25,7 +25,7 @@ pub(super) const RULE: &str = "1111111111111111111111111111111111111111111111111
 pub(super) const OTHER: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 pub(super) const ORIGIN: &str = "http://127.0.0.1:9555";
 
-pub(super) struct Folder(pub(super) PathBuf);
+pub(super) struct Folder(pub(super) PathBuf, std::cell::RefCell<Vec<UdpSocket>>);
 impl Folder {
     pub(super) fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -41,7 +41,7 @@ impl Folder {
             let path = Self::candidate(parent, next.fetch_add(1, Ordering::Relaxed));
             // Claim an empty directory without taking ownership of a prior run's files.
             match fs::create_dir(&path) {
-                Ok(()) => return Self(path),
+                Ok(()) => return Self(path, std::cell::RefCell::default()),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                 Err(error) => panic!("create run folder {}: {error}", path.display()),
             }
@@ -106,58 +106,37 @@ fn run_folders_survive_a_stale_candidate() {
     );
 }
 
-pub(super) fn available_ports(count: u16) -> std::ops::RangeInclusive<u16> {
-    // Nobody in this test binary reuses a range. Nextest runs each test in its
-    // own process, with randomized ephemeral starts from the kernel.
-    static USED: std::sync::Mutex<Vec<std::ops::RangeInclusive<u16>>> =
-        std::sync::Mutex::new(Vec::new());
-    let mut used = USED.lock().expect("allocated test port ranges");
-    loop {
-        let first = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("ephemeral UDP socket");
-        let low = first.local_addr().expect("socket address").port();
-        let Some(high) = low.checked_add(count - 1) else {
-            continue;
-        };
-        let ports = low..=high;
-        if used
-            .iter()
-            .any(|range| range.contains(&low) || ports.contains(range.start()))
-        {
-            continue;
+impl Folder {
+    // All fixtures claim aligned blocks below macOS's ephemeral range. Keep
+    // the IPv6 lease through every release/rebind of the IPv4 host sockets,
+    // including across service restarts and independent nextest invocations.
+    pub(super) fn available_ports(&self, count: u16) -> std::ops::RangeInclusive<u16> {
+        const WIDTH: u16 = 8;
+        assert!((1..=WIDTH).contains(&count));
+        for low in (20000..30000).step_by(usize::from(WIDTH)) {
+            let Ok(lease) = UdpSocket::bind((Ipv6Addr::LOCALHOST, low)) else {
+                continue;
+            };
+            let ports = low..=low + (count - 1);
+            if ports.clone().all(unused) {
+                self.1.borrow_mut().push(lease);
+                return ports;
+            }
         }
-        if (low + 1..=high)
-            .map(|p| UdpSocket::bind((Ipv4Addr::LOCALHOST, p)))
-            .collect::<std::io::Result<Vec<_>>>()
-            .is_ok()
-        {
-            used.push(ports.clone());
-            return ports;
-        }
+        panic!("no available UDP block");
     }
 }
 
 pub(super) fn config(folder: &Folder, ports: std::ops::RangeInclusive<u16>) -> Config {
-    // Separate the executable's first launch (including OS verification on the
-    // Mac) from the short, intentional report/stop window exercised in a test.
-    static LOADED: std::sync::OnceLock<()> = std::sync::OnceLock::new();
-    LOADED.get_or_init(|| {
-        let probe = Command::new(env!("CARGO_BIN_EXE_match-stand-in"))
-            .output()
-            .expect("launch the stand-in");
-        assert!(
-            !probe.status.success()
-                && String::from_utf8_lossy(&probe.stderr).contains("state folder is required"),
-            "stand-in must reach argument validation",
-        );
-    });
     Config {
         ports,
         host: env!("CARGO_BIN_EXE_match-stand-in").into(),
         host_args: vec![folder.0.clone().into_os_string()],
         matches: 4,
         creates_per_minute: 30,
-        stop_wait: Duration::from_millis(200),
-        report_wait: Duration::from_secs(5),
+        stop_wait: Duration::from_secs(30),
+        request_wait: Duration::from_secs(30),
+        report_wait: Duration::from_secs(30),
         host_logs: false,
         ..Config::default()
     }
@@ -167,6 +146,7 @@ pub(super) struct InProcess {
     pub(super) api: Api,
     stop: Arc<AtomicBool>,
     clock: Arc<AtomicU64>,
+    samples: Arc<AtomicU64>,
     server: Option<thread::JoinHandle<std::io::Result<()>>>,
 }
 
@@ -177,25 +157,45 @@ impl InProcess {
         let clock = Arc::new(AtomicU64::new(0));
         let watch = Arc::clone(&stop);
         let now = Arc::clone(&clock);
+        let samples = Arc::new(AtomicU64::new(0));
+        let reads = Arc::clone(&samples);
         let api = Api(listener.local_addr().expect("listen address").port());
         let server = thread::spawn(move || {
             thrum_matches::serve(
                 listener,
                 config,
                 || watch.load(Ordering::Relaxed),
-                move || Duration::from_secs(now.load(Ordering::Relaxed)),
+                move || {
+                    let time = now.load(Ordering::SeqCst);
+                    reads.fetch_add(1, Ordering::SeqCst);
+                    Duration::from_millis(time)
+                },
             )
         });
         Self {
             api,
             stop,
             clock,
+            samples,
             server: Some(server),
         }
     }
 
+    pub(super) fn signal_stop(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+
     pub(super) fn set_seconds(&self, seconds: u64) {
-        self.clock.store(seconds, Ordering::Relaxed);
+        self.set_millis(seconds * 1000);
+    }
+
+    pub(super) fn set_millis(&self, millis: u64) {
+        self.clock.store(millis, Ordering::SeqCst);
+    }
+
+    pub(super) fn wait_for_clock_read(&self) {
+        let before = self.samples.load(Ordering::SeqCst);
+        wait(|| (self.samples.load(Ordering::SeqCst) != before).then_some(()));
     }
 }
 
@@ -271,7 +271,7 @@ impl Process {
             child,
             log,
         };
-        let result = server.announcement(started);
+        let result = server.announcement();
         let status = server.child.try_wait().expect("service status");
         let line = match (result, status) {
             (Ok(line), None) => line,
@@ -304,24 +304,12 @@ impl Process {
         server
     }
 
-    fn announcement(&mut self, started: Instant) -> std::io::Result<String> {
+    fn announcement(&mut self) -> std::io::Result<String> {
         use std::io::Error;
-        let limit = Duration::from_secs(60);
-        let timeout = || Error::new(ErrorKind::TimedOut, "no listening line within 60s");
-        if let Some(mut pipe) = self.child.stdout.take() {
-            // Return the original pipe without reading ahead into host traffic.
-            let (send, receive) = std::sync::mpsc::channel();
-            thread::spawn(move || {
-                let mut line = String::new();
-                let result = BufReader::with_capacity(1, (&mut pipe).take(64)).read_line(&mut line);
-                drop(send.send((pipe, result, line)));
-            });
-            let (pipe, result, line) = receive
-                .recv_timeout(limit.saturating_sub(started.elapsed()))
-                .or_else(|_| receive.try_recv())
-                .map_err(|_| timeout())?;
-            self.child.stdout = Some(pipe);
-            if result? == 0 {
+        if let Some(pipe) = self.child.stdout.as_mut() {
+            // Leave all host traffic in the pipe for the backpressure tests.
+            let mut line = String::new();
+            if BufReader::with_capacity(1, pipe.take(64)).read_line(&mut line)? == 0 {
                 return Err(Error::new(
                     ErrorKind::UnexpectedEof,
                     "service stdout closed",
@@ -331,11 +319,10 @@ impl Process {
         }
 
         // A regular file can reach temporary EOF between writes. Read through
-        // a separate offset, sampling once more after the watchdog expires.
+        // a separate offset.
         let mut file = BufReader::new(File::open(&self.log)?.take(64));
         let mut line = String::new();
         loop {
-            let expired = started.elapsed() >= limit;
             file.read_line(&mut line)?;
             if line.ends_with('\n') || line.len() == 64 {
                 return Ok(line);
@@ -345,9 +332,6 @@ impl Process {
                     ErrorKind::UnexpectedEof,
                     format!("service exited after {line:?}"),
                 ));
-            }
-            if expired {
-                return Err(timeout());
             }
             thread::sleep(Duration::from_millis(1));
         }
@@ -367,13 +351,7 @@ impl Process {
     }
 
     pub(super) fn wait_stopped(&mut self) {
-        assert!(
-            wait(Duration::from_secs(4), || self
-                .child
-                .try_wait()
-                .expect("service status"))
-            .success()
-        );
+        assert!(self.child.wait().expect("service status").success());
     }
 }
 
@@ -386,27 +364,18 @@ impl Drop for Process {
                     .args(["-TERM", &self.child.id().to_string()])
                     .status(),
             );
-            for _ in 0..200 {
-                if matches!(self.child.try_wait(), Ok(Some(_))) {
-                    return;
-                }
-                thread::sleep(Duration::from_millis(5));
-            }
+            drop(self.child.wait());
         }
-        drop(self.child.kill());
-        drop(self.child.wait());
     }
 }
 
-pub(super) fn wait<T>(limit: Duration, mut sample: impl FnMut() -> Option<T>) -> T {
-    let end = Instant::now() + limit;
-    while Instant::now() < end {
+pub(super) fn wait<T>(mut sample: impl FnMut() -> Option<T>) -> T {
+    loop {
         if let Some(value) = sample() {
             return value;
         }
         thread::sleep(Duration::from_millis(5));
     }
-    panic!("expected state did not arrive within {limit:?}");
 }
 
 #[derive(Clone, Copy)]
@@ -430,10 +399,7 @@ impl Api {
         } else {
             Ipv4Addr::LOCALHOST.into()
         };
-        let socket =
-            TcpStream::connect_timeout(&SocketAddr::new(ip, self.0), Duration::from_secs(1))?;
-        socket.set_read_timeout(Some(Duration::from_secs(7)))?;
-        Ok(socket)
+        TcpStream::connect(SocketAddr::new(ip, self.0))
     }
 
     pub(super) fn headers(path: &str, body_len: usize, headers: &str) -> String {

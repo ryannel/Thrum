@@ -1,9 +1,9 @@
-use super::{Duration, Instant, Refusal, ReportLine};
+use super::{Duration, Refusal, ReportLine};
 
 #[test]
 fn a_queued_report_uses_receipt_time_not_supervisor_time() {
     let tick = Duration::from_nanos(1);
-    let early = Instant::now() + Duration::from_secs(1);
+    let early = Duration::from_secs(1);
     let deadline = early + tick;
     let report = |arrived| ReportLine {
         arrived,

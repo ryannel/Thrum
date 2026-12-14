@@ -103,3 +103,8 @@
   every fault case. WP9.3 passed three consecutive busy runs and a measured unloaded control.
   A separate run hit an occupied UDP port before service startup (launcher.rs:61, WP8). No reset recurred.
   See .orchestrate/evidence/MATCH-HOSTING/WP9/summary.md and the logs beside it.
+- 2026-12-14 WP8. Returned nine launcher and six bounds cases to the merge tier. The fixture leases
+  UDP ranges across processes and waits for service and host reports. The service clock drives deadline tests.
+  WP8.1 passed all 15 cases. WP8.2 passed five consecutive loaded runs, both concurrent runs and a measured
+  low-load control. The quiet lock timed out, so the control used WP9's runnable-thread sampling.
+  See .orchestrate/evidence/MATCH-HOSTING/WP8/summary.md and item.log.
