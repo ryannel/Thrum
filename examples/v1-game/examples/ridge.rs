@@ -95,18 +95,30 @@ fn scene(amount: f64, forest: bool) -> Result<(SkyGame, thrum_clouds::WeatherInp
     for i in 1..900 {
         let x = f64::from((i * 137 + i * i * 19) % 3891) / 10. - 194.;
         let z = -f64::from(450 + (i * 83 + i * i * 7) % 2911) / 10.;
+        // Fill the view corridor for the forest crossing. Retain the sparse
+        // wide scene for comparisons against the original radiance profiles.
+        let (x, z) = if forest {
+            (x * 0.54 + 38., z * 0.57 - 144.)
+        } else {
+            (x, z)
+        };
         let y = surface.sample([x, z])[0];
         if y < 0.8 || (x.abs() < 4. && z > -252.) || (x - 76.).abs() < 8. {
             continue;
         }
         let size = 2.0 + (i % 31) as f32 * 0.084;
+        let tint = if forest {
+            0.19 + (i % 13) as f32 * 0.024
+        } else {
+            1.
+        };
         meshes.push(
             MeshPlacement::new("pine", "white")
                 .at([x as f32, y as f32 - 0.3, z as f32])
                 .scale(size)
                 .yaw_degrees((i % 360) as f32)
                 .material(CookedMaterial {
-                    base_colour: [0.05, 0.105, 0.056, 1.],
+                    base_colour: [0.05 * tint, 0.105 * tint, 0.056 * tint, 1.],
                     roughness: 0.95,
                     metalness: 0.,
                 }),
@@ -170,7 +182,7 @@ fn scene(amount: f64, forest: bool) -> Result<(SkyGame, thrum_clouds::WeatherInp
     // Keep the low Sun inside the forest framing throughout the crossing.
     let camera = move |x| {
         if forest {
-            Camera::look_at([x, 2., 0.], [x, 12.5, -100.], 13.)
+            Camera::look_at([x, 2., 0.], [x, 13.5, -100.], 12.)
         } else {
             Camera::look_at([x, 2., 0.], [x, 9.34, -100.], 34.)
         }
