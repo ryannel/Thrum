@@ -640,7 +640,7 @@
     {
       "id": "WP6",
       "name": "A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As a shipped Mac game behaves: pull out the headphones and the sound carries on from the speakers within a moment, with no restart and no setting to touch. Held on the owner's states, the output epoch and the frames a device-free stand-in is handed, and on one silenced run of the real output. No item is judged by ear, and no check unplugs a real device: the native path past the stand-in is a reviewer's to trace.",
       "items": [
         {
@@ -655,8 +655,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP6/WP6.1-WP6.2.log"
         },
         {
           "id": "WP6.2",
@@ -670,8 +670,8 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP6/WP6.1-WP6.2.log"
         },
         {
           "id": "WP6.3",
@@ -685,16 +685,16 @@
             "Cargo.toml",
             "Cargo.lock"
           ],
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP6/WP6.3.log"
         },
         {
           "id": "WP6.4",
           "statement": "The Mac's native path does what the stand-in's tests show, and the documents say what an owner does. The stand-in takes the place of Core Audio's calls alone, so the decisions WP6.1 and WP6.2 test are the ones a real device meets.",
           "ask": "Read the Mac output's owner and its route code, and answer each yes or no with the lines that show it. (1) After a real device goes away (`kAudioDevicePropertyDeviceIsAlive` is no longer 1) and the output has closed, is a listener for the system's default output device still registered, so that a new default raises a change `service` will see? (2) When the first opening finds no default device and returns its error, is that listener registered when the call returns? (3) With no notification at all, does a wanted output without a device try again from `service` after the retry interval, by a path that does not depend on the stand-in? (4) Is every branch on the stand-in at a call into Core Audio (a device query, the registering or removing of a listener, the audio unit), with none in the decision to close, to try or to open? (5) Does the stand-in raise a change only through a listener that is registered at that moment? (6) Do `crates/thrum-audio/README.md` and `docs/SOUND.md` say that an owner opens once and services, and no longer tell it to retry the opening itself?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/AUDIO/WP6/README.md",
           "verdict": "",
           "review": ""
         }

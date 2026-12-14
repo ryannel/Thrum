@@ -48,7 +48,8 @@ fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
     handle.say_music(Some(track), 0.0).expect("valid request");
     handle.update();
     let mut output = AppleOutput::stand_in(mix);
-    output.stand_in_route(true);
+    output.stand_in_set_device(1, true, true, false);
+    output.stand_in_set_default(Some(1), false);
     output.open().expect("device opened");
     output.stand_in_pull(&mut [0.0; 512]);
     let play = Play {
@@ -56,15 +57,15 @@ fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
         ..Play::new(sound, 31)
     };
     let pending = handle.play(play);
-    output.stand_in_route(false);
-    assert_eq!(output.open(), Err(OutputError::Unavailable));
+    output.stand_in_set_device(1, false, false, true);
+    output.stand_in_set_default(None, true);
+    assert_eq!(output.service(), Err(OutputError::Unavailable));
     for _ in 0..2 {
         assert_eq!(output.state(), (OutputState::WithoutDevice, 1));
         let mut silent = [1.0; 2];
         output.stand_in_pull(&mut silent);
         exact(silent, [0.0; 2]);
-        output.stand_in_route(false);
-        assert_eq!(output.service(), Err(OutputError::Unavailable));
+        assert_eq!(output.open(), Err(OutputError::Unavailable));
     }
     let lost = handle.record();
     assert_eq!((lost.epoch, lost.frames, lost.pulling), (1, 256, false));
@@ -108,7 +109,8 @@ fn loss_closes_once_and_reopen_restores_current_emitter_and_music() {
     handle.update();
     assert_eq!(output.open(), Err(OutputError::Unavailable));
     assert_eq!(handle.record().epoch, 1);
-    output.stand_in_route(true);
+    output.stand_in_set_device(2, true, true, false);
+    output.stand_in_set_default(Some(2), true);
     output.open().expect("replacement opened");
     assert_eq!(output.state(), (OutputState::Running, 1));
     let mut resumed = vec![[0.0; 2]; config.ramp_frames as usize + 1];
@@ -138,11 +140,13 @@ fn open_during_pending_loss_does_not_restart_a_suspended_output() {
     let (mut handle, mix) = Handle::new(Config::default()).expect("valid configuration");
     let sound = mono(&mut handle, vec![2048]);
     let mut output = AppleOutput::stand_in(mix);
-    output.stand_in_route(true);
+    output.stand_in_set_device(1, true, true, false);
+    output.stand_in_set_default(Some(1), false);
     output.open().expect("device opened");
     output.stand_in_pull(&mut [0.0; 32]);
     output.suspend().expect("owner suspended");
-    output.stand_in_route(false);
+    output.stand_in_set_device(1, false, false, true);
+    output.stand_in_set_default(None, true);
     assert_eq!(output.open(), Err(OutputError::Unavailable));
     assert_eq!(output.state(), (OutputState::WithoutDevice, 1));
     output.service().expect("loss already serviced by open");
@@ -166,7 +170,8 @@ fn open_during_pending_loss_does_not_restart_a_suspended_output() {
             fate: Fate::NothingPulling,
         }]
     );
-    output.stand_in_route(true);
+    output.stand_in_set_device(2, true, true, false);
+    output.stand_in_set_default(Some(2), true);
     output.open().expect("replacement opened");
     assert_eq!(output.state(), (OutputState::Running, 1));
     output.stand_in_pull(&mut [0.0; 32]);

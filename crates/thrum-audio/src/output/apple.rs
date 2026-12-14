@@ -6,7 +6,9 @@ mod session;
 mod tap;
 mod unit;
 
-use std::{ptr, sync::Arc};
+use std::ptr;
+#[cfg(target_os = "macos")]
+use std::time::{Duration, Instant};
 
 use objc2_audio_toolbox::{
     AURenderCallbackStruct, kAudioUnitProperty_Latency, kAudioUnitProperty_MaximumFramesPerSlice,
@@ -148,9 +150,13 @@ pub struct AppleOutput {
     epoch: u64,
     owner_suspended: bool,
     #[cfg(target_os = "macos")]
-    route: Option<mac::Route>,
+    wanted: bool,
     #[cfg(target_os = "macos")]
-    stand_in_available: Option<bool>,
+    route: mac::Route,
+    #[cfg(target_os = "macos")]
+    last_try: Option<Instant>,
+    #[cfg(target_os = "macos")]
+    open_attempts: u64,
     #[cfg(target_os = "ios")]
     session: Option<session::Session>,
     #[cfg(target_os = "ios")]
@@ -178,6 +184,21 @@ impl AppleOutput {
     }
 
     fn prepare(source: Source, mode: OutputMode, epoch: u64) -> Self {
+        Self::prepare_with_route(
+            source,
+            mode,
+            epoch,
+            #[cfg(target_os = "macos")]
+            mac::Route::new(mac::Backend::core_audio()),
+        )
+    }
+
+    fn prepare_with_route(
+        source: Source,
+        mode: OutputMode,
+        epoch: u64,
+        #[cfg(target_os = "macos")] route: mac::Route,
+    ) -> Self {
         let tap = match mode {
             OutputMode::Audible => None,
             OutputMode::Silenced { frames } => Some(Capture::new(frames)),
@@ -189,9 +210,13 @@ impl AppleOutput {
             epoch,
             owner_suspended: false,
             #[cfg(target_os = "macos")]
-            route: None,
+            wanted: false,
             #[cfg(target_os = "macos")]
-            stand_in_available: None,
+            route,
+            #[cfg(target_os = "macos")]
+            last_try: None,
+            #[cfg(target_os = "macos")]
+            open_attempts: 0,
             #[cfg(target_os = "ios")]
             session: None,
             #[cfg(target_os = "ios")]
@@ -203,9 +228,17 @@ impl AppleOutput {
 
     /// Opens or reopens a device for the same mix.
     ///
+    /// On macOS, calling `open` marks the output as wanted until `close` is called;
+    /// if no device is ready yet or a running device is lost, `service` finds and
+    /// opens a default device automatically.
+    ///
     /// # Errors
-    /// Returns the typed setup error. The device remains unavailable for a later retry.
+    /// Returns the typed setup error. The output stays wanted on macOS for `service` to retry.
     pub fn open(&mut self) -> Result<(), OutputError> {
+        #[cfg(target_os = "macos")]
+        {
+            self.wanted = true;
+        }
         self.resume()?;
         if self.state == OutputState::WithoutDevice {
             return Err(OutputError::Unavailable);
@@ -217,34 +250,46 @@ impl AppleOutput {
         let callback = self.callback.as_ref().ok_or(OutputError::Unavailable)?;
         #[cfg(target_os = "macos")]
         {
+            self.open_attempts += 1;
+            self.last_try = Some(Instant::now());
             if let Some(revision) = callback.pending_change() {
                 callback.acknowledge(revision);
             }
-            if let Some(available) = self.stand_in_available {
-                if !available {
-                    return Err(OutputError::Unavailable);
+            let device = self.route.attach_default(&callback.changes)?;
+            let result = self.open_mac_unit(device).and_then(|()| self.start());
+            if result.is_err() {
+                self.discard_unit();
+            } else {
+                self.last_try = None;
+            }
+            result
+        }
+        #[cfg(target_os = "ios")]
+        {
+            if self.session.is_none() {
+                if let Some(revision) = callback.pending_change() {
+                    callback.acknowledge(revision);
                 }
-                self.unit = Some(OpenUnit::StandIn);
-                return self.start();
+                self.session = Some(session::Session::new(&callback.changes)?);
             }
-            self.route = Some(mac::Route::new(Arc::clone(&callback.changes))?);
-        }
-        #[cfg(target_os = "ios")]
-        if self.session.is_none() {
-            if let Some(revision) = callback.pending_change() {
-                callback.acknowledge(revision);
+            session::Session::activate(true)?;
+            let result = self.open_unit().and_then(|()| self.start());
+            if result.is_err() {
+                self.discard_unit();
+                let _ = session::Session::activate(false);
             }
-            self.session = Some(session::Session::new(&callback.changes)?);
+            result
         }
-        #[cfg(target_os = "ios")]
-        session::Session::activate(true)?;
-        let result = self.open_unit().and_then(|()| self.start());
-        if result.is_err() {
-            self.discard_unit();
-            #[cfg(target_os = "ios")]
-            let _ = session::Session::activate(false);
+    }
+
+    #[cfg(target_os = "macos")]
+    fn open_mac_unit(&mut self, device: u32) -> Result<(), OutputError> {
+        if let Some(result) = self.route.backend().open_stand_in_unit(device) {
+            result?;
+            self.unit = Some(OpenUnit::StandIn);
+            return Ok(());
         }
-        result
+        self.open_unit()
     }
 
     fn open_unit(&mut self) -> Result<(), OutputError> {
@@ -340,6 +385,10 @@ impl AppleOutput {
         if self.owner_suspended || self.state == OutputState::Running {
             return Ok(());
         }
+        #[cfg(target_os = "macos")]
+        if !self.wanted {
+            return Ok(());
+        }
         #[cfg(target_os = "ios")]
         if self.session_interrupted || !self.services_available {
             return Ok(());
@@ -368,7 +417,14 @@ impl AppleOutput {
 
     /// Closes the unit and retains the stopped mix for a replacement device.
     pub fn close(&mut self) {
+        #[cfg(target_os = "macos")]
+        {
+            self.wanted = false;
+            self.last_try = None;
+        }
         self.discard_unit();
+        #[cfg(target_os = "macos")]
+        self.route.clear();
         #[cfg(target_os = "ios")]
         if self.session.take().is_some() {
             self.session_interrupted = false;
@@ -381,9 +437,7 @@ impl AppleOutput {
         let _ = self.pause();
         self.state = OutputState::WithoutDevice;
         #[cfg(target_os = "macos")]
-        {
-            self.route = None;
-        }
+        self.route.detach_device();
         if let Some(mut unit) = self.unit.take()
             && unit.native_mut().is_some_and(|unit| !unit.dispose())
         {
@@ -397,7 +451,7 @@ impl AppleOutput {
                 let callback = Box::leak(callback);
                 self.callback = source.map(|source| {
                     let mut replacement = Callback::new(source, tap, usize::MAX);
-                    replacement.changes = Arc::clone(&callback.changes);
+                    replacement.changes = std::sync::Arc::clone(&callback.changes);
                     Box::new(replacement)
                 });
             }
@@ -405,10 +459,66 @@ impl AppleOutput {
     }
 
     /// Services device notifications on the shell's output owner, outside gameplay frame work.
+    ///
+    /// On macOS, when no notification is pending on a running output this does only atomic reads.
+    /// When the output is wanted and without a device, this checks for a default-device
+    /// notification or elapsed retry interval and attempts to open automatically.
+    ///
+    /// # Errors
+    /// Reports a native error when stopping or reactivating the device.
+    #[cfg(target_os = "macos")]
+    pub fn service(&mut self) -> Result<(), OutputError> {
+        let revision = self
+            .callback
+            .as_ref()
+            .and_then(|callback| callback.pending_change());
+        if self.unit.is_some() {
+            let Some(revision) = revision else {
+                return Ok(());
+            };
+            let result = {
+                let changes = self
+                    .callback
+                    .as_ref()
+                    .map(|callback| &callback.changes)
+                    .ok_or(OutputError::Unavailable)?;
+                self.route.refresh(changes)
+            };
+            if result.is_err() {
+                self.discard_unit();
+                self.last_try = Some(Instant::now());
+            }
+            if let Some(callback) = &self.callback {
+                callback.acknowledge(revision);
+            }
+            return result;
+        }
+        if let Some(revision) = revision {
+            if let Some(callback) = &self.callback {
+                callback.acknowledge(revision);
+            }
+            if self.wanted && !self.owner_suspended {
+                return self.open_device();
+            }
+            return Ok(());
+        }
+        if self.wanted
+            && !self.owner_suspended
+            && self
+                .last_try
+                .is_none_or(|last| last.elapsed() >= mac::RETRY_INTERVAL)
+        {
+            return self.open_device();
+        }
+        Ok(())
+    }
+
+    /// Services device notifications on the shell's output owner, outside gameplay frame work.
     /// When no route or session notification is pending, this does only atomic reads.
     ///
     /// # Errors
     /// Reports a native error when stopping or reactivating the device.
+    #[cfg(target_os = "ios")]
     pub fn service(&mut self) -> Result<(), OutputError> {
         let Some(revision) = self
             .callback
@@ -422,19 +532,6 @@ impl AppleOutput {
             callback.acknowledge(revision);
         }
         result
-    }
-
-    #[cfg(target_os = "macos")]
-    fn service_change(&mut self) -> Result<(), OutputError> {
-        let route = if let Some(available) = self.stand_in_available {
-            available.then_some(()).ok_or(OutputError::Unavailable)
-        } else {
-            self.route.as_mut().map_or(Ok(()), mac::Route::refresh)
-        };
-        if route.is_err() {
-            self.close();
-        }
-        route
     }
 
     #[cfg(target_os = "ios")]
@@ -467,38 +564,61 @@ impl AppleOutput {
         paused
     }
 
-    /// Prepares the production Mac output owner with a device-free native boundary.
+    /// Prepares the production Mac output owner with a device-free Core Audio stand-in.
     #[cfg(target_os = "macos")]
     #[doc(hidden)]
-    pub fn stand_in(mix: Mix) -> Self {
-        let mut output = Self::new(mix, OutputMode::Audible);
-        output.stand_in_available = Some(false);
-        output
+    pub fn stand_in(mut mix: Mix) -> Self {
+        mix.stop_pulling();
+        let epoch = mix.transport.state().0;
+        Self::prepare_with_route(
+            Source::Mix(Box::new(mix)),
+            OutputMode::Audible,
+            epoch,
+            mac::Route::new(mac::Backend::stand_in()),
+        )
     }
 
-    /// Signals availability through the same service entry point as a native route change.
+    /// Updates a device's alive and ready state on the Core Audio stand-in.
+    /// Delivers `kAudioDevicePropertyDeviceIsAlive` only if a listener is registered for `id`.
     #[cfg(target_os = "macos")]
     #[doc(hidden)]
-    pub fn stand_in_route(&mut self, available: bool) {
-        if let Some(value) = &mut self.stand_in_available {
-            *value = available;
-            if let Some(callback) = &self.callback {
-                callback
-                    .changes
-                    .fetch_add(1, std::sync::atomic::Ordering::Release);
-            }
-        }
+    pub fn stand_in_set_device(&self, id: u32, alive: bool, ready: bool, notify: bool) {
+        self.route
+            .backend()
+            .stand_in_set_device(id, alive, ready, notify);
+    }
+
+    /// Sets the system default output device on the Core Audio stand-in.
+    /// Delivers `kAudioHardwarePropertyDefaultOutputDevice` only if a default listener is registered.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn stand_in_set_default(&self, id: Option<u32>, notify: bool) {
+        self.route.backend().stand_in_set_default(id, notify);
     }
 
     /// Runs the render callback against a borrowed stereo buffer on the device-free boundary.
     #[cfg(target_os = "macos")]
     #[doc(hidden)]
     pub fn stand_in_pull(&self, samples: &mut [f32]) {
-        if self.stand_in_available.is_some()
+        if self.route.backend().is_stand_in()
             && let Some(callback) = &self.callback
         {
             callback.fill(samples, 0);
         }
+    }
+
+    /// Number of device open attempts made by this output owner.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn open_attempts(&self) -> u64 {
+        self.open_attempts
+    }
+
+    /// Retry interval used by `service` when a wanted output has no device.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn retry_interval() -> Duration {
+        mac::RETRY_INTERVAL
     }
 
     /// Returns the output's current state and epoch.
@@ -525,7 +645,7 @@ impl AppleOutput {
             .ok()
             .map(Into::into);
         #[cfg(target_os = "macos")]
-        let device_latency = device.and_then(|format| self.route.as_ref()?.latency(format.rate));
+        let device_latency = device.and_then(|format| self.route.latency(format.rate));
         #[cfg(target_os = "ios")]
         let device_latency = Some(session::Session::latency());
         Ok(OutputInfo {

@@ -112,8 +112,10 @@ that isn't sounding uses the new recording the next time it plays.
 ## Connect the platform output
 
 On Mac and iOS, create the Rust pair with `Handle::new(Config::default())`. Give the mix to
-`AppleOutput::new(mix, OutputMode::Audible)`, then call `open` and `service` from the output owner.
-Forward app suspend and resume to the owner. Retry a failed opening on that same owner.
+`AppleOutput::new(mix, OutputMode::Audible)`, then call `open` once and `service` regularly from
+the output owner. Forward app suspend and resume to the owner. On Mac, the output keeps listening
+for a default device and opens it from `service` if the first opening finds no device or a running
+device goes away, so the owner does not retry `open` itself.
 
 On Chrome, the module command builds `target/wasm32-unknown-unknown/release/thrum_audio.wasm`. It
 requires Python 3, Node, and the stable Rust toolchain with `wasm32-unknown-unknown` installed. The command

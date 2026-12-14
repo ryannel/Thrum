@@ -50,13 +50,19 @@ the Rust and Chrome calls.
 ## Apple sound output
 
 Pass the mix to `output::AppleOutput::new` with `OutputMode::Audible`, then call
-`open` on the shell's output owner. Keep the game handle for the same play, update and
-outcome calls as the buffer route. If an open fails, keep the output owner and retry
-`open` when a device is available. The handle remains available in the meantime.
+`open` once on the shell's output owner and call `service` regularly from that
+owner. Keep the game handle for the same play, update and outcome calls as the
+buffer route. On macOS, an owner does not retry `open` itself: if the first
+opening finds no device or a running device goes away, the output keeps listening
+for a default device and opens it from `service` while the owner wants sound
+(until `close` is called, and paused while suspended). The handle remains
+available in the meantime.
 
-Forward the app's suspend and resume events to the output owner. Call `service` from
-that owner to process default-device and audio-session changes. `state` reports the
-current epoch. Closing the unit retains the mix and its continuous sources for reopening.
+Forward the app's suspend and resume events to the output owner. Call `service`
+from that owner to process default-device and audio-session changes and, on
+macOS, to find a replacement device when one is absent. `state` reports the
+current state and epoch. Closing the unit retains the mix and its continuous
+sources for a later `open`.
 
 `OutputMode::Silenced` reserves a fixed-duration tap. It captures the samples written to
 the audio unit's client buffer before zeroing that buffer. The Apple proof commands use
