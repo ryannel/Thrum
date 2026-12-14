@@ -23,7 +23,8 @@
     },
     "at": "2026-12-13T14:46:12Z",
     "items_owed": [
-      "WP48"
+      "WP48",
+      "WP49"
     ]
   },
   "work_packages": {
@@ -4275,6 +4276,15 @@
         "task": "Merge checks are taking about 40 minutes and blocking delivery. On 14 Dec the merge lock was held for over 30 minutes tw",
         "at": "2026-12-14T15:00:16Z"
       }
+    },
+    "WP49": {
+      "definitions": "a6c166a9da54d454ce5e03a3e34e0b10eb85980d7da30101abd42765de5c3b86",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:",
+        "at": "2026-12-14T20:33:18Z"
+      }
     }
   },
   "tasks": [
@@ -4460,11 +4470,15 @@
     {
       "task": "Merge checks are taking about 40 minutes and blocking delivery. On 14 Dec the merge lock was held for over 30 minutes twice, from the game-sdk and atmosphere worktrees, with 3 to 6 merges queued for up to 70 minutes. In both, the batch check (_MERGE-BATCH merge_verify.py, under xtask check) spent long stretches in 'scripts/sim2d_profile.py controls' and then 'sim2d_profile.py check'. The second ran 17+ minutes, running cargo clippy and cargo check on tmp/sim2d/profile-controls/... checkouts in merge-cargo-v3, before the nextest merge-first tier started. The machine was loaded with 8 builders, so treat the timings as diagnostic. Owner rules (20 and 21 Nov): the fastest merge check possible, with small worlds, CPU first, and long or soak work on main rather than in the merge check. Find what the merge check runs that doesn't belong there, or runs when the change can't affect it. The SIM-2D profile controls look like the first candidate. Move it to the main-branch tier or the selection, keeping the guarantee it gives, and measure the merge-check wall time before and after. Leave STATUS.md alone: the script writes it.",
       "at": "2026-12-14T15:00:16Z"
+    },
+    {
+      "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:\n\n1. examples/v1-game/examples/ridge.rs uses thrum_app (lines 8 and 368), which isn't available for that target. ATMOSPHERE WP25 added it (e38d90a8e, 08ccb2ec6). WP25 is Done.\n2. crates/thrum-render/src/runtime/tests/device/native.rs (lines 264, 320, 350 and 401) calls crate::synthetic::native_witness::test_support::native_records, which doesn't exist for that target. APPLE-PRESENTATION WP27 changed it in 9903a54e5. WP27 is still building.\n\nThe logs are in /Users/ryannel/Workspace/thrum/.git/orchestrate/main-checks/cross-target/logs/20261214-202624-3ecba15d9a60-3844-731.stderr.\n\nOutcome: main's cross-target check passes again. Plan the fix for break 1 in ATMOSPHERE. Fold break 2 into APPLE-PRESENTATION WP27's open work, or plan it as a fix there. Also find out why the merge check let a target-specific compile break through, and plan that guard in GATE-TIME if it's cheap.",
+      "at": "2026-12-14T20:33:18Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T15:00:16Z"
+    "at": "2026-12-14T20:33:18Z"
   },
   "design_history": [
     {

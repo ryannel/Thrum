@@ -21,7 +21,10 @@
       "output": 2280,
       "turns": 1
     },
-    "at": "2026-12-14T11:40:30Z"
+    "at": "2026-12-14T11:40:30Z",
+    "items_owed": [
+      "WP29"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -2548,6 +2551,15 @@
         "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
         "at": "2026-12-14T10:13:06Z"
       }
+    },
+    "WP29": {
+      "definitions": "43d6f5323ae24b7cf62d4a20b216f7151f67088a5295546b1df7ead5830252ba",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:",
+        "at": "2026-12-14T20:33:18Z"
+      }
     }
   },
   "tasks": [
@@ -2758,11 +2770,15 @@
     {
       "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). The goal is that River Bend and a second valley, Cinder Reach, hold up in Chrome and on Metal at play speed, with visible river currents and mist.\n\nThe valley ran the same 191 camera poses through River Bend on an M3 Max: 1280x720, offscreen Metal, the Portable recipe and pipelined diagnostics. Every run had 0 omissions and identical eye and tick pairs. Median GPU spans:\n\n| Run | Median GPU span |\n|---|---|\n| Controls | 81 ms and 85.8 ms |\n| Without the atmospheric contribution | 62.7 ms |\n| Without atmosphere or mapped river | 22.8 ms |\n| With atmosphere and river, no foliage batches | 72 ms |\n\nThe passes overlap and the machine was busy, so treat these as diagnostic. They say the river chart and the sky together cost most of the frame here.\n\nDiagnose where that time goes in the mapped river (RIVERS, with WATERS where it renders) and in the atmospheric contribution (ATMOSPHERE), then plan the fixes in the owning modules:\n- Reproduce on a Thrum-owned scene of similar extent. Use the valley's data only as a diagnostic.\n- Keep visible currents and mist. Expensive quality becomes a setting, never a deletion.\n- The target is 120 Hz with a 30 fps floor.\n- Name GAME-SDK WP85, \"A maker sees which systems took time, held memory and culled work in one frame\", if per-system attribution would have answered this directly.\n\nReproduction, private and local only, never used in qualification or source control. From /Users/ryannel/Workspace/asset-library, run:\n  sh tmp/grove/incidents/basins/repro.sh disk\nReplace disk with all, clear, dry, low, treeless, empty or control.\n- Manifests and measure.json: /Users/ryannel/Workspace/asset-library/tmp/grove/tests/cost171.\n- An 83 m Chrome walk at adaptive resolution: /Users/ryannel/Workspace/asset-library/tmp/grove/studio/browser/sessions/53c414bfa667c77b621c/measure-YAZdgM/video/live.mp4.\n\nExchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Leave STATUS.md alone: the script writes it.\n\nRetry note (lead, 14 Dec 10:40 CET): the first planner on this hit the 2-hour turn limit; its notes are in the latest stash, 'planner: A performance case from the external valley showcase'. Read them first. Don't profile inside the planning turn. Where the cause needs measurement, plan a first work package that measures it on a Thrum scene, with diagnostics on equally in both arms, and fix work packages after it. Keep the turn well under an hour.",
       "at": "2026-12-14T10:13:06Z"
+    },
+    {
+      "task": "The main-branch check cross-target fails on 3ecba15d9a60 with real compile errors for x86_64-pc-windows-msvc:\n\n1. examples/v1-game/examples/ridge.rs uses thrum_app (lines 8 and 368), which isn't available for that target. ATMOSPHERE WP25 added it (e38d90a8e, 08ccb2ec6). WP25 is Done.\n2. crates/thrum-render/src/runtime/tests/device/native.rs (lines 264, 320, 350 and 401) calls crate::synthetic::native_witness::test_support::native_records, which doesn't exist for that target. APPLE-PRESENTATION WP27 changed it in 9903a54e5. WP27 is still building.\n\nThe logs are in /Users/ryannel/Workspace/thrum/.git/orchestrate/main-checks/cross-target/logs/20261214-202624-3ecba15d9a60-3844-731.stderr.\n\nOutcome: main's cross-target check passes again. Plan the fix for break 1 in ATMOSPHERE. Fold break 2 into APPLE-PRESENTATION WP27's open work, or plan it as a fix there. Also find out why the merge check let a target-specific compile break through, and plan that guard in GATE-TIME if it's cheap.",
+      "at": "2026-12-14T20:33:18Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-14T10:13:06Z"
+    "host": "antigravity",
+    "at": "2026-12-14T20:33:18Z"
   },
   "design_history": [
     {
