@@ -5017,12 +5017,12 @@
       }
     },
     "WP53": {
-      "definitions": "99e67eb4e96950d84e87e31958a6730e2100e4ba826f7cd3038d29fde7c7955b",
+      "definitions": "160ff0cc08d8cb89892339e2750623c796e5e2c12d3ef7c605b37307adbddb42",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-14T20:54:31Z"
+        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asks for one change (Must Fix 1): WP53.1 re",
+        "at": "2026-12-14T21:14:44Z"
       }
     }
   },
@@ -5390,11 +5390,15 @@
     {
       "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-14T20:54:31Z"
+    },
+    {
+      "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asks for one change (Must Fix 1): WP53.1 requires preparing the sparse trace pair when 'cloud refresh exponent' later raises the stride, which forces pipeline compilation during play and breaks pipeline closure (VISION G4, contracts C04/C06). Resolve it as the review proposes: either keep trace_sparse None for a Layer prepared at refresh_stride 1, since the full trace already covers stride > 1, or bound the exponent to 0 for that layer. Remove the EffectHistory pipeline-preparation requirement from DESIGN.md and WP53.1, keeping WP53's other items.",
+      "at": "2026-12-14T21:14:44Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T20:54:31Z"
+    "at": "2026-12-14T21:14:44Z"
   },
   "design_history": [
     {
