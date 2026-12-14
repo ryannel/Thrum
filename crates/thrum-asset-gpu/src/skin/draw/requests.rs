@@ -143,12 +143,54 @@ impl Requests {
     pub(super) fn has_shadow(&self) -> bool {
         !self.shadows.is_empty()
     }
+}
 
-    #[cfg(test)]
-    pub(super) fn select_views(&mut self, tick: u64, views: &[(u64, f32)]) -> Tier {
-        self.views.clear();
-        self.views.extend_from_slice(views);
-        self.resolve_tick(tick)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn select_views(requests: &mut Requests, tick: u64, views: &[(u64, f32)]) -> Tier {
+        requests.views.clear();
+        requests.views.extend_from_slice(views);
+        requests.resolve_tick(tick)
+    }
+
+    #[test]
+    fn requests_rollback_on_unsubmitted_frame_reset_on_seek_and_drop_out_of_frustum() {
+        let mut requests = Requests::default();
+
+        // Tick 10: Far at 90 px, committed.
+        assert_eq!(select_views(&mut requests, 10, &[(0, 90.0)]), Tier::Far);
+        requests.submitted(true);
+
+        // Tick 11: tentatively crosses to Mid (110 px), but frame is NOT submitted.
+        assert_eq!(select_views(&mut requests, 11, &[(0, 110.0)]), Tier::Mid);
+        requests.submitted(false);
+
+        // Tick 11 retried at 100 px (inside Far->Mid hysteresis band): must still be Far
+        // because the unsubmitted tick 11 rolled back.
+        assert_eq!(select_views(&mut requests, 11, &[(0, 100.0)]), Tier::Far);
+        requests.submitted(true);
+
+        // Repeated draw on the same tick 11 at 110 px returns Mid purely without mutating
+        // committed state; a second draw on tick 11 at 100 px still sees Far.
+        assert_eq!(select_views(&mut requests, 11, &[(0, 110.0)]), Tier::Mid);
+        assert_eq!(select_views(&mut requests, 11, &[(0, 100.0)]), Tier::Far);
+
+        // Tick 12: crosses to Near (200 px) and commits.
+        assert_eq!(select_views(&mut requests, 12, &[(0, 200.0)]), Tier::Near);
+        requests.submitted(true);
+
+        // Tick 13: leaves main frustum (empty views) -> drops back to Far.
+        assert_eq!(select_views(&mut requests, 13, &[]), Tier::Far);
+        requests.submitted(true);
+
+        // Tick 14: re-enters main frustum at 150 px -> Mid, not stale Near.
+        assert_eq!(select_views(&mut requests, 14, &[(0, 150.0)]), Tier::Mid);
+        requests.submitted(true);
+
+        // Backward seek to tick 5 at 100 px -> resets hysteresis, so Far (not stale Mid).
+        assert_eq!(select_views(&mut requests, 5, &[(0, 100.0)]), Tier::Far);
     }
 }
 
