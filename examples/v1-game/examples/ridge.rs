@@ -220,7 +220,7 @@ fn main() -> Result<(), Failure> {
         .map_err(|e| format!("{e:?}"))?;
     eprintln!("{:?} {:?}", gpu.adapter.get_info(), caps.recipe());
     let mut run = Offscreen::new(game, &gpu.device, &caps, &gpu.queue, [1280, 720])?;
-    run.edit_control("ridge.station", thrum_controls::Value::Number(station))?;
+    run.parameters(&format!(r#"{{"ridge.station":{station}}}"#))?;
     run.set_timing_requested(true);
     let cost = mode == "cost";
     let linear = mode == "linear";
@@ -271,7 +271,7 @@ fn main() -> Result<(), Failure> {
             let next = clock.next_opportunity();
             let elapsed = next.scenario_time.as_secs_f32();
             let station = 38. * (1. - (elapsed.min(6.) * std::f32::consts::PI / 3.).cos());
-            run.edit_control("ridge.station", thrum_controls::Value::Number(station))?;
+            run.parameters(&format!(r#"{{"ridge.station":{station}}}"#))?;
             if !run.step_for(&next)?.submitted {
                 continue;
             }
