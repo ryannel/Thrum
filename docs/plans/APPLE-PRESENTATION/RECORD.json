@@ -1,27 +1,24 @@
 {
   "module": "APPLE-PRESENTATION",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review.md",
-    "commit": "e018d16affe30bfcc11bf317c71c34de16f842c4",
-    "hash": "74f7f63b845b58a630eb92c9d166b971ba81e8d6d9848715319a240e7c070d81",
+    "commit": "46d3822d3c47f23a645ae07ed8af862daad6cb09",
+    "hash": "265741fb81487b9f4399c8882b03d1e2f5867ea77fb87603e188294fdeb6c3c7",
     "by": "review",
     "host": "antigravity",
-    "model": "claude-opus-5-5",
+    "model": "gemini-4-carbon",
     "effort": "medium",
     "observed": {},
     "cli": null,
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 271720,
-      "output": 5815,
+      "cached": 7340860,
+      "output": 52030,
       "turns": 1
     },
-    "at": "2026-12-13T11:40:38Z",
-    "items_owed": [
-      "WP30"
-    ]
+    "at": "2026-12-14T21:34:30Z"
   },
   "work_packages": {
     "WP1": {
@@ -4578,6 +4575,29 @@
         "turns": 1
       },
       "at": "2026-12-13T11:36:51Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/APPLE-PRESENTATION/design-review-43.md",
+      "commit": "e018d16affe30bfcc11bf317c71c34de16f842c4",
+      "hash": "74f7f63b845b58a630eb92c9d166b971ba81e8d6d9848715319a240e7c070d81",
+      "by": "review",
+      "host": "antigravity",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 271720,
+        "output": 5815,
+        "turns": 1
+      },
+      "at": "2026-12-13T11:40:38Z",
+      "items_owed": [
+        "WP30"
+      ]
     }
   ],
   "decisions": [
