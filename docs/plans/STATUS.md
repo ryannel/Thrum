@@ -525,7 +525,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27): Ready for Review · [plan](APPLE-PRESENTATION/PLAN.md)
+- A long Mac or iPhone session no longer collects Objective-C objects on the render thread (APPLE-PRESENTATION WP28): Not Started · [plan](APPLE-PRESENTATION/PLAN.md)
 - Chrome draws Sun shadows without a zero-instance warning (ATMOSPHERE WP26): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - Resizing the foam window checks resampled stocks instead of a cleared bank (WATERS WP52): Not Started · [plan](WATERS/PLAN.md)
 - CLOUDS's design: Design Ready for Review · [design](CLOUDS/DESIGN.md) · [plan](CLOUDS/PLAN.md)
@@ -541,6 +541,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27), 14 Dec · [review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP27-review.md)
 - Ground fog softens a wooded ridge without showing a second Sun in front of it (ATMOSPHERE WP25), 14 Dec · [review](../../.orchestrate/evidence/ATMOSPHERE/WP25-review.md)
 - The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47), 14 Dec · review `.orchestrate/evidence/CLOUDS/WP47-review.md` (cleared)
 - Mac power and process checks still find the right records when another app emits invalid UTF-8 (PLATFORM-RUNTIME-MAC WP17), 14 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17-review.md` (cleared)
@@ -640,7 +641,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, and rock relief responds to the light on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2 | Waiting: On Dependency, CONTENT-LOOP:WP24 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6 | Done 9 Dec |
-| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP27 of 32 · Ready for Review |
+| 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25 | WP28 of 32 · Not Started |
 | 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 | WP26 of 26 · Not Started |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 13 Dec |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
