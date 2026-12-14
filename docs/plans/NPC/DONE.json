@@ -481,7 +481,7 @@
     {
       "id": "WP4",
       "name": "Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness for claims and choices: one holder to a spot on every device, and a record that explains a choice without the code. At the bank the animals take turns as deer drinking at a river do in Red Dead Redemption 2: some drink, the rest wait or graze nearby, and places change hands without a scrum.",
       "items": [
         {
@@ -674,7 +674,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "Mac Metal 783f111f7, all six inspection points pass. See .orchestrate/evidence/NPC/WP4/final/inspection.md and final/mac/ for the three T2 realtime sequences. In the 12-minute valley watch (rework/extended.txt), 77 changes of drinker after arrival, median gap 5.6 s, longest 8.0 s, all 32 deer drank and 56 birds perched, no crowded ticks or pushed drinkers.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP4-review.md"
         },
         {
@@ -701,14 +701,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "drinking spots stay empty for long while deer wait, and some deer wait minutes for a turn",
-          "item": "WP4.8",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP10",

@@ -381,7 +381,7 @@
         {
           "verdict": "fail",
           "commit": "a8794893e69cbab72932c11d09e94b57933d9237",
-          "review": ".orchestrate/evidence/NPC/WP4-review.md",
+          "review": ".orchestrate/evidence/NPC/WP4-review-1.md",
           "items": {
             "WP4.1": "pass",
             "WP4.2": "pass",
@@ -417,6 +417,36 @@
             "turns": 1
           },
           "at": "2026-12-13T04:41:58Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "f6db832c32a40913ead9bb6f9d3eebf6d327ee29",
+          "review": ".orchestrate/evidence/NPC/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass",
+            "WP4.8": "pass",
+            "WP4.9": "pass"
+          },
+          "summary": "WP4 passes. The earlier Must Fix on WP4.8 is resolved: across a 12-minute CPU watch on the bound valley (77 handovers after arrival), drinking spots hand over in a median 5.6 s (p90 7.1 s, max 8.0 s, including the climb up and descent down the bank), spot occupancy post-arrival is 70\u201382%, all 32 deer drink 2\u20133 times each and all 56 birds perch, with zero crowded ticks and zero pushed drinkers. My own Mac Metal T2 realtime sequences and 10 fps native-pixel strips at tick 12600 (where the earlier review saw a 66 s vacancy) show calm, prompt turn-taking at all three spots and on the stand's perches, while smart objects, scored choice, think cadence, the Why record, rule reach and the reference bank continue to pass across Mac, Chrome and the iPhone simulator.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 29817891,
+            "output": 103346,
+            "turns": 1
+          },
+          "at": "2026-12-14T13:29:11Z"
         }
       ],
       "authorised": {
@@ -459,6 +489,13 @@
           "output": 34560,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "f6db832c32a40913ead9bb6f9d3eebf6d327ee29",
+        "review": ".orchestrate/evidence/NPC/WP4-review.md",
+        "checked": "ebb5f8951f63982eb407dd0c2583d9a5305f0e3f",
+        "at": "2026-12-14T13:29:11Z"
       }
     },
     "WP5": {
