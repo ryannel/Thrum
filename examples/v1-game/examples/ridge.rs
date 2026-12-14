@@ -156,6 +156,9 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
         .default(0.)
         .add()?;
     let camera = |x| Camera::look_at([x, 2., 0.], [x, 9.34, -100.], 34.);
+    let path = water
+        .sun_path_provider()
+        .ok_or("missing caustic provider")?;
     let game = SkyGame::new(controls, camera(0.), move |controls, sky| {
         sky.camera = camera(controls.get(station));
         sky.sun_elevation_degrees = 4.2;
@@ -163,7 +166,7 @@ fn scene(amount: f64) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> 
     })
     .with_meshes(meshes)?
     .with_recipe_temporal_sampling()
-    .with_sun_path(water.sun_path_provider())
+    .with_sun_path(Some(path))
     .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
     .with_sky_overlay(Some(Aerosol::default()))
     .with_sun_optical_depth(shade.provider()?)
@@ -190,7 +193,16 @@ fn main() -> Result<(), Failure> {
         _ => return Err("select portable or native".into()),
     };
     let (game, tap) = scene(args.next().ok_or("fog amount")?.parse()?)?;
-    let mode = args.next().ok_or("linear, still or cost")?;
+    let mode = args.next().ok_or("linear, still, motion or cost")?;
+    let station = args
+        .next()
+        .map(|arg| arg.parse::<f32>())
+        .transpose()?
+        .unwrap_or(0.);
+    let recipe = match profile {
+        DeviceProfile::Native => "apple-tile",
+        DeviceProfile::Portable => "portable",
+    };
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(desc);
@@ -202,18 +214,13 @@ fn main() -> Result<(), Failure> {
         .open(&instance, None),
     )
     .map_err(|e| format!("{e:?}"))?;
-    eprintln!(
-        "{:?} {:?}",
-        gpu.adapter.get_info(),
-        gpu.capabilities.recipe()
-    );
-    let mut run = Offscreen::new(
-        game,
-        &gpu.device,
-        &gpu.capabilities,
-        &gpu.queue,
-        [1280, 720],
-    )?;
+    let caps = gpu
+        .capabilities
+        .with_recipe_override(recipe)
+        .map_err(|e| format!("{e:?}"))?;
+    eprintln!("{:?} {:?}", gpu.adapter.get_info(), caps.recipe());
+    let mut run = Offscreen::new(game, &gpu.device, &caps, &gpu.queue, [1280, 720])?;
+    run.edit_control("ridge.station", thrum_controls::Value::Number(station))?;
     run.set_timing_requested(true);
     let cost = mode == "cost";
     let linear = mode == "linear";
@@ -231,10 +238,11 @@ fn main() -> Result<(), Failure> {
     let mut tick = 0;
     loop {
         tick += 1;
-        run.step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?;
+        let warm = run.step_at(Duration::ZERO)?;
         gpu.device.poll(wgpu::PollType::wait_indefinitely())?;
         while run.completed()?.is_some() {}
-        while let Some(image) = run.image()? {
+        if !cost && warm.submitted {
+            let image = submitted(&mut run, &gpu.device);
             run.recycle(image);
         }
         match run.game().content_status() {
@@ -244,6 +252,7 @@ fn main() -> Result<(), Failure> {
             _ => {}
         }
     }
+    tick = 0;
     run.invalidate_history();
     let motion = mode == "motion";
     let mut clock = thrum_app::offscreen::clock::OpportunityClock::new(
@@ -290,13 +299,7 @@ fn main() -> Result<(), Failure> {
             }
         }
         if !cost {
-            let image =
-                thrum_test_support::wait::until("ridge readback", Duration::from_secs(30), || {
-                    gpu.device
-                        .poll(wgpu::PollType::Poll)
-                        .expect("poll readback");
-                    run.image().expect("submitted image")
-                });
+            let image = submitted(&mut run, &gpu.device);
             if motion {
                 std::fs::write(dir.join(format!("{i:04}.rgba")), &image.rgba)?;
             } else if i == 0 || i == 11 {
@@ -332,6 +335,16 @@ fn main() -> Result<(), Failure> {
     }
     Ok(())
 }
+fn submitted(
+    run: &mut Offscreen<SkyGame>,
+    device: &wgpu::Device,
+) -> thrum_render::runtime::SubmittedImage {
+    thrum_test_support::wait::until("ridge readback", Duration::from_secs(30), || {
+        device.poll(wgpu::PollType::Poll).expect("poll readback");
+        run.image().expect("submitted image")
+    })
+}
+
 fn profile() -> ShadeConfig {
     ShadeConfig {
         seed: 39,
