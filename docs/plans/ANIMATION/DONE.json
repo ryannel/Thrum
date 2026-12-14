@@ -508,7 +508,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3.log",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.3-33f0c67e7.log",
           "verdict": "",
           "review": ""
         },
@@ -530,7 +530,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.4-final.log",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/WP3.4-33f0c67e7.log",
           "verdict": "",
           "review": ""
         },
@@ -562,8 +562,8 @@
             "crates/thrum-render/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/far-trace.md",
           "verdict": "",
           "review": ""
         }
