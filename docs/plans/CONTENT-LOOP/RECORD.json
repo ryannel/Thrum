@@ -1022,7 +1022,7 @@
         {
           "verdict": "fail",
           "commit": "a58dde025cb5a73a0d1310e6e31d3f5069b8d771",
-          "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review-1.md",
           "items": {
             "WP12.1": "fail",
             "WP12.2": "fail",
@@ -1067,6 +1067,33 @@
             "turns": 1
           },
           "at": "2026-12-13T18:21:01Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "5b8eb8a9896aa49d72d643b37704569812504578",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass"
+          },
+          "summary": "WP12 passes all three items. Failed cooks now stop the proof paths I tested even when the store still has a usable publication, and changing a golden pin requires changing the version used in the action key. The SDK result distinguished all four cycles and matched the reopened store.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 66895,
+            "cached": 1551551,
+            "output": 6173,
+            "turns": 1
+          },
+          "at": "2026-12-14T03:10:35Z"
         }
       ],
       "authorised": {
@@ -1099,6 +1126,13 @@
           "output": 22025,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "5b8eb8a9896aa49d72d643b37704569812504578",
+        "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md",
+        "checked": "c342aab5a0cdaa94463e62da92a04c9a3e9637ac",
+        "at": "2026-12-14T03:10:35Z"
       }
     },
     "WP13": {

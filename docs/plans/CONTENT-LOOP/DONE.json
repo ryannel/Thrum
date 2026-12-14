@@ -617,7 +617,7 @@
     {
       "id": "WP12",
       "name": "A cook that fails says so, and a changed cooker never serves an old product",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As trustworthy as a build system's action cache, such as Bazel's: the key is everything that decides the output, a failed action is a failed build, and a stale hit cannot happen by forgetting.",
       "items": [
         {
@@ -628,7 +628,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/repair.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md"
         },
         {
@@ -639,7 +639,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP12/repair.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP12-review.md"
         },
         {
@@ -654,29 +654,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Ray tracing launch accepts a partial HEAD on retry",
-          "item": "WP12.1",
-          "repeat": false
-        },
-        {
-          "name": "Exit sweep trials reuse stores from failed preparation",
-          "item": "WP12.1",
-          "repeat": false
-        },
-        {
-          "name": "Host lifecycle accepts failed Mac preparation as complete",
-          "item": "WP12.1",
-          "repeat": false
-        },
-        {
-          "name": "Replacing a golden pin in place leaves the action key unchanged",
-          "item": "WP12.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP24",
