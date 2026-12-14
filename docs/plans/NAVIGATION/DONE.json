@@ -872,7 +872,7 @@
     {
       "id": "WP9",
       "name": "The route pass does only the work its allowance counts, and throws none away",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: every search run is served, all its work is counted, the count is the same for any number of workers, and every device gives the same bits. Times are recorded in WP10 and judged nowhere.",
       "items": [
         {
@@ -893,8 +893,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP9/repair/WP9.1.log and .orchestrate/evidence/NAVIGATION/WP9/repair/review.md and .orchestrate/evidence/NAVIGATION/WP9/repair/probe.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md"
         },
@@ -903,8 +903,8 @@
           "statement": "The proving ground's navigation selection is served by the route pass as it now counts: the valley route tests of WP7.11 pass, with the keeper's and the stray's paths complete and the same polygons crossed and avoided as WP7.11 states. Guard: the valley route tests in `./dev check`.",
           "check": "rg -q 'mod nav_valley_routes;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^nav_valley_routes::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP9/repair/WP9.2.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md"
         },
@@ -933,8 +933,8 @@
             "examples/trek-routes/"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP9/repair/WP9.3.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md"
         },
@@ -963,8 +963,8 @@
             "examples/trek-routes/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP9/repair/WP9.4.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md"
         },
@@ -993,21 +993,17 @@
             "examples/trek-routes/"
           ],
           "target": "ios-sim",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NAVIGATION/WP9/repair/WP9.5.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md"
         }
       ],
-      "failed_reviews": 1,
+      "failed_reviews": 2,
       "failed_reviews_with_repeat": 0,
       "findings": [
         {
-          "name": "A lone lake search exceeds the tick allowance by more than its limit",
-          "repeat": false
-        },
-        {
-          "name": "A cheap first route admits a batch that overruns by several search limits",
+          "name": "Raising the lake route limit from 160 to 161 strands the walker on the near shore",
           "repeat": false
         }
       ]

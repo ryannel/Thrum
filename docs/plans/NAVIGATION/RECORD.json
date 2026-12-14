@@ -800,7 +800,7 @@
         {
           "verdict": "fail",
           "commit": "2d0fd54bdf324e442bf0c222f3725f6afb1e7b91",
-          "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md",
+          "review": ".orchestrate/evidence/NAVIGATION/WP9-review-1.md",
           "items": {
             "WP9.1": "pass",
             "WP9.2": "pass",
@@ -835,6 +835,41 @@
             "turns": 1
           },
           "at": "2026-12-14T04:21:29Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "3ed6a259373092f25a9dd6db3e791b3cffbe6322",
+          "review": ".orchestrate/evidence/NAVIGATION/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass",
+            "WP9.3": "pass",
+            "WP9.4": "pass",
+            "WP9.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Raising the lake route limit from 160 to 161 strands the walker on the near shore",
+              "repeat": false
+            }
+          ],
+          "summary": "WP9 fails because a previously successful lake crossing now ends in No way on the near shore. Both previous overruns are fixed and all five named proofs pass, but the lake limit test stops after the first search and misses what happens when the walker follows the path.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "medium",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "medium"
+          },
+          "cli": "codex-cli 0.177.4",
+          "path": "headless",
+          "usage": {
+            "input": 49575,
+            "cached": 695002,
+            "output": 4671,
+            "turns": 1
+          },
+          "at": "2026-12-14T06:20:45Z"
         }
       ],
       "authorised": {
