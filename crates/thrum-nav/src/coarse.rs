@@ -102,9 +102,9 @@ impl NavMesh {
                         let a = va + (vb - va) * t0;
                         let b = va + (vb - va) * t1;
                         // A partial backward traversal cannot safely prune
-                        // the fine search. If the full graph might consume
-                        // the limit, use the whole limit for polygons.
-                        if middles.len() + 1 >= budget {
+                        // the fine search. If the full graph exceeds
+                        // its share, use the whole limit for polygons.
+                        if middles.len() >= budget {
                             return None;
                         }
                         let node = middles.len();

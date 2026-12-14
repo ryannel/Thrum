@@ -3288,6 +3288,7 @@ thrum-nav::it	route_rest::a_goal_off_the_mesh_is_walked_to_its_nearest_reachable
 thrum-nav::it	route_rest::a_search_limit_below_the_way_still_comes_to_rest_where_the_walker_stands	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
 thrum-nav::it	route_rest::the_three_goals_have_no_nearest_point_and_lie_inside_built_tiles	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
 thrum-nav::it	route_rest::dropping_a_usable_tile_elsewhere_wakes_only_the_incomplete_route	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_allowance::bounded_routes_keep_walking_across_the_lake	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs
 thrum-nav::it	route_allowance::the_route_limit_covers_both_traversals	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs
 thrum-nav::it	route_allowance::mixed_costs_reserve_every_search_before_the_last	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs
 thrum-nav::it	route_allowance::searches_that_hit_the_limit	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs

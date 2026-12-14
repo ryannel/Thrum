@@ -303,7 +303,9 @@ impl NavMesh {
         let far = dx * dx + dz * dz > reach * reach;
         let coarse = if mode != SearchMode::Fine && far {
             let budget = if mode == SearchMode::Route {
-                limit
+                // Guidance must leave at least half the route budget for
+                // advancing the corridor, even just above the graph size.
+                limit / 2
             } else {
                 usize::MAX
             };

@@ -207,6 +207,9 @@ fn the_route_limit_covers_both_traversals() {
             full.coarse - 1,
             full.coarse,
             full.coarse + 1,
+            2 * full.coarse - 1,
+            2 * full.coarse,
+            2 * full.coarse + 1,
             cost - 1,
             cost,
             cost + 1,
@@ -223,7 +226,14 @@ fn the_route_limit_covers_both_traversals() {
                 });
                 assert_eq!((r.run, r.served), (1, 1));
                 assert_eq!(r.visited + r.coarse, limit.min(cost));
-                assert_eq!(r.coarse, if limit > full.coarse { full.coarse } else { 0 });
+                assert_eq!(
+                    r.coarse,
+                    if limit / 2 >= full.coarse {
+                        full.coarse
+                    } else {
+                        0
+                    }
+                );
                 let outcome = if limit >= cost {
                     PathOutcome::Complete
                 } else {
@@ -291,5 +301,65 @@ fn mixed_costs_reserve_every_search_before_the_last() {
             run_queue(allowance, limits, false),
             run_queue(allowance, limits, true)
         );
+    }
+}
+
+#[test]
+fn bounded_routes_keep_walking_across_the_lake() {
+    let (fixed, water) = lake();
+    let agent = walker();
+    let mut mesh = NavMesh::build_whole(
+        NavLevel::new(&fixed).with_nav_boxes(&water),
+        agent,
+        &mut TileBuilder::default(),
+    );
+    let id = StableId(1);
+    let (west, east) = (v(n(8), n(0), n(24)), v(n(88), n(0), n(24)));
+    for (start, goal) in [(west, east), (east, west)] {
+        let nodes = u32::try_from(mesh.long_path(start, goal, 4096).unwrap().coarse).unwrap();
+        for limit in [
+            nodes,
+            nodes + 1,
+            nodes + 20,
+            2 * nodes - 1,
+            2 * nodes,
+            2 * nodes + 1,
+        ] {
+            for allowance in [4, thrum_nav::DEFAULT_ROUTE_ALLOWANCE] {
+                mesh.clear_route(id);
+                mesh.set_route(
+                    id,
+                    RouteRequest::to(goal, ratio(1, 4)).with_search_limit(limit),
+                );
+                let mut foot = start;
+                for tick in 0..1600 {
+                    let report = mesh.route_pass(&|_| Some(foot), allowance, |jobs, search| {
+                        jobs.iter_mut().for_each(search);
+                    });
+                    assert_eq!(report.run, report.served);
+                    assert!(report.visited + report.coarse <= limit as usize);
+                    match mesh.next_step(id).unwrap() {
+                        Next::Arrived => break,
+                        Next::Searching => {}
+                        Next::Corner { at, .. } => {
+                            foot = thrum_nav_fixtures::mover::step_toward(
+                                &fixed,
+                                &agent,
+                                agent.layers,
+                                foot,
+                                at,
+                                ratio(1, 5),
+                            );
+                        }
+                        step => panic!("{limit} at {allowance}, tick {tick}, {foot:?}: {step:?}"),
+                    }
+                }
+                assert_eq!(
+                    mesh.next_step(id),
+                    Some(Next::Arrived),
+                    "{limit} at {allowance}, {foot:?}"
+                );
+            }
+        }
     }
 }
