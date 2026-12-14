@@ -166,11 +166,13 @@ pub(crate) fn source(cascades: bool, cloud: CloudVariant, medium: bool, near: u3
         }
          fn volume_medium_visibility(point: vec3<f32>, depth: f32) -> f32 {
             let band = ground_band_sample(point);
-            // The ground band supplies the finite-disc shadow of the same
-            // terrain that bounds the condensate. Use cascade visibility
-            // only where that field has no support, and blend at its apron.
-            if band.z >= 1.0 { return band.y; }
-            return mix(volume_terrain_visibility(point, depth), band.y, band.z);
+            // A band cell can straddle the crest. Resolve foreground
+            // blockers at cascade resolution while retaining distant
+            // terrain outside the shadow maps. Both estimate visibility
+            // of the same Sun, so use one bound, never their product.
+            if band.z >= 1.0 && band.y == 0.0 { return 0.0; }
+            let local = volume_terrain_visibility(point, depth);
+            return mix(local, min(local, band.y), band.z);
         }"
     } else {
         "fn volume_ground_visibility(point: vec3<f32>, depth: f32) -> f32 { return 1.0; }
