@@ -172,7 +172,9 @@ impl Published {
         Quat::from_rotation_y(self.yaw)
     }
 
-    fn lerp(self, to: Self, alpha: f32) -> Self {
+    /// Interpolate published motion for view selection before posing the body.
+    #[must_use]
+    pub fn lerp(self, to: Self, alpha: f32) -> Self {
         Self {
             position: self.position.lerp(to.position, alpha),
             yaw: self.yaw + wrap(to.yaw - self.yaw) * alpha,

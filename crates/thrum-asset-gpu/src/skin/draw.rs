@@ -1,5 +1,7 @@
+mod requests;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
+use thrum_animation::Tier;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3, Vec4};
@@ -200,10 +202,13 @@ impl Pipelines {
         let mut selected = instances
             .iter()
             .filter(|instance| {
-                instance
-                    .caster
-                    .get()
-                    .is_some_and(|bounds| cascade.is_none_or(|view| view.overlaps(bounds)))
+                instance.caster.get().is_some_and(|bounds| {
+                    cascade.is_none_or(|view| {
+                        view.overlaps(bounds)
+                            && (!instance.placement.tiers
+                                || instance.requests.borrow().casts(view.key))
+                    })
+                })
             })
             .peekable();
         if selected.peek().is_none() {
@@ -371,6 +376,7 @@ struct PoseKey {
     reach: [Option<[u32; 9]>; crate::MAX_LIMB_REACHES],
     model_bits: Option<[u32; 16]>,
     /// Published tick and presentation fraction of a pose from committed motion.
+    tier: Tier,
     motion: Option<(u64, u32)>,
 }
 
@@ -380,6 +386,8 @@ type Committed = Box<dyn Fn(u64) -> thrum_animation::Published + Send + Sync>;
 #[derive(Default)]
 struct Moved {
     animator: Option<(thrum_animation::Animator<Committed>, u32)>,
+    playback: Option<(u64, u32, thrum_animation::Playback)>,
+    mid: thrum_animation::MidPose,
     pose: thrum_animation::Pose,
 }
 
@@ -411,6 +419,7 @@ pub(crate) struct Instance {
     storage: wgpu::Buffer,
     group: wgpu::BindGroup,
     poses: RefCell<Poses>,
+    requests: RefCell<requests::Requests>,
     visible: Cell<Visible>,
     pub(crate) caster: Cell<Option<ShadowBounds>>,
 }
@@ -458,6 +467,7 @@ impl Instance {
             storage,
             group,
             poses: RefCell::default(),
+            requests: RefCell::default(),
             visible: Cell::default(),
             caster: Cell::default(),
         }
@@ -487,16 +497,10 @@ impl Instance {
             .as_ref()
             .zip(self.resident.locomotion.as_ref());
         let sample = match locomotion {
-            Some((locomoted, locomotion)) => {
-                let mut poses = self.poses.borrow_mut();
-                // Bringing the body to the frame's tick fits it to the ground: count the
-                // queries that makes with the pose's own.
-                let queries = thrum_animation::ground_queries_made();
-                let shown = self.moved(&mut poses.moved, locomoted, locomotion, frame);
-                stats.ground_queries +=
-                    usize::try_from(thrum_animation::ground_queries_made().saturating_sub(queries))
-                        .unwrap_or(usize::MAX);
-                drop(poses);
+            Some((locomoted, _)) => {
+                let (tick, alpha) = presented(locomoted, frame);
+                let read = |t: u64| (locomoted.committed)(t.max(locomoted.start));
+                let shown = read(tick).lerp(read(tick + 1), alpha);
                 AnimationSample {
                     translation: shown.position.into(),
                     rotation: shown.rotation().to_array(),
@@ -542,6 +546,13 @@ impl Instance {
                             .is_some_and(|volume| volume.overlaps(bounds))
                     })
             });
+        let (tier, caster) = if self.placement.tiers {
+            let mut requests = self.requests.borrow_mut();
+            let tier = requests.select(frame, views, visible, centre, r, caster);
+            (tier, caster.filter(|_| requests.has_shadow()))
+        } else {
+            (Tier::Near, caster)
+        };
         if !visible.main && visible.secondary == 0 && caster.is_none() {
             return;
         }
@@ -602,22 +613,35 @@ impl Instance {
             } else {
                 Some(model.to_cols_array().map(f32::to_bits))
             },
+            tier,
             motion: locomotion.map(|(locomoted, _)| {
                 let (tick, alpha) = presented(locomoted, frame);
                 (tick, alpha.to_bits())
             }),
         };
-        if locomotion.is_some() {
-            if current.key != Some(key)
-                && let Some((animator, _)) = moved.animator.as_mut()
-                && let Some((tick, alpha)) = key.motion
-            {
-                // The one locomotion pose of this sample, at the tick the body was brought to.
+        if let Some((locomoted, rig)) = locomotion {
+            if current.key != Some(key) {
                 let joints = product.skeleton().joints();
-                let (_, report) = animator.sample(tick, f32::from_bits(alpha), &mut moved.pose);
-                stats.locomotion_poses += report.locomotion_poses as usize;
-                stats.legs_solved += report.legs_solved as usize;
-                stats.ground_queries += report.ground_queries as usize;
+                let (tick, alpha) = presented(locomoted, frame);
+                if tier == Tier::Near {
+                    let queries = thrum_animation::ground_queries_made();
+                    self.moved(moved, locomoted, rig, frame);
+                    let (animator, _) = moved.animator.as_mut().expect("advanced body");
+                    let (_, report) = animator.sample(tick, alpha, &mut moved.pose);
+                    stats.locomotion_poses += report.locomotion_poses as usize;
+                    stats.legs_solved += report.legs_solved as usize;
+                    stats.ground_queries += usize::try_from(
+                        thrum_animation::ground_queries_made().saturating_sub(queries),
+                    )
+                    .unwrap_or(usize::MAX);
+                } else {
+                    let phase = moved.phase(locomoted, rig, self.base_model, frame);
+                    let before = thrum_animation::loop_poses_evaluated();
+                    moved.mid.interpolate(rig, phase, &mut moved.pose);
+                    stats.locomotion_poses +=
+                        usize::try_from(thrum_animation::loop_poses_evaluated() - before)
+                            .unwrap_or(usize::MAX);
+                }
                 current.palette.clear();
                 current
                     .palette
@@ -673,15 +697,14 @@ impl Instance {
         );
     }
 
-    /// Bring the placement's body to the frame's tick and return the committed transform it is
-    /// drawn with. The body is made on first use, and again if the tick length changes.
+    /// Advance the body only after admission. The body is made on first use, and again if the tick length changes.
     fn moved(
         &self,
         moved: &mut Moved,
         locomoted: &super::Locomoted,
         locomotion: &Arc<thrum_animation::Locomotion>,
         frame: &ContributionFrame,
-    ) -> thrum_animation::Published {
+    ) {
         let dt = frame.time.tick_duration.as_secs_f32();
         if moved
             .animator
@@ -705,8 +728,8 @@ impl Instance {
             moved.animator = Some((animator, dt.to_bits()));
         }
         let (animator, _) = moved.animator.as_mut().expect("made above");
-        let (tick, alpha) = presented(locomoted, frame);
-        animator.at(tick + 1).presented(alpha)
+        let (tick, _) = presented(locomoted, frame);
+        animator.at(tick + 1);
     }
 
     fn upload(
@@ -717,7 +740,9 @@ impl Instance {
         may_continue: bool,
         stats: &mut AnimationStats,
     ) {
-        let valid = may_continue && poses.history_selected && poses.history.key.is_some();
+        let valid = may_continue
+            && poses.history_selected
+            && poses.history.key.is_some_and(|old| old.tier == key.tier);
         let header = Header {
             current_model: poses.current_model.to_cols_array_2d(),
             history_model: if valid {

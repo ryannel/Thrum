@@ -182,6 +182,7 @@ pub struct SkinnedPlacement {
     /// Beyond this distance, hold the sampled clip pose between 12 Hz updates.
     /// The world transform still follows the presentation sample every frame.
     pub far_distance: f32,
+    pub(crate) tiers: bool,
 }
 
 impl fmt::Debug for SkinnedPlacement {
@@ -213,7 +214,15 @@ impl SkinnedPlacement {
             driver: None,
             locomoted: None,
             far_distance: 32.0,
+            tiers: false,
         }
+    }
+
+    /// Choose locomotion detail from all contributing cameras and Sun layers.
+    #[must_use]
+    pub const fn with_view_tiers(mut self) -> Self {
+        self.tiers = true;
+        self
     }
 
     /// Attach additional cooked clips bound to the same skeleton (`clip_index` `1..`).
