@@ -3287,6 +3287,10 @@ thrum-nav::it	route_rest::a_goal_off_the_mesh_is_walked_to_its_nearest_reachable
 thrum-nav::it	route_rest::a_search_limit_below_the_way_still_comes_to_rest_where_the_walker_stands	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
 thrum-nav::it	route_rest::the_three_goals_have_no_nearest_point_and_lie_inside_built_tiles	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
 thrum-nav::it	route_rest::dropping_a_usable_tile_elsewhere_wakes_only_the_incomplete_route	cpu	workspace	crates/thrum-nav/tests/route_rest.rs
+thrum-nav::it	route_allowance::searches_that_hit_the_limit	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs
+thrum-nav::it	route_allowance::lone_search_keeps_its_limit	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs
+thrum-nav::it	route_allowance::short_searches_share_batches	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs
+thrum-nav::it	route_allowance::lake_charges_the_backward_search	cpu	workspace	crates/thrum-nav/tests/route_allowance.rs
 thrum-nav::it	route_bytes::a_held_path_with_no_corners_or_an_empty_corridor_is_refused	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-nav::it	route_bytes::no_bytes_given_to_the_decoder_make_the_route_pass_panic	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
 thrum-nav::it	route_bytes::usable_tiles_must_fit_the_padded_grid_on_both_axes	cpu	workspace	crates/thrum-nav/tests/route_bytes.rs
