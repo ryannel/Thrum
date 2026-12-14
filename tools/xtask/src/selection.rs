@@ -13,6 +13,7 @@ use std::{
     process::Command,
 };
 
+pub(crate) mod reads;
 pub(crate) mod steps;
 pub(crate) mod suites;
 
@@ -63,6 +64,7 @@ const NO_TEST_FOLDERS: &[&str] = &[
 /// change under `path` selects `package`'s own test binaries as well, and nothing that depends on
 /// it, because only the reader reads the path. A module that adds such a reader adds its edge here
 /// in the same landing.
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Edge {
     pub(crate) path: &'static str,
     pub(crate) package: &'static str,
@@ -119,6 +121,56 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "tests/fixtures/game-ui/status-wide/",
         package: "v1-game",
         reader: "interface_status_switch cooks the widened font edit",
+    },
+    Edge {
+        path: "docs/MATCH-HOSTING.md",
+        package: "thrum-matches",
+        reader: "the guide tests verify the operator's guide tables and prose",
+    },
+    Edge {
+        path: "tests/fixtures/fauna/strip.thanim",
+        package: "thrum-cook",
+        reader: "the forest-skin tests cook and inspect the twelve-joint fauna fixture",
+    },
+    Edge {
+        path: "tests/fixtures/fauna/strip.thanim",
+        package: "thrum-asset-gpu",
+        reader: "the skin fixture helper cooks the twelve-joint fauna fixture",
+    },
+    Edge {
+        path: "examples/clearing/",
+        package: "thrum-cook",
+        reader: "the locomotion-set tests read the clearing example's authored sources",
+    },
+    Edge {
+        path: "docs/SPRITE-SHEETS.md",
+        package: "thrum-cli",
+        reader: "the named-commands test checks maker commands in the sprite-sheets guide",
+    },
+    Edge {
+        path: ".config/sim2d-profile/clippy.toml",
+        package: "thrum-cli",
+        reader: "the rules-refusal test checks the embedded portable profile against the canonical clippy profile",
+    },
+    Edge {
+        path: "tests/fixtures/tripwires/cooked-loader-edit-to-visible.tsv",
+        package: "thrum-cook",
+        reader: "the edit-to-visible bench reads its tripwire history",
+    },
+    Edge {
+        path: "tests/fixtures/tripwires/cooked-edit.tsv",
+        package: "v1-game",
+        reader: "the cooked-edit bench reads its tripwire history",
+    },
+    Edge {
+        path: "examples/crowd-2d-run/src/lib.rs",
+        package: "match-proof",
+        reader: "build.rs hashes ActionWire from crowd-2d-run into the rule-set identity",
+    },
+    Edge {
+        path: "scripts/transport_relay.py",
+        package: "link-proof",
+        reader: "the allocations bench spawns the transport relay script",
     },
 ];
 
@@ -275,9 +327,9 @@ pub(crate) enum Rule {
     Package(String),
 }
 
-/// The path rules, in order: a shared input or the tracked evidence folder runs everything; Markdown and the
-/// folders no Rust test reads run nothing; a package's folder selects the package; anything else
-/// runs everything.
+/// The path rules, in order: a shared input or the tracked evidence folder runs everything; a
+/// package's folder selects the package (Markdown included); outside every package, Markdown and
+/// the folders no Rust test reads run nothing; anything else runs everything.
 pub(crate) fn rule(graph: &Graph, path: &str) -> Rule {
     if let Some((_, what)) = SHARED_INPUTS.iter().find(|(name, _)| matches(path, name)) {
         return Rule::Whole(format!("{path} is {what}, a shared input"));
@@ -285,14 +337,14 @@ pub(crate) fn rule(graph: &Graph, path: &str) -> Rule {
     if let Some((_, what)) = WHOLE_FOLDERS.iter().find(|(name, _)| matches(path, name)) {
         return Rule::Whole(format!("{path} is under {what}, which selects everything"));
     }
+    if let Some(package) = graph.owner(path) {
+        return Rule::Package(package.name.clone());
+    }
     if Path::new(path)
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
     {
         return Rule::NoTest("Markdown");
-    }
-    if let Some(package) = graph.owner(path) {
-        return Rule::Package(package.name.clone());
     }
     if let Some(folder) = NO_TEST_FOLDERS.iter().find(|name| matches(path, name)) {
         return Rule::NoTest(folder);
@@ -300,6 +352,57 @@ pub(crate) fn rule(graph: &Graph, path: &str) -> Rule {
     Rule::Whole(format!(
         "{path} has no path rule (a new folder outside a package adds one)"
     ))
+}
+
+/// All inputs that can affect a test binary of one workspace package: its own files (Markdown
+/// included), every workspace package it depends on (transitively), and every declared-edge path
+/// outside them that its package reads.
+///
+/// Both the merge selection and the GPU proof fingerprint ask [`package_inputs`], so one list
+/// serves every question asked of a test binary's inputs (GATE-TIME WP46).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PackageInputs {
+    /// The package itself and its transitive workspace dependencies (forward closure).
+    pub(crate) packages: BTreeSet<String>,
+    /// Workspace-relative folders of those packages, keyed by package name.
+    pub(crate) folders: BTreeMap<String, String>,
+    /// Declared edges whose reader is this package.
+    pub(crate) edges: Vec<&'static Edge>,
+}
+
+/// Returns the effective inputs of a test binary in `package` on `graph`: its package's files
+/// (Markdown included), the workspace packages it depends on transitively, and each path outside
+/// them that a declared edge gives `package`.
+pub(crate) fn package_inputs(graph: &Graph, package: &str) -> PackageInputs {
+    let by_name: BTreeMap<&str, &Package> = graph
+        .packages
+        .iter()
+        .map(|pkg| (pkg.name.as_str(), pkg))
+        .collect();
+    let mut packages = BTreeSet::new();
+    let mut folders = BTreeMap::new();
+    let mut queue = VecDeque::new();
+    packages.insert(package.to_owned());
+    queue.push_back(package.to_owned());
+    while let Some(name) = queue.pop_front() {
+        if let Some(pkg) = by_name.get(name.as_str()) {
+            folders.insert(pkg.name.clone(), pkg.folder.clone());
+            for dep in &pkg.dependencies {
+                if packages.insert(dep.clone()) {
+                    queue.push_back(dep.clone());
+                }
+            }
+        }
+    }
+    let edges = DECLARED_EDGES
+        .iter()
+        .filter(|edge| edge.package == package)
+        .collect();
+    PackageInputs {
+        packages,
+        folders,
+        edges,
+    }
 }
 
 /// What `./dev check` runs.
@@ -311,41 +414,73 @@ pub(crate) enum Selection {
     Packages(BTreeMap<String, String>),
 }
 
-/// Selects from the changed paths: the packages that hold one, every package that depends on one
-/// of those, and the package of each declared edge a path lies under. One path the rules send to
-/// the whole workspace runs everything.
+/// Selects from the changed paths: every package whose [`package_inputs`] intersects `paths`. One
+/// path the rules send to the whole workspace runs everything.
 pub(crate) fn select(graph: &Graph, paths: &[String]) -> Selection {
-    let mut seeds: BTreeMap<String, String> = BTreeMap::new();
+    let mut seed_reasons: BTreeMap<String, String> = BTreeMap::new();
     for path in paths {
         match rule(graph, path) {
             Rule::Whole(why) => return Selection::Whole(why),
             Rule::NoTest(_) => {}
             Rule::Package(name) => {
-                seeds
+                seed_reasons
                     .entry(name)
                     .or_insert_with(|| format!("holds the changed path {path}"));
             }
         }
     }
-    // Breadth first from the packages that hold a change, so each reason names the shortest chain.
-    let mut chosen = seeds.clone();
-    let mut queue: VecDeque<String> = seeds.into_keys().collect();
+
+    // Shortest dependency hop from any changed package, for human-readable selection reasons.
+    let mut dep_reasons = seed_reasons.clone();
+    let mut queue: VecDeque<String> = seed_reasons.keys().cloned().collect();
     while let Some(name) = queue.pop_front() {
         for dependant in &graph.packages {
-            if dependant.dependencies.contains(&name) && !chosen.contains_key(&dependant.name) {
-                chosen.insert(dependant.name.clone(), format!("depends on {name}"));
+            if dependant.dependencies.contains(&name) && !dep_reasons.contains_key(&dependant.name)
+            {
+                dep_reasons.insert(dependant.name.clone(), format!("depends on {name}"));
                 queue.push_back(dependant.name.clone());
             }
         }
     }
-    for edge in DECLARED_EDGES {
-        if let Some(path) = paths.iter().find(|path| matches(path, edge.path)) {
-            chosen.entry(edge.package.to_owned()).or_insert_with(|| {
+
+    // Every candidate package: those in the graph plus any named by a declared edge.
+    let mut candidates: BTreeSet<&str> =
+        graph.packages.iter().map(|pkg| pkg.name.as_str()).collect();
+    candidates.extend(DECLARED_EDGES.iter().map(|edge| edge.package));
+
+    let mut chosen = BTreeMap::new();
+    for candidate in candidates {
+        let inputs = package_inputs(graph, candidate);
+        let touched_package = inputs.folders.iter().find_map(|(pkg, folder)| {
+            paths
+                .iter()
+                .find(|path| under(path, folder))
+                .map(|path| (pkg, path))
+        });
+        if let Some((pkg, path)) = touched_package {
+            let reason = dep_reasons.get(candidate).cloned().unwrap_or_else(|| {
+                if pkg == candidate {
+                    format!("holds the changed path {path}")
+                } else {
+                    format!("depends on {pkg}")
+                }
+            });
+            chosen.insert(candidate.to_owned(), reason);
+            continue;
+        }
+        if let Some((edge, path)) = inputs.edges.iter().find_map(|edge| {
+            paths
+                .iter()
+                .find(|path| matches(path, edge.path))
+                .map(|path| (*edge, path))
+        }) {
+            chosen.insert(
+                candidate.to_owned(),
                 format!(
                     "a declared edge: {path} is under {}, and {}",
                     edge.path, edge.reader
-                )
-            });
+                ),
+            );
         }
     }
     Selection::Packages(chosen)
@@ -732,9 +867,9 @@ mod tests {
         });
         let selection = select(&graph, &["crates/thrum-asset-gpu/src/lib.rs".to_owned()]);
         assert!(!names(&selection).contains(&"thrum-clouds"));
-        // Each edge names a folder of the package it reads and a package other than that one.
+        // Each edge names a path outside the package it selects.
         for edge in DECLARED_EDGES {
-            assert!(edge.path.ends_with('/'), "{}", edge.path);
+            assert!(!edge.path.is_empty(), "empty declared edge");
             let owner = rule(&graph, edge.path.trim_end_matches('/'));
             assert_ne!(owner, Rule::Package(edge.package.into()), "{}", edge.path);
         }
@@ -798,8 +933,11 @@ mod tests {
             names(&picked(&["tests/fixtures/game-ui/status-wide/a.ttf"])),
             ["v1-game"]
         );
+        assert_eq!(
+            names(&picked(&["tests/fixtures/tripwires/cooked-edit.tsv"])),
+            ["v1-game"]
+        );
         for path in [
-            "tests/fixtures/tripwires/cooked-edit.tsv",
             "tests/fixtures/new-folder/data",
             "tests/fixtures/game-ui/font-source-other/a.ttf",
         ] {
@@ -818,7 +956,6 @@ mod tests {
     fn selection_takes_no_rust_test_for_documents_scripts_and_guard_data() {
         for path in [
             "README.md",
-            "crates/thrum-core/README.md",
             "docs/plans/GATE-TIME/DONE.json",
             "docs/design/maturity.json",
             ".agents/skills/thrum-engineering/SKILL.md",
@@ -913,5 +1050,81 @@ mod tests {
         );
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(!Path::new(&dir).exists());
+    }
+
+    #[test]
+    fn selection_for_data_readers_selects_declared_readers_and_package_markdown() {
+        let mut graph = graph();
+        graph.packages.extend([
+            Package {
+                name: "thrum-matches".into(),
+                folder: "crates/thrum-matches".into(),
+                dependencies: vec![],
+            },
+            Package {
+                name: "clearing".into(),
+                folder: "examples/clearing".into(),
+                dependencies: vec![],
+            },
+            Package {
+                name: "thrum-cli".into(),
+                folder: "tools/thrum-cli".into(),
+                dependencies: vec!["thrum-cook".into()],
+            },
+            Package {
+                name: "cli-consumer".into(),
+                folder: "tools/cli-consumer".into(),
+                dependencies: vec!["thrum-cli".into()],
+            },
+        ]);
+        let pick = |path: &str| -> Vec<String> {
+            match select(&graph, &[path.to_owned()]) {
+                Selection::Packages(chosen) => chosen.into_keys().collect(),
+                Selection::Whole(why) => {
+                    panic!("expected packages, got the whole workspace: {why}")
+                }
+            }
+        };
+
+        // (1) docs/MATCH-HOSTING.md selects thrum-matches.
+        assert_eq!(pick("docs/MATCH-HOSTING.md"), ["thrum-matches"]);
+
+        // (2) tests/fixtures/fauna/strip.thanim selects thrum-cook and thrum-asset-gpu.
+        assert_eq!(
+            pick("tests/fixtures/fauna/strip.thanim"),
+            ["thrum-asset-gpu", "thrum-cook"]
+        );
+
+        // (3) a file under examples/clearing/ selects thrum-cook beside clearing itself.
+        assert_eq!(
+            pick("examples/clearing/assets/hero.thanim"),
+            ["clearing", "thrum-cook"]
+        );
+
+        // (4) docs/SPRITE-SHEETS.md selects thrum-cli.
+        assert_eq!(pick("docs/SPRITE-SHEETS.md"), ["thrum-cli"]);
+
+        // (5) tools/thrum-cli/templates/AGENTS.md selects thrum-cli and what depends on it.
+        assert_eq!(
+            pick("tools/thrum-cli/templates/AGENTS.md"),
+            ["cli-consumer", "thrum-cli"]
+        );
+
+        // (6) a Markdown file inside any other package selects that package and what depends on it.
+        assert_eq!(
+            pick("crates/thrum-render/README.md"),
+            [
+                "cli-consumer",
+                "thrum-asset-gpu",
+                "thrum-cli",
+                "thrum-cook",
+                "thrum-render",
+                "v1-game",
+                "v1-game-ios"
+            ]
+        );
+
+        // (7) a Markdown file under docs/ that no edge names selects no Rust test.
+        assert_eq!(pick("docs/UNDECLARED-GUIDE.md"), Vec::<String>::new());
     }
 }

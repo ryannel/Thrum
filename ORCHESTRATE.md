@@ -252,10 +252,15 @@ before. The two rules for how a test is written need nothing built: they bind a 
   Done. Until WP11 a new test goes in a test file that exists. *(owner, 21 Nov 2026, approving the lead's
   proposal of fewer test binaries, from 265 towards one a package)*
 - **The merge tier is targeted.** `./dev check` runs the test binaries of each workspace package that holds
-  a changed file and every package that depends on one, directly or through others, by Cargo's graph. A file
-  under the root `tests/fixtures/` selects only the Rust tests a declared edge names for it. The landing that
-  adds a Rust test reading that folder or another package's files declares the edge in
-  `tools/xtask/src/selection.rs`. The check runs the script suites whose inputs the change touches, and runs a
+  a changed file (Markdown inside a package included) and every package that depends on one, directly or
+  through others, by Cargo's graph. Outside every package, Markdown and files under `docs/` or the root
+  `tests/fixtures/` select only the Rust tests a declared edge names for them. The landing that adds a Rust
+  test reading `docs/`, `tests/fixtures/` or another package's files declares the edge in
+  `tools/xtask/src/selection.rs`; the undeclared-read guard in `./dev check` scans every workspace package's
+  Rust sources and fails on any path literal that leaves its package with no declared edge or workspace
+  dependency. One shared function (`package_inputs`) gives a test binary's inputs for both the merge
+  selection and `./dev gpu-tests --check-proof` (which adds `tools/xtask/` and `.config/device-tests.tsv`).
+  The check runs the script suites whose inputs the change touches, and runs a
   suite whose inputs are not established on every merge. The check derives inputs under `scripts/` from Python
   imports and spelled file names in the suite and the files it reaches. The landing that adds a reader of a path
   outside `scripts/`, or of a script reached another way, declares the input in
@@ -277,9 +282,13 @@ before. The two rules for how a test is written need nothing built: they bind a 
   workspace test and every script suite in the merge tier (CPU-only from WP32). So does a path the selection has
   no rule for, or a checkout whose change it cannot compute. Documents, the plans, `scripts/` and guard data under `.config/` select no Rust tests except where
   a shared input or declared edge covers them. Script suites that read them are selected by their inputs.
-- **The risk the selection accepts.** Nothing finds a new reader when its Rust test edge, script suite
-  input or guard input goes undeclared. The main-branch check `workspace-tests` runs `./dev check-all`, which runs every fast
-  test and every script suite in its tier. From WP29 this is the CPU tier. A fault missed by the merge selection can sit on main until that check, up to
+- **The risk the selection accepts.** The undeclared-read guard in `./dev check` refuses any Rust path literal
+  that leaves its package without a declared edge, so an undeclared literal read fails before merge. A read
+  assembled at run time from pieces that no literal shows is beyond the guard, as are undeclared script suite
+  or guard inputs. The main-branch check `workspace-tests` runs `./dev check-all`, which runs every fast
+  test and every script suite in its tier (from WP29, the CPU tier) for a change that reaches a package or a
+  declared input, so a read no literal shows is caught there when the data and the code change together, and
+  not when the data changes alone. A fault missed by the merge selection can sit on main until that check, up to
   its interval and one run. Naming the commit can take some hours more. Until that commit
   is fixed or reverted the script still counts main as passing, and two things fail for a fault they did not
   cause. One is a later merge whose selection holds the failing test. The other is every work package's Ready for

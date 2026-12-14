@@ -2974,6 +2974,7 @@ xtask::bin/xtask	check_schedule::tests::rejecting_guards_never_start_expensive_l
 xtask::bin/xtask	check_schedule::tests::without_first_failure_every_lane_finishes_and_every_failure_is_named	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	check_schedule::tests::step_selection_dispatches_no_step_it_leaves_out_and_runs_a_guard_without_the_test_build	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	device_tests::proof::tests::dependency_closure_follows_forward_workspace_edges_only	cpu	workspace	tools/xtask/src/device_tests/proof.rs
+xtask::bin/xtask	device_tests::proof::tests::proof_inputs_invalidate_on_declared_edge_package_markdown_xtask_and_closure_source	cpu	workspace	tools/xtask/src/device_tests/proof.rs
 xtask::bin/xtask	device_tests::proof::tests::proof_record_reuse_preserves_unrelated_edit_and_invalidates_gpu_input_edit	cpu	workspace	tools/xtask/src/device_tests/proof.rs
 xtask::bin/xtask	device_tests::proof::tests::sha256_matches_fips_180_4_vectors	cpu	workspace	tools/xtask/src/device_tests/proof.rs
 xtask::bin/xtask	device_tests::short::tests::shared_gpu_checks_validate_against_inventory_and_cover_all_eight_crates_plus_helper	cpu	workspace	tools/xtask/src/device_tests/short.rs
@@ -3039,10 +3040,16 @@ xtask::bin/xtask	merge_retry::tests::processor_time_preserves_assertion_failures
 xtask::bin/xtask	merge_retry::tests::processor_time_report_rejects_unproven_passes	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
 xtask::bin/xtask	merge_retry::tests::processor_time_stops_at_30_seconds_on_a_busy_or_quiet_mac	cpu	workspace	tools/xtask/src/merge_retry/tests.rs
 xtask::bin/xtask	nextest::tests::merge_build_overlap_isolates_cargo_in_batches_and_exact_retries	cpu	workspace	tools/xtask/src/nextest.rs
+xtask::bin/xtask	selection::reads::tests::undeclared_read_guard_passes_on_the_merged_workspace	cpu	workspace	tools/xtask/src/selection/reads.rs
+xtask::bin/xtask	selection::reads::tests::undeclared_read_passes_for_paths_staying_inside_the_package	cpu	workspace	tools/xtask/src/selection/reads.rs
+xtask::bin/xtask	selection::reads::tests::undeclared_read_refuses_derived_workspace_root_fixture_join_and_passes_when_covered	cpu	workspace	tools/xtask/src/selection/reads.rs
+xtask::bin/xtask	selection::reads::tests::undeclared_read_refuses_include_str_and_include_bytes_leaving_package_and_passes_when_covered	cpu	workspace	tools/xtask/src/selection/reads.rs
+xtask::bin/xtask	selection::reads::tests::undeclared_read_refuses_manifest_dir_docs_join_and_passes_when_covered	cpu	workspace	tools/xtask/src/selection/reads.rs
 xtask::bin/xtask	selection::suites::tests::declared_suite_package_input_uses_forward_dependencies_not_dependants	cpu	workspace	tools/xtask/src/selection/suites/tests.rs
 xtask::bin/xtask	selection::suites::tests::game_rules_selects_the_clippy_profile_and_rustc_wrapper	cpu	workspace	tools/xtask/src/selection/suites/tests.rs
 xtask::bin/xtask	selection::suites::tests::suite_inputs_follow_imports_and_spelled_filenames_with_transitive_declared_links	cpu	workspace	tools/xtask/src/selection/suites/tests.rs
 xtask::bin/xtask	selection::tests::root_test_data_selects_only_its_declared_readers	cpu	workspace	tools/xtask/src/selection.rs
+xtask::bin/xtask	selection::tests::selection_for_data_readers_selects_declared_readers_and_package_markdown	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_follows_a_dev_and_a_build_dependency_from_cargo_metadata	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_of_a_change_holds_uncommitted_and_untracked_paths	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_of_a_declared_edge_adds_the_reader_and_none_of_its_dependants	cpu	workspace	tools/xtask/src/selection.rs

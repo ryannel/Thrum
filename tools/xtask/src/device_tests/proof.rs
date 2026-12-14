@@ -1,7 +1,7 @@
 //! Pre-review GPU proof recording and effective-input reuse verification (GATE-TIME WP30).
 
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet},
     error::Error,
     io::Write,
     path::Path,
@@ -11,18 +11,11 @@ use std::{
 use serde_json::{Value, json};
 
 use super::{CaseVerdict, DispatchManifest, TestCase};
-use crate::selection::Graph;
+use crate::selection::{Graph, SHARED_INPUTS, package_inputs};
 
-/// Shared build and test-configuration inputs that can affect any GPU proof.
-const SHARED_GPU_CONFIG_INPUTS: &[&str] = &[
-    "Cargo.toml",
-    "Cargo.lock",
-    "rust-toolchain.toml",
-    ".config/device-tests.tsv",
-    ".config/shared-gpu-checks.tsv",
-    ".config/draw-probe-tests.txt",
-    ".config/nextest.toml",
-];
+/// Additional GPU-proof configuration input beyond [`SHARED_INPUTS`] (which already includes
+/// `tools/xtask/`, Cargo manifests, toolchain and Nextest config).
+const GPU_INVENTORY_INPUT: &str = ".config/device-tests.tsv";
 
 /// Timing breakdown (in seconds) recorded alongside a GPU proof.
 #[derive(Debug, Clone, Copy)]
@@ -42,36 +35,8 @@ pub(crate) struct InputFingerprint {
     pub(crate) digest: String,
 }
 
-/// Computes the transitive workspace dependency closure of `seed_packages` (forward dependencies).
-pub(crate) fn dependency_closure(
-    graph: &Graph,
-    seed_packages: &BTreeSet<String>,
-) -> BTreeSet<String> {
-    let by_name: BTreeMap<&str, &[String]> = graph
-        .packages
-        .iter()
-        .map(|pkg| (pkg.name.as_str(), pkg.dependencies.as_slice()))
-        .collect();
-    let mut visited = BTreeSet::new();
-    let mut queue = VecDeque::new();
-    for name in seed_packages {
-        if visited.insert(name.clone()) {
-            queue.push_back(name.clone());
-        }
-    }
-    while let Some(name) = queue.pop_front() {
-        if let Some(deps) = by_name.get(name.as_str()) {
-            for dep in *deps {
-                if visited.insert(dep.clone()) {
-                    queue.push_back(dep.clone());
-                }
-            }
-        }
-    }
-    visited
-}
-
-fn list_package_files(root: &Path, folder: &str) -> Result<Vec<String>, Box<dyn Error>> {
+/// Lists every tracked or untracked (non-ignored) file at or under `rel_path`, Markdown included.
+fn list_path_files(root: &Path, rel_path: &str) -> Result<Vec<String>, Box<dyn Error>> {
     let run_git = |args: &[&str]| -> Result<Vec<String>, Box<dyn Error>> {
         let output = Command::new("git")
             .arg("-C")
@@ -94,26 +59,22 @@ fn list_package_files(root: &Path, folder: &str) -> Result<Vec<String>, Box<dyn 
             .collect())
     };
     let mut paths = BTreeSet::new();
-    paths.extend(run_git(&["ls-files", "-z", "--", folder])?);
+    paths.extend(run_git(&["ls-files", "-z", "--", rel_path])?);
     paths.extend(run_git(&[
         "ls-files",
         "--others",
         "--exclude-standard",
         "-z",
         "--",
-        folder,
+        rel_path,
     ])?);
-    Ok(paths
-        .into_iter()
-        .filter(|path| {
-            !Path::new(path)
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
-        })
-        .collect())
+    Ok(paths.into_iter().collect())
 }
 
-/// Computes the effective GPU input fingerprint for `cases` in `root`.
+/// Computes the effective GPU input fingerprint for `cases` in `root`, asking
+/// [`package_inputs`] for each case's package (its own files including Markdown, its dependency
+/// closure, and its declared edges) and adding shared inputs (`tools/xtask/` included) and the
+/// device-test inventory.
 pub(crate) fn compute_input_fingerprint(
     root: &Path,
     graph: &Graph,
@@ -123,24 +84,31 @@ pub(crate) fn compute_input_fingerprint(
         .iter()
         .map(|(_, case)| case.package().to_owned())
         .collect();
-    let closure = dependency_closure(graph, &seed_packages);
-    let folders: BTreeMap<&str, &str> = graph
-        .packages
-        .iter()
-        .map(|pkg| (pkg.name.as_str(), pkg.folder.as_str()))
-        .collect();
+
+    let mut closure = BTreeSet::new();
+    let mut folders = BTreeSet::new();
+    let mut edge_paths = BTreeSet::new();
+    for pkg in &seed_packages {
+        let inputs = package_inputs(graph, pkg);
+        closure.extend(inputs.packages);
+        folders.extend(inputs.folders.into_values());
+        for edge in inputs.edges {
+            edge_paths.insert(edge.path.trim_end_matches('/').to_owned());
+        }
+    }
 
     let mut input_paths = BTreeSet::new();
-    for pkg in &closure {
-        if let Some(folder) = folders.get(pkg.as_str()) {
-            input_paths.extend(list_package_files(root, folder)?);
-        }
+    for folder in &folders {
+        input_paths.extend(list_path_files(root, folder)?);
     }
-    for shared in SHARED_GPU_CONFIG_INPUTS {
-        if root.join(shared).is_file() {
-            input_paths.insert((*shared).to_owned());
-        }
+    for edge_path in &edge_paths {
+        input_paths.extend(list_path_files(root, edge_path)?);
     }
+    for (shared, _) in SHARED_INPUTS {
+        let trimmed = shared.trim_end_matches('/');
+        input_paths.extend(list_path_files(root, trimmed)?);
+    }
+    input_paths.extend(list_path_files(root, GPU_INVENTORY_INPUT)?);
 
     let mut file_hashes = BTreeMap::new();
     for rel in input_paths {
@@ -532,13 +500,19 @@ mod tests {
         process::Command,
     };
 
-    use super::{
-        ProofTiming, check_proof_record, dependency_closure, sha256_hex, write_proof_record,
-    };
+    use super::{ProofTiming, check_proof_record, sha256_hex, write_proof_record};
     use crate::{
         device_tests::{CaseOutcome, CaseVerdict, DispatchManifest, TestCase},
-        selection::{Graph, Package},
+        selection::{Graph, Package, package_inputs},
     };
+
+    fn dependency_closure(graph: &Graph, seed_packages: &BTreeSet<String>) -> BTreeSet<String> {
+        let mut visited = BTreeSet::new();
+        for name in seed_packages {
+            visited.extend(package_inputs(graph, name).packages);
+        }
+        visited
+    }
 
     #[test]
     fn sha256_matches_fips_180_4_vectors() {
@@ -669,6 +643,165 @@ mod tests {
         )
         .unwrap();
         assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
+
+        drop(std::fs::remove_dir_all(&temp));
+    }
+
+    #[test]
+    fn proof_inputs_invalidate_on_declared_edge_package_markdown_xtask_and_closure_source() {
+        let temp =
+            std::env::temp_dir().join(format!("thrum-gpu-proof-inputs-{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&temp));
+        std::fs::create_dir_all(temp.join("crates/thrum-render/src")).unwrap();
+        std::fs::create_dir_all(temp.join("crates/thrum-asset-gpu/src")).unwrap();
+        std::fs::create_dir_all(temp.join("crates/pkg-other/src")).unwrap();
+        std::fs::create_dir_all(temp.join("tests/fixtures/fauna")).unwrap();
+        std::fs::create_dir_all(temp.join("tools/xtask/src")).unwrap();
+        std::fs::create_dir_all(temp.join("docs/plans/GATE-TIME")).unwrap();
+
+        let files = [
+            ("crates/thrum-render/src/lib.rs", "pub fn r() {}\n"),
+            ("crates/thrum-render/README.md", "# Render\n"),
+            ("crates/thrum-asset-gpu/src/lib.rs", "pub fn a() {}\n"),
+            ("crates/pkg-other/src/lib.rs", "pub fn o() {}\n"),
+            ("tests/fixtures/fauna/strip.thanim", "v1\n"),
+            ("tools/xtask/src/main.rs", "fn main() {}\n"),
+            ("docs/plans/GATE-TIME/PLAN.md", "# Plan\n"),
+        ];
+        for (rel, body) in files {
+            std::fs::write(temp.join(rel), body).unwrap();
+        }
+
+        let git = |args: &[&str]| {
+            let status = Command::new("git")
+                .arg("-C")
+                .arg(&temp)
+                .args(args)
+                .status()
+                .unwrap();
+            assert!(status.success(), "git {args:?} failed");
+        };
+        git(&["init", "-q"]);
+        git(&["config", "user.name", "Test"]);
+        git(&["config", "user.email", "test@example.com"]);
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", "initial"]);
+
+        let graph = Graph {
+            packages: vec![
+                Package {
+                    name: "thrum-render".into(),
+                    folder: "crates/thrum-render".into(),
+                    dependencies: vec![],
+                },
+                Package {
+                    name: "thrum-asset-gpu".into(),
+                    folder: "crates/thrum-asset-gpu".into(),
+                    dependencies: vec!["thrum-render".into()],
+                },
+                Package {
+                    name: "pkg-other".into(),
+                    folder: "crates/pkg-other".into(),
+                    dependencies: vec![],
+                },
+                Package {
+                    name: "xtask".into(),
+                    folder: "tools/xtask".into(),
+                    dependencies: vec![],
+                },
+            ],
+        };
+        let case = TestCase {
+            binary: "thrum-asset-gpu::it".into(),
+            name: "draws_skin".into(),
+        };
+        let manifest = DispatchManifest {
+            scope: "changed".into(),
+            short_mode: false,
+            packages: Some(BTreeMap::from([(
+                "thrum-asset-gpu".into(),
+                "touched".into(),
+            )])),
+            short_reasons: BTreeMap::new(),
+            workspace: vec![case.clone()],
+            draw_probe: vec![],
+            ignored_sdk_sprite: vec![],
+        };
+        let verdicts = vec![CaseVerdict {
+            variant: "workspace",
+            case,
+            outcome: CaseOutcome::Pass,
+            seconds: Some(0.2),
+        }];
+        let timing = ProofTiming {
+            admission: 0.0,
+            build: 0.5,
+            setup: 0.0,
+            execution: 0.2,
+            wall: 0.7,
+        };
+        let record_path = temp.join("proof.json");
+        write_proof_record(
+            &temp,
+            &graph,
+            &record_path,
+            Some("FAUNA"),
+            &["FAUNA WP1: skin proof".into()],
+            &manifest,
+            &verdicts,
+            timing,
+            true,
+        )
+        .unwrap();
+
+        let reset = |rel: &str, original: &str| {
+            std::fs::write(temp.join(rel), original).unwrap();
+            assert_eq!(
+                check_proof_record(&temp, &graph, &record_path).unwrap(),
+                0,
+                "expected reusable after restoring {rel}"
+            );
+        };
+
+        // (1) Root fixture read through a declared edge invalidates the proof.
+        std::fs::write(temp.join("tests/fixtures/fauna/strip.thanim"), "v2\n").unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
+        reset("tests/fixtures/fauna/strip.thanim", "v1\n");
+
+        // (2) Markdown file inside a package of the dependency closure invalidates the proof.
+        std::fs::write(temp.join("crates/thrum-render/README.md"), "# Updated\n").unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
+        reset("crates/thrum-render/README.md", "# Render\n");
+
+        // (3) File under tools/xtask invalidates the proof.
+        std::fs::write(
+            temp.join("tools/xtask/src/main.rs"),
+            "fn main() { let _ = 1; }\n",
+        )
+        .unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
+        reset("tools/xtask/src/main.rs", "fn main() {}\n");
+
+        // (4) Source file of a package in the closure invalidates the proof.
+        std::fs::write(
+            temp.join("crates/thrum-render/src/lib.rs"),
+            "pub fn r() -> u8 { 1 }\n",
+        )
+        .unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
+        reset("crates/thrum-render/src/lib.rs", "pub fn r() {}\n");
+
+        // (5) Change under docs/plans/ keeps the proof reusable.
+        std::fs::write(temp.join("docs/plans/GATE-TIME/PLAN.md"), "# Plan v2\n").unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 0);
+
+        // (6) Change to a package outside the closure with no edge to it keeps the proof reusable.
+        std::fs::write(
+            temp.join("crates/pkg-other/src/lib.rs"),
+            "pub fn o() -> u8 { 2 }\n",
+        )
+        .unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 0);
 
         drop(std::fs::remove_dir_all(&temp));
     }

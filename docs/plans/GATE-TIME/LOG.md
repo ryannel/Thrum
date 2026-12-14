@@ -718,3 +718,17 @@
   to WP48 and added guard/fixture-only commits to WP40.1(2). (4) Named `scripts/test_merge_verify.py` in WP48/WP49;
   took Suggestions 5 and 6 (WP49 table/proof sync, atomic shim renames, zero executed build scripts).
   [Detail](../../../.orchestrate/evidence/GATE-TIME/design-revision-2026-12-14.md).
+
+- 2026-12-14 WP46 built. Unified test-binary input tracking behind `selection::package_inputs`, shared by both
+  `selection::select` and `device_tests::proof::compute_input_fingerprint` (which adds `SHARED_INPUTS` including
+  `tools/xtask/` and `.config/device-tests.tsv`). Markdown files inside a workspace package now select that package
+  and its dependants; outside every package, Markdown selects no Rust test unless a declared edge names a reader.
+  Added ten missing declared edges (the five from the design plus `.config/sim2d-profile/clippy.toml` for
+  `thrum-cli`, two tripwire benches, `examples/crowd-2d-run/src/lib.rs` for `match-proof`, and
+  `scripts/transport_relay.py` for `link-proof`) and wired `selection::reads::check_workspace` as the
+  `undeclared-read guard` preflight step of `./dev check`. Updated `ORCHESTRATE.md`, `CONTRIBUTING.md`, and
+  `.agents/skills/thrum-engineering/SKILL.md`. Verified: all 121 `xtask` tests (including `data_readers`,
+  `undeclared_read`, and `proof_inputs` fixtures and the live workspace guard over 37 covered external reads, 0
+  undeclared) and `./dev check` pass. Probably true, not exhaustively shown: runtime-assembled path reads without
+  a literal remain outside static scanning, as documented.
+  [Workspace read audit](../../../.orchestrate/evidence/GATE-TIME/WP46/audit.md).

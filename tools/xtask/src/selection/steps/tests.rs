@@ -43,7 +43,7 @@ fn parts(selection: &CheckSelection) -> Vec<Part> {
         .collect()
 }
 
-const ALWAYS: [Step; 2] = [Step::ExactBaseline, Step::RepoGuards];
+const ALWAYS: [Step; 3] = [Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
 const COMPILING: [Step; 5] = [
     Step::ClippyWorkspace,
     Step::ClippyWasm,
@@ -123,7 +123,6 @@ fn step_selection_of_the_profile_guard_script_or_configuration_runs_check_and_co
  {
     for path in [
         "scripts/sim2d_profile.py",
-        ".config/sim2d-profile/clippy.toml",
         ".config/sim2d-profile/fixtures.toml",
     ] {
         let selection = chosen(&[path]);
@@ -134,6 +133,12 @@ fn step_selection_of_the_profile_guard_script_or_configuration_runs_check_and_co
             assert!(!selection.steps.runs_step(step), "{path}: {step:?}");
         }
     }
+    // `.config/sim2d-profile/clippy.toml` is also read by `thrum-cli`'s `rules_refusal` test
+    // through a declared edge, so it runs the profile guard and compiles to run `thrum-cli`.
+    let clippy_selection = chosen(&[".config/sim2d-profile/clippy.toml"]);
+    assert!(clippy_selection.steps.runs(Part::Profile2dCheck));
+    assert!(clippy_selection.steps.runs(Part::Profile2dControls));
+    assert!(clippy_selection.steps.runs(Part::Compile));
 }
 
 #[test]

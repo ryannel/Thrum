@@ -22,7 +22,11 @@ fn run(
     run_selected(record, draw_probe, overlap, on_failure, &|_| true, dispatch)
 }
 
-const PREFLIGHT_NAMES: &[&str] = &["exact-baseline reference guard", "repository guards"];
+const PREFLIGHT_NAMES: &[&str] = &[
+    "exact-baseline reference guard",
+    "repository guards",
+    "undeclared-read guard",
+];
 const INDEPENDENT_NAMES: &[&str] = &["script suites"];
 const GAME_RULES_NAMES: &[&str] = &["external game rules suite"];
 const FORMAT_NAMES: &[&str] = &["rustfmt"];
@@ -187,8 +191,14 @@ fn first_failure_of_rustfmt_dispatches_no_step_that_had_not_started() {
         let started = fixture.dispatched();
         let may_start = [Step::ScriptSuites, Step::GameRulesSuite, first_rust];
         assert!(
-            started[..3] == [Step::ExactBaseline, Step::RepoGuards, Step::Format]
-                && started[3..].iter().all(|step| may_start.contains(step)),
+            started[..4]
+                == [
+                    Step::ExactBaseline,
+                    Step::RepoGuards,
+                    Step::UndeclaredReads,
+                    Step::Format
+                ]
+                && started[4..].iter().all(|step| may_start.contains(step)),
             "overlap {overlap}: {started:?}"
         );
         fixture.assert_all_stopped();
@@ -209,8 +219,13 @@ fn first_failure_of_rustfmt_dispatches_no_step_that_had_not_started() {
         });
         assert_eq!(error.unwrap_err(), "rustfmt: stand-in rustfmt failed");
         let mut started = fixture.dispatched();
-        started[3..].sort_by_key(|step| step.name());
-        let mut expected = vec![Step::ExactBaseline, Step::RepoGuards, Step::Format];
+        started[4..].sort_by_key(|step| step.name());
+        let mut expected = vec![
+            Step::ExactBaseline,
+            Step::RepoGuards,
+            Step::UndeclaredReads,
+            Step::Format,
+        ];
         let mut others = may_start.to_vec();
         others.sort_by_key(|step| step.name());
         expected.extend(others);
@@ -252,6 +267,7 @@ fn first_failure_in_one_lane_stops_the_steps_running_in_two_others() {
         let mut expected = [
             Step::ExactBaseline,
             Step::RepoGuards,
+            Step::UndeclaredReads,
             Step::Format,
             Step::ScriptSuites,
             Step::GameRulesSuite,

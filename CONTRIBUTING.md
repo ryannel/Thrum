@@ -216,10 +216,13 @@ from the checkout. The reader uses the ledger's wall time, reports unresolved pu
 and counts each timed invocation once. A missing or ambiguous binding prevents the window from passing.
 
 **How it selects.** The change is every path that differs from the merge base with `origin/main`, including
-uncommitted and untracked paths. The check runs the Rust tests of each package that holds a changed file and
-every package that depends on it. A file under the root `tests/fixtures/` selects only the tests a declared edge
-names for it. If you add a Rust test reading that folder or another package's files, add its edge to
-`tools/xtask/src/selection.rs` in the same landing. Script suites run when their own files or any of their
+uncommitted and untracked paths. The check runs the Rust tests of each package that holds a changed file
+(Markdown inside a package included) and every package that depends on it. Outside every package, Markdown and
+files under `docs/` or the root `tests/fixtures/` select only the tests a declared edge names for them. If you
+add a Rust test reading `docs/`, `tests/fixtures/` or another package's files, add its edge to
+`tools/xtask/src/selection.rs` in the same landing; `./dev check` runs the undeclared-read guard in preflight
+and refuses any path literal that leaves its package with no declared edge or workspace dependency. Script
+suites run when their own files or any of their
 inputs change. The check derives inputs under `scripts/` from Python imports and spelled file names in the
 suite and the files it reaches. If you add a suite that reads outside `scripts/` or reaches a script another
 way, declare those inputs in `tools/xtask/src/selection/suites.rs` in the same landing.
@@ -229,8 +232,10 @@ A shared input selects every step, Rust test and script suite. Shared inputs inc
 `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask` and the test runner's configuration
 (`.config/long-tests.txt` and `.config/nextest.toml`). A path with no rule, a checkout with no merge base and a
 checkout that doesn't differ from main also select everything. The check reports its selection, and
-`./dev selection` prints it without running the tests. A fault missed because of an undeclared input can sit
-on main for up to an hour and one run of `workspace-tests`, which runs every step, fast test and script suite.
+`./dev selection` prints it without running the tests. A read assembled at run time from pieces that no literal
+shows is beyond the undeclared-read guard, as are undeclared script suite or guard inputs; `./dev check-all`
+(`workspace-tests`, hourly) catches such a read when the data and the code change together, and not when the
+data changes alone, so a missed fault can sit on main for up to an hour and one run of `workspace-tests`.
 
 **Tests run side by side.** Each test runs in a process of its own, as many at once as the machine has cores,
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with

@@ -1756,7 +1756,7 @@
     {
       "id": "WP46",
       "name": "A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As sound as a build system's dependency tracking: a test's inputs are found from the code that reads them, and one list serves every question asked of it.",
       "items": [
         {
@@ -1764,8 +1764,8 @@
           "statement": "A change to data a test reads selects the test. The selection's tests show a change to each of these selects the reader's package, beside what the path rules already selected: (1) `docs/MATCH-HOSTING.md`: `thrum-matches`; (2) `tests/fixtures/fauna/strip.thanim`: `thrum-cook` and `thrum-asset-gpu`; (3) a file under `examples/clearing/`: `thrum-cook`; (4) `docs/SPRITE-SHEETS.md`: `thrum-cli`; (5) `tools/thrum-cli/templates/AGENTS.md`: `thrum-cli` and what depends on it; (6) a Markdown file inside any other package: that package and what depends on it; (7) a Markdown file under `docs/` that no edge names: no Rust test. Guard: selection tests in xtask whose names contain `data_readers`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/data_readers/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": "tools/xtask/src/selection.rs (`selection_for_data_readers_selects_declared_readers_and_package_markdown`); .orchestrate/evidence/GATE-TIME/WP46/audit.md"
         },
         {
           "id": "WP46.2",
@@ -1773,8 +1773,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/undeclared_read/)'",
           "ask": "Take three reads from the audit and three test files it does not list that read a file by a path: does each listed read have an edge that selects its package, and does any of the three unlisted files read outside its package by a literal the guard should have seen?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "tools/xtask/src/selection/reads.rs (`undeclared_read_*` fixtures + merged workspace guard, wired as preflight step `undeclared-read guard` in `./dev check`); .orchestrate/evidence/GATE-TIME/WP46/audit.md (37 covered external reads, 0 undeclared)",
           "verdict": "",
           "review": ""
         },
@@ -1784,8 +1784,8 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/proof_inputs/)'",
           "ask": "Do the merge selection and the proof fingerprint take the inputs of a test binary from one function, or does each keep a list of its own? Do the two documents state the changed rule and the remaining risk as the design does?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "tools/xtask/src/selection.rs (`package_inputs`) shared by merge selection and tools/xtask/src/device_tests/proof.rs (`compute_input_fingerprint` + `proof_inputs_invalidate_on_declared_edge_package_markdown_xtask_and_closure_source`); ORCHESTRATE.md, CONTRIBUTING.md, .agents/skills/thrum-engineering/SKILL.md",
           "verdict": "",
           "review": ""
         }

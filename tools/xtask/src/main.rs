@@ -1352,6 +1352,12 @@ fn run_check_step(
         Step::SdkGuides => python_cpu_only(&["scripts/test_sdk_guides.py", "--compile"]),
         Step::ExactBaseline => python_cpu_only(&["scripts/exact_baselines.py", "guard"]),
         Step::RepoGuards => python_cpu_only(&["scripts/repo_check.py"]),
+        Step::UndeclaredReads => {
+            let graph = selection::Graph::read().map_err(std::io::Error::other)?;
+            selection::reads::check_workspace(Path::new("."), &graph)
+                .map_err(std::io::Error::other)?;
+            Ok(())
+        }
         Step::ScriptSuites => script_suites(&chosen.suites),
         Step::GameRulesSuite if chosen.suites.includes(GAME_RULES_SUITE) => {
             announce_suite(GAME_RULES_SUITE)?;

@@ -17,6 +17,7 @@ pub(crate) enum Step {
     SdkGuides,
     ExactBaseline,
     RepoGuards,
+    UndeclaredReads,
     ScriptSuites,
     GameRulesSuite,
     Format,
@@ -36,6 +37,7 @@ impl Step {
             Self::SdkGuides => "SDK guide examples",
             Self::ExactBaseline => "exact-baseline reference guard",
             Self::RepoGuards => "repository guards",
+            Self::UndeclaredReads => "undeclared-read guard",
             Self::ScriptSuites => "script suites",
             Self::GameRulesSuite => "external game rules suite",
             Self::Format => "rustfmt",
@@ -51,7 +53,7 @@ impl Step {
 
 // The guards only read the candidate (including Cargo metadata and dependency trees).
 // The remaining suites run serially with each other and use isolated fixtures.
-const PREFLIGHT: &[Step] = &[Step::ExactBaseline, Step::RepoGuards];
+const PREFLIGHT: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
 const INDEPENDENT: &[Step] = &[Step::ScriptSuites];
 
 // rustfmt compiles nothing and fails a third of failed merges, so it has a lane of its own and is

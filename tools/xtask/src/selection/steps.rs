@@ -149,6 +149,7 @@ impl Selection {
         match step {
             Step::ExactBaseline
             | Step::RepoGuards
+            | Step::UndeclaredReads
             | Step::ScriptSuites
             | Step::GameRulesSuite
             | Step::DrawProbe => true,
