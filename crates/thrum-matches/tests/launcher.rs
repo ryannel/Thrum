@@ -1,8 +1,7 @@
 #[cfg(unix)]
 use std::{
     fs,
-    io::{Read, Write},
-    net::UdpSocket,
+    io::{BufRead, BufReader, Read, Write},
     process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
@@ -12,7 +11,7 @@ use std::{
 use serde_json::json;
 
 #[cfg(unix)]
-use crate::fixture::{self, Folder, InProcess, Process, port, unused, wait};
+use crate::fixture::{self, Folder, InProcess, Process, unused, wait};
 
 #[cfg(unix)]
 const SECOND: Duration = Duration::from_secs(1);
@@ -55,16 +54,19 @@ impl Drop for Orphan {
 #[test]
 fn launcher_counts_bound_ports_and_reuses_an_exited_hosts_port() {
     let folder = Folder::new();
-    let range = folder.available_ports(3);
+    let (range, occupied) = folder.claim_ports(3);
     let first = *range.start();
-    let occupied = UdpSocket::bind(("127.0.0.1", first)).expect("external port holder");
+    assert_eq!(
+        occupied.local_addr().expect("external holder").port(),
+        first
+    );
     let cfg = fixture::config(&folder, range);
     let mut server = Process::start(&folder, &cfg, "allocator");
     assert_eq!(server.api.health().body, json!({"in_use":1, "allowed":4}));
     let first_live = server.api.create();
     let second_live = server.api.create();
-    let a = port(&first_live.body);
-    let b = port(&second_live.body);
+    let a = first_live.created_port();
+    let b = second_live.created_port();
     assert_eq!((a, b), (first + 1, first + 2));
     let (values, pid) = started(&folder, a);
     let (_, second_pid) = started(&folder, b);
@@ -81,7 +83,7 @@ fn launcher_counts_bound_ports_and_reuses_an_exited_hosts_port() {
     folder.end(a);
     wait(|| (server.api.resolve(code).body["reason"] == "no_such_match").then_some(()));
     assert!(!exists(pid));
-    assert_eq!(port(&server.api.create().body), a);
+    assert_eq!(server.api.create().created_port(), a);
     let (_, again_pid) = started(&folder, a);
     assert_ne!(again_pid, pid);
     server.stop();
@@ -112,12 +114,12 @@ fn no_report_is_refused_and_both_pipes_are_drained_without_logging_the_ticket() 
 
     assert_eq!(server.api.health().body["in_use"], 0);
     folder.mode("normal");
-    assert_eq!(port(&server.api.create().body), only);
+    assert_eq!(server.api.create().created_port(), only);
     drop(server);
     folder.mode("noisy");
     config.report_wait = Duration::from_secs(30);
     let mut server = Process::start(&folder, &config, "pipes");
-    assert_eq!(port(&server.api.create().body), only);
+    assert_eq!(server.api.create().created_port(), only);
     wait(|| folder.mark(only, "noisy").exists().then_some(()));
     server.stop();
     assert_host_log(&fs::read_to_string(&server.log).expect("loaded log"), only);
@@ -161,14 +163,46 @@ fn host_finishes_a_burst_before_the_log_destination_resumes_reading() {
     let mut cfg = fixture::config(&folder, folder.available_ports(1));
     cfg.host_logs = true;
     folder.mode("noisy");
-    let mut server = Process::start_with_stdout(&folder, &cfg, "pipe", Some(Stdio::piped()));
-    let live = port(&server.api.create().body);
+    let server = Process::start_with_stdout(&folder, &cfg, "pipe", Some(Stdio::piped()));
+    recover_burst(&folder, server, false);
+    drop(folder);
+    // Independent witnesses for the second host, including its EOF marker.
+    let folder = Folder::new();
+    folder.mode("noisy");
+    let server = Process::with_shutdown_clock(&folder, *folder.available_ports(1).start());
+    recover_burst(&folder, server, true);
+}
+
+#[cfg(unix)]
+fn recover_burst(folder: &Folder, mut server: Process, controlled: bool) {
+    let live = server.api.create().created_port();
     let mut output = server.child.stdout.take().expect("service output");
     // Nothing reads the service's log until the host has written both streams.
     wait(|| folder.mark(live, "noisy").exists().then_some(()));
-    server.signal_stop();
-    // Keep the sink paused until the host actually sees shutdown.
+    if controlled {
+        fs::write(folder.0.join("shutdown"), "").expect("request shutdown");
+    } else {
+        server.signal_stop();
+    }
     wait(|| folder.mark(live, "stop").exists().then_some(()));
+    if controlled {
+        // Only stderr is read. The full stdout pipe has made no progress
+        // since before shutdown, including across both clock observations.
+        let mut events = BufReader::new(server.child.stderr.take().expect("clock trace")).lines();
+        for expected in [
+            "stop at 0 ms",
+            "draining at 0 ms",
+            "draining at 900 ms",
+            "still draining at 900 ms",
+        ] {
+            let event = events
+                .next()
+                .expect("service abandoned the blocked log")
+                .expect("clock event");
+            assert_eq!(event, expected);
+            writeln!(std::io::stdout().lock(), "{event}").expect("record clock");
+        }
+    }
     let reader = thread::spawn(move || {
         let mut log = String::new();
         output.read_to_string(&mut log).expect("service log");
@@ -188,7 +222,7 @@ fn successive_hosts_retire_even_when_the_log_backlog_is_full() {
     let mut server = Process::start_with_stdout(&folder, &cfg, "saturated", Some(Stdio::piped()));
     let mut output = server.child.stdout.take().expect("service output");
     for _ in 0..3 {
-        let live = port(&server.api.create().body);
+        let live = server.api.create().created_port();
         let marker = folder.mark(live, "saturating");
         wait(|| marker.exists().then_some(()));
         fs::remove_file(marker).expect("reset burst witness");
@@ -226,7 +260,7 @@ fn a_closed_log_sink_does_not_hold_the_host_or_service_open() {
     folder.mode("noisy");
     let mut server = Process::start_with_stdout(&folder, &cfg, "pipe", Some(Stdio::piped()));
     drop(server.child.stdout.take());
-    let live = port(&server.api.create().body);
+    let live = server.api.create().created_port();
     let (_, pid) = started(&folder, live);
     wait(|| folder.mark(live, "noisy").exists().then_some(()));
     server.stop();
@@ -252,7 +286,7 @@ fn a_report_is_late_when_only_its_prefix_arrives_before_the_deadline() {
     let (_, pid) = started(&folder, only);
     assert!(unused(only) && !exists(pid));
     folder.mode("normal");
-    assert_eq!(port(&server.api.create().body), only);
+    assert_eq!(server.api.create().created_port(), only);
     drop(server);
 }
 
@@ -281,7 +315,7 @@ fn service_stop_releases_pending_heads_and_bodies_without_waiting_for_the_deadli
     cfg.request_wait = Duration::from_secs(12);
     cfg.request_logs = true;
     let mut server = Process::start(&folder, &cfg, "stop-pending");
-    let live = port(&server.api.create().body);
+    let live = server.api.create().created_port();
     let (_, pid) = started(&folder, live);
     let mut head = server.api.socket(false).expect("pending head");
     head.write_all(b"GET /health HTTP/1.1\r\nHost:")
@@ -324,7 +358,7 @@ fn longest_and_service_stop_force_hosts_that_ignore_eof() {
     folder.mode("ignore");
     cfg.stop_wait = SECOND;
     let server = InProcess::start(cfg);
-    let a = port(&server.api.create().body);
+    let a = server.api.create().created_port();
     let (_, pid) = started(&folder, a);
     server.set_seconds(1);
     wait(|| folder.mark(a, "stop").exists().then_some(()));
@@ -332,9 +366,9 @@ fn longest_and_service_stop_force_hosts_that_ignore_eof() {
     server.set_seconds(2);
     wait(|| (unused(a) && !exists(pid)).then_some(()));
     fs::remove_file(folder.mark(a, "stop")).expect("reset witness");
-    let b = port(&server.api.create().body);
+    let b = server.api.create().created_port();
     folder.mode("normal");
-    let c = port(&server.api.create().body);
+    let c = server.api.create().created_port();
     let (_, b_pid) = started(&folder, b);
     let (_, c_pid) = started(&folder, c);
     server.signal_stop();
@@ -356,7 +390,7 @@ fn killed_service_closes_input_and_restart_counts_an_occupied_orphan() {
     let mut cfg = fixture::config(&folder, range);
     cfg.matches = 1;
     let mut server = Process::start(&folder, &cfg, "first");
-    server.api.create();
+    assert_eq!(server.api.create().created_port(), only);
     let (_, pid) = started(&folder, only);
     let _protection = Orphan(pid);
     server.child.kill().expect("kill service");
@@ -367,6 +401,7 @@ fn killed_service_closes_input_and_restart_counts_an_occupied_orphan() {
     folder.mode("ignore");
     let mut server = Process::start(&folder, &cfg, "second");
     let live = server.api.create();
+    assert_eq!(live.created_port(), only);
     let code = live.body["code"].as_str().expect("original code");
     let (_, pid) = started(&folder, only);
     let _protection = Orphan(pid);
@@ -381,7 +416,7 @@ fn killed_service_closes_input_and_restart_counts_an_occupied_orphan() {
     folder.end(only);
     wait(|| (unused(only) && !exists(pid)).then_some(()));
     folder.mode("normal");
-    assert_eq!(port(&restarted.api.create().body), only);
+    assert_eq!(restarted.api.create().created_port(), only);
     restarted.stop();
     assert!(unused(only));
 }

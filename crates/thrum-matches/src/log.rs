@@ -6,7 +6,7 @@ use std::{
         mpsc::{self, Receiver},
     },
     thread::{self, JoinHandle},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const REQUEST_ROWS: usize = 4096;
@@ -244,18 +244,25 @@ impl Drop for Log {
 }
 
 impl LogWriter {
-    pub(crate) fn finish(self, stopping: Instant) {
-        self.finish_by(stopping + STOP_WINDOW);
-    }
-
-    fn finish_by(self, deadline: Instant) {
-        let left = deadline.saturating_duration_since(Instant::now());
-        if self.done.recv_timeout(left) == Err(mpsc::RecvTimeoutError::Timeout) {
-            // The writer may still be in the kernel. Release its backlog now,
-            // leaving only its single bounded in-flight row until output unblocks.
-            self.shared.discard();
-        } else {
-            drop(self.thread.join());
+    pub(crate) fn finish(self, stopping: Duration, clock: &dyn Fn() -> Duration) {
+        let deadline = stopping.saturating_add(STOP_WINDOW);
+        loop {
+            let left = deadline.saturating_sub(clock());
+            if left.is_zero() {
+                // The writer may still be in the kernel. Release its backlog now,
+                // leaving only its single bounded in-flight row until output unblocks.
+                self.shared.discard();
+                return;
+            }
+            // Wake periodically to observe an advancing service clock. A quiet
+            // interval is never a reason to abandon a blocked destination.
+            match self.done.recv_timeout(left.min(Duration::from_millis(500))) {
+                Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    drop(self.thread.join());
+                    return;
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+            }
         }
     }
 }

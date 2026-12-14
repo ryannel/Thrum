@@ -20,7 +20,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use http::{Head, Refusal, Reply, Request};
@@ -127,7 +127,7 @@ struct Service {
     cloud: Option<google_cloud::Cloud>,
     creates: Mutex<Rates>,
     misses: Mutex<Rates>,
-    clock: Box<dyn Fn() -> Duration + Send + Sync>,
+    clock: Arc<dyn Fn() -> Duration + Send + Sync>,
     log: Log,
 }
 
@@ -391,7 +391,7 @@ fn rule_set(value: String) -> Result<String, Refusal> {
 }
 
 /// Run the service on a bound socket until the stop observer returns true.
-/// The supplied monotonic clock measures rate windows, request deadlines and local host lifetimes.
+/// The supplied monotonic clock measures rate windows, request deadlines, local host lifetimes and log shutdown.
 ///
 /// # Errors
 /// The configuration is invalid or the listening socket fails.
@@ -414,7 +414,7 @@ pub fn serve(
     let (log, logs) = Log::open();
     let service = Arc::new(Service {
         config,
-        clock: Box::new(clock),
+        clock: Arc::new(clock),
         log,
         stop: AtomicBool::new(false),
         admission: Mutex::default(),
@@ -459,7 +459,7 @@ pub fn serve(
                 Err(error) => break Err(error),
             }
         };
-        let stopping = Instant::now();
+        let stopping = (service.clock)();
         drop(listener);
         service.stop_requests();
         (result, stopping)
@@ -467,8 +467,9 @@ pub fn serve(
     while !service.matches.lock().expect("matches").by_port.is_empty() {
         thread::sleep(Duration::from_millis(10));
     }
+    let clock = Arc::clone(&service.clock);
     drop(service);
     let (result, stopping) = result;
-    logs.finish(stopping);
+    logs.finish(stopping, &*clock);
     result
 }

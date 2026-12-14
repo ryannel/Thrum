@@ -41,7 +41,7 @@ fn starting_hosts_count_against_capacity() {
         let a = one.join().expect("create");
         let b = two.join().expect("create");
         let (live, refused) = if a.status == 200 { (a, b) } else { (b, a) };
-        assert_eq!(live.status, 200);
+        live.created_port();
         refused.refusal("full");
     });
 }
@@ -54,11 +54,12 @@ fn direct_rates_ignore_a_header_and_reset_on_the_manual_clock() {
     let service = InProcess::start(cfg);
     let api = service.api;
     let first = api.create();
+    first.created_port();
     let code = first.body["code"].as_str().expect("code");
     let body = json!({"rule_set": RULE});
     api.post(false, "/create", &body, "X-Forwarded-For: 192.0.2.1\r\n")
         .refusal("too_many_requests");
-    assert_eq!(api.post(true, "/create", &body, "").status, 200);
+    api.post(true, "/create", &body, "").created_port();
     let never = if code == "22222222" {
         "33333333"
     } else {
@@ -83,7 +84,7 @@ fn direct_rates_ignore_a_header_and_reset_on_the_manual_clock() {
     api.resolve(code).refusal("too_many_requests");
     service.set_seconds(60);
     assert_eq!(api.resolve(code).body["ticket"], first.body["ticket"]);
-    assert_eq!(api.create().status, 200);
+    api.create().created_port();
 }
 
 #[test]
@@ -96,11 +97,8 @@ fn configured_proxy_counts_the_last_address_only_for_trusted_peers() {
     let service = InProcess::start(cfg);
     let api = service.api;
     let body = json!({"rule_set": RULE});
-    assert_eq!(
-        api.post(false, "/create", &body, "X-Forwarded-For: 192.0.2.1\r\n")
-            .status,
-        200
-    );
+    api.post(false, "/create", &body, "X-Forwarded-For: 192.0.2.1\r\n")
+        .created_port();
     api.post(
         false,
         "/create",
@@ -108,16 +106,10 @@ fn configured_proxy_counts_the_last_address_only_for_trusted_peers() {
         "X-Forwarded-For: 192.0.2.2, 192.0.2.1\r\n",
     )
     .refusal("too_many_requests");
-    assert_eq!(
-        api.post(false, "/create", &body, "X-Forwarded-For: 192.0.2.2\r\n")
-            .status,
-        200
-    );
-    assert_eq!(
-        api.post(true, "/create", &body, "X-Forwarded-For: 192.0.2.1\r\n")
-            .status,
-        200
-    );
+    api.post(false, "/create", &body, "X-Forwarded-For: 192.0.2.2\r\n")
+        .created_port();
+    api.post(true, "/create", &body, "X-Forwarded-For: 192.0.2.1\r\n")
+        .created_port();
     api.post(true, "/create", &body, "X-Forwarded-For: 192.0.2.3\r\n")
         .refusal("too_many_requests");
 
@@ -222,6 +214,7 @@ fn proxy_pending_is_attributed_after_the_head_and_cors_respects_its_stage() {
     let service = InProcess::start(cfg);
     let api = service.api;
     let live = api.create();
+    live.created_port();
     let code = live.body["code"].as_str().expect("create");
     let allow = format!("Access-Control-Allow-Origin: {ORIGIN}");
     let from = |ip| format!("X-Forwarded-For: {ip}\r\nOrigin: {ORIGIN}\r\n");

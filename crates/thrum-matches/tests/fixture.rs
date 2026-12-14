@@ -25,7 +25,13 @@ pub(super) const RULE: &str = "1111111111111111111111111111111111111111111111111
 pub(super) const OTHER: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 pub(super) const ORIGIN: &str = "http://127.0.0.1:9555";
 
-pub(super) struct Folder(pub(super) PathBuf, std::cell::RefCell<Vec<UdpSocket>>);
+struct PortLease {
+    _socket: UdpSocket,
+    #[cfg(target_os = "macos")]
+    _host_case: std::sync::MutexGuard<'static, ()>,
+}
+
+pub(super) struct Folder(pub(super) PathBuf, std::cell::OnceCell<PortLease>);
 impl Folder {
     pub(super) fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -41,7 +47,7 @@ impl Folder {
             let path = Self::candidate(parent, next.fetch_add(1, Ordering::Relaxed));
             // Claim an empty directory without taking ownership of a prior run's files.
             match fs::create_dir(&path) {
-                Ok(()) => return Self(path, std::cell::RefCell::default()),
+                Ok(()) => return Self(path, std::cell::OnceCell::new()),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                 Err(error) => panic!("create run folder {}: {error}", path.display()),
             }
@@ -107,20 +113,44 @@ fn run_folders_survive_a_stale_candidate() {
 }
 
 impl Folder {
+    pub(super) fn available_ports(&self, count: u16) -> std::ops::RangeInclusive<u16> {
+        self.claim_ports(count).0
+    }
+
     // All fixtures claim aligned blocks below macOS's ephemeral range. Keep
     // the IPv6 lease through every release/rebind of the IPv4 host sockets,
     // including across service restarts and independent nextest invocations.
-    pub(super) fn available_ports(&self, count: u16) -> std::ops::RangeInclusive<u16> {
+    // Return the first IPv4 socket still bound for cases that need an
+    // external holder. Rebinding after a successful probe is not atomic.
+    pub(super) fn claim_ports(&self, count: u16) -> (std::ops::RangeInclusive<u16>, UdpSocket) {
         const WIDTH: u16 = 8;
         assert!((1..=WIDTH).contains(&count));
+        assert!(self.1.get().is_none(), "one port block per fixture");
+        // On macOS a concurrent spawn in this same process can keep a
+        // just-closed UDP probe bound. Isolate libtest siblings through the
+        // last host rebind. Nextest processes still run side by side.
+        #[cfg(target_os = "macos")]
+        let host_case = {
+            static HOST_CASE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+            HOST_CASE
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
         for low in (20000..30000).step_by(usize::from(WIDTH)) {
             let Ok(lease) = UdpSocket::bind((Ipv6Addr::LOCALHOST, low)) else {
                 continue;
             };
             let ports = low..=low + (count - 1);
-            if ports.clone().all(unused) {
-                self.1.borrow_mut().push(lease);
-                return ports;
+            let Ok(holder) = UdpSocket::bind((Ipv4Addr::LOCALHOST, low)) else {
+                continue;
+            };
+            if ports.clone().skip(1).all(unused) {
+                self.1.get_or_init(|| PortLease {
+                    _socket: lease,
+                    #[cfg(target_os = "macos")]
+                    _host_case: host_case,
+                });
+                return (ports, holder);
             }
         }
         panic!("no available UDP block");
@@ -266,6 +296,22 @@ impl Process {
             .stdout(stdout)
             .spawn()
             .expect("service process");
+        Self::announced(child, log, name, started)
+    }
+
+    pub(super) fn with_shutdown_clock(folder: &Folder, port: u16) -> Self {
+        let started = Instant::now();
+        let child = Command::new(env!("CARGO_BIN_EXE_match-stand-in"))
+            .arg(&folder.0)
+            .arg(port.to_string())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("service with manual shutdown clock");
+        Self::announced(child, folder.0.join("clocked.out"), "clocked", started)
+    }
+
+    fn announced(child: Child, log: PathBuf, name: &str, started: Instant) -> Self {
         let mut server = Self {
             api: Api(0),
             child,
@@ -387,6 +433,11 @@ pub(super) struct Answer {
     pub(super) body: Value,
 }
 impl Answer {
+    pub(super) fn created_port(&self) -> u16 {
+        assert_eq!(self.status, 200, "create returned {}", self.body);
+        port(&self.body)
+    }
+
     pub(super) fn refusal(&self, reason: &str) {
         assert_eq!(self.body, json!({"reason": reason}), "HTTP {}", self.status);
     }

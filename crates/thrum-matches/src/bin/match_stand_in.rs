@@ -16,6 +16,9 @@ fn ticket_report(bind: &str, mode: &str) -> String {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1);
     let folder = PathBuf::from(args.next().ok_or("state folder is required")?);
+    if let Some(port) = args.next() {
+        return clocked_service(&folder, port.to_string_lossy().parse()?);
+    }
     let mode = std::fs::read_to_string(folder.join("mode")).unwrap_or_default();
     let bind = std::env::var("THRUM_HOST_BIND")?;
     let empty = std::env::var("THRUM_HOST_EMPTY_SECONDS")?;
@@ -104,5 +107,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         thread::sleep(Duration::from_millis(5));
     }
+    Ok(())
+}
+
+// Run the real service with a manual clock and a separate trace pipe. Only
+// the serving thread sees the stop edge and then waits for log completion.
+fn clocked_service(folder: &std::path::Path, port: u16) -> Result<(), Box<dyn std::error::Error>> {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    };
+    let config = thrum_matches::Config {
+        host: std::env::current_exe()?,
+        host_args: vec![folder.as_os_str().to_owned()],
+        ports: port..=port,
+        host_logs: true,
+        ..thrum_matches::Config::default()
+    };
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+    let owner = thread::current().id();
+    let phase = Arc::new(AtomicU64::new(0));
+    let watch = Arc::clone(&phase);
+    thrum_matches::serve(
+        listener,
+        config,
+        || {
+            let stopping = folder.join("shutdown").exists();
+            if stopping {
+                watch.store(1, Ordering::SeqCst);
+            }
+            stopping
+        },
+        move || {
+            if thread::current().id() == owner && phase.load(Ordering::SeqCst) != 0 {
+                match phase.fetch_add(1, Ordering::SeqCst) {
+                    1 => writeln!(io::stderr(), "stop at 0 ms").expect("stop trace"),
+                    2 => writeln!(io::stderr(), "draining at 0 ms").expect("clock trace"),
+                    3 => writeln!(io::stderr(), "draining at 900 ms").expect("clock trace"),
+                    4 => writeln!(io::stderr(), "still draining at 900 ms").expect("clock trace"),
+                    _ => {}
+                }
+            }
+            if phase.load(Ordering::SeqCst) >= 4 {
+                Duration::from_millis(900)
+            } else {
+                Duration::ZERO
+            }
+        },
+    )?;
     Ok(())
 }

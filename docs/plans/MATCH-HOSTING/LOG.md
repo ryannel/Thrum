@@ -108,3 +108,9 @@
   WP8.1 passed all 15 cases. WP8.2 passed five consecutive loaded runs, both concurrent runs and a measured
   low-load control. The quiet lock timed out, so the control used WP9's runnable-thread sampling.
   See .orchestrate/evidence/MATCH-HOSTING/WP8/summary.md and item.log.
+- 2026-12-14 WP8 after review. The log reader now waits through 900 ms of manual shutdown time.
+  The blocked-pipe and HTTP status tests rejected separate early-discard and valid-ticket 503 faults.
+  The allocator retains the external socket. A Mac probe reproduced UDP rebind failures during same-process
+  spawns. Host fixtures sharing a process now take turns. The original 503's cause remains unknown.
+  All 15 passed five loaded runs, the quiet control, both concurrent runs and ten shared-process pairs.
+  See .orchestrate/evidence/MATCH-HOSTING/WP8/repair/summary.md.

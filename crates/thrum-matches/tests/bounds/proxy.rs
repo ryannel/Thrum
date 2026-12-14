@@ -144,6 +144,7 @@ fn shared_proxy_admission_leaves_room_for_a_friend_before_busy_replies_finish() 
     cfg.origins = vec![ORIGIN.into()];
     let service = InProcess::start(cfg);
     let live = service.api.create();
+    live.created_port();
     let body = json!({"rule_set": RULE, "code": live.body["code"]}).to_string();
     let origin = format!("Origin: {ORIGIN}\r\n");
     let allow = format!("Access-Control-Allow-Origin: {ORIGIN}");

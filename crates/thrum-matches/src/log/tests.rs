@@ -45,12 +45,23 @@ fn shutdown_discards_queued_data_if_the_sink_never_responds() {
     });
     let shared = Arc::clone(&writer.shared);
     log.event("in flight".into());
-    blocked
-        .recv_timeout(Duration::from_secs(2))
-        .expect("writer entered the sink");
+    blocked.recv().expect("writer entered the sink");
     log.event("queued".into());
     drop(log);
-    writer.finish_by(Instant::now());
+    let stopping = Duration::from_secs(7);
+    let deadline = stopping + STOP_WINDOW;
+    let reads = std::cell::Cell::new(0);
+    writer.finish(stopping, &|| {
+        let queue = shared.queue.lock().expect("log queue");
+        assert_eq!(queue.rows.len(), 1);
+        reads.set(reads.get() + 1);
+        if reads.get() == 1 {
+            deadline.saturating_sub(Duration::from_millis(1))
+        } else {
+            deadline
+        }
+    });
+    assert_eq!(reads.get(), 2);
     {
         let queue = shared.queue.lock().expect("log queue");
         assert!(queue.rows.is_empty() && queue.bytes == 0 && queue.closed);
