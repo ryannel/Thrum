@@ -173,6 +173,43 @@ pub(super) struct CasterDraw {
     pub(super) instances: u32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum CasterCommand {
+    Indirect {
+        member_offset: u32,
+        args_offset: u64,
+    },
+    Direct {
+        member_offset: u32,
+        index_start: u32,
+        index_end: u32,
+        base_vertex: i32,
+        instances: u32,
+    },
+}
+
+/// Choose the encoded Sun caster draw. Indirect submissions always run so the
+/// GPU retains ownership of culled counts; direct submissions skip known
+/// zero-instance draws without skipping the pass clear or contributions.
+pub(super) fn caster_command(draw: &CasterDraw, culled: bool) -> Option<CasterCommand> {
+    if culled {
+        Some(CasterCommand::Indirect {
+            member_offset: draw.member_offset,
+            args_offset: u64::from(draw.bucket) * crate::visibility::ARGS_BYTES,
+        })
+    } else if draw.instances == 0 {
+        None
+    } else {
+        Some(CasterCommand::Direct {
+            member_offset: draw.member_offset,
+            index_start: draw.indices.start,
+            index_end: draw.indices.end,
+            base_vertex: draw.base_vertex,
+            instances: draw.instances,
+        })
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum CasterContribution<'a> {
     Main(&'a dyn SceneContribution, SecondaryShadowCascade),
@@ -562,18 +599,29 @@ impl ShadowPrepared {
         pass.set_bind_group(1, instances, &[]);
         pass.set_index_buffer(casters.indices.slice(..), wgpu::IndexFormat::Uint32);
         for draw in casters.draws {
-            if let Some((list, args)) = casters.culled {
-                pass.set_bind_group(2, list, &[draw.member_offset]);
-                pass.draw_indexed_indirect(
-                    args,
-                    u64::from(draw.bucket) * crate::visibility::ARGS_BYTES,
-                );
-                continue;
+            match caster_command(draw, casters.culled.is_some()) {
+                Some(CasterCommand::Indirect {
+                    member_offset,
+                    args_offset,
+                }) => {
+                    let (list, args) = casters.culled.expect("indirect draw requires culled args");
+                    pass.set_bind_group(2, list, &[member_offset]);
+                    pass.draw_indexed_indirect(args, args_offset);
+                }
+                Some(CasterCommand::Direct {
+                    member_offset,
+                    index_start,
+                    index_end,
+                    base_vertex,
+                    instances,
+                }) => {
+                    if let Some(members) = casters.members {
+                        pass.set_bind_group(2, members, &[member_offset]);
+                    }
+                    pass.draw_indexed(index_start..index_end, base_vertex, 0..instances);
+                }
+                None => (),
             }
-            if let Some(members) = casters.members {
-                pass.set_bind_group(2, members, &[draw.member_offset]);
-            }
-            pass.draw_indexed(draw.indices.clone(), draw.base_vertex, 0..draw.instances);
         }
         match contribution {
             Some(CasterContribution::Main(contribution, cascade)) => {

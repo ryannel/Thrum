@@ -579,3 +579,35 @@ fn sun_cascade_layout_packs_height_support_and_solar_lower_limb() {
         assert!(ray.y >= lower - f32::EPSILON);
     }
 }
+
+#[test]
+fn caster_command_skips_empty_direct_draws_and_keeps_indirect_submissions() {
+    let empty = CasterDraw {
+        bucket: 2,
+        member_offset: 16,
+        indices: 0..36,
+        base_vertex: 4,
+        instances: 0,
+    };
+    let populated = CasterDraw {
+        instances: 3,
+        ..empty.clone()
+    };
+    assert_eq!(caster_command(&empty, false), None);
+    assert_eq!(
+        caster_command(&populated, false),
+        Some(CasterCommand::Direct {
+            member_offset: 16,
+            index_start: 0,
+            index_end: 36,
+            base_vertex: 4,
+            instances: 3,
+        })
+    );
+    let expected_indirect = Some(CasterCommand::Indirect {
+        member_offset: 16,
+        args_offset: 2 * crate::visibility::ARGS_BYTES,
+    });
+    assert_eq!(caster_command(&empty, true), expected_indirect);
+    assert_eq!(caster_command(&populated, true), expected_indirect);
+}

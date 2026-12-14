@@ -17,6 +17,10 @@ pub use governor::{GovernorBrowser, create_governor_game};
 mod light_probe;
 #[cfg(feature = "draw-probe")]
 pub use light_probe::{BrowserLightProbe, create_light_list_probe};
+#[cfg(feature = "draw-probe")]
+mod sun_shadow_probe;
+#[cfg(feature = "draw-probe")]
+pub use sun_shadow_probe::run_sun_shadow_probe;
 mod nav_store;
 pub use nav_store::{CookedNavStore, fetch_cooked_nav_store};
 #[cfg(feature = "proving")]
