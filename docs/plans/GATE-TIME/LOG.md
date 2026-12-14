@@ -712,3 +712,9 @@
   the checkout, run a macOS Windows workspace type-check under `Part::Compile`, evict `target/x86_64-pc-windows-msvc`
   in `merge_verify.py`, shorten Done headings in `PLAN.md`, and add one assumption.
   [Design](DESIGN.md#a-non-apple-type-check-runs-before-a-merge-that-compiles-rust-wp49) · [Planning record](../../../.orchestrate/evidence/GATE-TIME/planning/wp49-cross-target-guard-2026-12-14.md)
+- 2026-12-14 Revised after design review at `fabd56b58b1d` (4 Must Fix, 2 Suggestions). (1) `sim2d_profile.py check`
+  walks registered `rule_package` entries with `default-features = false` (WP48.2). (2) Aligned one-hop unified
+  `package_inputs` exclusions for `thrum-cook`/`thrum-asset-gpu` and `thrum-render` (WP48.2). (3) Scoped WP48.3's `ask`
+  to WP48 and added guard/fixture-only commits to WP40.1(2). (4) Named `scripts/test_merge_verify.py` in WP48/WP49;
+  took Suggestions 5 and 6 (WP49 table/proof sync, atomic shim renames, zero executed build scripts).
+  [Detail](../../../.orchestrate/evidence/GATE-TIME/design-revision-2026-12-14.md).
