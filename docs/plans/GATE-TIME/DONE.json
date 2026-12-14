@@ -1724,16 +1724,16 @@
           "statement": "A `cpu` case behind a Cargo feature runs in the CPU tiers. The selection's tests show: (1) a change in a package that has a feature line in `.config/long-tests.txt` selects that line's `cpu` cases beside the package's workspace cases; (2) a change that does not reach the package selects none of them; (3) `./dev check-all` selects every feature line's `cpu` cases; (4) a `cpu` case listed under both a feature line and `workspace` is selected once; (5) a `device` case of a feature line is selected by neither command; (6) `./dev long-tests` selects each feature line's `device` cases and none of its `cpu` cases. Guard: tests in xtask whose names contain `feature_cpu_cases`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/feature_cpu_cases/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP45/items.log"
         },
         {
           "id": "WP45.2",
           "statement": "After its test build, `./dev check` compares the cases its built test binaries list with the inventory, and `./dev check-all` does so for every binary; listing runs no test. Fixtures of binary listings and inventory rows show: (1) a listed case with no row fails the check and names the case, as a further use of a test-generating macro leaves; (2) a selected row that no binary lists fails and names the row, as a renamed inline module leaves; (3) listings and rows that agree pass, an ignored case included; (4) a row of a package the check did not build is not judged. Guard: tests in xtask whose names contain `inventory_matches_harness`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/inventory_matches_harness/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP45/items.log"
         },
         {
           "id": "WP45.3",
