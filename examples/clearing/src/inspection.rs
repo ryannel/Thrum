@@ -368,6 +368,11 @@ fn realtime(
     loop {
         let next = clock.next_opportunity();
         let elapsed = next.scenario_time.as_secs_f32();
+        // A late opportunity may fall beyond the last legal herd sample.
+        // Stop at the take boundary without changing the elapsed clock.
+        if super::herd::enabled() && elapsed >= seconds {
+            break;
+        }
         drain(scene, directory, &mut ledger, &mut pending)?;
         // Leave headroom in the tap. A busy readback costs a real opportunity.
         if pending.len() < 3 {
@@ -519,6 +524,16 @@ fn shadow_reach(
         .find(|k| k.name.ends_with("view Sun reach metres"))
         .ok_or("pool reach control")?;
     let mut log = File::create(output.join("reach.txt"))?;
+    let cascades = scene
+        .host()
+        .quality_knobs()
+        .into_iter()
+        .find(|k| k.name.ends_with("view Sun cascade count"))
+        .ok_or("pool cascades control")?;
+    scene
+        .host_mut()
+        .set_quality_knob(&cascades.name, 2)
+        .map_err(|e| format!("{e:?}"))?;
     let mut witnessed = false;
     for time in [1., 5., 8.] {
         parameters(scene, 2, time)?;

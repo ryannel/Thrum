@@ -123,12 +123,19 @@ pub(super) fn build(measure: bool, tiers: bool) -> Result<Built, Box<dyn Error>>
     let ground = clearing();
     let (game, stats) = game.with_skinned_meshes(ground, skins, measure)?;
     let follow = Arc::clone(&state);
+    let probe_reach = std::env::var_os("THRUM_HERD_REACH").is_some();
     let game = game.with_endpoint_camera(move |source, alpha| {
         let (tick, a) = clock(&follow, source.tick, alpha);
-        camera(
-            follow.shot.load(Ordering::Relaxed),
-            (tick as f32 + a) / TICK_RATE,
-        )
+        let t = (tick as f32 + a) / TICK_RATE;
+        let shot = follow.shot.load(Ordering::Relaxed);
+        if probe_reach && shot == 2 {
+            // Look along the bank with the two frusta above and below it.
+            // Casters between them can reach the reflected receivers alone.
+            let height = 3. + t;
+            Camera::look_at([12., height, 1.2], [12., height, -20.], 16.)
+        } else {
+            camera(shot, t)
+        }
     });
     let mirror = Pool::new(PoolPlane {
         level: 0.,
