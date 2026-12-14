@@ -1,6 +1,28 @@
 {
   "module": "PLATFORM-RUNTIME-WEB",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md",
+    "commit": "58fb669c22ce1561cca806b33940645f4efbbacc",
+    "hash": "d9b2c345fefe5d2755b4a5a0a148583479a6fe34863df568cf53b58beb7be660",
+    "by": "review",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
+    "effort": "medium",
+    "observed": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "cli": "codex-cli 0.177.4",
+    "path": "headless",
+    "usage": {
+      "input": 70337,
+      "cached": 829506,
+      "output": 3220,
+      "turns": 1
+    },
+    "at": "2026-12-14T05:33:22Z"
+  },
   "work_packages": {
     "WP2": {
       "definitions": "681b0ad2f0d1b32599973052183235444eed1dad1cac4a1efe493ee84910a25c",
