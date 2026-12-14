@@ -1405,8 +1405,8 @@
           "target": "mac-metal",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render -E 'test(/ground_fog_sun_visibility/)' --no-tests=fail --test-threads 1",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP25/review.md"
         },
         {
           "id": "WP25.2",
