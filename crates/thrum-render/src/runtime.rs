@@ -809,6 +809,7 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     visual_owner: Arc<()>,
     contribution: Option<Box<dyn SceneContribution>>,
     contribution_error: Option<String>,
+    reprepare_waiting: bool,
     creations: creation::Ledger,
     initial_preparation: InitialPreparation,
     #[cfg(feature = "creation-counters")]
@@ -1521,6 +1522,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             visual_owner: Arc::new(()),
             contribution: None,
             contribution_error: None,
+            reprepare_waiting: false,
             creations: capabilities.site().ledger(),
             initial_preparation: InitialPreparation::Pending,
             #[cfg(feature = "creation-counters")]
@@ -2097,13 +2099,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.commit_governor(now)?;
         let advanced = self.world.advance(now)?;
         let report = self.record_world_advance(&advanced);
+        self.advance_repreparation()?;
         self.ask_tick_stage_for_view()?;
-        // Both split encoding and direct submission use this boundary. Only replace
-        // slots after all submitted work has drained. While draining, admission
-        // skips the optional view and the world keeps ticking.
-        if self.reprepare_pending() && self.pending_frames() == 0 {
-            self.reprepare_scene_contribution()?;
-        }
         Ok(AdvancedFrame {
             host: Some(self),
             report: Some(report),

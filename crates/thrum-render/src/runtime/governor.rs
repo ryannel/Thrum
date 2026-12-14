@@ -100,10 +100,27 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         }
     }
 
-    pub(super) fn reprepare_pending(&self) -> bool {
-        self.contribution
+    // Decide once per world advance, before either serial path reserves a slot.
+    // Tick work continues while submitted views drain or materials validate.
+    pub(super) fn advance_repreparation(&mut self) -> Result<(), FrameError> {
+        if self
+            .contribution
             .as_ref()
             .is_some_and(|entry| entry.wants_reprepare())
+        {
+            self.reprepare_waiting = true;
+            if self.pending_frames() != 0 {
+                return Ok(());
+            }
+            self.reprepare_scene_contribution()?;
+        }
+        if self.reprepare_waiting {
+            self.reprepare_waiting = self
+                .contribution
+                .as_mut()
+                .is_some_and(|entry| !entry.reprepare_ready());
+        }
+        Ok(())
     }
 
     /// Report whether the last submitted 3D frame retained view, soft-Sun and ambient histories.

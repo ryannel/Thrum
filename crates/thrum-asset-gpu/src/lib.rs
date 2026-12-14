@@ -1535,6 +1535,18 @@ impl SceneContribution for CookedAssets {
         }
     }
 
+    fn reprepare_ready(&mut self) -> bool {
+        // Rebuilding secondary surfaces retargets the accepted material. A
+        // frame drawn with the built-in shader here would flash the fallback
+        // across the entire mesh until validation completes in the browser.
+        let Some(live) = &mut self.live else {
+            return true;
+        };
+        self.material
+            .frame_boundary(&mut live.material, (live.generation, self.epoch));
+        live.material.is_some() || !self.material.restoring()
+    }
+
     fn secondary_views_enabled(&self) -> bool {
         !self.config.meshes.is_empty()
             || !self.config.skinned.is_empty()

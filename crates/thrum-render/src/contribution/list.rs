@@ -450,6 +450,9 @@ impl SceneContribution for SceneContributions {
             entry.stage_reprepare(sun_path.as_deref_mut());
         }
     }
+    fn reprepare_ready(&mut self) -> bool {
+        self.entries.iter_mut().all(|entry| entry.reprepare_ready())
+    }
     fn wants_reprepare(&self) -> bool {
         self.entries.iter().any(|entry| entry.wants_reprepare())
     }
