@@ -487,8 +487,8 @@
           "statement": "In the proving ground's herd take, 2,000 fixture animals stand, walk and trot over open ground at different speeds and headings, moved by a seeded rule in the example, and are animated from beside the camera to the far edge of the ground, in the main view, in their shadows and in a mirror.",
           "inspect": "Run the herd take in hardware Chrome: 2,000 fixture animals standing, walking and trotting over open ground. Inspect T2 fixed and realtime sequences at normal size: a wide shot of the whole herd, a camera travel from the far edge to beside one animal and back, and a shot into the mirror. 1. Seen whole, does this read as a herd of living animals from the nearest to the farthest, as the crowd reference reads as individuals at every distance? 2. As the camera closes on an animal and draws away again, does it keep its stride, with no pop, change of pose or change of step that you can see? 3. Are the far animals out of step with one another, with legs that move at the pace they travel? 4. Do the far animals' shadows move with their bodies, and does an animal seen only in the mirror keep animating? 5. Do moving far animals stay sharp, with no smear or ghost trailing them? 6. Does the realtime sequence run without a visible hitch while the whole herd is in view?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP3/chrome-inspection.md",
           "verdict": "",
           "review": ""
         },
