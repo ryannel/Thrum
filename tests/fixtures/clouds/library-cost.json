@@ -1767,5 +1767,6 @@
     "native/fair/tests/fixtures/clouds/placed-cost.json/sky/synthetic Sun shadow near": "Matched view pass from 334.4 to 708.9 \u00b5s. Current absent arm: 781.4 \u00b5s. The earlier arm may omit World light or Shapes. The named comparison measures the increase under load and leaves isolated attribution to the performance phase.",
     "native/fair/tests/fixtures/clouds/placed-cost.json/sky/synthetic exposure resolve": "Matched view pass from 47.1 to 63.1 \u00b5s. Current absent arm: 35.6 \u00b5s. The earlier arm may omit World light or Shapes. The named comparison measures the increase under load and leaves isolated attribution to the performance phase.",
     "native/fair/tests/fixtures/clouds/placed-cost.json/sky/temporal exposure texture": "Matched view pass from 1564.2 to 3156.4 \u00b5s. Current absent arm: 2937.7 \u00b5s. The earlier arm may omit World light or Shapes. The named comparison measures the increase under load and leaves isolated attribution to the performance phase."
-  }
+  },
+  "disposition_origin": "script"
 }

@@ -1251,5 +1251,6 @@
         "whole frame": "103.607 ms against 8.333 ms. Current off 9.738 ms, WP14 occupied 149.438 ms. 921600 rays at 128.94 mean samples. Far transport clips at the last surface stop and skips empty intervals. The low deck occupies a shorter altitude interval than the high cloud bank. Device load was shared."
       }
     }
-  ]
+  ],
+  "disposition_origin": "script"
 }

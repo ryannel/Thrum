@@ -1041,5 +1041,6 @@
     "Sky/synthetic Sun shadow near": "58.2 to 431.1 \u00b5s. Fresh Sky control: 58.2 \u00b5s. The matched arms share the pass. The timing alone does not isolate scheduling or contention from pass work. Retain this comparison for tuning.",
     "Sky/synthetic cluster build": "55.0 to 118.3 \u00b5s. Fresh Sky control: 55.0 \u00b5s. The matched arms share the pass. The timing alone does not isolate scheduling or contention from pass work. Retain this comparison for tuning.",
     "Sky/synthetic forward opaque": "644.0 to 1307.8 \u00b5s. Fresh Sky control: 644.0 \u00b5s. The matched arms share the pass. The timing alone does not isolate scheduling or contention from pass work. Retain this comparison for tuning."
-  }
+  },
+  "disposition_origin": "script"
 }

@@ -162,6 +162,13 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
+        "test_cloud_cost.py",
+        Inputs {
+            paths: &["tests/fixtures/clouds/"],
+            packages: &[],
+        },
+    ),
+    (
         "test_evidence_store.py",
         Inputs {
             paths: &[],

@@ -5350,5 +5350,6 @@
     "low-sun/overcast/tests/fixtures/clouds/placed-cost.json/sky/cloud placed weather map": "Matched view pass from 89.2 to 301.4 \u00b5s. The earlier arm may omit World light or Shapes. The named comparison measures the increase under load and leaves isolated attribution to the performance phase.",
     "low-sun/overcast/tests/fixtures/clouds/placed-cost.json/sky/cloud trace": "Matched view pass from 55504.3 to 73634.3 \u00b5s. The earlier arm may omit World light or Shapes. The named comparison measures the increase under load and leaves isolated attribution to the performance phase.",
     "low-sun/overcast/tests/fixtures/clouds/placed-cost.json/sky/trace scales faster than counted samples": "Trace time ratio 1.327, ray-sample ratio 0.217. The trace counter counts empty and occupied steps alike and excludes nested light and placed-volume reads. Those costs and shared load remain unisolated."
-  }
+  },
+  "disposition_origin": "script"
 }

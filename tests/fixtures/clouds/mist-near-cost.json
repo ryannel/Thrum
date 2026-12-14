@@ -834,5 +834,6 @@
     "synthetic tone encode": "Same declared pipelines, dimensions and camera: 19.538 ms at zero amount and 30.782 ms with occupied mist and bank. Occupancy adds actual density, Sun-path and in-scatter work while clear skips it. Small or unrelated deltas can include shared load; all measured named passes are retained.",
     "synthetic transform history": "Same declared pipelines, dimensions and camera: 0.481 ms at zero amount and 0.643 ms with occupied mist and bank. Occupancy adds actual density, Sun-path and in-scatter work while clear skips it. Small or unrelated deltas can include shared load; all measured named passes are retained.",
     "temporal exposure texture": "Same declared pipelines, dimensions and camera: 17.607 ms at zero amount and 26.986 ms with occupied mist and bank. Occupancy adds actual density, Sun-path and in-scatter work while clear skips it. Small or unrelated deltas can include shared load; all measured named passes are retained."
-  }
+  },
+  "disposition_origin": "script"
 }

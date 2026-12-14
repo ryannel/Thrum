@@ -1294,5 +1294,6 @@
     }
   ],
   "investigation": "The default first submission crosses the 8.333 ms refresh interval. The type-set plane removes three weather-column reads per lit sample. The unchanged first-fill ray grid is the same at all strides; slower-rate alternatives reduce later rays but retain full-size composition. First-fill weather and all Sun windows run together. Named pass costs, stride and local-Sun controls, and resource estimates are compared in M3-cost.md. This run was under load.",
-  "estimates": "CLOUDS DESIGN: weather <0.1 ms, Sun 0.1\u20130.2 ms, ground <0.05 ms, resolve 0.1\u20130.2 ms, compose 0.2\u20130.4 ms, total 47 MiB. Trace is measured."
+  "estimates": "CLOUDS DESIGN: weather <0.1 ms, Sun 0.1\u20130.2 ms, ground <0.05 ms, resolve 0.1\u20130.2 ms, compose 0.2\u20130.4 ms, total 47 MiB. Trace is measured.",
+  "disposition_origin": "script"
 }

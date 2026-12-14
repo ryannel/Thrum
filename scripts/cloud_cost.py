@@ -44,6 +44,110 @@ DECK_PRESETS = ('fair', 'broken', 'overcast')
 RANGE_PRESETS = ('clear', *DECK_PRESETS)
 WORLD_LIGHT_PASSES = ('cloud sky overlay', 'atmosphere diffuse irradiance',
                       *(f'atmosphere reflection mip {mip}' for mip in range(7)))
+DISPOSITION_ORIGIN_BUILDER = 'builder'
+DISPOSITION_ORIGIN_SCRIPT_LEGACY = 'script'
+
+
+def disposition_path(record_path):
+    path = Path(record_path)
+    return path.with_name(f'{path.stem}-dispositions.json')
+
+
+def relative_source(path):
+    resolved = Path(path).resolve()
+    try:
+        return str(resolved.relative_to(ROOT.resolve()))
+    except ValueError:
+        return str(path)
+
+
+def is_legacy_script_record(record):
+    return record.get('disposition_origin') == DISPOSITION_ORIGIN_SCRIPT_LEGACY
+
+
+def open_tripwire_dispositions(scene, flags):
+    return {
+        key: {
+            'status': 'open',
+            'scene': scene,
+            'row': info['row'],
+            'measurement': info['measurement'],
+            'source': None,
+            'found': None,
+            'follow_up': None,
+        }
+        for key, info in flags.items()
+    }
+
+
+def load_builder_dispositions(record_path):
+    path = disposition_path(record_path)
+    if not path.exists():
+        return None, None
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        raise ValueError(f'{relative_source(path)}: dispositions file must be a JSON object')
+    return data, relative_source(path)
+
+
+def resolve_tripwire_dispositions(scene, flags, record_path=None):
+    supplied, source = load_builder_dispositions(record_path) if record_path is not None else (None, None)
+    if supplied is None:
+        supplied = {}
+    stale = sorted(set(supplied) - set(flags))
+    if stale:
+        raise ValueError(
+            f'{scene}: stale tripwire disposition(s) in {source} for flags that did not trip: '
+            + ', '.join(stale)
+        )
+    if not flags:
+        return {}
+    open_flags = []
+    invalid_flags = []
+    resolved = {}
+    for key in sorted(flags):
+        info = flags[key]
+        if key not in supplied:
+            open_flags.append(f'{scene} [{info["row"]}] {key}')
+            continue
+        entry = supplied[key]
+        found = entry.get('found') if isinstance(entry, dict) else None
+        follow_up = entry.get('follow_up') if isinstance(entry, dict) else None
+        if (not isinstance(found, str) or not found.strip()
+                or not isinstance(follow_up, str) or not follow_up.strip()):
+            invalid_flags.append(f'{scene} [{info["row"]}] {key}')
+            continue
+        resolved[key] = {
+            'status': 'closed',
+            'scene': scene,
+            'row': info['row'],
+            'measurement': info['measurement'],
+            'source': source,
+            'found': found.strip(),
+            'follow_up': follow_up.strip(),
+        }
+    if invalid_flags:
+        raise ValueError(
+            f'{scene}: empty or incomplete tripwire disposition(s) in {source} '
+            '(each requires non-empty found and follow_up): ' + ', '.join(invalid_flags)
+        )
+    if open_flags:
+        expected = (relative_source(disposition_path(record_path))
+                    if record_path is not None else 'a companion *-dispositions.json file')
+        raise ValueError(
+            f'{scene}: open tripwire flag(s) without builder disposition in {expected}: '
+            + ', '.join(open_flags)
+        )
+    return resolved
+
+
+def apply_builder_dispositions(record, scene, flags, record_path=None, require_dispositions=True):
+    record['disposition_origin'] = DISPOSITION_ORIGIN_BUILDER
+    if require_dispositions:
+        record['tripwire_dispositions'] = resolve_tripwire_dispositions(
+            scene, flags, record_path=record_path)
+    else:
+        record['tripwire_dispositions'] = open_tripwire_dispositions(scene, flags)
 
 
 def run(command, **kwargs):
@@ -223,30 +327,14 @@ def range_tripwires(rows, references):
     return wakes
 
 
-def investigate_range(tripwires):
-    notes = {}
-    for name, values in tripwires.items():
-        if name.endswith('/refresh interval'):
-            leaders = ', '.join(f'{key} {spent / 1e6:.3f} ms' for key, spent in values['largest'].items())
-            notes[name] = (f"Same-view absent {values['absent_ns'] / 1e6:.3f} ms, visible "
-                           f"{values['visible_ns'] / 1e6:.3f} ms, first resident "
-                           f"{values['first_ns'] / 1e6:.3f} ms. Largest intervals: {leaders}.")
-        elif 'sample_ratio' in values:
-            notes[name] = (f"Trace time ratio {values['trace_ratio']:.3f}, ray-sample ratio "
-                           f"{values['sample_ratio']:.3f}. The trace counter counts empty and occupied "
-                           "steps alike and excludes nested light and placed-volume reads. Those costs "
-                           "and shared load remain unisolated.")
-        else:
-            absent = values['absent_ns']
-            comparison = f" Current absent arm: {absent / 1e3:.1f} µs." if positive(absent) else ''
-            notes[name] = (f"Matched view pass from {values['reference_ns'] / 1e3:.1f} to "
-                           f"{values['visible_ns'] / 1e3:.1f} µs.{comparison} The earlier arm may "
-                           "omit World light or Shapes. The named comparison measures the increase "
-                           "under load and leaves isolated attribution to the performance phase.")
-    return notes
+def range_tripwire_flags(triggers):
+    return {
+        name: {'row': '/'.join(name.split('/')[:2]), 'measurement': values}
+        for name, values in triggers.items()
+    }
 
 
-def validate_range(record, refs):
+def validate_range(record, refs, record_path=None, require_dispositions=True):
     if record['references'] != refs:
         raise ValueError('range record must carry the retained earlier pairs')
     rows = record['runs']
@@ -277,14 +365,24 @@ def validate_range(record, refs):
                 or not positive(row['first_submission']['whole_frame_gpu_ns'])):
             raise ValueError(f"{view}/{row['preset']} is missing cloud work, lighting or library residency")
     triggered = range_tripwires(rows, refs)
-    if record['tripwires'] != triggered or record['investigation'] != investigate_range(triggered):
-        raise ValueError('range tripwires must each include their measured investigation')
+    if record['tripwires'] != triggered:
+        raise ValueError('range tripwires disagree with measured runs')
+    if is_legacy_script_record(record):
+        notes = record.get('investigation')
+        if (not isinstance(notes, dict) or set(notes) != set(triggered)
+                or any(not isinstance(text, str) or not text.strip() for text in notes.values())):
+            raise ValueError('legacy range record is missing script-written investigation text')
+    else:
+        apply_builder_dispositions(
+            record, 'range', range_tripwire_flags(triggered),
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
-def range_cost(check):
+def range_cost(check, output=None):
     refs = range_references()
     if check:
-        validate_range(json.loads(FIXTURES['range'].read_text()), refs)
+        validate_range(json.loads(FIXTURES['range'].read_text()), refs, record_path=FIXTURES['range'])
     revision = run(['git', 'rev-parse', 'HEAD'])
     before = os.getloadavg()
     rows = measure('range')
@@ -295,8 +393,8 @@ def range_cost(check):
               'load': {'before': before, 'after': os.getloadavg()},
               'build': 'release, capture off, portable Metal, World light with library',
               'references': refs, 'runs': rows, 'tripwires': triggers,
-              'investigation': investigate_range(triggers)}
-    validate_range(record, refs)
+              'disposition_origin': DISPOSITION_ORIGIN_BUILDER}
+    validate_range(record, refs, record_path=output or FIXTURES['range'], require_dispositions=check)
     return record
 
 
@@ -332,7 +430,7 @@ def measure_library():
     return rows
 
 
-def validate_library(record, refs):
+def validate_library(record, refs, record_path=None, require_dispositions=True):
     if record['references'] != refs:
         raise ValueError('library record must retain the last comparators at the same view')
     rows = record['runs']
@@ -373,14 +471,24 @@ def validate_library(record, refs):
     if record['stack_bytes'] != inventory:
         raise ValueError('stack byte summary disagrees with the two device inventories')
     triggers = range_tripwires(rows, refs)
-    if record['tripwires'] != triggers or record['investigation'] != investigate_range(triggers):
-        raise ValueError('each library tripwire needs its measured investigation')
+    if record['tripwires'] != triggers:
+        raise ValueError('library tripwires disagree with measured runs')
+    if is_legacy_script_record(record):
+        notes = record.get('investigation')
+        if (not isinstance(notes, dict) or set(notes) != set(triggers)
+                or any(not isinstance(text, str) or not text.strip() for text in notes.values())):
+            raise ValueError('legacy library record is missing script-written investigation text')
+    else:
+        apply_builder_dispositions(
+            record, 'library', range_tripwire_flags(triggers),
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
-def library_cost(check):
+def library_cost(check, output=None):
     refs = library_references()
     if check:
-        validate_library(json.loads(FIXTURES['library'].read_text()), refs)
+        validate_library(json.loads(FIXTURES['library'].read_text()), refs, record_path=FIXTURES['library'])
     commit = run(['git', 'rev-parse', 'HEAD'])
     before = os.getloadavg()
     rows = measure_library()
@@ -392,20 +500,22 @@ def library_cost(check):
     record = dict(commit=commit, machine=platform.platform(), load={'before': before, 'after': os.getloadavg()},
                   build='release, capture off, Metal, World light with twelve shapes and the growth track',
                   references=refs, runs=rows, stack_bytes=stack_bytes, tripwires=triggers,
-                  investigation=investigate_range(triggers))
-    validate_library(record, refs)
+                  disposition_origin=DISPOSITION_ORIGIN_BUILDER)
+    validate_library(record, refs, record_path=output or FIXTURES['library'], require_dispositions=check)
     return record
 
 
-def validate(record,scene='shade'):
-    for key in ['commit', 'load', 'machine', 'build', 'runs', 'investigation']:
+def validate(record, scene='shade', record_path=None, require_dispositions=True):
+    for key in ['commit', 'load', 'machine', 'build', 'runs']:
         if key not in record:
             raise ValueError(f'cost record lacks {key}')
+    if is_legacy_script_record(record) and 'investigation' not in record:
+        raise ValueError('cost record lacks investigation')
     if scene == 'placed':
-        validate_placed(record)
+        validate_placed(record, record_path=record_path, require_dispositions=require_dispositions)
         return
     if scene == 'decks':
-        validate_first_frame(record)
+        validate_first_frame(record, scene='decks', record_path=record_path, require_dispositions=False)
         if [row.get('preset') for row in record['runs']] != [None, *DECK_PRESETS]:
             raise ValueError('expected absent, fair, broken and overcast paired arms')
         if any(row.get('view_angles') != record['runs'][0].get('view_angles')
@@ -413,14 +523,20 @@ def validate(record,scene='shade'):
                for row in record['runs']):
             raise ValueError('expected the same noon view in every arm')
         if record.get('deck_tripwires') != deck_tripwires(record['runs']):
-            raise ValueError('deck tripwires lack their paired pass and work investigation')
-        if 'reference_investigation' in record:
-            expected_investigation = investigate_decks(record['runs'], record['deck_tripwires'])
-            if record['investigation'] != expected_investigation:
-                raise ValueError('deck investigation does not describe the measured pair')
+            raise ValueError('deck tripwires disagree with measured runs')
+        flags = deck_tripwire_flags(record['runs'], record['deck_tripwires'])
+        if is_legacy_script_record(record):
+            if flags and (not isinstance(record.get('investigation'), str) or not record['investigation'].strip()):
+                raise ValueError('legacy deck record lacks investigation text')
+        else:
+            apply_builder_dispositions(
+                record, 'decks', flags,
+                record_path=record_path, require_dispositions=require_dispositions,
+            )
         return
     if scene in ('first-frame', 'low-sun'):
-        validate_first_frame(record)
+        validate_first_frame(
+            record, scene=scene, record_path=record_path, require_dispositions=require_dispositions)
         if scene == 'low-sun':
             validate_low_sun(record)
         return
@@ -448,28 +564,43 @@ def validate(record,scene='shade'):
                 raise ValueError('missing Shade pass workload or accumulated GPU timing')
     if record.get('references') != shade_references():
         raise ValueError('missing the comparable Shade measurements')
-    if record['investigation'] != investigate_shade(record):
-        raise ValueError('each Shade cost tripwire needs its measured investigation')
+    flags = shade_tripwires(record)
+    if is_legacy_script_record(record):
+        notes = record.get('investigation')
+        if (not isinstance(notes, dict) or set(notes) != set(flags)
+                or any(not isinstance(text, str) or not text.strip() for text in notes.values())):
+            raise ValueError('legacy Shade record is missing script-written investigation text')
+    else:
+        apply_builder_dispositions(
+            record, 'shade', flags,
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
 def shade_references():
     return json.loads((ROOT / 'tests/fixtures/clouds/shade-cost-references.json').read_text())
 
 
-def investigate_shade(record):
+def shade_tripwires(record):
     rows = record['runs']
-    notes = {}
+    flags = {}
     refresh = 1e9 / 120
     off = rows[0]
     for row in rows:
         frame = row['whole_frame_gpu_ns']
         speed = row['weather_speed']
+        row_label = f'{row["selection"]} {speed}x'
         if frame > refresh:
             passes = sorted(named_passes(row).items(), key=lambda item: -item[1])[:3]
-            leaders = ', '.join(f'{name} {value / 1e6:.3f} ms' for name, value in passes)
-            notes[f'{row["selection"]} {speed}x frame'] = (
-                f'{frame / 1e6:.3f} ms versus {off["whole_frame_gpu_ns"] / 1e6:.3f} ms without clouds. '
-                f'Largest pass intervals under shared load: {leaders}.')
+            flags[f'{row["selection"]} {speed}x frame'] = {
+                'row': row_label,
+                'measurement': {
+                    'whole_frame_gpu_ns': frame,
+                    'absent_whole_frame_gpu_ns': off['whole_frame_gpu_ns'],
+                    'refresh_ns': refresh,
+                    'largest_passes_ns': dict(passes),
+                },
+            }
         for name, field in [('weather volume', 'maximum_weather_volume_fill_ns'),
                             ('Sun path', 'maximum_sun_refill_ns')]:
             value = row.get(field, 0)
@@ -477,13 +608,19 @@ def investigate_shade(record):
                 passes = named_passes(row)
                 mean = passes['cloud weather volume'] if name == 'weather volume' else sum(
                     interval for label, interval in passes.items() if label.startswith('cloud Sun path '))
-                notes[f'{speed}x {name} fill'] = (
-                    f'Largest fill {value / 1e6:.3f} ms compared with {mean / 1e6:.3f} ms mean named pass time. '
-                    'The maximum includes frames with concurrent updates. The record carries the committed speed.')
+                flags[f'{speed}x {name} fill'] = {
+                    'row': row_label,
+                    'measurement': {
+                        'maximum_fill_ns': value,
+                        'mean_pass_ns': mean,
+                        'refresh_ns': refresh,
+                    },
+                }
     compared = ('adapter', 'capture', 'extent', 'selection', 'weather_speed', 'view', 'view_angles')
     shade = sorted((row for row in rows if row['selection'] == 'shade'), key=lambda row: row['weather_speed'])
     for row in shade:
         speed = row['weather_speed']
+        row_label = f'shade {speed}x'
         passes = named_passes(row)
         for reference in record['references']:
             prior = next((arm for arm in reference['runs']
@@ -496,16 +633,19 @@ def investigate_shade(record):
                 hit = passes[name]
                 work = row['pass_work'][name]
                 total = row['pass_total_gpu_ns'][name]
-                load = record['load']['before'][0]
-                previous_load = reference['load']['before'][0]
-                notes[f'{speed}x {name} vs {reference["label"]}'] = (
-                    f'{earlier / 1e6:.4f} → {hit / 1e6:.4f} ms per recorded pass ({hit / earlier:.2f}×). '
-                    f'Current work {work:,} over {row["frames"]} frames, {total / work:.3f} ns per work unit. '
-                    f'Whole frame {row["whole_frame_gpu_ns"] / 1e6:.3f} ms with Shade, '
-                    f'{off["whole_frame_gpu_ns"] / 1e6:.3f} ms in the absent control. '
-                    f'One-minute load before each pair {previous_load:.2f} → {load:.2f}. '
-                    + shade_disposition(name))
+                flags[f'{speed}x {name} vs {reference["label"]}'] = {
+                    'row': row_label,
+                    'measurement': {
+                        'reference_ns': earlier,
+                        'current_ns': hit,
+                        'ratio': hit / earlier,
+                        'work': work,
+                        'frames': row['frames'],
+                        'ns_per_work': total / work,
+                    },
+                }
     for slower, faster in zip(shade, shade[1:]):
+        row_label = f'shade {slower["weather_speed"]}x → {faster["weather_speed"]}x'
         for name, work in faster['pass_work'].items():
             earlier_work = slower['pass_work'][name]
             if work <= earlier_work:
@@ -514,29 +654,18 @@ def investigate_shade(record):
             after = faster['pass_total_gpu_ns'][name]
             if after / before <= work / earlier_work:
                 continue
-            notes[f'{slower["weather_speed"]}x → {faster["weather_speed"]}x {name} scaling'] = (
-                f'Work {earlier_work:,} → {work:,} ({work / earlier_work:.2f}×), '
-                f'accumulated GPU time {before / 1e6:.3f} → {after / 1e6:.3f} ms ({after / before:.2f}×), '
-                f'{before / earlier_work:.3f} → {after / work:.3f} ns per work unit. '
-                + shade_disposition(name))
-    return notes
-
-
-def shade_disposition(name):
-    if name == 'cloud weather map':
-        return ('Work counts texels. The compute pass now integrates the puff bands and deck. '
-                'Follow up with band counts and map GPU time on the WP25 wind route.')
-    if name == 'cloud weather volume':
-        return ('Work counts packed words dispatched, including threads that reject retained voxels. '
-                'Staging now gathers entering regions per keeper. Follow up on GPU fill cost in WP25.')
-    if name.startswith('cloud Sun path '):
-        return ('Work counts Sun-ray slice nodes. The puff volume adds a density lookup in near samples. '
-                'Follow up with volume hits per slice on the WP25 wind route.')
-    if name == 'cloud ground field':
-        return ('Work counts output ground texels. The pack still reads the final Sun-path slices. '
-                'This comparison localizes the increase to the ground pass under shared load. '
-                'Follow up with an isolated ground pass and matching slice values during WP25.')
-    return ('Work counts reductions. Follow up with an isolated reduction under matched load during WP25.')
+            flags[f'{slower["weather_speed"]}x → {faster["weather_speed"]}x {name} scaling'] = {
+                'row': row_label,
+                'measurement': {
+                    'earlier_work': earlier_work,
+                    'work': work,
+                    'work_ratio': work / earlier_work,
+                    'earlier_gpu_ns': before,
+                    'gpu_ns': after,
+                    'time_ratio': after / before,
+                },
+            }
+    return flags
 
 
 def positive(value):
@@ -569,7 +698,33 @@ def validate_sky_resources(resources, puff_form=False, inventory_version=1):
         raise ValueError(f'incomplete Sky resource inventory (missing: {missing}; unexpected: {unexpected})')
 
 
-def validate_first_frame(record):
+def first_frame_row_label(row, index):
+    if row['selection'] == 'off':
+        return 'off'
+    if row.get('refresh_stride') is not None and row.get('local_light_samples') is not None:
+        return f'sky stride={row["refresh_stride"]} samples={row["local_light_samples"]}'
+    return f'{row["selection"]} #{index}'
+
+
+def first_frame_tripwires(record):
+    refresh = 1e9 / 120
+    flags = {}
+    for index, row in enumerate(record['runs']):
+        first = row['first_submission']
+        if max(first['whole_frame_gpu_ns'], row['whole_frame_gpu_ns']) > refresh:
+            row_label = first_frame_row_label(row, index)
+            flags[f'{row_label}/refresh interval'] = {
+                'row': row_label,
+                'measurement': {
+                    'whole_frame_gpu_ns': row['whole_frame_gpu_ns'],
+                    'first_submission_gpu_ns': first['whole_frame_gpu_ns'],
+                    'refresh_ns': refresh,
+                },
+            }
+    return flags
+
+
+def validate_first_frame(record, scene='first-frame', record_path=None, require_dispositions=True):
     if not record.get('estimates', '').strip():
         raise ValueError('missing design estimates')
     rows = record['runs']
@@ -606,9 +761,16 @@ def validate_first_frame(record):
             validate_sky_resources(row.get('resources'), puff_form, row.get('sky_inventory_version', 1))
             if puff_form and not positive(row['maximum_weather_volume_fill_ns']):
                 raise ValueError('missing largest weather-volume fill')
-        if (max(first['whole_frame_gpu_ns'], row['whole_frame_gpu_ns']) > 1e9 / 120
-                and not record['investigation'].strip()):
-            raise ValueError('refresh tripwire lacks investigation')
+    if scene in ('first-frame', 'low-sun'):
+        flags = first_frame_tripwires(record)
+        if is_legacy_script_record(record):
+            if flags and (not isinstance(record.get('investigation'), str) or not record['investigation'].strip()):
+                raise ValueError('refresh tripwire lacks investigation')
+        else:
+            apply_builder_dispositions(
+                record, scene, flags,
+                record_path=record_path, require_dispositions=require_dispositions,
+            )
 
 
 def require_refusal(record, rows, description):
@@ -621,7 +783,7 @@ def require_refusal(record, rows, description):
 
 def validate_low_sun(record):
     previous = record['previous']
-    validate_first_frame(previous)
+    validate_first_frame(previous, scene='first-frame', require_dispositions=False)
     for measured in (record, previous):
         rows = measured['runs']
         if len(rows) < 2 or [row['selection'] for row in rows[:2]] != ['off', 'sky']:
@@ -634,10 +796,26 @@ def validate_low_sun(record):
                 raise ValueError('expected matched 10-degree Sun views')
 
 
+def placed_tripwires(record):
+    refresh = 1e9 / 120
+    flags = {}
+    for row in record['runs']:
+        if max(row['whole_frame_gpu_ns'], row['first_submission']['whole_frame_gpu_ns']) > refresh:
+            row_label = f'{row["recipe"]}/{row["selection"]}'
+            flags[f'{row_label}/refresh interval'] = {
+                'row': row_label,
+                'measurement': {
+                    'whole_frame_gpu_ns': row['whole_frame_gpu_ns'],
+                    'first_submission_gpu_ns': row['first_submission']['whole_frame_gpu_ns'],
+                    'refresh_ns': refresh,
+                },
+            }
+    return flags
 
-def validate_placed(record):
+
+def validate_placed(record, record_path=None, require_dispositions=True):
     previous = record['previous']
-    validate_first_frame(previous)
+    validate_first_frame(previous, scene='first-frame', require_dispositions=False)
     reference = previous['runs'][0]
     for recipe in ('portable', 'native'):
         rows = [row for row in record['runs'] if row.get('recipe') == recipe]
@@ -663,8 +841,15 @@ def validate_placed(record):
             if not any(name.endswith('cloud placed weather map') and positive(time)
                        for name, time in row['pass_gpu_ns'].items()):
                 raise ValueError(f'{recipe} lacks the placed map timing')
-            if row['whole_frame_gpu_ns'] > 1e9 / 120 and not record['investigation'].strip():
-                raise ValueError(f'{recipe} placed cloud exceeded refresh without an investigation')
+    flags = placed_tripwires(record)
+    if is_legacy_script_record(record):
+        if flags and (not isinstance(record.get('investigation'), str) or not record['investigation'].strip()):
+            raise ValueError('placed cloud exceeded refresh without an investigation')
+    else:
+        apply_builder_dispositions(
+            record, 'placed', flags,
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
 def deck_tripwires(rows):
@@ -693,32 +878,51 @@ def deck_tripwires(rows):
     return json.loads(json.dumps(findings))
 
 
-def investigate_decks(rows, tripwires):
-    notes = []
+def deck_tripwire_flags(rows, tripwires):
+    refresh = 1e9 / 120
+    flags = {}
     absent = rows[0]
-    if max(absent['whole_frame_gpu_ns'], absent['first_submission']['whole_frame_gpu_ns']) > 1e9 / 120:
-        notes.append(f"Clouds absent also exceeds 120 Hz: {absent['whole_frame_gpu_ns'] / 1e6:.3f} ms steady, "
-                     f"{absent['first_submission']['whole_frame_gpu_ns'] / 1e6:.3f} ms first submission. "
-                     "This establishes some frame cost without clouds.")
+    if max(absent['whole_frame_gpu_ns'], absent['first_submission']['whole_frame_gpu_ns']) > refresh:
+        flags['off/refresh interval'] = {
+            'row': 'off',
+            'measurement': {
+                'whole_frame_gpu_ns': absent['whole_frame_gpu_ns'],
+                'first_submission_gpu_ns': absent['first_submission']['whole_frame_gpu_ns'],
+                'refresh_ns': refresh,
+            },
+        }
     for row in rows[1:]:
         preset = row['preset']
         findings = tripwires[preset]
         if findings['refresh_excess']:
-            largest = ', '.join(f'{name} {value / 1e6:.3f} ms' for name, value in findings['largest_cloud_passes'])
-            notes.append(f"{preset}: exceeds 120 Hz at {row['whole_frame_gpu_ns'] / 1e6:.3f} ms steady or "
-                         f"{row['first_submission']['whole_frame_gpu_ns'] / 1e6:.3f} ms on the first submission. "
-                         f"Largest cloud pass intervals: {largest}.")
+            flags[f'{preset}/refresh interval'] = {
+                'row': preset,
+                'measurement': {
+                    'whole_frame_gpu_ns': row['whole_frame_gpu_ns'],
+                    'first_submission_gpu_ns': row['first_submission']['whole_frame_gpu_ns'],
+                    'refresh_ns': refresh,
+                    'largest_cloud_passes': findings['largest_cloud_passes'],
+                },
+            }
         for name, (fair, measured) in findings['passes_at_least_25_percent_over_fair'].items():
-            notes.append(f'{preset}: {name} took {measured / 1e6:.4f} ms compared with fair at {fair / 1e6:.4f} ms. '
-                         f'The cloud resource inventory totals {findings["resource_bytes"]:,} bytes, compared with '
-                         f'{tripwires["fair"]["resource_bytes"]:,} bytes in fair. The pair measures the pass increase '
-                         'under shared load. It does not isolate per-invocation work from contention.')
+            flags[f'{preset}/pass over fair/{name}'] = {
+                'row': preset,
+                'measurement': {
+                    'fair_ns': fair,
+                    'measured_ns': measured,
+                    'ratio': measured / fair,
+                    'resource_bytes': findings['resource_bytes'],
+                },
+            }
         if findings['trace_cost_outgrows_work']:
-            notes.append(f"{preset}: trace takes {findings['trace_time_ratio_to_fair']:.1%} of fair's time for "
-                         f"{findings['trace_work_ratio_to_fair']:.1%} of its counted ray samples. The counter includes "
-                         'visits through empty space and omits nested sunlight work. The discrepancy warrants measuring '
-                         'lighting work per contributing sample as well as shared-load contention.')
-    return '\n'.join(notes) or 'No deck tripwires triggered in this measurement.'
+            flags[f'{preset}/trace cost outgrows work'] = {
+                'row': preset,
+                'measurement': {
+                    'trace_time_ratio_to_fair': findings['trace_time_ratio_to_fair'],
+                    'trace_work_ratio_to_fair': findings['trace_work_ratio_to_fair'],
+                },
+            }
+    return flags
 
 
 def named_passes(row):
@@ -752,43 +956,19 @@ def overcast_tripwires(record):
     return triggers
 
 
-def investigate_overcast(record):
-    off, sky, lit = record['runs']
-    sky_passes = named_passes(sky)
-    notes = {}
-    for key, values in overcast_tripwires(record).items():
-        if key == 'refresh_interval':
-            off_ns, sky_ns, lit_ns, first_ns = values
-            largest = sorted(named_passes(lit).items(), key=lambda row: -row[1])[:3]
-            leaders = ', '.join(f'{name} {time / 1e6:.3f} ms' for name, time in largest)
-            notes[key] = (f'Off {off_ns / 1e6:.3f} ms, Sky {sky_ns / 1e6:.3f} ms, '
-                          f'World light {lit_ns / 1e6:.3f} ms steady and {first_ns / 1e6:.3f} ms first. '
-                          f'Largest intervals: {leaders}. Frame-wide tuning remains follow-up.')
-        elif key == 'overlay_budget':
-            notes[key] = (f'The overlay averages {values[1] / 1e3:.1f} µs. This pass includes the shared '
-                          'clear-sky hemisphere integration and due coarse cube rows. Filtering is timed '
-                          'separately. Further tuning is deferred.')
-        elif key.endswith('/trace outgrows samples'):
-            notes[key] = (f'Trace work ratio {values[0]:.3f} and time ratio {values[1]:.3f}. '
-                          'Counted samples omit nested sunlight work. Separate that work from '
-                          'GPU scheduling variability in the performance phase.')
+def overcast_tripwire_flags(triggered):
+    flags = {}
+    for key, values in triggered.items():
+        if key in ('refresh_interval', 'overlay_budget'):
+            row = 'world-light/overcast'
         else:
-            _, name = key.split('/', 1)
-            paired = sky['whole_frame_gpu_ns'] if name == 'whole frame' else sky_passes.get(name)
-            item = (f'{values[0] / 1e3:.1f} to {values[1] / 1e3:.1f} µs. '
-                    f'Fresh Sky control: {paired / 1e3:.1f} µs. ' if paired is not None else
-                    f'{values[0] / 1e3:.1f} to {values[1] / 1e3:.1f} µs. ')
-            if name.startswith('atmosphere reflection') or name == 'atmosphere diffuse irradiance':
-                item += ('The registered path reads the cloud cube and composes physical radiance; '
-                         'the clear control reads the existing Sky chart. Investigate filtering cost in tuning.')
-            else:
-                item += ('The matched arms share the pass. The timing alone does not isolate '
-                         'scheduling or contention from pass work. Retain this comparison for tuning.')
-            notes[key] = item
-    return notes
+            label, _ = key.split('/', 1)
+            row = f'world-light/overcast vs {label}'
+        flags[key] = {'row': row, 'measurement': values}
+    return flags
 
 
-def validate_overcast(record, prior):
+def validate_overcast(record, prior, record_path=None, require_dispositions=True):
     if record['wp7_overcast']['arm'] != prior:
         raise ValueError('cost record needs the committed WP7 overcast reference')
     off, sky, lit = record['runs']
@@ -819,13 +999,21 @@ def validate_overcast(record, prior):
     if record['world_light_pass_gpu_ns'] != named:
         raise ValueError('named overlay timings must agree with the visible arm')
     triggered = overcast_tripwires(record)
-    if record['tripwires'] != triggered or set(record['investigation']) != set(triggered):
-        raise ValueError('each measured overcast tripwire needs its investigation')
-    if any(not isinstance(note, str) or not note.strip() for note in record['investigation'].values()):
-        raise ValueError('overcast tripwire investigations cannot be empty')
+    if record['tripwires'] != triggered:
+        raise ValueError('overcast tripwires disagree with measured runs')
+    if is_legacy_script_record(record):
+        notes = record.get('investigation')
+        if (not isinstance(notes, dict) or set(notes) != set(triggered)
+                or any(not isinstance(note, str) or not note.strip() for note in notes.values())):
+            raise ValueError('legacy overcast record is missing script-written investigation text')
+    else:
+        apply_builder_dispositions(
+            record, 'overcast-lit', overcast_tripwire_flags(triggered),
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
-def overcast_lit(check):
+def overcast_lit(check, output=None):
     revision = run(['git', 'rev-parse', 'HEAD'])
     status = run(['git', 'status', '--porcelain'])
     changes = run(['git', 'diff', '--binary', 'HEAD'])
@@ -833,7 +1021,10 @@ def overcast_lit(check):
     prior = json.loads(FIXTURES['decks'].read_text())
     prior_arm = next(row for row in prior['runs'] if row['preset'] == 'overcast')
     if check:
-        validate_overcast(json.loads(FIXTURES['overcast-lit'].read_text()), prior_arm)
+        validate_overcast(
+            json.loads(FIXTURES['overcast-lit'].read_text()), prior_arm,
+            record_path=FIXTURES['overcast-lit'],
+        )
     rows = measure('overcast-lit', False)
     if (revision, status, changes) != (run(['git', 'rev-parse', 'HEAD']),
                                       run(['git', 'status', '--porcelain']),
@@ -844,10 +1035,13 @@ def overcast_lit(check):
               'wp7_overcast': {'commit': prior['commit'], 'record': str(FIXTURES['decks'].relative_to(ROOT)),
                                'arm': prior_arm}, 'runs': rows,
               'world_light_pass_gpu_ns': {name: value for name, value in rows[-1]['pass_gpu_ns'].items()
-                                          if name.rsplit(': ', 1)[-1] in WORLD_LIGHT_PASSES}}
+                                          if name.rsplit(': ', 1)[-1] in WORLD_LIGHT_PASSES},
+              'disposition_origin': DISPOSITION_ORIGIN_BUILDER}
     record['tripwires'] = overcast_tripwires(record)
-    record['investigation'] = investigate_overcast(record)
-    validate_overcast(record, prior_arm)
+    validate_overcast(
+        record, prior_arm,
+        record_path=output or FIXTURES['overcast-lit'], require_dispositions=check,
+    )
     return record
 
 
@@ -897,6 +1091,34 @@ def mist_near_resources(row):
     return resources
 
 
+def mist_near_tripwires(record):
+    off, clear, mist = record['runs']
+    refresh = 1e9 / 120
+    flags = {}
+    if mist['whole_frame_gpu_ns'] > refresh:
+        flags['whole frame'] = {
+            'row': 'ground-mist-bank',
+            'measurement': {
+                'off_ns': off['whole_frame_gpu_ns'],
+                'clear_ns': clear['whole_frame_gpu_ns'],
+                'mist_ns': mist['whole_frame_gpu_ns'],
+                'refresh_ns': refresh,
+            },
+        }
+    for name, value in mist['pass_gpu_ns'].items():
+        clear_ns = clear['pass_gpu_ns'].get(name, 0)
+        if clear_ns > 0 and value >= 1.25 * clear_ns:
+            flags[name] = {
+                'row': 'ground-mist-bank',
+                'measurement': {
+                    'clear_ns': clear_ns,
+                    'mist_ns': value,
+                    'ratio': value / clear_ns,
+                },
+            }
+    return flags
+
+
 def mist_near_cost():
     scratch = ROOT / 'tmp/clouds-wp14/cost'
     scratch.mkdir(parents=True, exist_ok=True)
@@ -916,37 +1138,14 @@ def mist_near_cost():
         row = json.loads(run(['target/release/examples/cloud_cost', '--device-profile', 'portable',
                               '--dawn'], env=environment, timeout=240))
         rows.append(dict(row, selection=selection))
-    off, clear, mist = rows
-    passes = mist['pass_gpu_ns']
-    locate = lambda fragment, record: next(
-        (value for name, value in record['pass_gpu_ns'].items() if fragment in name), 0)
-    ground_passes = ('cloud ground band', 'cloud medium coefficients', 'atmosphere aerial perspective')
-    investigations = {}
-    if mist['whole_frame_gpu_ns'] > 1e9 / 120.0:
-        amounts = ', '.join(f'{name}: {locate(name, mist)/1e6:.3f} ms' for name in ground_passes)
-        investigations['whole frame'] = (
-            f"Off {off['whole_frame_gpu_ns']/1e6:.3f} ms, declared clear "
-            f"{clear['whole_frame_gpu_ns']/1e6:.3f} ms, and mist with a bank "
-            f"{mist['whole_frame_gpu_ns']/1e6:.3f} ms. Named Ground work: {amounts}. "
-            "The declared-clear control measures the cost of keeping the provider and view volume "
-            "alive, including surface visibility; occupied minus clear includes marching and "
-            "lighting the condensate. Device is shared and these figures use capture-off frames."
-        )
-    for name, value in passes.items():
-        clear_ns = clear['pass_gpu_ns'].get(name)
-        if clear_ns and value >= 1.25 * clear_ns:
-            investigations[name] = (
-                f"Same declared pipelines, dimensions and camera: {clear_ns/1e6:.3f} ms at zero "
-                f"amount and {value/1e6:.3f} ms with occupied mist and bank. Occupancy adds actual "
-                "density, Sun-path and in-scatter work while clear skips it. Small or unrelated "
-                "deltas can include shared load; all measured named passes are retained."
-            )
-    return {'commit': run(['git', 'rev-parse', 'HEAD']), 'machine': platform.platform(),
-            'load': {'before': before, 'after': os.getloadavg()}, 'runs': rows,
-            'investigations': investigations}
+    record = {'commit': run(['git', 'rev-parse', 'HEAD']), 'machine': platform.platform(),
+              'load': {'before': before, 'after': os.getloadavg()}, 'runs': rows,
+              'disposition_origin': DISPOSITION_ORIGIN_BUILDER}
+    record['tripwire_dispositions'] = open_tripwire_dispositions('mist-near', mist_near_tripwires(record))
+    return record
 
 
-def validate_mist_near(record):
+def validate_mist_near(record, record_path=None, require_dispositions=True):
     off, clear, mist = record['runs']
     if [row['selection'] for row in (off, clear, mist)] != ['off', 'ground-clear', 'ground-mist-bank']:
         raise ValueError('missing a mist-near measurement arm')
@@ -965,12 +1164,16 @@ def validate_mist_near(record):
         raise ValueError('declared-clear and occupied mist-near allocations must match')
     if not mist['ray_statistics']:
         raise ValueError('mist-near has no trace work record')
-    tripped = {name for name, ns in mist['pass_gpu_ns'].items()
-               if clear['pass_gpu_ns'].get(name, 0) > 0 and ns >= 1.25 * clear['pass_gpu_ns'][name]}
-    if mist['whole_frame_gpu_ns'] > 1e9 / 120:
-        tripped.add('whole frame')
-    if any(not record['investigations'].get(name) for name in tripped):
-        raise ValueError('mist-near tripwire investigation missing')
+    flags = mist_near_tripwires(record)
+    if is_legacy_script_record(record):
+        notes = record.get('investigations', {})
+        if any(not isinstance(notes.get(name), str) or not notes[name].strip() for name in flags):
+            raise ValueError('mist-near tripwire investigation missing')
+    else:
+        apply_builder_dispositions(
+            record, 'mist-near', flags,
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
 MIST_FAR_FIXTURE = ROOT / 'tests/fixtures/clouds/mist-far-cost.json'
@@ -991,7 +1194,33 @@ def mist_far_tripwires(row, off, earlier):
     return result
 
 
-def validate_mist_far(record):
+def mist_far_record_tripwires(record, earlier):
+    rows = record['runs']
+    off = rows[0]
+    refresh = 1e9 / 120
+    flags = {}
+    for row in rows:
+        selection = row['selection']
+        for name in sorted(mist_far_tripwires(row, off, earlier)):
+            key = f'{selection}/{name}'
+            if name == 'whole frame':
+                measurement = {
+                    'whole_frame_gpu_ns': row['whole_frame_gpu_ns'],
+                    'off_whole_frame_gpu_ns': off['whole_frame_gpu_ns'],
+                    'wp14_whole_frame_gpu_ns': earlier['whole_frame_gpu_ns'],
+                    'refresh_ns': refresh,
+                }
+            else:
+                measurement = {
+                    'pass_gpu_ns': row['pass_gpu_ns'][name],
+                    'off_pass_gpu_ns': off['pass_gpu_ns'].get(name, 0),
+                    'wp14_pass_gpu_ns': earlier['pass_gpu_ns'].get(name, 0),
+                }
+            flags[key] = {'row': selection, 'measurement': measurement}
+    return flags
+
+
+def validate_mist_far(record, record_path=None, require_dispositions=True):
     baseline = json.loads(MIST_NEAR_FIXTURE.read_text())
     earlier = baseline['runs'][-1]
     if record.get('paired_wp14', {}).get('run') != earlier:
@@ -1020,18 +1249,26 @@ def validate_mist_far(record):
                          'cloud medium coefficients', 'atmosphere aerial perspective'):
                 if not any(name in key for key in passes):
                     raise ValueError(f"{row['selection']} is missing the positive timing for {name}")
-        if any(not row.get('investigations', {}).get(name)
-               for name in mist_far_tripwires(row, off, earlier)):
-            raise ValueError(f"{row['selection']} is missing a tripwire investigation")
+    if is_legacy_script_record(record):
+        for row in rows:
+            if any(not isinstance(row.get('investigations', {}).get(name), str)
+                   or not row['investigations'][name].strip()
+                   for name in mist_far_tripwires(row, off, earlier)):
+                raise ValueError(f"{row['selection']} is missing a tripwire investigation")
+    else:
+        apply_builder_dispositions(
+            record, 'mist-far', mist_far_record_tripwires(record, earlier),
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
 def refuse_incomplete_mist_far(record):
-    validate_mist_far(record)
+    validate_mist_far(record, record_path=MIST_FAR_FIXTURE)
     off, mist, deck = record['runs']
     for rows in ([off], [off, off, off], [mist, deck],
                  [off, dict(mist, ray_statistics=None), deck]):
         try:
-            validate_mist_far(dict(record, runs=rows))
+            validate_mist_far(dict(record, runs=rows), record_path=MIST_FAR_FIXTURE)
         except ValueError:
             continue
         raise ValueError('mist-far validator accepted an incomplete record')
@@ -1042,7 +1279,7 @@ def refuse_incomplete_mist_far(record):
             del plan[name]
             rows[index] = dict(row, investigations=plan)
             try:
-                validate_mist_far(dict(record, runs=rows))
+                validate_mist_far(dict(record, runs=rows), record_path=MIST_FAR_FIXTURE)
             except ValueError:
                 continue
             raise ValueError(f'mist-far validator accepted a missing investigation: {name}')
@@ -1052,7 +1289,7 @@ def refuse_incomplete_mist_far(record):
 def mist_far_cost():
     """Replay WP14's 1440p Metal dawn camera with far mist and the low deck."""
     baseline = json.loads(MIST_NEAR_FIXTURE.read_text())
-    validate_mist_near(baseline)
+    validate_mist_near(baseline, record_path=MIST_NEAR_FIXTURE)
     earlier = baseline['runs'][-1]
     scratch = ROOT / 'tmp/clouds-wp15/cost'
     scratch.mkdir(parents=True, exist_ok=True)
@@ -1072,38 +1309,15 @@ def mist_far_cost():
         row = json.loads(run(['target/release/examples/cloud_cost', '--device-profile', 'portable',
                               '--dawn'], env=environment, timeout=360))
         rows.append(dict(row, selection=selection))
-    off = rows[0]
-    for row in rows:
-        stats = row['ray_statistics']
-        if stats:
-            work = (f"{stats['rays_traced']} rays at {stats['mean_samples']:.2f} mean samples. "
-                    "Far transport clips at the last surface stop and skips empty intervals. "
-                    "The low deck occupies a shorter altitude interval than the high cloud bank.")
-        else:
-            work = "This camera has no cloud passes or trace work. Scene and atmosphere work remain."
-        investigations = {}
-        for name in sorted(mist_far_tripwires(row, off, earlier)):
-            if name == 'whole frame':
-                calculations = (
-                    f"{row['whole_frame_gpu_ns']/1e6:.3f} ms against 8.333 ms. "
-                    f"Current off {off['whole_frame_gpu_ns']/1e6:.3f} ms, "
-                    f"WP14 occupied {earlier['whole_frame_gpu_ns']/1e6:.3f} ms."
-                )
-            else:
-                measured = row['pass_gpu_ns'][name] / 1e6
-                prior_off = off['pass_gpu_ns'].get(name, 0) / 1e6
-                prior_mist = earlier['pass_gpu_ns'].get(name, 0) / 1e6
-                calculations = (
-                    f"{measured:.3f} ms. Current off {prior_off:.3f} ms, "
-                    f"WP14 occupied {prior_mist:.3f} ms (0 denotes an absent pass)."
-                )
-            investigations[name] = f"{calculations} {work} Device load was shared."
-        row['investigations'] = investigations
-    return {
+    record = {
         'commit': run(['git', 'rev-parse', 'HEAD']), 'machine': platform.platform(),
         'paired_wp14': {'commit': baseline['commit'], 'load': baseline['load'], 'run': earlier},
         'load': {'before': before, 'after': os.getloadavg()}, 'runs': rows,
+        'disposition_origin': DISPOSITION_ORIGIN_BUILDER,
     }
+    record['tripwire_dispositions'] = open_tripwire_dispositions(
+        'mist-far', mist_far_record_tripwires(record, earlier))
+    return record
 
 
 MIST_DAY_FIXTURE = ROOT / 'tests/fixtures/clouds/mist-day-cost.json'
@@ -1138,7 +1352,50 @@ def day_pair(row, off):
     return pairs
 
 
-def validate_mist_day(record):
+def mist_day_measurements(row, off, same_scene, wp15):
+    paired = day_pair(row, off)
+    windows = {
+        'dry': [(a, b) for a, b in paired if a['mist_amount'] == 0],
+        'occupied': [(a, b) for a, b in paired if a['mist_amount'] > 0.5],
+    }
+    has_passes = all('passes' in sample for sample in row['day_samples'] + off['day_samples'])
+    result = {}
+    for name in sorted(mist_day_tripwires(row, same_scene, wp15, off)):
+        if name == 'whole frame':
+            timings = {title: arm['whole_frame_gpu_ns'] for title, arm in
+                       [('clouds_on', row), ('clouds_off', off), ('one_x', same_scene), ('wp15', wp15)]}
+            timings['refresh_120_hz'] = 1e9 / 120
+        else:
+            timings = {title: arm['pass_gpu_ns'].get(name) for title, arm in
+                       [('clouds_on', row), ('clouds_off', off), ('one_x', same_scene), ('wp15', wp15)]}
+        entry = {'comparison_ns': timings}
+        if has_passes or name == 'whole frame':
+            entry['paired_windows'] = {
+                label: {key: day_window([pair[index] for pair in window], name)
+                        for index, key in enumerate(['clouds_on', 'clouds_off'])}
+                for label, window in windows.items()
+            }
+        result[name] = entry
+    return result
+
+
+def mist_day_record_tripwires(record, far_mist):
+    rows = record['runs']
+    controls = record['clouds_absent']
+    flags = {}
+    for row, off in zip(rows, controls):
+        rate_label = f'{row["weather_rate"]}x'
+        stored = row.get('tripwire_measurements') or {}
+        computed = mist_day_measurements(row, off, rows[0], far_mist)
+        for name in sorted(mist_day_tripwires(row, rows[0], far_mist, off)):
+            flags[f'{rate_label}/{name}'] = {
+                'row': rate_label,
+                'measurement': stored.get(name, computed[name]),
+            }
+    return flags
+
+
+def validate_mist_day(record, record_path=None, require_dispositions=True):
     baseline = json.loads(MIST_FAR_FIXTURE.read_text())
     far_mist = baseline['runs'][1]
     if record.get('paired_wp15') != {'commit': baseline['commit'], 'run': far_mist}:
@@ -1188,12 +1445,20 @@ def validate_mist_day(record):
                 raise ValueError(f'mist-day lacks timing for {name}')
         if not row['resources'] or row['resources'] != rows[0]['resources']:
             raise ValueError('mist-day needs complete equal resource inventories at each rate')
-        investigations = row.get('investigations', {})
-        triggered = mist_day_tripwires(row, rows[0], far_mist, off)
-        if set(investigations) != triggered or any(
-                not investigations[name].get('disposition')
-                or not investigations[name].get('paired_windows') for name in triggered):
-            raise ValueError('mist-day is missing a pass-specific tripwire investigation')
+    if is_legacy_script_record(record):
+        for row, off in zip(rows, controls):
+            investigations = row.get('investigations', {})
+            triggered = mist_day_tripwires(row, rows[0], far_mist, off)
+            if set(investigations) != triggered or any(
+                    not isinstance(investigations[name].get('disposition'), str)
+                    or not investigations[name]['disposition'].strip()
+                    or not investigations[name].get('paired_windows') for name in triggered):
+                raise ValueError('mist-day is missing a pass-specific tripwire investigation')
+    else:
+        apply_builder_dispositions(
+            record, 'mist-day', mist_day_record_tripwires(record, far_mist),
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
 def day_window(samples, name):
@@ -1202,55 +1467,6 @@ def day_window(samples, name):
                             else sample['passes'].get(name))) is not None]
     return {'occurred': len(values), 'submissions': len(samples),
             'mean_ns': sum(values) / len(values) if values else None}
-
-
-def day_disposition(name):
-    if 'cloud Sun path' in name or 'cloud ground band' in name:
-        return ('The occurrence counts check whether refresh frequency changed. Any residual per-refresh '
-                'increase remains open for an isolated fixed-Sun versus advancing-Sun capture.')
-    if any(part in name for part in ('cloud trace', 'cloud compose', 'cloud resolve', 'medium coefficients',
-                                      'cloud sky overlay')):
-        return ('Compare the pass at dry and occupied samples with the same render extent. The effect has '
-                'no clouds-off counterpart. Separating occupied ray work from pass and queue overhead remains open.')
-    if name == 'camera visibility':
-        return ('Both arms use the same camera, cooked objects and visibility grid. The clouds-off pass is '
-                'the control for visibility work. Any remaining timestamp difference is unresolved.')
-    if name == 'contribution compute':
-        return ('This common scheduled pass is present with clouds off. The pair checks its own timings '
-                'and occurrence counts. Attribution to individual providers remains open.')
-    if name.startswith('atmosphere '):
-        return ('The same Sun and aerosol in the clouds-off arm control for clear-air refresh work. '
-                'Separating chart refreshes from overlay and dependent work remains open.')
-    if name == 'whole frame':
-        return ('The paired totals include the same solar windows and show the full cost with and without '
-                'the cloud graph. Whole-frame tuning belongs to the performance phase.')
-    return ('The same scene, Sun and extent give a pass-level clouds-off control. '
-            'Any residual difference remains open for an isolated pass trace.')
-
-
-def investigate_mist_day(row, off, same_scene, wp15):
-    paired = day_pair(row, off)
-    windows = {
-        'dry': [(a, b) for a, b in paired if a['mist_amount'] == 0],
-        'occupied': [(a, b) for a, b in paired if a['mist_amount'] > 0.5],
-    }
-    result = {}
-    for name in sorted(mist_day_tripwires(row, same_scene, wp15, off)):
-        if name == 'whole frame':
-            timings = {title: arm['whole_frame_gpu_ns'] for title, arm in
-                       [('clouds_on', row), ('clouds_off', off), ('one_x', same_scene), ('wp15', wp15)]}
-            timings['refresh_120_hz'] = 1e9 / 120
-        else:
-            timings = {title: arm['pass_gpu_ns'].get(name) for title, arm in
-                       [('clouds_on', row), ('clouds_off', off), ('one_x', same_scene), ('wp15', wp15)]}
-        result[name] = {
-            'comparison_ns': timings,
-            'paired_windows': {label: {key: day_window([pair[index] for pair in window], name)
-                                       for index, key in enumerate(['clouds_on', 'clouds_off'])}
-                               for label, window in windows.items()},
-            'disposition': day_disposition(name),
-        }
-    return result
 
 
 def mist_day_cost():
@@ -1277,15 +1493,19 @@ def mist_day_cost():
                                  env=environment, timeout=360))
             arms.append(dict(arm, weather_rate=rate, visual_range_km=60))
     for row, off in zip(rows, controls):
-        row['investigations'] = investigate_mist_day(row, off, rows[0], far_mist)
+        row['tripwire_measurements'] = mist_day_measurements(row, off, rows[0], far_mist)
         for arm in (row, off):
             for sample in arm['day_samples']:
                 del sample['passes']
-    return {
+    record = {
         'commit': run(['git', 'rev-parse', 'HEAD']), 'machine': platform.platform(),
         'paired_wp15': {'commit': baseline['commit'], 'run': far_mist},
         'load': {'before': before, 'after': os.getloadavg()}, 'runs': rows, 'clouds_absent': controls,
+        'disposition_origin': DISPOSITION_ORIGIN_BUILDER,
     }
+    record['tripwire_dispositions'] = open_tripwire_dispositions(
+        'mist-day', mist_day_record_tripwires(record, far_mist))
+    return record
 
 
 def refuse_incomplete_mist_day(record):
@@ -1304,7 +1524,7 @@ def refuse_incomplete_mist_day(record):
     ]
     for alteration in alterations:
         try:
-            validate_mist_day(alteration)
+            validate_mist_day(alteration, record_path=MIST_DAY_FIXTURE)
         except ValueError:
             continue
         raise ValueError('mist-day validator accepted an incomplete pair or investigation')
@@ -1357,34 +1577,40 @@ def sea_comparison_text(name, comparisons):
     return f'{name}: {timings}. '
 
 
-def explain_sea(record):
+def sea_tripwire_flags(record):
+    crossings = sea_crossings(record)
+    _, overlaid = map(sea_pass_medians, record['arms'])
+    sums = [median(frame['gpu_ms'] for frame in arm['frames']) for arm in record['arms']]
+    largest = sorted(overlaid, key=overlaid.get, reverse=True)[:5]
+    flags = {}
+    for name, comparisons in crossings.items():
+        if name == 'display interval':
+            measurement = {
+                'absent_ms': sums[0],
+                'visible_ms': sums[1],
+                'refresh_ms': 1000 / 120,
+                'largest_passes_ms': {entry: overlaid[entry] for entry in largest},
+            }
+        else:
+            measurement = {
+                'comparisons': [
+                    {'reference': label, 'before_ms': before, 'after_ms': after, 'ratio': after / before}
+                    for label, before, after in comparisons
+                ],
+            }
+        flags[name] = {'row': 'visible', 'measurement': measurement}
+    return flags
+
+
+def summarize_sea(record):
     crossings = sea_crossings(record)
     baseline, overlaid = map(sea_pass_medians, record['arms'])
     sums = [median(frame['gpu_ms'] for frame in arm['frames']) for arm in record['arms']]
     record['median_scene_and_present_pass_sum_ms'] = sums
     record['median_named_passes_ms'] = [baseline, overlaid]
-    largest = sorted(overlaid, key=overlaid.get, reverse=True)[:5]
-    details = {}
-    for name, comparisons in crossings.items():
-        if name == 'display interval':
-            details[name] = (
-                f'Capture-off frame pass sums were {sums[0]:.3f} ms absent and {sums[1]:.3f} ms visible. '
-                'The largest visible pass medians were '
-                + ', '.join(f'{entry} {overlaid[entry]:.3f} ms' for entry in largest)
-                + '. This localizes the excess under the recorded shared load.'
-            )
-            continue
-        if name.startswith(('sea ', 'water ')):
-            context = ('The pair holds the water route, geometry and settings fixed. The water surface samples '
-                       'the composited reflection when clouds are visible. Small changes elsewhere in the water '
-                       'passes can reflect timestamp variation and competing work under the recorded load. '
-                       'The paired run does not isolate GPU contention from any per-pass residual.')
-        else:
-            context = ('The same 1440p route was measured with capture off. The measurements under shared load '
-                       'do not isolate a change in GPU occupancy from timestamp variation or added work.')
-        details[name] = sea_comparison_text(name, comparisons) + context
     record['tripwires'] = list(crossings)
-    record['investigations'] = details
+    record['disposition_origin'] = DISPOSITION_ORIGIN_BUILDER
+    record['tripwire_dispositions'] = open_tripwire_dispositions('sea', sea_tripwire_flags(record))
 
 
 def validate_sea_frames(arm):
@@ -1396,7 +1622,7 @@ def validate_sea_frames(arm):
                 raise ValueError('invalid Metal timestamp')
 
 
-def validate_sea(record):
+def validate_sea(record, record_path=None, require_dispositions=True):
     if (record.get('target'), record.get('extent')) != ('mac-metal', [2560, 1440]):
         raise ValueError('expected a paired 2560×1440 Metal record')
     absent, visible = record['arms']
@@ -1432,21 +1658,28 @@ def validate_sea(record):
         raise ValueError('previous visible measurements are missing named cloud, sea or water timings')
     crossings = sea_crossings(record)
     required_wires = set(crossings)
-    if (len(record['tripwires']) != len(required_wires) or set(record['tripwires']) != required_wires
-            or set(record['investigations']) != required_wires
-            or not all(isinstance(note, str) and note.strip() for note in record['investigations'].values())):
-        raise ValueError(f'every measured sea tripwire needs its investigation: {sorted(required_wires)}')
-    for name, comparisons in crossings.items():
-        if comparisons:
-            prefix = sea_comparison_text(name, comparisons)
-            note = record['investigations'][name]
-            if not note.startswith(prefix) or not note[len(prefix):].strip():
-                raise ValueError(f'sea investigation must report every crossed comparison: {name}')
+    if len(record['tripwires']) != len(required_wires) or set(record['tripwires']) != required_wires:
+        raise ValueError(f'sea tripwires disagree with measured crossings: {sorted(required_wires)}')
+    if is_legacy_script_record(record):
+        if (set(record.get('investigations', {})) != required_wires
+                or not all(isinstance(note, str) and note.strip() for note in record['investigations'].values())):
+            raise ValueError(f'every measured sea tripwire needs its investigation: {sorted(required_wires)}')
+        for name, comparisons in crossings.items():
+            if comparisons:
+                prefix = sea_comparison_text(name, comparisons)
+                note = record['investigations'][name]
+                if not note.startswith(prefix) or not note[len(prefix):].strip():
+                    raise ValueError(f'sea investigation must report every crossed comparison: {name}')
+    else:
+        apply_builder_dispositions(
+            record, 'sea', sea_tripwire_flags(record),
+            record_path=record_path, require_dispositions=require_dispositions,
+        )
 
 
 def sea_cost(command, output):
     reference = json.loads(SEA_FIXTURE.read_text())
-    validate_sea(reference)
+    validate_sea(reference, record_path=SEA_FIXTURE)
     if command == 'refuse':
         notes = reference['investigations']
         comparison_omissions = (
@@ -1468,7 +1701,7 @@ def sea_cost(command, output):
         )
         for substitution in substitutions:
             try:
-                validate_sea(substitution)
+                validate_sea(substitution, record_path=SEA_FIXTURE)
             except ValueError:
                 continue
             raise ValueError('sea validator accepted a missing arm or investigation')
@@ -1490,8 +1723,8 @@ def sea_cost(command, output):
     record['load'] = {'before': load, 'after': os.getloadavg()}
     record['adapter'] = run(['sysctl', '-n', 'machdep.cpu.brand_string'])
     record['previous_visible'] = sea_reference(reference)
-    explain_sea(record)
-    validate_sea(record)
+    summarize_sea(record)
+    validate_sea(record, record_path=output or SEA_FIXTURE, require_dispositions=(command == 'check'))
     encoded = json.dumps(record, indent=2) + '\n'
     if output:
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -1499,7 +1732,31 @@ def sea_cost(command, output):
     print(encoded, end='')
 
 
-def main():
+def check_record_file(scene, record_path):
+    path = Path(record_path)
+    record = json.loads(path.read_text())
+    if scene == 'range':
+        validate_range(record, range_references(), record_path=path)
+    elif scene == 'library':
+        validate_library(record, library_references(), record_path=path)
+    elif scene == 'overcast-lit':
+        prior = json.loads(FIXTURES['decks'].read_text())
+        prior_arm = next(row for row in prior['runs'] if row['preset'] == 'overcast')
+        validate_overcast(record, prior_arm, record_path=path)
+    elif scene == 'mist-near':
+        validate_mist_near(record, record_path=path)
+    elif scene == 'mist-far':
+        validate_mist_far(record, record_path=path)
+    elif scene == 'mist-day':
+        validate_mist_day(record, record_path=path)
+    elif scene == 'sea':
+        validate_sea(record, record_path=path)
+    else:
+        validate(record, scene, record_path=path)
+    return record
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['record', 'check', 'refuse', 'cadence', 'hold'])
     parser.add_argument('--scene', choices=[*FIXTURES, 'sea', 'wind', 'scripted', 'mist-near', 'mist-far', 'mist-day'], required=True)
@@ -1507,7 +1764,7 @@ def main():
     parser.add_argument('--output', type=Path, help='write a cost record to an alternate destination')
     parser.add_argument('--resume', action='store_true',
                         help='continue a wind series from its retained recordings and the same binary')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.resume and (args.scene != 'wind' or args.output is None):
         parser.error('--resume requires --scene wind and an existing --output')
     if args.command == 'hold' and args.scene == 'scripted':
@@ -1520,14 +1777,18 @@ def main():
         return sea_cost(args.command, args.output)
     if args.scene == 'mist-day' and args.command in ('check', 'record', 'refuse'):
         if args.command != 'record':
-            retained = json.loads(MIST_DAY_FIXTURE.read_text())
-            validate_mist_day(retained)
+            retained_path = args.output or MIST_DAY_FIXTURE
+            retained = json.loads(retained_path.read_text())
+            validate_mist_day(retained, record_path=retained_path)
             refuse_incomplete_mist_day(retained)
         if args.command == 'refuse':
             print('Refused missing, substituted, misphased and unexplained mist-day arms')
             return
         record = mist_day_cost()
-        validate_mist_day(record)
+        validate_mist_day(
+            record, record_path=args.output or MIST_DAY_FIXTURE,
+            require_dispositions=(args.command == 'check'),
+        )
         encoded = json.dumps(record, indent=2) + '\n'
         if args.output:
             args.output.write_text(encoded)
@@ -1535,14 +1796,18 @@ def main():
         return
     if args.scene == 'mist-far' and args.command in ('check', 'record', 'refuse'):
         if args.command != 'record':
-            retained = json.loads(MIST_FAR_FIXTURE.read_text())
-            validate_mist_far(retained)
+            retained_path = args.output or MIST_FAR_FIXTURE
+            retained = json.loads(retained_path.read_text())
+            validate_mist_far(retained, record_path=retained_path)
             refuse_incomplete_mist_far(retained)
         if args.command == 'refuse':
             print('Refused clouds-absent, missing-arm and missing-investigation records')
             return
         record = mist_far_cost()
-        validate_mist_far(record)
+        validate_mist_far(
+            record, record_path=args.output or MIST_FAR_FIXTURE,
+            require_dispositions=(args.command == 'check'),
+        )
         encoded = json.dumps(record, indent=2) + '\n'
         if args.output:
             args.output.write_text(encoded)
@@ -1550,9 +1815,13 @@ def main():
         return
     if args.scene == 'mist-near' and args.command in ('check', 'record'):
         if args.command == 'check':
-            validate_mist_near(json.loads(MIST_NEAR_FIXTURE.read_text()))
+            retained_path = args.output or MIST_NEAR_FIXTURE
+            validate_mist_near(json.loads(retained_path.read_text()), record_path=retained_path)
         record = mist_near_cost()
-        validate_mist_near(record)
+        validate_mist_near(
+            record, record_path=args.output or MIST_NEAR_FIXTURE,
+            require_dispositions=(args.command == 'check'),
+        )
         encoded = json.dumps(record, indent=2) + '\n'
         if args.output:
             args.output.write_text(encoded)
@@ -1560,7 +1829,7 @@ def main():
         return
     if args.scene in ('overcast-lit', 'range', 'library') and args.command in ('check', 'record'):
         measure_record = {'overcast-lit': overcast_lit, 'range': range_cost, 'library': library_cost}[args.scene]
-        report = json.dumps(measure_record(args.command == 'check'), indent=2)
+        report = json.dumps(measure_record(args.command == 'check', output=args.output), indent=2)
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(report + '\n')
@@ -1573,7 +1842,7 @@ def main():
         if args.scene != 'first-frame':
             parser.error('refuse is defined for first-frame')
         record = json.loads(destination.read_text())
-        validate(record, args.scene)
+        validate(record, args.scene, record_path=destination)
         rows = record['runs']
         absent = next(row for row in rows if row['selection'] == 'off')
         substituted = [absent if row['selection'] == 'sky' else row for row in rows]
@@ -1589,6 +1858,10 @@ def main():
             require_refusal(record, incomplete, f'a Sky inventory without {name}')
         print(f'Refused {len(resources)} single-resource omissions')
         return
+
+    if args.command == 'check':
+        record = json.loads(destination.read_text())
+        validate(record, args.scene, record_path=destination)
 
     before = os.getloadavg()
     if args.scene == 'decks':
@@ -1606,27 +1879,23 @@ def main():
                   'dirty': bool(run(['git', 'status', '--porcelain'])),
                   'load': {'before': before, 'after': os.getloadavg()},
                   'machine': platform.platform(), 'build': 'release, capture off, named GPU passes',
-                  'runs': rows, 'investigation': '',
+                  'runs': rows, 'disposition_origin': DISPOSITION_ORIGIN_BUILDER,
                   'estimates': 'CLOUDS DESIGN cost account: weather <0.1 ms, Sun 0.1–0.2 ms, ground <0.05 ms; profiles and resource bytes recorded separately.'}
         if args.scene in ('first-frame', 'low-sun', 'placed'):
             record['estimates'] = FIRST_FRAME_ESTIMATES
         if args.scene == 'shade':
             record['references'] = shade_references()
-            record['investigation'] = investigate_shade(record)
-            validate(record, 'shade')
         if args.scene == 'decks':
             record['deck_tripwires'] = deck_tripwires(rows)
-            record['investigation'] = investigate_decks(rows, record['deck_tripwires'])
         previous = args.previous or (FIXTURES['low-sun'] if args.scene == 'placed' else None)
         if previous:
             record['previous'] = json.loads(previous.read_text())
+        validate(record, args.scene, require_dispositions=False)
         destination = args.output or WORKING / f'{args.scene}-cost.json'
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(json.dumps(record, indent=2) + '\n')
         print(destination)
     else:
-        record = json.loads(destination.read_text())
-        validate(record, args.scene)
         if args.scene == 'decks':
             tripwires = deck_tripwires(rows)
             fresh = {
@@ -1638,19 +1907,24 @@ def main():
                 'estimates': record['estimates'],
                 'runs': rows,
                 'deck_tripwires': tripwires,
-                'investigation': investigate_decks(rows, tripwires),
-                'reference_investigation': {key: record[key] for key in ('commit', 'investigation')},
+                'disposition_origin': DISPOSITION_ORIGIN_BUILDER,
             }
-            validate(fresh, args.scene)
+            validate(fresh, args.scene, record_path=destination)
             print(json.dumps(fresh))
             return
         if args.scene in ('first-frame', 'low-sun', 'placed'):
-            validate(dict(record, runs=rows), args.scene)
+            fresh = {key: value for key, value in record.items()
+                     if key not in ('investigation', 'disposition_origin', 'tripwire_dispositions')}
+            fresh['runs'] = rows
+            fresh['disposition_origin'] = DISPOSITION_ORIGIN_BUILDER
+            validate(fresh, args.scene, record_path=destination)
         if args.scene == 'shade':
-            fresh = dict(record, runs=rows, commit=run(['git', 'rev-parse', 'HEAD']),
-                         load={'before': before, 'after': os.getloadavg()})
-            fresh['investigation'] = investigate_shade(fresh)
-            validate(fresh, 'shade')
+            fresh = {key: value for key, value in record.items()
+                     if key not in ('investigation', 'disposition_origin', 'tripwire_dispositions')}
+            fresh.update(runs=rows, commit=run(['git', 'rev-parse', 'HEAD']),
+                         load={'before': before, 'after': os.getloadavg()},
+                         disposition_origin=DISPOSITION_ORIGIN_BUILDER)
+            validate(fresh, 'shade', record_path=destination)
             print(json.dumps(fresh))
         elif args.scene in ('low-sun', 'placed'):
             print(json.dumps({'commit': run(['git', 'rev-parse', 'HEAD']),

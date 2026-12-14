@@ -2688,6 +2688,8 @@
       }
     ],
     "investigation": "The paired Metal run under shared load measured 113.71 ms sustained and 113.45 ms on the first Sky submission. The clouds-off arm measured 14.21 ms sustained and 12.02 ms first. Both sustained figures trip the 8.33 ms display interval. The previous pair measured 99.36 ms with Sky and 4.41 ms with clouds off, so the change in the Sky arm includes load variation shared with the off arm. The three Sun-path fills total 12.59 ms in the first Sky submission. The dominant sustained cloud passes were trace at 30.67 ms and compose at 30.60 ms. Refresh strides two and four measured 83.47 and 78.84 ms sustained. One and zero local light samples measured 84.44 and 74.23 ms, with 19.21 and 17.27 ms in trace. The unchanged compose pass moved to 20.72 and 17.98 ms in those arms. The per-arm pass spread prevents attributing the timing difference to the added arithmetic. Sky still holds 116.51 MiB and off holds no cloud resources. The repair reuses the height-node loads and keeps the grazing sample count and storage inventory. Retain the first fill, trace and compose timings as loaded tripwires for the CLOUDS performance work.",
-    "estimates": "CLOUDS DESIGN: weather <0.1 ms, Sun 0.1\u20130.2 ms, ground <0.05 ms, resolve 0.1\u20130.2 ms, compose 0.2\u20130.4 ms, total 47 MiB. Trace is measured."
-  }
+    "estimates": "CLOUDS DESIGN: weather <0.1 ms, Sun 0.1\u20130.2 ms, ground <0.05 ms, resolve 0.1\u20130.2 ms, compose 0.2\u20130.4 ms, total 47 MiB. Trace is measured.",
+    "disposition_origin": "script"
+  },
+  "disposition_origin": "script"
 }

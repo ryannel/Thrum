@@ -5706,5 +5706,6 @@
       "weather_rate": 60,
       "visual_range_km": 60
     }
-  ]
+  ],
+  "disposition_origin": "script"
 }
