@@ -22,7 +22,11 @@
       "output": 1535,
       "turns": 1
     },
-    "at": "2026-12-13T23:34:49Z"
+    "at": "2026-12-13T23:34:49Z",
+    "items_owed": [
+      "WP5",
+      "WP6"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -304,6 +308,24 @@
         "at": "2026-12-13T23:32:12Z"
       },
       "ends_stretch": true
+    },
+    "WP5": {
+      "definitions": "bfd50686316ed6935b23076c5f08c18d4615a2eb85547dee7411aeeeeb0bd5e9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).",
+        "at": "2026-12-14T03:30:34Z"
+      }
+    },
+    "WP6": {
+      "definitions": "15e9330a1a37b15a9860edea15d551b97fdbb16024f1fa697ba8d32298af7532",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).",
+        "at": "2026-12-14T03:30:34Z"
+      }
     }
   },
   "tasks": [
@@ -334,11 +356,15 @@
     {
       "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-13T23:32:12Z"
+    },
+    {
+      "task": "A request from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one).\n\nThe game has a waterfall beside a mapped reservoir. The lake uses Thrum's water. The falling sheet and its foam use a game-authored rigid CookedMaterial hook. At 45df7305e, CookedSurfacePoint in crates/thrum-asset-gpu/src/material.wgsl exposes UV, world position and normal, but nothing supported gives the time. A material hook can't animate.\n\nOutcome: a supported simulation-time input for cooked material hooks. It follows world time, not wall time: it freezes on pause and replays exactly.\n- Test it with a locked-camera scroll at two known simulation times.\n- It must move on native and browser, freeze on pause and match after a replay.\n- It must not republish assets or recompile shaders per frame.\n- If another supported route exists, name it instead.\n\nInputs, private and local only, never used in qualification or source control:\n- the game's shader, /Users/ryannel/Workspace/asset-library/factory/scripts/grove/thrum-game/works.wgsl;\n- the current native still, /Users/ryannel/Workspace/asset-library/tmp/grove/thrum-delta/build/grove/native/delta-8962a82ccb5e84986afa/stills-Z3PYTS/00010.png;\n- the same geometry with a game clock in another engine, /Users/ryannel/Workspace/asset-library/tmp/grove/delta2/build/grove/native/delta-6824cedf6cc6071e2a3c/revisit-G62Ea4/00016.png.\n\nThe game owns the spillway's geometry and look. Plan it in the module that owns the cooked material hook, naming any GAME-SDK, PLATFORM-RUNTIME-WEB or CREATOR change. The VEGETATION material fix planned today, which makes hooks apply to foliage batches, should get the same input. Put it ahead of other unstarted feature work, behind round one. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/.",
+      "at": "2026-12-14T03:30:34Z"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-13T23:32:12Z"
+    "at": "2026-12-14T03:30:34Z"
   },
   "design_history": [
     {
