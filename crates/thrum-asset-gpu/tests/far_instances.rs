@@ -21,7 +21,7 @@ fn module(source: &str) -> naga::Module {
 #[test]
 fn record_matches_selection_and_caster() {
     let deform = include_str!("../src/skin/deform.wgsl");
-    let texture = include_str!("../src/skin/texture.wgsl").replace("@group(3)", "@group(1)");
+    let texture = include_str!("../src/skin/texture.wgsl");
     let caster = include_str!("../src/skin/far_shadow.wgsl");
     for source in [
         format!("{RECORD}\n{SELECT}"),

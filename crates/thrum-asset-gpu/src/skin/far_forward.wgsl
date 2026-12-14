@@ -1,3 +1,6 @@
+@group(3) @binding(4) var<storage, read> far_pairs: array<FarPair>;
+@group(3) @binding(5) var pose_rows: texture_2d<f32>;
+
 @vertex fn skin_forward(input: SkinInput, @builtin(instance_index) index: u32) -> VertexOutput {
     let pair = far_pairs[index];
     if pair.current.clip.y == 0u { return VertexOutput(); }

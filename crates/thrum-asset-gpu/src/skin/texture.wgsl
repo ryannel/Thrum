@@ -1,6 +1,3 @@
-@group(3) @binding(4) var<storage, read> far_pairs: array<FarPair>;
-@group(3) @binding(5) var pose_rows: texture_2d<f32>;
-
 fn far_matrix(j: u32, row: u32) -> mat4x4<f32> {
     let x = 4u * j;
     return mat4x4(textureLoad(pose_rows, vec2(x, row), 0),

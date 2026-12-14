@@ -14,18 +14,12 @@ use wgpu::{BufferUsages as U, ShaderStages as S};
 const RECORD: &str = include_str!("../far.wgsl");
 const TEXTURE: &str = include_str!("../texture.wgsl");
 pub(super) fn shader(shadow: bool) -> String {
-    if shadow {
-        format!(
-            "{RECORD}\n{}\n{}",
-            TEXTURE.replace("@group(3)", "@group(1)"),
-            include_str!("../far_shadow.wgsl")
-        )
+    let entry = if shadow {
+        include_str!("../far_shadow.wgsl")
     } else {
-        format!(
-            "{RECORD}\n{TEXTURE}\n{}",
-            include_str!("../far_forward.wgsl")
-        )
-    }
+        include_str!("../far_forward.wgsl")
+    };
+    format!("{RECORD}\n{TEXTURE}\n{entry}")
 }
 
 pub(crate) use crate::records::FarRecord as Record;
