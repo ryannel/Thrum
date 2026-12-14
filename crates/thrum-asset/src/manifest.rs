@@ -77,6 +77,14 @@ impl Manifest {
             .filter_map(move |record| decode(record, strings).ok())
     }
 
+    /// The nav tile product stored under a tile's identity, if the manifest
+    /// binds one. A nav tile is the same bytes on every device, so it has one
+    /// portable product.
+    pub fn nav_tile(&self, identity: [u64; 2]) -> Option<ManifestEntry<'_>> {
+        self.resolve(&nav_tile_name(identity), &[Profile::Portable])
+            .filter(|entry| entry.kind == ProductKind::NavTile)
+    }
+
     /// The product for `name` in the first profile of `preference` that has one.
     pub fn resolve(&self, name: &str, preference: &[Profile]) -> Option<ManifestEntry<'_>> {
         self.resolve_available(name, preference, |_| true)
@@ -114,6 +122,12 @@ impl Manifest {
             Err(_) => (&[], &[]),
         }
     }
+}
+
+/// The logical name a nav tile product is bound under: its tile identity in
+/// hexadecimal under `nav/tiles/`.
+pub fn nav_tile_name(identity: [u64; 2]) -> String {
+    format!("nav/tiles/{:016x}{:016x}", identity[0], identity[1])
 }
 
 fn decode<'a>(record: &ManifestRecord, strings: &'a [u8]) -> Result<ManifestEntry<'a>, AssetError> {

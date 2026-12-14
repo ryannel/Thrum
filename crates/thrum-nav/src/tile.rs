@@ -7,7 +7,7 @@ use crate::{
     agent::Grid,
     contour::Contours,
     field::Field,
-    input::{Primitive, tile_input},
+    input::{Primitive, TileId, tile_input},
     n,
     poly::{PolyBuilder, PolyMesh},
     raster::{Frame, Mark, Raster, RawSpan, Removal},
@@ -22,6 +22,8 @@ pub(crate) const NO_NEIGHBOR: u16 = u16::MAX;
 pub(crate) const PORTAL: u16 = 0x8000;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"NAVT");
+/// Opens a tile's stored form, which carries its identity.
+const STORED_MAGIC: u32 = u32::from_le_bytes(*b"NAVS");
 /// Version of the builder and the byte form.
 pub const BUILDER_VERSION: u32 = 1;
 
@@ -66,6 +68,9 @@ pub enum TileError {
     Identity,
     /// A polygon names a vertex or neighbour outside the tile, or has a bad count.
     Index,
+    /// A corner lies outside the tile's square or its height outside the
+    /// padded bounds' vertical extent.
+    Corner,
 }
 
 /// The mesh of one square of the tile grid. Vertices are x and z in cells
@@ -122,31 +127,107 @@ impl NavTile {
         if reader.u32()? != MAGIC || reader.u32()? != BUILDER_VERSION {
             return Err(TileError::Version);
         }
-        if [reader.i32()?, reader.i32()?] != coord {
+        reader.body(coord, i32::MIN..=i32::MAX)
+    }
+
+    /// The stored form, as a tile store holds it: magic, version and the
+    /// tile's identity, then the byte form after its own magic and version.
+    pub fn to_stored(&self, identity: TileId) -> Vec<u8> {
+        let body = self.to_bytes();
+        let mut bytes = Vec::with_capacity(body.len() + 16);
+        for word in [STORED_MAGIC, BUILDER_VERSION] {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        for word in identity.0 {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        bytes.extend_from_slice(&body[8..]);
+        bytes
+    }
+
+    /// Decode a store's bytes for the tile of `agent` at `coord` with
+    /// `identity`. Bytes from a store are input from outside: every length,
+    /// index and corner is checked before use, and every allocation is
+    /// bounded by the length of `bytes`.
+    ///
+    /// # Errors
+    /// Refuses bytes that are cut short or too long, of another form or
+    /// builder version, that carry another tile's identity or place, whose
+    /// polygons or portals point outside the tile, or with a corner outside
+    /// the tile's square or the vertical extent of its padded bounds.
+    pub fn from_stored(
+        agent: &NavAgent,
+        coord: [i32; 2],
+        identity: TileId,
+        bytes: &[u8],
+    ) -> Result<Self, TileError> {
+        let mut reader = Reader { bytes, at: 0 };
+        if reader.u32()? != STORED_MAGIC || reader.u32()? != BUILDER_VERSION {
+            return Err(TileError::Version);
+        }
+        if [reader.u64()?, reader.u64()?] != identity.0 {
             return Err(TileError::Identity);
         }
-        let vertex_count = reader.u32()? as usize;
-        let polygon_count = reader.u32()? as usize;
+        reader.body(coord, stored_heights(agent))
+    }
+
+    /// Digest of the byte form.
+    pub fn digest(&self) -> u64 {
+        let mut digest = Digest::default();
+        digest.bytes(&self.to_bytes());
+        digest.finish()
+    }
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    at: usize,
+}
+
+/// Vertical cells a corner may lie at: the padded bounds' vertical extent,
+/// SIM-3D's domain, in the nav agent's cell height.
+fn stored_heights(agent: &NavAgent) -> std::ops::RangeInclusive<i32> {
+    let limit = (n(thrum_sim3d::DOMAIN_BOUND) / Grid::new(agent).ch)
+        .ceil()
+        .to_i32();
+    -limit..=limit
+}
+
+impl Reader<'_> {
+    /// Everything after the magic and version: place, counts, corners and polygons.
+    fn body(
+        &mut self,
+        coord: [i32; 2],
+        heights: std::ops::RangeInclusive<i32>,
+    ) -> Result<NavTile, TileError> {
+        if [self.i32()?, self.i32()?] != coord {
+            return Err(TileError::Identity);
+        }
+        let vertex_count = self.u32()? as usize;
+        let polygon_count = self.u32()? as usize;
         let expected = vertex_count
             .checked_mul(12)
             .and_then(|v| polygon_count.checked_mul(28).and_then(|p| v.checked_add(p)))
             .ok_or(TileError::Length)?;
-        if bytes.len() - reader.at != expected {
+        if self.bytes.len() - self.at != expected {
             return Err(TileError::Length);
         }
         let mut vertices = Vec::with_capacity(vertex_count);
         for _ in 0..vertex_count {
-            let vertex = [reader.i32()?, reader.i32()?, reader.i32()?];
-            if !(0..=TILE_CELLS).contains(&vertex[0]) || !(0..=TILE_CELLS).contains(&vertex[2]) {
-                return Err(TileError::Index);
+            let vertex = [self.i32()?, self.i32()?, self.i32()?];
+            if !(0..=TILE_CELLS).contains(&vertex[0])
+                || !(0..=TILE_CELLS).contains(&vertex[2])
+                || !heights.contains(&vertex[1])
+            {
+                return Err(TileError::Corner);
             }
             vertices.push(vertex);
         }
         let mut polygons = Vec::with_capacity(polygon_count);
         for _ in 0..polygon_count {
-            let count = reader.u8()?;
-            let area = reader.u8()?;
-            let gate = reader.u16()?;
+            let count = self.u8()?;
+            let area = self.u8()?;
+            let gate = self.u16()?;
             let mut polygon = Polygon {
                 vertices: [0; MAX_VERTS],
                 neighbors: [NO_NEIGHBOR; MAX_VERTS],
@@ -155,7 +236,7 @@ impl NavTile {
                 gate: (gate != u16::MAX).then_some(gate),
             };
             for slot in polygon.vertices.iter_mut().chain(&mut polygon.neighbors) {
-                *slot = reader.u16()?;
+                *slot = self.u16()?;
             }
             let used = usize::from(count);
             if !(3..=MAX_VERTS).contains(&used)
@@ -175,27 +256,13 @@ impl NavTile {
             }
             polygons.push(polygon);
         }
-        Ok(Self {
+        Ok(NavTile {
             coord,
             vertices,
             polygons,
         })
     }
 
-    /// Digest of the byte form.
-    pub fn digest(&self) -> u64 {
-        let mut digest = Digest::default();
-        digest.bytes(&self.to_bytes());
-        digest.finish()
-    }
-}
-
-struct Reader<'a> {
-    bytes: &'a [u8],
-    at: usize,
-}
-
-impl Reader<'_> {
     fn take<const N: usize>(&mut self) -> Result<[u8; N], TileError> {
         let end = self.at.checked_add(N).ok_or(TileError::Length)?;
         let slice = self.bytes.get(self.at..end).ok_or(TileError::Length)?;
@@ -213,6 +280,9 @@ impl Reader<'_> {
     }
     fn i32(&mut self) -> Result<i32, TileError> {
         Ok(i32::from_le_bytes(self.take()?))
+    }
+    fn u64(&mut self) -> Result<u64, TileError> {
+        Ok(u64::from_le_bytes(self.take()?))
     }
 }
 

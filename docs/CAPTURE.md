@@ -395,6 +395,13 @@ since a route's first eye must be its approach's camera. Capture with `--case fo
 OUTPUT/<view>.json`, `THRUM_FOREST_BINDING=OUTPUT/binding` and `THRUM_FOREST_APPROACH=<view>` natively, or with
 `--forest-binding OUTPUT/binding --route-file OUTPUT/<view>.json` in Chrome.
 
+The selection loads its navigation tiles from a cooked store (NAVIGATION WP3) when given one.
+`cargo run --release -p v1-game --example nav_valley_store -- cook BINDING STORE` cooks the valley's tiles, gate
+open and closed, into `STORE`, and `... walk BINDING [STORE]` runs the reference walk with or without it. In Chrome,
+`--nav-store STORE` (forest scene, `--navigation on`) serves that store to the page. `python3
+scripts/nav_conformance.py store --output RECORD` writes the Mac record, and `--target chrome-webgpu --mac
+MAC_RECORD` the Chrome one from the Mac's store.
+
 `THRUM_NAVIGATION=routes` runs NAVIGATION WP7's selection instead: the keeper and the stray hold routes from the
 same start to the same place, the keeper skirting the marsh and opening the nav gate in the fence, the stray wading
 the marsh and walking round the fence's end, and the keeper's rule moves its goal once a little past the gate. Over

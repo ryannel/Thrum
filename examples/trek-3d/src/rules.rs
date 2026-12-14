@@ -2,7 +2,7 @@
 //! nav agent's tiles round itself, readies them, keeps or replaces its held
 //! path and takes one kinematic move along it.
 
-use std::any::Any;
+use std::{any::Any, sync::Arc};
 
 use thrum_core::{
     Handle, StableId, WorldEpoch,
@@ -14,7 +14,9 @@ use thrum_core::{
         WritePermit,
     },
 };
-use thrum_nav::{Demand, Interest, NavAgent, NavLevel, NavMesh, NextCorner, NoStore, PathOutcome};
+use thrum_nav::{
+    Demand, Interest, NavAgent, NavLevel, NavMesh, NextCorner, NoStore, PathOutcome, TileStore,
+};
 use thrum_nav_fixtures::levels::{ratio, small, strip, strip_closed, strip_gate, walker};
 use thrum_sim3d::{FixedLevel, MoveScene, Shape, Vector3 as V, move_shape};
 
@@ -66,8 +68,10 @@ pub fn agents() -> [NavAgent; WALKERS] {
 }
 
 /// How far round a walker tiles are wanted, in world units, for both nav agents.
+pub const INTEREST_RADIUS: N = N::literal(12.0);
+
 fn radius() -> N {
-    N::from_i32(12)
+    INTEREST_RADIUS
 }
 
 fn demand(agent: &NavAgent) -> Demand {
@@ -97,6 +101,14 @@ pub struct Observations {
     pub closed: [Vec<([i32; 2], u32)>; WALKERS],
     /// Tile bytes built this tick, of either nav agent.
     pub built: usize,
+    /// Tiles each nav agent built this tick.
+    pub built_tiles: [Vec<[i32; 2]>; WALKERS],
+    /// Tile bytes taken from the tile store this tick, of either nav agent.
+    pub stored: usize,
+    /// Store bytes refused this tick, of either nav agent.
+    pub refused: usize,
+    /// Tiles each nav agent gave a new generation by closing or opening the gate this tick.
+    pub changed: [Vec<[i32; 2]>; WALKERS],
     /// Held paths found stale and replaced by a new path.
     pub stale_replaced: usize,
     /// Incomplete held paths replaced by a path that ends nearer the goal.
@@ -116,6 +128,7 @@ enum Ask {
 /// One walker's work for the tick, with its nav agent's tiles.
 struct WalkerJob<'a> {
     mesh: &'a mut NavMesh,
+    store: &'a (dyn TileStore + Sync),
     level: &'a FixedLevel,
     handle: Handle,
     walker: Walker,
@@ -125,7 +138,10 @@ struct WalkerJob<'a> {
     gate: Option<(V, V, bool)>,
     usable: Vec<[i32; 2]>,
     closed: Vec<([i32; 2], u32)>,
-    built: usize,
+    changed: Vec<[i32; 2]>,
+    built: Vec<[i32; 2]>,
+    stored: usize,
+    refused: usize,
     stale_replaced: usize,
     extended: usize,
 }
@@ -136,6 +152,7 @@ impl WalkerJob<'_> {
         let agent = *self.mesh.agent();
         if let Some((min, max, closes)) = self.gate {
             for tile in self.mesh.level_changed(min, max) {
+                self.changed.push(tile);
                 if closes {
                     let generation = self.mesh.generation(tile).unwrap_or(0);
                     self.closed.push((tile, generation));
@@ -146,12 +163,17 @@ impl WalkerJob<'_> {
             at: self.walker.foot,
             radius: radius(),
         };
-        let report = self.mesh.step(level, &[interest], demand(&agent));
+        let report = self
+            .mesh
+            .step_with_store(level, &[interest], demand(&agent), self.store);
         self.usable = report.usable;
-        let counts = self.mesh.ready(level, &NoStore, |jobs, build| {
+        let built = &mut self.built;
+        let counts = self.mesh.ready(level, self.store, |jobs, build| {
+            built.extend(jobs.iter().map(|job| job.coord));
             executor.for_each_mut(jobs, build);
         });
-        self.built = counts.built;
+        self.stored = counts.stored;
+        self.refused = counts.refused;
         self.plan();
         self.walk(&agent);
     }
@@ -244,6 +266,8 @@ impl WalkerJob<'_> {
 /// resources. Only the staged resources are authority.
 pub(crate) struct Candidate {
     meshes: [NavMesh; WALKERS],
+    /// Where tile bytes come from before they are built. Not world state.
+    store: Option<Arc<dyn TileStore + Send + Sync>>,
     restores: u64,
     staged: TrekState,
     batch: Vec<(Handle, Walker)>,
@@ -290,6 +314,7 @@ impl Trek {
     ) -> Result<(), RegisteredWorldError> {
         let Candidate {
             meshes,
+            store,
             restores,
             staged,
             batch: walkers,
@@ -337,6 +362,7 @@ impl Trek {
             let index = usize::try_from(slot).unwrap_or(0);
             jobs.push(WalkerJob {
                 mesh,
+                store: store.as_deref().map_or(&NoStore, |store| store),
                 level,
                 handle: live.handle(),
                 walker,
@@ -345,7 +371,10 @@ impl Trek {
                 gate,
                 usable: Vec::new(),
                 closed: Vec::new(),
-                built: 0,
+                changed: Vec::new(),
+                built: Vec::new(),
+                stored: 0,
+                refused: 0,
                 stale_replaced: 0,
                 extended: 0,
             });
@@ -360,7 +389,11 @@ impl Trek {
             walkers.push((job.handle, job.walker));
             observations.usable[index] = job.usable;
             observations.closed[index] = job.closed;
-            observations.built += job.built;
+            observations.changed[index] = job.changed;
+            observations.built += job.built.len();
+            observations.built_tiles[index] = job.built;
+            observations.stored += job.stored;
+            observations.refused += job.refused;
             observations.stale_replaced += job.stale_replaced;
             observations.extended += job.extended;
         }
@@ -445,7 +478,10 @@ impl HistoryGame for Trek {
 ///
 /// # Panics
 /// If the runtime refuses the trek's registration, which a valid build never does.
-pub(crate) fn setup(frames: Frames) -> (GameRuntime<Trek>, Trek, Candidate) {
+pub(crate) fn setup(
+    frames: Frames,
+    store: Option<Arc<dyn TileStore + Send + Sync>>,
+) -> (GameRuntime<Trek>, Trek, Candidate) {
     let mut registry = ComponentRegistry::default();
     let component = registry
         .register_profile::<Walker>(ComponentSchemaId(1))
@@ -495,6 +531,7 @@ pub(crate) fn setup(frames: Frames) -> (GameRuntime<Trek>, Trek, Candidate) {
     }
     let mut candidate = Candidate {
         meshes: agents().map(NavMesh::new),
+        store,
         restores: 0,
         staged: TrekState::default(),
         batch: Vec::with_capacity(WALKERS),

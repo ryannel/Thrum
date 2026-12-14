@@ -81,9 +81,17 @@ pub struct StepReport {
     pub credit: u64,
 }
 
-/// Where a tile's bytes come from when the cache lacks them.
+/// Where a tile's bytes come from when the cache lacks them. A store holds
+/// each tile in its stored form ([`NavTile::to_stored`]) under its identity.
 pub trait TileStore {
-    /// The bytes held under an identity, or nothing.
+    /// The nav build will want the bytes under this identity: it asks when
+    /// the tile is queued, so a store that fetches from afar may start now.
+    /// What has arrived by the tick the tile is readied is used.
+    fn request(&self, identity: TileId) {
+        let _ = identity;
+    }
+
+    /// The bytes held under an identity that have arrived, or nothing.
     fn fetch(&self, identity: TileId) -> Option<Vec<u8>>;
 }
 
@@ -436,6 +444,19 @@ impl NavMesh {
         interests: &[Interest],
         demand: Demand,
     ) -> StepReport {
+        self.step_with_store(level, interests, demand, &NoStore)
+    }
+
+    /// [`Self::step`], asking the tile store for each newly priced tile's
+    /// bytes, so they may arrive before the tile is readied. What the store
+    /// holds changes nothing of the nav state.
+    pub fn step_with_store(
+        &mut self,
+        level: NavLevel<'_>,
+        interests: &[Interest],
+        demand: Demand,
+        store: &dyn TileStore,
+    ) -> StepReport {
         self.declare_gates(level);
         let mut report = StepReport::default();
         for (&coord, slot) in &mut self.state.slots {
@@ -508,7 +529,9 @@ impl NavMesh {
         }
         for entry in &mut self.state.queue {
             if entry.cost.is_none() {
-                entry.cost = Some(price(level, &self.agent, entry.coord, &mut self.scratch).cost);
+                let price = price(level, &self.agent, entry.coord, &mut self.scratch);
+                entry.cost = Some(price.cost);
+                store.request(price.identity);
             }
         }
         let order = |entry: &Queued| {
@@ -580,7 +603,7 @@ impl NavMesh {
                 continue;
             }
             if let Some(bytes) = store.fetch(identity) {
-                if let Ok(tile) = NavTile::from_bytes(coord, &bytes) {
+                if let Ok(tile) = NavTile::from_stored(&self.agent, coord, identity, &bytes) {
                     self.place(coord, identity, tile);
                     counts.stored += 1;
                     continue;
@@ -883,6 +906,31 @@ pub fn level_tiles(level: NavLevel<'_>, agent: &NavAgent) -> Vec<[i32; 2]> {
     (z0..=z1)
         .flat_map(|z| (x0..=x1).map(move |x| [x, z]))
         .collect()
+}
+
+/// The tiles a level's navigation can want out to `reach` in world units:
+/// [`level_tiles`], every tile within `reach` of them, and the tiles one ring
+/// further whose padded bounds reach a primitive, in grid order. A level
+/// built on demand wants tiles round its points of interest, which may lie
+/// past its ground, so a cook covers its navigation radius.
+pub fn level_tiles_within(level: NavLevel<'_>, agent: &NavAgent, reach: Number) -> Vec<[i32; 2]> {
+    let ground = level_tiles(level, agent);
+    let (Some(first), Some(last)) = (ground.first().copied(), ground.last().copied()) else {
+        return ground;
+    };
+    let rings = (reach / agent.tile_size()).ceil().to_i32().max(0);
+    let (low, high) = (first.map(|t| t - rings), last.map(|t| t + rings));
+    let mut scratch = Vec::new();
+    let mut out = Vec::new();
+    for z in low[1] - 1..=high[1] + 1 {
+        for x in low[0] - 1..=high[0] + 1 {
+            let inside = (low[0]..=high[0]).contains(&x) && (low[1]..=high[1]).contains(&z);
+            if inside || price(level, agent, [x, z], &mut scratch).primitives > 0 {
+                out.push([x, z]);
+            }
+        }
+    }
+    out
 }
 
 /// Distance across the ground from a point of interest to a tile's square.

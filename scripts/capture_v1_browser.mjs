@@ -49,6 +49,7 @@ args['forest-store'] = '';
 args['fauna-store'] = '';
 args.navigation = 'off';
 args['navigation-from'] = '0';
+args['nav-store'] = '';
 args.wildlife = 'off';
 args['wildlife-from'] = '0';
 args['fauna-scenario'] = '';
@@ -65,6 +66,7 @@ if (!['sdr', 'scene-linear'].includes(args.source) || (args.source === 'scene-li
 if (!['day', 'night', 'noon', 'exit', 'forest', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(args.scene)) throw new Error('Unknown route scene');
 if (!['off', 'on'].includes(args['wasm-receipt'])) throw new Error('Invalid Wasm receipt option');
 if (!['off', 'on'].includes(args.navigation) || !/^\d+$/.test(args['navigation-from'])) throw new Error('Invalid navigation option');
+if (args['nav-store'] && (args.navigation !== 'on' || args.scene !== 'forest')) throw new Error('A nav tile store needs the forest scene with navigation on');
 if (!['off', 'on'].includes(args.wildlife) || !/^\d+$/.test(args['wildlife-from'])) throw new Error('Invalid wildlife option');
 if (!['100', '67'].includes(args['forest-scale']) ||
     !['on', 'rain', 'off'].includes(args['forest-day']) ||
@@ -206,6 +208,8 @@ async function pinnedStore(store) {
 }
 const forestFiles = forest ? await pinnedStore(path.resolve(args['forest-store'])) : null;
 const faunaFiles = args['fauna-store'] ? await pinnedStore(path.resolve(args['fauna-store'])) : null;
+// The navigation selection's own cooked store, fetched beside the terrain's (NAVIGATION WP3.8).
+const navFiles = args['nav-store'] ? await pinnedStore(path.resolve(args['nav-store'])) : null;
 if (forest) {
   const binding = path.resolve(args['forest-binding']);
   await admitFile(files, '/valley.json', path.join(binding, 'valley.json'), 'application/json');
@@ -279,9 +283,9 @@ let control, launchError, socket, cdp, server, cook, failure;
 const spoolPath = path.join(output, 'frames.rgba');
 const rawSpool = spoolRaw ? await fs.open(spoolPath, 'wx+') : undefined;
 const { receive, pending } = captureReceiver(output, frameBytes, manifest, error => { failure ??= error; }, { slow: args.control === 'slow', rawSpool });
-let cloudServer, forestServer, faunaServer;
+let cloudServer, forestServer, faunaServer, navServer;
 try {
-  let cookedOrigin, libraryOrigin, faunaOrigin, spriteSource, sheetEdit;
+  let cookedOrigin, libraryOrigin, faunaOrigin, navOrigin, spriteSource, sheetEdit;
   if (cloudFiles.size) {
     ({ server: cloudServer, origin: libraryOrigin } = await serve(cloudFiles, (_request, response) => {
       response.setHeader('Access-Control-Allow-Origin', '*');
@@ -342,6 +346,14 @@ try {
       response.setHeader('Access-Control-Allow-Origin', '*');
       return false;
     }));
+  }
+  if (navFiles) {
+    ({ server: navServer, origin: navOrigin } = await serve(navFiles, (_request, response) => {
+      response.setHeader('Access-Control-Allow-Origin', '*');
+      return false;
+    }));
+    const head = navFiles.get('/head').bytes;
+    manifest.nav_store = { root: head.subarray(24, 56).toString('hex'), generation: Number(head.readBigUInt64LE(16)), products: navFiles.size - 1 };
   }
   const profile = path.join(output, `chrome-profile-${randomUUID()}`);
   manifest.flags = [`--user-data-dir=${profile}`, '--remote-debugging-port=0', '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-crashpad-for-testing', '--disable-component-update', '--window-size=1280,1100', 'about:blank'];
@@ -420,7 +432,7 @@ try {
   const faunaQuery = faunaOrigin
     ? `&fauna-store=${encodeURIComponent(faunaOrigin)}${args['fauna-scenario'] ? `&fauna-scenario=${encodeURIComponent(args['fauna-scenario'])}` : ''}${args['fauna-seed'] ? `&fauna-seed=${encodeURIComponent(args['fauna-seed'])}` : ''}`
     : '';
-  const navigationQuery = forest && args.navigation === 'on' ? `&navigation=on&navigation-from=${args['navigation-from']}` : '';
+  const navigationQuery = forest && args.navigation === 'on' ? `&navigation=on&navigation-from=${args['navigation-from']}${navOrigin ? `&nav-store=${encodeURIComponent(navOrigin)}` : ''}` : '';
   const wildlifeQuery = forest && args.wildlife === 'on' ? `&wildlife=on&wildlife-from=${args['wildlife-from']}` : '';
   const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
   await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}${navigationQuery}${wildlifeQuery}` }, sessionId);
@@ -639,6 +651,7 @@ finally {
   cloudServer?.close();
   forestServer?.close();
   faunaServer?.close();
+  navServer?.close();
   // Realtime atmosphere takes can keep large readback pools alive until the
   // owned Chrome process exits. Allow it to drain those pools under shared load.
   const drainLargeCapture = forest || downloadSpool || Boolean(args.haze) || (spoolRaw && (args.atmosphere !== 'off' || chartTake !== 'off'));

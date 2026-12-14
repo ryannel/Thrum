@@ -23,6 +23,9 @@ pub enum ProductKind {
     AnimationClip,
     /// One skeleton's gaits, turns, contacts, legs and bending joints.
     LocomotionSet,
+    /// One navigation tile in its stored form, named by the tile's identity.
+    /// It has no source file: a game's cook step writes it from an assembled level.
+    NavTile,
 }
 
 impl ProductKind {
@@ -40,6 +43,7 @@ impl ProductKind {
             Self::Skin => 9,
             Self::AnimationClip => 10,
             Self::LocomotionSet => 11,
+            Self::NavTile => 12,
         }
     }
 
@@ -57,6 +61,7 @@ impl ProductKind {
             9 => Some(Self::Skin),
             10 => Some(Self::AnimationClip),
             11 => Some(Self::LocomotionSet),
+            12 => Some(Self::NavTile),
             _ => None,
         }
     }

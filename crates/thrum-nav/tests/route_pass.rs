@@ -89,8 +89,9 @@ fn full_store(level: &FixedLevel) -> MemoryStore {
     let mut store = MemoryStore::default();
     let coords: Vec<[i32; 2]> = mesh.tiles().map(|t| t.coord).collect();
     for coord in coords {
-        let bytes = mesh.tile(coord).expect("usable").to_bytes();
-        store.put(mesh.price(nav, coord).identity, bytes);
+        let identity = mesh.price(nav, coord).identity;
+        let bytes = mesh.tile(coord).expect("usable").to_stored(identity);
+        store.put(identity, bytes);
     }
     store
 }

@@ -2,15 +2,16 @@
 //! walker ticked on the world lane, and the navigation overlay fed each tick
 //! with the mesh, the tile grid, the held path and what is solid.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use thrum_core::profile::Number;
-use thrum_nav::{Next, OverlayGeometry};
+use thrum_nav::{Next, NoStore, OverlayGeometry, TileStore};
 use thrum_nav_overlay::{NavOverlay, OverlayFeed, OverlaySolid, OverlayStyle};
 use thrum_sim3d::Vector3;
 use valley_walk_3d::{ValleyWalk, WalkLevels, WalkSettings};
 
 use super::routes::{KEEPER, RouteValley, RouteWalkers, STRAY};
+use super::store::{CookedTiles, WalkLog};
 use super::{NavValley, walker};
 
 /// Per-tick allowance of the selection, in admitted cost; see the cost record.
@@ -60,6 +61,9 @@ enum Run {
 pub struct NavWalkDriver {
     valley: Arc<NavValley>,
     run: Run,
+    /// The cooked tiles the reference walker reads, if a store is connected.
+    store: Option<Arc<CookedTiles>>,
+    log: Arc<Mutex<WalkLog>>,
     feed: OverlayFeed,
     ticks: u64,
     shown_revision: Option<(usize, usize, bool)>,
@@ -79,6 +83,8 @@ impl NavWalkDriver {
         let mut driver = Self {
             valley,
             run: Run::Reference(Box::new(walk)),
+            store: None,
+            log: Arc::default(),
             feed,
             ticks: 0,
             shown_revision: None,
@@ -99,6 +105,8 @@ impl NavWalkDriver {
                 routes,
                 walkers: Box::new(walkers),
             },
+            store: None,
+            log: Arc::default(),
             feed,
             ticks: 0,
             shown_revision: None,
@@ -141,7 +149,15 @@ impl NavWalkDriver {
                 closed: valley.level(true),
                 gate: valley.gate().bounds(),
             };
-            let report = walk.tick(levels, |jobs, build| jobs.iter_mut().for_each(build));
+            let store: &dyn TileStore = match &self.store {
+                Some(store) => store.as_ref(),
+                None => &NoStore,
+            };
+            let report = self
+                .log
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .tick(walk, levels, store);
             changed = !report.usable.is_empty() || report.gate_closed || report.asked.is_some();
         }
         changed
@@ -431,6 +447,20 @@ impl NavWalkDriver {
     }
 }
 
+/// The navigation selection over the valley.
+///
+/// # Errors
+/// Refuses a valley without a solved river or a selection that cannot be assembled.
+pub fn selection(valley: &crate::ForestValley) -> Result<NavValley, super::NavValleyError> {
+    let depths = valley.river_depths().map_err(|e| e.to_string())?;
+    NavValley::assemble(
+        valley.ground_piece(),
+        &valley.bank_boulders(),
+        depths.as_ref(),
+        &walker(),
+    )
+}
+
 /// Assemble the selection over the valley, start its walker, run it `from`
 /// ticks on, and return the overlay to add to the scene.
 ///
@@ -440,20 +470,55 @@ pub fn prepare(
     valley: &crate::ForestValley,
     from: u64,
 ) -> Result<(NavWalkDriver, NavOverlay), super::NavValleyError> {
-    let depths = valley.river_depths().map_err(|e| e.to_string())?;
-    let selection = NavValley::assemble(
-        valley.ground_piece(),
-        &valley.bank_boulders(),
-        depths.as_ref(),
-        &walker(),
-    )?;
-    let overlay = NavOverlay::new(OverlayStyle::default());
-    let mut driver = NavWalkDriver::new(Arc::new(selection), overlay.feed());
-    driver.advance(from);
-    Ok((driver, overlay))
+    prepare_with_store(valley, from, None).map(|(driver, overlay, _)| (driver, overlay))
 }
 
-/// A thin bar from `a` to `b`, square in section.
+/// [`prepare`], with the walker reading its tiles from a cooked store when
+/// one is given. The probe gives the walk's store record.
+///
+/// # Errors
+/// As [`prepare`].
+pub fn prepare_with_store(
+    valley: &crate::ForestValley,
+    from: u64,
+    store: Option<CookedTiles>,
+) -> Result<(NavWalkDriver, NavOverlay, NavStoreProbe), super::NavValleyError> {
+    let selection = Arc::new(selection(valley)?);
+    let overlay = NavOverlay::new(OverlayStyle::default());
+    let mut driver = NavWalkDriver::new(Arc::clone(&selection), overlay.feed());
+    driver.store = store.map(Arc::new);
+    let probe = NavStoreProbe {
+        valley: selection,
+        store: driver.store.clone(),
+        log: Arc::clone(&driver.log),
+    };
+    driver.advance(from);
+    Ok((driver, overlay, probe))
+}
+
+/// A view of the reference walker's tiles, kept beside the driver once the
+/// world lane owns it.
+pub struct NavStoreProbe {
+    valley: Arc<NavValley>,
+    store: Option<Arc<CookedTiles>>,
+    log: Arc<Mutex<WalkLog>>,
+}
+
+impl NavStoreProbe {
+    /// The walk's store record so far: tiles taken, built and refused, and
+    /// each tile's digest.
+    #[must_use]
+    pub fn record(&self) -> serde_json::Value {
+        let log = self
+            .log
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let reach = WalkSettings::walking(&walker(), ALLOWANCE).radius;
+        log.record(&self.valley, reach, self.store.as_deref())
+    }
+}
+
 fn bar(a: Vector3, b: Vector3, half: Number, colour: [f32; 4]) -> OverlaySolid {
     let along = (b - a) * (Number::ONE / Number::from_i32(2));
     let length = along.length();
@@ -494,13 +559,7 @@ pub fn prepare_routes(
     valley: &crate::ForestValley,
     from: u64,
 ) -> Result<(NavWalkDriver, NavOverlay), super::NavValleyError> {
-    let depths = valley.river_depths().map_err(|e| e.to_string())?;
-    let selection = NavValley::assemble(
-        valley.ground_piece(),
-        &valley.bank_boulders(),
-        depths.as_ref(),
-        &walker(),
-    )?;
+    let selection = selection(valley)?;
     let routes = RouteValley::assemble(&selection)?;
     let overlay = NavOverlay::new(OverlayStyle::default());
     let mut driver = NavWalkDriver::routes(Arc::new(selection), Arc::new(routes), overlay.feed());

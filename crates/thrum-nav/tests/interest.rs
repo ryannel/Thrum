@@ -101,7 +101,7 @@ fn run(fixed: &FixedLevel, mut options: Run<'_>) -> (Record, usize) {
                 .insert((*coord, tick), (cost, tick, tile.digest()));
             if let Some(store) = options.keep.as_deref_mut() {
                 let identity = mesh.price(level, *coord).identity;
-                store.put(identity, tile.to_bytes());
+                store.put(identity, tile.to_stored(identity));
             }
         }
         let at = interest(tick).at;
@@ -116,8 +116,9 @@ fn run(fixed: &FixedLevel, mut options: Run<'_>) -> (Record, usize) {
         mesh.ready(level, &NoStore, serial);
         let coords: Vec<[i32; 2]> = mesh.tiles().map(|t| t.coord).collect();
         for coord in coords {
-            let bytes = mesh.tile(coord).expect("usable").to_bytes();
-            store.put(mesh.price(level, coord).identity, bytes);
+            let identity = mesh.price(level, coord).identity;
+            let bytes = mesh.tile(coord).expect("usable").to_stored(identity);
+            store.put(identity, bytes);
         }
     }
     (record, built)

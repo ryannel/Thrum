@@ -21,6 +21,7 @@ mod locomotion;
 mod mesh;
 #[cfg(target_os = "macos")]
 pub mod metallib;
+mod nav;
 mod server;
 mod sheet;
 mod stat_cache;
@@ -34,6 +35,7 @@ use std::fmt;
 pub use audio::{AudioKind, cook_audio};
 pub use cas::{Cas, Durability};
 pub use cooker::{CookConfig, CookReport, Cooker};
+pub use nav::{NavCookReport, cook_nav, cook_nav_reaching};
 pub use server::{AllowedOrigins, DevServer, Publications};
 pub use stat_cache::{RACY_WINDOW_NS, ScanCounts, StatCache};
 pub use texture::{Quality, encode_volume};

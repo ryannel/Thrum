@@ -1,6 +1,6 @@
 // A separate capture driver. The deterministic route page keeps its original refusals.
 import init, * as bindings from './v1_game.js';
-const { create_route_game, create_sprite_game, create_sprite_probe, create_cooked_sprite_game, create_interface_text_game, fetch_cooked_valley } = bindings;
+const { create_route_game, create_sprite_game, create_sprite_probe, create_cooked_sprite_game, create_interface_text_game, fetch_cooked_valley, fetch_cooked_nav_store } = bindings;
 import { startCaptureUploadWorker, uploadCapture } from './capture_upload.mjs';
 const record = { done: false, complete: false, opportunities: [], images: [], actions: [], export_peak: 0 };
 window.thrumCapture = record;
@@ -153,6 +153,14 @@ async function runCapture() {
     ]);
     if (!manifest.ok || !ground.ok) fail('Missing pinned forest binding');
     if (query.get('navigation') === 'on') game.set_navigation(true, Number(query.get('navigation-from') ?? 0));
+    const navOrigin = query.get('nav-store');
+    if (navOrigin) {
+      // The selection's own cooked nav tile store, fetched as the valley's is (NAVIGATION WP3.8).
+      const asked = performance.now();
+      const navCooked = await fetch_cooked_nav_store(navOrigin);
+      record.navigation_store_fetch = { origin: navOrigin, publication_fetch_ms: performance.now() - asked };
+      game.set_navigation_store(navCooked);
+    }
     if (query.get('wildlife') === 'on') game.set_wildlife(true, Number(query.get('wildlife-from') ?? 0));
     const faunaOrigin = query.get('fauna-store');
     const faunaCooked = faunaOrigin ? await fetch_cooked_valley(faunaOrigin) : undefined;
@@ -182,6 +190,7 @@ async function runCapture() {
     game.attach_cooked_valley(cooked, effect === 'off' ? undefined : effect === 'slab', undefined, chartProof,
       scene === 'vegetation' ? query.get('foliage') : undefined, query.get('wind') ?? undefined);
   }
+  if (forest && query.get('nav-store')) record.navigation_store = JSON.parse(game.navigation_store_record());
   game.set_visible(true, 0);
   if (view && !atmosphereMotion) {
     await captureCloudView(view, route.render_extent);

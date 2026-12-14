@@ -1,13 +1,13 @@
 //! The recorded trace: the orders of every tick, the ticks the predicted run
 //! got wrong, and the rewinds that replay them with the corrected orders.
 
-use std::num::NonZeroUsize;
+use std::{collections::BTreeSet, num::NonZeroUsize, sync::Arc};
 
 use thrum_core::{
     ActorId, Origin, PeerId,
     sim::{ExecutionMode, GameRuntime, InputFrame, RuntimeHistory},
 };
-use thrum_nav::TileStatus;
+use thrum_nav::{TileStatus, TileStore};
 
 use crate::{
     rules::{Frames, Observations, Order, Trek, setup},
@@ -104,6 +104,24 @@ pub struct TickRecord {
     pub observations: Observations,
 }
 
+/// Where the tile bytes of every tick the run stepped came from, abandoned
+/// and replayed ticks included, in the order they were stepped.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StoreCounts {
+    /// Tiles taken from the tile store.
+    pub stored: usize,
+    /// Tiles built.
+    pub built: usize,
+    /// Store bytes refused.
+    pub refused: usize,
+    /// The first step, counting every tick stepped, on which the gate closed.
+    pub first_close: Option<u64>,
+    /// Tiles built before the gate first closed.
+    pub built_before_close: usize,
+    /// Tiles built that no change of the gate reached, by nav agent and place.
+    pub built_beyond_gate: Vec<(usize, [i32; 2])>,
+}
+
 /// The timeline and its witnesses.
 #[derive(Debug, Clone)]
 pub struct TraceResult {
@@ -113,6 +131,8 @@ pub struct TraceResult {
     pub witnesses: Witnesses,
     /// Walker jobs dispatched to native workers on the final timeline.
     pub parallel_jobs: usize,
+    /// Where the timeline's tile bytes came from.
+    pub store: StoreCounts,
 }
 
 impl TraceResult {
@@ -169,13 +189,27 @@ fn generation_lost(abandoned: &TickRecord, corrected: &TickRecord) -> bool {
 /// # Panics
 /// If the registered runtime refuses the trace or its history.
 pub fn run(straight: bool, parallel: bool) -> TraceResult {
-    let (mut runtime, mut game, mut candidate) = setup(frames(0, true));
+    run_with_store(straight, parallel, None)
+}
+
+/// [`run`] with the nav build's tile store connected to `store`. What the
+/// store holds changes no digest.
+///
+/// # Panics
+/// If the registered runtime refuses the trace or its history.
+pub fn run_with_store(
+    straight: bool,
+    parallel: bool,
+    store: Option<Arc<dyn TileStore + Send + Sync>>,
+) -> TraceResult {
+    let (mut runtime, mut game, mut candidate) = setup(frames(0, true), store);
     if parallel {
         runtime.set_execution_mode(ExecutionMode::RayonForced);
     }
     let mut history = RuntimeHistory::new(&runtime, &game, WINDOW);
     let mut ticks: Vec<TickRecord> = Vec::new();
     let mut witnesses = Witnesses::default();
+    let mut executed: Vec<Observations> = Vec::new();
     for tick in 1..=TICKS {
         history
             .step(
@@ -186,6 +220,7 @@ pub fn run(straight: bool, parallel: bool) -> TraceResult {
             )
             .expect("trek tick");
         ticks.push(record(&runtime, &game, &candidate));
+        executed.push(candidate.observations.clone());
         if straight || !REWINDS.contains(&tick) {
             continue;
         }
@@ -215,6 +250,7 @@ pub fn run(straight: bool, parallel: bool) -> TraceResult {
             changed |= abandoned.digest != corrected.digest;
             usable |= usable_lost(abandoned, &corrected);
             generation |= generation_lost(abandoned, &corrected);
+            executed.push(corrected.observations.clone());
             ticks[index] = corrected;
         }
         witnesses.changed_rewinds += usize::from(changed);
@@ -229,9 +265,39 @@ pub fn run(straight: bool, parallel: bool) -> TraceResult {
         witnesses.incomplete_extended += seen.extended;
         parallel_jobs += seen.parallel_jobs;
     }
+    let store = store_counts(&executed);
     TraceResult {
         ticks,
         witnesses,
         parallel_jobs,
+        store,
     }
+}
+
+fn store_counts(executed: &[Observations]) -> StoreCounts {
+    let mut counts = StoreCounts::default();
+    let mut gate_reached: [BTreeSet<[i32; 2]>; WALKERS] = Default::default();
+    for (step, seen) in (1u64..).zip(executed) {
+        for (agent, changed) in seen.changed.iter().enumerate() {
+            gate_reached[agent].extend(changed.iter().copied());
+        }
+        if counts.first_close.is_none() && seen.closed.iter().any(|closed| !closed.is_empty()) {
+            counts.first_close = Some(step);
+        }
+        counts.stored += seen.stored;
+        counts.built += seen.built;
+        counts.refused += seen.refused;
+        if counts.first_close.is_none() {
+            counts.built_before_close += seen.built;
+        }
+        for (agent, built) in seen.built_tiles.iter().enumerate() {
+            counts.built_beyond_gate.extend(
+                built
+                    .iter()
+                    .filter(|coord| !gate_reached[agent].contains(*coord))
+                    .map(|coord| (agent, *coord)),
+            );
+        }
+    }
+    counts
 }

@@ -87,7 +87,8 @@ use thrum_fixtures::mixed_field::day_cycle as environment;
 
 #[cfg(target_arch = "wasm32")]
 pub use browser::{
-    BrowserGame, CookedValley, create_browser_game, create_route_game, fetch_cooked_valley,
+    BrowserGame, CookedNavStore, CookedValley, create_browser_game, create_route_game,
+    fetch_cooked_nav_store, fetch_cooked_valley,
 };
 #[cfg(all(target_arch = "wasm32", feature = "draw-probe"))]
 pub use browser::{BrowserLightProbe, create_light_list_probe};

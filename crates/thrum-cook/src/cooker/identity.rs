@@ -35,6 +35,8 @@ impl KindVersions {
             ProductKind::Skin => self.skin,
             ProductKind::AnimationClip => self.animation_clip,
             ProductKind::LocomotionSet => self.locomotion_set,
+            // No source action. The tile identity already includes the builder version.
+            ProductKind::NavTile => "nav-tile-by-identity",
         }
     }
 }

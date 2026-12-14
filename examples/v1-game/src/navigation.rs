@@ -13,12 +13,16 @@ use thrum_sim3d::{FixedLevel, Heightfield, Piece, PieceBuilder, Vector3};
 use crate::{BankBoulder, RiverDepths};
 
 mod routes;
+mod store;
 mod walk;
 pub use routes::{
     FENCE_GATE, FROM, KEEPER, LEAF_LAYER, MARSH_AREA, ROUTE_ALLOWANCE, RouteCounts, RouteValley,
     RouteWalker, RouteWalkers, SET_OFF, STRAY, TILE_ALLOWANCE, TO, keeper_filter, stray_filter,
 };
-pub use walk::{ALLOWANCE, NavWalkDriver, prepare, prepare_routes};
+pub use store::{CookedTiles, NavStoreError, WalkLog, hex, now_ms, tile_places};
+pub use walk::{
+    ALLOWANCE, NavStoreProbe, NavWalkDriver, prepare, prepare_routes, prepare_with_store, selection,
+};
 
 /// The bank kit's granite boulder mesh bounds, from
 /// `assets/riverbank-kit-source/delivery.json` (`geometry.rock`), local y = 0

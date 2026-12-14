@@ -1138,7 +1138,7 @@
     {
       "id": "WP3",
       "name": "A shipped level loads its navigation tiles from the cooked store and builds none on first visit",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: a store changes no tick and no bit of any answer, and one cook on the Mac serves the Mac, Chrome and the iPhone simulator.",
       "items": [
         {
@@ -1158,8 +1158,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.1-check.log",
           "verdict": "",
           "review": ""
         },
@@ -1179,8 +1179,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.2-check.log",
           "verdict": "",
           "review": ""
         },
@@ -1202,8 +1202,8 @@
             "crates/thrum-asset/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.3-check.log",
           "verdict": "",
           "review": ""
         },
@@ -1232,8 +1232,8 @@
             "crates/thrum-asset/"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/WP3.4-check.log",
           "verdict": "",
           "review": ""
         },
@@ -1262,8 +1262,8 @@
             "crates/thrum-asset/"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/stored-trek-chrome.json",
           "verdict": "",
           "review": ""
         },
@@ -1292,8 +1292,8 @@
             "crates/thrum-asset/"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/stored-trek-ios-sim.json",
           "verdict": "",
           "review": ""
         },
@@ -1302,8 +1302,8 @@
           "statement": "On the Mac, the proving ground's navigation selection is cooked by its own cook step and the walk of WP2.1 is run twice in release, once with no store and once from the cooked store, with the build and the machine's load on record. For each run the record gives the tiles taken from the store, built and refused, the time spent building tiles and the time spent decoding them, and for the cook its time, its count of tiles and the store's bytes. In the run from the store no tile is built before the gate closes and none is refused. The command fails on a missing row, on a tile built before the gate closes in the run from the store, or on a refusal, and never on a time. Record: the Mac store record.",
           "check": "python3 scripts/nav_conformance.py store --check .orchestrate/evidence/NAVIGATION/WP3/store-mac.json",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/store-mac.json",
           "verdict": "",
           "review": ""
         },
@@ -1312,8 +1312,8 @@
           "statement": "In hardware Chrome, the same walk is run from the store the Mac cooked, fetched as the proving ground's other cooked products are. The record gives the tiles taken from the store, built and refused, and the time from asking for a tile's bytes to having them. Tiles are taken from the store, none is refused, and every tile's digest equals the Mac's for the same tile. The command fails on a missing row, on no tile taken from the store, on a refusal or on a digest that differs, and never on a time. Record: the Chrome store record.",
           "check": "python3 scripts/nav_conformance.py store --check .orchestrate/evidence/NAVIGATION/WP3/store-chrome.json",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NAVIGATION/WP3/store-chrome.json",
           "verdict": "",
           "review": ""
         }

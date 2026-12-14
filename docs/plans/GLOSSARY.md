@@ -753,6 +753,16 @@ nothing else of the level. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#2-tiles-
 
 Proposed: the planner chose the name.
 
+### Stored tile
+
+A nav tile's bytes as a tile store holds them and a nav tile product carries them: the tile's byte form behind a
+header that names its tile identity, so bytes filed under another identity are refused when decoded. In code,
+`NavTile::to_stored` and `NavTile::from_stored`. Defined in [NAVIGATION](NAVIGATION/DESIGN.md#8-the-cooked-tile-store).
+
+- **Source** — coined for NAVIGATION WP3.
+
+Proposed: the WP3 builder chose the name.
+
 ### Nav link
 
 A way between two places that the navigation mesh does not join and a character crosses by a move of its game's

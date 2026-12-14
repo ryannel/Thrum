@@ -378,12 +378,40 @@ pub struct TilePrice {
     pub primitives: usize,
 }
 
+/// The admitted cost and identity of one tile of a level for a nav agent,
+/// worked out from the tile input without building the tile.
+pub fn tile_price(level: NavLevel<'_>, agent: &NavAgent, coord: [i32; 2]) -> TilePrice {
+    price(level, agent, coord, &mut Vec::new())
+}
+
+/// [`tile_price`] as a builder of another version would give it. Only for
+/// proving that the builder's version is part of a tile's identity.
+#[doc(hidden)]
+pub fn tile_price_for_version(
+    level: NavLevel<'_>,
+    agent: &NavAgent,
+    coord: [i32; 2],
+    version: u32,
+) -> TilePrice {
+    price_for_version(level, agent, coord, &mut Vec::new(), version)
+}
+
 /// Price a tile from its tile input.
 pub(crate) fn price(
     level: NavLevel<'_>,
     agent: &NavAgent,
     coord: [i32; 2],
     scratch: &mut Vec<Primitive>,
+) -> TilePrice {
+    price_for_version(level, agent, coord, scratch, crate::BUILDER_VERSION)
+}
+
+fn price_for_version(
+    level: NavLevel<'_>,
+    agent: &NavAgent,
+    coord: [i32; 2],
+    scratch: &mut Vec<Primitive>,
+    version: u32,
 ) -> TilePrice {
     tile_input(level, agent, coord, scratch);
     let grid = crate::agent::Grid::new(agent);
@@ -398,7 +426,7 @@ pub(crate) fn price(
     let mut second = Digest::default();
     second.bytes(b"thrum-nav tile identity");
     for digest in [&mut first, &mut second] {
-        digest.bytes(&crate::BUILDER_VERSION.to_le_bytes());
+        digest.bytes(&version.to_le_bytes());
         for word in coord {
             digest.bytes(&word.to_le_bytes());
         }

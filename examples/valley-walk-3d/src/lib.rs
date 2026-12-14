@@ -7,7 +7,7 @@
 use thrum_core::profile::Number as N;
 use thrum_nav::{
     BuildJob, Demand, Interest, NavAgent, NavLevel, NavMesh, NavPath, NextCorner, NoStore,
-    PathOutcome,
+    PathOutcome, TileStore,
 };
 use thrum_sim3d::{FixedLevel, MoveScene, Shape, Vector3 as V, move_shape};
 
@@ -93,6 +93,10 @@ pub struct WalkTick {
     pub usable: Vec<[i32; 2]>,
     /// Tiles whose bytes were built.
     pub built: usize,
+    /// Tiles whose bytes were taken from the tile store.
+    pub stored: usize,
+    /// Tiles whose store bytes were refused and built instead.
+    pub refused: usize,
     /// Tiles still queued after the step.
     pub queued: usize,
     /// Why a path was asked for, if one was.
@@ -182,8 +186,23 @@ impl ValleyWalk {
         self.ticks
     }
 
-    /// One tick. `run` executes the tile builds, side by side if it likes.
+    /// One tick with no tile store. `run` executes the tile builds, side by
+    /// side if it likes.
     pub fn tick<R>(&mut self, levels: WalkLevels<'_>, run: R) -> WalkTick
+    where
+        R: FnOnce(&mut [BuildJob], &(dyn Fn(&mut BuildJob) + Sync)),
+    {
+        self.tick_with_store(levels, &NoStore, run)
+    }
+
+    /// One tick, asking `store` for each queued tile's bytes and taking what
+    /// it holds before building. A store changes no answer of the walk.
+    pub fn tick_with_store<R>(
+        &mut self,
+        levels: WalkLevels<'_>,
+        store: &dyn TileStore,
+        run: R,
+    ) -> WalkTick
     where
         R: FnOnce(&mut [BuildJob], &(dyn Fn(&mut BuildJob) + Sync)),
     {
@@ -203,10 +222,15 @@ impl ValleyWalk {
             at: self.foot,
             radius: self.settings.radius,
         };
-        let report = self.mesh.step(level, &[interest], self.settings.demand);
+        let report = self
+            .mesh
+            .step_with_store(level, &[interest], self.settings.demand, store);
         out.usable = report.usable;
         out.queued = report.queued.len();
-        out.built = self.mesh.ready(level, &NoStore, run).built;
+        let counts = self.mesh.ready(level, store, run);
+        out.built = counts.built;
+        out.stored = counts.stored;
+        out.refused = counts.refused;
         self.plan(&mut out);
         let before = self.foot;
         self.walk(levels.fixed(self.gate_closed));

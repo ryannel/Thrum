@@ -51,7 +51,7 @@ pub use font::{FontProduct, FontStrike};
 pub use hash::ContentHash;
 pub use head::Head;
 pub use ktx2::{Ktx2, Ktx2Format, Ktx2Level};
-pub use manifest::{Manifest, ManifestEntry};
+pub use manifest::{Manifest, ManifestEntry, nav_tile_name};
 pub use mesh::MeshProduct;
 pub use profile::{ProductKind, Profile, preferred_profiles};
 #[cfg(target_arch = "wasm32")]

@@ -5,9 +5,15 @@
 use thrum_nav_fixtures::{levels, mover};
 
 mod route_trek;
+mod store;
 mod trek;
 pub use route_trek::route_trek;
-pub use trek::trek;
+#[cfg(target_os = "macos")]
+pub use store::cook_trek;
+#[cfg(not(target_arch = "wasm32"))]
+pub use store::pack;
+pub use store::{CookedTiles, StoreError};
+pub use trek::{trek, trek_stored};
 
 #[cfg(not(target_arch = "wasm32"))]
 mod cells;

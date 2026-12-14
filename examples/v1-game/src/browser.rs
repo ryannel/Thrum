@@ -17,6 +17,8 @@ pub use governor::{GovernorBrowser, create_governor_game};
 mod light_probe;
 #[cfg(feature = "draw-probe")]
 pub use light_probe::{BrowserLightProbe, create_light_list_probe};
+mod nav_store;
+pub use nav_store::{CookedNavStore, fetch_cooked_nav_store};
 #[cfg(feature = "proving")]
 mod sprites;
 #[cfg(feature = "proving")]
@@ -121,6 +123,10 @@ pub struct BrowserGame {
     /// Whether the forest valley attaches with the navigation selection, and
     /// how many ticks into the walk it opens.
     navigation: Option<u32>,
+    /// The cooked nav tile store the navigation selection's walker reads.
+    nav_store: Option<RemoteFeed>,
+    /// The walker's store record, once the selection is attached.
+    nav_probe: Option<crate::navigation::NavStoreProbe>,
     /// Whether the forest valley attaches with NPC WP3's wildlife selection,
     /// and how many ticks on its crossing opens.
     wildlife: Option<u32>,
@@ -624,6 +630,8 @@ async fn create_game_with_content(
         #[cfg(not(feature = "proving"))]
         cooked: None,
         navigation: None,
+        nav_store: None,
+        nav_probe: None,
         wildlife: None,
         vegetation_water: None,
         vegetation_wind: None,
@@ -985,6 +993,25 @@ impl BrowserGame {
     /// on the world lane, run `from` ticks on, and the navigation overlay in the scene.
     pub fn set_navigation(&mut self, on: bool, from: u32) {
         self.navigation = on.then_some(from);
+    }
+
+    /// Have the navigation selection's walker take its tiles from a cooked
+    /// nav tile store fetched beside the valley's (NAVIGATION WP3.8).
+    pub fn set_navigation_store(&mut self, store: &CookedNavStore) {
+        self.nav_store = Some(store.feed.clone());
+    }
+
+    /// The navigation selection walker's store record as JSON: tiles taken
+    /// from the store, built and refused, and each tile's digest.
+    ///
+    /// # Errors
+    /// Refuses when no navigation selection is attached.
+    pub fn navigation_store_record(&self) -> Result<String, JsValue> {
+        let probe = self
+            .nav_probe
+            .as_ref()
+            .ok_or_else(|| js_error("no navigation selection is attached"))?;
+        serde_json::to_string(&probe.record()).map_err(js_error)
     }
 
     /// Attach the next forest valley with NPC WP3's wildlife selection: the
@@ -1568,8 +1595,15 @@ impl BrowserGame {
             contributions.push(Box::new(water));
         }
         if let Some(from) = self.navigation {
-            let (walk, overlay) =
-                crate::navigation::prepare(&valley, u64::from(from)).map_err(js_error)?;
+            let store = self
+                .nav_store
+                .as_ref()
+                .and_then(RemoteFeed::generation)
+                .map(crate::navigation::CookedTiles::fetched);
+            let (walk, overlay, probe) =
+                crate::navigation::prepare_with_store(&valley, u64::from(from), store)
+                    .map_err(js_error)?;
+            self.nav_probe = Some(probe);
             self.page
                 .shell
                 .world_mut()

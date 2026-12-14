@@ -1817,6 +1817,8 @@ name = "nav-run"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "thrum-asset",
+ "thrum-cook",
  "thrum-core",
  "thrum-nav",
  "thrum-nav-fixtures",
@@ -3599,7 +3601,10 @@ dependencies = [
  "thrum-asset",
  "thrum-asset-gpu",
  "thrum-core",
+ "thrum-nav",
+ "thrum-nav-fixtures",
  "thrum-render",
+ "thrum-sim3d",
  "thrum-test-support",
  "unicode-normalization",
  "wgpu",

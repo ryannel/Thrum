@@ -40,10 +40,13 @@ lewton = "0.10.2"
 ogg = "0.8.0"
 rubato = { version = "0.16.2", default-features = false }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset", features = ["audio-products"] }
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }
 
 [dev-dependencies]
 thrum-asset-gpu = { path = "../thrum-asset-gpu" }
-thrum-core = { path = "../thrum-core" }
+thrum-nav-fixtures = { path = "../thrum-nav-fixtures" }
+thrum-sim3d = { path = "../thrum-sim3d" }
 thrum-render = { path = "../thrum-render" }
 pollster = "1.0.1"
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }

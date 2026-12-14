@@ -25,10 +25,12 @@ pub use agent::{
     AgentError, BORDER_CELLS, CELL_DIVISIONS, HEIGHT_DIVISIONS, MAX_AREA, NavAgent, TILE_CELLS,
 };
 pub use filter::NavFilter;
-pub use input::{AreaBox, NavBox, NavGate, NavLevel, TileId, TilePrice};
+pub use input::{
+    AreaBox, NavBox, NavGate, NavLevel, TileId, TilePrice, tile_price, tile_price_for_version,
+};
 pub use mesh::{
     BuildJob, Demand, Interest, MemoryStore, NavMesh, NoStore, PolyRef, ReadyCounts, StepReport,
-    TileStore, level_tiles,
+    TileStore, level_tiles, level_tiles_within,
 };
 pub use overlay::{
     OverlayGate, OverlayGeometry, OverlayPolygon, OverlayRoute, OverlayTile, OverlayTileState,

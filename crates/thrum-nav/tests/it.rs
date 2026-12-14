@@ -18,6 +18,8 @@ mod route_allowance;
 mod route_bytes;
 mod route_pass;
 mod route_rest;
+mod store;
 mod support;
+mod tile_bytes;
 mod tiles;
 mod walkable;

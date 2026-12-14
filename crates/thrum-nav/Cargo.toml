@@ -11,8 +11,8 @@ autotests = false
 workspace = true
 
 [dependencies]
-thrum-core = { path = "../thrum-core" }
-thrum-sim3d = { path = "../thrum-sim3d" }
+thrum-core = { version = "=0.1.0", path = "../thrum-core" }
+thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 
 [[test]]
 name = "it"

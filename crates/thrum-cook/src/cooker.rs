@@ -308,6 +308,48 @@ impl Cooker {
         classify(path).map(|(name, _, _)| name)
     }
 
+    /// Whether the published manifest binds a nav tile product under `name`.
+    pub fn has_nav_tile(&self, name: &str) -> bool {
+        self.published
+            .get(&(name.to_owned(), Profile::Portable))
+            .is_some_and(|(kind, _)| *kind == ProductKind::NavTile)
+    }
+
+    /// Write nav tile products, each its stored bytes under its logical name,
+    /// and publish a manifest that carries every published product and the
+    /// published font inputs with them. Publishes nothing when every tile is
+    /// already bound to the same bytes.
+    ///
+    /// # Errors
+    /// I/O failure writing a product or publishing.
+    pub fn publish_nav_tiles(
+        &mut self,
+        tiles: &[(String, Vec<u8>)],
+    ) -> Result<Option<Head>, CookError> {
+        let mut products = self.published.clone();
+        for (name, bytes) in tiles {
+            let hash = self.cas.put(bytes)?;
+            self.verified.insert(hash);
+            products.insert(
+                (name.clone(), Profile::Portable),
+                (
+                    ProductKind::NavTile,
+                    Product {
+                        hash,
+                        len: bytes.len() as u64,
+                    },
+                ),
+            );
+        }
+        if products == self.published {
+            return Ok(None);
+        }
+        let font_inputs = self.published_font_inputs.clone();
+        let head = self.publish(&products, &font_inputs)?;
+        self.published = products;
+        Ok(Some(head))
+    }
+
     /// Current publication generation (zero before the first publish).
     pub fn generation(&self) -> u64 {
         self.generation
@@ -502,6 +544,8 @@ impl Cooker {
             }
         }
         font_inputs.retain(|name, _| has_font(&products, name));
+        // A nav tile product has no source file: carry every published one.
+        carry_nav_tiles(&self.published, &mut products);
         report.cook_time = start.elapsed();
         let start = Instant::now();
         if products != self.published || font_inputs != self.published_font_inputs {
@@ -949,6 +993,9 @@ impl Cooker {
             }
         };
         match job.kind {
+            ProductKind::NavTile => Err(CookError::Source(
+                "a nav tile has no source file; the nav cook writes it".into(),
+            )),
             ProductKind::Skeleton | ProductKind::Skin | ProductKind::AnimationClip => {
                 crate::animation::cook(&read_verified()?).map(PreparedSource::Animation)
             }
@@ -1097,6 +1144,14 @@ fn retain_animation_families(
     }
 }
 
+fn carry_nav_tiles(published: &Products, products: &mut Products) {
+    for (binding, entry) in published {
+        if entry.0 == ProductKind::NavTile {
+            products.entry(binding.clone()).or_insert(*entry);
+        }
+    }
+}
+
 fn has_font(products: &Products, name: &str) -> bool {
     products
         .get(&(name.to_owned(), Profile::Portable))
@@ -1154,6 +1209,8 @@ fn logical_name(stem: &Path) -> String {
 fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
     let owned = || thrum_asset::ProductBytes::copy_from(bytes);
     match kind {
+        // The nav cook decodes each tile it writes before it is published.
+        ProductKind::NavTile => {}
         ProductKind::Skeleton => {
             thrum_asset::animation::Skeleton::open(owned())?;
         }

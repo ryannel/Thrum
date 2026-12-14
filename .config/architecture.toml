@@ -84,7 +84,8 @@ allowed_workspace_dependencies = ["thrum-nav", "thrum-render", "thrum-core", "th
 
 [packages.nav-run]
 manifest = "examples/nav-run/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav", "thrum-nav-fixtures", "trek-3d", "trek-routes"]
+# thrum-asset reads the stored trek's cooked store; thrum-cook (Mac only) cooks it with the nav cook.
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-nav", "thrum-nav-fixtures", "trek-3d", "trek-routes", "thrum-asset", "thrum-cook"]
 
 [packages.trek-3d]
 manifest = "examples/trek-3d/Cargo.toml"
@@ -264,7 +265,8 @@ allowed_workspace_dependencies = ["thrum-animation", "thrum-asset", "thrum-cook"
 manifest = "crates/thrum-cook/Cargo.toml"
 # Authoring-only G5 cooker; no shipping package may depend on it.
 # The edit-to-visible test and bench host the shipping loader through engine APIs only.
-allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-core", "thrum-render", "thrum-test-support"]
+# thrum-nav for the nav cook (NAVIGATION mechanism 8); thrum-sim3d and thrum-nav-fixtures only for its tests.
+allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
 
 [packages.thrum-render]
 manifest = "crates/thrum-render/Cargo.toml"
