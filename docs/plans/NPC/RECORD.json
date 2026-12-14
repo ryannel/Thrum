@@ -544,6 +544,32 @@
         "by": "plan",
         "task": "SIM-2D WP8 needs something no plan provides yet. The builder wrote: NPC must update its recorded bank input to restore t",
         "at": "2026-12-14T07:24:53Z"
+      },
+      "ready_for_review": {
+        "commit": "df6aa2fb2f5cf3b2f0e086287c420e5b092d6e7e",
+        "checked": "df6aa2fb2f5cf3b2f0e086287c420e5b092d6e7e",
+        "at": "2026-12-14T10:10:27Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {
+          "model": "gpt-6.3-astra",
+          "effort": "low"
+        },
+        "cli": "codex-cli 0.177.4",
+        "path": "headless",
+        "usage": {
+          "input": 42895,
+          "cached": 2136109,
+          "output": 4615,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 42895,
+          "cached": 2136109,
+          "output": 4615,
+          "turns": 1
+        }
       }
     }
   },
