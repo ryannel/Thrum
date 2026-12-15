@@ -4364,8 +4364,8 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |
 | **A save that keeps who was chasing whom** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP39 | 7, 1 | `Kept<(Hind, Transform3d, InHerd, AiState)>`, and nothing more at `entities.respawn(save)` | `respawn` gives every kept entity a new `Entity`. An `Entity` held in a kept component, a resource of the save or the engine's AI state is changed to the new one where the save keeps the entity it named, and to none where it does not. `AiState` is what the engine holds for a character: its choice, its routine's cursor with the spot and the carried thing the routine holds, its overlay, its percepts, claims, route goal, who moves it, tier, think number and place on its itinerary. So a restored deer is on the step it was on, with its routine value and any body it holds. A claim on a spot whose owner the save does not keep is dropped, so no restored guard holds a bell rope nobody can release. An `Entity` that names something the level built, a house or a shop, is changed to the one the level rebuilt, by its place in the level's recipe, so no game keeps a map of its own for that |
 | **A random draw for one entity in any rule** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP36 | 1 | `random.for_entity(guard).chance(0.2)`, and `random.for_entity(rival).keyed(bend).chance(0.1)` | Keyed by the entity as well as the function and the tick, as it already is inside `par_each`. So one guard's glance does not depend on the guards before it in the loop, and adding a townsperson changes nobody else's morning. `.keyed(key)` takes the place of the tick, so the draw is the same on every tick for as long as the key is: this rival misjudges this bend, and does not shimmer |
-| **Shader hooks** | Built in WP90 (O13) | 5, 7 | `pub const TINT: ShaderAsset = ShaderAsset::new("tint");` and `scene.shader(art::TINT)` | Optional game-authored WGSL function (`shade_sprite` in 2D under [ruling 19](../ARCHITECTURE.md#seam-rulings-for-track-8), `cooked_surface` in 3D over `COOKED-DRAW`'s `MaterialReload`). Checked by `naga` in `thrum check`, replaced at a frame boundary over the dev link with zero Rust compile, and presentation-only: tick count and world digest never depend on it |
-| **Tracing one input** | Built in WP91 and WP92 (O13) | 8 | `thrum trace run.thrum-rec --tick 42 [--input key:Space] [--pictures out/]` and `thrum mcp`'s `trace_input` | Replays any D1 recording uninstrumented to `T - 1` and instruments tick `T` alone, reporting UI routing, rules and `dev_read` world diffs, and semantic plus optional T2 pixel diffs with zero idle cost in normal play and bit-identical tick digests |
+| **Shader hooks** | Built in WP90 (2D) and WP4 (3D) (O13) | 5, 7 | `pub const TINT: ShaderAsset = ShaderAsset::new("tint");` and `scene.shader(art::TINT)` | Optional game-authored WGSL function (`shade_sprite` in 2D under [ruling 19](../ARCHITECTURE.md#seam-rulings-for-track-8) in WP90; `cooked_surface` in 3D over `COOKED-DRAW`'s `MaterialReload` when 3D scenes land in WP4). Checked by `naga` in `thrum check`, replaced at a frame boundary over the dev link with zero Rust compile, and presentation-only: tick count and world digest never depend on it |
+| **Tracing one input** | Built in WP91 and WP92, extended to 3D in WP4 and WP16 (O13) | 8 | `thrum trace run.thrum-rec --tick 42 [--input key:Space] [--pictures out/]` and `thrum mcp`'s `trace_input` | Replays any D1 recording uninstrumented to `T - 1` and instruments tick `T` alone, reporting UI routing, rules and `dev_read` world diffs, and semantic plus optional T2 pixel diffs with zero idle cost in normal play and bit-identical tick digests |
 
 ## What the first outside game asked for
 
@@ -6875,16 +6875,16 @@ each capture by its own two ticks and fraction.
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP7, for the simulator output |
 | WP86, WP87, WP88 | [Surface layers](#authoring-surface-layers) | After round one, after WP65 and TERRAIN WP4, then after WP84 respectively |
 | WP57–WP84 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
-| WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
+| WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built, plus 3D `Scene::shader` live reload (`cooked_surface` over `COOKED-DRAW`'s `MaterialReload`) and 3D `Camera3d`/`Model` Stage 3 input-trace presentation diffs. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
-| WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, and a 3D character run ahead against the level in a rehearsed match | `SIM-3D`, whose work packages are Done |
+| WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, a 3D character run ahead against the level in a rehearsed match, and `LevelMut3d` piece edits in Stage 2/3 input-trace diffs | `SIM-3D`, whose work packages are Done |
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |
 | WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. The exported web game plays WP18's sound from a relative path | Its own WP7, WP18 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
 | WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, WP23's guard held over every page of it, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, and `llms.txt` | Its own WP27, for the playable examples |
 | WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac (in a leased background window), drawn whole at the rebuilt game's capacity and beside a controls panel that shows the rebuilt game's settings, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not. Moved ahead of WP86 on 15 December 2026, with its attended foreground OS-window focus check split to WP93 | Its own WP5, WP7 and WP28 (all Done) |
-| WP90 | [An agent's change-and-see loop](#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93): warm-cache reload in seconds across Rust game code, WGSL shader hooks (`ShaderAsset`, `Scene::shader`), dynamic `.ron` scenes and content, and `CONTENT-LOOP` cooked assets in `thrum run` and in `thrum mcp` (`offscreen` with no window, `mac-metal` and `chrome-webgpu`), with `thrum mcp`'s `reload` barrier and warm step-time tripwires | Its own WP30, WP32 and WP45 (WP32 and WP45 Done) |
-| WP91 | [Tracing one input through a replay](#tracing-one-input-through-a-replay-wp91-and-wp92), in `crates/thrum`: optional backward-compatible `screen_events` in `Recording` plus hypothetical input probes at tick `T`, uninstrumented replay to `T - 1`, single-tick Stage 1 UI/handler/action routing, Stage 2 rule execution and `dev_read` world diffs, and Stage 3 CPU semantic presentation diffs with zero idle cost and bit-identical tick digests | Its own WP13 and WP28 (both Done) |
+| WP90 | [An agent's change-and-see loop](#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93): warm-cache reload in seconds across Rust game code, 2D WGSL shader hooks (`ShaderAsset`, `Scene::shader` `shade_sprite` on `SpritePass`; 3D `cooked_surface` wires in WP4), dynamic `.ron` scenes and content, and `CONTENT-LOOP` cooked assets in `thrum run` and in `thrum mcp` (`offscreen` with no window, `mac-metal` and `chrome-webgpu`), with `thrum mcp`'s `reload` barrier and warm step-time tripwires | Its own WP30, WP32 and WP45 (WP32 and WP45 Done) |
+| WP91 | [Tracing one input through a replay](#tracing-one-input-through-a-replay-wp91-and-wp92), in `crates/thrum` and `crates/thrum-ui`: optional backward-compatible `screen_events` in `Recording` plus hypothetical input probes at tick `T`, uninstrumented replay to `T - 1`, single-tick Stage 1 UI/handler/action routing, Stage 2 rule execution and `dev_read` world diffs (`LevelMut2d`), and Stage 3 CPU 2D/UI semantic presentation diffs (`Camera2d`, sprites, 2D shapes, tiles, UI, audio/rumble; 3D `Camera3d`/`Model` and `LevelMut3d` wire in WP4 and WP16) with zero idle cost and bit-identical tick digests | Its own WP13 and WP28 (both Done) |
 | WP92 | [Tracing one input from the CLI and MCP](#tracing-one-input-through-a-replay-wp91-and-wp92): `thrum trace` and `thrum mcp`'s `trace_input` over saved recordings and a live `dev` session's retained recording buffer, paired `T - 1` and `T` T2 submitted frames and pixel-diff bounding boxes on Mac offscreen Metal and Chrome WebGPU, and the book and `AGENTS.md` updates | Its own WP91 and WP32 (WP32 Done) |
 | WP93 | Foreground Mac OS-window and controls-panel focus sitting across a live code reload (`THRUM_BACKGROUND=0`), split from WP30 so unattended reload and input tracing land without waiting on a panel sitting | Its own WP30 |
 | WP8 | The book judged whole: every chapter against what is built, the content reference, [the guard](#1-a-game-one-crate-one-package-one-value), and three fresh agents | Its own WP1 to WP7, WP15 to WP18 and WP23 to WP32 |
@@ -8054,11 +8054,15 @@ advanced explicitly, and captures and timing records stay in the work package's 
 
 - **WP4** keeps the legacy `thrum_app::sky` scenes until WP10 under seam ruling 6 and preserves the
   stationary `MeshPlacement` layout. Keep `templates::` a fast file check. Build and test the external
-  `3d` template in `WP4/check.py`.
-- **WP16 and WP17** expose 3D space and terrain even with `--no-default-features`. Register the
-  `thrum-engine` dependency on `thrum-sim3d` in `.config/architecture.toml` when WP60 first needs it.
-  Under seam ruling 9, WP17 uses the WP59 cook for mesh and collision, promotes texture edits live
-  and holds changed solid geometry until restart.
+  `3d` template in `WP4/check.py`, and wire 3D `Scene::shader` -> `COOKED-DRAW`'s `MaterialReload`
+  (`cooked_surface`) (`change_and_see_3d::` in `thrum-cli::it` plus Mac and Chrome `reload` proofs in
+  `WP4/check.py`) alongside 3D `Camera3d`/`Model` Stage 3 input-trace presentation diffs (`input_trace_3d::`
+  in `thrum-engine::it` with `--features dev`).
+- **WP16 and WP17** expose 3D space and terrain even with `--no-default-features`, and `WP16` wires
+  `LevelMut3d` piece edits into Stage 2/3 input-trace diffs (`input_trace_level3d::` in `thrum-engine::it`
+  with `--features dev`). Register the `thrum-engine` dependency on `thrum-sim3d` in
+  `.config/architecture.toml` when WP60 first needs it. Under seam ruling 9, WP17 uses the WP59 cook for
+  mesh and collision, promotes texture edits live and holds changed solid geometry until restart.
 - **WP26** uses the existing `thrum-matches` HTTP protocol and GAME-UI browser clipboard route under
   seam ruling 14. **WP27** keeps `export_guards::` offline and fast for refusals and `--no-dev`
   closure checks. Build, scan and measure all four release exports in `WP27/check.py`.
@@ -8069,15 +8073,20 @@ advanced explicitly, and captures and timing records stay in the work package's 
   WP30.3 stays unattended. WP93.1 (split from WP30.6) uses `THRUM_BACKGROUND=0`: check the unlocked console,
   Screen Recording and Accessibility before taking `gpu`; missing permissions mean `BLOCKED needs_access`.
 - **WP90** keeps `change_and_see::` CPU guards offline in `thrum-cli::it` and runs real Mac (`offscreen` and
-  leased `mac-metal`) and hardware `chrome-webgpu` warm-reload proofs in `.orchestrate/evidence/GAME-SDK/WP90/check.py`,
-  recording warm `step_ms` breakdowns, compiled unit counts and machine load as tripwires rather than flaky
-  wall-clock gates.
-- **WP91 and WP92** keep CPU trace proofs (`input_trace_routing::`, `input_trace_rules::` and
-  `input_trace_cli::`) offline in `thrum::it` (`--features dev`) and `thrum-cli::it`, and prove paired
-  `T - 1` and `T` T2 submitted frames and pixel-diff bounding boxes on Mac offscreen Metal and hardware Chrome
-  WebGPU in `.orchestrate/evidence/GAME-SDK/WP92/check.py`. Every new public item in `crates/thrum`
-  (`ShaderAsset` and `Scene::shader`) carries a runnable doctest and exposes only `std`/`core`/`alloc` types so
-  `scripts/sdk_surface.py` passes unchanged.
+  leased `mac-metal`) and hardware `chrome-webgpu` 2D warm-reload proofs (`shade_sprite` on `SpritePass`) in
+  `.orchestrate/evidence/GAME-SDK/WP90/check.py`, recording warm `step_ms` breakdowns, compiled unit counts
+  and machine load as tripwires rather than flaky wall-clock gates. 3D `cooked_surface` (`MaterialReload`)
+  wires in `WP4`.
+- **WP91 and WP92** keep CPU trace proofs (`disposition` Router witness tests in `thrum-ui`,
+  `input_trace_routing::` and `input_trace_rules::` in `thrum-engine::it` with `--features dev`, and
+  `input_trace_cli::` in `thrum-cli::it`) offline, and prove paired `T - 1` and `T` T2 submitted frames and
+  pixel-diff bounding boxes on Mac offscreen Metal and hardware Chrome WebGPU in
+  `.orchestrate/evidence/GAME-SDK/WP92/check.py`. Adding `#[cfg(feature = "dev")]` test modules to
+  `crates/thrum/tests/it.rs` requires appending `it` to the existing `thrum-engine` feature line in
+  `.config/long-tests.txt` (`thrum-engine features=multiplayer,dev lib it`) so `scripts/repo_check.py`'s
+  `check_feature_tests` covers `it` without adding a new main-tier line. Every new public item in
+  `crates/thrum` (`ShaderAsset` and `Scene::shader`) carries a runnable doctest and exposes only
+  `std`/`core`/`alloc` types so `scripts/sdk_surface.py` passes unchanged.
 - **WP8** enforces seam ruling 5 in `repo_check.py` and `game_gate.py`. Exempt the proving ground and
   its iPhone app, engine proofs under `examples/`, old sky-kit scenes until WP10 and the sibling
   showcase until WP9. **WP9** removes the `v1-game` package exemption from `.config/architecture.toml`.
@@ -8919,7 +8928,7 @@ stay intact across four rungs:
 
 | Rung | Edit kind | Rust / wasm compile | What happens in the running session | Warm wall time (target, measured as tripwire) |
 |---|---|---|---|---|
-| **1. Assets & WGSL shader hooks** | Source art (`assets/*.png`, sheets, textures, sounds) or `ShaderAsset` (`assets/*.wgsl`) | **0 units** | `CONTENT-LOOP` cooks and publishes art; `reload_shader` validates WGSL with `naga` and swaps the 2D `SpritePass` or 3D `MaterialReload` pipeline at a frame boundary. Tick count and world digest do not change; invalid WGSL keeps the prior shader and reports `file:line:column` | Milliseconds to ~0.5 s |
+| **1. Assets & WGSL shader hooks** | Source art (`assets/*.png`, sheets, textures, sounds) or `ShaderAsset` (`assets/*.wgsl`) | **0 units** | `CONTENT-LOOP` cooks and publishes art; `reload_shader` validates WGSL with `naga` and swaps the 2D `SpritePass` (`shade_sprite`, WP90) or 3D `MaterialReload` (`cooked_surface`, wired in WP4) pipeline at a frame boundary. Tick count and world digest do not change; invalid WGSL keeps the prior shader and reports `file:line:column` | Milliseconds to ~0.5 s |
 | **2. Scenes & content data** | `assets/content/*.ron` | **0 units** | `dev` builds read `.ron` from disk on Mac and `/__thrum/content.json` in Chrome (`thrum export` keeps static embedding). `content::Catalog::compile` and every registered validator run live; invalid `.ron` keeps the running world untouched with `T06xx`. Valid `.ron` keeps the live world image (starting a new image-rooted recording) when loaded level-map geometry and world-referenced IDs hold, or cleanly re-enters the current scene on the kept device/tab when a loaded map's solid layout or a referenced ID changed | < 0.5 s |
 | **3. Compatible Rust game code** | Rule logic or constants, frame functions, UI, cameras, looks, settings ranges, or new unused types/assets | **1 thin game crate** (0 `rules` clippy when `rules` digest is unchanged; parallel when changed) | Persistent Mac two-part engine host (`offscreen` or `mac-metal`) loads the new game `.dylib` on the kept Metal device (and kept AppKit window when windowed); Chrome reloads the kept headless/visible tab against the warm `DevServer` wasm bundle. World image installs at the exact committed tick and a new image-rooted recording begins | ~1–3 s on Mac, ~2–4 s in Chrome |
 | **4. Structural Rust or engine-boundary edits** | (a) Changed component/resource/scene layout, phase order, `max_entities`, or deleted world-referenced ID/map/`Prefab<N>`/`deals`; (b) changed `thrum` Cargo features, lockfile engine dependencies, toolchain or 2D-vs-3D surface contract | (a) **1 thin game crate**; (b) **host + game** | (a) Refuses the world image naming what stood in the way and deterministically re-enters the active scene on the **same** kept Metal device/window/tab (~1–4 s); (b) restarts the host process once (~5–20 s) and resumes warm reloads | ~1–4 s for (a); ~5–20 s once for (b) |
@@ -8929,12 +8938,18 @@ stay intact across four rungs:
 1. **Cached Cargo graph.** `thrum-cli` resolves `cargo metadata` once when a `thrum run` or `thrum mcp` session
    starts and re-runs it only when `Cargo.toml`, `Cargo.lock` or `.cargo/config.toml` changes (0 `cargo metadata`
    subprocesses on `.rs`, `.ron`, `.wgsl` or art saves).
-2. **Receipt-gated and parallel rules check.** Canonical `rules` token hashing skips `check_isolated` entirely
-   when `target/checked-rules/<digest>` already holds a receipt for that rules digest (every frame-function,
-   UI, camera, look or non-rule edit). When `rules` did change, `check_isolated` (`cargo clippy --no-deps` in
-   its isolated target directory from WP45) runs **concurrently** with the thin game crate build rather than
-   serially ahead of it, and `dev` builds read the checked-rules receipt at load/startup without passing a
-   changing `THRUM_CHECKED_RULES_DIGEST` environment variable into `rustc` (preserving Cargo's unit fingerprint).
+2. **Receipt-gated and parallel rules check.** `tools/thrum-cli/src/rules.rs` (`digest`) and
+   `crates/thrum-derive/src/rules_sources.rs` (`fingerprint`) share the same canonical `rules` token hashing
+   so `target/checked-rules/<digest>` and `RulesModule::digest()` produce identical `thrum-rule-sources-v1`
+   digests. Because `check_isolated` lifts local `src/art.rs` into the isolated rules check without adding
+   `src/art.rs` to `RulesModule::digest()`, the `check_isolated` skip receipt keys on
+   `(rules_digest, local_art_tokens)`, skipping Clippy on every frame-function, UI, camera, look or non-rule
+   edit while still re-running Clippy if `src/art.rs` changes. When `rules` or `src/art.rs` did change,
+   `check_isolated` (`cargo clippy --no-deps` in its isolated target directory from WP45) runs **concurrently**
+   with the thin game crate build rather than serially ahead of it. Native `dev` builds read the checked-rules
+   receipt from disk and `tools/thrum-cli/src/launch/web.rs` passes the verified receipt digest to the browser
+   `dev` page (`thrum export --web` keeps embedding `THRUM_CHECKED_RULES_DIGEST`), avoiding a changing
+   `THRUM_CHECKED_RULES_DIGEST` environment variable in `rustc` that would invalidate Cargo's unit fingerprint.
 3. **Fast root-module check without `cargo rustdoc` on ordinary games.** `rules::root_can_expand` recognises
    passive `#[derive(..)]` and inert attributes alongside `thrum`'s own declarative macros (`prefabs!`, `ids!`,
    `rules_module!`) by syntax inspection, invoking `probe::check_root_name` only when the crate root invokes an
@@ -8945,12 +8960,13 @@ stay intact across four rungs:
    from the reload loop so the game crate compiles once instead of twice. On failure, the candidate is
    discarded and the live game continues uninterrupted at its current tick.
 5. **Shader hooks in `crates/thrum`.** A game declares `pub const TINT: ShaderAsset = ShaderAsset::new("tint");`
-   (resolving `assets/tint.wgsl` in the catalog) and attaches `scene.shader(art::TINT)`. In 2D, the file defines
-   `fn shade_sprite(sample: SpriteSample) -> vec4<f32>` over `SpriteSample { color, uv, tint, world_xy }`
-   (ruling 19); in 3D, it feeds `COOKED-DRAW`'s `MaterialReload` (`cooked_surface`). `thrum check` validates
-   every `ShaderAsset` with `naga` before launch, and `reload_shader` promotes edits at a frame boundary with
-   zero Rust rebuild. Because a shader hook runs only during frame extraction/rendering, rules cannot read it
-   and D1 world digests cannot drift.
+   (resolving `assets/tint.wgsl` in the catalog) and attaches `scene.shader(art::TINT)`. In 2D scenes (built in
+   WP90), the file defines `fn shade_sprite(sample: SpriteSample) -> vec4<f32>` over
+   `SpriteSample { color, uv, tint, world_xy }` (ruling 19); when 3D scenes (`Camera3d` and `Model`) land in
+   WP4, 3D scenes dispatch `Scene::shader` to `COOKED-DRAW`'s `MaterialReload` (`cooked_surface`). `thrum check`
+   validates every `ShaderAsset` against its scene prelude with `naga` before launch, and `reload_shader`
+   promotes edits at a frame boundary with zero Rust rebuild. Because a shader hook runs only during frame
+   extraction/rendering, rules cannot read it and D1 world digests cannot drift.
 6. **Windowless and windowed `thrum mcp` parity.** `thrum mcp` keeps an `Edits` watcher on the started game's
    directory (`offscreen`, `mac-metal` or `chrome-webgpu`) and exposes a `reload` tool (also triggered
    automatically before `step` or `picture` when an agent opts in or calls `reload` explicitly). `reload` blocks
@@ -9007,9 +9023,15 @@ rule-set identity, world digest or `SESSION` wire packets:
 
 Tracing tick `T` replays the recording **uninstrumented** from its start (or baseline world image) through
 committed tick `T - 1`, snapshots the pre-tick world and screen presentation at `T - 1`, and enables trace
-hooks **only during tick `T`**. Normal play and uninstrumented ticks pay zero per-tick allocations, zero extra
-clock reads and zero world clones (verified by a counter guard, as WP28.4 guards idle profiling). Stepping tick
-`T` under tracing must commit the **bit-identical world digest** as uninstrumented `play_recording` at tick `T`.
+hooks **only during tick `T`**. When a recording carries `screen_events` on ticks `1..T - 1`, replay through
+`T - 1` advances screen-local state (`Display`/`Router` focus and active contacts, `InputContext`, `Screen<T>`
+and `pointer_captured`) from those events while keeping `Committed.input` authoritative for world commits, so
+held contacts (`suspended_contact`, `slid_off_control`), focus and prior `LocalActions` writes arrive intact at
+`T - 1`. Normal play and uninstrumented ticks `0..T - 1` pay zero trace allocations, zero extra clock reads and
+zero world clones (verified by a counter guard, as WP28.4 guards idle profiling). Stepping tick `T` under
+tracing must commit the **bit-identical world digest** as uninstrumented `play_recording` at tick `T` (or, when
+`--input <spec>` injects a counterfactual event at tick `T` rather than filtering a recorded event, as an
+uninstrumented step of that same counterfactual `TickInputs`).
 
 The trace produces one structured JSON report (and concise human summary on the CLI) with three causal stages:
 
@@ -9020,7 +9042,11 @@ The trace produces one structured JSON report (and concise human summary on the 
      - **Consumed by UI**: names the hit or focused `NodeId`, control kind, label or `ChoiceKey`, drawn and hit
        bounds `[x, y, w, h]`, touch-overlay widget (`Touch::stick` or `Touch::button`) when applicable, and
        whether it **activated** (`Intent::Activate` / `Cancel`) or was **swallowed without firing** with the
-       exact reason (`disabled_control`, `disarmed_scope`, `exclusive_modal_scrim`, `slid_off_control`,
+       exact reason. `thrum_ui::Router`'s witness covers `disabled_control`, `disarmed_scope` (proved directly
+       in `crates/thrum-ui` over `Router::open(..., armed_at)`), `exclusive_scope`, `slid_off_control` and
+       `suspended_contact`; because SDK `Ui::modal` opens immediately armed (`Scope::default()`,
+       `armed_at = now`), `Display` maps `Router`'s `exclusive_scope` to `exclusive_modal_scrim` and reports the
+       SDK-reachable reasons (`disabled_control`, `exclusive_modal_scrim`, `slid_off_control`,
        `suspended_contact`).
      - **Frame-function handler effect**: when a UI control activated or a frame function read `LocalActions`,
        records what the frame closure queued for tick `T`: `Outbox` `Command`s (type and fields), `Offer`
@@ -9039,15 +9065,18 @@ The trace produces one structured JSON report (and concise human summary on the 
      seat, action, command or offer reply).
    - Across `Program`'s post-rule barrier, diffs only the components and resources in that rule's `Signature`
      write set plus its staged structural `Changes` (`spawn`, `despawn`, `insert`, `remove`, `enable`/`disable`,
-     `set_parent`, `Events<E>`, phase/scene transitions and `LevelMut2d`/`LevelMut3d` piece edits), serialising
-     changed fields `before -> after` through WP28's existing `Value::read_fields` (`dev_read`) and
-     `Data::same_encoding` — never a parallel inspector serializer.
+     `set_parent`, `Events<E>`, phase/scene transitions, `LevelMut2d` piece and tile edits in WP91, and
+     `LevelMut3d` piece edits when 3D levels land in WP16), serialising changed fields `before -> after`
+     through WP28's existing `Value::read_fields` (`dev_read`) and `Data::same_encoding` — never a parallel
+     inspector serializer.
 3. **Stage 3 — Screen diff (`what changed on screen between T - 1 and T`).**
    - Always computes a deterministic CPU **semantic screen diff** comparing frame extraction at `T - 1` and `T`
-     (at interpolation fraction `1.0`): camera pose/projection `before -> after`; extracted sprites, shapes,
-     models and tiles added, removed or moved (entity, prefab, asset/frame, world position and projected screen
-     bounds); interface tree diffs (modals opened/closed, focused node, control text/enabled changes, active
-     `InputContext`); and emitted `Shown<Sound>`, `Audio` or pad rumble requests.
+     (at interpolation fraction `1.0`): in WP91 over the 2D/UI/audio surface (`Camera2d` pose/projection
+     `before -> after`; extracted sprites, 2D shapes and tiles added, removed or moved with entity, prefab,
+     asset/frame, world position and projected screen bounds; interface tree diffs for modals opened/closed,
+     focused node, control text/enabled changes and active `InputContext`; and emitted `Shown<Sound>`, `Audio`
+     or pad rumble requests), extended in WP4 to 3D scenes (`Camera3d` pose/projection and moving entity or
+     stationary `scene.place` `Model`s with world and projected screen bounds) and in WP16 to `Level3d` pieces.
    - When `--pictures <dir>` (CLI) or `pictures: true` (`thrum mcp` `trace_input`) is requested on Mac
      (`offscreen` Metal) or Chrome (`chrome-webgpu`), renders and captures tick `T - 1` and tick `T` at
      fraction `1.0` through `T2-CAPTURE`, returning both PNG paths (or MCP image attachments), their T2
