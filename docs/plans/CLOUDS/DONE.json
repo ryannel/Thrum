@@ -2675,7 +2675,7 @@
     {
       "id": "WP49",
       "name": "Moving the camera no longer refills the Sun path under placed clouds",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "As steady as the shadow update of a shipped open-world game: moving the camera never makes one frame pay for the whole cloud shadow product.",
       "items": [
