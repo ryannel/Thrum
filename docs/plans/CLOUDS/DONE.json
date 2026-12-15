@@ -2654,7 +2654,7 @@
     {
       "id": "WP48",
       "name": "A cloud cost tripwire that trips is answered by what its builder found, and never by the script",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As honest as a performance dashboard a studio trusts: a regression shows as open until someone has said what caused it.",
       "items": [
         {
