@@ -1324,7 +1324,7 @@
     {
       "id": "WP4",
       "name": "A walker takes a jump, a drop and a ladder that the scene declared",
-      "status": "in_progress",
+      "status": "blocked",
       "quality_bar": "Correctness for the paths: a nav link is taken only where declared, open and attached, the same on every device. The navigation overlay shows nav links as clearly as Unreal Engine's navigation link view: a line or arc from end to end whose direction and state can be read at a glance.",
       "items": [
         {
@@ -1344,7 +1344,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^links::/)`: 3 pass on Mac — jump/drop/ladder paths with consecutive near/far corners and kind, NextCorner::Link at near end, directional reachable, path length with default and custom cost (choosing link vs detour), agent specificity, straight_walk refusal, and SIM-3D kinematic arrival. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^links::/)`: 3 pass on Mac \u2014 jump/drop/ladder paths with consecutive near/far corners and kind, NextCorner::Link at near end, directional reachable, path length with default and custom cost (choosing link vs detour), agent specificity, straight_walk refusal, and SIM-3D kinematic arrival. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "",
           "review": ""
         },
@@ -1365,7 +1365,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`link_state::`: 3 pass on Mac — close/open staleness and NavState encode/decode round-trip, identical usable tick across 1-worker/many-worker/no-store/full-store runs with incomplete path while far tile waits, level change under link end disabling link until rebuilt, and unattached link over chasm never taken. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`link_state::`: 3 pass on Mac \u2014 close/open staleness and NavState encode/decode round-trip, identical usable tick across 1-worker/many-worker/no-store/full-store runs with incomplete path while far tile waits, level change under link end disabling link until rebuilt, and unattached link over chasm never taken. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "",
           "review": ""
         },
@@ -1386,7 +1386,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`link_far::`: 1 pass on Mac — >9-tile two-halves level joined by one nav link; long_path uses coarse graph and visits fewer polygons than fine path; closing link makes far half unreachable. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`link_far::`: 1 pass on Mac \u2014 >9-tile two-halves level joined by one nav link; long_path uses coarse graph and visits fewer polygons than fine path; closing link makes far half unreachable. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "",
           "review": ""
         },
@@ -1407,7 +1407,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`overlay_links::`: 1 pass on Mac — lists every link once with attached ends, kind, bidirectional flag, and Usable/Closed/WaitingForTile/Unattached(Start|End) states without mutating NavState. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`overlay_links::`: 1 pass on Mac \u2014 lists every link once with attached ends, kind, bidirectional flag, and Usable/Closed/WaitingForTile/Unattached(Start|End) states without mutating NavState. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "",
           "review": ""
         },
@@ -1523,7 +1523,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`route_links::`: 5 pass on Mac — Corner->Link (with 0 searches while off-mesh)->Corner->Arrived across jump/drop/ladder, closing mid-walk rerouting/NoWay, query filter link refusal and cost scaling on one mesh, coarse search under 0.5 link scale matching fine search cost, and links_near listing usable attached links once. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`route_links::`: 5 pass on Mac \u2014 Corner->Link (with 0 searches while off-mesh)->Corner->Arrived across jump/drop/ladder, closing mid-walk rerouting/NoWay, query filter link refusal and cost scaling on one mesh, coarse search under 0.5 link scale matching fine search cost, and links_near listing usable attached links once. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "",
           "review": ""
         },
@@ -1544,13 +1544,23 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`link_rules::`: 2 pass on Mac — rule-added link changes no tile bytes or generation, is encoded/decoded in NavState, listed in OverlayGeometry, stale on removal, and becomes usable on the same tick across all 4 runs. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`link_rules::`: 2 pass on Mac \u2014 rule-added link changes no tile bytes or generation, is encoded/decoded in NavState, listed in OverlayGeometry, stale on removal, and becomes usable on the same tick across all 4 runs. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "",
           "review": ""
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_access",
+        "what": "Run `sudo xcodebuild -runFirstLaunch` (or open Xcode once) on this Mac so CoreSimulator updates from 1174.21 to 1215.3 (`xcodebuild -checkFirstLaunchStatus` exits 0) and `xcrun simctl` stops hanging on WP4.7.",
+        "work": {
+          "commit": "809369c5dec4aac0cb041db820fa632b6045e712",
+          "branch": "build/navigation-276ec33d",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/NAVIGATION/WP4-handoff.md"
+      }
     },
     {
       "id": "WP5",
