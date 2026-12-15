@@ -865,29 +865,90 @@ impl NavMesh {
             .then_some(goal)
     }
 
+    fn at_link_far_end(&self, at: Vector3, hl: &HeldLink) -> bool {
+        let reach_far = self.agent.height;
+        let near_d = (at - hl.near).dot(at - hl.near);
+        let far_d = (at - hl.far).dot(at - hl.far);
+        flat(at, hl.far) <= reach_far
+            && (at.y - hl.far.y).abs() <= reach_far
+            && far_d < near_d
+            && self.nearest_point(at).is_some()
+    }
+
+    fn link_step(
+        &self,
+        at: Vector3,
+        hl: &HeldLink,
+        index: u32,
+        progress: u32,
+        passed: u32,
+        wants: bool,
+    ) -> (Next, u32, u32, bool) {
+        let stands_near =
+            flat(at, hl.near) <= self.agent.radius && (at.y - hl.near.y).abs() <= self.agent.height;
+        if stands_near {
+            (
+                Next::Link {
+                    link: hl.link,
+                    kind: hl.kind,
+                    near: hl.near,
+                    far: hl.far,
+                },
+                index,
+                passed,
+                false,
+            )
+        } else {
+            (
+                Next::Corner {
+                    at: hl.near,
+                    last: false,
+                },
+                progress,
+                passed,
+                wants,
+            )
+        }
+    }
+
+    fn advance_passed_crossings(
+        &self,
+        held: &Held,
+        at: Vector3,
+        progress: u32,
+        mut passed: u32,
+    ) -> u32 {
+        // Crossings behind the character are passed: those before its next
+        // corner, and those of open gates whose stop it has walked by.
+        while let Some(crossing) = held.crossings.get(passed as usize) {
+            let behind = crossing.index < progress;
+            let walked_by = crossing.index == progress
+                && progress >= 1
+                && self.state.gates.get(&crossing.gate).is_some_and(|g| g.open)
+                && {
+                    let i = progress as usize;
+                    let (a, b) = (held.corners[i - 1], held.corners[i]);
+                    fraction(a, b, at) >= fraction(a, b, crossing.stop)
+                };
+            if behind || walked_by {
+                passed += 1;
+            } else {
+                break;
+            }
+        }
+        passed
+    }
+
     /// Move a route along its held path from the character's committed
     /// place: its next step, its progress and crossings passed, and whether
     /// it wants a search.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "route advancement checks link crossing, arrival, staleness, gates and corners together"
-    )]
     fn advance(&self, route: &Route, at: Vector3) -> (Next, u32, u32, bool) {
         let request = &route.request;
         let Some(held) = &route.held else {
             return (Next::Searching, 0, 0, true);
         };
         let moved = (request.goal - held.goal).length() > request.tolerance;
-        let (mut progress, mut passed) = (route.progress, route.passed);
-        let at_far_end = |hl: &HeldLink| -> bool {
-            let reach_far = self.agent.height;
-            let near_d = (at - hl.near).dot(at - hl.near);
-            let far_d = (at - hl.far).dot(at - hl.far);
-            flat(at, hl.far) <= reach_far
-                && (at.y - hl.far.y).abs() <= reach_far
-                && far_d < near_d
-                && self.nearest_point(at).is_some()
-        };
+        let mut progress = route.progress;
         let mut finished_last_link = false;
         if let Next::Link { link, .. } = route.next
             && let Some(hl) = held
@@ -895,8 +956,8 @@ impl NavMesh {
                 .iter()
                 .find(|hl| hl.index == progress && hl.link == link)
         {
-            if !at_far_end(hl) {
-                return (route.next, progress, passed, false);
+            if !self.at_link_far_end(at, hl) {
+                return (route.next, progress, route.passed, false);
             }
             let last = count(held.corners.len().saturating_sub(1));
             if progress < last {
@@ -908,7 +969,7 @@ impl NavMesh {
         if flat(at, request.goal) <= request.arrival
             && (at.y - request.goal.y).abs() <= self.agent.height
         {
-            return (Next::Arrived, progress, passed, false);
+            return (Next::Arrived, progress, route.passed, false);
         }
         let mut wants = moved;
         let cut = self.route_cut(route, held, Some(at));
@@ -966,24 +1027,7 @@ impl NavMesh {
         {
             wants = true;
         }
-        // Crossings behind the character are passed: those before its next
-        // corner, and those of open gates whose stop it has walked by.
-        while let Some(crossing) = held.crossings.get(passed as usize) {
-            let behind = crossing.index < progress;
-            let walked_by = crossing.index == progress
-                && progress >= 1
-                && self.state.gates.get(&crossing.gate).is_some_and(|g| g.open)
-                && {
-                    let i = progress as usize;
-                    let (a, b) = (held.corners[i - 1], held.corners[i]);
-                    fraction(a, b, at) >= fraction(a, b, crossing.stop)
-                };
-            if behind || walked_by {
-                passed += 1;
-            } else {
-                break;
-            }
-        }
+        let passed = self.advance_passed_crossings(held, at, progress, route.passed);
         let ahead = self.ahead(held, progress, passed, cut);
         for (what, point) in ahead {
             let stands = flat(at, point) <= reach
@@ -991,74 +1035,37 @@ impl NavMesh {
             match what {
                 Ahead::Stop(c) => {
                     let crossing = held.crossings[c as usize];
-                    return if stands {
-                        (
-                            Next::Gate {
-                                gate: crossing.gate,
-                                stop: crossing.stop,
-                            },
-                            progress,
-                            passed,
-                            wants,
-                        )
+                    let next = if stands {
+                        Next::Gate {
+                            gate: crossing.gate,
+                            stop: crossing.stop,
+                        }
                     } else {
-                        (
-                            Next::Corner {
-                                at: point,
-                                last: false,
-                            },
-                            progress,
-                            passed,
-                            wants,
-                        )
+                        Next::Corner {
+                            at: point,
+                            last: false,
+                        }
                     };
+                    return (next, progress, passed, wants);
                 }
                 Ahead::Cut => {
-                    return if stands {
-                        (Next::Searching, progress, passed, wants)
+                    let next = if stands {
+                        Next::Searching
                     } else {
-                        (
-                            Next::Corner {
-                                at: point,
-                                last: false,
-                            },
-                            progress,
-                            passed,
-                            wants,
-                        )
+                        Next::Corner {
+                            at: point,
+                            last: false,
+                        }
                     };
+                    return (next, progress, passed, wants);
                 }
                 Ahead::Corner(i) if i < last => {
                     if let Some(hl) = held.links.iter().find(|hl| hl.index == i) {
-                        if at_far_end(hl) {
+                        if self.at_link_far_end(at, hl) {
                             progress = i + 1;
                             continue;
                         }
-                        let stands_near = flat(at, hl.near) <= reach
-                            && (at.y - hl.near.y).abs() <= self.agent.height;
-                        return if stands_near {
-                            (
-                                Next::Link {
-                                    link: hl.link,
-                                    kind: hl.kind,
-                                    near: hl.near,
-                                    far: hl.far,
-                                },
-                                i,
-                                passed,
-                                false,
-                            )
-                        } else {
-                            (
-                                Next::Corner {
-                                    at: hl.near,
-                                    last: false,
-                                },
-                                progress,
-                                passed,
-                                wants,
-                            )
-                        };
+                        return self.link_step(at, hl, i, progress, passed, wants);
                     }
                     if stands {
                         progress = i + 1;
@@ -1077,33 +1084,9 @@ impl NavMesh {
                 Ahead::Corner(i) => {
                     if !finished_last_link
                         && let Some(hl) = held.links.iter().find(|hl| hl.index == i)
-                        && !at_far_end(hl)
+                        && !self.at_link_far_end(at, hl)
                     {
-                        let stands_near = flat(at, hl.near) <= reach
-                            && (at.y - hl.near.y).abs() <= self.agent.height;
-                        return if stands_near {
-                            (
-                                Next::Link {
-                                    link: hl.link,
-                                    kind: hl.kind,
-                                    near: hl.near,
-                                    far: hl.far,
-                                },
-                                i,
-                                passed,
-                                false,
-                            )
-                        } else {
-                            (
-                                Next::Corner {
-                                    at: hl.near,
-                                    last: false,
-                                },
-                                progress,
-                                passed,
-                                wants,
-                            )
-                        };
+                        return self.link_step(at, hl, i, progress, passed, wants);
                     }
                     if let Some(goal) = direct {
                         // The goal's nearest point, reached in a straight

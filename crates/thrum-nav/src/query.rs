@@ -209,6 +209,44 @@ struct Node {
     closed: bool,
 }
 
+struct SearchGoal<'a> {
+    poly: Option<PolyRef>,
+    target: Vector3,
+    coarse: Option<&'a Coarse>,
+    filter: &'a NavFilter,
+    h: Number,
+    straight_h: Number,
+}
+
+struct SearchState {
+    nodes: Vec<Node>,
+    index: BTreeMap<PolyRef, usize>,
+    open: BTreeSet<(u32, PolyRef)>,
+    best: (Number, usize),
+}
+
+impl SearchState {
+    fn relax(&mut self, candidate: Node, mode: SearchMode, distance: Number) {
+        let next = candidate.poly;
+        if let Some(&existing) = self.index.get(&next) {
+            let other = self.nodes[existing];
+            // Route reservations count each polygon once.
+            if (mode == SearchMode::Route && other.closed) || candidate.total >= other.total {
+                return;
+            }
+            self.open.remove(&(key(other.total), next));
+            self.nodes[existing] = candidate;
+        } else {
+            self.index.insert(next, self.nodes.len());
+            self.nodes.push(candidate);
+        }
+        self.open.insert((key(candidate.total), next));
+        if distance < self.best.0 {
+            self.best = (distance, self.index[&next]);
+        }
+    }
+}
+
 /// Open-list key of a nonnegative total: its bits order like the number.
 fn key(total: Number) -> u32 {
     total.max(Number::ZERO).to_bits()
@@ -550,10 +588,6 @@ impl NavMesh {
         h * ratio
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "A* search over polygon portals and nav links shares one open list and node table"
-    )]
     fn search(
         &self,
         from: NavPoint,
@@ -578,181 +612,48 @@ impl NavMesh {
             Some(est) if coarse.is_some() => est * h,
             _ => (target - from.at).length() * straight_h,
         };
-        let mut nodes = vec![Node {
-            poly: from.poly,
-            position: from.at,
-            cost: Number::ZERO,
-            total: start_total,
-            parent: None,
-            via_link: None,
-            closed: false,
-        }];
-        let mut index: BTreeMap<PolyRef, usize> = BTreeMap::new();
-        index.insert(from.poly, 0);
-        let mut open: BTreeSet<(u32, PolyRef)> = BTreeSet::new();
-        open.insert((key(nodes[0].total), from.poly));
-        let mut best = (nodes[0].total, 0);
+        let goal = SearchGoal {
+            poly: to.map(|p| p.poly),
+            target,
+            coarse,
+            filter,
+            h,
+            straight_h,
+        };
+        let mut state = SearchState {
+            nodes: vec![Node {
+                poly: from.poly,
+                position: from.at,
+                cost: Number::ZERO,
+                total: start_total,
+                parent: None,
+                via_link: None,
+                closed: false,
+            }],
+            index: BTreeMap::from([(from.poly, 0)]),
+            open: BTreeSet::from([(key(start_total), from.poly)]),
+            best: (start_total, 0),
+        };
         let mut visited = 0;
-        let goal_poly = to.map(|p| p.poly);
         let mut outcome = PathOutcome::NoWay;
-        while let Some((_, poly)) = open.pop_first() {
+        while let Some((_, poly)) = state.open.pop_first() {
             if visited >= limit {
                 // With a reachable candidate goal, continue towards the
                 // best open portal. A closed polygon may be nearer to the
                 // goal yet lead straight back to the same obstacle.
-                if mode == SearchMode::Route && goal_poly.is_some() && coarse.is_none() {
-                    best.1 = index[&poly];
+                if mode == SearchMode::Route && goal.poly.is_some() && goal.coarse.is_none() {
+                    state.best.1 = state.index[&poly];
                 }
                 outcome = PathOutcome::Incomplete;
                 break;
             }
             visited += 1;
-            let current = index[&poly];
-            nodes[current].closed = true;
-            if Some(poly) == goal_poly {
-                return (nodes, current, PathOutcome::Complete, visited);
+            let current = state.index[&poly];
+            state.nodes[current].closed = true;
+            if Some(poly) == goal.poly {
+                return (state.nodes, current, PathOutcome::Complete, visited);
             }
-            let node = nodes[current];
-            let parent_poly = node.parent.map(|p| nodes[p].poly);
-            let mut found = Vec::new();
-            self.neighbors(poly, |next, l, r| found.push((next, l, r)));
-            let here = filter.multiplier(self.tags(poly).0).unwrap_or(Number::ONE);
-            for (next, l, r) in found {
-                if Some(next) == parent_poly {
-                    continue;
-                }
-                let Some(gate_cost) = self.admits(filter, poly, next) else {
-                    continue;
-                };
-                let middle = (l + r) / n(2);
-                let mut cost = node.cost + (middle - node.position).length() * here;
-                if gate_cost > Number::ZERO {
-                    cost = cost + gate_cost;
-                }
-                let heuristic = if Some(next) == goal_poly {
-                    let there = filter.multiplier(self.tags(next).0).unwrap_or(Number::ONE);
-                    cost = cost + (target - middle).length() * there;
-                    Number::ZERO
-                } else if let Some(coarse) = coarse {
-                    let Some(estimate) = coarse.estimate(self, next, middle) else {
-                        continue;
-                    };
-                    estimate * h
-                } else {
-                    (target - middle).length() * straight_h
-                };
-                let total = cost + heuristic;
-                if let Some(&existing) = index.get(&next) {
-                    let other = nodes[existing];
-                    // Route reservations count each polygon once.
-                    if (mode == SearchMode::Route && other.closed) || total >= other.total {
-                        continue;
-                    }
-                    open.remove(&(key(other.total), next));
-                    nodes[existing] = Node {
-                        poly: next,
-                        position: middle,
-                        cost,
-                        total,
-                        parent: Some(current),
-                        via_link: None,
-                        closed: false,
-                    };
-                } else {
-                    index.insert(next, nodes.len());
-                    nodes.push(Node {
-                        poly: next,
-                        position: middle,
-                        cost,
-                        total,
-                        parent: Some(current),
-                        via_link: None,
-                        closed: false,
-                    });
-                }
-                open.insert((key(total), next));
-                let distance = (target - middle).length() * h;
-                if distance < best.0 {
-                    best = (distance, index[&next]);
-                }
-            }
-            if let Some(outgoing) = self.links_from.get(&poly) {
-                for &(link_idx, forward) in outgoing {
-                    let link = &self.attached_links[link_idx];
-                    let Some(scale) = filter.link_multiplier(link.kind) else {
-                        continue;
-                    };
-                    let (near, far, next) = if forward {
-                        (link.start.at, link.end.at, link.end.poly)
-                    } else {
-                        (link.end.at, link.start.at, link.start.poly)
-                    };
-                    if Some(next) == parent_poly || next == poly {
-                        continue;
-                    }
-                    let Some(gate_cost) = self.admits(filter, poly, next) else {
-                        continue;
-                    };
-                    let mut cost =
-                        node.cost + (near - node.position).length() * here + link.cost * scale;
-                    if gate_cost > Number::ZERO {
-                        cost = cost + gate_cost;
-                    }
-                    let heuristic = if Some(next) == goal_poly {
-                        let there = filter.multiplier(self.tags(next).0).unwrap_or(Number::ONE);
-                        cost = cost + (target - far).length() * there;
-                        Number::ZERO
-                    } else if let Some(coarse) = coarse {
-                        let Some(estimate) = coarse.estimate(self, next, far) else {
-                            continue;
-                        };
-                        estimate * h
-                    } else {
-                        (target - far).length() * straight_h
-                    };
-                    let total = cost + heuristic;
-                    let via = Some(LinkEdge {
-                        id: link.id,
-                        kind: link.kind,
-                        generation: link.generation,
-                        near,
-                        far,
-                        cost: link.cost,
-                    });
-                    if let Some(&existing) = index.get(&next) {
-                        let other = nodes[existing];
-                        if (mode == SearchMode::Route && other.closed) || total >= other.total {
-                            continue;
-                        }
-                        open.remove(&(key(other.total), next));
-                        nodes[existing] = Node {
-                            poly: next,
-                            position: far,
-                            cost,
-                            total,
-                            parent: Some(current),
-                            via_link: via,
-                            closed: false,
-                        };
-                    } else {
-                        index.insert(next, nodes.len());
-                        nodes.push(Node {
-                            poly: next,
-                            position: far,
-                            cost,
-                            total,
-                            parent: Some(current),
-                            via_link: via,
-                            closed: false,
-                        });
-                    }
-                    open.insert((key(total), next));
-                    let distance = (target - far).length() * h;
-                    if distance < best.0 {
-                        best = (distance, index[&next]);
-                    }
-                }
-            }
+            self.expand_search_node(&mut state, current, poly, &goal, mode);
         }
         // A goal with no nearest point is never reached. Inside the built
         // tiles it is off the mesh, and a finished search knows there is no
@@ -764,12 +665,12 @@ impl NavMesh {
         if beyond {
             outcome = PathOutcome::Incomplete;
         }
-        if goal_poly.is_none() || outcome == PathOutcome::NoWay {
+        if goal.poly.is_none() || outcome == PathOutcome::NoWay {
             // A portal midpoint ranks progress during a bounded search.
             // When the goal is unreachable, even on another mesh island,
             // compare the actual ground reachable on every explored polygon.
             let mut nearest: Option<(Number, usize)> = None;
-            for (index, node) in nodes.iter().enumerate() {
+            for (index, node) in state.nodes.iter().enumerate() {
                 let points = self.polygon(node.poly).unwrap_or_default();
                 let at = closest_on_polygon(&points, target);
                 let distance = flat_distance_squared(at, target);
@@ -778,10 +679,127 @@ impl NavMesh {
                 }
             }
             if let Some((_, index)) = nearest {
-                best.1 = index;
+                state.best.1 = index;
             }
         }
-        (nodes, best.1, outcome, visited)
+        (state.nodes, state.best.1, outcome, visited)
+    }
+
+    fn expand_search_node(
+        &self,
+        state: &mut SearchState,
+        current: usize,
+        poly: PolyRef,
+        goal: &SearchGoal<'_>,
+        mode: SearchMode,
+    ) {
+        let node = state.nodes[current];
+        let parent_poly = node.parent.map(|p| state.nodes[p].poly);
+        let mut found = Vec::new();
+        self.neighbors(poly, |next, l, r| found.push((next, l, r)));
+        let here = goal
+            .filter
+            .multiplier(self.tags(poly).0)
+            .unwrap_or(Number::ONE);
+        for (next, l, r) in found {
+            if Some(next) == parent_poly {
+                continue;
+            }
+            let Some(gate_cost) = self.admits(goal.filter, poly, next) else {
+                continue;
+            };
+            let middle = (l + r) / n(2);
+            let mut cost = node.cost + (middle - node.position).length() * here;
+            if gate_cost > Number::ZERO {
+                cost = cost + gate_cost;
+            }
+            let Some((cost, total)) = self.estimate_step(next, middle, cost, goal) else {
+                continue;
+            };
+            state.relax(
+                Node {
+                    poly: next,
+                    position: middle,
+                    cost,
+                    total,
+                    parent: Some(current),
+                    via_link: None,
+                    closed: false,
+                },
+                mode,
+                (goal.target - middle).length() * goal.h,
+            );
+        }
+        if let Some(outgoing) = self.links_from.get(&poly) {
+            for &(link_idx, forward) in outgoing {
+                let link = &self.attached_links[link_idx];
+                let Some(scale) = goal.filter.link_multiplier(link.kind) else {
+                    continue;
+                };
+                let (near, far, next) = if forward {
+                    (link.start.at, link.end.at, link.end.poly)
+                } else {
+                    (link.end.at, link.start.at, link.start.poly)
+                };
+                if Some(next) == parent_poly || next == poly {
+                    continue;
+                }
+                let Some(gate_cost) = self.admits(goal.filter, poly, next) else {
+                    continue;
+                };
+                let mut cost =
+                    node.cost + (near - node.position).length() * here + link.cost * scale;
+                if gate_cost > Number::ZERO {
+                    cost = cost + gate_cost;
+                }
+                let Some((cost, total)) = self.estimate_step(next, far, cost, goal) else {
+                    continue;
+                };
+                let via = Some(LinkEdge {
+                    id: link.id,
+                    kind: link.kind,
+                    generation: link.generation,
+                    near,
+                    far,
+                    cost: link.cost,
+                });
+                state.relax(
+                    Node {
+                        poly: next,
+                        position: far,
+                        cost,
+                        total,
+                        parent: Some(current),
+                        via_link: via,
+                        closed: false,
+                    },
+                    mode,
+                    (goal.target - far).length() * goal.h,
+                );
+            }
+        }
+    }
+
+    fn estimate_step(
+        &self,
+        next: PolyRef,
+        at: Vector3,
+        mut cost: Number,
+        goal: &SearchGoal<'_>,
+    ) -> Option<(Number, Number)> {
+        let heuristic = if Some(next) == goal.poly {
+            let there = goal
+                .filter
+                .multiplier(self.tags(next).0)
+                .unwrap_or(Number::ONE);
+            cost = cost + (goal.target - at).length() * there;
+            Number::ZERO
+        } else if let Some(coarse) = goal.coarse {
+            coarse.estimate(self, next, at)? * goal.h
+        } else {
+            (goal.target - at).length() * goal.straight_h
+        };
+        Some((cost, cost + heuristic))
     }
 
     /// The portal between two neighbouring polygons, as (left, right).
