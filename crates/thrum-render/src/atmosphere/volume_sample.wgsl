@@ -1,6 +1,10 @@
+fn volume_base_intervals(total_layers: u32) -> u32 {
+    return total_layers - 2u - select(0u, VOLUME_RESOLVE_BANK_LAYERS, (total_layers & 1u) != 0u);
+}
+
 fn aerial_sample(distance_metres: f32, uv: vec2<f32>) -> AerialSample {
     let distance = min(32000.0, distance_metres);
-    let layers = textureNumLayers(aerial_scatter) - 2u;
+    let layers = volume_base_intervals(textureNumLayers(aerial_scatter));
     let coordinate = volume_grid_coordinate(distance, layers);
     let low = min(layers - 1u, u32(floor(coordinate)));
     let high = low + 1u;

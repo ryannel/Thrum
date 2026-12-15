@@ -451,10 +451,18 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
         variant.atmosphere,
         crate::shaders::AtmosphereVariant::ViewVolume
     ) {
+        let resolve = if variant.shadows == SunShadows::Enabled {
+            crate::atmosphere::gpu::view_volume::forward_resolve_source(
+                variant.mapped_sun,
+                variant.sun,
+                variant.cloud,
+            )
+        } else {
+            wgsl!("synthetic_aerial_clear.wgsl").to_owned()
+        };
         let aerial = format!(
-            "{}{}",
+            "{}{resolve}",
             crate::atmosphere::gpu::view_volume::aerial_source(),
-            wgsl!("synthetic_aerial_clear.wgsl"),
         );
         compose_aerial(true, &aerial, surface, variant.lighting)
     } else if variant.sun_path.is_none() && variant.lighting == Lighting::Clear {

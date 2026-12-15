@@ -288,6 +288,269 @@ fn ground_fog_sun_visibility() {
         assert_eq!(sample[..2], blocked[..2]);
     }
     assert!(front[2] > blocked[2] && open[2] > front[2]);
+    pollster::block_on(thin_blocker_crossing_probe(&gpu));
+}
+
+fn fill_uniform_fog(surface: &thrum_render::contribution::SceneSurface<'_>, direct_coeff: f32) {
+    use thrum_render::atmosphere::ViewVolumeMediumTarget;
+    let device = surface.device;
+    let medium = surface.view_volume_medium_target().expect("fog volume");
+    let source = format!(
+        "{}
+        @compute @workgroup_size(8, 8)
+        fn fill(@builtin(global_invocation_id) cell: vec3<u32>) {{
+            if any(cell.xy >= textureDimensions(medium_out)) {{ return; }}
+            textureStore(medium_out, vec2<i32>(cell.xy), i32(cell.z),
+                vec4(0.02, {direct_coeff:?}, 0.20, 0.0));
+        }}",
+        medium.shader_source()
+    );
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("uniform crossing fog"),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("crossing medium"),
+        entries: &ViewVolumeMediumTarget::layout_entries(),
+    });
+    let group = medium.bind(device, &layout);
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("crossing medium"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
+        label: Some("uniform crossing fog"),
+        layout: Some(&pipeline_layout),
+        module: &shader,
+        entry_point: Some("fill"),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        cache: None,
+    });
+    let size = medium.coefficients.size();
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(
+            size.width.div_ceil(8),
+            size.height.div_ceil(8),
+            size.depth_or_array_layers,
+        );
+    }
+    surface.queue.submit([encoder.finish()]);
+}
+
+fn fill_crossing_direct(surface: &thrum_render::contribution::SceneSurface<'_>) {
+    fill_uniform_fog(surface, 0.06);
+}
+
+fn fill_crossing_diffuse_only(surface: &thrum_render::contribution::SceneSurface<'_>) {
+    fill_uniform_fog(surface, 0.0);
+}
+
+async fn render_crossing_linear(
+    gpu: &thrum_test_support::Opened,
+    mut scene: thrum_render::synthetic::SyntheticScene,
+    fill: fn(&thrum_render::contribution::SceneSurface<'_>),
+) -> Vec<[f32; 4]> {
+    use thrum_render::{
+        atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
+        capabilities::DeviceCapabilities,
+        runtime::{CaptureLimits, FrameConfig},
+        synthetic::{CaptureSource, SyntheticView},
+    };
+    let extent = [64, 64];
+    let region = [-100., -20., 100., 180.];
+    let band = GroundBand::new(
+        [2; 3],
+        GroundBandMapping {
+            region,
+            top_m: 100.,
+            border_m: 5.,
+            padding: [0.; 2],
+        },
+        &[[0., 0., 1.]; 8],
+    )
+    .expect("open ground band");
+    scene.sun_optical_depth = Some(
+        SunOpticalDepth::new([2; 2], &[0.; 4], 1500., region, 0.01, 1)
+            .expect("sky")
+            .with_ground_band(band),
+    );
+    scene.view = SyntheticView::perspective(
+        [0.0, 40.0, 0.0],
+        [0.0, 40.0, 1.0],
+        [0.0, 1.0, 0.0],
+        1.0,
+        1.0,
+        0.1,
+        200_000.0,
+    )
+    .expect("crossing camera")
+    .with_exposure(1.0 / 1024.0)
+    .expect("fixed exposure");
+    let frame = AtmosphereFrame::new(
+        [0.0, 0.087_155_74, 0.996_194_7],
+        40_000.0,
+        [1.0; 3],
+        40.0,
+        1,
+    )
+    .expect("low Sun")
+    .with_view_volume_medium(1);
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let surface = Some(SurfaceProfile { format, extent });
+    let output = support::drawable(&gpu.device, format, extent);
+    let caps = DeviceCapabilities::capture(&gpu.gpu.adapter, &gpu.device, 2);
+    let mut host = support::host_with_config(
+        &caps,
+        &gpu.queue,
+        scene,
+        FrameLighting::Atmosphere(frame),
+        FrameConfig {
+            render_extent: extent,
+            surface,
+        },
+    )
+    .await;
+    struct Fill(fn(&thrum_render::contribution::SceneSurface<'_>));
+    impl thrum_render::contribution::SceneContribution for Fill {
+        fn passes(&self) -> thrum_render::contribution::ContributionPasses {
+            thrum_render::contribution::ContributionPasses::default()
+        }
+        fn rebuild(
+            &mut self,
+            surface: &thrum_render::contribution::SceneSurface<'_>,
+        ) -> Result<(), thrum_render::runtime::FrameError> {
+            (self.0)(surface);
+            Ok(())
+        }
+        fn encode_upload(
+            &mut self,
+            _: &mut wgpu::CommandEncoder,
+            _: &thrum_render::contribution::ContributionFrame,
+        ) {
+        }
+    }
+    host.set_scene_contribution(Box::new(Fill(fill)))
+        .expect("attach fog fill");
+    host.enable_submitted_capture_from(1, CaptureLimits::default(), CaptureSource::SceneLinear)
+        .expect("scene-linear capture");
+    assert!(
+        host.drive(
+            Duration::ZERO,
+            Some(&SurfaceOutput {
+                view: &output,
+                extent
+            }),
+        )
+        .expect("submit crossing frame")
+        .submitted
+    );
+    let image = thrum_test_support::wait::until("crossing linear readback", Duration::from_secs(10), || {
+        gpu.device.poll(wgpu::PollType::Poll).expect("poll Metal");
+        host.try_submitted_image().expect("read submitted pixels")
+    });
+    image
+        .rgba
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|px| {
+            std::array::from_fn(|c| {
+                half::f16::from_le_bytes([px[c * 2], px[c * 2 + 1]]).to_f32()
+            })
+        })
+        .collect()
+}
+
+fn box_instance(slot: u32, center: [f32; 3], scale: [f32; 3]) -> thrum_render::abi::InstanceRecord {
+    let mut item = thrum_render::abi::InstanceRecord::identity(slot, 0);
+    for (axis, value) in scale.into_iter().enumerate() {
+        item.current[axis][axis] = value;
+        item.normal[axis][axis] = value.recip();
+        item.current[3][axis] = center[axis];
+    }
+    item.previous = item.current;
+    item
+}
+
+async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
+    use thrum_render::{abi::MaterialRecord, synthetic::SyntheticScene};
+    let px = |img: &[[f32; 4]], x: usize, y: usize| img[y * 64 + x];
+    let black = MaterialRecord {
+        base_rgba: [0.0, 0.0, 0.0, 1.0],
+        surface: [1.0, 1.0, 1.0, 1.0],
+        ..MaterialRecord::default()
+    };
+
+    // Thin opaque blocker inside two near depth slices: [2.81, 5.00] and [5.00, 7.81].
+    // The unit cube in SyntheticScene spans [-1, +1] per axis, so scale_x = 0.7 gives
+    // a 1.4 m wide trunk and scale_z = 0.2 gives a 0.4 m thick chord.
+    for (depth, flank_x, gap_x) in [(3.2_f32, 21usize, 6usize), (5.4_f32, 26usize, 8usize)] {
+        let mut scene = SyntheticScene::grid(1).expect("thin blocker");
+        scene.sun_shadows = true;
+        scene.materials[0] = black;
+        scene.instances[0] = box_instance(0, [0.0, 40.0, depth + 0.2], [0.7, 6.0, 0.2]);
+        let direct = render_crossing_linear(gpu, scene.clone(), fill_crossing_direct).await;
+        let control = render_crossing_linear(gpu, scene, fill_crossing_diffuse_only).await;
+        let centre = px(&direct, 32, 32);
+        let flank = px(&direct, flank_x, 32);
+        let gap = px(&direct, gap_x, 32);
+        let ctrl_centre = px(&control, 32, 32);
+        let ctrl_flank = px(&control, flank_x, 32);
+        println!(
+            "thin blocker d={depth}: centre={centre:?} flank={flank:?} ctrl={ctrl_centre:?} gap={gap:?}"
+        );
+        assert!(
+            ctrl_centre[0] > 1e-4,
+            "diffuse fog must be visible at d={depth}"
+        );
+        for (label, sample, ctrl) in [("centre", centre, ctrl_centre), ("flank", flank, ctrl_flank)] {
+            assert!(
+                sample[0] >= ctrl[0] * 0.8 && sample[0] <= ctrl[0] * 1.2 + 2e-4,
+                "d={depth} {label} leaked direct Sun peak: {sample:?} vs diffuse-only {ctrl:?}"
+            );
+            assert!(
+                gap[0] > sample[0] * 5.0,
+                "d={depth} open gap {gap:?} must stay bright beside {label} {sample:?}"
+            );
+        }
+    }
+
+    // Lit foreground interval [0, 25 m) in front of a shaded receiver at 60 m.
+    // Keep the receiver's top at y = 41 m so [0, 48 m) clears it toward the 5-degree Sun,
+    // while the caster at z = 65 m (top y = 43.5 m) shades [25, 60 m] and leaves [0, 25 m) lit.
+    let mut shaded_fg = SyntheticScene::grid(2).expect("foreground receiver");
+    shaded_fg.sun_shadows = true;
+    shaded_fg.materials[0] = black;
+    shaded_fg.instances[0] = box_instance(0, [0.0, 39.5, 60.5], [40.0, 1.5, 0.5]);
+    shaded_fg.instances[1] = box_instance(1, [0.0, 40.75, 65.0], [20.0, 2.75, 0.5]);
+    let fg_lit = render_crossing_linear(gpu, shaded_fg.clone(), fill_crossing_direct).await;
+    let fg_ctrl = render_crossing_linear(gpu, shaded_fg, fill_crossing_diffuse_only).await;
+
+    let mut fully_open = SyntheticScene::grid(1).expect("open receiver");
+    fully_open.sun_shadows = true;
+    fully_open.materials[0] = black;
+    fully_open.instances[0] = box_instance(0, [0.0, 39.5, 60.5], [40.0, 1.5, 0.5]);
+    let open_px = px(
+        &render_crossing_linear(gpu, fully_open, fill_crossing_direct).await,
+        32,
+        32,
+    );
+    let fg_px = px(&fg_lit, 32, 32);
+    let ctrl_px = px(&fg_ctrl, 32, 32);
+    println!("lit foreground: fg={fg_px:?} ctrl={ctrl_px:?} open={open_px:?}");
+    assert!(
+        fg_px[0] > ctrl_px[0] * 1.5,
+        "lit foreground interval must contribute: {fg_px:?} vs diffuse-only {ctrl_px:?}"
+    );
+    assert!(
+        fg_px[0] < open_px[0] * 0.85,
+        "shaded rear interval must stay suppressed: {fg_px:?} vs open {open_px:?}"
+    );
 }
 
 async fn fog_samples(gpu: &thrum_test_support::Opened) -> [[f32; 4]; 4] {

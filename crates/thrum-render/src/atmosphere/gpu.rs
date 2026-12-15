@@ -96,6 +96,7 @@ pub(crate) struct AtmospherePrepared {
     pub(super) night: NightProfile,
     pub(super) aerial_textures: [wgpu::Texture; 2],
     aerial_views: [wgpu::TextureView; 2],
+    aerial_base_views: [wgpu::TextureView; 2],
     transmittance_view: wgpu::TextureView,
     aerial_sampler: wgpu::Sampler,
     uniform: wgpu::Buffer,
@@ -295,6 +296,17 @@ impl AtmospherePrepared {
                 ..Default::default()
             })
         });
+        let base_count = frame
+            .view_volume()
+            .then(|| view_volume::base_layers(frame.volume_depth_factor));
+        let aerial_base_views = aerial_textures.each_ref().map(|texture| {
+            texture.create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                base_array_layer: 0,
+                array_layer_count: base_count,
+                ..Default::default()
+            })
+        });
         let aerial_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("atmosphere aerial bilinear"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -350,8 +362,8 @@ impl AtmospherePrepared {
             (
                 exposure_samples,
                 [
-                    frame.view_volume().then_some(&aerial_views[0]),
-                    frame.medium_epoch.is_some().then_some(&aerial_views[1]),
+                    frame.view_volume().then_some(&aerial_base_views[0]),
+                    frame.medium_epoch.is_some().then_some(&aerial_base_views[1]),
                 ],
             ),
         );
@@ -420,6 +432,7 @@ impl AtmospherePrepared {
             night,
             aerial_textures,
             aerial_views,
+            aerial_base_views,
             transmittance_view: views.transmittance.clone(),
             aerial_sampler,
             uniform,
@@ -755,7 +768,25 @@ impl AtmospherePrepared {
             .pipeline_key(self.generation, crate::render_config::SYNTHETIC_REVISION)
     }
 
+    pub(crate) fn view_volume_base_layers(&self) -> u32 {
+        if self.frame.view_volume() {
+            view_volume::base_layers(self.frame.volume_depth_factor)
+        } else {
+            AERIAL_EXTENT[2]
+        }
+    }
+
     pub(crate) fn aerial_sampled(
+        &self,
+    ) -> ([&wgpu::TextureView; 2], &wgpu::Sampler, &wgpu::Buffer) {
+        (
+            [&self.aerial_base_views[0], &self.aerial_base_views[1]],
+            &self.aerial_sampler,
+            &self.uniform,
+        )
+    }
+
+    pub(crate) fn aerial_forward_sampled(
         &self,
     ) -> ([&wgpu::TextureView; 2], &wgpu::Sampler, &wgpu::Buffer) {
         (

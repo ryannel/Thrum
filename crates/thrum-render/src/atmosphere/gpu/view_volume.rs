@@ -10,13 +10,19 @@ use glam::{Mat4, Vec4};
 
 const INTERVALS: u32 = 80;
 pub(crate) const NEAR_INTERVALS: u32 = 40;
+pub(crate) const RESOLVE_INTERVALS: u32 = INTERVALS;
+pub(crate) const RESOLVE_BANK_LAYERS: u32 = RESOLVE_INTERVALS + 1;
 const NEAR_DISTANCE: f32 = 500.0;
 const HISTORY_GAIN: f32 = 262_144.0;
 const WIDTH: u32 = 160;
 const HEIGHT: u32 = 90;
 
+pub(crate) fn base_layers(depth_factor: u8) -> u32 {
+    INTERVALS * u32::from(depth_factor) + 2
+}
+
 pub(super) fn extent(depth_factor: u8) -> [u32; 3] {
-    [WIDTH, HEIGHT, INTERVALS * u32::from(depth_factor) + 2]
+    [WIDTH, HEIGHT, base_layers(depth_factor) + RESOLVE_BANK_LAYERS]
 }
 
 pub(crate) fn grid_source() -> String {
@@ -27,6 +33,8 @@ pub(super) fn grid_source_with_near(near: u32) -> String {
     let layers = near * 2;
     format!(
         "const VOLUME_INTERVALS = {layers}u;\nconst VOLUME_NEAR_LAYERS = {near}u;\n\
+         const VOLUME_RESOLVE_INTERVALS = {RESOLVE_INTERVALS}u;\n\
+         const VOLUME_RESOLVE_BANK_LAYERS = {RESOLVE_BANK_LAYERS}u;\n\
          const VOLUME_NEAR_DISTANCE = {NEAR_DISTANCE:?};\nconst VOLUME_HISTORY_GAIN = {HISTORY_GAIN:?};\n{}",
         wgsl!("atmosphere/volume_grid.wgsl")
     )
@@ -40,6 +48,125 @@ pub(crate) fn aerial_source() -> String {
         wgsl!(@bytes "atmosphere/volume_sample.wgsl"),
         wgsl!(@bytes "synthetic_aerial_decode.wgsl"),
         grid_source(),
+    )
+}
+
+pub(crate) fn forward_resolve_source(
+    mapped_sun: crate::synthetic::scene_source::MappedSunFilter,
+    sun: crate::capabilities::SunShadowMethod,
+    cloud: CloudVariant,
+) -> String {
+    use crate::synthetic::scene_source::MappedSunFilter;
+    let terrain = if sun == crate::capabilities::SunShadowMethod::Traced {
+        "fn forward_air_terrain_visibility(point: vec3<f32>, depth: f32) -> f32 {
+    let direction = light.direction_to_light.xyz;
+    return select(1.0, 0.0, shadow_ray_blocked(point, direction, 1e30));
+}\n"
+    } else if matches!(
+        mapped_sun,
+        MappedSunFilter::LocalScalar | MappedSunFilter::WideScalar | MappedSunFilter::TerrainScalar
+    ) {
+        "fn forward_air_cascade(index: u32, point: vec3<f32>) -> f32 {
+    let clip = shadows.light_view_proj[index] * vec4(point, 1.0);
+    let p = clip.xyz / clip.w;
+    let uv = p.xy * vec2(0.5, -0.5) + vec2(0.5);
+    if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) || p.z < 0.0 || p.z > 1.0 {
+        return 1.0;
+    }
+    let compare_depth = p.z + shadows.cascade_metrics[index].w;
+    let size = f32(textureDimensions(shadow_maps).x);
+    let coord = uv * size - 0.5;
+    let base = floor(coord);
+    let frac = coord - base;
+    let extent = vec2(size - 1.0);
+    let c00 = vec2<i32>(clamp(base, vec2(0.0), extent));
+    let c10 = vec2<i32>(clamp(base + vec2(1.0, 0.0), vec2(0.0), extent));
+    let c01 = vec2<i32>(clamp(base + vec2(0.0, 1.0), vec2(0.0), extent));
+    let c11 = vec2<i32>(clamp(base + vec2(1.0), vec2(0.0), extent));
+    let depths = vec4(
+        textureLoad(shadow_maps, c00, i32(index), 0),
+        textureLoad(shadow_maps, c10, i32(index), 0),
+        textureLoad(shadow_maps, c01, i32(index), 0),
+        textureLoad(shadow_maps, c11, i32(index), 0));
+    let lit = select(vec4(0.0), vec4(1.0), vec4(compare_depth) >= depths);
+    return mix(mix(lit.x, lit.y, frac.x), mix(lit.z, lit.w, frac.x), frac.y);
+}
+fn forward_air_terrain_visibility(point: vec3<f32>, depth: f32) -> f32 {
+    let choice = sun_cascade_choice(shadows.profile, shadows.cascade_metrics[0].x, depth);
+    if choice.fade >= 1.0 { return 1.0; }
+    var value = forward_air_cascade(choice.layer, point);
+    if choice.blend > 0.0 {
+        value = mix(value, forward_air_cascade(choice.layer + 1u, point), choice.blend);
+    }
+    return mix(value, 1.0, choice.fade);
+}\n"
+    } else {
+        "fn forward_air_cascade(index: u32, point: vec3<f32>) -> f32 {
+    let clip = shadows.light_view_proj[index] * vec4(point, 1.0);
+    let p = clip.xyz / clip.w;
+    let uv = p.xy * vec2(0.5, -0.5) + vec2(0.5);
+    if any(uv < vec2(0.0)) || any(uv > vec2(1.0)) || p.z < 0.0 || p.z > 1.0 {
+        return 1.0;
+    }
+    let compare_depth = p.z + shadows.cascade_metrics[index].w;
+    let size = f32(textureDimensions(shadow_maps).x);
+    let coord = uv * size - 0.5;
+    let base = floor(coord);
+    let frac = coord - base;
+    let extent = vec2(size - 1.0);
+    var depths: vec4<f32>;
+    if all(base >= vec2(0.0)) && all(base + vec2(1.0) <= extent) {
+        depths = textureGather(shadow_maps, shadow_filter_sampler, (base + 1.0) / size, i32(index)).wzxy;
+    } else {
+        let c00 = vec2<i32>(clamp(base, vec2(0.0), extent));
+        let c10 = vec2<i32>(clamp(base + vec2(1.0, 0.0), vec2(0.0), extent));
+        let c01 = vec2<i32>(clamp(base + vec2(0.0, 1.0), vec2(0.0), extent));
+        let c11 = vec2<i32>(clamp(base + vec2(1.0), vec2(0.0), extent));
+        depths = vec4(
+            textureLoad(shadow_maps, c00, i32(index), 0),
+            textureLoad(shadow_maps, c10, i32(index), 0),
+            textureLoad(shadow_maps, c01, i32(index), 0),
+            textureLoad(shadow_maps, c11, i32(index), 0));
+    }
+    let lit = select(vec4(0.0), vec4(1.0), vec4(compare_depth) >= depths);
+    return mix(mix(lit.x, lit.y, frac.x), mix(lit.z, lit.w, frac.x), frac.y);
+}
+fn forward_air_terrain_visibility(point: vec3<f32>, depth: f32) -> f32 {
+    let choice = sun_cascade_choice(shadows.profile, shadows.cascade_metrics[0].x, depth);
+    if choice.fade >= 1.0 { return 1.0; }
+    var value = forward_air_cascade(choice.layer, point);
+    if choice.blend > 0.0 {
+        value = mix(value, forward_air_cascade(choice.layer + 1u, point), choice.blend);
+    }
+    return mix(value, 1.0, choice.fade);
+}\n"
+    };
+    let visibility = if cloud.ground() {
+        "fn forward_air_sun_visibility(point: vec3<f32>, depth: f32) -> f32 {
+    let band = ground_band_sample(point);
+    var terrain = 0.0;
+    if !(band.z >= 1.0 && band.y == 0.0) {
+        let local = forward_air_terrain_visibility(point, depth);
+        terrain = mix(local, min(local, band.y), band.z);
+    }
+    if terrain <= 0.0 { return 0.0; }
+    let cloud = select(mix(cloud_plane_factor(point), band.x, band.z), band.x, band.z >= 1.0);
+    return terrain * cloud;
+}\n"
+    } else if cloud.present() {
+        "fn forward_air_sun_visibility(point: vec3<f32>, depth: f32) -> f32 {
+    let terrain = forward_air_terrain_visibility(point, depth);
+    if terrain <= 0.0 { return 0.0; }
+    return terrain * cloud_factor(point);
+}\n"
+    } else {
+        "fn forward_air_sun_visibility(point: vec3<f32>, depth: f32) -> f32 {
+    return forward_air_terrain_visibility(point, depth);
+}\n"
+    };
+    format!(
+        "{terrain}{visibility}{}",
+        wgsl!("atmosphere/volume_forward_resolve.wgsl")
     )
 }
 
@@ -299,7 +426,7 @@ impl ViewVolume {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let intervals = air.aerial_textures[0].depth_or_array_layers() - 2;
+        let intervals = INTERVALS * u32::from(air.frame.volume_depth_factor);
         let medium = air
             .frame
             .medium_epoch
@@ -664,6 +791,234 @@ mod tests {
                     std::mem::offset_of!(VolumeHistory, current_view_forward_phase),
                 ]
             );
+        }
+    }
+
+    #[test]
+    fn view_volume_receiver_sun_layers_and_indexing() {
+        const WEBGPU_MAX_ARRAY_LAYERS: u32 = 256;
+        let base_intervals = |total: u32| {
+            total - 2 - if (total & 1) != 0 { RESOLVE_BANK_LAYERS } else { 0 }
+        };
+        for (factor, expected_intervals, expected_base, expected_full) in
+            [(1u8, 80u32, 82u32, 163u32), (2u8, 160u32, 162u32, 243u32)]
+        {
+            let base = base_layers(factor);
+            let full = extent(factor)[2];
+            assert_eq!(base, expected_base);
+            assert_eq!(full, expected_full);
+            assert!(
+                full <= WEBGPU_MAX_ARRAY_LAYERS,
+                "factor {factor}: {full} layers exceeds WebGPU 256 limit"
+            );
+            // Sky terminal pair sits at intervals + 1 on the base-range view.
+            assert_eq!(base - 1, expected_intervals + 1);
+            // aerial_sample indexes `intervals` on both base-range and full forward views.
+            assert_eq!(base_intervals(base), expected_intervals);
+            assert_eq!(base_intervals(full), expected_intervals);
+        }
+    }
+
+    #[test]
+    fn view_volume_receiver_sun_resolve_telescopes_blocks_thin_and_keeps_foreground() {
+        const FORWARD_INTERVALS: u32 = 8;
+        let grid_distance = |layer: u32, layers: u32| -> f32 {
+            let near = layers / 2;
+            if layer <= near {
+                let t = layer as f32 / near as f32;
+                NEAR_DISTANCE * t * t
+            } else {
+                let t = (layer - near) as f32 / (layers - near) as f32;
+                NEAR_DISTANCE + (32000.0 - NEAR_DISTANCE) * t * t
+            }
+        };
+        let grid_coordinate = |distance: f32, layers: u32| -> f32 {
+            let near = layers / 2;
+            if distance <= NEAR_DISTANCE {
+                (distance / NEAR_DISTANCE).sqrt() * near as f32
+            } else {
+                let t = ((distance - NEAR_DISTANCE) / (32000.0 - NEAR_DISTANCE)).sqrt();
+                near as f32 + t * (layers - near) as f32
+            }
+        };
+        // Distinct warm direct-Sun chromaticity U(z) vs cool multiple-scattered base M(z).
+        let warm = [1.0_f32, 0.42, 0.10];
+        let cool = [0.16_f32, 0.36, 0.88];
+        let u_bank: Vec<[f32; 3]> = (0..=RESOLVE_INTERVALS)
+            .map(|s| {
+                let z = grid_distance(s, RESOLVE_INTERVALS);
+                let amp = (1.0 - (-0.015 * z).exp()) * 8.0;
+                warm.map(|c| c * amp)
+            })
+            .collect();
+        let m_bank: Vec<[f32; 3]> = (0..=RESOLVE_INTERVALS)
+            .map(|s| {
+                let z = grid_distance(s, RESOLVE_INTERVALS);
+                let amp = (1.0 - (-0.008 * z).exp()) * 1.5;
+                cool.map(|c| c * amp)
+            })
+            .collect();
+        let sample_bank = |bank: &[[f32; 3]], distance: f32| -> [f32; 3] {
+            let d = distance.min(32000.0);
+            let coord = grid_coordinate(d, RESOLVE_INTERVALS);
+            let low = (coord.floor() as u32).min(RESOLVE_INTERVALS - 1);
+            let high = low + 1;
+            let d0 = grid_distance(low, RESOLVE_INTERVALS);
+            let d1 = grid_distance(high, RESOLVE_INTERVALS);
+            let blend = ((d - d0) / (d1 - d0).max(0.001)).clamp(0.0, 1.0);
+            std::array::from_fn(|c| bank[low as usize][c] + (bank[high as usize][c] - bank[low as usize][c]) * blend)
+        };
+        let resolve = |distance: f32, vis: &dyn Fn(f32) -> f32| -> [f32; 3] {
+            let m_end = sample_bank(&m_bank, distance);
+            let u_end = sample_bank(&u_bank, distance);
+            let mut direct = [0.0_f32; 3];
+            let mut u_prev = [0.0_f32; 3];
+            let mut prev_d = 0.0_f32;
+            for i in 1..=FORWARD_INTERVALS {
+                let frac = i as f32 / FORWARD_INTERVALS as f32;
+                let next_d = if i == FORWARD_INTERVALS {
+                    distance
+                } else {
+                    distance * frac * frac
+                };
+                let u_cur = if i == FORWARD_INTERVALS {
+                    u_end
+                } else {
+                    sample_bank(&u_bank, next_d)
+                };
+                let tau = 0.5 * (prev_d + next_d);
+                assert!(tau > 0.0 && tau < distance, "sample {tau} must lie strictly in (0, {distance})");
+                let v = vis(tau);
+                for c in 0..3 {
+                    direct[c] += (u_cur[c] - u_prev[c]) * v;
+                }
+                u_prev = u_cur;
+                prev_d = next_d;
+            }
+            std::array::from_fn(|c| m_end[c] + direct[c])
+        };
+
+        // 1. Open path telescopes per channel to M(d) + U(d).
+        for d in [0.5_f32, 3.2, 7.5, 42.0, 320.0, 4500.0] {
+            let open = resolve(d, &|_| 1.0);
+            let m = sample_bank(&m_bank, d);
+            let u = sample_bank(&u_bank, d);
+            for c in 0..3 {
+                assert!(
+                    (open[c] - (m[c] + u[c])).abs() <= 1e-5,
+                    "open path at {d} m ch {c}: {} vs {}",
+                    open[c],
+                    m[c] + u[c]
+                );
+            }
+        }
+
+        // 2. Thin blocker whose back face is shallower than its containing near depth slice
+        //    across slice-straddling depths while sunlit air continues behind it.
+        let mut pre_repair_leaks = 0u32;
+        for step in 0..16 {
+            let d = 1.4 + step as f32 * 0.4; // spans slices [1.25, 2.81], [2.81, 5.00], [5.00, 7.81]
+            let d_back = d + 0.35;
+            let vis = |t: f32| if t < d_back { 0.0 } else { 1.0 };
+            let slice_low = (grid_coordinate(d, RESOLVE_INTERVALS).floor() as u32)
+                .min(RESOLVE_INTERVALS - 1);
+            let z0 = grid_distance(slice_low, RESOLVE_INTERVALS);
+            let z1 = grid_distance(slice_low + 1, RESOLVE_INTERVALS);
+            let gl_c = z0 + (z1 - z0) * 0.887_298_34;
+            if gl_c > d_back {
+                pre_repair_leaks += 1;
+            }
+            let blocked = resolve(d, &vis);
+            let m = sample_bank(&m_bank, d);
+            assert_eq!(blocked, m, "occluded thin blocker at {d} m must return pure M(d)");
+            // Zero warm direct-Sun chromaticity leak: R/B ratio matches cool M(d).
+            assert!((blocked[0] / blocked[2] - cool[0] / cool[2]).abs() <= 1e-5);
+        }
+        assert!(
+            pre_repair_leaks >= 4,
+            "fixture must straddle slice quadrature points where pre-repair leaked"
+        );
+
+        // 3. Sunlit foreground sub-intervals in front of a shaded receiver still contribute.
+        let d = 80.0_f32;
+        let foreground = resolve(d, &|t| if t < 35.0 { 1.0 } else { 0.0 });
+        let m = sample_bank(&m_bank, d);
+        let u = sample_bank(&u_bank, d);
+        for c in 0..3 {
+            assert!(
+                foreground[c] > m[c] + 1e-3 && foreground[c] < m[c] + u[c] - 1e-3,
+                "sunlit foreground ch {c}: {} not strictly between {} and {}",
+                foreground[c],
+                m[c],
+                m[c] + u[c]
+            );
+        }
+    }
+
+    #[test]
+    fn view_volume_receiver_sun_forward_wgsl_validates() {
+        use crate::{
+            atmosphere::overlay::Lighting,
+            capabilities::SunShadowMethod,
+            shaders::{AtmosphereVariant, SceneVariant, Shader},
+            synthetic::scene_source::{MappedSunFilter, SunShadows},
+        };
+        for (mapped_sun, sun, caps) in [
+            (
+                MappedSunFilter::WideScalar,
+                SunShadowMethod::Maps,
+                wgpu::naga::valid::Capabilities::empty(),
+            ),
+            (
+                MappedSunFilter::WideGather,
+                SunShadowMethod::Maps,
+                wgpu::naga::valid::Capabilities::all(),
+            ),
+            (
+                MappedSunFilter::WideGather,
+                SunShadowMethod::Traced,
+                wgpu::naga::valid::Capabilities::all(),
+            ),
+        ] {
+            for cloud in [
+                CloudVariant::Absent,
+                CloudVariant::Sampled,
+                CloudVariant::Gpu,
+                CloudVariant::SampledGround,
+                CloudVariant::GpuGround,
+            ] {
+                for shadows in [SunShadows::Disabled, SunShadows::Enabled] {
+                    if sun == SunShadowMethod::Traced && shadows == SunShadows::Disabled {
+                        continue;
+                    }
+                    let variant = SceneVariant {
+                        lighting: if cloud.ground() {
+                            Lighting::OverlayAndHaze
+                        } else {
+                            Lighting::Clear
+                        },
+                        atmosphere: AtmosphereVariant::ViewVolume,
+                        cloud,
+                        wetness: None,
+                        sun_path: None,
+                        shadows,
+                        mapped_sun,
+                        sun,
+                        traced_lamps: false,
+                        soft_sun: false,
+                        occlusion: None,
+                    };
+                    let source = Shader::Scene(variant).source();
+                    let module = wgpu::naga::front::wgsl::parse_str(&source)
+                        .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
+                    wgpu::naga::valid::Validator::new(
+                        wgpu::naga::valid::ValidationFlags::all(),
+                        caps,
+                    )
+                    .validate(&module)
+                    .unwrap_or_else(|e| panic!("validation failed: {e:?}"));
+                }
+            }
         }
     }
 }

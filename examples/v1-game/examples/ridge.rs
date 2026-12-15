@@ -43,7 +43,11 @@ mod macos {
         clippy::cast_possible_truncation,
         reason = "bounded terrain coordinates submitted as f32"
     )]
-    fn scene(amount: f64, forest: bool) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> {
+    fn scene(
+        amount: f64,
+        forest: bool,
+        crossing: bool,
+    ) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> {
         let heights: Vec<f64> = serde_json::from_slice(&std::fs::read("tmp/ridge/heights.json")?)?;
         let origin = [-320., -500.];
         let nodes = heights
@@ -135,6 +139,27 @@ mod macos {
                     }),
             );
         }
+        if crossing {
+            // Place a slender near pine trunk + overhanging branches (z = -6.5 m)
+            // and a mid pine (z = -15 m) inside live ground fog flanking the open
+            // gap at x = 76, leaving the misty inlet and distant wooded ridge visible.
+            for (pos, scale, yaw, tint) in [
+                ([73.6_f32, 1.2, -6.5], 1.6_f32, 25.0_f32, 0.25_f32),
+                ([79.5, 0.4, -15.0], 2.6, 145.0, 0.22),
+            ] {
+                meshes.push(
+                    MeshPlacement::new("pine", "white")
+                        .at(pos)
+                        .scale(scale)
+                        .yaw_degrees(yaw)
+                        .material(CookedMaterial {
+                            base_colour: [0.05 * tint, 0.105 * tint, 0.056 * tint, 1.],
+                            roughness: 0.95,
+                            metalness: 0.,
+                        }),
+                );
+            }
+        }
         let fog = Ground::new(
             GroundProfile {
                 shore_margin: 4.,
@@ -146,14 +171,22 @@ mod macos {
             vec![Fog {
                 liquid_water: 0.000_067,
                 droplet_radius: 10e-6,
-                depth: if forest { 18. } else { 16. },
-                softness: if forest { 7. } else { 6. },
+                depth: if forest || crossing { 18. } else { 16. },
+                softness: if forest || crossing { 7. } else { 6. },
                 depression: 0.,
                 pooling: 0.,
                 drifting: false,
                 affinity: Affinity::Any,
-                centre: if forest { [20., -245.] } else { [0., -140.] },
-                radius: if forest { [280., 135.] } else { [450., 450.] },
+                centre: if forest && !crossing {
+                    [20., -245.]
+                } else {
+                    [20., -140.]
+                },
+                radius: if forest && !crossing {
+                    [280., 135.]
+                } else {
+                    [450., 450.]
+                },
                 noise: 0.25,
                 noise_scale: 45.,
                 radiative: false,
@@ -186,23 +219,30 @@ mod macos {
 
         let mut controls = Controls::new();
         let station = controls
-            .slider("ridge.station", "Station", 0.0..=80.)
+            .slider("ridge.station", "Station", 0.0..=85.)
+            .step(0.01)
+            .default(0.)
+            .add()?;
+        let depth = controls
+            .slider("ridge.depth", "Depth", -4.0..=4.0)
             .step(0.01)
             .default(0.)
             .add()?;
         // Keep the low Sun inside the forest framing throughout the crossing.
-        let camera = move |x| {
-            if forest {
-                Camera::look_at([x, 4.5, 0.], [x, 12.5, -100.], 24.)
+        let camera = move |x, z| {
+            if crossing {
+                Camera::look_at([x, 4.5, z], [x, 12.5, z - 100.], 36.)
+            } else if forest {
+                Camera::look_at([x, 4.5, z], [x, 12.5, z - 100.], 24.)
             } else {
-                Camera::look_at([x, 2., 0.], [x, 9.34, -100.], 34.)
+                Camera::look_at([x, 2., z], [x, 9.34, z - 100.], 34.)
             }
         };
         let path = water
             .sun_path_provider()
             .ok_or("missing caustic provider")?;
-        let game = SkyGame::new(controls, camera(0.), move |controls, sky| {
-            sky.camera = camera(controls.get(station));
+        let game = SkyGame::new(controls, camera(0., 0.), move |controls, sky| {
+            sky.camera = camera(controls.get(station), controls.get(depth));
             sky.sun_elevation_degrees = 4.2;
             sky.sun_azimuth_degrees = 0.;
         })
@@ -239,9 +279,22 @@ mod macos {
             _ => return Err("select portable or native".into()),
         };
         let amount = args.next().ok_or("fog amount")?.parse()?;
-        let mode = args.next().ok_or("linear, still, forest, motion or cost")?;
-        let (game, tap) = scene(amount, matches!(mode.as_str(), "forest" | "motion"))?;
+        let mode = args
+            .next()
+            .ok_or("linear, still, forest, motion, cost, or crossing-{linear,still,motion,cost}")?;
+        let is_crossing = mode.starts_with("crossing-");
+        let base_mode = mode.strip_prefix("crossing-").unwrap_or(&mode);
+        let (game, tap) = scene(
+            amount,
+            matches!(base_mode, "forest" | "motion") || is_crossing,
+            is_crossing,
+        )?;
         let station = args
+            .next()
+            .map(|arg| arg.parse::<f32>())
+            .transpose()?
+            .unwrap_or(if is_crossing { 73.6 } else { 0. });
+        let depth_z = args
             .next()
             .map(|arg| arg.parse::<f32>())
             .transpose()?
@@ -267,11 +320,13 @@ mod macos {
             .map_err(|e| format!("{e:?}"))?;
         eprintln!("{:?} {:?}", gpu.adapter.get_info(), caps.recipe());
         let mut run = Offscreen::new(game, &gpu.device, &caps, &gpu.queue, [1280, 720])?;
-        run.parameters(&format!(r#"{{"ridge.station":{station}}}"#))?;
+        run.parameters(&format!(
+            r#"{{"ridge.station":{station},"ridge.depth":{depth_z}}}"#
+        ))?;
         run.parameters(r#"{"profiler.enabled":true}"#)?;
         run.set_timing_requested(true);
-        let cost = mode == "cost";
-        let linear = mode == "linear";
+        let cost = base_mode == "cost";
+        let linear = base_mode == "linear";
         if !cost {
             run.enable_capture_from(
                 1,
@@ -308,8 +363,8 @@ mod macos {
         tick = 0;
         run.invalidate_history();
         eprintln!("reconstruction {:?}", run.host().resolved_reconstructor());
-        if mode == "motion" {
-            return crossing(&mut run, &dir);
+        if base_mode == "motion" {
+            return crossing(&mut run, &dir, is_crossing);
         }
         let mut timed = 0;
         for i in 0..if cost { 36 } else { 12 } {
@@ -376,7 +431,11 @@ mod macos {
         }
         Ok(())
     }
-    fn crossing(run: &mut Offscreen<SkyGame>, dir: &std::path::Path) -> Result<(), Failure> {
+    fn crossing(
+        run: &mut Offscreen<SkyGame>,
+        dir: &std::path::Path,
+        near_trunk: bool,
+    ) -> Result<(), Failure> {
         use std::{collections::BTreeMap, io::Write};
         use thrum_app::offscreen::clock::{OpportunityClock, Timebase};
         let mut clock = OpportunityClock::new(std::time::Instant::now(), 30, Timebase::Elapsed)?;
@@ -414,7 +473,11 @@ mod macos {
             }
             if !finished && pending.len() < 3 {
                 let t = ((elapsed - 1.) / 12.).clamp(0., 1.);
-                let station = 38. * (1. - (t * std::f32::consts::TAU).cos());
+                let station = if near_trunk {
+                    72.2 + 2.5 * (1. - (t * std::f32::consts::TAU).cos())
+                } else {
+                    38. * (1. - (t * std::f32::consts::TAU).cos())
+                };
                 run.parameters(&format!(r#"{{"ridge.station":{station}}}"#))?;
                 if run.step_for(&next)?.submitted {
                     pending.insert(

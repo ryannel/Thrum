@@ -47,6 +47,8 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let cloud_projection = volume_cloud_projection(direction);
     var baseline = empty_ray();
     var joint_medium = empty_ray();
+    var multi_ray = empty_ray();
+    var unshadowed_ray = empty_ray();
     var relative = 1.0;
     var has_medium = false;
     var correction = empty_ray();
@@ -56,8 +58,12 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
     var baseline_night = 0.0;
     var ambient = 0.0;
     var night = 0.0;
+    let resolve_base = i32(VOLUME_INTERVALS + 2u);
+    let resolve_stride = VOLUME_INTERVALS / VOLUME_RESOLVE_INTERVALS;
     textureStore(scatter_out, xy, 0, vec4(0.0));
     textureStore(trans_out, xy, 0, vec4(throughput, night));
+    textureStore(scatter_out, xy, resolve_base, vec4(0.0));
+    textureStore(trans_out, xy, resolve_base, vec4(0.0));
 
     for (var layer = 0u; layer < VOLUME_INTERVALS; layer++) {
         let start = min(volume_distance(layer), limit);
@@ -102,6 +108,7 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     has_medium = true;
                     joint_medium.lo = Segment(baseline.lo.radiance + correction.lo.radiance, baseline.lo.transmission);
                     joint_medium.hi = Segment(baseline.hi.radiance + correction.hi.radiance, baseline.hi.transmission);
+                    unshadowed_ray = baseline;
                 }
                 if has_medium {
                     var medium_sun = 1.0;
@@ -113,9 +120,13 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     }
                     joint_medium.lo = extend_ray(joint_medium.lo, joint_step(single_lo + multi_lo + source[0] / VOLUME_HISTORY_GAIN, sigma_lo, direct[0], medium, medium_sun, delta));
                     joint_medium.hi = extend_ray(joint_medium.hi, joint_step(single_hi + multi_hi + source[1] / VOLUME_HISTORY_GAIN, sigma_hi, direct[1], medium, medium_sun, delta));
+                    unshadowed_ray.lo = extend_ray(unshadowed_ray.lo, joint_step(single_lo + multi_lo, sigma_lo, direct[0], medium, 1.0, delta));
+                    unshadowed_ray.hi = extend_ray(unshadowed_ray.hi, joint_step(single_hi + multi_hi, sigma_hi, direct[1], medium, 1.0, delta));
                 }
                 relative *= exp(-medium.x * delta);
             }
+            multi_ray.lo = extend_ray(multi_ray.lo, integrate_segment(multi_lo, sigma_lo + vec4(medium.x), delta));
+            multi_ray.hi = extend_ray(multi_ray.hi, integrate_segment(multi_hi, sigma_hi + vec4(medium.x), delta));
             baseline.lo = extend_ray(baseline.lo, integrate_segment(single_lo + multi_lo, sigma_lo, delta));
             baseline.hi = extend_ray(baseline.hi, integrate_segment(single_hi + multi_hi, sigma_hi, delta));
             correction.lo = extend_ray(correction.lo, integrate_segment(source[0] / VOLUME_HISTORY_GAIN, sigma_lo, delta));
@@ -148,6 +159,18 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
         if has_medium { joint = project_spectrum(joint_medium.lo.radiance, joint_medium.hi.radiance); }
         textureStore(scatter_out, xy, i32(layer + 1u), vec4(joint * SKY_LUT_GAIN, ambient));
         textureStore(trans_out, xy, i32(layer + 1u), vec4(throughput * relative, night_aerial_radiance(night)));
+        let slice = layer + 1u;
+        if slice % resolve_stride == 0u {
+            let bank_layer = resolve_base + i32(slice / resolve_stride);
+            let m_rgb = project_spectrum(multi_ray.lo.radiance, multi_ray.hi.radiance);
+            var t_unshadowed_rgb = project_spectrum(baseline.lo.radiance, baseline.hi.radiance);
+            if has_medium {
+                t_unshadowed_rgb = project_spectrum(unshadowed_ray.lo.radiance, unshadowed_ray.hi.radiance);
+            }
+            let u_rgb = max(vec3(0.0), t_unshadowed_rgb - m_rgb);
+            textureStore(scatter_out, xy, bank_layer, vec4(min(u_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 0.0));
+            textureStore(trans_out, xy, bank_layer, vec4(min(m_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 0.0));
+        }
     }
     let baseline_rgb = project_spectrum(baseline.lo.radiance, baseline.hi.radiance);
     var joint_rgb = project_spectrum(baseline.lo.radiance + correction.lo.radiance,

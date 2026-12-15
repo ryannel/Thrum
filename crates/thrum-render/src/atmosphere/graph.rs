@@ -50,7 +50,7 @@ impl AtmospherePrepared {
     pub(crate) fn terminal_read(&self, graph: &FrameGraph) -> Option<Access> {
         self.view_volume.as_ref()?;
         let resource = graph.persistent(AERIAL_OWNER_BASE)?;
-        let end = u64::from(self.aerial_textures[0].depth_or_array_layers());
+        let end = u64::from(self.view_volume_base_layers());
         Some(Access::new(resource, end - 1..end, AccessKind::SampledRead))
     }
 

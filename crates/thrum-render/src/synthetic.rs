@@ -1177,15 +1177,16 @@ impl PreparedSynthetic {
             .expect("fixture sky overlay classification")
     }
 
-    /// Inspect the two cumulative view-volume textures and the submitted history phase.
-    /// The scatter texture's last layer carries the terminal pair for sky rays.
+    /// Inspect the two cumulative view-volume textures, the submitted history phase,
+    /// and the base layer count (`intervals + 2`, with the sky terminal pair at `intervals + 1`).
     #[cfg(feature = "creation-counters")]
     #[must_use]
-    pub fn view_volume_witness(&self) -> Option<([&wgpu::Texture; 2], u16)> {
+    pub fn view_volume_witness(&self) -> Option<([&wgpu::Texture; 2], u16, u32)> {
         let atmosphere = self.atmosphere.as_ref()?;
         Some((
             atmosphere.aerial_textures(),
             atmosphere.view_volume.as_ref()?.submitted_phase(),
+            atmosphere.view_volume_base_layers(),
         ))
     }
     /// Borrow the coefficient target for a GPU test provider.

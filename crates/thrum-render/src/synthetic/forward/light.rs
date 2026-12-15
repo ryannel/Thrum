@@ -56,8 +56,9 @@ impl LightBindings<'_> {
         ];
         if let Some(atmosphere) = self.atmosphere {
             entries.extend(atmosphere.chart_consumer_bindings());
-            let (views, sampler, uniform) =
-                self.aerial.unwrap_or_else(|| atmosphere.aerial_sampled());
+            let (views, sampler, uniform) = self
+                .aerial
+                .unwrap_or_else(|| atmosphere.aerial_forward_sampled());
             let (reflection, dfg, reflection_sampler) = atmosphere.reflection_sampled();
             entries.extend([
                 wgpu::BindGroupEntry {
