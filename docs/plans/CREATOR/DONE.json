@@ -337,7 +337,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/ambient_occlusion|material_occlusion/)'",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.2",
@@ -346,7 +348,9 @@
           "ask": "1. In crates/thrum-render/src/shaders.rs, material_lighting.wgsl and wetness.rs, does clamp(material.surface.x * orm.r, 0.0, 1.0) feed indirect_radiance and ambient_indirect alone while select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u) keeps roughness and metalness untouched on ordinary greyscale cooked occlusion-only textures across dry and wet forward paths (without altering full packed ORM materials where (flags.x & 1u) == 0u)? 2. Do existing three-field CookedMaterial literals and legacy cooked_surface hooks compile and render unchanged when SkyGame::with_ambient_occlusion and MeshPlacement::occlusion / occlusion_texture are omitted, and do both Mac and Chrome ProfileWindow tables show the resolved AO method, radius, fallback reason and GPU pass cost?",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.3",
@@ -354,7 +358,9 @@
           "target": "mac-metal",
           "inspect": "On mac-metal, watch the T2 realtime low walking orbit and Sun-angle light sweep past the Thrum-owned SkyGame boulder-and-root contact scene across low direct Sun and cast shade, inspect full-resolution T2 fixed comparisons (AO off, screen-space AO, screen-space AO + cooked material occlusion, and the albedo-darkened ring control), and read the profiler rows with the profiler toggled on. 1. Seen in motion and under changing light, do rocks and roots sit firmly in the ground with the natural contact shading of Red Dead Redemption 2 rather than floating or wearing a painted black collar? 2. As sunlight sweeps across shaded crevices into direct Sun, does material occlusion deepen ambient contact in shade while avoiding the dark paint ring that darkening base_colour leaves across sunlit stone and soil? 3. In motion under temporal upscaling, does contact darkening stay anchored to the crease without swimming, haloing or flickering, and do the profiler rows clearly show the resolved AO method, radius and GPU pass cost?",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP7.4",
@@ -362,7 +368,9 @@
           "target": "chrome-webgpu",
           "inspect": "On chrome-webgpu, watch the T2 realtime low walking orbit and Sun-angle light sweep past the Thrum-owned SkyGame boulder-and-root contact scene across low direct Sun and cast shade, inspect full-resolution T2 fixed comparisons (AO off, screen-space AO, screen-space AO + cooked material occlusion, and the albedo-darkened ring control), and read the DOM profiler rows with the profiler toggled on (including a ray-traced request falling back cleanly to screen-space). 1. Seen in motion and under changing light, do rocks and roots sit firmly in the ground with the natural contact shading of Red Dead Redemption 2 rather than floating or wearing a painted black collar? 2. As sunlight sweeps across shaded crevices into direct Sun, does material occlusion deepen ambient contact in shade while avoiding the dark paint ring that darkening base_colour leaves across sunlit stone and soil? 3. In motion under temporal upscaling, does contact darkening stay anchored to the crease without swimming, haloing or flickering, and do the profiler rows clearly show the resolved AO method, radius, fallback reason and GPU pass cost?",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
