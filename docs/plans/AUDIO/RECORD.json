@@ -1053,7 +1053,33 @@
     },
     "WP6": {
       "definitions": "4ca3c9018ab5646e3530029771dbfebc2b93c5e6ce6ee275cfb5a1719912430a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "d560fb9e0e0f8a19e3a48146b38c64907fc01dd6",
+          "review": ".orchestrate/evidence/AUDIO/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass"
+          },
+          "summary": "WP6 passes. On macOS, `AppleOutput` stays wanted from `open` until `close`, keeps its `kAudioHardwarePropertyDefaultOutputDevice` listener registered across failed first opens and lost devices, and recovers automatically from `service` on notification or after a 500 ms retry interval without requiring any change in the Game SDK's sound owner. The device-free stand-in is confined strictly to Core Audio property queries, listener registration and audio-unit lifecycles, all 92 `thrum-audio` integration tests pass, `audio-proof -- owner` runs silenced on the Mac's default output (`MacBook Pro Speakers`) with one open attempt and a bit-exact tap match, and the `aarch64-apple-ios` and `aarch64-apple-ios-sim` builds pass `cargo clippy -D warnings`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 5055795,
+            "output": 9679,
+            "turns": 1
+          },
+          "at": "2026-12-15T00:05:53Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
@@ -1086,6 +1112,13 @@
           "output": 246432,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d560fb9e0e0f8a19e3a48146b38c64907fc01dd6",
+        "review": ".orchestrate/evidence/AUDIO/WP6-review.md",
+        "checked": "c616521f608d22b4f4a34f31494d041d268fd2f5",
+        "at": "2026-12-15T00:05:53Z"
       }
     }
   },
