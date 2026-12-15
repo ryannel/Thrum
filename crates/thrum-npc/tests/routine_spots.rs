@@ -4,9 +4,9 @@
 
 use thrum_npc::{
     About, ActInput, ActOutbox, ActState, Arg, CharacterWants, ClaimEnd, ClaimTarget, Cursor,
-    Ending, Entity, FailReason, Owner, Pose, Repeat, RouteStatus, Routine, RoutineId, RoutineSet,
-    Spot, SpotRef, SpotTag, Spots, Step, StepKind, StepView, act_character, finish_character_claim,
-    settle_act_pass, start_routine,
+    CustomStepCtx, Ending, Entity, FailReason, Owner, Pose, Repeat, RouteStatus, Routine,
+    RoutineId, RoutineSet, Spot, SpotRef, SpotTag, Spots, Step, StepKind, StepOutcome, StepView,
+    act_character, finish_character_claim, settle_act_pass, start_routine,
 };
 use thrum_sim3d::Vector3 as V;
 
@@ -861,4 +861,352 @@ fn kept_spot_about_spot_and_narrowed_find() {
         );
     });
     assert_eq!(spots.holder(s2_1), Some(Entity(1)));
+}
+
+fn build_consecutive_claims_set(tag: SpotTag) -> RoutineSet {
+    fn fail_step(
+        _ctx: &mut CustomStepCtx<'_, (), (), (), ()>,
+        _state: &mut (),
+        _ticks_since: u64,
+    ) -> StepOutcome {
+        StepOutcome::Failed(FailReason::NoWay)
+    }
+
+    let mut set: RoutineSet = RoutineSet::new();
+    set.declare(Routine::named(
+        1,
+        "claim_then_claim",
+        vec![
+            Step::new(
+                "first",
+                StepKind::ClaimSpot {
+                    target: ClaimTarget::Nearest {
+                        tag: Arg::Value(tag),
+                        radius: n(20),
+                        least: n(0),
+                        owner: Some(Owner::Piece(1)),
+                        refuse: None,
+                    },
+                    keep: false,
+                },
+            ),
+            Step::new(
+                "second",
+                StepKind::ClaimSpot {
+                    target: ClaimTarget::Nearest {
+                        tag: Arg::Value(tag),
+                        radius: n(20),
+                        least: n(0),
+                        owner: Some(Owner::Piece(2)),
+                        refuse: None,
+                    },
+                    keep: false,
+                },
+            ),
+            Step::new(
+                "wait",
+                StepKind::Wait {
+                    duration: Arg::Value(1),
+                },
+            ),
+        ],
+    ))
+    .expect("declare routine");
+    set.declare(Routine::named(
+        2,
+        "claim_then_claim_and_go",
+        vec![
+            Step::new(
+                "first",
+                StepKind::ClaimSpot {
+                    target: ClaimTarget::Nearest {
+                        tag: Arg::Value(tag),
+                        radius: n(20),
+                        least: n(0),
+                        owner: Some(Owner::Piece(1)),
+                        refuse: None,
+                    },
+                    keep: false,
+                },
+            ),
+            Step::new(
+                "second_go",
+                StepKind::ClaimAndGo {
+                    target: ClaimTarget::Nearest {
+                        tag: Arg::Value(tag),
+                        radius: n(20),
+                        least: n(0),
+                        owner: Some(Owner::Piece(2)),
+                        refuse: None,
+                    },
+                    arrival: n(1),
+                    pace: None,
+                    filter: None,
+                    keep: false,
+                },
+            ),
+            Step::new(
+                "hold",
+                StepKind::Wait {
+                    duration: Arg::Value(1),
+                },
+            ),
+        ],
+    ))
+    .expect("declare routine");
+    set.declare(Routine::named(
+        3,
+        "go_first",
+        vec![Step::new(
+            "claim_go",
+            StepKind::ClaimAndGo {
+                target: ClaimTarget::Nearest {
+                    tag: Arg::Value(tag),
+                    radius: n(20),
+                    least: n(0),
+                    owner: Some(Owner::Piece(2)),
+                    refuse: None,
+                },
+                arrival: n(1),
+                pace: None,
+                filter: None,
+                keep: false,
+            },
+        )],
+    ))
+    .expect("declare routine");
+    let keep_claim = || {
+        Step::new(
+            "claim_keep",
+            StepKind::ClaimSpot {
+                target: ClaimTarget::Nearest {
+                    tag: Arg::Value(tag),
+                    radius: n(20),
+                    least: n(0),
+                    owner: Some(Owner::Piece(1)),
+                    refuse: None,
+                },
+                keep: true,
+            },
+        )
+    };
+    set.declare(Routine::named(
+        4,
+        "keep_fail",
+        vec![
+            keep_claim(),
+            Step::new(
+                "boom",
+                StepKind::Custom {
+                    run: fail_step,
+                    end: None,
+                },
+            ),
+        ],
+    ))
+    .expect("declare routine");
+    set.declare(
+        Routine::named(
+            5,
+            "keep_timeout",
+            vec![
+                keep_claim(),
+                Step::new(
+                    "long_wait",
+                    StepKind::Wait {
+                        duration: Arg::Value(10),
+                    },
+                ),
+            ],
+        )
+        .with_time_limit(1),
+    )
+    .expect("declare keep_timeout");
+    set.declare(Routine::named(
+        6,
+        "keep_interrupt",
+        vec![
+            keep_claim(),
+            Step::new(
+                "long_wait",
+                StepKind::Wait {
+                    duration: Arg::Value(10),
+                },
+            ),
+        ],
+    ))
+    .expect("declare routine");
+    set
+}
+
+fn step_claim_tick(
+    set: &RoutineSet,
+    spots: &mut Spots,
+    cur: &mut Cursor,
+    w: &mut CharacterWants,
+    pos: V,
+    tick: u64,
+    start: Option<RoutineId>,
+) -> ActOutbox<()> {
+    let mut ob = ActOutbox::default();
+    let mut ce = Vec::new();
+    let inp = crate::support::act_input(
+        Entity(1),
+        pos,
+        tick,
+        RouteStatus::None,
+        spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    if let Some(rid) = start {
+        start_routine(
+            set,
+            &inp,
+            &mut ActState::new(cur, w, &mut (), &mut ob),
+            rid,
+            About::Nothing,
+            (),
+        )
+        .expect("start_routine");
+    }
+    act_character(set, &inp, &mut ActState::new(cur, w, &mut (), &mut ob));
+    settle_act_pass(set, spots, &mut ob, &mut ce, |s, ob| {
+        let inp_s = crate::support::act_input(
+            Entity(1),
+            pos,
+            tick,
+            RouteStatus::None,
+            s,
+            &(),
+            &crate::support::no_entity,
+        );
+        finish_character_claim(set, &inp_s, &mut ActState::new(cur, w, &mut (), ob));
+    });
+    ob
+}
+
+#[test]
+fn consecutive_claims_claim_and_go_start_before_act_and_keep_all_four_endings() {
+    let tag = DRINK;
+    let set = build_consecutive_claims_set(tag);
+    let mut spots = Spots::new();
+    spots
+        .place(
+            Owner::Piece(1),
+            Pose::at(V::ZERO),
+            &[Spot::at(V::new(n(1), n(0), n(0)), tag)],
+        )
+        .unwrap();
+    let s1 = SpotRef {
+        owner: Owner::Piece(1),
+        index: 0,
+    };
+    spots
+        .place(
+            Owner::Piece(2),
+            Pose::at(V::ZERO),
+            &[Spot::at(V::new(n(5), n(0), n(0)), tag)],
+        )
+        .unwrap();
+    let s2 = SpotRef {
+        owner: Owner::Piece(2),
+        index: 0,
+    };
+
+    // 1. ClaimSpot -> ClaimSpot with fresh ActOutbox each tick.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let ob1 = step_claim_tick(
+        &set,
+        &mut spots,
+        &mut cur,
+        &mut w,
+        V::ZERO,
+        1,
+        Some(RoutineId::Named(1)),
+    );
+    assert_eq!(ob1.ended.len(), 0);
+    assert_eq!(spots.holder(s1), None);
+    assert_eq!(spots.holder(s2), Some(Entity(1)));
+    let ob2 = step_claim_tick(&set, &mut spots, &mut cur, &mut w, V::ZERO, 2, None);
+    assert!(!cur.is_running());
+    assert_eq!(ob2.ended[0].ending, Ending::Succeeded);
+    assert_eq!(spots.holder(s2), None);
+
+    // 2. ClaimSpot -> ClaimAndGo (5m away) with fresh ActOutbox each tick.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    for (tick, pos) in [
+        (10, V::ZERO),
+        (11, V::new(n(2), n(0), n(0))),
+        (12, V::new(n(5), n(0), n(0))),
+        (13, V::new(n(5), n(0), n(0))),
+    ] {
+        let start = (tick == 10).then_some(RoutineId::Named(2));
+        let ob = step_claim_tick(&set, &mut spots, &mut cur, &mut w, pos, tick, start);
+        if tick < 13 {
+            assert!(
+                cur.is_running(),
+                "must not abort on tick {tick}: {:?}",
+                ob.ended
+            );
+            assert_eq!(spots.holder(s2), Some(Entity(1)), "s2 held on tick {tick}");
+        } else {
+            assert!(!cur.is_running());
+            assert_eq!(ob.ended[0].ending, Ending::Succeeded);
+            assert_eq!(spots.holder(s1), None);
+            assert_eq!(spots.holder(s2), None);
+        }
+    }
+
+    // 3. start_routine(ClaimAndGo) before act_character on the same tick.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let ob20 = step_claim_tick(
+        &set,
+        &mut spots,
+        &mut cur,
+        &mut w,
+        V::ZERO,
+        20,
+        Some(RoutineId::Named(3)),
+    );
+    assert_eq!(ob20.ended.len(), 0);
+    assert!(cur.is_running(), "ClaimAndGo must not fail with SpotLost");
+    assert_eq!(spots.holder(s2), Some(Entity(1)));
+    spots.release(s2, Entity(1));
+
+    // 4. keep: true keeps the spot on Failed, TimedOut, and Interrupted endings.
+    for (rid, expected) in [
+        (4_u16, Ending::Failed(FailReason::NoWay)),
+        (5_u16, Ending::TimedOut),
+        (6_u16, Ending::Interrupted),
+    ] {
+        let mut cur = Cursor::new();
+        let mut w = CharacterWants::default();
+        let mut ended = None;
+        for tick in 30..=32 {
+            let start = if tick == 30 {
+                Some(RoutineId::Named(rid))
+            } else if rid == 6 && tick == 31 {
+                Some(RoutineId::Named(3))
+            } else {
+                None
+            };
+            let ob = step_claim_tick(&set, &mut spots, &mut cur, &mut w, V::ZERO, tick, start);
+            if let Some(ev) = ob.ended.first() {
+                ended = Some(ev.ending);
+                break;
+            }
+        }
+        assert_eq!(ended, Some(expected), "routine {rid}");
+        assert_eq!(
+            spots.holder(s1),
+            Some(Entity(1)),
+            "keep: true must keep s1 on {expected:?}"
+        );
+        spots.release(s1, Entity(1));
+        spots.release(s2, Entity(1));
+    }
 }

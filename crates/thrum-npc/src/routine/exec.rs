@@ -12,6 +12,7 @@ use crate::{
 use super::{
     cursor::{ActiveRoutine, AfterExit, Cursor, ExitState, FrameState, PendingStart, SideStack},
     record::{ActiveStepRecord, Doing, EndedRecord, ExitRecord, RunningRecord},
+    side::{close_side_if_active, finish_side_claims, run_side_steps},
     types::{
         ClaimTarget, CustomStepCtx, EndStepCtx, Ending, ExitActivity, FailReason, GoTarget, Repeat,
         RoutineFailure, RoutineId, RoutineSet, StartRefused, Step, StepKind, StepOutcome, StepView,
@@ -317,6 +318,14 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
     Val: Default,
 {
     if let Some(exit) = &mut state.cursor.exit {
+        if exit.started_tick == input.tick {
+            state.wants.step = exit_wants(exit.activity);
+            state.cursor.step_holding_choice = false;
+            if let Some(d) = state.doing.as_deref_mut() {
+                fill_doing(routines, input, state.cursor, d);
+            }
+            return;
+        }
         if exit.remaining_ticks > 0 {
             exit.remaining_ticks -= 1;
             state.wants.step = exit_wants(exit.activity);
@@ -336,6 +345,19 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
         {
             let _ = end_whole_routine(routines, input, state, Ending::Interrupted, false);
         }
+    }
+
+    if state
+        .cursor
+        .active
+        .as_ref()
+        .is_some_and(|a| a.rule_started && a.started_tick == input.tick)
+    {
+        sync_wants_and_hold(routines, state.cursor, state.wants);
+        if let Some(d) = state.doing.as_deref_mut() {
+            fill_doing(routines, input, state.cursor, d);
+        }
+        return;
     }
 
     if let Some(pending) = state.cursor.pending_start.take() {
@@ -398,7 +420,8 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
 }
 
 /// Phase 2 of the act pass: apply releases, settle claim requests in entity order, complete or
-/// fail any steps awaiting claim settlement, and sort step/ended events in entity order.
+/// fail any steps awaiting claim settlement (re-settling if Phase-2 completion immediately begins
+/// another claiming step), and sort step/ended events in entity order.
 pub fn settle_act_pass<Ctx, Char, State, Val, Evt>(
     _routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
     spots: &mut Spots,
@@ -406,15 +429,21 @@ pub fn settle_act_pass<Ctx, Char, State, Val, Evt>(
     claim_ended: &mut Vec<ClaimEnded>,
     mut finish_awaiting: impl FnMut(&Spots, &mut ActOutbox<Evt>),
 ) {
-    outbox.releases.sort_unstable();
-    outbox.releases.dedup();
-    for &(who, spot) in &outbox.releases {
-        spots.release(spot, who);
+    for _ in 0..16 {
+        if !outbox.releases.is_empty() {
+            outbox.releases.sort_unstable();
+            outbox.releases.dedup();
+            for &(who, spot) in &outbox.releases {
+                spots.release(spot, who);
+            }
+            outbox.releases.clear();
+        }
+        if outbox.claims.is_empty() {
+            break;
+        }
+        spots.settle(&mut outbox.claims, claim_ended);
+        finish_awaiting(spots, outbox);
     }
-    outbox.releases.clear();
-
-    spots.settle(&mut outbox.claims, claim_ended);
-    finish_awaiting(spots, outbox);
 
     if !outbox.releases.is_empty() {
         outbox.releases.sort_unstable();
@@ -438,6 +467,7 @@ pub fn finish_character_claim<Ctx, Char, State, Val, Evt>(
     State: Default,
     Val: Default,
 {
+    let mut changed = finish_side_claims(routines, input, state);
     let awaiting = state
         .cursor
         .active
@@ -445,6 +475,12 @@ pub fn finish_character_claim<Ctx, Char, State, Val, Evt>(
         .and_then(|a| a.frames.last())
         .is_some_and(|f| f.resolved.awaiting_claim);
     if !awaiting {
+        if changed {
+            sync_wants_and_hold(routines, state.cursor, state.wants);
+            if let Some(d) = state.doing.as_deref_mut() {
+                fill_doing(routines, input, state.cursor, d);
+            }
+        }
         return;
     }
     let Some(active) = state.cursor.active.as_mut() else {
@@ -461,6 +497,9 @@ pub fn finish_character_claim<Ctx, Char, State, Val, Evt>(
     if !granted {
         leaf.pending_spot = None;
         finish_leaf(routines, input, state, Ending::Failed(FailReason::NoSpot));
+        if state.cursor.active.is_some() && state.cursor.exit.is_none() {
+            step_active(routines, input, state);
+        }
         sync_wants_and_hold(routines, state.cursor, state.wants);
         if let Some(d) = state.doing.as_deref_mut() {
             fill_doing(routines, input, state.cursor, d);
@@ -496,6 +535,9 @@ pub fn finish_character_claim<Ctx, Char, State, Val, Evt>(
         if state.cursor.active.is_some() && state.cursor.exit.is_none() {
             step_active(routines, input, state);
         }
+        changed = true;
+    }
+    if changed {
         sync_wants_and_hold(routines, state.cursor, state.wants);
         if let Some(d) = state.doing.as_deref_mut() {
             fill_doing(routines, input, state.cursor, d);
@@ -590,13 +632,11 @@ fn make_view<'a, Ctx, State, Val>(
     }
 }
 
-fn resolve_step<'a, Ctx, Char, State, Val, Evt>(
-    routines: &'a RoutineSet<Ctx, Char, State, Val, Evt>,
-    routine_id: RoutineId,
+pub(super) fn resolve_step_from<'a, Ctx, Char, State, Val, Evt>(
+    root: &'a Step<Ctx, Char, State, Val, Evt>,
     frames: &[FrameState<State>],
 ) -> &'a Step<Ctx, Char, State, Val, Evt> {
-    let routine = routines.get(routine_id).expect("declared routine");
-    let mut step = &routine.steps[usize::from(frames[0].step_slot)];
+    let mut step = root;
     for frame in &frames[1..] {
         step = match &step.kind {
             StepKind::SubRoutine { steps, .. } => &steps[usize::from(frame.step_slot)],
@@ -608,7 +648,17 @@ fn resolve_step<'a, Ctx, Char, State, Val, Evt>(
     step
 }
 
-fn resolve_step_at<'a, Ctx, Char, State, Val, Evt>(
+fn resolve_step<'a, Ctx, Char, State, Val, Evt>(
+    routines: &'a RoutineSet<Ctx, Char, State, Val, Evt>,
+    routine_id: RoutineId,
+    frames: &[FrameState<State>],
+) -> &'a Step<Ctx, Char, State, Val, Evt> {
+    let routine = routines.get(routine_id).expect("declared routine");
+    let root = &routine.steps[usize::from(frames[0].step_slot)];
+    resolve_step_from(root, frames)
+}
+
+pub(super) fn resolve_step_at<'a, Ctx, Char, State, Val, Evt>(
     routines: &'a RoutineSet<Ctx, Char, State, Val, Evt>,
     routine_id: RoutineId,
     frames: &[FrameState<State>],
@@ -661,6 +711,28 @@ fn transfer_spot_with_routines<Ctx, Char, State, Val, Evt>(
     }
 }
 
+fn side_holds_choice<Ctx, Char, State, Val, Evt>(
+    side_root: &Step<Ctx, Char, State, Val, Evt>,
+    side: &SideStack<State>,
+) -> bool {
+    if side.ended {
+        return false;
+    }
+    for depth in 0..side.frames.len() {
+        let step = resolve_step_from(side_root, &side.frames[..=depth]);
+        if step.hold_choice {
+            return true;
+        }
+        if let StepKind::Alongside { side: nested, .. } = &step.kind
+            && let Some(nested_stack) = &side.frames[depth].side
+            && side_holds_choice(nested, nested_stack)
+        {
+            return true;
+        }
+    }
+    false
+}
+
 fn sync_wants_and_hold<Ctx, Char, State, Val, Evt>(
     routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
     cursor: &mut Cursor<State, Val>,
@@ -681,6 +753,13 @@ fn sync_wants_and_hold<Ctx, Char, State, Val, Evt>(
     for depth in 0..active.frames.len() {
         let step = resolve_step_at(routines, active.routine, &active.frames, depth);
         if step.hold_choice {
+            holding = true;
+            break;
+        }
+        if let StepKind::Alongside { side: nested, .. } = &step.kind
+            && let Some(nested_stack) = &active.frames[depth].side
+            && side_holds_choice(nested, nested_stack)
+        {
             holding = true;
             break;
         }
@@ -866,7 +945,7 @@ where
     }
 }
 
-enum LeafTick {
+pub(super) enum LeafTick {
     Running,
     Ended(Ending),
 }
@@ -1302,7 +1381,7 @@ fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
     }
 }
 
-fn find_claim_target<Ctx, Val>(
+pub(super) fn find_claim_target<Ctx, Val>(
     target: &ClaimTarget<Ctx, Val>,
     view: &StepView<'_, Ctx, Val>,
     input: &ActInput<'_, Ctx>,
@@ -1342,14 +1421,14 @@ fn find_claim_target<Ctx, Val>(
     }
 }
 
-struct EndingContext {
-    about: About,
-    about_pos: Option<Vector3>,
-    spot: Option<SpotRef>,
-    spot_place: Option<Vector3>,
+pub(super) struct EndingContext {
+    pub(super) about: About,
+    pub(super) about_pos: Option<Vector3>,
+    pub(super) spot: Option<SpotRef>,
+    pub(super) spot_place: Option<Vector3>,
 }
 
-fn ending_context<Ctx, State, Val>(
+pub(super) fn ending_context<Ctx, State, Val>(
     active: &ActiveRoutine<State, Val>,
     input: &ActInput<'_, Ctx>,
 ) -> EndingContext {
@@ -1362,7 +1441,7 @@ fn ending_context<Ctx, State, Val>(
     }
 }
 
-fn call_ending_fn<Ctx, Char, State, Val, Evt>(
+pub(super) fn call_ending_fn<Ctx, Char, State, Val, Evt>(
     step: &Step<Ctx, Char, State, Val, Evt>,
     frame: &FrameState<State>,
     ending: Ending,
@@ -1391,272 +1470,6 @@ fn call_ending_fn<Ctx, Char, State, Val, Evt>(
             events: &mut outbox.step_events,
         };
         end_fn(&mut ctx, ending, &frame.step_state);
-    }
-}
-
-fn run_side_steps<Ctx, Char, State, Val, Evt>(
-    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
-    input: &ActInput<'_, Ctx>,
-    state: &mut ActState<'_, Char, State, Val, Evt>,
-) where
-    State: Default,
-{
-    let Some(active) = state.cursor.active.as_mut() else {
-        return;
-    };
-    let len = active.frames.len();
-    for depth in 0..len {
-        let has_active_side = active.frames[depth]
-            .side
-            .as_ref()
-            .is_some_and(|s| !s.ended && !s.frames.is_empty());
-        if !has_active_side {
-            continue;
-        }
-        let step = resolve_step_at(routines, active.routine, &active.frames, depth);
-        let StepKind::Alongside {
-            side: side_root, ..
-        } = &step.kind
-        else {
-            continue;
-        };
-        let ectx = ending_context(active, input);
-        let mut side_stack = active.frames[depth].side.take().expect("side");
-        let side_frame = &mut side_stack.frames[0];
-        let first_tick = !side_frame.begun;
-        if first_tick {
-            side_frame.begun = true;
-            side_frame.started_tick = input.tick;
-        }
-        let started_tick = side_frame.started_tick;
-        let ended = if let Some(limit) = side_root.time_limit
-            && input.tick.saturating_sub(started_tick) > limit
-        {
-            Some(Ending::TimedOut)
-        } else {
-            run_simple_side_leaf(
-                side_root,
-                side_frame,
-                first_tick,
-                input,
-                &ectx,
-                (&mut active.value, state.char_data, state.outbox),
-            )
-        };
-        if let Some(ending) = ended {
-            call_ending_fn(
-                side_root,
-                side_frame,
-                ending,
-                input,
-                &ectx,
-                (&mut active.value, state.char_data, state.outbox),
-            );
-            side_frame.wants = WantSet::default();
-            if let Some(s) = side_frame.pending_spot.take() {
-                state.outbox.releases.push((input.character, s));
-            }
-            if let Some(d) = state.doing.as_deref_mut() {
-                d.push_step(EndedRecord {
-                    name: side_root.name,
-                    at_step: None,
-                    ending,
-                    tick: input.tick,
-                });
-            }
-            side_stack.ended = true;
-            side_stack.frames.clear();
-        }
-        active.frames[depth].side = Some(side_stack);
-    }
-}
-
-fn run_simple_side_leaf<Ctx, Char, State, Val, Evt>(
-    step: &Step<Ctx, Char, State, Val, Evt>,
-    frame: &mut FrameState<State>,
-    first_tick: bool,
-    input: &ActInput<'_, Ctx>,
-    ectx: &EndingContext,
-    target: (&mut Val, &mut Char, &mut ActOutbox<Evt>),
-) -> Option<Ending> {
-    let (value, char_data, outbox) = target;
-    let started_tick = frame.started_tick;
-    let view = StepView {
-        character: input.character,
-        tick: input.tick,
-        started_tick,
-        elapsed_ticks: input.tick.saturating_sub(started_tick),
-        dt: input.dt,
-        about: ectx.about,
-        about_place: ectx.about_pos,
-        spot: ectx.spot,
-        spot_place: ectx.spot_place,
-        value,
-        world: input.world,
-        seed: input.seed,
-    };
-    match &step.kind {
-        StepKind::Wait { duration } => {
-            if first_tick {
-                frame.resolved.duration = Some(duration.resolve(&view));
-            }
-            (input.tick.saturating_sub(started_tick) >= frame.resolved.duration.unwrap_or(0))
-                .then_some(Ending::Succeeded)
-        }
-        StepKind::Look { target, duration } => {
-            if first_tick {
-                let t = target.resolve(&view);
-                frame.resolved.look = Some(t);
-                frame.resolved.duration = duration.map(|d| d.resolve(&view));
-                frame.wants.look = Some(t);
-            }
-            frame
-                .resolved
-                .duration
-                .filter(|&d| input.tick.saturating_sub(started_tick) >= d)
-                .map(|_| Ending::Succeeded)
-        }
-        StepKind::Gesture { gesture, duration } => {
-            if first_tick {
-                let g = gesture.resolve(&view);
-                frame.resolved.gesture = Some(g);
-                frame.resolved.duration = duration.map(|d| d.resolve(&view));
-                frame.wants.gesture = Some(g);
-            }
-            frame
-                .resolved
-                .duration
-                .filter(|&d| input.tick.saturating_sub(started_tick) >= d)
-                .map(|_| Ending::Succeeded)
-        }
-        StepKind::Reach { target, duration } => {
-            if first_tick {
-                let t = target.resolve(&view);
-                frame.resolved.reach = Some(t);
-                frame.resolved.duration = duration.map(|d| d.resolve(&view));
-                frame.wants.reach = Some(t);
-            }
-            frame
-                .resolved
-                .duration
-                .filter(|&d| input.tick.saturating_sub(started_tick) >= d)
-                .map(|_| Ending::Succeeded)
-        }
-        StepKind::Stance { stance, duration } => {
-            if first_tick {
-                let s = stance.resolve(&view);
-                frame.resolved.stance = Some(s);
-                frame.resolved.duration = duration.map(|d| d.resolve(&view));
-                frame.wants.stance = Some(s);
-            }
-            frame
-                .resolved
-                .duration
-                .filter(|&d| input.tick.saturating_sub(started_tick) >= d)
-                .map(|_| Ending::Succeeded)
-        }
-        StepKind::Support { support, duration } => {
-            if first_tick {
-                let s = support.resolve(&view);
-                frame.resolved.support = Some(s);
-                frame.resolved.duration = duration.map(|d| d.resolve(&view));
-                frame.wants.support = Some(s);
-            }
-            frame
-                .resolved
-                .duration
-                .filter(|&d| input.tick.saturating_sub(started_tick) >= d)
-                .map(|_| Ending::Succeeded)
-        }
-        StepKind::ActivityFor { activity, duration } => {
-            if first_tick {
-                let a = activity.resolve(&view);
-                frame.resolved.activity = Some(a);
-                frame.resolved.duration = Some(duration.resolve(&view));
-                frame.wants.activity = Some(a);
-            }
-            (input.tick.saturating_sub(started_tick) >= frame.resolved.duration.unwrap_or(0))
-                .then_some(Ending::Succeeded)
-        }
-        StepKind::ActivityUntil { activity, until } => {
-            if first_tick {
-                let a = activity.resolve(&view);
-                frame.resolved.activity = Some(a);
-                frame.wants.activity = Some(a);
-            }
-            until(&view).then_some(Ending::Succeeded)
-        }
-        StepKind::SendEvent { make } => {
-            if let Some(ev) = make(&view) {
-                outbox.step_events.push((input.character, ev));
-            }
-            Some(Ending::Succeeded)
-        }
-        StepKind::Custom { run, .. } => {
-            let ticks_since = frame
-                .last_run_tick
-                .map_or(0, |last| input.tick.saturating_sub(last));
-            frame.last_run_tick = Some(input.tick);
-            let mut ctx = CustomStepCtx {
-                character: input.character,
-                tick: input.tick,
-                started_tick,
-                dt: input.dt,
-                about: ectx.about,
-                about_place: ectx.about_pos,
-                spot: ectx.spot,
-                spot_place: ectx.spot_place,
-                world: input.world,
-                seed: input.seed,
-                character_data: char_data,
-                routine_value: value,
-                wants: &mut frame.wants,
-                events: &mut outbox.step_events,
-            };
-            match run(&mut ctx, &mut frame.step_state, ticks_since) {
-                StepOutcome::Running => None,
-                StepOutcome::Succeeded => Some(Ending::Succeeded),
-                StepOutcome::Failed(reason) => Some(Ending::Failed(reason)),
-            }
-        }
-        _ => None,
-    }
-}
-
-fn close_side_if_active<Ctx, Char, State, Val, Evt>(
-    step: &Step<Ctx, Char, State, Val, Evt>,
-    frame: &FrameState<State>,
-    input: &ActInput<'_, Ctx>,
-    ectx: &EndingContext,
-    value: &mut Val,
-    state: &mut ActState<'_, Char, State, Val, Evt>,
-) {
-    if let Some(side) = &frame.side
-        && !side.ended
-        && let StepKind::Alongside {
-            side: side_root, ..
-        } = &step.kind
-        && let Some(sf) = side.frames.first()
-    {
-        call_ending_fn(
-            side_root,
-            sf,
-            Ending::Interrupted,
-            input,
-            ectx,
-            (value, state.char_data, state.outbox),
-        );
-        if let Some(s) = sf.pending_spot {
-            state.outbox.releases.push((input.character, s));
-        }
-        if let Some(d) = state.doing.as_deref_mut() {
-            d.push_step(EndedRecord {
-                name: side_root.name,
-                at_step: None,
-                ending: Ending::Interrupted,
-                tick: input.tick,
-            });
-        }
     }
 }
 

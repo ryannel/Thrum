@@ -4,10 +4,10 @@
 use thrum_core::profile::{Digest, StateDecode, StateDecodeError, StateEncode, StateReader};
 use thrum_npc::{
     About, ActInput, ActOutbox, ActState, ActivityId, Arg, CharacterWants, Cursor, CustomStepCtx,
-    EndStepCtx, Ending, Entity, FailReason, GestureId, GoTarget, LookTarget, OptionId, Pace,
-    QueryFilter, ReachTarget, RouteStatus, RouteWant, Routine, RoutineId, RoutineSet, Spots,
-    StanceId, SteeringWant, Step, StepKind, StepOutcome, StepView, SupportId, Want, act_character,
-    start_routine,
+    Doing, EndStepCtx, Ending, Entity, FailReason, GestureId, GoTarget, LookTarget, OptionId, Pace,
+    QueryFilter, ReachTarget, Repeat, RouteStatus, RouteWant, Routine, RoutineId, RoutineSet,
+    Spots, StanceId, SteeringWant, Step, StepKind, StepOutcome, StepView, SupportId, Want,
+    act_character, start_routine,
 };
 use thrum_sim3d::Vector3 as V;
 
@@ -613,4 +613,158 @@ fn option_id_routine_smoke() {
     ))
     .unwrap();
     assert!(set.has_option(OptionId(0)));
+}
+
+#[test]
+fn start_routine_before_act_runs_first_step_once_and_unbegun_side_never_ends() {
+    #[derive(Default)]
+    struct LocalState([u8; 16]);
+
+    #[derive(Default)]
+    struct Counts {
+        runs: u32,
+        ends: Vec<Ending>,
+    }
+
+    fn count_run(
+        ctx: &mut CustomStepCtx<'_, (), Counts, (), ()>,
+        state: &mut LocalState,
+        _ticks_since: u64,
+    ) -> StepOutcome {
+        state.0[0] = state.0[0].wrapping_add(1);
+        ctx.character_data.runs += 1;
+        if ctx.character_data.runs >= 2 {
+            StepOutcome::Succeeded
+        } else {
+            StepOutcome::Running
+        }
+    }
+
+    fn count_end(
+        ctx: &mut EndStepCtx<'_, (), Counts, (), ()>,
+        ending: Ending,
+        _state: &LocalState,
+    ) {
+        ctx.character_data.ends.push(ending);
+    }
+
+    let mut set: RoutineSet<(), Counts, LocalState, ()> = RoutineSet::new();
+    set.declare(Routine::named(
+        1,
+        "count_once",
+        vec![Step::new(
+            "counter",
+            StepKind::Custom {
+                run: count_run,
+                end: Some(count_end),
+            },
+        )],
+    ))
+    .unwrap();
+    set.declare(Routine::named(
+        2,
+        "zero_main_alongside",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "zero_sub",
+                    StepKind::SubRoutine {
+                        steps: vec![Step::new(
+                            "w",
+                            StepKind::Wait {
+                                duration: Arg::Value(1),
+                            },
+                        )],
+                        repeat: Repeat::Times(0),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "unbegun_side",
+                    StepKind::Custom {
+                        run: count_run,
+                        end: Some(count_end),
+                    },
+                )),
+            },
+        )],
+    ))
+    .unwrap();
+
+    let spots = Spots::new();
+    let mut cursor = Cursor::new();
+    let mut wants = CharacterWants::default();
+    let mut data = Counts::default();
+    let mut outbox = ActOutbox::default();
+
+    // 1. start_routine called from a rule on tick 1, then act_character on tick 1:
+    // custom first step runs once on tick 1, then once on tick 2 and succeeds.
+    let inp1 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        1,
+        RouteStatus::None,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    start_routine(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cursor, &mut wants, &mut data, &mut outbox),
+        RoutineId::Named(1),
+        About::Nothing,
+        (),
+    )
+    .unwrap();
+    assert_eq!(data.runs, 1);
+    act_character(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cursor, &mut wants, &mut data, &mut outbox),
+    );
+    assert_eq!(data.runs, 1, "act_character must not double-step tick 1");
+    assert_eq!(data.ends.len(), 0);
+
+    let inp2 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        2,
+        RouteStatus::None,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    act_character(
+        &set,
+        &inp2,
+        &mut ActState::new(&mut cursor, &mut wants, &mut data, &mut outbox),
+    );
+    assert_eq!(data.runs, 2);
+    assert_eq!(data.ends, vec![Ending::Succeeded]);
+
+    // 2. Alongside whose main finishes during descent before side ever begins:
+    // side's run and end callbacks are called 0 times and Doing records no side ending.
+    let mut cursor = Cursor::new();
+    let mut wants = CharacterWants::default();
+    let mut data = Counts::default();
+    let mut outbox = ActOutbox::default();
+    let mut doing = Doing::default();
+    start_routine(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cursor, &mut wants, &mut data, &mut outbox)
+            .with_doing(Some(&mut doing)),
+        RoutineId::Named(2),
+        About::Nothing,
+        (),
+    )
+    .unwrap();
+    assert_eq!(data.runs, 0, "side step never began");
+    assert!(data.ends.is_empty(), "unbegun side must not call end");
+    assert!(
+        doing.recent_steps.iter().all(|r| r.name != "unbegun_side"),
+        "Doing must not record an unbegun side ending: {:?}",
+        doing.recent_steps
+    );
 }

@@ -3462,3 +3462,8 @@ nav-run::it	link_trek::a_changed_retained_digest_names_its_tick	cpu	workspace	ex
 nav-run::it	link_trek::every_predicted_order_is_corrected_by_a_rewind_and_the_rewinds_fit_the_trace	cpu	workspace	examples/nav-run/tests/link_trek.rs
 v1-game::it	nav_valley_links::platform_is_joined_by_links_alone_and_paths_use_jump_ladder_and_drop	cpu	workspace	examples/v1-game/tests/nav_valley_links.rs
 v1-game::it	nav_valley_links::link_walker_takes_jump_ladder_and_drop_and_stops_when_jump_closed	cpu	workspace	examples/v1-game/tests/nav_valley_links.rs
+thrum-npc::it	routine::start_routine_before_act_runs_first_step_once_and_unbegun_side_never_ends	cpu	workspace	crates/thrum-npc/tests/routine.rs
+thrum-npc::it	routine_nesting::alongside_runs_nested_subroutine_first_that_can_alongside_and_spot_move_sides	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs
+thrum-npc::it	routine_state::consecutive_claims_encode_and_decode_mid_routine_with_per_tick_outbox	cpu	workspace	crates/thrum-npc/tests/routine_state.rs
+thrum-npc::it	routine_spots::consecutive_claims_claim_and_go_start_before_act_and_keep_all_four_endings	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
+thrum-npc::it	routine_lifetime::start_routine_before_act_keeps_exact_exit_ticks_and_choice_hold_after_done_starts_routine	cpu	workspace	crates/thrum-npc/tests/routine_lifetime.rs

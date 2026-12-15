@@ -726,8 +726,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine:: tests pass including start_routine_before_act_runs_first_step_once_and_unbegun_side_never_ends)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_nesting:: tests pass including alongside_runs_nested_subroutine_first_that_can_alongside_and_spot_move_sides)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -793,8 +793,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_state:: tests pass including consecutive_claims_encode_and_decode_mid_routine_with_per_tick_outbox) and .orchestrate/evidence/NPC/WP10/notes.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -954,8 +954,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_spots:: tests pass including consecutive_claims_claim_and_go_start_before_act_and_keep_all_four_endings)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -976,8 +976,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_lifetime:: tests pass including start_routine_before_act_keeps_exact_exit_ticks_and_choice_hold_after_done_starts_routine)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },

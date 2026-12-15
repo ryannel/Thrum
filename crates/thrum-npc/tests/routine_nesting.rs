@@ -2,9 +2,11 @@
 //! alongside) and the maximum nesting depth of four.
 
 use thrum_npc::{
-    About, ActInput, ActOutbox, ActState, ActivityId, Arg, CharacterWants, Cursor, CustomStepCtx,
-    Ending, Entity, FailReason, LookTarget, Repeat, RouteStatus, Routine, RoutineError, RoutineId,
-    RoutineSet, Spots, Step, StepKind, StepOutcome, act_character, start_routine,
+    About, ActInput, ActOutbox, ActState, ActivityId, Arg, CharacterWants, ClaimTarget, Cursor,
+    CustomStepCtx, Ending, Entity, FailReason, GestureId, GoTarget, LookTarget, Owner, Pose,
+    Repeat, RouteStatus, Routine, RoutineError, RoutineId, RoutineSet, Spot, SpotRef, SpotTag,
+    Spots, Step, StepKind, StepOutcome, act_character, finish_character_claim, settle_act_pass,
+    start_routine,
 };
 use thrum_sim3d::Vector3 as V;
 
@@ -100,7 +102,7 @@ fn sequence_runs_in_order_and_stops_at_first_failure_or_timeout() {
             ),
         ],
     ))
-    .unwrap();
+    .expect("declare routine");
 
     let spots = Spots::new();
     let no_e = |_: Entity| None;
@@ -160,7 +162,7 @@ fn subroutine_repeats_fixed_count_and_until_fails() {
             },
         )],
     ))
-    .unwrap();
+    .expect("declare routine");
     set.declare(Routine::named(
         2,
         "repeat_until_fail",
@@ -178,7 +180,7 @@ fn subroutine_repeats_fixed_count_and_until_fails() {
             },
         )],
     ))
-    .unwrap();
+    .expect("declare routine");
 
     let spots = Spots::new();
     let no_e = |_: Entity| None;
@@ -275,7 +277,7 @@ fn first_that_can_skips_failed_and_timed_out_and_fails_with_last_reason() {
             },
         )],
     ))
-    .unwrap();
+    .expect("declare routine");
     // All fail -> fails with last alternative's reason (Game(9)).
     set.declare(Routine::named(
         2,
@@ -302,7 +304,7 @@ fn first_that_can_skips_failed_and_timed_out_and_fails_with_last_reason() {
             },
         )],
     ))
-    .unwrap();
+    .expect("declare routine");
 
     let spots = Spots::new();
     let no_e = |_: Entity| None;
@@ -388,7 +390,7 @@ fn alongside_interrupts_side_when_main_ends_and_side_ending_does_not_end_main() 
             },
         )],
     ))
-    .unwrap();
+    .expect("declare routine");
 
     // Case 2: side finishes on tick 1, main continues until tick 3.
     set.declare(Routine::named(
@@ -414,7 +416,7 @@ fn alongside_interrupts_side_when_main_ends_and_side_ending_does_not_end_main() 
             },
         )],
     ))
-    .unwrap();
+    .expect("declare routine");
 
     let spots = Spots::new();
     let no_e = |_: Entity| None;
@@ -533,4 +535,357 @@ fn depth_four_is_admitted_and_depth_five_is_refused_with_name_and_depth() {
     let msg = err.to_string();
     assert!(msg.contains("five_deep"), "{msg}");
     assert!(msg.contains('5'), "{msg}");
+}
+
+fn build_alongside_nested_set(
+    look_a: LookTarget,
+    look_b: LookTarget,
+    look_c: LookTarget,
+    drink_tag: SpotTag,
+) -> RoutineSet {
+    fn always_fail(
+        _ctx: &mut CustomStepCtx<'_, (), (), (), ()>,
+        _state: &mut (),
+        _ticks_since: u64,
+    ) -> StepOutcome {
+        StepOutcome::Failed(FailReason::NoWay)
+    }
+
+    let mut set: RoutineSet = RoutineSet::new();
+    set.declare(Routine::named(
+        1,
+        "side_sub",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(4),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "look_seq",
+                    StepKind::SubRoutine {
+                        steps: vec![
+                            Step::new(
+                                "look_a",
+                                StepKind::Look {
+                                    target: Arg::Value(look_a),
+                                    duration: Some(Arg::Value(1)),
+                                },
+                            ),
+                            Step::new(
+                                "look_b",
+                                StepKind::Look {
+                                    target: Arg::Value(look_b),
+                                    duration: Some(Arg::Value(3)),
+                                },
+                            ),
+                        ],
+                        repeat: Repeat::Times(1),
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare routine");
+    set.declare(Routine::named(
+        2,
+        "side_ftc",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(2),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "pick",
+                    StepKind::FirstThatCan {
+                        alternatives: vec![
+                            Step::new(
+                                "fail_first",
+                                StepKind::Custom {
+                                    run: always_fail,
+                                    end: None,
+                                },
+                            ),
+                            Step::new(
+                                "look_c",
+                                StepKind::Look {
+                                    target: Arg::Value(look_c),
+                                    duration: None,
+                                },
+                            ),
+                        ],
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare routine");
+    set.declare(Routine::named(
+        3,
+        "nested_along",
+        vec![Step::new(
+            "outer",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_outer",
+                    StepKind::Wait {
+                        duration: Arg::Value(2),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "inner",
+                    StepKind::Alongside {
+                        main: Box::new(Step::new(
+                            "look_inner",
+                            StepKind::Look {
+                                target: Arg::Value(look_a),
+                                duration: None,
+                            },
+                        )),
+                        side: Box::new(Step::new(
+                            "gest_inner",
+                            StepKind::Gesture {
+                                gesture: Arg::Value(GestureId(9)),
+                                duration: None,
+                            },
+                        )),
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare routine");
+    set.declare(Routine::named(
+        4,
+        "side_claim",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(2),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "hold_spot",
+                    StepKind::SubRoutine {
+                        steps: vec![
+                            Step::new(
+                                "claim",
+                                StepKind::ClaimSpot {
+                                    target: ClaimTarget::Nearest {
+                                        tag: Arg::Value(drink_tag),
+                                        radius: n(20),
+                                        least: n(0),
+                                        owner: None,
+                                        refuse: None,
+                                    },
+                                    keep: false,
+                                },
+                            ),
+                            Step::new(
+                                "stay",
+                                StepKind::Wait {
+                                    duration: Arg::Value(10),
+                                },
+                            ),
+                        ],
+                        repeat: Repeat::Times(1),
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare routine");
+    set.declare(Routine::named(
+        5,
+        "side_goto",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(2),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "walk",
+                    StepKind::GoTo {
+                        target: GoTarget::Point(V::new(n(10), n(0), n(0))),
+                        arrival: n(1),
+                        pace: None,
+                        filter: None,
+                        succeed_when_gone: false,
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare routine");
+    set
+}
+
+fn run_alongside_tick(
+    set: &RoutineSet,
+    spots: &mut Spots,
+    cur: &mut Cursor,
+    w: &mut CharacterWants,
+    tick: u64,
+    start: Option<RoutineId>,
+) {
+    let mut ob = ActOutbox::default();
+    let mut ce = Vec::new();
+    let inp = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        tick,
+        RouteStatus::None,
+        spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    if let Some(rid) = start {
+        start_routine(
+            set,
+            &inp,
+            &mut ActState::new(cur, w, &mut (), &mut ob),
+            rid,
+            About::Nothing,
+            (),
+        )
+        .expect("start_routine");
+    }
+    act_character(set, &inp, &mut ActState::new(cur, w, &mut (), &mut ob));
+    settle_act_pass(set, spots, &mut ob, &mut ce, |s, ob| {
+        let inp_s = crate::support::act_input(
+            Entity(1),
+            V::ZERO,
+            tick,
+            RouteStatus::None,
+            s,
+            &(),
+            &crate::support::no_entity,
+        );
+        finish_character_claim(set, &inp_s, &mut ActState::new(cur, w, &mut (), ob));
+    });
+}
+
+#[test]
+fn alongside_runs_nested_subroutine_first_that_can_alongside_and_spot_move_sides() {
+    let look_a = LookTarget::Point(V::new(n(1), n(0), n(0)));
+    let look_b = LookTarget::Point(V::new(n(0), n(0), n(1)));
+    let look_c = LookTarget::Point(V::new(n(-1), n(0), n(0)));
+    let drink_tag = SpotTag::bit(0);
+    let set = build_alongside_nested_set(look_a, look_b, look_c, drink_tag);
+
+    let mut spots = Spots::new();
+    spots
+        .place(
+            Owner::Piece(1),
+            Pose::at(V::ZERO),
+            &[Spot::at(V::new(n(2), n(0), n(0)), drink_tag)],
+        )
+        .unwrap();
+    let s1 = SpotRef {
+        owner: Owner::Piece(1),
+        index: 0,
+    };
+
+    // 1. SubRoutine of two Look steps on side.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let mut looks = Vec::new();
+    for tick in 1..=4 {
+        run_alongside_tick(
+            &set,
+            &mut spots,
+            &mut cur,
+            &mut w,
+            tick,
+            (tick == 1).then_some(RoutineId::Named(1)),
+        );
+        looks.push(w.look());
+    }
+    assert_eq!(looks[0], Some(look_a));
+    assert_eq!(looks[1], Some(look_b));
+    assert_eq!(looks[2], Some(look_b));
+
+    // 2. FirstThatCan on side.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    run_alongside_tick(
+        &set,
+        &mut spots,
+        &mut cur,
+        &mut w,
+        1,
+        Some(RoutineId::Named(2)),
+    );
+    assert_eq!(w.look(), Some(look_c));
+
+    // 3. Nested Alongside inside side.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    run_alongside_tick(
+        &set,
+        &mut spots,
+        &mut cur,
+        &mut w,
+        1,
+        Some(RoutineId::Named(3)),
+    );
+    assert_eq!(w.look(), Some(look_a));
+    assert_eq!(w.gesture(), Some(GestureId(9)));
+    for tick in 2..=3 {
+        run_alongside_tick(&set, &mut spots, &mut cur, &mut w, tick, None);
+    }
+    assert_eq!(w.look(), None);
+    assert_eq!(w.gesture(), None);
+
+    // 4. ClaimSpot inside side claims s1 on tick 1 and releases it when main ends on tick 3.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    for tick in 1..=3 {
+        run_alongside_tick(
+            &set,
+            &mut spots,
+            &mut cur,
+            &mut w,
+            tick,
+            (tick == 1).then_some(RoutineId::Named(4)),
+        );
+        if tick == 1 || tick == 2 {
+            assert_eq!(spots.holder(s1), Some(Entity(1)), "tick {tick}");
+        } else {
+            assert_eq!(spots.holder(s1), None, "spot must be freed when main ends");
+        }
+    }
+
+    // 5. GoTo on side sets steering and route wants and clears them on main end.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    run_alongside_tick(
+        &set,
+        &mut spots,
+        &mut cur,
+        &mut w,
+        1,
+        Some(RoutineId::Named(5)),
+    );
+    assert!(w.steering().is_some());
+    assert!(w.route().is_some());
+    for tick in 2..=3 {
+        run_alongside_tick(&set, &mut spots, &mut cur, &mut w, tick, None);
+    }
+    assert_eq!(w.steering(), None);
+    assert_eq!(w.route(), None);
 }

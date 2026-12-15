@@ -7,8 +7,8 @@ use thrum_npc::{
     About, ActInput, ActOutbox, ActState, ActivityId, Arg, Cadence, CharacterWants, Choice,
     Commitment, Cursor, Curve, CustomStepCtx, Doing, Ending, Entity, FailReason, GoTarget, Mind,
     OptionId, Repeat, RouteStatus, Routine, RoutineId, RoutineSet, Scoring, Spots, SteeringWant,
-    Step, StepKind, StepOutcome, ThinkCounter, Want, act_character, settle_act_pass, start_routine,
-    think_with_routine,
+    Step, StepKind, StepOutcome, ThinkCounter, Wake, Want, act_character, settle_act_pass,
+    start_routine, think_with_routine,
 };
 use thrum_sim3d::Vector3 as V;
 
@@ -447,4 +447,323 @@ fn gone_target_fails_or_succeeds_and_events_arrive_in_entity_order() {
         ]
     );
     assert_eq!(fwd.1, vec![Entity(1), Entity(2)]);
+}
+
+fn build_exit_and_hold_set() -> RoutineSet {
+    fn fail_step(
+        _ctx: &mut CustomStepCtx<'_, (), (), (), ()>,
+        _state: &mut (),
+        _ticks_since: u64,
+    ) -> StepOutcome {
+        StepOutcome::Failed(FailReason::NoWay)
+    }
+
+    let mut set: RoutineSet = RoutineSet::new();
+    set.declare(Routine::named(
+        1,
+        "exit_three",
+        vec![
+            Step::new(
+                "work",
+                StepKind::ActivityFor {
+                    activity: Arg::Value(ActivityId(10)),
+                    duration: Arg::Value(10),
+                },
+            )
+            .with_exit(ActivityId(77), 3),
+        ],
+    ))
+    .expect("declare exit_three");
+    set.declare(Routine::named(
+        2,
+        "exit_one",
+        vec![
+            Step::new(
+                "work",
+                StepKind::ActivityFor {
+                    activity: Arg::Value(ActivityId(10)),
+                    duration: Arg::Value(10),
+                },
+            )
+            .with_exit(ActivityId(88), 1),
+        ],
+    ))
+    .expect("declare exit_one");
+    set.declare(Routine::named(
+        3,
+        "next_routine",
+        vec![Step::new(
+            "next_act",
+            StepKind::ActivityFor {
+                activity: Arg::Value(ActivityId(99)),
+                duration: Arg::Value(5),
+            },
+        )],
+    ))
+    .expect("declare next_routine");
+    set.declare(Routine::named(
+        4,
+        "fail_with_exit",
+        vec![
+            Step::new(
+                "fail",
+                StepKind::Custom {
+                    run: fail_step,
+                    end: None,
+                },
+            )
+            .with_exit(ActivityId(66), 2),
+        ],
+    ))
+    .expect("declare fail_with_exit");
+    set.declare(Routine::named(
+        5,
+        "timeout_with_exit",
+        vec![
+            Step::new(
+                "wait",
+                StepKind::Wait {
+                    duration: Arg::Value(10),
+                },
+            )
+            .with_time_limit(1)
+            .with_exit(ActivityId(67), 2),
+        ],
+    ))
+    .expect("declare timeout_with_exit");
+    set.declare(Routine::for_option(
+        OptionId(0),
+        "short_opt",
+        vec![Step::new(
+            "wait",
+            StepKind::Wait {
+                duration: Arg::Value(1),
+            },
+        )],
+    ))
+    .expect("declare short_opt");
+    set.declare(Routine::for_option(
+        OptionId(1),
+        "held_opt",
+        vec![Step::new(
+            "act",
+            StepKind::ActivityFor {
+                activity: Arg::Value(ActivityId(55)),
+                duration: Arg::Value(5),
+            },
+        )],
+    ))
+    .expect("declare held_opt");
+    set
+}
+
+#[test]
+fn start_routine_before_act_keeps_exact_exit_ticks_and_choice_hold_after_done_starts_routine() {
+    let set = build_exit_and_hold_set();
+    let spots = Spots::new();
+
+    // 1. start_routine interrupting a step with .with_exit(77, 3) before act_character:
+    // exit plays for exactly 3 ticks (ticks 2, 3, 4), next_routine begins on tick 5.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let mut ob = ActOutbox::default();
+    let inp1 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        1,
+        RouteStatus::None,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    start_routine(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+        RoutineId::Named(1),
+        About::Nothing,
+        (),
+    )
+    .unwrap();
+    act_character(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+    );
+    assert_eq!(w.activity(), Some(ActivityId(10)));
+
+    let mut exit_ticks = 0_u32;
+    for tick in 2..=5 {
+        let inp = crate::support::act_input(
+            Entity(1),
+            V::ZERO,
+            tick,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &crate::support::no_entity,
+        );
+        if tick == 2 {
+            start_routine(
+                &set,
+                &inp,
+                &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+                RoutineId::Named(3),
+                About::Nothing,
+                (),
+            )
+            .unwrap();
+        }
+        act_character(
+            &set,
+            &inp,
+            &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+        );
+        if tick <= 4 {
+            assert_eq!(w.activity(), Some(ActivityId(77)), "tick {tick}");
+            assert_eq!(w.steering(), Some(SteeringWant::new(Want::Stop)));
+            exit_ticks += 1;
+        } else {
+            assert_eq!(w.activity(), Some(ActivityId(99)), "next routine on tick 5");
+        }
+    }
+    assert_eq!(exit_ticks, 3);
+
+    // 2. start_routine interrupting a step with .with_exit(88, 1) before act_character:
+    // exit plays for exactly 1 tick (tick 2), next_routine begins on tick 3.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    start_routine(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+        RoutineId::Named(2),
+        About::Nothing,
+        (),
+    )
+    .unwrap();
+    act_character(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+    );
+    let inp2 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        2,
+        RouteStatus::None,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    start_routine(
+        &set,
+        &inp2,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+        RoutineId::Named(3),
+        About::Nothing,
+        (),
+    )
+    .unwrap();
+    act_character(
+        &set,
+        &inp2,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+    );
+    assert_eq!(w.activity(), Some(ActivityId(88)));
+    assert_eq!(w.steering(), Some(SteeringWant::new(Want::Stop)));
+    let inp3 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        3,
+        RouteStatus::None,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    act_character(
+        &set,
+        &inp3,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+    );
+    assert_eq!(w.activity(), Some(ActivityId(99)));
+
+    // 3. Exit activity on Failed and TimedOut endings holds Want::Stop for exact ticks (2).
+    for (rid, exit_act, start_end_tick) in [
+        (4_u16, ActivityId(66), 1_u64),
+        (5_u16, ActivityId(67), 3_u64),
+    ] {
+        let mut cur = Cursor::new();
+        let mut w = CharacterWants::default();
+        let mut ob = ActOutbox::default();
+        let mut seen = 0_u32;
+        for tick in 1..=(start_end_tick + 2) {
+            let inp = crate::support::act_input(
+                Entity(1),
+                V::ZERO,
+                tick,
+                RouteStatus::None,
+                &spots,
+                &(),
+                &crate::support::no_entity,
+            );
+            if tick == 1 {
+                start_routine(
+                    &set,
+                    &inp,
+                    &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+                    RoutineId::Named(rid),
+                    About::Nothing,
+                    (),
+                )
+                .unwrap();
+            }
+            act_character(
+                &set,
+                &inp,
+                &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob),
+            );
+            if tick >= start_end_tick && tick < start_end_tick + 2 {
+                assert_eq!(w.activity(), Some(exit_act), "rid {rid} tick {tick}");
+                assert_eq!(w.steering(), Some(SteeringWant::new(Want::Stop)));
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, 2);
+        assert_eq!(w.activity(), None);
+    }
+
+    // 4. Choice::hold after Wake::Done starts the held option's routine on act_character.
+    let mut choice = Choice::default();
+    choice.hold(OptionId(0), About::Nothing, 1);
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let mut ob = ActOutbox::default();
+    for tick in 1..=2 {
+        let inp = crate::support::act_input(
+            Entity(1),
+            V::ZERO,
+            tick,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &crate::support::no_entity,
+        );
+        act_character(
+            &set,
+            &inp,
+            &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob).with_choice(&mut choice),
+        );
+    }
+    assert_eq!(cur.running_routine(), None);
+    assert_eq!(choice.wake, Some(Wake::Done));
+
+    choice.hold(OptionId(1), About::Nothing, 3);
+    act_character(
+        &set,
+        &inp3,
+        &mut ActState::new(&mut cur, &mut w, &mut (), &mut ob).with_choice(&mut choice),
+    );
+    assert_eq!(cur.running_routine(), Some(RoutineId::Option(OptionId(1))));
+    assert_eq!(w.activity(), Some(ActivityId(55)));
 }

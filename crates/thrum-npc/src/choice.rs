@@ -377,6 +377,7 @@ impl Choice {
     pub fn hold(&mut self, option: OptionId, about: About, tick: u64) {
         self.set(option, about, tick);
         self.held = true;
+        self.wake = None;
     }
 
     /// End the game's hold: the character thinks at its next pass, where the hold's option has

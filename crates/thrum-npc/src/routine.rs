@@ -4,6 +4,7 @@
 mod cursor;
 mod exec;
 mod record;
+mod side;
 mod types;
 mod wants;
 

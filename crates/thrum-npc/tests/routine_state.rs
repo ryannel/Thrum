@@ -447,3 +447,145 @@ fn act_pass_gives_same_digests_with_one_worker_and_many_workers() {
 
     assert_eq!(run(false), run(true));
 }
+
+#[test]
+fn consecutive_claims_encode_and_decode_mid_routine_with_per_tick_outbox() {
+    let tag = DRINK;
+    let mut set: RoutineSet<(), (), Empty, Empty> = RoutineSet::new();
+    set.declare(Routine::named(
+        1,
+        "two_claims",
+        vec![
+            Step::new(
+                "first",
+                StepKind::ClaimSpot {
+                    target: ClaimTarget::Nearest {
+                        tag: Arg::Value(tag),
+                        radius: n(20),
+                        least: n(0),
+                        owner: Some(Owner::Piece(1)),
+                        refuse: None,
+                    },
+                    keep: false,
+                },
+            ),
+            Step::new(
+                "second",
+                StepKind::ClaimSpot {
+                    target: ClaimTarget::Nearest {
+                        tag: Arg::Value(tag),
+                        radius: n(20),
+                        least: n(0),
+                        owner: Some(Owner::Piece(2)),
+                        refuse: None,
+                    },
+                    keep: false,
+                },
+            ),
+            Step::new(
+                "hold",
+                StepKind::Wait {
+                    duration: Arg::Value(2),
+                },
+            ),
+        ],
+    ))
+    .unwrap();
+
+    let mut spots = Spots::new();
+    spots
+        .place(
+            Owner::Piece(1),
+            Pose::at(V::ZERO),
+            &[Spot::at(V::new(n(1), n(0), n(0)), tag)],
+        )
+        .unwrap();
+    let s1 = SpotRef {
+        owner: Owner::Piece(1),
+        index: 0,
+    };
+    spots
+        .place(
+            Owner::Piece(2),
+            Pose::at(V::ZERO),
+            &[Spot::at(V::new(n(2), n(0), n(0)), tag)],
+        )
+        .unwrap();
+    let s2 = SpotRef {
+        owner: Owner::Piece(2),
+        index: 0,
+    };
+
+    let step_tick =
+        |cur: &mut Cursor<Empty, Empty>, w: &mut CharacterWants, sp: &mut Spots, tick: u64| {
+            let mut ob = ActOutbox::default();
+            let mut ce = Vec::new();
+            let inp = crate::support::act_input(
+                Entity(1),
+                V::ZERO,
+                tick,
+                RouteStatus::None,
+                sp,
+                &(),
+                &crate::support::no_entity,
+            );
+            if tick == 1 {
+                start_routine(
+                    &set,
+                    &inp,
+                    &mut ActState::new(cur, w, &mut (), &mut ob),
+                    RoutineId::Named(1),
+                    About::Nothing,
+                    Empty,
+                )
+                .unwrap();
+            }
+            act_character(&set, &inp, &mut ActState::new(cur, w, &mut (), &mut ob));
+            settle_act_pass(&set, sp, &mut ob, &mut ce, |s, ob| {
+                let inp_s = crate::support::act_input(
+                    Entity(1),
+                    V::ZERO,
+                    tick,
+                    RouteStatus::None,
+                    s,
+                    &(),
+                    &crate::support::no_entity,
+                );
+                finish_character_claim(&set, &inp_s, &mut ActState::new(cur, w, &mut (), ob));
+            });
+            assert!(ob.claims.is_empty(), "no stranded claims after settle");
+            assert!(ob.releases.is_empty(), "no stranded releases after settle");
+            let mut bytes = StateBytes::new(1 << 16);
+            bytes.record(|d| {
+                cur.encode(d);
+                w.encode(d);
+                sp.encode(d);
+            });
+            bytes.into_bytes().expect("within limit")
+        };
+
+    let mut cur_a = Cursor::new();
+    let mut w_a = CharacterWants::default();
+    let mut sp_a = spots.clone();
+    let snap1 = step_tick(&mut cur_a, &mut w_a, &mut sp_a, 1);
+    assert_eq!(sp_a.holder(s1), None, "s1 must be freed on tick 1");
+    assert_eq!(
+        sp_a.holder(s2),
+        Some(Entity(1)),
+        "s2 must be held on tick 1"
+    );
+    assert!(cur_a.is_running());
+
+    // Decode from the tick-1 snapshot and step both runs through ticks 2..=4.
+    let mut reader = StateReader::new(&snap1, 1 << 16).unwrap();
+    let mut cur_b: Cursor<Empty, Empty> = Cursor::decode(&mut reader).unwrap();
+    let mut w_b = CharacterWants::decode(&mut reader).unwrap();
+    let mut sp_b = Spots::decode(&mut reader).unwrap();
+    for tick in 2..=4 {
+        let a = step_tick(&mut cur_a, &mut w_a, &mut sp_a, tick);
+        let b = step_tick(&mut cur_b, &mut w_b, &mut sp_b, tick);
+        assert_eq!(a, b, "decoded run diverged on tick {tick}");
+    }
+    assert!(!cur_a.is_running());
+    assert_eq!(sp_a.holder(s2), None);
+}
