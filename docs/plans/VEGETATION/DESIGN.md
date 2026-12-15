@@ -51,12 +51,80 @@ and the finite Full threshold with and without retained Reduced.
 
 For the caster guard compare a mixed cell with and without the crossing plant. Include
 several wholly rear boxes, a side-plane miss at guard depth and a positive-depth
-off-screen caster inside the light volume. Check normal and bypass selection. For a
+off-screen caster inside the light volume, placing the rear boxes and lateral Sun-only
+sentinel outside the Full radial threshold so WP21's 3D radial distance evaluation keeps
+the same non-Full expectation. Check normal and bypass selection. For a
 restored N-triangle mesh expect N extra triangles in a reaching fine Sun layer, zero
 in a missed layer and zero extra geometry where the coarse impostor takes over.
 Expect N extra in an accepting reflected shadow pass when selected there and zero
 in a rejected pass. Count actual staged ranges and index counts. Record before/after
 instance bytes and triangle deltas for these poses with the guard results.
+
+## Canopy shadow continuity across small steps and turns (WP21)
+
+Dappled sunlight on the trail under a canopy must move only as fast as the player's step
+relative to the overhead branches, never switching a pool of sunlight on or off across a
+few centimetres of movement or a turn of the head.
+
+Two staging defects in `crates/thrum-asset-gpu/src/foliage/lod.rs`, `draw/foliage.rs` and
+`draw/foliage/impostor.rs` caused canopy shadows to jump across a 5.98 cm step:
+
+1. **Planar `clip.w` depth instead of 3D radial distance.** `projected_height_px` measured
+   `w = (view_proj * vec4(world_pivot, 1.0)).w`, the planar forward depth `(pivot - eye) · forward`
+   rather than 3D Euclidean distance `|world_pivot - eye|`. Whenever a close off-camera canopy
+   tree (~9–15 m to the player's side or rear, casting low-Sun shadow across the ground ahead)
+   crossed the infinite lateral hyperplane `clip.w = 0.05 m` — a 5.98 cm walk step or a slight
+   yaw turn — `projected_height_px` jumped from a huge finite pixel height to `f32::INFINITY`.
+   `FoliageDetailBand::admits` then evaluated `proj_px < hi`, which is `false` even for Full's
+   `max_proj_px = f32::INFINITY` (`INFINITY < INFINITY == false`), while `CrownImpostorBatch`
+   rejected `proj_px > limit` (or had `casts_shadows = false`), dropping every tree along that
+   lateral slab out of Sun shadow casting in one step. Just ahead of `clip.w = 0.05 m`, distant
+   lateral trees 50–80 m off-axis (`clip.w` near zero) were conversely inflated into Full
+   geometry casters and dropped centimetres later.
+2. **Zero hysteresis on off-camera Sun-only casters.** `draw/foliage.rs` and `impostor.rs`
+   updated `pending[i]` only when `in_view` was true, leaving `retained[i] == false` for every
+   off-camera Sun-only caster (`!in_view`) so centimetre reversals across a radial tier
+   threshold toggled caster tiers with no hysteresis band.
+
+### Mechanism
+
+- **3D radial angular projection.** Compute foliage detail-band and impostor projected height
+  from 3D Euclidean radial distance `d = |world_pivot - eye|` and the camera's vertical focal
+  factor `0.5 * viewport_height_px * cot(fov_y / 2)` extracted from `unjittered_view_proj`
+  (`row(1).truncate().length()`, matching `MeshLod::select` in `src/lod.rs`). Derive `eye` from
+  the view's camera position (`ContributionFrame::camera` for main and Sun-caster staging,
+  `SecondaryViewRecord::camera` for reflected views, and the inverse view translation in
+  standalone `projected_height_px` callers). Reject non-finite matrices, non-finite coordinates
+  or non-positive heights/scales (`NaN`, refused by every band). For finite `d <= 0.05 m` (only
+  pivots within a 5 cm sphere around the eye), return `f32::INFINITY` and teach
+  `FoliageDetailBand::admits` to admit `f32::INFINITY` when `max_proj_px.is_infinite()` (Full)
+  and reject it from finite-ceiling lower bands.
+  - Because `|world_pivot - eye|` and `cot(fov_y / 2)` depend only on eye position and vertical
+    field of view, pure camera yaw/pitch rotation at a fixed eye keeps every plant's projected
+    size and staged Sun-caster tier bit-identical across 360°, and the infinite lateral
+    `clip.w = 0.05 m` dropout plane disappears everywhere in 3D space.
+- **Persistent Sun-caster hysteresis and gap-free tier handoff.** Track committed per-plant
+  band-admission hysteresis across both camera-visible and off-camera Sun-only casters
+  (advancing retained state only in `submitted()`, separate from C07 screen correspondence
+  `was_drawn_in_view`). Evaluate one shared radial `proj_px` across co-planted tiers so adjacent
+  shadow-casting tiers (`Full ↔ Reduced` and, when `impostor.casts_shadows` is enabled,
+  `Reduced ↔ Impostor`) hand off without a missing-caster gap or centimetre-step chatter, while
+  leaving `coarse_by_impostor` false whenever no shadow-casting impostor batch pairs with the
+  geometry.
+
+### Cost and proof
+
+Radial distance replaces one 4×4 matrix-vector W dot product with one 3D vector length and one
+per-frame focal scalar (`row(1).truncate().length()`), while eliminating false Tier 0 Full
+caster inflation on distant lateral trees near `clip.w ≈ 0`. Prove CPU radial invariance across
+1–6 cm steps through `clip.w = +0.20..=-0.20 m` for close 9 m canopy casters, 50–80 m lateral
+non-promotion, 360° camera rotation invariance at a fixed eye, ±5 cm hysteresis stability across
+radial `Full ↔ Reduced` boundaries and `NaN` rejection in `thrum-asset-gpu` under `./dev check`.
+Extend `cooked_view_gpu::foliage_casters` without adding a workspace device-test case, and prove
+continuous dappled sunlight on a Thrum-owned multi-tier conifer canopy trail under low-angle Sun
+across centimetre forward/back/lateral steps and stationary-eye turns on Mac Metal and hardware
+Chrome WebGPU, with T2 `fixed` and `realtime` captures and capture-off shadow and whole-frame
+cost records under the canopy collapse tripwire.
 
 ## Stable stand across render scale and movement (WP19–WP20)
 
@@ -89,13 +157,15 @@ selection and transition defects in `crates/thrum-asset-gpu/src/foliage/lod.rs`,
 ### Scale-invariant angular selection and conservative culling (WP19)
 
 Evaluate `projected_height_px` for main, reflected and Sun-caster selection from
-`unjittered_view_proj` against a fixed reference vertical height (`720.0` reference
+3D radial distance `|world_pivot - eye|` (from WP21) and `unjittered_view_proj`'s vertical
+focal scale against a fixed reference vertical height (`720.0` reference
 pixels by default) multiplied by an additive foliage detail scale (`1.0` by default on
 `CookedConfig`, validated finite and positive at setup, preserving existing constructors
 and struct literals). Projected size is then a pure function of angular height (`cot(fov/2)`
-and depth), invariant across `RenderScale` (`100%` through `50%`), window DPI, Mac
+and 3D radial distance), invariant across camera yaw/pitch turns, `RenderScale` (`100%` through `50%`), window DPI, Mac
 full-screen output scale, mirror viewport scaling and Halton jitter, while preserving
-every `1280×720`-authored pixel threshold and WP11's near-plane guard. Expose one
+every `1280×720`-authored pixel threshold, WP11's near-plane guard and WP21's continuous
+off-camera canopy caster selection. Expose one
 discoverable runtime `QualityKnob` (`QualityInvalidation::None`, `governor_steps: None`)
 so explicit quality presets may scale foliage range smoothly while automatic frame-time
 `RenderScale` changes never move a plant boundary.

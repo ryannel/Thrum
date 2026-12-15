@@ -13,6 +13,7 @@ Closes gate G6. [Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.
 - Assumption: the profiler toggle is off by default, so a kit scene and the V1 window run untimed unless the profiler is on or a frames report was asked for.
 - Assumption: a fresh agent's record stays valid after the public documents are edited to remove friction it reported, so the 17 November ziggurat run on `e5de7027e70b` stands for WP3.1; a changed command, file or key on the creator path needs a new run.
 - Assumption: G6 closes without the clipping overlay, the shadow-cascade overlay and parameter files as a cooked product, which the G6 decision holds or parks.
+- Assumption: `SkyGame` keeps ambient occlusion off until a scene calls `with_ambient_occlusion`, preserving existing starter and kit baselines while letting SDK and showcase games opt into screen-space or ray-traced AO and inspect the resolved method and GPU pass cost in `ProfileWindow` and code.
 
 ## WP1 The starter scene runs in Chrome from one command, with its controls and live asset edits: done
 
@@ -65,3 +66,12 @@ their first-attempt times and the overlapping builder activity from one focused 
 ## WP6 Control forest weather, hour and time-lapse from either viewer
 
 Keep the Mac panel and scene window visible together for WP6.1 and the DOM controls and canvas together for WP6.2. Record the displayed hour before and after the same-session parameter reload alongside the accepting tick. [Proof and starter references](DESIGN.md#forest-viewer-controls-wp6).
+
+## WP7 SkyGame scenes request ambient occlusion, inspect its method and cost, and ground cooked surfaces with material occlusion on Mac and Chrome
+
+Take [ambient and material occlusion on `SkyGame`](DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7)
+behind [round one](../ARCHITECTURE.md#river-bend-priority) and `COOKED-DRAW` WP8 so one builder
+edits `crates/thrum-asset-gpu` at a time. Extend an existing GPU test case without adding a new
+workspace device-test entry, and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in
+motion and under direct Sun and shade on Mac Metal and hardware Chrome WebGPU. Keep private
+diagnostic inputs out of qualification and Git.

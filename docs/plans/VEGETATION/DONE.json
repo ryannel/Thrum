@@ -245,6 +245,62 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP21",
+      "name": "Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "GAME-SDK:WP46",
+        "CONTENT-LOOP:WP12",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8"
+      ],
+      "quality_bar": "Red Dead Redemption 2's Tall Trees and Mount Shann canopy floor in free exploration: dappled sunlight on the trail shifts smoothly with parallax as the player nudges a few centimetres in any direction or looks around, never switching a pool of sunlight on or off in a step.",
+      "items": [
+        {
+          "id": "WP21.1",
+          "statement": "Foliage detail-band and crown-impostor projected-size evaluation uses 3D Euclidean radial distance |world_pivot - eye| and unjittered_view_proj's vertical focal scale (admitting finite radial distances <= 0.05 m into max_proj_px == INFINITY Full while rejecting them from finite-ceiling lower bands and rejecting NaN or non-positive inputs everywhere), and commits persistent per-plant band hysteresis for off-camera Sun-only casters as well as visible plants only in submitted(). Stepping the eye in 1-6 cm increments across planar clip.w = +0.20 m through +0.097 m, +0.039 m, 0.0 m to -0.20 m past a close ~9.4 m off-camera 48 m multi-part canopy tree keeps Tier 0 Full Sun-caster admission continuous with zero caster drop, keeps 50-80 m lateral trees near clip.w ~= 0 out of Full, keeps all Sun-caster tier selections and counts bit-identical across 360-degree camera yaw/pitch turns at a fixed eye, and prevents tier chatter across +/-5 cm reversals at a radial Full <-> Reduced boundary. Guard: fast device-free selection and caster-staging unit tests in thrum-asset-gpu under ./dev check.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/foliage_radial_canopy_casters/)'",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP21.2",
+          "statement": "On a Thrum-owned multi-tier conifer canopy trail under ~22-degree low-angle Sun on Mac Metal and hardware Chrome WebGPU, stepping the camera in 2-6 cm forward, backward and lateral increments across the lateral clip.w = 0.05..0.0 plane of close off-camera canopy casters and across a radial tier boundary, plus rotating yaw at a fixed eye, produces continuous lit-floor luminance and staged Sun-caster counts (reproducing the pre-fix 5.98 cm sunlight jump against the pre-WP21 planar clip.w calculation and verifying its absence after, with constant caster counts under pure camera rotation) while capture-off CPU staging, Sun shadow and whole-frame timings pass the canopy collapse tripwire on both targets. Guard: extended assertions inside cooked_view_gpu::foliage_casters without increasing the workspace device-test count, proving what only a device can show (submitted Sun cascade shadow maps remaining continuous across centimetre steps through clip.w = 0.05..0.0 and fixed-eye yaw turns). Record: device-free verifier checking recorded gpu-tests proof, both targets' T2 fixed centimetre-step and realtime walk receipts, per-step caster counts and capture-off cost records in the WP21 working folder.",
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP21/verify.py",
+          "ask": "1. Does any foliage band or impostor staging path still read planar clip.w = (view_proj * pivot).w instead of 3D radial distance |world_pivot - eye|, or clear off-camera Sun-caster hysteresis when !in_view? Both answers must be no. 2. Across 2-6 cm forward/reverse steps and pure yaw rotation at a fixed eye on Mac Metal and Chrome WebGPU, do staged caster counts and canopy-floor shadow coverage stay free of step discontinuities?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP21.3",
+          "statement": "Dappled sunlight under a canopy on mac-metal stays continuous across centimetre steps in any direction and camera turns.",
+          "target": "mac-metal",
+          "inspect": "On mac-metal, watch the T2 realtime slow exploratory walk, centimetre back-and-forth nudge and stationary-eye look-around under the Thrum-owned conifer canopy, and compare the full-resolution T2 fixed 6 cm step pairs (0 cm, +6 cm, +12 cm and return, beside the pre-fix reproduction). 1. Seen in motion during free exploration, does dappled sunlight across the forest floor hold with the natural stability of Red Dead Redemption 2's Tall Trees and Mount Shann canopy shade? 2. Across 6 cm steps forward, backward and sideways, do branch shadows on the ground ahead stay continuous with no sudden pool of sunlight switching on or off? 3. As the camera turns in place under the canopy, do overhead tree shadows on the floor hold completely steady without popping or shifting detail?",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP21.4",
+          "statement": "Dappled sunlight under a canopy on chrome-webgpu stays continuous across centimetre steps in any direction and camera turns.",
+          "target": "chrome-webgpu",
+          "inspect": "On chrome-webgpu, watch the T2 realtime slow exploratory walk, centimetre back-and-forth nudge and stationary-eye look-around under the Thrum-owned conifer canopy, and compare the full-resolution T2 fixed 6 cm step pairs (0 cm, +6 cm, +12 cm and return, beside the pre-fix reproduction). 1. Seen in motion during free exploration, does dappled sunlight across the forest floor hold with the natural stability of Red Dead Redemption 2's Tall Trees and Mount Shann canopy shade? 2. Across 6 cm steps forward, backward and sideways, do branch shadows on the ground ahead stay continuous with no sudden pool of sunlight switching on or off? 3. As the camera turns in place under the canopy, do overhead tree shadows on the floor hold completely steady without popping or shifting detail?",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP19",
       "name": "Plants keep their range across render-scale changes and blend detail continuously",
       "status": "not_started",
@@ -265,7 +321,7 @@
       "items": [
         {
           "id": "WP19.1",
-          "statement": "In main, reflected and Sun-caster staging, projected size uses unjittered_view_proj against the 720-pixel default reference height (multiplied by the configured positive finite detail scale) and is evaluated once per (plant.id, view) from a single canonical crown reference, keeping staged tiers, dissolve intervals and sink weights identical across RenderScale steps (100, 85, 75, 67 and 50%), 2560x1440, 1280x720 and 640x360 render extents, scaled mirror viewports down to 160x90 and all 32 Halton jitter phases. Main and secondary frustum culling tests wind-expanded cell and plant bounds (including yaw-rotated tilted 1.35x impostor corner reach) against one deterministic padded unjittered_view_proj clip volume whose side-plane NDC margin covers the 32-phase Halton shift down to the 160x90 internal floor (falling back to 1 / current_extent only on smaller diagnostic targets), so boxes inside the sub-pixel Halton jitter strip outside unjittered NDC \u00b11 keep constant admission across all 32 phases and 100%..=50% RenderScale. At 58\u00b0 vertical FOV and 640x360 internal extent, an 8 cm tuft with a 7 px band remains active past 7 m rather than dropping near 4 m, disperses outer cutoffs deterministically by plant ID, ramps root-sink weight monotonically between 0 and 1 on approach and retreat, and commits previous sink weight only on submission across a discarded frame. Band hysteresis persists across a one-frame frustum exit and for off-screen Sun casters; co-tier wood and cutout batches share one interval; Full, Reduced and Impostor partition [0, 1) into contiguous [lo, hi) intervals; additive overrides preserve DetailThresholds and FoliageDetailBand struct literals while setup refuses nonfinite or nonpositive detail scales, inverted crossover or dispersion settings and mismatched crown references across tiers of one plant ID; the ungoverned quality knob declares governor_steps None; and FoliageDraws reports terminal-fading counts and effective reference height. Guard: fast device-free selection, culling and transition tests in the thrum-asset-gpu library suite under ./dev check.",
+          "statement": "In main, reflected and Sun-caster staging, projected size uses 3D radial distance |world_pivot - eye| (preserving WP21's yaw-invariant off-camera canopy caster continuity) and unjittered_view_proj's vertical focal scale against the 720-pixel default reference height (multiplied by the configured positive finite detail scale) and is evaluated once per (plant.id, view) from a single canonical crown reference, keeping staged tiers, dissolve intervals and sink weights identical across RenderScale steps (100, 85, 75, 67 and 50%), 2560x1440, 1280x720 and 640x360 render extents, scaled mirror viewports down to 160x90 and all 32 Halton jitter phases. Main and secondary frustum culling tests wind-expanded cell and plant bounds (including yaw-rotated tilted 1.35x impostor corner reach) against one deterministic padded unjittered_view_proj clip volume whose side-plane NDC margin covers the 32-phase Halton shift down to the 160x90 internal floor (falling back to 1 / current_extent only on smaller diagnostic targets), so boxes inside the sub-pixel Halton jitter strip outside unjittered NDC \u00b11 keep constant admission across all 32 phases and 100%..=50% RenderScale. At 58\u00b0 vertical FOV and 640x360 internal extent, an 8 cm tuft with a 7 px band remains active past 7 m rather than dropping near 4 m, disperses outer cutoffs deterministically by plant ID, ramps root-sink weight monotonically between 0 and 1 on approach and retreat, and commits previous sink weight only on submission across a discarded frame. Band hysteresis persists across a one-frame frustum exit and for off-screen Sun casters; co-tier wood and cutout batches share one interval; Full, Reduced and Impostor partition [0, 1) into contiguous [lo, hi) intervals; additive overrides preserve DetailThresholds and FoliageDetailBand struct literals while setup refuses nonfinite or nonpositive detail scales, inverted crossover or dispersion settings and mismatched crown references across tiers of one plant ID; the ungoverned quality knob declares governor_steps None; and FoliageDraws reports terminal-fading counts and effective reference height. Guard: fast device-free selection, culling and transition tests in the thrum-asset-gpu library suite under ./dev check.",
           "target": "mac-metal",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --no-tests=fail -E 'test(/foliage_scale_stability/)'",
           "reads": [

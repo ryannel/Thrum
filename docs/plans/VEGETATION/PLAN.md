@@ -28,6 +28,14 @@ Keep selection separate from lighting. Show the banded failure and unbanded cont
 the repair. Use only generated geometry and camera poses. Keep private valley inputs out of
 qualification, fixtures and source control.
 
+## WP21 Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome
+
+Take [3D radial canopy distance and persistent Sun-caster hysteresis](DESIGN.md#canopy-shadow-continuity-across-small-steps-and-turns-wp21)
+immediately after WP11 and ahead of WP19 behind track 12 round one. Extend `cooked_view_gpu::foliage_casters`
+without adding a workspace device-test entry, and prove centimetre steps and camera turns under a
+Thrum-owned canopy on Mac Metal and hardware Chrome WebGPU. Keep private valley inputs out of
+qualification, fixtures and source control.
+
 ## WP19 Plants keep their range across render-scale changes and blend detail continuously
 
 Take [scale-invariant selection and continuous transitions](DESIGN.md#stable-stand-across-render-scale-and-movement-wp19wp20)

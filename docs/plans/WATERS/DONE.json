@@ -2830,6 +2830,45 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP53",
+      "name": "Flowing water meets an emergent rock without a moving dotted rim at Medium quality on Mac and Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "CLOUDS:WP48"
+      ],
+      "quality_bar": "Red Dead Redemption 2's Dakota River around emergent boulders in current: flowing water feathers cleanly into wet dark stone at Medium quality with caustics and scene mirrors off, holding a continuous, steady contact contour from both a stationary eye and a walking bank view without a crawling 2-pixel dotted rim.",
+      "items": [
+        {
+          "id": "WP53.1",
+          "statement": "At reduced see-through water resolution (Preset::Medium and Preset::Low, water.gather_resolution_divisor == 2, caustics off, scene mirrors off), water gather retains per-subpixel full-resolution opaque ray distances across each 2x2 footprint while evaluating opaque_colour and environment_aerial once at the furthest submerged sub-pixel, and water_optical_paths evaluates straight hit distance, world point and edge_depth along each full-resolution water pixel's own ray while keeping Preset::High (divisor == 1) unchanged. On a Thrum-owned running-current emergent-rock scene on Mac Metal and hardware Chrome WebGPU at Preset::Medium, both a 60-tick stationary-camera flowing-current sequence (tested under spatial-only sampling as well as default temporal upscaling) and a slow bank walk keep the rock-water contact contour free of 2x2 dry-rock rejections and alternating bright rim dots (reproducing the pre-fix dotted-rim flicker and reducing contact-band temporal step outliers to the Preset::High wave baseline), while Preset::Medium's water gather and whole-frame GPU times remain below Preset::High and pass water_cost.py's tripwire. Guard: CPU 2x2 waterline gather tests in thrum-water under ./dev check and extended assertions in an existing water GPU test case without increasing the workspace device-test count, proving what only a device can show (compiled reduced-divisor gather.wgsl and surface_paths.wgsl execution feathering waterline opacity and contact whitewater across a straddling rock edge). Record: device-free verifier checking recorded gpu-tests proof, both targets' T2 fixed and realtime spatial/temporal receipts, contact-rim flicker metrics against Preset::High and capture-off water_cost.py records in the WP53 working folder.",
+          "check": "python3 .orchestrate/evidence/WATERS/WP53/verify.py",
+          "ask": "1. At water.gather_resolution_divisor == 2, does water gather still shade opaque_colour and environment_aerial only once per 2x2 block at the furthest valid sub-pixel while giving water_optical_paths each full-resolution water pixel's own opaque distance for edge_depth? 2. With a stationary camera, spatial sampling, caustics off, scene mirrors off and river current flowing at Preset::Medium, is the moving 2-pixel dotted rim around the emergent rock gone on both Mac Metal and Chrome WebGPU, and does Preset::High (divisor == 1) retain its exact single-pixel gather path?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP53.2",
+          "statement": "Flowing water at Medium quality meets an emergent rock cleanly without a moving dotted rim on mac-metal, both from a stationary eye with spatial sampling and while walking the bank.",
+          "target": "mac-metal",
+          "inspect": "On mac-metal, watch the T2 realtime stationary-camera flowing-current clip (under both spatial-only sampling and default temporal upscaling) and the slow bank-walk clip around the dark emergent boulder at Preset::Medium (caustics off, scene mirrors off) beside Preset::High and the pre-fix reproduction, and inspect full-resolution T2 fixed waterline crops. 1. Seen in motion, does the current flowing past the dark boulder read with the natural, grounded waterline of Red Dead Redemption 2's Dakota River? 2. With the camera held completely still and spatial sampling active while the current runs, does the waterline feather smoothly into the wet stone without bright 2x2 dots sparkling or crawling around the rock contour? 3. Is the river's downstream current and ripple motion clearly preserved through the contact?",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP53.3",
+          "statement": "Flowing water at Medium quality meets an emergent rock cleanly without a moving dotted rim on chrome-webgpu, both from a stationary eye with spatial sampling and while walking the bank.",
+          "target": "chrome-webgpu",
+          "inspect": "On chrome-webgpu, watch the T2 realtime stationary-camera flowing-current clip (under both spatial-only sampling and default temporal upscaling) and the slow bank-walk clip around the dark emergent boulder at Preset::Medium (caustics off, scene mirrors off) beside Preset::High and the pre-fix reproduction, and inspect full-resolution T2 fixed waterline crops. 1. Seen in motion, does the current flowing past the dark boulder read with the natural, grounded waterline of Red Dead Redemption 2's Dakota River? 2. With the camera held completely still and spatial sampling active while the current runs, does the waterline feather smoothly into the wet stone without bright 2x2 dots sparkling or crawling around the rock contour? 3. Is the river's downstream current and ripple motion clearly preserved through the contact?",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP49",
       "name": "A sloping river keeps the trees and banks in its reflection as they leave the screen",
       "status": "not_started",

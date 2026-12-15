@@ -4438,3 +4438,75 @@ WP52 updates the test without changing any shader, pass or look. `patch` integra
 `report.resets` unchanged, place both endpoint ticks at `[tick, tick]`, preserve an interior patch's mass and
 world centre across both resizes, drop a patch seeded outside the `128` window when shrinking from `256` to
 `128`, and age the kept patch over eight ticks within `assert_age`'s tolerance.
+
+## Rock waterline contact at reduced gather resolution (WP53)
+
+At `Preset::Medium` (and `Preset::Low`), `Setting::SeeThroughWater` selects level `1`
+(`"reduced"`), setting `water.gather_resolution_divisor = 2` while caustics are off and scene
+mirrors may be off (`crates/thrum-water/src/quality.rs`). Where flowing water meets a dark
+emergent rock, that half-resolution gather drew a bright dotted rim that crawled around the rock
+contour even when the camera was completely stationary and spatial upscaling was active, whereas
+`Preset::High` (`water.gather_resolution_divisor = 1`) hid it.
+
+### Root cause
+
+In `crates/thrum-water/src/optics/regions.wgsl` and `gather.wgsl`, a `divisor = 2` gather
+point-sampled a single pixel `gather_source_pixel(texel) = texel * 2 + (1, 1)` for the entire
+`2×2` full-resolution block. Along an emergent rock's waterline, any full-resolution water
+fragment `pixel` inside that `2×2` block has already passed the full-resolution hardware depth
+test (`water_z > opaque_z`), so its own opaque ray hit lies strictly behind and below the water
+surface. Whenever the shared representative pixel `(2x + 1, 2y + 1)` fell on the **dry,
+above-water rock** (`sample.distance <= surface_distance` or `sample.point.y > world.y + 0.005`),
+`water_optical_paths` (`optics/surface_paths.wgsl`) rejected `sample`:
+
+- `straight` stayed `empty_hit()`, zeroing transmitted rock radiance (`behind = vec3(0.0)`); and
+- `edge_depth` failed to clamp to `sample.distance - surface_distance`, remaining at the chart
+  bed depth `world.y - row.bed`.
+
+Both `opacity = smoothstep(0.0, 0.095, paths.edge_depth)` (`surface_atmosphere.wgsl`) and
+`whitewater.y *= smoothstep(0.015, 0.095, paths.edge_depth)` (`foam/river_contact.wgsl`) then
+jumped from transparent contact (`~0`) to full opaque sky-reflecting water and unfeathered surface
+film (`1.0`) on `2×2` block corners. As the river's current and short wave bands moved `world.y`
+and water pixel coverage across the sloped rock face each tick (with `visual_cascade_cadence = 2`
+at `Medium`), straddling `2×2` blocks toggled acceptance frame by frame, creating a moving dotted
+rim around the rock even from a locked camera under spatial sampling.
+
+### Mechanism
+
+- **Per-subpixel opaque distances with single submerged-side radiance shading.** Keep `water gather`
+  running at reduced resolution (`width / divisor × height / divisor`, `1/4` of full-resolution
+  invocations at `divisor = 2`). When `divisor == 2`, inspect the four full-resolution
+  `opaque_depth` texels `[2x..2x+2, 2y..2y+2]` in `gather.wgsl` (`textureLoad(opaque_depth, ...)`
+  reads only), unproject and store all four full-resolution ray distances for the `2×2` block
+  (for example in half-resolution `Rgba32Float` `captured_distance` — using the exact same byte
+  footprint as `Preset::High`'s full-resolution `R32Float` distance image while keeping
+  `captured_radiance` at `1/4` size), and evaluate `opaque_colour` plus `environment_aerial`
+  **once** per `2×2` block at the **furthest valid opaque sub-pixel** (smallest positive reverse-Z
+  `raw_depth`, i.e., the submerged side of any waterline or silhouette straddling the block).
+- **Exact per-pixel contact feathering in `water_optical_paths`.** For the unrefracted `straight`
+  lookup at full-resolution `pixel`, read `pixel`'s own exact sub-pixel lane `(pixel & 1u)` from
+  `gathered_distance` and reconstruct `straight.point` along `pixel`'s own full-resolution ray
+  (`optics_uv(pixel)`), pairing it with the block's submerged-side `gathered_radiance` (and for
+  refracted `shifted` lookups, rejecting any neighbor block whose selected sub-pixel still lies in
+  front of the water surface). Because every rasterized water fragment passed the full-resolution
+  depth test at `pixel`, `sample.distance > surface_distance` and (for any above-water camera ray
+  looking downward at the surface) `sample.point.y <= world.y + 0.005` hold smoothly right up to
+  zero thickness at the rock contour. `edge_depth = min(edge_depth, sample.distance - surface_distance)`
+  therefore matches full-resolution per-pixel feathering for both dielectric sheet opacity and
+  river contact whitewater, with zero `2×2` dry-rock rejections and zero moving dotted rim.
+- **Unchanged full-resolution presets.** At `divisor == 1` (`Preset::High` and `Preset::Ultra`),
+  `gather` reads the single pixel `texel` with unchanged distances and radiance.
+
+### Cost and proof
+
+At `Preset::Medium` (`divisor = 2`), `water gather` keeps `1/4` the compute invocations, `1/4` the
+`opaque_colour` reads, `1/4` the `environment_aerial` evaluations and `1/4` the `captured_radiance`
+bytes of `Preset::High`, adding only three cached `opaque_depth` loads per `2×2` block in `gather`
+and zero new passes or textures. Prove `2×2` subpixel lane mapping and waterline depth selection
+in `thrum-water` CPU tests under `./dev check`. On a Thrum-owned running-current emergent-rock
+scene in `examples/water` on Mac Metal and hardware Chrome WebGPU at `Preset::Medium` (caustics
+off, scene mirrors off, river current active), prove both stationary-camera advancing-current
+sequences (under spatial-only sampling as well as default temporal upscaling) and a slow bank walk
+against `Preset::High` and the pre-fix dotted-rim reproduction, extending an existing water GPU
+test case without increasing the workspace device-test count and verifying `Preset::Medium` gather
+and whole-frame GPU cost under `water_cost.py`.

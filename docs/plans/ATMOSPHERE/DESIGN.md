@@ -3600,3 +3600,16 @@ cut or device replacement. No new readback, volume copy or per-frame pipeline bu
 active cells and visibility taps, charge the classification and history cost. Promote only on
 a measured win with intact motion and shadow. WP24 separately keeps high tap counts selectable
 for reflections.
+
+## Cooked surface material occlusion seam
+
+In `crates/thrum-render/src/shaders.rs`, `material_lighting.wgsl` already multiplies roughness and
+metalness by their `MaterialRecord.surface` factors (`material.surface.y * orm.g` and
+`material.surface.z * orm.b`), while `@opaque_forward` and `@opaque_ambient` passed raw `orm.r` into
+`indirect_radiance` and `ambient_indirect`, ignoring `material.surface.x`. Under
+[the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
+[`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) passes
+`clamp(material.surface.x * orm.r, 0.0, 1.0)` into both `indirect_radiance` and `ambient_indirect`.
+Material occlusion therefore attenuates indirect sky and environment irradiance only and combines
+with screen-space or ray-traced `contact` occlusion without darkening direct Sun or local lights,
+leaving neutral placements (`surface.x == 1.0` and default white `orm`) bit-identical.

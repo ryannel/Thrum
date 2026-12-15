@@ -138,10 +138,9 @@ Apply the [candidate and stop rule](DESIGN.md#gale-crests-and-whitewater-wp30) b
 
 [Review](../../../.orchestrate/evidence/WATERS/WP34-review.md)
 
-## WP52 Resizing the foam window checks resampled stocks instead of a cleared bank
+## WP52 Resizing the foam window checks resampled stocks instead of a cleared bank: done
 
-`main` fails the hourly `gpu-tests` check until this merges. Change no shader or look.
-[Design](DESIGN.md#resampled-foam-stocks-under-a-level-size-change-wp52)
+[Review](../../../.orchestrate/evidence/WATERS/WP52-review.md)
 
 ## WP36 Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one
 
@@ -153,6 +152,11 @@ WP36.3's recordings: WP37 and WP40 are judged beside them.
 
 Keep `check`'s command line as it is: WP37.1 runs it.
 [Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
+
+## WP53 Flowing water meets an emergent rock without a moving dotted rim at Medium quality on Mac and Chrome
+
+Take [reduced-gather rock contact](DESIGN.md#rock-waterline-contact-at-reduced-gather-resolution-wp53)
+after round one and WP41, ahead of WP49.
 
 ## WP49 A sloping river keeps the trees and banks in its reflection as they leave the screen
 

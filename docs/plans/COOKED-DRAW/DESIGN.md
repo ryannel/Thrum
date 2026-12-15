@@ -550,3 +550,89 @@ equal endpoints. Record source ticks and submissions so a stale image cannot pas
 Compare equivalent UVs in reflections. Count publications, hook requests, shader and
 pipeline creations after warmup. Pair capture-off frame times with recipe, extent,
 load and upload bytes. Missing timing or a collapse fails the tripwire.
+
+## Off-camera static meshes and single-level surfaces (WP8)
+
+An ordinary static `MeshPlacement` outside the camera frustum, or a surface with a single
+level in `CookedConfig::mesh_lods`, must cost zero main-view GPU draw or meshlet-cull work
+while continuing to cast off-screen Sun shadows, appear in secondary mirror views, populate
+ray-tracing instances and preserve C07 rigid motion history on frustum re-entry.
+
+Three gaps in `crates/thrum-asset-gpu` caused off-camera static placements to draw every
+frame:
+
+1. `MeshLod::valid` (`src/lod.rs`) required `self.levels.len() > 1`, refusing single-level
+   surfaces (`levels == vec![(index, 0.0)]`) with `PlacementFault::InvalidLevels`.
+2. `CookedAssets::new` (`src/lib.rs`) rejected non-empty `mesh_lods` unless
+   `config.draw_path == CookedDrawPath::Direct`, and `CookedPipelines::new` (`src/draw.rs`)
+   disabled `secondary_cull` whenever `!config.mesh_lods.is_empty()`, forcing mixed scenes
+   onto `Direct` even on Metal and Chrome adapters with `INDIRECT_EXECUTION`.
+3. Every ungrouped rigid `BoundMesh` (`level == None`) initialized `visible: Cell::new(true)`
+   at `bind` and never updated it per frame, so `draw_meshes` and `draw_ambient_receivers`
+   encoded `draw_indexed(0..mesh.index_count, 0, 0..1)` (or indirect cull + `multi_draw`)
+   for every off-screen static mesh in the resident publication.
+
+### Mechanism
+
+- **Single-level `MeshLod` and path selection.** Relax `MeshLod::valid` to accept one or
+  more levels (`!self.levels.is_empty()`), keeping finest error `0.0`, strictly increasing
+  finite errors across multi-level chains, finite ordered bounds `min <= max`, positive
+  finite `pixel_error`, and rejection of foliage or duplicate placement indices. Allow
+  non-empty `mesh_lods` on `CookedDrawPath::Auto`, `Indirect` and `Direct`, keeping
+  `secondary_cull` active on `Indirect` for auxiliary placements.
+- **Per-placement world view bounds and unjittered frustum test.** At `bind`, derive each
+  rigid `BoundMesh`'s world-space axis-aligned `view_bounds` from its cooked rest box
+  (`mesh.caster_box`) and rigid `placed_model` transform, independently of
+  `placement.casts_shadows` and `shadow.is_some()`. Each frame before `cull` and `history`,
+  test both `MeshLod` boxes and ungrouped rigid `BoundMesh` boxes against one deterministic
+  clip volume derived from `frame.unjittered_view_proj`, widening its four side planes
+  `(1 + pad_x) w ± x >= 0` and `(1 + pad_y) w ± y >= 0` by a conservative sub-pixel Halton
+  jitter margin (`1.0 / 160.0`, `1.0 / 90.0`, or `1.0 / render_extent` on smaller diagnostic
+  targets) so jittered rasterization never clips a visible edge pixel and Halton phase cycling
+  never toggles visibility on a stationary camera. Set `mesh.visible` to `false` whenever
+  `index_count == 0` or `view_bounds` misses the frustum.
+- **Zero main-view GPU work when culled.** When `!mesh.visible.get()`, skip the placement
+  in `draw_meshes` (primary forward), `draw_ambient_receivers` (traced AO receiver pass) and
+  `cull` (skipping both `write_buffer` on `cull_uniform` and `dispatch_workgroups` on the
+  indirect path, and setting `Bound::culls` / `computes()` from whether any visible indirect
+  mesh or active secondary indirect view remains). Report additive main-view counts on
+  `CookedStats` (`submitted_rigid_meshes`, `culled_rigid_meshes` and `submitted_rigid_triangles`
+  alongside `mesh_lods`) committed on `submitted()`.
+- **Off-screen shadows, reflections, rays and C07 history.** `mesh.auxiliary` remains
+  `level.is_none_or(|level| level == 0)`, independent of `mesh.visible`: Sun shadow cascades
+  (`draw_casters`, `draw_view_shadow`), secondary mirror views (`draw_view`, `cull_views`)
+  and `ray_instances` continue to include off-camera static placements and level-0 `MeshLod`
+  variants unchanged. For C07 rigid motion (`cooked.wgsl`), an ordinary static placement or
+  single-level `MeshLod` never changes topology while off-camera, and a multi-level `MeshLod`
+  changes topology only when its selected level changes (`accepted_level == Some(level)` once
+  `continued` is true and `!frame.history_reset`). Keep `history` valid whenever the same
+  rigid mesh geometry existed in the previous submitted frame, avoiding instance-buffer writes
+  on frustum entry or exit when topology did not swap and emitting exact C07 motion vectors on
+  the first entering pixels.
+
+### Cost and proof
+
+Per-frame CPU visibility work is six dot-product plane checks per rigid placement (`O(P)`,
+sub-microsecond for hundreds of placements), zero allocations and zero GPU readbacks. Prove
+CPU validation, draw-path selection, jitter-margin invariance and C07 history rules in
+`thrum-asset-gpu` under `./dev check`, extend an existing `cooked_view_gpu` Metal case
+without raising the workspace device-test count, and prove a Thrum-owned cooked scene with
+visible foreground meshes, off-camera shadow-casting and mirror-reflected static meshes (both
+ordinary placements and single-level `MeshLod`s), a turn in place and unchanged-framing
+control comparison showing fewer submitted main-view triangles with no lost casters, and
+frustum-crossing pans on Mac Metal and hardware Chrome WebGPU across `Indirect` and `Direct`,
+with T2 `fixed` and `realtime` captures and paired capture-off cost records.
+
+## Material occlusion on cooked surfaces (CREATOR WP7 seam)
+
+Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
+[`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) (serialized
+after WP8) extends `MeshPlacement` additively with `.occlusion(factor: f32)` (default `1.0`,
+validated finite in `0.0..=1.0`, written to `MaterialRecord.surface[0]`) and
+`.occlusion_texture(name)` (an optional cooked linear 2D mipmapped texture resolved through
+WP2's detail-texture loader, bound to `@group(2) @binding(3)` `orm_textures` for rigid
+placements and `FoliageBatch`es, deduplicated and included in `PlacementProducts` and WP7's
+`DrawResidency.sampled_textures`), and adds `occlusion: f32` to `CookedSurface` in
+`src/material.wgsl` (initialized from `record.surface.x`, finite-checked and clamped to
+`0.0..=1.0` into `result.surface.x`), preserving all existing `CookedMaterial` struct
+literals and legacy `cooked_surface` hooks.

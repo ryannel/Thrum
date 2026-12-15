@@ -29,9 +29,17 @@ For WP2.3, follow the shader selected for that detail-enabled placement from the
 
 TERRAIN WP1 owns the valley integration and its final walk. The witness and the material binding can be built independently of the unmerged terrain branch.
 
+## WP8 Static meshes outside the camera cost no main-view work while keeping shadows and reflections
+
+Take [main-view frustum culling and single-level surface support](DESIGN.md#off-camera-static-meshes-and-single-level-surfaces-wp8)
+first among unstarted `COOKED-DRAW` packages immediately behind [round one](../ARCHITECTURE.md#river-bend-priority),
+ahead of WP7, WP5, WP6 and WP4. Extend an existing `cooked_view_gpu` Metal case without adding a
+workspace device-test entry, and prove a Thrum-owned scene on Mac Metal and hardware Chrome WebGPU
+across `Indirect` and `Direct`. Keep private diagnostic inputs out of qualification and Git.
+
 ## WP7 A game can read one sampled texture total across cooked draws
 
-Take this first among unstarted features after [round one](../ARCHITECTURE.md#river-bend-priority)
+Take this after WP8, [round one](../ARCHITECTURE.md#river-bend-priority)
 and CONTENT-LOOP WP24. Leave any running builder in place. Use [generated draws](DESIGN.md#sampled-texture-bytes-per-generation)
 on both targets. Build the three modes of `scripts/check_draw_residency.py` in WP7.
 Give the lead the verified revision, feature flag, query and profile results

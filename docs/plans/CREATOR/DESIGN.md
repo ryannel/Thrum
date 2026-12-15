@@ -396,3 +396,80 @@ in solar motion. SHOWCASE WP16 reuses the bindings and judges their effect in th
 [Mac starter interaction](../../../.orchestrate/evidence/CREATOR/m3/window-attended/README.md) ·
 [Chrome starter page](../../../.orchestrate/evidence/CREATOR/m1-r1/page.png) ·
 [T2 evidence modes](../T2-CAPTURE/DESIGN.md#outcome-and-proof-boundaries).
+
+## Ambient and material occlusion on SkyGame (WP7)
+
+Screen-space ambient occlusion is already on the default Mac and Chrome showcase path by owner
+decision (`ATMOSPHERE` WP14), and `FrameSample.ambient_occlusion` already carries
+`AmbientOcclusionSelection` (requested setting, resolved method, radius in metres and fallback
+reason) alongside `gpu_pass_ns`. Four gaps kept a game built on `thrum_app::sky::SkyGame` from
+grounding contacts cleanly on Metal and WebGPU:
+
+1. `ground_scene` in `crates/thrum-app/src/sky.rs` left `SyntheticScene.ambient_occlusion` fixed at
+   `AmbientOcclusionRequest::Off`, and `SkyGame` offered neither a builder method to request
+   ambient occlusion nor a public completed-frame readout of the resolved `AmbientOcclusionSelection`
+   and AO GPU pass cost.
+2. `ProfileWindow::rows` (`crates/thrum-app/src/profile/window.rs`) omitted `sample.ambient_occlusion`,
+   so turning the profiler on in Mac or Chrome showed GPU pass timings without naming the active AO
+   method, radius or fallback reason (for example, a ray-traced AO request falling back to
+   screen-space AO on Chrome WebGPU).
+3. In `crates/thrum-render/src/shaders.rs`, `@opaque_forward` and `@opaque_ambient` passed raw
+   `orm.r` into `indirect_radiance` and `ambient_indirect` without multiplying by
+   `material.surface.x`.
+4. `MeshPlacement` (`crates/thrum-asset-gpu`) always bound the white `defaults[1]` fallback to
+   `orm_textures` (`@group(2) @binding(3)`), set `MaterialRecord.surface[0] = 1.0`, and omitted
+   `occlusion` from `CookedSurface` in `material.wgsl`. Games forced to darken `base_colour` in a
+   hook darkened direct sunlight as well as ambient sky light, producing an unnatural dark paint
+   ring around contacts in direct Sun.
+
+### Mechanism
+
+Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
+serialized after [`COOKED-DRAW` WP8](../COOKED-DRAW/DESIGN.md#off-camera-static-meshes-and-single-level-surfaces-wp8):
+
+- **`SkyGame` ambient occlusion request and observation (`crates/thrum-app`).** Re-export
+  `AmbientOcclusionMethod`, `AmbientOcclusionRequest` and `AmbientOcclusionSelection` from
+  `thrum_app::sky`. Add `SkyGame::with_ambient_occlusion(self, request: AmbientOcclusionRequest) -> Self`
+  (defaulting to `AmbientOcclusionRequest::Off` when omitted so existing starter and kit scenes keep
+  their pixels; refusing non-finite or non-positive radii when enabled with `GameError::InvalidScene`).
+  Propagate the request identically across native windows, native offscreen and live captures, and
+  browser `BrowserScene` launches. Implement `Game::observe_frame` on `SkyGame` to publish a shared
+  read-only observation handle (`AmbientOcclusionReport` / `SkyGame::observe_ambient_occlusion`)
+  recording the latest completed frame's `AmbientOcclusionSelection` and timestamped AO GPU pass
+  nanoseconds (when timing is active).
+- **Profiler readout on Mac and Chrome (`crates/thrum-app/src/profile/window.rs`).** Add an
+  `"Ambient occlusion"` row to `ProfileWindow::rows` derived from the latest sample's
+  `AmbientOcclusionSelection`: report `"off"`, or the resolved method (`"screen-space"` /
+  `"ray-traced"`), radius in metres and any fallback reason (`requested -> resolved (reason)`),
+  honouring the existing `"profiler off"` / stale-window reasons and pairing with the existing
+  `GPU <pass>` median duration row (including Chrome's observed timer quantization step).
+- **Indirect-only material occlusion (`crates/thrum-render` and `crates/thrum-asset-gpu`).**
+  - In `crates/thrum-render/src/shaders.rs`, compute
+    `let surface_ao = clamp(material.surface.x * orm.r, 0.0, 1.0);` and pass `surface_ao` to
+    `indirect_radiance` and `ambient_indirect` so material occlusion attenuates diffuse and specular
+    ambient light only while direct Sun and local lights retain full incident irradiance.
+  - Keep `CookedMaterial { base_colour, roughness, metalness }` struct fields unchanged so existing
+    struct literals compile untouched. Add `MeshPlacement::occlusion(self, factor: f32) -> Self`
+    (default `1.0`, validated finite in `0.0..=1.0` at `CookedAssets::new`, stored in
+    `MaterialRecord.surface[0]`) and `MeshPlacement::occlusion_texture(self, name: impl Into<String>) -> Self`
+    (an optional cooked linear 2D mipmapped texture resolved and deduplicated through the existing
+    linear detail loader, bound to `@group(2) @binding(3)` `orm_textures` for rigid placements and
+    `FoliageBatch`es, and recorded in `PlacementProducts` and `DrawResidency.sampled_textures`).
+  - Add `occlusion: f32` to `CookedSurface` in `crates/thrum-asset-gpu/src/material.wgsl`,
+    initialized from `record.surface.x`, finite-checked via `cooked_glue_finite` and clamped to
+    `0.0..=1.0` into `result.surface.x`. Existing `cooked_surface` hooks that modify `surface` fields
+    without setting `occlusion` preserve the placement's factor (`1.0` by default).
+
+### Cost and proof
+
+With AO off and no occlusion texture bound, shaders bind the existing 1×1 white `defaults[1]` texel
+and `surface.x == 1.0`, adding zero textures, bind groups or passes. With screen-space AO requested
+and a cooked occlusion map or hook factor supplied, `orm_textures` is already sampled once in the
+forward pass (`synthetic.wgsl`), adding zero extra texture bindings. Prove CPU validation and
+`ProfileWindow` formatting in `thrum-app` and `thrum-asset-gpu` under `./dev check`, extend an
+existing GPU test case (zero added device-requiring tests) for C08 indirect-only attenuation vs
+direct sunlight, and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in motion and under
+changing light across low direct Sun and cast shade on Mac Metal and hardware Chrome WebGPU
+(comparing AO off, screen-space AO, screen-space AO + material occlusion, ray-traced request
+fallback reporting on Chrome, and an albedo-darkened control that exhibits the unwanted direct-Sun
+dark ring), with profiler readouts and capture-off frame-cost tripwires.
