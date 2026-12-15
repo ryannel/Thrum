@@ -3603,13 +3603,18 @@ for reflections.
 
 ## Cooked surface material occlusion seam
 
-In `crates/thrum-render/src/shaders.rs`, `material_lighting.wgsl` already multiplies roughness and
-metalness by their `MaterialRecord.surface` factors (`material.surface.y * orm.g` and
+In `crates/thrum-render/src/shaders.rs`, `material_lighting.wgsl` and `wetness.rs` multiply
+roughness and metalness by their `MaterialRecord.surface` factors (`material.surface.y * orm.g` and
 `material.surface.z * orm.b`), while `@opaque_forward` and `@opaque_ambient` passed raw `orm.r` into
 `indirect_radiance` and `ambient_indirect`, ignoring `material.surface.x`. Under
 [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
 [`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) passes
-`clamp(material.surface.x * orm.r, 0.0, 1.0)` into both `indirect_radiance` and `ambient_indirect`.
-Material occlusion therefore attenuates indirect sky and environment irradiance only and combines
-with screen-space or ray-traced `contact` occlusion without darkening direct Sun or local lights,
-leaving neutral placements (`surface.x == 1.0` and default white `orm`) bit-identical.
+`clamp(material.surface.x * orm.r, 0.0, 1.0)` into both `indirect_radiance` and `ambient_indirect`,
+and gates `orm.gb` in `material_lighting.wgsl` and `wetness.rs` with
+`let orm_rm = select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u);` whenever a cooked
+placement binds an occlusion-only texture (such as an ordinary greyscale `*.linear.png` map where
+`R = G = B = ao`) on `orm_textures` binding 3. Material occlusion therefore attenuates indirect sky
+and environment irradiance only and combines with screen-space or ray-traced `contact` occlusion
+without altering roughness, metalness, direct Sun or local lights under C08 across dry, wet,
+secondary, ambient-receiver, hooked and `FoliageBatch` paths, leaving neutral and full-ORM materials
+(`surface.x == 1.0`, `(flags.x & 1u) == 0u`) unchanged.

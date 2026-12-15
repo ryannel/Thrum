@@ -71,7 +71,10 @@ Keep the Mac panel and scene window visible together for WP6.1 and the DOM contr
 
 Take [ambient and material occlusion on `SkyGame`](DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7)
 behind [round one](../ARCHITECTURE.md#river-bend-priority) and `COOKED-DRAW` WP8 so one builder
-edits `crates/thrum-asset-gpu` at a time. Extend an existing GPU test case without adding a new
-workspace device-test entry, and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in
-motion and under direct Sun and shade on Mac Metal and hardware Chrome WebGPU. Keep private
-diagnostic inputs out of qualification and Git.
+edits `crates/thrum-asset-gpu` at a time. Register WP7.1's new device-free `thrum-app` and
+`thrum-asset-gpu` test cases as `cpu` rows in `.config/device-tests.tsv`, extend an existing GPU
+test case without adding a new workspace device-test entry (including an ordinary greyscale cooked
+`*.linear.png` occlusion map verifying direct-Sun roughness/metalness invariance across dry and wet
+forward shading), and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in motion and
+under direct Sun and shade on Mac Metal and hardware Chrome WebGPU. Keep private diagnostic inputs
+out of qualification and Git.

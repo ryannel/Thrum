@@ -448,28 +448,42 @@ serialized after [`COOKED-DRAW` WP8](../COOKED-DRAW/DESIGN.md#off-camera-static-
     `let surface_ao = clamp(material.surface.x * orm.r, 0.0, 1.0);` and pass `surface_ao` to
     `indirect_radiance` and `ambient_indirect` so material occlusion attenuates diffuse and specular
     ambient light only while direct Sun and local lights retain full incident irradiance.
+  - In `crates/thrum-render/src/synthetic/forward/material_lighting.wgsl` and
+    `crates/thrum-render/src/wetness.rs`, compute
+    `let orm_rm = select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u);` and multiply
+    `metalness` by `orm_rm.y` and `roughness` / `dry_roughness` by `orm_rm.x`. Full packed ORM
+    materials (`(material.flags.x & 1u) == 0u`, including synthetic materials where
+    `flags == [0; 4]`) keep `orm.gb` intact, whereas cooked occlusion-only bindings ignore
+    `orm.gb` (`vec2(1.0)`) so an ordinary greyscale `*.linear.png` occlusion map (`R = G = B = ao`)
+    never alters roughness or metalness in direct Sun or local light across dry, wet, secondary,
+    ambient-receiver, hooked or `FoliageBatch` draws under C08.
   - Keep `CookedMaterial { base_colour, roughness, metalness }` struct fields unchanged so existing
     struct literals compile untouched. Add `MeshPlacement::occlusion(self, factor: f32) -> Self`
     (default `1.0`, validated finite in `0.0..=1.0` at `CookedAssets::new`, stored in
     `MaterialRecord.surface[0]`) and `MeshPlacement::occlusion_texture(self, name: impl Into<String>) -> Self`
-    (an optional cooked linear 2D mipmapped texture resolved and deduplicated through the existing
-    linear detail loader, bound to `@group(2) @binding(3)` `orm_textures` for rigid placements and
-    `FoliageBatch`es, and recorded in `PlacementProducts` and `DrawResidency.sampled_textures`).
+    (an optional cooked linear 2D mipmapped texture—such as an ordinary greyscale `*.linear.png`
+    occlusion map—resolved and deduplicated through the existing linear detail loader, bound to
+    `@group(2) @binding(3)` `orm_textures` for rigid placements and `FoliageBatch`es, setting bit 0
+    of `MaterialRecord.flags[0]`, and recorded in `PlacementProducts` and
+    `DrawResidency.sampled_textures`).
   - Add `occlusion: f32` to `CookedSurface` in `crates/thrum-asset-gpu/src/material.wgsl`,
     initialized from `record.surface.x`, finite-checked via `cooked_glue_finite` and clamped to
-    `0.0..=1.0` into `result.surface.x`. Existing `cooked_surface` hooks that modify `surface` fields
-    without setting `occlusion` preserve the placement's factor (`1.0` by default).
+    `0.0..=1.0` into `result.surface.x` while keeping `record.flags` intact. Existing
+    `cooked_surface` hooks that modify `surface` fields without setting `occlusion` preserve the
+    placement's factor (`1.0` by default).
 
 ### Cost and proof
 
-With AO off and no occlusion texture bound, shaders bind the existing 1×1 white `defaults[1]` texel
-and `surface.x == 1.0`, adding zero textures, bind groups or passes. With screen-space AO requested
-and a cooked occlusion map or hook factor supplied, `orm_textures` is already sampled once in the
-forward pass (`synthetic.wgsl`), adding zero extra texture bindings. Prove CPU validation and
-`ProfileWindow` formatting in `thrum-app` and `thrum-asset-gpu` under `./dev check`, extend an
-existing GPU test case (zero added device-requiring tests) for C08 indirect-only attenuation vs
-direct sunlight, and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in motion and under
-changing light across low direct Sun and cast shade on Mac Metal and hardware Chrome WebGPU
-(comparing AO off, screen-space AO, screen-space AO + material occlusion, ray-traced request
-fallback reporting on Chrome, and an albedo-darkened control that exhibits the unwanted direct-Sun
-dark ring), with profiler readouts and capture-off frame-cost tripwires.
+With AO off and no occlusion texture bound, shaders bind the existing 1×1 white `defaults[1]` texel,
+`surface.x == 1.0` and `(flags.x & 1u) == 0u`, adding zero textures, bind groups or passes. With
+screen-space AO requested and a cooked occlusion map or hook factor supplied, `orm_textures` is
+already sampled once in the forward pass (`synthetic.wgsl`), adding zero extra texture bindings.
+Prove CPU validation, `MaterialRecord.flags[0]` encoding and `ProfileWindow` formatting in
+`thrum-app` and `thrum-asset-gpu` under `./dev check`, extend an existing GPU test case (zero added
+device-requiring tests) with an ordinary greyscale cooked `*.linear.png` occlusion map (`R = G = B = ao < 1.0`)
+on a rough surface proving C08 indirect-only attenuation while direct Sun and wet/dry roughness and
+metalness stay unchanged, and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in motion
+and under changing light across low direct Sun and cast shade on Mac Metal and hardware Chrome
+WebGPU (comparing AO off, screen-space AO, screen-space AO + greyscale cooked material occlusion,
+ray-traced request fallback reporting on Chrome, and an albedo-darkened control that exhibits the
+unwanted direct-Sun dark ring), with profiler readouts and capture-off frame-cost tripwires.

@@ -4508,11 +4508,15 @@ qualification and Git:
   `COOKED-DRAW` WP8 so one builder edits `crates/thrum-asset-gpu` at a time, exposes ambient occlusion
   requests and completed-frame `AmbientOcclusionSelection` observation on `SkyGame` alongside an
   `"Ambient occlusion"` readout in `ProfileWindow` on Mac and Chrome. Under this seam ruling, WP7's
-  builder also applies `clamp(material.surface.x * orm.r, 0.0, 1.0)` in
+  builder also applies `clamp(material.surface.x * orm.r, 0.0, 1.0)` in `crates/thrum-render/src/shaders.rs`
+  and gates `orm.gb` with `select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u)` in
+  `material_lighting.wgsl` and `wetness.rs` under
   [`ATMOSPHERE`'s forward light step](ATMOSPHERE/DESIGN.md#cooked-surface-material-occlusion-seam)
-  (`crates/thrum-render/src/shaders.rs`) so material occlusion attenuates indirect ambient light only,
-  and adds `MeshPlacement::occlusion`, `MeshPlacement::occlusion_texture` (reusing `CONTENT-LOOP` WP11's
-  cooked linear 2D mipmapped texture path on `orm_textures` binding 3) and `CookedSurface.occlusion` in
+  so material occlusion (including ordinary greyscale cooked `*.linear.png` maps where `R = G = B = ao`)
+  attenuates indirect ambient light only without altering roughness, metalness, direct Sun or local
+  lights under C08, and adds `MeshPlacement::occlusion`, `MeshPlacement::occlusion_texture` (reusing
+  `CONTENT-LOOP` WP11's cooked linear 2D mipmapped texture path on `orm_textures` binding 3 and
+  setting bit 0 of `MaterialRecord.flags[0]`) and `CookedSurface.occlusion` in
   [`COOKED-DRAW`](COOKED-DRAW/DESIGN.md#material-occlusion-on-cooked-surfaces-creator-wp7-seam),
   keeping existing `CookedMaterial` struct literals and legacy `cooked_surface` hooks unchanged.
 - [VEGETATION WP21](VEGETATION/DESIGN.md#canopy-shadow-continuity-across-small-steps-and-turns-wp21),

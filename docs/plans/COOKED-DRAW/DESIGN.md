@@ -579,7 +579,10 @@ frame:
   finite errors across multi-level chains, finite ordered bounds `min <= max`, positive
   finite `pixel_error`, and rejection of foliage or duplicate placement indices. Allow
   non-empty `mesh_lods` on `CookedDrawPath::Auto`, `Indirect` and `Direct`, keeping
-  `secondary_cull` active on `Indirect` for auxiliary placements.
+  `secondary_cull` active on `Indirect` for auxiliary placements (`SecondaryCull::admits`,
+  per-mesh `secondary` bindings, `Bound::view_path` and `Pipelines::cull_views` filter to
+  `mesh.auxiliary`, i.e. `level.is_none_or(|l| l == 0)`, matching `draw_view` so coarse
+  `MeshLod` levels allocate and dispatch no secondary mirror cull work).
 - **Per-placement world view bounds and unjittered frustum test.** At `bind`, derive each
   rigid `BoundMesh`'s world-space axis-aligned `view_bounds` from its cooked rest box
   (`mesh.caster_box`) and rigid `placed_model` transform, independently of
@@ -595,9 +598,13 @@ frame:
   in `draw_meshes` (primary forward), `draw_ambient_receivers` (traced AO receiver pass) and
   `cull` (skipping both `write_buffer` on `cull_uniform` and `dispatch_workgroups` on the
   indirect path, and setting `Bound::culls` / `computes()` from whether any visible indirect
-  mesh or active secondary indirect view remains). Report additive main-view counts on
-  `CookedStats` (`submitted_rigid_meshes`, `culled_rigid_meshes` and `submitted_rigid_triangles`
-  alongside `mesh_lods`) committed on `submitted()`.
+  mesh or active secondary indirect view remains). Derive `Bound::draw_counts`
+  (`mesh_stage_draws`, `indexed_indirect_draws`, `indexed_direct_draws`) and
+  `Bound::meshlets` (the denominator of `CookedStats.visible_meshlets`) dynamically from
+  visible main-view meshes (`mesh.visible.get()`) by each visible mesh's actual draw path
+  rather than static generation totals or `Direct`-only `MeshLod` counts, and report additive
+  main-view counts on `CookedStats` (`submitted_rigid_meshes`, `culled_rigid_meshes` and
+  `submitted_rigid_triangles` alongside `mesh_lods`) committed on `submitted()`.
 - **Off-screen shadows, reflections, rays and C07 history.** `mesh.auxiliary` remains
   `level.is_none_or(|level| level == 0)`, independent of `mesh.visible`: Sun shadow cascades
   (`draw_casters`, `draw_view_shadow`), secondary mirror views (`draw_view`, `cull_views`)
@@ -630,9 +637,17 @@ Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-
 after WP8) extends `MeshPlacement` additively with `.occlusion(factor: f32)` (default `1.0`,
 validated finite in `0.0..=1.0`, written to `MaterialRecord.surface[0]`) and
 `.occlusion_texture(name)` (an optional cooked linear 2D mipmapped texture resolved through
-WP2's detail-texture loader, bound to `@group(2) @binding(3)` `orm_textures` for rigid
-placements and `FoliageBatch`es, deduplicated and included in `PlacementProducts` and WP7's
-`DrawResidency.sampled_textures`), and adds `occlusion: f32` to `CookedSurface` in
-`src/material.wgsl` (initialized from `record.surface.x`, finite-checked and clamped to
-`0.0..=1.0` into `result.surface.x`), preserving all existing `CookedMaterial` struct
-literals and legacy `cooked_surface` hooks.
+WP2's detail-texture loader, including an ordinary greyscale `*.linear.png` ambient-occlusion
+map whose channels expand to `R = G = B = ao`, bound to `@group(2) @binding(3)` `orm_textures`
+for rigid placements and `FoliageBatch`es, deduplicated and included in `PlacementProducts` and
+WP7's `DrawResidency.sampled_textures`). When `occlusion_texture` is present on a placement,
+`material_record` sets bit 0 of `MaterialRecord.flags[0]` (`(material.flags.x & 1u) != 0u`,
+marking an occlusion-only `orm_textures` binding where only `orm.r` carries occlusion; `0` when
+absent), which [`ATMOSPHERE`'s forward light step](../ATMOSPHERE/DESIGN.md#cooked-surface-material-occlusion-seam)
+(`material_lighting.wgsl` and `wetness.rs`) uses to replace `orm.gb` with `vec2(1.0)` so
+`roughness` (`material.surface.y`), `metalness` (`material.surface.z`), direct Sun and local
+lights stay untouched under C08 across dry, wet, secondary, ambient-receiver, hooked and
+`FoliageBatch` draws. WP7 also adds `occlusion: f32` to `CookedSurface` in `src/material.wgsl`
+(initialized from `record.surface.x`, finite-checked and clamped to `0.0..=1.0` into
+`result.surface.x` while keeping `record.flags` intact), preserving all existing
+`CookedMaterial` struct literals and legacy `cooked_surface` hooks.

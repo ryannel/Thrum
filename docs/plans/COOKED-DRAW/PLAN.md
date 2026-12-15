@@ -33,9 +33,11 @@ TERRAIN WP1 owns the valley integration and its final walk. The witness and the 
 
 Take [main-view frustum culling and single-level surface support](DESIGN.md#off-camera-static-meshes-and-single-level-surfaces-wp8)
 first among unstarted `COOKED-DRAW` packages immediately behind [round one](../ARCHITECTURE.md#river-bend-priority),
-ahead of WP7, WP5, WP6 and WP4. Extend an existing `cooked_view_gpu` Metal case without adding a
-workspace device-test entry, and prove a Thrum-owned scene on Mac Metal and hardware Chrome WebGPU
-across `Indirect` and `Direct`. Keep private diagnostic inputs out of qualification and Git.
+ahead of WP7, WP5, WP6 and WP4. Register WP8.1's new device-free `thrum-asset-gpu` test cases as
+`cpu` rows in `.config/device-tests.tsv`, extend an existing `cooked_view_gpu` Metal case without
+adding a workspace device-test entry, and prove a Thrum-owned scene on Mac Metal and hardware
+Chrome WebGPU across `Indirect` and `Direct`. Keep private diagnostic inputs out of qualification
+and Git.
 
 ## WP7 A game can read one sampled texture total across cooked draws
 
