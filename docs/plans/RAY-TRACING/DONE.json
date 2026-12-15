@@ -601,7 +601,7 @@
     {
       "id": "WP10",
       "name": "When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "A ray-tracing setting changed while a shipped game runs, as Cyberpunk 2077 and Metro Exodus Enhanced Edition apply theirs from the menu without a reload: the picture becomes the plainer or the richer setting within moments, with no flash, no black or broken frame and no shadow that moves. No reference image: the lists are judged against that behaviour, and what each tier still shows meets the bar of the work package that built it (WP3 for hard edges, WP4 for soft, WP5 for occlusion).",
       "items": [
