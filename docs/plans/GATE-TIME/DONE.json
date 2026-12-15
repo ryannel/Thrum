@@ -1756,7 +1756,7 @@
     {
       "id": "WP46",
       "name": "A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As sound as a build system's dependency tracking: a test's inputs are found from the code that reads them, and one list serves every question asked of it.",
       "items": [
         {
