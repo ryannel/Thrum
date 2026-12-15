@@ -1468,7 +1468,7 @@
     {
       "id": "WP29",
       "name": "The wooded-ridge fog example compiles in the cross-target check",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "APPLE-PRESENTATION:WP30"
       ],
@@ -1479,8 +1479,8 @@
           "statement": "The proving ground's `ridge` example still type-checks its `thrum_app` offscreen Metal harness on macOS, and `scripts/check_cross_target.sh`, unchanged, passes for `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc` and all four lint configurations. Record: one run of the macOS `ridge` check and `scripts/check_cross_target.sh`; the scheduled `cross-target` main-branch check (and `GATE-TIME` WP49's merge type-check once landed) guard it from then on.",
           "target": "mac-metal",
           "check": "git diff --quiet d7d21664e -- scripts/check_cross_target.sh && rustup run stable cargo check --locked --offline -p v1-game --example ridge && bash scripts/check_cross_target.sh",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP29/README.md"
         }
       ],
       "failed_reviews": 0,

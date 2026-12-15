@@ -1720,3 +1720,9 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   Planned WP31 immediately after running WP29 and ahead of WP30 to create the shared reflection bind group layout through
   `DeviceSite::create_bind_group_layout` and guard all four reflection stage exports. [Design](DESIGN.md#metal-stage-keyed-layout-for-the-governed-reflection-prefilter-wp31)
 - 2026-12-15 Recorded [the cooked surface material occlusion seam](DESIGN.md#cooked-surface-material-occlusion-seam) for [`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) from the user's request (“A game built on the SDK (SkyGame) can ask for ambient occlusion on Metal and WebGPU, see the method and its cost, and supply material occlusion on cooked surfaces, so contacts look grounded in motion without a dark ring”): `@opaque_forward` and `@opaque_ambient` in `crates/thrum-render/src/shaders.rs` pass `clamp(material.surface.x * orm.r, 0.0, 1.0)` into `indirect_radiance` and `ambient_indirect` so material occlusion attenuates indirect ambient light only. No `ATMOSPHERE` work package or item changed.
+- 2026-12-15 WP29. Gated `examples/v1-game/examples/ridge.rs`'s `thrum_app` offscreen Metal harness behind
+  `#[cfg(target_os = "macos")] mod macos` and added a `#[cfg(not(target_os = "macos"))] fn main()` stub returning an error,
+  matching `examples/v1-game/src/bin/apple_tile_residency.rs`. Verified `scripts/check_cross_target.sh` unchanged against
+  `d7d21664e`, `rustup run stable cargo check --locked --offline -p v1-game --example ridge` on macOS, and
+  `bash scripts/check_cross_target.sh` (Linux, Windows, iOS device/sim, shipped Mac, and creation-counters-without-pinned-metal)
+  passing end to end. See `.orchestrate/evidence/ATMOSPHERE/WP29/README.md` and `.orchestrate/evidence/ATMOSPHERE/WP29/check.log`.
