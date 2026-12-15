@@ -317,43 +317,60 @@ pub(super) fn create_pipeline<T>(
     let Some(mode) = mode else {
         return result;
     };
-    let outcome = match &result {
-        Ok(_) => ArchiveOutcome::Hit,
-        Err(error) => {
-            // Metal drivers do not expose a public archive-miss error code.
-            let message = error.localizedDescription().to_string();
-            if message.contains("Unable to find function") && message.contains("in binary archive")
-            {
-                ArchiveOutcome::Miss
-            } else {
-                ArchiveOutcome::Error
-            }
+    let error = match result {
+        Ok(pipeline) => {
+            observe(ArchiveOutcome::Hit);
+            return Ok(pipeline);
         }
+        Err(error) => error,
     };
-    observe(outcome);
-    if outcome != ArchiveOutcome::Miss || mode == Policy::Strict {
-        return result;
+    if mode == Policy::Strict {
+        // Metal drivers do not expose a public archive-miss error code.
+        // Only the strict witness inspects the description to label its failure.
+        let message = error.localizedDescription().to_string();
+        let outcome = if message.contains("Unable to find function")
+            && message.contains("in binary archive")
+        {
+            ArchiveOutcome::Miss
+        } else {
+            ArchiveOutcome::Error
+        };
+        observe(outcome);
+        return Err(error);
     }
-    if mode == Policy::Repair && archive.source.is_some() && !archive.repair_failed {
-        let repair = (|| {
-            if archive.output.is_none() {
-                archive.output = Some(load_archive(device, &[])?);
-            }
-            if let Some(raw) = &archive.output {
-                add(raw).map_err(io::Error::other)?;
-            }
-            Ok::<_, io::Error>(())
-        })();
-        match repair {
-            Ok(()) => archive.changed = true,
-            Err(error) => {
-                log::warn!("repairing Metal binary archive: {error}");
-                archive.repair_failed = true;
+    drop(error);
+    drop(archive);
+    let result = create(MTLPipelineOption::empty());
+    let Ok(pipeline) = result else {
+        if mode == Policy::Repair {
+            cache.archive.lock().repair_failed = true;
+        }
+        observe(ArchiveOutcome::Error);
+        return result;
+    };
+    observe(ArchiveOutcome::Miss);
+    if mode == Policy::Repair {
+        let mut archive = cache.archive.lock();
+        if archive.source.is_some() && !archive.repair_failed {
+            let repair = (|| {
+                if archive.output.is_none() {
+                    archive.output = Some(load_archive(device, &[])?);
+                }
+                if let Some(raw) = &archive.output {
+                    add(raw).map_err(io::Error::other)?;
+                }
+                Ok::<_, io::Error>(())
+            })();
+            match repair {
+                Ok(()) => archive.changed = true,
+                Err(error) => {
+                    log::warn!("repairing Metal binary archive: {error}");
+                    archive.repair_failed = true;
+                }
             }
         }
     }
-    drop(archive);
-    create(MTLPipelineOption::empty())
+    Ok(pipeline)
 }
 
 // The native API exchanges file URLs while wgpu exchanges bytes. Use a private
