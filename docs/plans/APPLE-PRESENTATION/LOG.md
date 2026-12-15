@@ -1086,12 +1086,13 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   verified cross-target compilation for `aarch64-apple-ios`, `aarch64-apple-ios-sim` and `x86_64-unknown-linux-gnu`,
   and verified `./dev gpu-tests --short` (`PASS [0.699s]`).
   [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP28/README.md)
-- 2026-12-15 WP30 exposes `#[cfg(test)] native_witness::test_support::native_records` on every target in
-  `crates/thrum-render/src/synthetic/native_witness.rs`, checking `binding.prepared::<Binding>()?` on every target
-  and returning `Some(0)` off `macos`/`ios` while keeping `Provider.native_records` gated to `macos`/`ios` and
-  leaving `crates/thrum-render/src/runtime/tests/device/native.rs` free of `#[cfg]` attributes and
-  `scripts/check_cross_target.sh` unchanged. Verified `WP30.1` (`cargo check --locked --offline -p thrum-render
-  --features creation-counters,test-support --all-targets` for `x86_64-unknown-linux-gnu` and
-  `x86_64-pc-windows-msvc` plus the `native.rs` `#[cfg` absence check), `WP30.2` (`native_recording_refused` on
-  `mac-metal`, `PASS [4.416s]`), and `./dev gpu-tests --short` (`PASS [0.488s]`).
+- 2026-12-15 WP30 exposes `#[cfg(test)] native_witness::test_support::native_records` on every target in `crates/thrum-render/src/synthetic/native_witness.rs`,
+  checking `binding.prepared::<Binding>()?` on every target and returning `Some(0)` off `macos`/`ios` while keeping `Provider.native_records` gated to `macos`/`ios`
+  and leaving `crates/thrum-render/src/runtime/tests/device/native.rs` free of `#[cfg]` attributes and `scripts/check_cross_target.sh` unchanged. Verified `WP30.1`
+  (`cargo check --locked --offline -p thrum-render --features creation-counters,test-support --all-targets` for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`
+  plus the `native.rs` `#[cfg` absence check), `WP30.2` (`native_recording_refused` on `mac-metal`, `PASS [4.416s]`), and `./dev gpu-tests --short` (`PASS [0.488s]`).
   [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP30/README.md)
+- 2026-12-15 Planner: unblocked WP29 (`needs_dependency` on `WP29.3` `archive-faults`, where `ATMOSPHERE` WP16's `prepare_governed_cube` lacks a `DeviceSite` bind-group-layout
+  stage key for `"atmosphere governed specular prefilter"`). Planned `ATMOSPHERE` WP31 immediately after running `ATMOSPHERE` WP29 and added `ATMOSPHERE:WP31` to WP29's
+  `depends_on`, keeping `67340f34e714` (`build/apple-presentation`) linked in `PLAN.md` for reuse once `ATMOSPHERE` WP31 lands.
+  [Builder handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP29-handoff.md)

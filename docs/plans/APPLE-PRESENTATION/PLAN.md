@@ -119,10 +119,12 @@ expose `#[cfg(test)] native_witness::test_support::native_records` on every targ
 
 ## WP29 A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says
 
-Finding GAP1-1. Change the archive patch file and the vendored copy together, so the pin check passes. Cargo will
+Finding GAP1-1. Wait for `ATMOSPHERE` WP31 so Metal stage harvest keys `"atmosphere governed specular prefilter"`,
+then reuse the verified `WP29.1`/`WP29.2` changes from `67340f34e714` (`build/apple-presentation`) and run `WP29.3`.
+Change the archive patch file and the vendored copy together, so the pin check passes. Cargo will
 not run the vendored backend's own unit tests from this workspace, so the cases go in `thrum-render`'s
 `pipeline_archive` tests. U2 reviews the patch as this leaves it.
-[Design](DESIGN.md#a-pipeline-the-archive-cannot-serve-is-still-compiled-wp29-finding-gap1-1)
+[Design](DESIGN.md#a-pipeline-the-archive-cannot-serve-is-still-compiled-wp29-finding-gap1-1) · [Builder handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP29-handoff.md)
 
 ## WP17 The valley holds the display's full 120 Hz at full screen on the built-in display
 

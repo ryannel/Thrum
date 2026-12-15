@@ -1714,3 +1714,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   `163` / `243 <= 256` layers at `factor` 1 and 2, zero new Group 1 slots), specified `0..intervals + 2` sub-range views and
   base-layer indexing, updated WP30.1, and took Suggestion 2 on Forward Group 0's non-comparison shadow compare and fade.
   [Revision detail](../../../.orchestrate/evidence/ATMOSPHERE/WP30-design-revision.md)
+- 2026-12-15 Planner: unblocking `APPLE-PRESENTATION` WP29 (`archive-faults`). WP16 (`83090f8d2`) added `prepare_governed_cube`
+  in `crates/thrum-render/src/atmosphere/reflection.rs` passing `cube_pipeline.get_bind_group_layout(0)` (unkeyed) into
+  `DeviceSite::create_pipeline_layout`, so Metal stage harvest lacks a stage key for `"atmosphere governed specular prefilter"`.
+  Planned WP31 immediately after running WP29 and ahead of WP30 to create the shared reflection bind group layout through
+  `DeviceSite::create_bind_group_layout` and guard all four reflection stage exports. [Design](DESIGN.md#metal-stage-keyed-layout-for-the-governed-reflection-prefilter-wp31)

@@ -30,7 +30,7 @@ ambient occlusion to the default path".
 [One table for the forward light group's bindings](#one-table-for-the-forward-light-groups-bindings-wp23)
 governs WP23 and [the reflection prefilter](#the-reflection-prefilter-wp24) governs WP24, both added on
 13 December for the code review's two must-fix findings in this module.
-[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25 (with its cross-target guard in [WP29](#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)), followed by [empty Sun draws](#empty-sun-draws-wp26) and [hidden Sun across thin blockers in motion and held views](#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30) (WP30) before WP27, WP28 and WP24.
+[Low Sun in ground fog](#low-sun-in-ground-fog-wp25) governs WP25 (with its cross-target guard in [WP29](#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)), followed by [empty Sun draws](#empty-sun-draws-wp26), [the Metal stage-keyed layout for the governed reflection prefilter](#metal-stage-keyed-layout-for-the-governed-reflection-prefilter-wp31) (WP31, immediately after WP29) and [hidden Sun across thin blockers in motion and held views](#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30) (WP30) before WP27, WP28 and WP24.
 
 **The owner's bar, 17 November 2026:** "Ok let's lower the bar." Thrum is a game engine, and the aim is the most
 plausible result as fast as possible, not physical accuracy. Rendering work is judged against its inspection list at
@@ -2864,6 +2864,38 @@ both Mac recipes and hardware Chrome. When WP16.3 or WP16.4 needs a fresh govern
 a T2 realtime take from the reviewed WP3 redraw (`293d0a458`) using the Mac window or hardware Chrome
 setup in WP12.4 or WP12.5 respectively (WP12 passed at `8add43301`). Match Sun and camera poses through twilight, scrub and
 cut, with the same material in view, including the roughness-1 surface that reads level 6 on Chrome.
+
+### Metal stage-keyed layout for the governed reflection prefilter (WP31)
+
+WP16 (`83090f8d2`) added `prepare_governed_cube` (`"atmosphere governed specular prefilter"`) in
+`crates/thrum-render/src/atmosphere/reflection.rs` on macOS, passing `cube_pipeline.get_bind_group_layout(0)`
+into `DeviceSite::create_pipeline_layout`. A `wgpu::BindGroupLayout` queried back from a compiled pipeline has
+no entry in `DeviceSite`'s `PipelinePreparation` (`InputKeys` in `crates/thrum-render/src/capabilities/metallib.rs`),
+so `DeviceSite::create_pipeline_layout` returns an unkeyed `PipelineInput::raw(layout)`. During Metal stage
+harvest (`Preparation::harvest`, exercised by `APPLE-PRESENTATION` WP29.3's `archive-faults`), `"atmosphere
+governed specular prefilter"` emits `THRUM_METALLIB_EXPORT_ERROR atmosphere governed specular prefilter:
+missing stage key for reflection_main`, cannot load an offline passthrough stage, and cannot satisfy strict
+binary archive preparation.
+
+**Mechanism.** `ReflectionPrepared::prepare` creates its group-0 reflection bind group layout through
+`DeviceSite::create_bind_group_layout` from `reflection_bindings(overlay.is_some())` and shares that keyed
+layout across the reference prefilter pipeline (`"atmosphere sky specular prefilter"` or `"atmosphere overlay
+specular prefilter"`), macOS's `"atmosphere governed specular prefilter"` (when `overlay.is_none()`), and the
+seven per-mip `cube_groups` bind groups. Every reflection compute pipeline created through `DeviceSite` then
+receives a keyed `PipelineLayout` and exports its Metal stage record and key under `Preparation::harvest`, with
+zero change to WGSL source, bound resources, dispatch geometry or rendered pixels.
+
+**How it is proved.** Extend the existing `atmosphere::reflection::tests` GPU case in
+`crates/thrum-render/src/atmosphere/reflection/tests.rs` (renaming it to include `stage_harvest` and updating
+its single existing row in `.config/device-tests.tsv`, so `device-tests` in `.config/shape-baseline.json` stays
+`1` and the workspace GPU test count does not rise) on its already-opened device. Under
+`#[cfg(native_pinned_metal)]` (keeping `reflection/tests.rs` free of file- or module-level OS gates under
+`whole-file-gpu-gate` and clean when `thrum-render --lib --features creation-counters` compiles without
+`pinned-metal`), attach `Preparation::harvest` to a `DeviceSite` (via `DeviceCapabilities`) passed to
+`ReflectionPrepared::new`, assert that harvest exports four distinct stage directories (each containing
+`source.metal`, `stage.record`, and `options.json` whose computed `stage_key` equals the directory name), and
+verify that both `governed = false` and `governed = true` dispatches against the shared per-mip bind groups pass
+the constant-sky, direction-coded-sky, split-sum and indirect-consumer checks.
 
 ## The portable mapped Sun filter (WP17)
 

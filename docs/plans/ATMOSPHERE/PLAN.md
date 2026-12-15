@@ -86,6 +86,17 @@ Wait for `APPLE-PRESENTATION` WP30 so `scripts/check_cross_target.sh` passes end
 other macOS-only harnesses do.
 [Cross-target compilation](DESIGN.md#cross-target-compilation-of-the-wooded-ridge-fog-example-wp29)
 
+## WP31 Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest
+
+Unblocks `APPLE-PRESENTATION` WP29 (`archive-faults`). Create `ReflectionPrepared::prepare`'s group-0 bind group
+layout through `DeviceSite::create_bind_group_layout` so `"atmosphere governed specular prefilter"` gets a keyed
+`PipelineLayout` alongside the reference prefilter and shares that layout with `cube_groups`. Extend the single
+existing `atmosphere::reflection::tests` GPU case on its already-opened device, updating its existing row in
+`.config/device-tests.tsv` without opening a second device or raising the workspace GPU test count, and gate
+`Preparation::harvest` assertions inside the test with `#[cfg(native_pinned_metal)]` so cross-target checks and
+`--lib --features creation-counters` without `pinned-metal` stay clean.
+[Metal stage-keyed layout](DESIGN.md#metal-stage-keyed-layout-for-the-governed-reflection-prefilter-wp31)
+
 ## WP30 A trunk or ridge in mist hides the Sun across the whole crossing while moving and held still, while an opening stays bright
 
 Prove on a Thrum-owned crossing in the proving ground with a near/mid trunk and branch inside live ground fog,

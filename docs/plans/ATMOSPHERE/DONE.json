@@ -1487,6 +1487,26 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP31",
+      "name": "Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "Offline Metal stage harvest and pipeline archives cover every sky reflection compute pipeline created on a harvest-enabled DeviceSite, with zero change to shader arithmetic, bound resources or rendered pixels. Nothing is judged by eye.",
+      "items": [
+        {
+          "id": "WP31.1",
+          "statement": "Preparing clear-sky reflection products on a Metal DeviceSite with stage harvest enabled exports four distinct valid stage records — covering both the reference and the governed specular prefilter alongside DFG integration and GGX sample preparation — each whose computed stage key equals its exported directory name, while both reference and governed prefilter dispatches against the shared per-mip bind groups pass the constant-sky, direction-coded-sky, split-sum and indirect-consumer checks. Only a Metal device attaches native stage-harvest preparation, captures backend stage translations during compute pipeline creation, and validates both compute pipelines against the shared bind groups. Guard: the extended atmosphere reflection device test in thrum-render without increasing the workspace GPU test count.",
+          "target": "mac-metal",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p thrum-render --features creation-counters --lib -E 'test(/atmosphere::reflection::tests::/) & test(stage_harvest)' --no-tests=fail",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP30",
       "name": "A trunk or ridge in mist hides the Sun across the whole crossing while moving and held still, while an opening stays bright",
       "status": "not_started",

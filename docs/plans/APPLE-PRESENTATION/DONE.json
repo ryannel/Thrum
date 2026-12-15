@@ -1686,6 +1686,9 @@
       "id": "WP29",
       "name": "A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says",
       "status": "blocked",
+      "depends_on": [
+        "ATMOSPHERE:WP31"
+      ],
       "quality_bar": "A warm start as a shipped Metal game with binary archives has it: an archive can make a launch faster and can never make a pipeline fail that Metal would have compiled without it, on any macOS release or system language. The strict witness stays as strict as WP12 proved it.",
       "items": [
         {
