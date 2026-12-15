@@ -1095,3 +1095,18 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   `x86_64-pc-windows-msvc` plus the `native.rs` `#[cfg` absence check), `WP30.2` (`native_recording_refused` on
   `mac-metal`, `PASS [4.416s]`), and `./dev gpu-tests --short` (`PASS [0.488s]`).
   [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP30/README.md)
+- 2026-12-15 WP29 updated `create_pipeline` in `vendor/wgpu-hal-30.0.1/src/metal/archive.rs` and
+  `vendor/wgpu-hal-patches/0002-metal-pipeline-archive.patch` so `Fallback` and `Repair` unconditionally retry
+  without an archive or `FailOnBinaryArchiveMiss` whenever the archived attempt fails (confining
+  `localizedDescription()` inspection to `Strict`), return the second attempt's error and set `repair_failed`
+  when the retry fails, and add the pipeline once under `Repair` only after the retry succeeds. Extended
+  `crates/thrum-render/tests/pipeline_archive.rs` (`metal_pipeline_cache_round_trip_and_archive_miss`) to cover
+  omitted render and compute pipelines under strict, fallback, repair and fresh-process strict post-repair.
+  Verified `WP29.1` (`wgpu-pin`, `archive_miss` `PASS [0.573s]`, full `pipeline_archive` `PASS [0.497s]`),
+  `WP29.2`, `./dev gpu-tests --short` (`PASS [3.261s]`), `cargo fmt --all --check`, and workspace Clippy.
+  Blocked on `WP29.3` (`archive-faults`): `cook_recipe` harvest fails on `main` in `ATMOSPHERE` WP16's
+  `prepare_governed_cube` (`crates/thrum-render/src/atmosphere/reflection.rs:105,283`), which passes
+  `cube_pipeline.get_bind_group_layout(0)` (unkeyed) instead of a `DeviceSite::create_bind_group_layout`
+  layout, emitting `THRUM_METALLIB_EXPORT_ERROR atmosphere governed specular prefilter: missing stage key for reflection_main`.
+  [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md) ·
+  [Handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP29-handoff.md)
