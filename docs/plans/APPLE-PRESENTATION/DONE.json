@@ -1654,7 +1654,7 @@
     {
       "id": "WP30",
       "name": "The renderer's unit tests compile for Linux and Windows again",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "A multi-platform Rust renderer crate whose unit tests compile cleanly on every checked target without OS-gating test modules or weakening Metal device assertions. Nothing is judged by eye.",
       "items": [
         {

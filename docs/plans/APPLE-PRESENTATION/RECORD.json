@@ -3382,6 +3382,34 @@
         "by": "plan",
         "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, ",
         "at": "2026-12-14T21:58:24Z"
+      },
+      "ready_for_review": {
+        "commit": "a89490f088702786c985cbda9b1b80616a4f68bc",
+        "checked": "0cc412a9df8548b275c8dd7302724392470445a9",
+        "at": "2026-12-15T05:08:04Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 4796458,
+          "output": 35359,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 4796458,
+          "output": 35359,
+          "turns": 2
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "a89490f088702786c985cbda9b1b80616a4f68bc",
+        "checked": "0cc412a9df8548b275c8dd7302724392470445a9",
+        "at": "2026-12-15T05:08:04Z"
       }
     }
   },
