@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/ATMOSPHERE/design-review.md",
-    "commit": "1f7177abd6810451d67513439611b9c467273000",
-    "hash": "fbb2f0b7b06f4ae1f6082355b5762622a8ecab5f4eb8b72ba327055e334242a9",
+    "commit": "908cc41ca632321c381d73fcbe6e075fab54b28e",
+    "hash": "fb2329123ac21053afe4b623abd8cff47db7141c5a7c9184e589da92b471fc5d",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,14 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 11407418,
-      "output": 52992,
+      "cached": 12925662,
+      "output": 56764,
       "turns": 1
     },
-    "at": "2026-12-14T21:54:42Z",
-    "items_owed": [
-      "WP31"
-    ]
+    "at": "2026-12-15T17:18:35Z"
   },
   "work_packages": {
     "WP5": {
@@ -4013,6 +4010,29 @@
         "turns": 1
       },
       "at": "2026-12-14T21:19:00Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/ATMOSPHERE/design-review-9.md",
+      "commit": "1f7177abd6810451d67513439611b9c467273000",
+      "hash": "fbb2f0b7b06f4ae1f6082355b5762622a8ecab5f4eb8b72ba327055e334242a9",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 11407418,
+        "output": 52992,
+        "turns": 1
+      },
+      "at": "2026-12-14T21:54:42Z",
+      "items_owed": [
+        "WP31"
+      ]
     }
   ]
 }
