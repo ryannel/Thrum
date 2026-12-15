@@ -601,7 +601,7 @@
     {
       "id": "WP10",
       "name": "When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "A ray-tracing setting changed while a shipped game runs, as Cyberpunk 2077 and Metro Exodus Enhanced Edition apply theirs from the menu without a reload: the picture becomes the plainer or the richer setting within moments, with no flash, no black or broken frame and no shadow that moves. No reference image: the lists are judged against that behaviour, and what each tier still shows meets the bar of the work package that built it (WP3 for hard edges, WP4 for soft, WP5 for occlusion).",
       "items": [
@@ -614,8 +614,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP10/WP10.1-ray-governor.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP10-review.md"
         },
         {
           "id": "WP10.2",
@@ -624,8 +624,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP10/captures/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP10-review.md"
         },
         {
           "id": "WP10.3",
@@ -634,8 +634,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP10/tier-timing.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP10-review.md"
         }
       ],
       "failed_reviews": 0,
