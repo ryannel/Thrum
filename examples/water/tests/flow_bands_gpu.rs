@@ -204,9 +204,21 @@ mod flow {
         const REDUCED_OUTER_RING_BYTES: u64 = 442_368;
         // All water profiles use the same uniform layout. The field selector
         // occupies one vec4, and each crest state holds ten vec4s plus the
-        // Gale wave-group vec4.
+        // Gale wave-group vec4 and 16 hull-clearance vec4s.
         const GALE_WAVE_GROUP_BYTES: u64 = 2 * 16;
-        const FIELD_AND_CREST_BYTES: u64 = 21 * 16 + GALE_WAVE_GROUP_BYTES;
+        const CREST_HULL_CLEARANCE_BYTES: u64 = 2 * 16 * 16;
+        const FIELD_AND_CREST_BYTES: u64 =
+            21 * 16 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES;
+        let mut with_flow = scene(gpu, map(false), camera(3.5));
+        drop(with_flow.fixture.frame_without_timings(0.0));
+        let with_flow_resources = with_flow
+            .fixture
+            .report
+            .lock()
+            .expect("water report")
+            .resources
+            .clone();
+        drop(with_flow);
         let mut map = map(false);
         map.set_flow_bands(None);
         let mut scene = scene(gpu, map, camera(3.5));
@@ -219,6 +231,20 @@ mod flow {
         passes.sort_unstable();
         let report = scene.fixture.report.lock().expect("water report");
         let mut resources = report.resources.clone();
+        for label in ["water parameters", "accepted water parameters"] {
+            let (_, without_flow_bytes) = resources
+                .iter()
+                .find(|(name, _)| name == label)
+                .unwrap_or_else(|| panic!("missing {label} without flow_bands"));
+            let (_, with_flow_bytes) = with_flow_resources
+                .iter()
+                .find(|(name, _)| name == label)
+                .unwrap_or_else(|| panic!("missing {label} with flow_bands"));
+            assert_eq!(
+                without_flow_bytes, with_flow_bytes,
+                "{label} must allocate equal bytes with and without flow_bands"
+            );
+        }
         let full_indices = report.submitted_surface_indices.expect("full surface mesh");
         let (_, bytes) = resources
             .iter_mut()
@@ -236,7 +262,10 @@ mod flow {
         // has the same layout whether the map has flow bands or not.
         for (label, expected_bytes) in [
             ("accepted water long displacement", 5_242_880),
-            ("accepted water parameters", 704 + GALE_WAVE_GROUP_BYTES),
+            (
+                "accepted water parameters",
+                704 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES,
+            ),
             ("accepted water wind displacement", 7_864_320),
         ] {
             let index = resources
