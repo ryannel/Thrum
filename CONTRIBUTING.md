@@ -383,7 +383,7 @@ It installs the candidate tool outside the checkout and uses
 
 Explain the result, rationale, tests actually run and remaining limits. Update the owning specification
 and maturity entry when behavior or evidence changes. Visible output is captured and checked as in the
-[Thrum engineering rules](.agents/skills/thrum-engineering/references/building.md#verify). The lead runs
+[Thrum engineering rules](.agents/skills/thrum-engineering/references/building.md#which-claim-needs-which-evidence). The lead runs
 orchestrate's `review` command for work packages marked Ready for Review ([project settings](ORCHESTRATE.md)).
 Owner feedback is asynchronous and never blocks work. Current document hashes can be refreshed after reviewing
 the diff; this does not update historical review hashes or promote any maturity status.

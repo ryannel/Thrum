@@ -271,7 +271,7 @@ removal, and quality allocation across views and systems. These are research que
 
 ## Method and status
 
-Use `/plan-module` at project level (with [engine architecture](../../.agents/skills/thrum-engineering/references/architecture.md)) to maintain this brief and write module briefs; use
+Use `/plan-module` at project level (with [engine architecture](../plans/ARCHITECTURE.md)) to maintain this brief and write module briefs; use
 `/plan-module` for a module's research, design and work packages.
 Keep requirements, selection, implementation, evidence and user acceptance separate. Existing research may later supply
 candidates; existing demonstrations do not select the architecture. The author has prior exposure to water research

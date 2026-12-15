@@ -72,15 +72,16 @@ the matching section before you write code that does one of these jobs.
 | Device request | `DeviceRecipe` selects the profile, applies restrictions, and returns the device, capability record and fault watch | `crates/thrum-render/src/capabilities/device.rs` |
 | Modules | `foo.rs` plus a `foo/` folder; no `mod.rs` (lint-enforced) | any crate |
 
-**Writing a test.** Each line links to its entry. [Patterns' Tests](references/patterns.md#tests) also gives the
-unit-test layout and GPU test admission.
-- Prove a behaviour on [the smallest world](references/patterns.md#the-smallest-world) that shows it.
-- Test [logic on the CPU](references/patterns.md#logic-without-a-device) and open a device only for what a GPU alone
-  can show, at the test kit's small target.
-- Exercise shared contracts through device-independent parts of the synthetic renderer, using small worlds. A change to either side must select the CPU proof at merge.
-- The [GPU-free merge policy](../../../ORCHESTRATE.md#test-tiers) accepts a GPU-only regression on main for about two hours. The hourly GPU run covers all moved cases. Confirm and bisect a failure, then route the first failing commit to its module for a fix or revert it.
-- Run GPU tests for the crates you touch (`./dev gpu-tests --changed`). Prove the module's GPU tests before review (`./dev gpu-tests -p <package>`). A shared render or GPU crate change adds a targeted real-device check under one minute outside the merge (`./dev gpu-tests --short`, mapped in `.config/shared-gpu-checks.tsv`). Record the revision, inputs, cases, verdicts and required item proofs (`--record <path.json>`) and verify reuse across unrelated edits with `--check-proof <path.json>` (which fingerprints the cases' shared package inputs—package files including Markdown, dependency closure and declared edges—plus `tools/xtask` and shared config, so any change to those inputs invalidates the proof).
-- Move a case that fails under load and passes alone to the main tier and give its owning module a fix package. A case that also fails alone needs diagnosis. The GPU test count only falls. Start each new proof on CPU and preserve the device assertion when moving it.
+**Writing a test.** [Patterns' Tests](references/patterns.md#tests) has the layout and GPU test admission.
+- Prove a behaviour on [the smallest world](references/patterns.md#the-smallest-world) that shows it, and test
+  [logic on the CPU](references/patterns.md#logic-without-a-device). Open a device only for what a GPU alone can show.
+- Merges run no GPU tests; the hourly `gpu-tests` check on main runs them
+  ([test tiers](../../../ORCHESTRATE.md#test-tiers)). Run `./dev gpu-tests --changed` for the crates you touch, and
+  `./dev gpu-tests -p <package>` before review.
+  A change to a shared render or GPU crate also runs `./dev gpu-tests --short` (mapped in
+  `.config/shared-gpu-checks.tsv`).
+- A case that fails under load and passes alone moves to the main tier, and its module gets a fix package. A case
+  that also fails alone needs diagnosis. The count of GPU tests in merges only falls.
 - [Step simulated time](references/patterns.md#simulated-time), never wait on the clock.
 - Add to [an existing test binary](references/patterns.md#an-existing-test-binary).
 - A full-size or long run is [a main-tier test](references/patterns.md#a-main-tier-test) and needs a plan's say.
@@ -134,17 +135,36 @@ the point and can show its win.
 about devices, frame time or visuals come only from runs on the targets in `ORCHESTRATE.md`, and status goes in
 `docs/design/maturity.json` with implementation, correctness, visuals and device recorded separately.
 
+## Planning a Thrum module
+
+The orchestrate planner skill covers how to plan. These are the facts about Thrum it can't know.
+
+- **Name a visible cue before a mechanism.** "Realistic water" becomes things a player sees, such as a Kelvin wedge
+  that keeps its angle as the boat slows, each with the speeds, scales and lighting it must hold across. A cue has
+  to read at the game's own camera: true-to-scale wakes and foam once shipped unreadable there.
+- **Show the mechanism can make the cue before work builds on it.** A short CPU script of the core equations, at
+  the shipped constants, is often the cheapest proof. Hours of tuning once went into a wake whose wave model could
+  not form a Kelvin wedge at varying speed, which such a script showed in minutes.
+- **Prefer the modern technique.** Existing code, an earlier prototype that looked better, or the Broadsides port
+  is evidence of a look, not a technique choice; it may be heavy by design. No GPL or share-alike code or data comes
+  into Thrum.
+- **Use the engine's existing owners** (the sky and atmosphere, the frame contract, the capability registry,
+  cooked products), and name an owner for any shared mechanism a module needs, such as device loss, the host loop,
+  capture or shader composition. Unowned mechanisms are how the code came to do one job five ways.
+- **Design for several games, not one:** the V1 test game, the kit scenes, the next game and web demos of skies and
+  water. A profile selects features and quality; it never creates a second copy of shared world state, and turning
+  a feature off removes its work, not only its output.
+- `docs/plans/` wins over older documents in `docs/design/`. Keep a design reading as what is true now: revise it
+  in place rather than appending amendments.
+
 ## Which reference to read
 
-- [Patterns](references/patterns.md): before you write code that does one of the jobs in the table above.
+- [Patterns](references/patterns.md): before you write code that does one of the jobs in the tables above.
 - [Rust code](references/rust-code.md): when you design a public type, an error enum, a decoder or test support.
 - [Building](references/building.md): when you build a work package: proving it in the game, capture, and what to
-  deliver.
+  verify and deliver.
 - [Performance](references/performance.md): when you design or change performance-sensitive code, or make a
   performance claim.
 - [System diagnosis](references/system-diagnosis.md): when a visual or behavioural cue stays wrong after a local fix.
-- [Design](references/design.md): when you research or write a module design, or reconcile existing code with one.
-- [Architecture](references/architecture.md): when you plan at project level: the module map, planning inputs and proof
-  order.
-- [Review](references/review.md): when you review a design, a work package or a claim, including the failures this
-  engine has already paid for.
+- [Review](references/review.md): when you review a design or a work package, including the failures this engine
+  has already paid for.
