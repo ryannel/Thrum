@@ -4973,7 +4973,52 @@
     },
     "WP48": {
       "definitions": "f37785478b723fce14588c179f6cfc80facd7be733a05027993cddb9b6151f94",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d5770c414a0f42ba30c59470377803b878252a42",
+          "review": ".orchestrate/evidence/CLOUDS/WP48-review.md",
+          "items": {
+            "WP48.1": "fail"
+          },
+          "findings": [
+            {
+              "name": "first-frame and low-sun record six arms while check measures two, rejecting recorded dispositions as stale",
+              "item": "WP48.1",
+              "repeat": false
+            },
+            {
+              "name": "mist-far, mist-day and sea negative controls crash or fail on post-WP48 records",
+              "item": "WP48.1",
+              "repeat": false
+            },
+            {
+              "name": "check neither persists nor outputs closed disposition text and source file across scenes",
+              "item": "WP48.1",
+              "repeat": false
+            },
+            {
+              "name": "check re-measures unconditionally against static dispositions, failing CLI check on pre-WP48 records and under varying load",
+              "item": "WP48.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP48 fails. `scripts/cloud_cost.py` no longer writes tripwire prose of its own, and `scripts/test_cloud_cost.py` covers `check_record_file` on stand-in JSON objects, so WP48.1's `ask` passes in isolation. However, the actual CLI `python3 scripts/cloud_cost.py check --scene <scene>` breaks WP48.1's record-and-disposition lifecycle across multiple scenes: `first-frame` and `low-sun` record six arms in `record` and measure two arms in `check` so dispositions written for a recorded run are always rejected as stale; `mist-far`, `mist-day` and `sea` crash or fail their `refuse` / `check` sub-checks on any post-WP48 record; `first-frame`, `low-sun` and `placed` neither persist nor print the closed disposition text and source file in `check`; and `check` measures afresh against `*-dispositions.json` on every run so both pre-WP48 fixtures and answered post-WP48 records fail or drift under shared load.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 9565597,
+            "output": 24590,
+            "turns": 1
+          },
+          "at": "2026-12-15T03:33:28Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
