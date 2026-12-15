@@ -4978,6 +4978,28 @@
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
         "at": "2026-12-13T08:42:38Z"
+      },
+      "ready_for_review": {
+        "commit": "d194b5fb77b88e2a026173fa03131fbe607c657b",
+        "checked": "d194b5fb77b88e2a026173fa03131fbe607c657b",
+        "at": "2026-12-15T02:56:58Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 11860167,
+          "output": 237204,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 11860167,
+          "output": 237204,
+          "turns": 2
+        }
       }
     },
     "WP49": {
