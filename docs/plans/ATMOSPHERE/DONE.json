@@ -1489,7 +1489,7 @@
     {
       "id": "WP31",
       "name": "Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Offline Metal stage harvest and pipeline archives cover every sky reflection compute pipeline created on a harvest-enabled DeviceSite, with zero change to shader arithmetic, bound resources or rendered pixels. Nothing is judged by eye.",
       "items": [
