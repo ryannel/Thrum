@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-22 of 51 modules done · 26 in progress · 3 to come
+23 of 51 modules done · 25 in progress · 3 to come
 
 ### Needs you now
 
@@ -534,7 +534,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - SIM-2D WP8 Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices: Blocked: Needs Context: WP8.5 can't be met as written because orchestrate 3.14.8 refuses `python3 scripts/exact_baselines.py verify` for calling `main-check`; a planner must change or drop WP8.5. The lead finds the missing fact, or asks you for it
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10): Not Started · [plan](RAY-TRACING/PLAN.md)
 - A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes (GATE-TIME WP46): Not Started · [plan](GATE-TIME/PLAN.md)
-- A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted (AUDIO WP6): Ready for Review · [plan](AUDIO/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - A walker takes a jump, a drop and a ladder that the scene declared (NAVIGATION WP4): Not Started · [plan](NAVIGATION/PLAN.md)
 - A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted (NPC WP10): In Progress · [plan](NPC/PLAN.md) · [latest review](../../.orchestrate/evidence/NPC/WP10-review.md)
@@ -542,6 +541,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted (AUDIO WP6), 15 Dec · [review](../../.orchestrate/evidence/AUDIO/WP6-review.md)
 - Two thousand animals animate in view at once, and the far ones are posed by the GPU alone (ANIMATION WP3), 14 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP3-review.md)
 - Chrome draws Sun shadows without a zero-instance warning (ATMOSPHERE WP26), 14 Dec · [review](../../.orchestrate/evidence/ATMOSPHERE/WP26-review.md)
 - A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27), 14 Dec · [review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP27-review.md)
@@ -672,7 +672,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers | Done 22 Nov |
 | 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89 | Waiting: On Dependency, GATE-TIME:WP47, WATERS:WP41, CLOUDS:WP48 |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 | Waiting: On Dependency, SHOWCASE:WP17 |
-| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | WP6 of 6 · Ready for Review |
+| 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame |  | Done 15 Dec |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP10 of 10 · Blocked: Needs Context |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | Waiting: On Dependency, GAME-SDK:WP26, GAME-SDK:WP27 |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Done 9 Dec |
