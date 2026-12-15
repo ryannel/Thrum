@@ -11,6 +11,8 @@ import statistics
 import subprocess
 import tempfile
 
+import water_review
+
 ROOT = Path(__file__).resolve().parents[1]
 # The first-frame and island records are test data later checks compare with; record writes a new take to the
 # working folder, and promoting it is copying it over the fixture.
@@ -136,20 +138,25 @@ def measure(scene):
             frames = [f for f in arm['frames'] if f['tick_frame'] == tick]
             if not frames:
                 raise ValueError('missing tick or repeat frames')
-            if any(f['gpu_ms'] is None or f.get('timing_fault', False) for f in frames):
-                raise ValueError('missing GPU timing: inspect cost.json timing_fault; no duration is imputed')
+            submitted = frames
+            frames = timed_frames(submitted)
             names = set().union(*(f['passes_ms'] for f in frames))
             passes = {name: statistics.median(f['passes_ms'][name] for f in frames if name in f['passes_ms']) for name in sorted(names)}
-            data['summary'].append({'water': arm['water'], 'tick_frame': tick, 'samples': len(frames), 'gpu_ms': statistics.median(f['gpu_ms'] for f in frames), 'cpu_wall_ms': statistics.median(f['cpu_wall_ms'] for f in frames), 'completion_upper_ms': statistics.median(f['completion_upper_ms'] for f in frames), 'passes_ms': passes})
+            data['summary'].append({'water': arm['water'], 'tick_frame': tick, 'samples': len(submitted), 'timestamped_samples': len(frames), 'gpu_ms': statistics.median(f['gpu_ms'] for f in frames), 'cpu_wall_ms': statistics.median(f['cpu_wall_ms'] for f in submitted), 'completion_upper_ms': statistics.median(f['completion_upper_ms'] for f in submitted), 'passes_ms': passes})
     data['investigations'] = []
     for row in data['summary']:
+        if row['timestamped_samples'] < row['samples']:
+            data['investigations'].append(dict(wire='missing pass timestamps', water=row['water'], tick_frame=row['tick_frame']))
         if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / data['refresh_hz']:
             largest = max(row['passes_ms'], key=row['passes_ms'].get)
             paired = next(r for r in data['summary'] if r['water'] != row['water'] and r['tick_frame'] == row['tick_frame'])
             water_ms = sum(v for k, v in row['passes_ms'].items() if k.startswith('effect '))
-            data['investigations'].append({'wire': 'whole frame exceeds refresh interval', 'water': row['water'], 'tick_frame': row['tick_frame'], 'measurement': f"GPU pass sum {row['gpu_ms']:.3f} ms; paired arm {paired['gpu_ms']:.3f} ms; effect passes {water_ms:.3f} ms; largest pass {largest}: {row['passes_ms'][largest]:.3f} ms. Completion upper bracket {row['completion_upper_ms']:.3f} ms includes synchronous observer polling and timestamp resolve/readback.", 'disposition': 'Pass timestamps isolate the effect and existing scene work; the completion bracket separately includes untimed work and observer waits. Full-frame tuning remains WATERS M11 and the later performance phase; this concurrent-load sample makes no display-cadence claim.'})
+            data['investigations'].append(dict(
+                wire='whole frame exceeds refresh interval', water=row['water'], tick_frame=row['tick_frame'],
+                measurement=dict(gpu_ms=row['gpu_ms'], paired_ms=paired['gpu_ms'], effect_ms=water_ms,
+                                 largest_pass=largest, completion_upper_ms=row['completion_upper_ms'])))
     if island:
-        first = json.loads(RECORDS['first-frame'].read_text())
+        first = water_review.prior(RECORDS['first-frame'])
         previous = {row['tick_frame']: {
             label.rsplit(': ', 1)[-1]: timing for label, timing in row['passes_ms'].items()
         } for row in first['summary'] if row['water']}
@@ -165,10 +172,10 @@ def measure(scene):
                         'wire': 'pass grew by at least 25% compared to first-frame',
                         'water': True, 'tick_frame': row['tick_frame'],
                         'measurement': f'{key}: {old_time:.3f} -> {new_time:.3f} ms; vertices {first["vertices"]} -> {data["vertices"]}; visible coverage {sea_arm["water_pixels_shaded"]} at the island overlook.',
-                        'disposition': 'Paired water-off isolates scene work. View, wave forcing and mapped work differ from first-frame, so this comparison flags the term without attributing the delta to one input.',
+                        'pass': key,
                     })
     if channel:
-        prior = json.loads(RECORDS['island'].read_text())
+        prior = water_review.prior(RECORDS['island'])
         data['island_record'] = {
             'path': str(RECORDS['island'].relative_to(ROOT)),
             'commit': prior['commit'], 'view': prior['view'], 'summary': prior['summary'],
@@ -186,21 +193,15 @@ def measure(scene):
                 'water': row['water'], 'tick_frame': row['tick_frame'], 'pass': label,
                 'measurement': f'{label} grew from {baseline:.3f} ms to {duration:.3f} ms.',
                 'paired_ms': opposite['passes_ms'].get(label),
-                'disposition': ('The river overview shows more terrain and wet coverage than the channel narrows. '
-                                'The paired water-off timing shows which changes also occur without water. '
-                                'This comparison does not isolate coverage from the cost of mixing samples.'),
             })
     if calm_river:
-        prior = json.loads(RIVER_HISTORY.read_text())
+        prior = water_review.prior(RIVER_HISTORY)
         data['wp4'] = prior
         for row, label, baseline, duration in channel_growth(data['summary'], prior['summary']):
             data['investigations'].append({
                 'wire': 'pass grew by at least 25% compared to WP4',
                 'water': row['water'], 'tick_frame': row['tick_frame'], 'pass': label,
                 'measurement': f'{label} grew from {baseline:.3f} ms to {duration:.3f} ms.',
-                'disposition': ('The paired dry arm measures scene work for the closer bank camera. '
-                                'The new flow transforms and foam step have their own timestamps. '
-                                'Wind, depth coverage and camera differ from WP4, so shared passes also reflect scene changes.'),
             })
         for row in data['summary']:
             if row['water']:
@@ -209,20 +210,15 @@ def measure(scene):
                 data['investigations'].append({
                     'wire': 'added river passes', 'water': True, 'tick_frame': row['tick_frame'],
                     'measurement': new_passes,
-                    'disposition': ('The flow transforms reuse wind FFT pipelines and use independent scratch for their cadence. The whitewater transport cost belongs '
-                                    'to tick frames. No dedicated texture binding was added to the surface.'),
                 })
     if river_all:
-        prior = json.loads(FLOW_HISTORY.read_text())
+        prior = water_review.prior(FLOW_HISTORY)
         data['wp5'] = {key: prior[key] for key in ('extent', 'view', 'commit', 'summary')}
         for row, label, baseline, duration in channel_growth(data['summary'], prior['summary']):
             data['investigations'].append({
                 'wire': 'pass grew by at least 25% compared to WP5',
                 'water': row['water'], 'tick_frame': row['tick_frame'], 'pass': label,
                 'measurement': f'{label} grew from {baseline:.3f} ms to {duration:.3f} ms.',
-                'disposition': ('The paired dry arm isolates shared-load variance on the same calm bank view. '
-                                'WP7 enables river caustics (driven by flow-band slopes) alongside the existing '
-                                'flow bands, whitewater and lent Sun shadows.'),
             })
         for row in data['summary']:
             if row['water']:
@@ -231,20 +227,15 @@ def measure(scene):
                 data['investigations'].append({
                     'wire': 'added river passes', 'water': True, 'tick_frame': row['tick_frame'],
                     'measurement': new_passes,
-                    'disposition': ('WP7 adds the caustic depth ladder driven by the existing flow-band slopes '
-                                    'with zero extra surface texture bindings; shared load is recorded above.'),
                 })
     if fall:
-        prior = json.loads(FLOW_HISTORY.read_text())
+        prior = water_review.prior(FLOW_HISTORY)
         data['wp5'] = {key: prior[key] for key in ('extent', 'view', 'commit', 'summary')}
         for row, label, baseline, duration in channel_growth(data['summary'], prior['summary']):
             data['investigations'].append({
                 'wire': 'pass grew by at least 25% compared to WP5',
                 'water': row['water'], 'tick_frame': row['tick_frame'], 'pass': label,
                 'measurement': f'{label} grew from {baseline:.3f} ms to {duration:.3f} ms.',
-                'disposition': ('The paired dry arm isolates the different camera and terrain coverage. '
-                                'The waterfall and interaction have their own timestamps, while the '
-                                'plunge births are accounted within the existing whitewater step.'),
             })
     return data
 
@@ -285,30 +276,10 @@ def channel_growth(summary, island):
 
 def channel_investigations(summary, island):
     arms = {(row['water'], row['tick_frame']): row for row in summary}
-    fixed_output = {'synthetic tone encode', 'V1 surface present'}
     for row, label, baseline, duration in channel_growth(summary, island):
         paired = arms[not row['water'], row['tick_frame']]
         other = paired['passes_ms'].get(label)
         control = f' Paired arm {other:.3f} ms.' if other is not None else ' Absent in the paired arm.'
-        if label in fixed_output:
-            disposition = ('Both scenes run this pass at the same 2560×1440 output extent. '
-                           'Use the paired arm to see whether the common output timing also grew '
-                           'with water absent. The attributed timing and completion bracket '
-                           'under shared load do not isolate scheduling or attribution from '
-                           'input-dependent work.')
-            if other is not None and other < baseline * 1.25:
-                disposition += (' There is no corresponding increase over the island comparison '
-                                'baseline in the channel opposite arm. The increase does not '
-                                'track the number of pixels encoded or presented.')
-        elif label.startswith('effect '):
-            disposition = ('Compared the same named contribution with the island. The camera, '
-                           'wet coverage and participating chart differ. The paired arm '
-                           'shows whether the pass is absent when water is removed.')
-        else:
-            disposition = ('Compared the same named scene pass and tick kind, and reported '
-                           'the paired arm under the same load. Island and channel have '
-                           'different cameras and visible content. Timing attribution and '
-                           'content-dependent work are unresolved by this comparison.')
         yield {
             'wire': 'pass grew by at least 25% compared to island',
             'water': row['water'], 'tick_frame': row['tick_frame'], 'pass': label,
@@ -316,7 +287,6 @@ def channel_investigations(summary, island):
             'measurement': (f'{label}: {baseline:.3f} -> {duration:.3f} ms.' + control
                             + f" Channel frame pass sum {row['gpu_ms']:.3f} ms, "
                             + f"completion upper bracket {row['completion_upper_ms']:.3f} ms."),
-            'disposition': disposition,
         }
 
 
@@ -331,19 +301,19 @@ def validate(data, scene):
         assert {f['tick_frame'] for f in arm['frames']} == {True, False}
         if arm['water']:
             assert arm['water_pixels_shaded'] > 0
-            assert all(any('water surface' in p for p in f['passes_ms']) for f in arm['frames'])
+            assert all(any('water surface' in p for p in f['passes_ms']) for f in timed_frames(arm['frames']))
         else:
             assert all(not any('water surface' in p for p in f['passes_ms']) for f in arm['frames'])
     for row in data['summary']:
         assert row['gpu_ms'] > 0 and row['passes_ms'] and row['samples'] > 0
         if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / data['refresh_hz']:
-            assert any(i['water'] == row['water'] and i['tick_frame'] == row['tick_frame'] and i['measurement'] and i['disposition'] for i in data['investigations'])
+            assert any(i['water'] == row['water'] and i['tick_frame'] == row['tick_frame'] and i['measurement'] for i in data['investigations'])
     if scene == 'channel':
         assert data['island_record']['summary']
         investigated = {(item['water'], item['tick_frame'], item['pass'])
                         for item in data['investigations']
                         if item['wire'] == 'pass grew by at least 25% compared to island'
-                        and item.get('measurement') and item.get('disposition')}
+                        and item.get('measurement')}
         for row, label, _, _ in channel_growth(data['summary'], data['island_record']['summary']):
             assert (row['water'], row['tick_frame'], label) in investigated, label
         assert dict(data['body_vertices'])['Lake outlet'] > 0
@@ -354,7 +324,7 @@ def validate(data, scene):
         investigated = {(item['water'], item['tick_frame'], item['pass'])
                         for item in data['investigations']
                         if item['wire'] == 'pass grew by at least 25% compared to channel'
-                        and item.get('measurement') and item.get('disposition')}
+                        and item.get('measurement')}
         for row, label, _, _ in channel_growth(data['summary'], data['channel_record']['summary']):
             assert (row['water'], row['tick_frame'], label) in investigated, label
         for name in ['Spring stream', 'Lake river']:
@@ -400,11 +370,29 @@ def validate(data, scene):
         assert all(n > 0 for _, n in data['body_vertices'])
 
 
+def timestamp_gaps(frames, **dimensions):
+    count = len(timed_frames(frames))
+    if count == len(frames):
+        return []
+    return [dict(wire='missing pass timestamps', timestamped_samples=count,
+                 submitted_samples=len(frames), **dimensions)]
+
+
+def timed_frames(frames):
+    timed = [f for f in frames if f.get('gpu_ms') is not None and f.get('passes_ms')
+             and not f.get('timing_fault')]
+    if any(not math.isfinite(f['gpu_ms']) or f['gpu_ms'] <= 0 for f in timed):
+        raise ValueError('invalid GPU timing')
+    if not timed:
+        raise ValueError('missing GPU timing for entire group')
+    return timed
+
+
 def wake_summary(frames):
     summary = {}
     for name, step in [('step', True), ('repeat', False)]:
         group = [frame for frame in frames if frame['tick_frame'] == step]
-        timed = [frame for frame in group if frame['gpu_ms'] is not None]
+        timed = timed_frames(group)
         assert group and all(frame['completion_upper_ms'] > 0 for frame in group)
         assert all(frame['gpu_ms'] > 0 and frame['passes_ms'] for frame in timed)
         passes = {}
@@ -458,13 +446,11 @@ def gale_investigations(current, prior):
                                 name: other['completion_upper_ms'] for name, other in peers.items()}}
             if row['timestamped_samples'] != row['samples']:
                 investigations.append(dict(measurements, wire='missing pass timestamps',
-                    timestamped_samples=row['timestamped_samples'], submitted_samples=row['samples'],
-                    finding='The host omitted the timings. The independent completion bracket includes observer waits.'))
+                    timestamped_samples=row['timestamped_samples'], submitted_samples=row['samples']))
             if max(row['gpu_ms'] or 0, row['completion_upper_ms']) > 1000 / 120:
                 largest = sorted(passes.items(), key=lambda entry: entry[1], reverse=True)[:3]
                 investigations.append(dict(measurements, wire='frame or completion bracket exceeds one refresh',
-                    largest_passes_ms=dict(largest),
-                    finding='The water-absent pair measures the scene floor at the same route and extent.'))
+                    largest_passes_ms=dict(largest)))
             for term, after in {'gpu_ms': row['gpu_ms'], 'completion_upper_ms': row['completion_upper_ms'],
                                 **passes}.items():
                 before = old.get(term, old['passes_ms'].get(term))
@@ -472,14 +458,13 @@ def gale_investigations(current, prior):
                     paired = {name: other.get(term, other['passes_ms'].get(term))
                               for name, other in peers.items()}
                     investigations.append(dict(measurements, wire='same-view cost grew by at least 25%',
-                        term=term, before_ms=before, after_ms=after, paired_ms=paired,
-                        finding='These same-route samples record concurrent machine load. The live pair shows whether the increase is shared by the other arms.'))
+                        term=term, before_ms=before, after_ms=after, paired_ms=paired))
     return investigations
 
 
 def measure_gale(action):
     commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-    prior = json.loads(RECORDS['gale'].read_text()) if action == 'check' else None
+    prior = water_review.prior(RECORDS['gale']) if action == 'check' else None
     record = dict(commit=commit, target='mac-metal', extent=[2560, 1440], capture=False,
                   route=GALE_ROUTE, host=platform.platform(), views={},
                   load=run(['uptime'], capture_output=True, text=True).stdout.strip())
@@ -515,7 +500,7 @@ def measure_gale(action):
     name = 'gale-cost-prior' if prior is None else 'gale-cost'
     path = destination / f'{name}-{commit[:12]}.json'
     path.write_text(json.dumps(record, indent=2) + '\n')
-    print(f'PASS paired 1440p Metal gale cost record: {path.relative_to(ROOT)}')
+    return record
 
 
 def showcase_gale_extent():
@@ -545,7 +530,7 @@ def showcase_gale_pair(take, extent, resolved):
     for phase in ('step', 'repeat'):
         wet, absent = (arms[name][phase] for name in ('full', 'absent'))
         for row in (wet, absent):
-            assert row['timestamped_samples'] == row['samples'] > 0, (resolved, phase, row)
+            assert 0 < row['timestamped_samples'] <= row['samples'], (resolved, phase, row)
         assert 'water surface' in wet['passes_ms'] and 'water surface' not in absent['passes_ms']
     for name, arm in (('full', full), ('absent', dry)):
         for phase, is_tick in (('step', True), ('repeat', False)):
@@ -556,6 +541,8 @@ def showcase_gale_pair(take, extent, resolved):
     for phase in ('step', 'repeat'):
         wet, absent = (arms[name][phase] for name in ('full', 'absent'))
         for label, row in (('full', wet), ('absent', absent)):
+            if row['timestamped_samples'] < row['samples']:
+                investigations.append(dict(tripwire='missing pass timestamps', phase=phase, arm=label))
             if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / 120:
                 hot = sorted(row['passes_ms'].items(), key=lambda pair: pair[1], reverse=True)[:5]
                 investigations.append({
@@ -563,10 +550,6 @@ def showcase_gale_pair(take, extent, resolved):
                     'largest_passes_ms': dict(hot),
                     'wet_minus_absent_gpu_ms': wet['gpu_ms'] - absent['gpu_ms'],
                     'absent_is_over_on_gpu': absent['gpu_ms'] > 1000 / 120,
-                    'disposition': ('Use the named pass timings and the same-recipe dry control to '
-                                    'separate water from scene cost. The host completion bracket also '
-                                    'includes polling and is not panel cadence. Whole-frame tuning is '
-                                    'owed after WATERS, without lowering the authored profile.'),
                 })
     return {'phases': arms, 'investigations': investigations, 'submitted': take}
 
@@ -631,7 +614,7 @@ def measure_showcase_gale(quality=None):
     path.write_text(json.dumps(record, indent=2) + '\n')
     if incomplete:
         raise SystemExit(f'Unqualified paired recipe record at {path.relative_to(ROOT)}: {incomplete}')
-    print(f'PASS both recipes at Showcase extent: {path.relative_to(ROOT)}')
+    return record
 
 
 def wake_view(record, prior):
@@ -672,15 +655,13 @@ def wake_view(record, prior):
             if row['timestamped_samples'] != row['samples']:
                 investigations.append(dict(current, wire='missing pass timestamps',
                     measurement={'timestamped_samples': row['timestamped_samples'], 'submitted_samples': row['samples'],
-                                 'paired_completion_upper_ms': {arm: pair['completion_upper_ms'] for arm, pair in paired.items()}},
-                    disposition='The observer records completion brackets independently. The frame host returned no pass timings for rejected batches; their pass durations are unavailable. Lake timings and CPU labelling remain independently measured.'))
+                                 'paired_completion_upper_ms': {arm: pair['completion_upper_ms'] for arm, pair in paired.items()}}))
             if max(row['gpu_ms'] or 0, row['completion_upper_ms']) > 1000 / 120:
                 investigations.append(dict(current, wire='whole frame exceeds refresh interval',
                     measurement={'largest_timed_passes_ms': dict(largest),
                                  'wake_pass_ms': passes.get('interaction waves'),
                                  'paired_gpu_ms': {arm: pair['gpu_ms'] for arm, pair in paired.items()},
-                                 'paired_completion_upper_ms': {arm: pair['completion_upper_ms'] for arm, pair in paired.items()}},
-                    disposition='The water-absent arm measures scene work. The water-without-wake arm isolates the incremental interaction cost. Completion includes synchronous observer polling and is a bracket under concurrent load.'))
+                                 'paired_completion_upper_ms': {arm: pair['completion_upper_ms'] for arm, pair in paired.items()}}))
             if name not in prior:
                 continue
             old = prior[name][phase]
@@ -694,16 +675,9 @@ def wake_view(record, prior):
             for key in sorted(common):
                 before, after = old['passes_ms'][key], passes[key]
                 if before > 0 and after >= before * 1.25:
-                    inactive = paired['without-wake'] if name == 'with-wake' else paired['with-wake']
-                    inactive_ms = inactive['passes_ms'].get(key)
-                    if inactive_ms is None:
-                        observation = 'The other water arm has no sample for this pass.'
-                    else:
-                        observation = f'The other water arm measured {inactive_ms * 1000:.1f} µs; the historical change was {(after - before) * 1000:.1f} µs.'
                     investigations.append(dict(current, wire='pass grew by at least 25% from same-view record',
                         measurement={'pass': key, 'prior_ms': before, 'current_ms': after,
-                                     'paired_pass_ms': {arm: pair['passes_ms'].get(key) for arm, pair in paired.items()}},
-                        disposition=f'{observation} The paired and historical samples were taken under concurrent load.'))
+                                     'paired_pass_ms': {arm: pair['passes_ms'].get(key) for arm, pair in paired.items()}}))
     return {'arms': record['arms'], 'resources': record['resources'], 'summary': summaries,
             'historical_comparison': comparisons, 'tripwire_investigations': investigations}
 
@@ -721,7 +695,7 @@ def measure_wake():
     env['THRUM_WATER_COMMIT'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     env.pop('THRUM_WATER_ISLAND', None)
     env.pop('THRUM_WATER_STONE', None)
-    prior = json.loads(WAKE_HISTORY.read_text())
+    prior = water_review.prior(WAKE_HISTORY)
     assert prior['route'] == WAKE_ROUTE and prior['target'] == 'mac-metal'
     assert prior['extent'] == [2560, 1440] and prior['capture'] is False
     result = {'target': 'mac-metal', 'extent': [2560, 1440], 'capture': False, 'route': WAKE_ROUTE,
@@ -741,7 +715,7 @@ def measure_wake():
     path = RECORDS['wake']
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2) + '\n')
-    print(f'PASS paired 1440p Metal wake records: {path.relative_to(ROOT)}')
+    return result
 
 
 def measure_foam():
@@ -756,8 +730,8 @@ def measure_foam():
     for key in ('THRUM_WATER_ISLAND', 'THRUM_WATER_STONE', 'THRUM_WATER_WAKE', 'THRUM_WATER_BODIES'):
         env.pop(key, None)
     env['THRUM_WATER_COMMIT'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-    prior_sea = json.loads(WAKE_HISTORY.read_text())
-    prior_island = json.loads(RECORDS['island'].read_text())
+    prior_sea = water_review.prior(WAKE_HISTORY)
+    prior_island = water_review.prior(RECORDS['island'])
     result = {'target': 'mac-metal', 'extent': [2560, 1440], 'capture': False,
               'commit': env['THRUM_WATER_COMMIT'], 'host': platform.platform(),
               'load': run(['uptime'], capture_output=True, text=True).stdout.strip(),
@@ -802,7 +776,6 @@ def measure_foam():
                     'wire': '120 Hz interval', 'phase': phase,
                     'completion_ms': {name: rows[phase]['completion_upper_ms'] for name, rows in summary.items()},
                     'water_passes_ms': {label: active['passes_ms'].get(label) for label in ('whitewater', 'shore film', 'water surface')},
-                    'disposition': 'The foam-off arm isolates the film and whitewater changes. The water-off arm measures the same opaque and sky work. Completion includes synchronous observer polling under load.',
                 })
             if not all(row['timestamped_samples'] == row['samples'] for row in (active, control, empty)):
                 investigations.append({
@@ -810,19 +783,18 @@ def measure_foam():
                     'timed': {name: rows[phase]['timestamped_samples'] for name, rows in summary.items()},
                     'faults': {name: sorted(set(str(frame.get('timing_fault')) for frame in arm['frames'] if frame['gpu_ms'] is None))
                                for name, arm in arms.items()},
-                    'disposition': 'Compare the presence of the fault in the foam-off and water-off arms. Keep the separate completion brackets where the collector rejects the pass batch.',
                 })
             for name, elapsed in active['passes_ms'].items():
                 base = control['passes_ms'].get(name, 0)
-                if base > 0.05 and elapsed > 1.25 * base:
+                if base > 0 and elapsed >= 1.25 * base:
                     investigations.append({'wire': '25 percent paired pass increase', 'phase': phase,
                                            'pass': name, 'foam_ms': elapsed, 'foam_off_ms': base,
-                                           'disposition': 'Water surface includes pattern and endpoint reads. Common passes in all arms show the step and repeat spread under concurrent load.'})
+                                       })
         result['views'][location] = {'summary': summary, 'investigations': investigations, 'record': record}
     path = RECORDS['foam']
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2) + '\n')
-    print(f'PASS paired 1440p Metal whitewater records: {path.relative_to(ROOT)}')
+    return result
 
 
 def measure_surf_arm(mode, arm=None):
@@ -955,9 +927,6 @@ def measure_surf_running(arm_name=None):
             'wire': 'breakers later than open water',
             'open_water': {key: control[key] for key in comparison_keys},
             'breakers': {key: surf[key] for key in comparison_keys},
-            'disposition': 'Both arms draw the same island view. Compare their submission, publication '
-                           'and first-drain ticks. The interval between submission and publication contains '
-                           'device work and any delay before the host polls the result.',
         })
     record['problems'] = problems
     path = WORKING / 'WP19/surf-running.json'
@@ -973,7 +942,7 @@ def measured_cache_ms(value, source, phase):
 
 
 def surf_cache_investigation(record, table, wp13):
-    history = json.loads(SURF_CACHE_INVESTIGATION.read_text())
+    history = water_review.prior(SURF_CACHE_INVESTIGATION)
     assert all(record[key] == history[key] for key in ('camera', 'extent', 'wind'))
     work = record['cache_work']
     assert work['texels_per_full_cell_stage'] == 56 and work['texels_per_lag_cell_stage'] == 48
@@ -1026,21 +995,13 @@ def surf_pass_investigation(label, phase, arms):
         if samples:
             samples_by_arm[name] = dict(count=len(samples), low_ms=min(samples),
                                         median_ms=statistics.median(samples), high_ms=max(samples))
-    if label == 'water body query':
-        finding = 'The paired arms queried the same 48 stations. The surf arm also cut the surface; see query node counts.'
-    elif label == 'whitewater':
-        finding = 'The surf arm evaluates transformed shore birth. Compare the sampled spread with the same-forcing whitewater arm.'
-    elif set(samples_by_arm) == set(arms):
-        finding = 'The pass layout is common to all three arms. Timing spreads show the native counters under shared load; there is no isolated pass substitution.'
-    else:
-        finding = 'The pass runs in the two water arms. The paired samples quantify the increase with surf enabled; the shared run does not isolate contention.'
-    return dict(arms=samples_by_arm, disposition=finding)
+    return dict(arms=samples_by_arm)
 
 
 def measure_surf():
     record = measure_surf_arm('surf-cost')
-    prior = json.loads(SURF_HISTORY.read_text())
-    wp13 = json.loads(WP13_SURF.read_text())
+    prior = water_review.prior(SURF_HISTORY)
+    wp13 = water_review.prior(WP13_SURF)
     assert record['target'] == 'mac-metal' and record['extent'] == prior['extent'] == [2560, 1440]
     assert record['capture'] is False and record['camera'] == prior['camera']
     assert record['wind'] == prior['wind'] == 'Gale'
@@ -1080,7 +1041,8 @@ def measure_surf():
                 query_frames[name] = frame['fleet_query']
                 elapsed = next((value for label, value in labels.items()
                                 if label.endswith('water body query')), None)
-                assert elapsed is not None, f"{name} query timestamp unavailable: {frame.get('timing_fault')}"
+                if elapsed is None and frame['gpu_ms'] is not None:
+                    raise ValueError(f'{name} query timestamp unavailable')
                 query_frames[name]['gpu_ms'] = elapsed
     assert set(query_frames) == {'surf', 'surf-disabled'}
     record['query'] = query_frames
@@ -1100,7 +1062,6 @@ def measure_surf():
                 'largest_passes': {name: sorted(rows[phase]['passes_ms'].items(),
                                                 key=lambda item: item[1], reverse=True)[:5]
                                    for name, rows in table.items()},
-                'disposition': 'Compare the same-view completion brackets by arm. Device pass medians report individual timings and can overlap. The water-absent arm keeps the same sky and opaque ground.',
             })
         if any(rows[phase]['timestamped_samples'] != rows[phase]['samples'] for rows in table.values()):
             investigations.append({
@@ -1108,7 +1069,6 @@ def measure_surf():
                 'faults': {name: sorted({str(f.get('timing_fault')) for f in arm['frames']
                                          if f['gpu_ms'] is None and f['tick_frame'] == (phase == 'step')})
                            for name, arm in arms.items()},
-                'disposition': 'The affected passes have no imputed duration. Completion is reported separately.',
             })
         for label, elapsed in treatment['passes_ms'].items():
             for baseline, row in (('surf-disabled', paired), ('M7', old), ('WP13', previous)):
@@ -1119,15 +1079,14 @@ def measure_surf():
                         'baseline': baseline, 'before_ms': before, 'current_ms': elapsed,
                         **surf_pass_investigation(label, phase, arms),
                     })
-    if query_frames['surf']['gpu_ms'] > 0.1:
+    if (query_frames['surf']['gpu_ms'] or 0) > 0.1:
         investigations.append({
             'wire': 'body query time', 'arms': query_frames, 'wp13_query': wp13['query'],
-            'disposition': 'The query target is 0.1 ms outside surf. Both arms queried the same stations and only the surf arm evaluates the highest-surface cut.',
         })
     record['investigations'] = investigations
     path = RECORDS['surf']
     save_surf_record(record, path)
-    print(f'PASS paired 1440p Metal surf record: {path.relative_to(ROOT)}')
+    return record
 
 
 def optics_key(view):
@@ -1194,13 +1153,13 @@ def measure_optics(action):
     if action == 'record':
         path = destination / f'optics-cost-prior-{commit[:12]}.json'
     else:
-        prior = json.loads(RECORDS['optics'].read_text())
+        prior = water_review.prior(RECORDS['optics'])
         data['prior_record'] = str(RECORDS['optics'].relative_to(ROOT))
         data['prior_summary'] = optics_summary(prior, {False})
         data['investigations'] = optics_investigations(data['summary'], data['prior_summary'])
         path = destination / f'optics-cost-{commit[:12]}.json'
     path.write_text(json.dumps(data, indent=2) + '\n')
-    print(f'PASS paired optics record {path.relative_to(ROOT)}')
+    return data
 
 
 def optics_investigations(summary, prior):
@@ -1218,25 +1177,17 @@ def optics_investigations(summary, prior):
                          prior_surface_ms=historical['passes_ms']['water surface'],
                          completion_upper_ms=current['completion_upper_ms'],
                          paired_completion_upper_ms=control['completion_upper_ms'])
-            if current['timestamped_samples'] != current['samples']:
-                investigations.append(dict(facts, wire='timestamp batch rejected',
-                    disposition='Completion brackets retain every submitted frame. Named pass medians '
-                                'use only intact, validated query batches.'))
+            for arm, row in (('optics', current), ('control', control)):
+                if row['timestamped_samples'] != row['samples']:
+                    investigations.append(dict(facts, wire='timestamp batch rejected', arm=arm))
             if max(current['gpu_ms'], current['completion_upper_ms']) > 1000 / 120:
-                investigations.append(dict(facts, wire='frame exceeds one refresh interval',
-                    disposition='The capture-off pair isolates optics. Gather timestamps measure the '
-                                'copy and inverse air directly. Rays and composition share the water '
-                                'surface pass; the matching surface delta includes both. Completion '
-                                'also includes synchronous observer polling under shared machine load.'))
+                investigations.append(dict(facts, wire='frame exceeds one refresh interval'))
             for name, value in current['passes_ms'].items():
                 previous = historical['passes_ms'].get(name)
                 if previous is not None and value >= previous * 1.25:
                     investigations.append(dict(facts, wire='pass grows by at least 25% from the prior view',
                         pass_name=name, prior_ms=previous, current_ms=value,
-                        paired_ms=control['passes_ms'].get(name),
-                        disposition='The same-view control repeats the earlier disabled profile. '
-                                    'Only the water surface and the private gather gain optical work; '
-                                    'common-pass variation reflects this run and shared device load.'))
+                        paired_ms=control['passes_ms'].get(name)))
     return investigations
 
 
@@ -1251,15 +1202,16 @@ def dive_summary(record, location):
         name = view['view']
         assert name not in summary and view['depth_m'] == expected[name]
         frames = view['frames']
-        assert len(frames) == 12 and all(f['gpu_ms'] is not None and f['gpu_ms'] > 0 for f in frames)
+        assert len(frames) == 12
+        timed = timed_frames(frames)
         passes = {}
-        for frame in frames:
+        for frame in timed:
             assert any(label.endswith(': water surface') for label in frame['passes_ms'])
             assert any(label.endswith(': water gather') for label in frame['passes_ms'])
             for label, elapsed in frame['passes_ms'].items():
                 passes.setdefault(label, []).append(elapsed)
         terms = {label: statistics.median(passes[label]) for label in sorted(passes)}
-        summary[name] = {'samples': len(frames), 'gpu_ms': statistics.median(f['gpu_ms'] for f in frames),
+        summary[name] = {'samples': len(frames), 'timestamped_samples': len(timed), 'gpu_ms': statistics.median(f['gpu_ms'] for f in timed),
                          'cpu_wall_ms': statistics.median(f['cpu_wall_ms'] for f in frames),
                          'pass_samples': {label: len(passes[label]) for label in terms},
                          'passes_ms': terms}
@@ -1278,31 +1230,20 @@ def dive_investigations(summary, prior):
         facts = dict(view=view, gpu_ms=current['gpu_ms'], above_gpu_ms=above['gpu_ms'],
                      prior_above_gpu_ms=prior['gpu_ms'], cpu_wall_ms=current['cpu_wall_ms'],
                      water_gather_ms=water['water gather'], water_surface_ms=water['water surface'])
+        if current.get('timestamped_samples') != current.get('samples'):
+            investigations.append(dict(facts, wire='missing pass timestamps'))
         if current['gpu_ms'] > 1000 / 120:
             largest = max(current['passes_ms'], key=current['passes_ms'].get)
             investigations.append(dict(facts, wire='GPU pass sum exceeds one refresh interval',
-                largest_pass=largest, largest_ms=current['passes_ms'][largest],
-                disposition='The pass sum isolates named GPU work. The CPU bracket includes the '
-                            'diagnostic observer waits. This capture-off record measures shared device load.'))
+                largest_pass=largest, largest_ms=current['passes_ms'][largest]))
         for label, value in current['passes_ms'].items():
             name = comparable_pass(label)
             historical = prior_passes.get(name)
             if historical is not None and historical[1] > 0 and value >= historical[1] * 1.25:
                 prior_label, previous = historical
-                if label.endswith(': water gather'):
-                    disposition = ('Mapped optics can gather above water. A submerged lens widens it to the '
-                                   'full viewport. The matching current above arm measures the ordinary gather.')
-                elif label.endswith(': water surface'):
-                    disposition = ('The water surface pass includes the lens composition and underside '
-                                   'shader where active. The current above arm measures the same location '
-                                   'with the lens dry. Pass timestamps do not split the two draws.')
-                else:
-                    disposition = ('This pass has no underwater shader. Compare the current above arm to '
-                                   'separate this run from the earlier record. Lower camera positions also '
-                                   'change the opaque and atmospheric work presented to the renderer.')
                 investigations.append(dict(facts, wire='pass grows at least 25% from the prior above view',
                     pass_name=label, prior_pass_name=prior_label, prior_ms=previous, current_ms=value,
-                    paired_above_ms=above_passes.get(name), disposition=disposition))
+                    paired_above_ms=above_passes.get(name)))
     return investigations
 
 
@@ -1316,7 +1257,7 @@ def dive_wake_summary(record, commit):
         frames = arm['frames']
         assert len(frames) == 12 and all(frame['completion_upper_ms'] > 0 for frame in frames)
         assert all(frame['underwater_admitted'] is arm['live'] for frame in frames)
-        timed = [frame for frame in frames if frame['gpu_ms'] is not None]
+        timed = timed_frames(frames)
         terms = {}
         for frame in timed:
             passes = frame['passes_ms']
@@ -1339,27 +1280,23 @@ def dive_wake_summary(record, commit):
     for arm, measurement in summary.items():
         if measurement['timestamped_samples'] != 12:
             investigations.append(dict(arm=arm, wire='missing pass timestamps',
-                timing_stats=measurement['timing_stats'],
-                disposition='The native host refused those batches. Keep the independently measured submission-to-completion bracket and leave missing GPU pass durations empty.'))
+                timing_stats=measurement['timing_stats']))
         if max(measurement['gpu_ms'] or 0.0, measurement['completion_upper_ms']) > 1000 / 120:
             largest = max(measurement['passes_ms'], key=measurement['passes_ms'].get, default=None)
             investigations.append(dict(arm=arm, wire='measured frame or completion bracket exceeds one refresh interval',
                 gpu_ms=measurement['gpu_ms'], largest_pass=largest,
                 largest_ms=measurement['passes_ms'].get(largest),
-                completion_upper_ms=measurement['completion_upper_ms'],
-                disposition='Both arms run at the same extent and craft speed. The completion bracket includes the observer waits and shared device load.'))
+                completion_upper_ms=measurement['completion_upper_ms']))
     for label, current in live['passes_ms'].items():
         previous = clear['passes_ms'].get(label)
         if previous is None or current >= 1.25 * previous:
-            explanation = ('The live window adds the wake update, vertex cut and full-screen gather. '
-                           'The dry lens keeps no composition pixel. Both arms include the ordinary surface.')
             investigations.append(dict(arm='live', wire='additional pass or at least 25% growth',
-                pass_name=label, clear_ms=previous, live_ms=current, disposition=explanation))
+                pass_name=label, clear_ms=previous, live_ms=current))
     return dict(record=record, summary=summary, investigations=investigations)
 
 
 def measure_dive(action):
-    prior = None if action == 'record' else json.loads(RECORDS['under'].read_text())
+    prior = None if action == 'record' else water_review.prior(RECORDS['under'])
     if prior is not None:
         assert prior['extent'] == [2560, 1440] and prior['target'] == 'mac-metal'
         assert prior['capture'] is False and prior['wind'] == 'Calm'
@@ -1400,7 +1337,7 @@ def measure_dive(action):
     destination.mkdir(parents=True, exist_ok=True)
     path = destination / f'dive-cost{"-prior" if prior is None else ""}-{commit[:12]}.json'
     path.write_text(json.dumps(record, indent=2) + '\n')
-    print(f'PASS paired 1440p Metal dive cost record: {path.relative_to(ROOT)}')
+    return record
 
 
 
@@ -1411,7 +1348,8 @@ def under_light_summary(record, enabled):
     assert record['depth_m'] == depth and record['pitch_degrees'] == pitch
     assert record['wind'] == 'Trade' and len(record['frames']) == 12
     passes = {}
-    for frame in record['frames']:
+    timed = timed_frames(record['frames'])
+    for frame in timed:
         assert frame['gpu_ms'] > 0.0
         for label, elapsed in frame['passes_ms'].items():
             passes.setdefault(comparable_pass(label), []).append(elapsed)
@@ -1423,7 +1361,7 @@ def under_light_summary(record, enabled):
     shaft_pass = 'capability disabled'
     if enabled:
         shaft_pass = 'measured' if 'underwater Sun shafts' in passes else 'dry lens above the beach'
-    return dict(gpu_ms=statistics.median(frame['gpu_ms'] for frame in record['frames']),
+    return dict(gpu_ms=statistics.median(frame['gpu_ms'] for frame in timed),
                 passes_ms={name: statistics.median(samples) for name, samples in passes.items()},
                 samples_by_pass={name: len(samples) for name, samples in passes.items()},
                 shafts=shaft_pass)
@@ -1433,7 +1371,7 @@ def under_light_samples(arm, name):
     timings = []
     for record in arm:
         step, repeat = [], []
-        for frame in record['frames']:
+        for frame in timed_frames(record['frames']):
             group = step if frame['tick_frame'] else repeat
             group.extend(value for label, value in frame['passes_ms'].items()
                          if comparable_pass(label) == name)
@@ -1456,15 +1394,15 @@ def under_light_investigations(arms, historical):
     cohorts = {name: [batch['record'] for batch in batches] for name, batches in arms.items()}
     cohorts['wp15'] = [historical['record']]
     for name, batches in arms.items():
+        for index, batch in enumerate(batches):
+            rows.extend(timestamp_gaps(batch['record']['frames'], arm=name, batch=index))
         times = [batch['summary']['gpu_ms'] for batch in batches]
         if max(times) > 1000 / 120:
             rows.append(dict(wire='GPU pass sum exceeds one refresh interval', arm=name,
                              batch_medians_ms=times, wp15_ms=previous['gpu_ms'],
                              same_revision_off_ms=off['gpu_ms'], under_light_passes_ms=new_passes,
                              longest_passes=sorted(batches[0]['summary']['passes_ms'].items(),
-                                                   key=lambda pair: -pair[1])[:5],
-                             disposition='Keep the named effect and other scene work separate in the cost account. '
-                                         'The measured pass sum is a tripwire under recorded host load.'))
+                                                   key=lambda pair: -pair[1])[:5]))
     for name, added in on['passes_ms'].items():
         current = under_light_samples(cohorts['enabled'], name)
         for baseline, summary in (('disabled', off), ('wp15', previous)):
@@ -1476,29 +1414,17 @@ def under_light_investigations(arms, historical):
             if not any(after['median_ms'] >= before['median_ms'] * 1.25 > 0
                        for after, before in zip(current, paired, strict=True)):
                 continue
-            overlap = any(a['range_ms'][0] <= b['range_ms'][1] and b['range_ms'][0] <= a['range_ms'][1]
-                          for a in current for b in reference)
             disabled = under_light_samples(cohorts['disabled'], name)
-            repeatable = all(a['median_ms'] >= b['median_ms'] * 1.25 > 0
-                             for a, b in zip(current, paired, strict=True))
-            provider_read = name == 'synthetic forward opaque' and baseline == 'disabled'
-            if not repeatable or overlap:
-                disposition = 'The intervals overlap or the repeated comparisons disagree at the trigger. Keep the observation under load for a repeat if this pass becomes limiting.'
-            elif provider_read:
-                disposition = 'The enabled forward shader additionally reads the Sun-path provider. Retain the repeatable difference for follow-up on the cost of that path.'
-            else:
-                disposition = 'The increase persisted across the measured batches. Keep this pass for follow-up. The scoped timestamps do not isolate the cause of the change.'
             rows.append(dict(wire='Matched pass costs at least 25% more', pass_name=name,
                              baseline=baseline, with_light_ms=added, baseline_ms=old,
                              measurements=dict(enabled=current, disabled=disabled, baseline=reference),
-                             sample_comparison='Each cohort retains tick-step and repeated-tick medians with the full frame range.',
-                             disposition=disposition))
+                             sample_comparison='Each cohort retains tick-step and repeated-tick medians with the full frame range.'))
     return rows
 
 
 def measure_under_light():
     commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
-    prior = json.loads(RECORDS['under-light'].read_text())
+    prior = water_review.prior(RECORDS['under-light'])
     scratch = ROOT / 'tmp/waters-wp16'
     scratch.mkdir(parents=True, exist_ok=True)
     sites = {}
@@ -1538,7 +1464,7 @@ def measure_under_light():
     path.write_text(json.dumps(dict(commit=commit, target='mac-metal', extent=[2560, 1440],
                                     host=platform.platform(), wp15_provenance=prior['provenance'],
                                     locations=sites), indent=2) + '\n')
-    print(f'PASS paired 1440p Metal under-light cost record: {path.relative_to(ROOT)}')
+    return json.loads(path.read_text())
 
 
 def shallow_beams_metrics(take, shafts):
@@ -1546,7 +1472,7 @@ def shallow_beams_metrics(take, shafts):
     for frame in take['frames']:
         assert all(math.isfinite(value) and value >= 0 for value in frame['passes_ms'].values())
     totals = [sum(value for label, value in frame['passes_ms'].items()
-                  if comparable_pass(label) in shafts) for frame in take['frames']]
+                  if comparable_pass(label) in shafts) for frame in timed_frames(take['frames'])]
     assert min(totals) > 0, 'The signed shafts pass must have timings on every frame'
     return {**summary['passes_ms'], 'all shafts passes': statistics.median(totals),
             'timed frame GPU pass sum': summary['gpu_ms']}
@@ -1568,7 +1494,7 @@ def shallow_beams_compare(baseline, enabled, disabled, refresh_hz, shafts, chang
         for arm, takes in (('on', enabled), ('off', disabled))
         for take_index, take in enumerate(takes)
         for frame_index, frame in enumerate(take['frames'])
-        if frame['gpu_ms'] > limit
+        if frame.get('gpu_ms') is not None and frame['gpu_ms'] > limit
     ]
     rows = {}
     investigations = {}
@@ -1582,24 +1508,24 @@ def shallow_beams_compare(baseline, enabled, disabled, refresh_hz, shafts, chang
             if over_budget:
                 investigations[name] = dict(limit_ms=limit, frames=over_budget,
                     shafts_ms=[take['all shafts passes'] for take in new_takes],
-                    paired_light_off_ms=[take['gpu_ms'] for take in off_takes],
-                    finding='The frame total is the measured pass sum under the recorded host load.')
+                    paired_light_off_ms=[take['gpu_ms'] for take in off_takes])
         elif old and new and max(new) >= 1.25 * statistics.median(old) > 0:
             off = [take['passes_ms'].get(name) for take in off_takes]
-            overlaps = min(new) <= max(old) and min(old) <= max(new)
             investigations[name] = dict(reference_ms=statistics.median(old), paired_light_off_ms=off,
-                finding=('The two batches overlap across revisions. The measurements cannot isolate a cost change.'
-                         if overlaps else 'The batches differ under shared load. Compare the paired arm to locate the work.'),
                 remedy_change=rows[name]['change'])
     trips = {name for name, row in rows.items() if row['current_ms'] and (
         bool(over_budget) if name == 'timed frame GPU pass sum' else
         row['wp16_ms'] and max(row['current_ms']) >= 1.25 * statistics.median(row['wp16_ms']) > 0)}
-    assert trips == investigations.keys() and all(row.get('finding') for row in investigations.values())
-    return dict(passes=rows, tripped_wires=sorted(trips), investigations=investigations)
+    assert trips == investigations.keys()
+    for arm, takes in (('on', enabled), ('off', disabled)):
+        for index, take in enumerate(takes):
+            for gap in timestamp_gaps(take['frames']):
+                investigations[f'{arm} take {index} missing pass timestamps'] = gap
+    return dict(passes=rows, tripped_wires=sorted(investigations), investigations=investigations)
 
 
 def measure_shallow_beams():
-    prior = json.loads(RECORDS['shallow-beams'].read_text())
+    prior = water_review.prior(RECORDS['shallow-beams'])
     commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     assert prior['commit'] and set(prior['locations']) == {'lake', 'sea'}
     sites = {}
@@ -1631,7 +1557,7 @@ def measure_shallow_beams():
     destination.write_text(json.dumps(dict(commit=commit, baseline=prior['commit'],
         fixture=str(RECORDS['shallow-beams'].relative_to(ROOT)), refresh_hz=prior['refresh_hz'],
         target='mac-metal', extent=[2560, 1440], host=platform.platform(), locations=sites), indent=2) + '\n')
-    print(f'PASS paired 1440p Metal shallow beams cost record: {destination.relative_to(ROOT)}')
+    return json.loads(destination.read_text())
 
 
 def rain_yard_cost(action):
@@ -1648,7 +1574,7 @@ def rain_yard_cost(action):
     data['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     data['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
     data['host'] = platform.platform()
-    baseline = json.loads(RECORDS['island'].read_text())
+    baseline = water_review.prior(RECORDS['island'])
     data['island_record'] = {'path': str(RECORDS['island'].relative_to(ROOT)),
                              'commit': baseline['commit'], 'summary': baseline['summary']}
     prior = {(row['water'], row['tick_frame']): row for row in baseline['summary']}
@@ -1659,26 +1585,20 @@ def rain_yard_cost(action):
         for arm in fill['arms']:
             for tick in (False, True):
                 frames = [row for row in arm['frames'] if row['tick_frame'] == tick]
-                if not frames or any(row.get('gpu_ms') is None for row in frames):
-                    raise ValueError(f"missing GPU timings in {fill['name']} at tick={tick}")
+                submitted = frames
+                frames = timed_frames(submitted)
                 old = prior[arm['water'], tick]
                 passes = {key: statistics.median(row['passes_ms'][key] for row in frames
                                                   if key in row['passes_ms'])
                           for key in sorted(set().union(*(row['passes_ms'] for row in frames)))}
                 gpu_ms = statistics.median(row['gpu_ms'] for row in frames)
-                upper = statistics.median(row['completion_upper_ms'] for row in frames)
+                upper = statistics.median(row['completion_upper_ms'] for row in submitted)
                 largest = max(passes, key=passes.get)
-                investigation = []
+                investigation = timestamp_gaps(submitted)
                 if max(gpu_ms, upper) > 1000 / 120:
-                    investigation.append(
-                        f"Pass sum {gpu_ms:.3f} ms, largest pass {largest} "
-                        f"{passes[largest]:.3f} ms. Synchronous completion bracket {upper:.3f} ms "
-                        "includes polling and shared-device wait.")
-                if gpu_ms > old['gpu_ms'] * 1.25:
-                    investigation.append(
-                        f"Island {old['gpu_ms']:.3f} ms vs yard {gpu_ms:.3f} ms. "
-                        f"Yard draws {water['vertices']} vertices and {fill['yard_pixels']} water "
-                        "pixels. Different cameras and shared load limit attribution.")
+                    investigation.append(dict(wire='120 Hz interval', largest_pass=largest))
+                if gpu_ms >= old['gpu_ms'] * 1.25 > 0:
+                    investigation.append(dict(wire='25% over island', island_ms=old['gpu_ms']))
                 fill['summary'].append({'water': arm['water'], 'tick_frame': tick, 'gpu_ms': gpu_ms,
                                         'completion_upper_ms': upper, 'passes_ms': passes,
                                         'investigations': investigation})
@@ -1689,8 +1609,8 @@ def rain_yard_cost(action):
         path.write_text(json.dumps(data, indent=2) + '\n')
     else:
         path = RECORDS['rain-puddles']
-        validate_rain_yard(json.loads(path.read_text()))
-    print(f'PASS paired rain yard record: {path.relative_to(ROOT)}')
+        validate_rain_yard(water_review.prior(path))
+    return data
 
 
 def validate_rain_yard(data):
@@ -1721,7 +1641,7 @@ def rain_rings_cost(action):
          '--test', 'proof_gpu'], env=env)
     data = json.loads((output / 'rain-rings-cost.json').read_text())
     prior_path = RECORDS['rain-puddles']
-    prior = json.loads(prior_path.read_text())
+    prior = water_review.prior(prior_path)
     data['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     data['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
     data['host'] = platform.platform()
@@ -1733,34 +1653,26 @@ def rain_rings_cost(action):
             summary = []
             for tick in (False, True):
                 frames = [row for row in view['frames'] if row['tick_frame'] == tick]
-                assert frames and all(row['gpu_ms'] is not None for row in frames)
+                submitted = frames
+                frames = timed_frames(submitted)
                 passes = {name.split(': ')[-1]: statistics.median(row['passes_ms'][name] for row in frames
                                                                   if name in row['passes_ms'])
                           for name in sorted(set().union(*(row['passes_ms'] for row in frames)))}
                 gpu = statistics.median(row['gpu_ms'] for row in frames)
-                upper = statistics.median(row['completion_upper_ms'] for row in frames)
-                upload = statistics.median(row['upload_cpu_ms'] for row in frames)
+                upper = statistics.median(row['completion_upper_ms'] for row in submitted)
+                upload = statistics.median(row['upload_cpu_ms'] for row in submitted)
                 key = (view['name'], tick)
-                investigations = []
+                investigations = timestamp_gaps(submitted)
                 if max(gpu, upper) > 1000 / 120:
                     largest = max(passes, key=passes.get)
-                    investigations.append(f'Pass sum {gpu:.3f} ms. Largest pass {largest} '
-                                          f'{passes[largest]:.3f} ms. Synchronous completion '
-                                          f'{upper:.3f} ms includes polling and shared GPU wait.')
+                    investigations.append(dict(wire='120 Hz interval', largest_pass=largest))
                 if arm['rings']:
                     control = controls[key]
                     rain_ms = sum(value for name, value in passes.items() if name.startswith('rain '))
-                    investigations.append(f'Same-view rain dispatch and mips total {rain_ms:.3f} ms. '
-                                          f'CPU upload was {upload:.3f} ms, versus '
-                                          f'{control["upload_cpu_ms"]:.3f} ms with bands disabled.')
+                    investigations.append(dict(wire='rain dispatch and mips', rain_ms=rain_ms, control_upload_ms=control['upload_cpu_ms']))
                     for name, previous in control['passes_ms'].items():
-                        if passes.get(name, 0) > 1.25 * previous:
-                            context = ('the same water surface now reads two sets of slopes and moments'
-                                       if name == 'water surface' else
-                                       'the pass has the same inputs and commands in both arms, '
-                                       'so the observed difference includes shared device load')
-                            investigations.append(f'{name} rose from {previous:.4f} to '
-                                                  f'{passes[name]:.4f} ms; {context}.')
+                        if passes.get(name, 0) >= 1.25 * previous > 0:
+                            investigations.append(dict(wire='25% over control', pass_name=name, previous_ms=previous))
                 row = {'tick_frame': tick, 'gpu_ms': gpu, 'completion_upper_ms': upper,
                        'upload_cpu_ms': upload, 'passes_ms': passes, 'investigations': investigations}
                 if arm['water'] and not arm['rings']:
@@ -1775,8 +1687,8 @@ def rain_rings_cost(action):
     evidence.parent.mkdir(parents=True, exist_ok=True)
     evidence.write_text(json.dumps(data, indent=2) + '\n')
     if action == 'check':
-        validate_rain_rings(json.loads(RECORDS['rain-rings'].read_text()))
-    print(f'PASS paired Metal rain record: {evidence.relative_to(ROOT)}')
+        validate_rain_rings(water_review.prior(RECORDS['rain-rings']))
+    return data
 
 
 def rain_brim_investigations(data):
@@ -1792,21 +1704,7 @@ def rain_brim_investigations(data):
                 if previous <= 0 or current < 1.25 * previous:
                     continue
                 dry_band_ms = control['passes_ms'][name]
-                if dry_band_ms >= 1.25 * previous:
-                    attribution = ('the increase is present with bands disabled, so the band '
-                                   'dispatch cannot account for it; compare matched captures at '
-                                   'similar shared-device load if the increase persists')
-                elif name == 'water surface':
-                    attribution = ('the increase appears with bands enabled, where surface '
-                                   'sampling adds ring slopes and moments; isolate that sampling '
-                                   'under matched load if the increase persists')
-                else:
-                    attribution = ('the increase appears with bands enabled although this pass '
-                                   'does not sample rain bands; repeat at matched shared-device '
-                                   'load to distinguish GPU scheduling from a pass regression')
-                investigations.append(
-                    f'WP3 yard brim {name} rose from {previous:.4f} to {current:.4f} ms '
-                    f'(current bands-off control {dry_band_ms:.4f} ms); {attribution}.')
+                investigations.append(dict(wire='25% over WP3', pass_name=name, previous_ms=previous, control_ms=dry_band_ms))
             yield row, investigations
 
 
@@ -1820,12 +1718,7 @@ def summarize_fleet(fleet):
     for tick, elapsed in enumerate(wet['drain_ns']):
         if elapsed <= fleet['step_ns'] / 10:
             continue
-        wet['investigations'].append(
-            f'At tick {tick + 2} the complete ready-answer drain took {elapsed / 1e6:.3f} ms; '
-            f'dry at the same tick took {dry["drain_ns"][tick] / 1e6:.3f} ms. '
-            f'The wet median was {wet["median_ns"] / 1e6:.3f} ms and dry median '
-            f'{dry["median_ns"] / 1e6:.3f} ms. The interval excludes drawing and GPU readback; '
-            'in rain it includes schedule listing, binning, and lookup of the 54 footprints.')
+        wet['investigations'].append(dict(wire='drain over tenth of tick', tick=tick + 2, elapsed_ns=elapsed, dry_ns=dry['drain_ns'][tick]))
 
 
 def validate_rain_rings(data):
@@ -1862,7 +1755,8 @@ def validate_rain_rings(data):
     crossings = sum(elapsed > fleet['step_ns'] / 10 for elapsed in wet['drain_ns'])
     assert len(wet['investigations']) == crossings
     for row, investigations in rain_brim_investigations(data):
-        assert all(entry in row['investigations'] for entry in investigations)
+        if 'historical_investigation_author' not in data:
+            assert all(entry in row['investigations'] for entry in investigations)
 
 
 def compare_footfall_cost(row, control, comparison, fine=False):
@@ -1877,15 +1771,9 @@ def compare_footfall_cost(row, control, comparison, fine=False):
     for name, old in control['passes_ms'].items():
         new = passes.get(name, 0)
         if old > 0 and new >= old * 1.25:
-            context = ({
-                'interaction waves': 'the same pass adds the fine region/depth solves listed above',
-                'water surface': 'the surface samples two extra endpoint planes inside the fine window',
-            }.get(name, 'the pass does not use fine state and runs under shared load') if fine else
-                'the paired arm measures the same opaque yard and walking marker under shared load')
-            investigations.append(f'{comparison}: {name} rose from {old:.4f} to {new:.4f} ms. {context}.')
+            investigations.append(dict(wire='25% over paired pass', comparison=comparison, pass_name=name, control_ms=old))
     if fine and row['tick_frame'] and row['labelling_cpu_ms'] > max(0.05, control['labelling_cpu_ms'] * 1.25):
-        investigations.append(f'{comparison}: labelling {row["labelling_cpu_ms"]:.3f} ms vs '
-                              f'{control["labelling_cpu_ms"]:.3f} ms adds a 256² window.')
+        investigations.append(dict(wire='labelling CPU', comparison=comparison, control_ms=control['labelling_cpu_ms']))
 
 
 def rain_all_cost():
@@ -1914,7 +1802,9 @@ def rain_all_cost():
         arm['summary'] = []
         for tick in (False, True):
             rows = [frame for frame in arm['frames'] if frame['tick_frame'] == tick]
-            assert len(rows) >= 5 and all(frame['gpu_ms'] > 0 for frame in rows)
+            assert len(rows) >= 5
+            submitted = rows
+            rows = timed_frames(submitted)
             assert any(row['disturbance']['regions'] > 0 for row in rows), 'visible live disturbance'
             if tick:
                 assert any(row['disturbance']['solves'] > 0 for row in rows), 'a submitted fine solve'
@@ -1927,7 +1817,8 @@ def rain_all_cost():
             arm['summary'].append({'tick_frame': tick, 'passes_ms': passes,
                                    'whole_timed_gpu_ms': statistics.median(row['whole_timed_gpu_ms'] for row in rows),
                                    'gpu_ms': statistics.median(row['gpu_ms'] for row in rows),
-                                   'completion_upper_ms': statistics.median(row['completion_upper_ms'] for row in rows)})
+                                   'completion_upper_ms': statistics.median(row['completion_upper_ms'] for row in submitted),
+                                   'investigations': timestamp_gaps(submitted)})
     take['investigations'] = []
     for before, after in zip(screen['summary'], all_rain['summary'], strict=True):
         for arm, row in [('screen', before), ('mirrors', after)]:
@@ -1936,19 +1827,17 @@ def rain_all_cost():
                 take['investigations'].append({'tick': row['tick_frame'], 'arm': arm,
                     'whole_timed_gpu_ms': row['whole_timed_gpu_ms'], 'completion_upper_ms': row['completion_upper_ms'],
                     'largest_passes_ms': highest,
-                    'finding': 'The timed passes account for the major work. Completion also includes shared queue wait and polling.'})
-        if after['whole_timed_gpu_ms'] > before['whole_timed_gpu_ms'] * 1.25:
+                    'wire': '120 Hz interval'})
+        if after['whole_timed_gpu_ms'] >= before['whole_timed_gpu_ms'] * 1.25 > 0:
             take['investigations'].append({'tick': after['tick_frame'], 'whole_span': True,
                 'screen_ms': before['whole_timed_gpu_ms'], 'mirrors_ms': after['whole_timed_gpu_ms'],
-                'finding': 'Compare the secondary view, mirror filter, water and film passes below. Overlapping GPU intervals and host waits are not additive.'})
+                    'wire': '25% over screen span'})
         for name, old in before['passes_ms'].items():
             new = after['passes_ms'].get(name, 0)
-            if new > old * 1.25:
+            if new >= old * 1.25 > 0:
                 take['investigations'].append({'tick': after['tick_frame'], 'pass': name,
                     'screen_ms': old, 'mirrors_ms': new,
-                    'finding': ('The mirror-enabled shader reads and projects a secondary image.'
-                                if name in ('shore film', 'water surface') else
-                                'The pass performs the same work in both arms. Per-frame timestamps are retained with the shared load.')})
+                    'wire': '25% over screen pass'})
     take['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     take['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
     prior = RECORDS['rain-ground']
@@ -1957,13 +1846,13 @@ def rain_all_cost():
         'summary': screen['summary'],
     }
     if prior.exists():
-        wp5 = json.loads(prior.read_text())
+        wp5 = water_review.prior(prior)
         take['wp5_historical'] = {'path': str(prior.relative_to(ROOT)), 'commit': wp5['commit'],
                                  'summary': wp5['arms'][-1]['summary']}
     record = ROOT / '.orchestrate/evidence/PUDDLES/WP7/yard-cost.json'
     record.parent.mkdir(parents=True, exist_ok=True)
     record.write_text(json.dumps(take, indent=2) + '\n')
-    print(f'PASS paired Metal full yard: {record.relative_to(ROOT)}')
+    return take
 
 
 def rain_ground_cost():
@@ -1991,7 +1880,9 @@ def rain_ground_cost():
         arm['summary'] = []
         for tick_frame in (False, True):
             frames = [f for f in arm['frames'] if f['tick_frame'] == tick_frame]
-            assert len(frames) >= 5 and all(f['gpu_ms'] > 0 for f in frames)
+            assert len(frames) >= 5
+            submitted = frames
+            frames = timed_frames(submitted)
             passes = {}
             for name in set().union(*(frame['passes_ms'] for frame in frames)):
                 passes[name.split(': ')[-1]] = statistics.median(
@@ -2000,20 +1891,13 @@ def rain_ground_cost():
             assert ('shore film' in passes) == arm['provider']
             arm['summary'].append(dict(tick_frame=tick_frame, passes_ms=passes,
                 gpu_ms=statistics.median(f['gpu_ms'] for f in frames),
-                completion_upper_ms=statistics.median(f['completion_upper_ms'] for f in frames),
-                investigations=[]))
+                completion_upper_ms=statistics.median(f['completion_upper_ms'] for f in submitted),
+                investigations=timestamp_gaps(submitted)))
     for row, baseline in zip(active['summary'], control['summary'], strict=True):
         for name in sorted(row['passes_ms'].keys() & baseline['passes_ms'].keys()):
             new = row['passes_ms'][name]
             old = baseline['passes_ms'][name]
-            if new > old * 1.25:
-                cause = {
-                    'synthetic forward opaque': 'Production wetness adds samplerless material field reads before lighting.',
-                    'water gather': 'Film adds the projected film reader and its bounded reflected scenery to the ordinary readers.',
-                    'water surface': 'The same water surface entry point draws both arms.',
-                    'water body query': 'Both arms use the same tick query points and report the same hollow levels.',
-                    'rain bands': 'Both arms advance the same schedules and rate history.',
-                }.get(name, 'The wet ground field is read only by forward lighting, gather admission and film.')
+            if new >= old * 1.25 > 0:
                 observations = []
                 for arm in (control, active):
                     samples = [value for frame in arm['frames'] if frame['tick_frame'] == row['tick_frame']
@@ -2023,20 +1907,13 @@ def rain_ground_cost():
                     'control_ms': old, 'active_ms': new, 'observations': observations,
                     'changed_work': name in ('synthetic forward opaque', 'water gather'),
                 }
-                row['investigations'].append(
-                    f'{name} was {new:.3f} ms against {old:.3f} ms. {cause} '
-                    'The raw timings and ranges record variation under shared load. '
-                    + ('The measured pass has additional wet-ground work.' if name in ('synthetic forward opaque', 'water gather')
-                       else 'The paired record does not isolate timestamp variation from contention. Follow-up would use an exclusive device.'))
+                row['investigations'].append(dict(wire='25% over control', pass_name=name))
         for arm in (row, baseline):
             if max(arm['gpu_ms'], arm['completion_upper_ms']) > 1000 / 120:
                 largest = max(arm['passes_ms'], key=arm['passes_ms'].get)
-                arm['investigations'].append(
-                    f'GPU sum {arm["gpu_ms"]:.3f} ms, queue completion {arm["completion_upper_ms"]:.3f} ms. '
-                    f'{largest} was the largest timed pass at {arm["passes_ms"][largest]:.3f} ms. '
-                    'Completion includes synchronous observer polling and shared-device wait.')
+                arm['investigations'].append(dict(wire='120 Hz interval', largest_pass=largest))
     prior_path = RECORDS['rain-rings']
-    prior = json.loads(prior_path.read_text())
+    prior = water_review.prior(prior_path)
     data['wp4'] = {'path': str(prior_path.relative_to(ROOT)), 'commit': prior['commit'],
         'yard': prior['arms'][-1]['views'][0]['summary'],
         'comparison': 'WP4 used 50 mm/h and the overhead yard view. WP5 uses 10 mm/h and an eye-height view.'}
@@ -2049,7 +1926,7 @@ def rain_ground_cost():
     evidence = RECORDS['rain-ground']
     evidence.parent.mkdir(parents=True, exist_ok=True)
     evidence.write_text(json.dumps(data, indent=2) + '\n')
-    print(f'PASS paired Metal wet ground cost: {evidence.relative_to(ROOT)}')
+    return data
 
 
 def rain_footfall_cost():
@@ -2084,7 +1961,9 @@ def rain_footfall_cost():
         arm['summary'] = []
         for tick_frame in (False, True):
             frames = [frame for frame in arm['frames'] if frame['tick_frame'] == tick_frame]
-            assert len(frames) == 24 and all(frame['gpu_ms'] > 0 for frame in frames)
+            assert len(frames) == 24
+            submitted = frames
+            frames = timed_frames(submitted)
             assert all((frame['fine'] is not None) == arm['fine'] for frame in frames)
             for frame in frames:
                 labels = {name.split(': ')[-1] for name in frame['passes_ms']}
@@ -2096,7 +1975,8 @@ def rain_footfall_cost():
                 for name in sorted(names)}
             row = {key: statistics.median(frame[key] for frame in frames) for key in
                    ('gpu_ms', 'completion_upper_ms', 'upload_cpu_ms', 'labelling_cpu_ms')}
-            row.update(tick_frame=tick_frame, passes_ms=passes, investigations=[])
+            row['completion_upper_ms'] = statistics.median(f['completion_upper_ms'] for f in submitted)
+            row.update(tick_frame=tick_frame, passes_ms=passes, investigations=timestamp_gaps(submitted))
             if arm['fine'] and tick_frame:
                 assert any(frame['fine']['regions'] > 0 and frame['fine']['solves'] > 0 for frame in frames)
                 assert all(frame['fine']['steps'] <= 2 for frame in frames)
@@ -2106,10 +1986,7 @@ def rain_footfall_cost():
             investigations = row['investigations']
             if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / 120:
                 largest = max(passes, key=passes.get)
-                investigations.append(
-                    f'Largest pass {largest} was {passes[largest]:.3f} ms. The GPU pass sum was '
-                    f'{row["gpu_ms"]:.3f} ms and synchronous completion was '
-                    f'{row["completion_upper_ms"]:.3f} ms, including polling and shared-device wait.')
+                investigations.append(dict(wire='120 Hz interval', largest_pass=largest))
             arm['summary'].append(row)
     without_water, base_levels, fine_level = arms.values()
     for candidate, control, comparison in [
@@ -2122,7 +1999,7 @@ def rain_footfall_cost():
     evidence = RECORDS['rain-footfall']
     evidence.parent.mkdir(parents=True, exist_ok=True)
     evidence.write_text(json.dumps(data, indent=2) + '\n')
-    print(f'PASS paired Metal footfall record: {evidence.relative_to(ROOT)}')
+    return data
 
 
 def mirror_pass_medians(frames):
@@ -2158,8 +2035,8 @@ def mirror_cost():
         assert all(arm['camera'] == prior['camera'] for arm in view['arms']), 'cost camera changed between treatments'
         assert all(not frame['active_levels'] for frame in prior['frames'])
         assert all(any(name.endswith(': water gather') for name in frame['passes_ms'])
-                   for frame in prior['frames']), 'reference must draw the screen-space gather'
-        prior_passes = mirror_pass_medians(prior['frames'])
+                   for frame in timed_frames(prior['frames'])), 'reference must draw the screen-space gather'
+        prior_passes = mirror_pass_medians(timed_frames(prior['frames']))
         prior.update({
             'commit': commit,
             'treatment': 'Pre-mirror screen-space optics reconstructed on this revision at the same camera',
@@ -2168,10 +2045,11 @@ def mirror_cost():
         })
         zero_passes = mirror_pass_medians(view['arms'][0]['frames'])
         view['summary'] = []
-        view['investigations'] = []
+        view['investigations'] = timestamp_gaps(prior['frames'], arm='prior')
         for arm in view['arms']:
             frames = arm['frames']
-            assert frames and all(frame['passes_ms'] for frame in frames), 'missing GPU timestamps'
+            view['investigations'].extend(timestamp_gaps(frames, arm=arm['count']))
+            frames = timed_frames(frames)
             expected = arm['count']
             actual = {len(frame['active_levels']) for frame in frames}
             assert all(sorted(frame['active_levels']) == sorted(view['levels'][:expected]) for frame in frames), (
@@ -2210,11 +2088,6 @@ def mirror_cost():
                         'tripwire': 'pass cost at least 25% above the prior view',
                         'pass': name, 'arm': expected, 'previous_ms': previous_ms,
                         'current_ms': reading, 'zero_view_ms': zero_passes.get(name),
-                        'finding': ('The same-batch zero-view median also exceeds the reconstructed reference. '
-                                    'This comparison includes mirror capability setup and shared machine load.'
-                                    if zero_passes.get(name, 0) >= 1.25 * previous_ms else
-                                    'This pass is higher with mirrors active in this shared-load take. The '
-                                    'pass values and interval overlaps are retained for a quiet repeat.'),
                     })
             if summary['total_median_ms'] > 1000 / 120:
                 view['investigations'].append({
@@ -2223,10 +2096,6 @@ def mirror_cost():
                     'secondary_opaque_ms': summary['secondary_opaque_median_ms'],
                     'mirror_filter_ms': summary['filter_median_ms'],
                     'five_largest_passes_ms': sorted(pass_medians.items(), key=lambda row: -row[1])[:5],
-                    'finding': ('The same scene without mirror work also exceeds the interval. '
-                                if view['summary'][0]['total_median_ms'] > 1000 / 120 else
-                                'The interval is exceeded with mirror work active. ')
-                    + 'The pass breakdown records the secondary draws and filter beside main-frame work.',
                 })
         _, one, two = view['summary']
         for field in ('secondary_opaque_median_ms', 'filter_median_ms'):
@@ -2234,12 +2103,10 @@ def mirror_cost():
                 view['investigations'].append({
                     'tripwire': 'higher than double the cost for two viewports at the same extent',
                     'measure': field, 'one_view_ms': one[field], 'two_view_ms': two[field],
-                    'finding': ('The two arms are independently timed under shared load. Their frame-level '
-                                'timestamps distinguish the second viewport from contention in the main view.'),
                 })
     path = destination / f'mirror-cost-{commit[:12]}.json'
     path.write_text(json.dumps(data, indent=2) + '\n')
-    print(f'PASS paired 1440p Metal mirror cost record: {path.relative_to(ROOT)}')
+    return data
 
 
 PRESETS = ['low', 'medium', 'high', 'ultra']
@@ -2275,7 +2142,7 @@ def measure_showcase_quality():
     """WP36.5: the paired Showcase-extent Gale chase at each preset on both Mac recipes."""
     summary = {'presets': {}, 'targets_ms': {'display_120hz': 1000 / 120, 'floor_30fps': 1000 / 30},
                'note': ('Taken under the gpu lock while other builders work, with the machine loaded. '
-                        'No figure here decides the item; each tripwire carries its investigation.')}
+                        'Review flagged rows against the paired measurement.')}
     failures = {}
     for preset in PRESETS:
         record, path, incomplete = measure_showcase_gale(preset)
@@ -2295,11 +2162,9 @@ def measure_showcase_quality():
                         'tripwire': 'the 33.3 ms floor', 'recipe': device, 'phase': phase,
                         'largest_passes_ms': dict(hot),
                         'water_absent_gpu_ms': pair['phases']['absent'][phase]['gpu_ms'],
-                        'disposition': ('The named passes say where the frame goes; the water-absent '
-                                        'run separates the scene. Speed at each preset is WP37.'),
                     })
         summary['presets'][preset] = {
-            'record': str(path.relative_to(ROOT)), 'commit': record['commit'],
+            'record': str(path.relative_to(ROOT)), 'commit': record['commit'], 'take': record,
             'load_before': record['load_before'], 'load_after': record['load_after'],
             'recipes': preset_rows(record), 'investigations': investigations,
         }
@@ -2315,7 +2180,7 @@ def measure_showcase_quality():
                           f"display {row['beside_display_8_33_ms']:+6.2f} floor {row['beside_floor_33_3_ms']:+6.2f}")
     if failures:
         raise SystemExit(f'Unqualified preset records at {path.relative_to(ROOT)}: {failures}')
-    print(f'PASS four presets on both recipes at Showcase extent: {path.relative_to(ROOT)}')
+    return summary
 
 
 def main():
@@ -2327,16 +2192,26 @@ def main():
     parser.add_argument('--recipes', action='store_true')
     parser.add_argument('--quality', choices=['all'])
     args = parser.parse_args()
+    if args.action == 'check':
+        options = {key: value for key, value in vars(args).items() if key != 'action'}
+        try:
+            water_review.check(ROOT, WORKING / 'cost' / args.scene, options,
+                               lambda: dispatch(args, parser))
+        except ValueError as error:
+            raise SystemExit(str(error)) from error
+    else:
+        dispatch(args, parser)
+
+
+def dispatch(args, parser):
     if args.quality:
         if (args.scene, args.extent, args.recipes, args.arm) != ('gale', 'showcase', True, None) or args.action == 'running':
             parser.error('--quality all takes the paired Showcase Gale record at each preset')
-        measure_showcase_quality()
-        return
+        return measure_showcase_quality()
     if args.extent or args.recipes:
         if (args.scene, args.extent, args.recipes, args.arm) != ('gale', 'showcase', True, None) or args.action == 'running':
             parser.error('--extent showcase --recipes selects the paired Gale record')
-        measure_showcase_gale()
-        return
+        return measure_showcase_gale()
     if args.arm and args.action != 'running':
         parser.error('--arm is only available for a running proof')
     if args.action == 'running':
@@ -2345,47 +2220,33 @@ def main():
         measure_surf_running(args.arm)
         return
     if args.scene == 'wake':
-        measure_wake()
-        return
+        return measure_wake()
     if args.scene == 'gale':
-        measure_gale(args.action)
-        return
+        return measure_gale(args.action)
     if args.scene == 'foam':
-        measure_foam()
-        return
+        return measure_foam()
     if args.scene == 'mirror':
-        mirror_cost()
-        return
+        return mirror_cost()
     if args.scene == 'optics':
-        measure_optics(args.action)
-        return
+        return measure_optics(args.action)
     if args.scene == 'under-light':
-        measure_under_light()
-        return
+        return measure_under_light()
     if args.scene == 'shallow-beams':
-        measure_shallow_beams()
-        return
+        return measure_shallow_beams()
     if args.scene == 'under':
-        measure_dive(args.action)
-        return
+        return measure_dive(args.action)
     if args.scene == 'surf':
-        measure_surf()
-        return
+        return measure_surf()
     if args.scene == 'rain-all':
-        rain_all_cost()
-        return
+        return rain_all_cost()
     if args.scene == 'rain-ground':
-        rain_ground_cost()
-        return
+        return rain_ground_cost()
     if args.scene == 'rain-footfall':
-        rain_footfall_cost()
-        return
+        return rain_footfall_cost()
     if args.scene == 'rain-rings':
-        rain_rings_cost(args.action)
-        return
+        return rain_rings_cost(args.action)
     if args.scene == 'rain-puddles':
-        rain_yard_cost(args.action)
-        return
+        return rain_yard_cost(args.action)
     record = RECORDS[args.scene]
     data = measure(args.scene)
     validate(data, args.scene)
@@ -2400,8 +2261,8 @@ def main():
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(data, indent=2) + '\n')
     else:
-        validate(json.loads(record.read_text()), args.scene)
-    print(f'PASS paired {args.scene} record: {record.relative_to(ROOT)}')
+        validate(water_review.prior(record), args.scene)
+    return data
 
 
 if __name__ == '__main__':

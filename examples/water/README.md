@@ -51,8 +51,20 @@ For a portable Metal comparison, set `THRUM_RECIPE=portable THRUM_WATER_RECIPE=p
 on the fixed capture.
 
 `python3 scripts/water_cost.py record --scene first-frame`, also under the GPU lock, records the
-paired capture-off run. `check` takes a fresh measurement and validates the committed record;
-timings themselves are investigation tripwires rather than pass thresholds. The cost tool cooks
+paired capture-off run. `check` validates the comparison and judges the latest matching take under
+`.orchestrate/evidence/WATERS/cost/<scene>/`. Commit measured inputs before checking. If no reusable
+take exists, it measures once. Uncommitted water changes always force a new take. A missing timing
+group fails. A partial batch or an expensive frame leaves an open flag. To answer flags, write the
+printed sibling `.take.dispositions.json` with the printed record ID and exact flags, then repeat
+the same command. For example, with the actual ID, flag names and finding substituted,
+
+```json
+{"record":"ID","dispositions":[{"flags":["FLAG"],"finding":"The dry control also exceeded the interval.","follow_up":"WATERS WP37"}]}
+```
+
+One finding may cover several flags. The check rejects stale flags, changed records and copied
+responses. To deliberately take another sample, move the matching take and answers out of the
+scene folder. The cost tool cooks
 the calibration float and keeps it in both arms at identical world times, so only water differs.
 
 ## Optics

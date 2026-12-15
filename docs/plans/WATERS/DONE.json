@@ -2810,7 +2810,7 @@
     {
       "id": "WP41",
       "name": "A water cost tripwire that trips is answered by what its builder found, and never by the script",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "As honest as a performance dashboard a studio trusts: a regression shows as open until someone has said what caused it.",
       "items": [
@@ -2820,8 +2820,8 @@
           "check": "python3 -m unittest discover -s scripts -p test_water_cost.py -k disposition",
           "ask": "1. Search `scripts/water_cost.py` for text that explains or excuses a measurement. Does any path attach such text to a tripwire that tripped without it having come from the builder's file? The answer must be no. 2. List the tripwires from the code: is each closed only by a disposition in the judged record's own file? The answer must be yes. 3. Once a record's flags are answered and the water's sources stay as they were, can anything a later run measures, or the load it runs under, change what `check` returns? The answer must be no. 4. Would a change to the water's crates, shaders or scene content, or to the script, make the next `check` measure again and leave the earlier answers closing nothing? The answer must be yes. 5. Could a figure now fail a work package by its size alone? The answer must be no.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/WATERS/WP41/WP41.md",
           "verdict": "",
           "review": ""
         }

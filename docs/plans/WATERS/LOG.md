@@ -2939,3 +2939,28 @@
   [Metal and Chrome sequences, limits and probes](../../../.orchestrate/evidence/WATERS/WP36/receiver/README.md).
 - 2026-12-15 User via the lead: “4. Water meets a rock without a moving dotted rim at Medium quality, with the current kept; high water with caustics hides it, spatial sampling alone doesn't.” “The owner wants convincing free exploration in every direction, judged against shipped high-end games, with motion quality first. Keep the existing work's priorities.” “Prove each outcome on Thrum-owned scenes on Metal and Chrome.”
   Traced the moving dotted rim at `Preset::Medium` (`water.gather_resolution_divisor = 2`, caustics off, scene mirrors off) to `optics/gather.wgsl` point-sampling one pixel `(2x + 1, 2y + 1)` per `2×2` block: when that pixel hits dry above-water rock while neighbouring water pixels pass the full-resolution depth test, `water_optical_paths` rejects the sample, zeroes `behind` and leaves `edge_depth` at chart bed depth so sheet opacity and contact whitewater snap to `1.0` on `2×2` corners and crawl as waves move. Planned WP53 ([design](DESIGN.md#rock-waterline-contact-at-reduced-gather-resolution-wp53)) immediately after round-one WP41 and ahead of WP49, leaving in-progress WP36 untouched.
+
+## 15 December 2026 — water takeover, before implementation
+
+Keep the connected bed and body queries, wind and current bands, transported foam and shared
+optics. The current survives a moving crossing. Looking across it, though, the forest loses its
+weight in the water and bright points crawl at rock contacts. Judge the return walk as carefully
+as the sunlit approach. Extend reflected scene coverage across sloping reaches, test depth rejection
+at the rock separately from caustics, and spend detail where the wet surface actually projects.
+
+Keep RIVERS' steady solve for chart preparation. A sequence of steady charts alone cannot account
+for stored water. Advance volumes and signed exchanges from one tick endpoint, publish the resulting
+levels to queries and drawing, and use the same transferred mass for hull loading and the same
+discharge for visible jets. Bound work by active openings and reaches. Presentation quality may
+change sampling and spray density without changing how fast a vessel fills.
+
+First keep WP41's command and dependency identity and make a flagged record require a real finding.
+Then exercise filling, puncture, flooding and draining on a small owned scene, including downstream
+response and flotation. Follow the moving camera through wakes, spray, bank reflections and contact
+into a day cycle on Metal and Chrome. Compare preset costs with equal observers, separately from
+unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims open until observed.
+
+- 15 December 2026, WP41.1. The unchanged cost CLI now saves a complete take before asking for
+  findings. It reuses that take across unrelated commits, rejects copied answers and never writes
+  its own dispositions. Eight script tests passed, including the four disposition cases. No timing
+  or visual claim. [Proof](../../../.orchestrate/evidence/WATERS/WP41/WP41.md).
