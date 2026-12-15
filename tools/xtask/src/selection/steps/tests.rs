@@ -186,3 +186,330 @@ fn step_selection_reads_the_registered_rule_packages() {
                 [packages.b]\nrule_package = false\n[packages.c]\nrule_package=true\n[other]\nrule_package = true\n";
     assert_eq!(super::rule_packages(text), ["a", "c"]);
 }
+
+fn assert_dev_dep_reach(graph: &Graph) {
+    use crate::selection::{Selection as RustSelection, package_inputs};
+
+    let rust_packages = |path: &str| -> Vec<String> {
+        match chosen(&[path]).rust {
+            RustSelection::Packages(pkgs) => pkgs.into_keys().collect(),
+            RustSelection::Whole(why) => {
+                panic!("expected narrowed package selection for {path}, got whole: {why}")
+            }
+        }
+    };
+
+    for path in [
+        "crates/thrum-cook/src/lib.rs",
+        "crates/thrum-asset-gpu/src/lib.rs",
+    ] {
+        let pkgs = rust_packages(path);
+        for excluded in [
+            "thrum-core",
+            "thrum-sim2d",
+            "thrum-audio",
+            "thrum-transport",
+        ] {
+            assert!(
+                !pkgs.iter().any(|p| p == excluded),
+                "{path} must not select {excluded}; selected {pkgs:?}"
+            );
+        }
+    }
+
+    let render_pkgs = rust_packages("crates/thrum-render/src/atmosphere/model.rs");
+    assert!(
+        render_pkgs.len() < 40,
+        "thrum-render should select fewer than 40 packages, got {}: {render_pkgs:?}",
+        render_pkgs.len()
+    );
+    for excluded in [
+        "thrum-network",
+        "thrum-matches",
+        "thrum-nav",
+        "thrum-npc",
+        "thrum-sim3d",
+    ] {
+        assert!(
+            !render_pkgs.iter().any(|p| p == excluded),
+            "thrum-render must not select {excluded}; selected {render_pkgs:?}"
+        );
+    }
+
+    let sea_inputs = package_inputs(graph, "thrum-sea");
+    assert!(
+        sea_inputs.packages.contains("thrum-render"),
+        "thrum-sea must include thrum-render"
+    );
+    assert!(
+        !sea_inputs.packages.contains("thrum-cook"),
+        "thrum-sea must not cross thrum-render's dev-dep on thrum-cook"
+    );
+}
+
+fn assert_feature_scoped_guards() {
+    for path in [
+        "crates/thrum-render/src/lib.rs",
+        "crates/thrum-cook/src/lib.rs",
+        "crates/thrum-asset/src/lib.rs",
+        "crates/thrum-asset-gpu/src/lib.rs",
+        "crates/thrum-app/src/lib.rs",
+        "crates/thrum-ui/src/lib.rs",
+    ] {
+        let sel = chosen(&[path]);
+        assert!(
+            !sel.steps.runs(Part::Profile2dCheck),
+            "{path} must not select 2D profile guard check: {:?}",
+            sel.steps
+        );
+        assert!(
+            !sel.suites.includes(GAME_RULES),
+            "{path} must not select {GAME_RULES}: {:?}",
+            sel.suites
+        );
+        assert!(
+            !sel.steps.runs(Part::SdkGuidesCheck),
+            "{path} must not select SDK guide examples: {:?}",
+            sel.steps
+        );
+    }
+
+    for path in [
+        "crates/thrum-audio/src/lib.rs",
+        "crates/thrum-network/src/lib.rs",
+        "crates/thrum-transport/src/lib.rs",
+    ] {
+        let sel = chosen(&[path]);
+        assert!(
+            sel.steps.runs(Part::SdkGuidesCheck),
+            "{path} must select SDK guide examples: {:?}",
+            sel.steps
+        );
+        assert!(
+            !sel.steps.runs(Part::Profile2dCheck),
+            "{path} must not select 2D profile guard check: {:?}",
+            sel.steps
+        );
+        assert!(
+            !sel.suites.includes(GAME_RULES),
+            "{path} must not select {GAME_RULES}: {:?}",
+            sel.suites
+        );
+    }
+
+    for path in [
+        "crates/thrum/src/lib.rs",
+        "crates/thrum-core/src/lib.rs",
+        "crates/thrum-sim2d/src/lib.rs",
+        "crates/thrum-controls/src/lib.rs",
+        "crates/thrum-derive/src/lib.rs",
+    ] {
+        let sel = chosen(&[path]);
+        assert!(
+            sel.steps.runs(Part::Profile2dCheck),
+            "{path} must select 2D profile guard check: {:?}",
+            sel.steps
+        );
+        assert!(
+            sel.suites.includes(GAME_RULES),
+            "{path} must select {GAME_RULES}: {:?}",
+            sel.suites
+        );
+    }
+
+    let skylark = chosen(&["examples/skylark/src/lib.rs"]);
+    assert!(
+        skylark.steps.runs(Part::Profile2dCheck),
+        "examples/skylark must select 2D profile guard check: {:?}",
+        skylark.steps
+    );
+}
+
+fn assert_config_tier_lists() {
+    use crate::selection::{Selection as RustSelection, long_tests_feature_packages};
+
+    for config in [
+        ".config/draw-probe-tests.txt",
+        ".config/shared-gpu-checks.tsv",
+        ".config/long-tests.txt",
+    ] {
+        assert!(
+            !SHARED_INPUTS.iter().any(|(name, _)| *name == config),
+            "{config} must not be in SHARED_INPUTS"
+        );
+        let sel = chosen(&[config]);
+        let RustSelection::Packages(pkgs) = &sel.rust else {
+            panic!("{config} must not trigger Selection::Whole: {:?}", sel.rust);
+        };
+        assert!(pkgs.contains_key("xtask"), "{config} must select xtask");
+        assert!(
+            sel.suites.includes("test_gpu_tests_schedule.py"),
+            "{config} must select test_gpu_tests_schedule.py"
+        );
+    }
+
+    let long_tests_text =
+        std::fs::read_to_string(root().join(".config/long-tests.txt")).expect("read long-tests");
+    let expected_feature_pkgs = long_tests_feature_packages(&long_tests_text);
+    assert!(!expected_feature_pkgs.is_empty());
+    let long_sel = chosen(&[".config/long-tests.txt"]);
+    let RustSelection::Packages(long_pkgs) = &long_sel.rust else {
+        panic!(".config/long-tests.txt must not trigger Selection::Whole");
+    };
+    for pkg in &expected_feature_pkgs {
+        assert!(
+            long_pkgs.contains_key(pkg),
+            ".config/long-tests.txt must select feature-line package {pkg}; got {long_pkgs:?}"
+        );
+    }
+    assert!(
+        long_sel.suites.includes("test_repo_check.py"),
+        ".config/long-tests.txt must select test_repo_check.py"
+    );
+}
+
+fn assert_proof_reuse_narrow_reach() {
+    use crate::device_tests::{
+        CaseOutcome, CaseVerdict, DispatchManifest, TestCase,
+        proof::{ProofTiming, check_proof_record, write_proof_record},
+    };
+    use std::{collections::BTreeMap, process::Command};
+
+    // Minimal graph with the exact workspace dev-dep shape: thrum-sea -> thrum-render ->dev thrum-cook.
+    let metadata = r#"{"workspace_root": "/w", "packages": [
+        {"name": "thrum-cook", "manifest_path": "/w/crates/thrum-cook/Cargo.toml", "dependencies": []},
+        {"name": "thrum-render", "manifest_path": "/w/crates/thrum-render/Cargo.toml", "dependencies": [
+            {"name": "thrum-cook", "kind": "dev", "path": "/w/crates/thrum-cook"}
+        ]},
+        {"name": "thrum-sea", "manifest_path": "/w/crates/thrum-sea/Cargo.toml", "dependencies": [
+            {"name": "thrum-render", "kind": null, "path": "/w/crates/thrum-render"}
+        ]}
+    ]}"#;
+    let graph = Graph::from_metadata(metadata).unwrap();
+
+    let temp =
+        std::env::temp_dir().join(format!("thrum-narrow-merge-reach-{}", std::process::id()));
+    drop(std::fs::remove_dir_all(&temp));
+    for rel in [
+        "crates/thrum-sea/src",
+        "crates/thrum-render/src",
+        "crates/thrum-cook/src",
+        ".config",
+    ] {
+        std::fs::create_dir_all(temp.join(rel)).unwrap();
+    }
+    for (rel, body) in [
+        ("crates/thrum-sea/src/lib.rs", "pub fn sea() {}\n"),
+        ("crates/thrum-render/src/lib.rs", "pub fn render() {}\n"),
+        ("crates/thrum-cook/src/lib.rs", "pub fn cook() {}\n"),
+        (".config/device-tests.tsv", "v1\n"),
+        (".config/draw-probe-tests.txt", "v1\n"),
+        (".config/shared-gpu-checks.tsv", "v1\n"),
+        (".config/long-tests.txt", "v1\n"),
+    ] {
+        std::fs::write(temp.join(rel), body).unwrap();
+    }
+    let git = |args: &[&str]| {
+        let status = Command::new("git")
+            .arg("-C")
+            .arg(&temp)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?} failed");
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.name", "Test"]);
+    git(&["config", "user.email", "test@example.com"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "initial"]);
+
+    let case = TestCase {
+        binary: "thrum-sea::it".into(),
+        name: "draws_sea".into(),
+    };
+    let manifest = DispatchManifest {
+        scope: "changed".into(),
+        short_mode: false,
+        packages: Some(BTreeMap::from([("thrum-sea".into(), "touched".into())])),
+        short_reasons: BTreeMap::new(),
+        workspace: vec![case.clone()],
+        draw_probe: vec![],
+        ignored_sdk_sprite: vec![],
+    };
+    let verdicts = vec![CaseVerdict {
+        variant: "workspace",
+        case,
+        outcome: CaseOutcome::Pass,
+        seconds: Some(0.1),
+    }];
+    let timing = ProofTiming {
+        admission: 0.0,
+        build: 0.2,
+        setup: 0.0,
+        execution: 0.1,
+        wall: 0.3,
+    };
+    let record_path = temp.join("proof.json");
+    write_proof_record(
+        &temp,
+        &graph,
+        &record_path,
+        Some("SEA"),
+        &["SEA WP1: sea proof".into()],
+        &manifest,
+        &verdicts,
+        timing,
+        true,
+    )
+    .unwrap();
+
+    // Verify all three .config/ tier lists and thrum-render are hashed while thrum-cook is not.
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&record_path).unwrap()).unwrap();
+    let hashes = saved["input_hashes"].as_object().unwrap();
+    for expected in [
+        "crates/thrum-sea/src/lib.rs",
+        "crates/thrum-render/src/lib.rs",
+        ".config/device-tests.tsv",
+        ".config/draw-probe-tests.txt",
+        ".config/shared-gpu-checks.tsv",
+        ".config/long-tests.txt",
+    ] {
+        assert!(
+            hashes.contains_key(expected),
+            "proof record must hash {expected}"
+        );
+    }
+    assert!(
+        !hashes.contains_key("crates/thrum-cook/src/lib.rs"),
+        "proof record for thrum-sea must not hash thrum-cook"
+    );
+
+    // Editing thrum-cook keeps thrum-sea's proof reusable.
+    std::fs::write(
+        temp.join("crates/thrum-cook/src/lib.rs"),
+        "pub fn cook() -> u32 { 2 }\n",
+    )
+    .unwrap();
+    assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 0);
+
+    // Editing thrum-render invalidates thrum-sea's proof.
+    std::fs::write(
+        temp.join("crates/thrum-render/src/lib.rs"),
+        "pub fn render() -> u32 { 1 }\n",
+    )
+    .unwrap();
+    assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
+
+    drop(std::fs::remove_dir_all(&temp));
+}
+
+#[test]
+fn narrow_merge_reach_on_workspace_graph_and_proof_reuse() {
+    let (graph, _) = checkout();
+    assert_dev_dep_reach(graph);
+    assert_feature_scoped_guards();
+    assert_config_tier_lists();
+    assert_proof_reuse_narrow_reach();
+}

@@ -80,11 +80,7 @@ fn game_rules_selects_the_clippy_profile_and_rustc_wrapper() {
         .unwrap();
     // The test only needs the declaration, not Cargo metadata or a checkout.
     let graph = Graph {
-        packages: vec![Package {
-            name: "thrum-engine".into(),
-            folder: "crates/thrum".into(),
-            dependencies: Vec::new(),
-        }],
+        packages: vec![Package::simple("thrum-engine", "crates/thrum", &[])],
     };
     assert!(inputs.touched(&graph, &[".config/sim2d-profile/clippy.toml".into()]));
     assert!(!inputs.touched(&graph, &[".config/sim2d-profile/other.toml".into()]));
@@ -94,10 +90,8 @@ fn game_rules_selects_the_clippy_profile_and_rustc_wrapper() {
 
 #[test]
 fn declared_suite_package_input_uses_forward_dependencies_not_dependants() {
-    let package = |name: &str, dependencies: &[&str]| Package {
-        name: name.into(),
-        folder: format!("crates/{name}"),
-        dependencies: dependencies.iter().map(|name| (*name).into()).collect(),
+    let package = |name: &str, dependencies: &[&str]| {
+        Package::simple(name, format!("crates/{name}"), dependencies)
     };
     let graph = Graph {
         packages: vec![
@@ -109,7 +103,11 @@ fn declared_suite_package_input_uses_forward_dependencies_not_dependants() {
     };
     let inputs = Inputs {
         paths: &["tests/fixtures/input/"],
-        packages: &["game"],
+        packages: &[PackageSpec {
+            package: "game",
+            default_features: true,
+            features: &[],
+        }],
     };
     for (path, expected) in [
         ("tests/fixtures/input/test.bin", true),

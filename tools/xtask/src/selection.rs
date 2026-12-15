@@ -31,16 +31,7 @@ pub(crate) const SHARED_INPUTS: &[(&str, &str)] = &[
     ("dev", "`./dev` itself"),
     ("dev.ps1", "`./dev` itself"),
     ("tools/xtask/", "`tools/xtask`, the check itself"),
-    (".config/long-tests.txt", "the test runner's configuration"),
-    (
-        ".config/draw-probe-tests.txt",
-        "the test runner's configuration",
-    ),
     (".config/nextest.toml", "the test runner's configuration"),
-    (
-        ".config/shared-gpu-checks.tsv",
-        "the test runner's configuration",
-    ),
 ];
 
 /// The tracked evidence folder, which the merge refuses new files in. Spelt in two parts, as the
@@ -172,15 +163,79 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         package: "link-proof",
         reader: "the allocations bench spawns the transport relay script",
     },
+    Edge {
+        path: ".config/long-tests.txt",
+        package: "xtask",
+        reader: "xtask parses the main-tier and feature-test list",
+    },
+    Edge {
+        path: ".config/draw-probe-tests.txt",
+        package: "xtask",
+        reader: "xtask reads the draw-probe test list",
+    },
+    Edge {
+        path: ".config/shared-gpu-checks.tsv",
+        package: "xtask",
+        reader: "xtask reads the shared GPU short-check mapping",
+    },
 ];
 
-/// One workspace package: its folder relative to the workspace root, and the workspace packages it
-/// depends on, as any kind of dependency.
+/// One normal or build workspace dependency edge of a package, from `cargo metadata --no-deps`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WorkspaceDep {
+    /// The depended-on workspace package's canonical name.
+    pub(crate) package: String,
+    /// The dependency key referenced in `[features]` (`rename` if renamed, else `package`).
+    pub(crate) key: String,
+    /// Whether this edge is optional (`optional = true`).
+    pub(crate) optional: bool,
+    /// Whether `default-features` is enabled on this dependency.
+    pub(crate) default_features: bool,
+    /// Extra features enabled on this dependency.
+    pub(crate) features: Vec<String>,
+}
+
+/// One workspace package: its folder relative to the workspace root, its normal/build workspace
+/// dependencies, its direct `dev-dependencies`, and its Cargo `[features]` table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Package {
     pub(crate) name: String,
     pub(crate) folder: String,
+    /// Normal and build workspace dependencies (package names, deduplicated, optional included).
     pub(crate) dependencies: Vec<String>,
+    /// Direct `dev-dependencies` on workspace packages (deduplicated).
+    pub(crate) dev_dependencies: Vec<String>,
+    /// Detailed normal and build workspace dependency records for feature-scoped walks.
+    pub(crate) normal_build_deps: Vec<WorkspaceDep>,
+    /// Cargo `[features]` table from `cargo metadata --no-deps`.
+    pub(crate) features: BTreeMap<String, Vec<String>>,
+}
+
+impl Package {
+    /// Convenience constructor for synthetic test graphs without dev-deps or feature tables.
+    #[cfg_attr(not(test), expect(dead_code, reason = "used by xtask unit tests"))]
+    pub(crate) fn simple(
+        name: impl Into<String>,
+        folder: impl Into<String>,
+        dependencies: &[&str],
+    ) -> Self {
+        Self {
+            name: name.into(),
+            folder: folder.into(),
+            dependencies: dependencies.iter().map(|d| (*d).to_owned()).collect(),
+            dev_dependencies: Vec::new(),
+            normal_build_deps: Vec::new(),
+            features: BTreeMap::new(),
+        }
+    }
+}
+
+/// A package root with the Cargo features a guard or suite enables when compiling it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PackageSpec {
+    pub(crate) package: &'static str,
+    pub(crate) default_features: bool,
+    pub(crate) features: &'static [&'static str],
 }
 
 /// The workspace's packages, from `cargo metadata --no-deps`.
@@ -232,6 +287,8 @@ impl Graph {
                 )
             })?;
             let mut dependencies = BTreeSet::new();
+            let mut dev_dependencies = BTreeSet::new();
+            let mut normal_build_deps = Vec::new();
             for dependency in package
                 .get("dependencies")
                 .and_then(serde_json::Value::as_array)
@@ -241,14 +298,73 @@ impl Graph {
                     continue;
                 };
                 let path = folder_text(&normalise(Path::new(path)));
-                if let Some(name) = folders.get(&path) {
-                    dependencies.insert(name.clone());
+                let Some(dep_name) = folders.get(&path) else {
+                    continue;
+                };
+                let kind = dependency.get("kind").and_then(serde_json::Value::as_str);
+                if kind == Some("dev") {
+                    dev_dependencies.insert(dep_name.clone());
+                    continue;
                 }
+                dependencies.insert(dep_name.clone());
+                let key = dependency
+                    .get("rename")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or(dep_name.as_str())
+                    .to_owned();
+                let optional = dependency
+                    .get("optional")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
+                let default_features = dependency
+                    .get("uses_default_features")
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(true);
+                let dep_features = dependency
+                    .get("features")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(serde_json::Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                normal_build_deps.push(WorkspaceDep {
+                    package: dep_name.clone(),
+                    key,
+                    optional,
+                    default_features,
+                    features: dep_features,
+                });
             }
+            let features = package
+                .get("features")
+                .and_then(serde_json::Value::as_object)
+                .map(|obj| {
+                    obj.iter()
+                        .map(|(k, v)| {
+                            let vals = v
+                                .as_array()
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(serde_json::Value::as_str)
+                                        .map(str::to_owned)
+                                        .collect()
+                                })
+                                .unwrap_or_default();
+                            (k.clone(), vals)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
             packages.push(Package {
                 name: json_str(package, "name")?.to_owned(),
                 folder: folder_text(relative),
                 dependencies: dependencies.into_iter().collect(),
+                dev_dependencies: dev_dependencies.into_iter().collect(),
+                normal_build_deps,
+                features,
             });
         }
         Ok(Self { packages })
@@ -282,6 +398,195 @@ impl Graph {
             .iter()
             .filter(|package| under(path, &package.folder))
             .max_by_key(|package| package.folder.len())
+    }
+
+    /// Forward normal and build workspace dependency closure of `package` when built with
+    /// `default_features` and `extra_features`. Returns `Err(missing_package)` if a reachable
+    /// package is absent from the graph so callers can fail open.
+    pub(crate) fn feature_closure(
+        &self,
+        package: &str,
+        default_features: bool,
+        extra_features: &[&str],
+    ) -> Result<BTreeSet<String>, String> {
+        #[derive(Default)]
+        struct PkgState {
+            visited: bool,
+            active_features: BTreeSet<String>,
+            active_optional_deps: BTreeSet<String>,
+            strong_dep_features: BTreeMap<String, BTreeSet<String>>,
+            weak_dep_features: BTreeMap<String, BTreeSet<String>>,
+        }
+
+        fn enable_feature(pkg: &Package, feat: &str, state: &mut PkgState) -> bool {
+            let mut changed = false;
+            if let Some(items) = pkg.features.get(feat) {
+                if state.active_features.insert(feat.to_owned()) {
+                    changed = true;
+                    for item in items {
+                        if let Some(dep_key) = item.strip_prefix("dep:") {
+                            if state.active_optional_deps.insert(dep_key.to_owned()) {
+                                changed = true;
+                            }
+                        } else if let Some((dep_part, dep_feat)) = item.split_once('/') {
+                            if let Some(dep_key) = dep_part.strip_suffix('?') {
+                                if state
+                                    .weak_dep_features
+                                    .entry(dep_key.to_owned())
+                                    .or_default()
+                                    .insert(dep_feat.to_owned())
+                                {
+                                    changed = true;
+                                }
+                            } else {
+                                if state.active_optional_deps.insert(dep_part.to_owned()) {
+                                    changed = true;
+                                }
+                                if state
+                                    .strong_dep_features
+                                    .entry(dep_part.to_owned())
+                                    .or_default()
+                                    .insert(dep_feat.to_owned())
+                                {
+                                    changed = true;
+                                }
+                                if pkg.features.contains_key(dep_part)
+                                    && enable_feature(pkg, dep_part, state)
+                                {
+                                    changed = true;
+                                }
+                            }
+                        } else {
+                            if pkg.features.contains_key(item) && enable_feature(pkg, item, state) {
+                                changed = true;
+                            }
+                            if pkg
+                                .normal_build_deps
+                                .iter()
+                                .any(|dep| dep.optional && dep.key == *item)
+                                && state.active_optional_deps.insert(item.clone())
+                            {
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            } else if pkg
+                .normal_build_deps
+                .iter()
+                .any(|dep| dep.optional && dep.key == feat)
+                && state.active_optional_deps.insert(feat.to_owned())
+            {
+                changed = true;
+            }
+            changed
+        }
+
+        let by_name: BTreeMap<&str, &Package> = self
+            .packages
+            .iter()
+            .map(|pkg| (pkg.name.as_str(), pkg))
+            .collect();
+        let Some(root_pkg) = by_name.get(package) else {
+            return Err(package.to_owned());
+        };
+        let mut states: BTreeMap<String, PkgState> = BTreeMap::new();
+        let mut queue = VecDeque::new();
+        {
+            let state = states.entry(root_pkg.name.clone()).or_default();
+            state.visited = true;
+            if default_features && root_pkg.features.contains_key("default") {
+                enable_feature(root_pkg, "default", state);
+            }
+            for &feat in extra_features {
+                enable_feature(root_pkg, feat, state);
+            }
+        }
+        queue.push_back(root_pkg.name.clone());
+
+        while let Some(name) = queue.pop_front() {
+            let Some(pkg) = by_name.get(name.as_str()) else {
+                return Err(name);
+            };
+            let (active_opt, strong, weak) = {
+                let state = states.get(&name).expect("queued package has state");
+                (
+                    state.active_optional_deps.clone(),
+                    state.strong_dep_features.clone(),
+                    state.weak_dep_features.clone(),
+                )
+            };
+            if pkg.normal_build_deps.is_empty() && !pkg.dependencies.is_empty() {
+                // Synthetic test graph without detailed dependency records: treat all as active.
+                for dep_name in &pkg.dependencies {
+                    let Some(dep_pkg) = by_name.get(dep_name.as_str()) else {
+                        return Err(dep_name.clone());
+                    };
+                    let state = states.entry(dep_pkg.name.clone()).or_default();
+                    let mut changed = false;
+                    if !state.visited {
+                        state.visited = true;
+                        changed = true;
+                    }
+                    if dep_pkg.features.contains_key("default")
+                        && enable_feature(dep_pkg, "default", state)
+                    {
+                        changed = true;
+                    }
+                    if changed {
+                        queue.push_back(dep_pkg.name.clone());
+                    }
+                }
+                continue;
+            }
+            for dep in &pkg.normal_build_deps {
+                if dep.optional && !active_opt.contains(&dep.key) {
+                    continue;
+                }
+                let Some(dep_pkg) = by_name.get(dep.package.as_str()) else {
+                    return Err(dep.package.clone());
+                };
+                let state = states.entry(dep_pkg.name.clone()).or_default();
+                let mut changed = false;
+                if !state.visited {
+                    state.visited = true;
+                    changed = true;
+                }
+                if dep.default_features
+                    && dep_pkg.features.contains_key("default")
+                    && enable_feature(dep_pkg, "default", state)
+                {
+                    changed = true;
+                }
+                for feat in &dep.features {
+                    if enable_feature(dep_pkg, feat, state) {
+                        changed = true;
+                    }
+                }
+                if let Some(extra) = strong.get(&dep.key) {
+                    for feat in extra {
+                        if enable_feature(dep_pkg, feat, state) {
+                            changed = true;
+                        }
+                    }
+                }
+                if let Some(extra) = weak.get(&dep.key) {
+                    for feat in extra {
+                        if enable_feature(dep_pkg, feat, state) {
+                            changed = true;
+                        }
+                    }
+                }
+                if changed {
+                    queue.push_back(dep_pkg.name.clone());
+                }
+            }
+        }
+
+        Ok(states
+            .into_iter()
+            .filter_map(|(name, state)| state.visited.then_some(name))
+            .collect())
     }
 }
 
@@ -371,8 +676,9 @@ pub(crate) struct PackageInputs {
 }
 
 /// Returns the effective inputs of a test binary in `package` on `graph`: its package's files
-/// (Markdown included), the workspace packages it depends on transitively, and each path outside
-/// them that a declared edge gives `package`.
+/// (Markdown included), its direct `dev-dependencies`, the workspace packages any of those depend
+/// on through normal or build dependencies (keeping optional dependencies unified as in
+/// `--workspace` builds), and each path outside them that a declared edge gives `package`.
 pub(crate) fn package_inputs(graph: &Graph, package: &str) -> PackageInputs {
     let by_name: BTreeMap<&str, &Package> = graph
         .packages
@@ -384,6 +690,15 @@ pub(crate) fn package_inputs(graph: &Graph, package: &str) -> PackageInputs {
     let mut queue = VecDeque::new();
     packages.insert(package.to_owned());
     queue.push_back(package.to_owned());
+    // Cross at most one dev-dependency hop from `package` itself; every subsequent hop follows
+    // normal and build dependencies only, matching Cargo's compilation of `[dev-dependencies]`.
+    if let Some(root) = by_name.get(package) {
+        for dev in &root.dev_dependencies {
+            if packages.insert(dev.clone()) {
+                queue.push_back(dev.clone());
+            }
+        }
+    }
     while let Some(name) = queue.pop_front() {
         if let Some(pkg) = by_name.get(name.as_str()) {
             folders.insert(pkg.name.clone(), pkg.folder.clone());
@@ -405,6 +720,25 @@ pub(crate) fn package_inputs(graph: &Graph, package: &str) -> PackageInputs {
     }
 }
 
+/// The path to the main-tier and feature-test list.
+const LONG_TESTS_LIST: &str = ".config/long-tests.txt";
+
+/// Extracts every package name that has a `features=` line in `.config/long-tests.txt`.
+pub(crate) fn long_tests_feature_packages(text: &str) -> BTreeSet<String> {
+    let mut packages = BTreeSet::new();
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or_default().trim();
+        let mut parts = line.split_whitespace();
+        let Some(package) = parts.next() else {
+            continue;
+        };
+        if parts.any(|part| part.starts_with("features=")) {
+            packages.insert(package.to_owned());
+        }
+    }
+    packages
+}
+
 /// What `./dev check` runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Selection {
@@ -416,7 +750,16 @@ pub(crate) enum Selection {
 
 /// Selects from the changed paths: every package whose [`package_inputs`] intersects `paths`. One
 /// path the rules send to the whole workspace runs everything.
+#[cfg_attr(not(test), expect(dead_code, reason = "used by selection unit tests"))]
 pub(crate) fn select(graph: &Graph, paths: &[String]) -> Selection {
+    select_with_feature_packages(graph, paths, Ok(BTreeSet::new()))
+}
+
+fn select_with_feature_packages(
+    graph: &Graph,
+    paths: &[String],
+    feature_packages: Result<BTreeSet<String>, String>,
+) -> Selection {
     let mut seed_reasons: BTreeMap<String, String> = BTreeMap::new();
     for path in paths {
         match rule(graph, path) {
@@ -430,7 +773,8 @@ pub(crate) fn select(graph: &Graph, paths: &[String]) -> Selection {
         }
     }
 
-    // Shortest dependency hop from any changed package, for human-readable selection reasons.
+    // Shortest valid dependency hop from any changed package (transitive normal/build, then at
+    // most one dev-dependency hop), for human-readable selection reasons.
     let mut dep_reasons = seed_reasons.clone();
     let mut queue: VecDeque<String> = seed_reasons.keys().cloned().collect();
     while let Some(name) = queue.pop_front() {
@@ -440,6 +784,19 @@ pub(crate) fn select(graph: &Graph, paths: &[String]) -> Selection {
                 dep_reasons.insert(dependant.name.clone(), format!("depends on {name}"));
                 queue.push_back(dependant.name.clone());
             }
+        }
+    }
+    let normal_reached: BTreeSet<String> = dep_reasons.keys().cloned().collect();
+    for dependant in &graph.packages {
+        if dep_reasons.contains_key(&dependant.name) {
+            continue;
+        }
+        if let Some(dev) = dependant
+            .dev_dependencies
+            .iter()
+            .find(|dev| normal_reached.contains(dev.as_str()))
+        {
+            dep_reasons.insert(dependant.name.clone(), format!("depends on {dev}"));
         }
     }
 
@@ -481,6 +838,22 @@ pub(crate) fn select(graph: &Graph, paths: &[String]) -> Selection {
                     edge.path, edge.reader
                 ),
             );
+        }
+    }
+    if paths.iter().any(|path| matches(path, LONG_TESTS_LIST)) {
+        match feature_packages {
+            Ok(packages) => {
+                for package in packages {
+                    chosen
+                        .entry(package)
+                        .or_insert_with(|| format!("has a features= line in {LONG_TESTS_LIST}"));
+                }
+            }
+            Err(why) => {
+                return Selection::Whole(format!(
+                    "{LONG_TESTS_LIST} changed and cannot be read: {why}"
+                ));
+            }
         }
     }
     Selection::Packages(chosen)
@@ -586,7 +959,14 @@ impl CheckSelection {
         whence: &str,
         closures: impl FnOnce() -> Result<suites::Dependencies, String>,
     ) -> Self {
-        let rust = select(graph, paths);
+        let feature_packages = if paths.iter().any(|path| matches(path, LONG_TESTS_LIST)) {
+            std::fs::read_to_string(dir.join(LONG_TESTS_LIST))
+                .map(|text| long_tests_feature_packages(&text))
+                .map_err(|error| error.to_string())
+        } else {
+            Ok(BTreeSet::new())
+        };
+        let rust = select_with_feature_packages(graph, paths, feature_packages);
         let (suites, steps) = match &rust {
             Selection::Whole(why) => (
                 suites::Selection::All(why.clone()),
@@ -702,10 +1082,8 @@ mod tests {
     /// A small workspace shaped like Thrum's: `core` at the bottom, `render` on it, `asset-gpu`
     /// on `render`, a game on everything, a model nothing depends on, and edges of each kind.
     fn graph() -> Graph {
-        let package = |name: &str, folder: &str, dependencies: &[&str]| Package {
-            name: name.into(),
-            folder: folder.into(),
-            dependencies: dependencies.iter().map(|d| (*d).into()).collect(),
+        let package = |name: &str, folder: &str, dependencies: &[&str]| {
+            Package::simple(name, folder, dependencies)
         };
         Graph {
             packages: vec![
@@ -807,12 +1185,14 @@ mod tests {
         let graph = Graph::from_metadata(metadata).unwrap();
         let sea = &graph.packages[2];
         assert_eq!(sea.folder, "crates/sea");
-        assert_eq!(sea.dependencies, ["gen", "support"]);
+        assert_eq!(sea.dependencies, ["gen"]);
+        assert_eq!(sea.dev_dependencies, ["support"]);
         let paths = |path: &str| vec![path.to_owned()];
-        // Only a dev dependency joins sea to support, so a change to support still selects sea.
+        // Only a dev dependency joins sea to support: sea is selected, but game (which depends on
+        // sea) does not compile sea's dev-dependencies and is not selected (GATE-TIME WP48).
         assert_eq!(
             names(&select(&graph, &paths("crates/support/src/lib.rs"))),
-            ["game", "sea", "support"]
+            ["sea", "support"]
         );
         assert_eq!(
             names(&select(&graph, &paths("crates/gen/src/lib.rs"))),
@@ -860,11 +1240,11 @@ mod tests {
         );
         // A package that depends on render and not on asset-gpu is not selected by the edge.
         let mut graph = graph();
-        graph.packages.push(Package {
-            name: "thrum-clouds".into(),
-            folder: "crates/thrum-clouds".into(),
-            dependencies: vec!["thrum-render".into()],
-        });
+        graph.packages.push(Package::simple(
+            "thrum-clouds",
+            "crates/thrum-clouds",
+            &["thrum-render"],
+        ));
         let selection = select(&graph, &["crates/thrum-asset-gpu/src/lib.rs".to_owned()]);
         assert!(!names(&selection).contains(&"thrum-clouds"));
         // Each edge names a path outside the package it selects.
@@ -887,10 +1267,7 @@ mod tests {
             "dev.ps1",
             "tools/xtask/src/main.rs",
             "tools/xtask/Cargo.toml",
-            ".config/long-tests.txt",
-            ".config/draw-probe-tests.txt",
             ".config/nextest.toml",
-            ".config/shared-gpu-checks.tsv",
         ] {
             let why = whole(&picked(&["crates/thrum-rain-model/src/lib.rs", path])).to_owned();
             assert!(
@@ -1056,26 +1433,10 @@ mod tests {
     fn selection_for_data_readers_selects_declared_readers_and_package_markdown() {
         let mut graph = graph();
         graph.packages.extend([
-            Package {
-                name: "thrum-matches".into(),
-                folder: "crates/thrum-matches".into(),
-                dependencies: vec![],
-            },
-            Package {
-                name: "clearing".into(),
-                folder: "examples/clearing".into(),
-                dependencies: vec![],
-            },
-            Package {
-                name: "thrum-cli".into(),
-                folder: "tools/thrum-cli".into(),
-                dependencies: vec!["thrum-cook".into()],
-            },
-            Package {
-                name: "cli-consumer".into(),
-                folder: "tools/cli-consumer".into(),
-                dependencies: vec!["thrum-cli".into()],
-            },
+            Package::simple("thrum-matches", "crates/thrum-matches", &[]),
+            Package::simple("clearing", "examples/clearing", &[]),
+            Package::simple("thrum-cli", "tools/thrum-cli", &["thrum-cook"]),
+            Package::simple("cli-consumer", "tools/cli-consumer", &["thrum-cli"]),
         ]);
         let pick = |path: &str| -> Vec<String> {
             match select(&graph, &[path.to_owned()]) {

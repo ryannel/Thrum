@@ -963,6 +963,23 @@ runpy.run_path(str(script), run_name="__main__")
         self.assertFalse(self.target.exists())
         self.assertTrue((ordinary / "keep").is_file())
 
+    def test_clean_checkout_removes_profile_controls_and_retained_bytes_counts_only_target(self):
+        self.assert_check(self.run_check(), 0, "cold")
+        self.assertFalse(hasattr(verify, "PROFILE_CONTROLS"))
+        target_file = self.target / "retained.bin"
+        target_file.write_bytes(b"t" * (256 * 1024))
+        controls_target = self.checkout / "tmp/sim2d/profile-controls/fixture-a/target"
+        controls_target.mkdir(parents=True)
+        (controls_target / "big.bin").write_bytes(b"c" * (1024 * 1024))
+        # Retained-byte accounting measures only target, ignoring tmp/sim2d/profile-controls.
+        self.assertEqual(verify.build_directories(self.checkout), [self.target])
+        with_controls = verify.retained_bytes(self.checkout)
+        # Checkout cleanup deletes tmp/sim2d/profile-controls while keeping target.
+        verify.clean_checkout(self.checkout, ())
+        self.assertFalse((self.checkout / "tmp/sim2d/profile-controls").exists())
+        self.assertTrue(target_file.is_file())
+        self.assertEqual(verify.retained_bytes(self.checkout), with_controls)
+
 
 if __name__ == "__main__":
     unittest.main()

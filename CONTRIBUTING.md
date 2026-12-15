@@ -157,8 +157,8 @@ workspace build and lints. Each step runs when the change reaches what it reads 
 | Exact-baseline guard, repository guards, docs checks | Always |
 | rustfmt | Touches a Rust file or a shared input |
 | Clippy (workspace, the V1 game's Wasm build, the tests behind a Cargo feature), the test build, doc tests | Reaches any package or a shared input. They then run whole |
-| 2D profile guard and the game SDK surface and guide guards: the check itself | Reaches a package the guard reads, the guard's script or the files that script reaches, or its configuration |
-| The same guards' controls, which prove the guard still refuses | Touches the guard's script or the files it reaches, its fixtures, its configuration or a shared input |
+| 2D profile guard and the game SDK surface and guide guards: the check itself | Reaches a package the guard reads (following normal and build dependencies within the Cargo features it enables, and registered `rule_package` entries with `default-features = false`), the guard's script or the files that script reaches, or its configuration |
+| The same guards' refusal controls (`sim2d_profile.py controls`, `sdk_surface.py controls`) | Main only (`./dev check-all` / `workspace-tests`), never in `./dev check`; `steps::select` still marks touched guard-control inputs |
 | A script suite | Touches its inputs |
 
 A shared input, a path with no rule and a change that cannot be computed run every step. A change that reaches
@@ -217,25 +217,33 @@ and counts each timed invocation once. A missing or ambiguous binding prevents t
 
 **How it selects.** The change is every path that differs from the merge base with `origin/main`, including
 uncommitted and untracked paths. The check runs the Rust tests of each package that holds a changed file
-(Markdown inside a package included) and every package that depends on it. Outside every package, Markdown and
+(Markdown inside a package included) and every package whose `package_inputs` reaches one: crossing at most
+one `dev-dependency` hop and transitive normal and build dependencies after it (keeping optional dependencies
+unified as in `--workspace` builds). Outside every package, Markdown and
 files under `docs/` or the root `tests/fixtures/` select only the tests a declared edge names for them. If you
 add a Rust test reading `docs/`, `tests/fixtures/` or another package's files, add its edge to
 `tools/xtask/src/selection.rs` in the same landing; `./dev check` runs the undeclared-read guard in preflight
 and refuses any path literal that leaves its package with no declared edge or workspace dependency. Script
 suites run when their own files or any of their
-inputs change. The check derives inputs under `scripts/` from Python imports and spelled file names in the
+inputs change (walking suite package inputs over normal and build dependencies within their active Cargo
+features, and running `test_shape_rules.py` and `test_shape_ratchet.py` once through `test_repo_check.py`
+when `test_repo_check.py` is selected). The check derives inputs under `scripts/` from Python imports and spelled file names in the
 suite and the files it reaches. If you add a suite that reads outside `scripts/` or reaches a script another
 way, declare those inputs in `tools/xtask/src/selection/suites.rs` in the same landing.
 A suite with inputs that are not established runs on every merge.
 
-A shared input selects every step, Rust test and script suite. Shared inputs include the root `Cargo.toml`, `Cargo.lock`,
-`rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask` and the test runner's configuration
-(`.config/long-tests.txt` and `.config/nextest.toml`). A path with no rule, a checkout with no merge base and a
+A shared input selects every merge step, Rust test and script suite. Shared inputs are the root `Cargo.toml`, `Cargo.lock`,
+`rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask/` and `.config/nextest.toml`.
+The tier lists `.config/long-tests.txt`, `.config/draw-probe-tests.txt` and `.config/shared-gpu-checks.tsv`
+are not shared inputs: they select `xtask` and `test_gpu_tests_schedule.py` (with `.config/long-tests.txt`
+also selecting every package that has a `features=` line in `.config/long-tests.txt` and `test_repo_check.py`),
+and remain hashed by `./dev gpu-tests --check-proof`. A path with no rule, a checkout with no merge base and a
 checkout that doesn't differ from main also select everything. The check reports its selection, and
 `./dev selection` prints it without running the tests. A read assembled at run time from pieces that no literal
 shows is beyond the undeclared-read guard, as are undeclared script suite or guard inputs; `./dev check-all`
 (`workspace-tests`, hourly) catches such a read when the data and the code change together, and not when the
-data changes alone, so a missed fault can sit on main for up to an hour and one run of `workspace-tests`.
+data changes alone, and also runs guard refusal controls (`sim2d_profile.py controls` and
+`sdk_surface.py controls`), so a missed fault can sit on main for up to an hour and one run of `workspace-tests`.
 
 **Tests run side by side.** Each test runs in a process of its own, as many at once as the machine has cores,
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with

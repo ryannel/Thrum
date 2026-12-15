@@ -10,12 +10,9 @@
 //! input, a path with no rule and a change that cannot be computed run every step, as they run the
 //! whole workspace's tests. A landing that gives a guard a new read declares it in [`GUARDS`].
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::{collections::BTreeMap, path::Path};
 
-use super::{Graph, Selection as Rust, matches, suites::Dependencies, under};
+use super::{Graph, PackageSpec, Selection as Rust, matches, suites::Dependencies, under};
 use crate::check_schedule::Step;
 
 /// A part of a step that the selection can leave out.
@@ -70,9 +67,8 @@ pub(crate) struct Guard {
     pub(crate) check: Part,
     /// Paths outside `scripts/` the check reads. A name that ends in `/` is a folder.
     pub(crate) paths: &'static [&'static str],
-    /// Workspace packages the check reads or builds: each stands for its folder and those of the
-    /// workspace packages it depends on.
-    pub(crate) packages: &'static [&'static str],
+    /// Workspace packages the check reads or builds, with the Cargo features it enables.
+    pub(crate) packages: &'static [PackageSpec],
     /// With the registered rule packages of `.config/architecture.toml` as well.
     pub(crate) rule_packages: bool,
     /// The controls and the paths outside `scripts/` they read: fixtures and configuration.
@@ -93,8 +89,25 @@ pub(crate) const GUARDS: &[Guard] = &[
             "tools/thrum-cli/support/rules-rustc.rs",
             "crates/thrum-derive/support/portable-profile.toml",
         ],
-        // The SDK package name, and the crates a rule package may depend on.
-        packages: &["thrum-engine", "thrum-core", "thrum-sim2d"],
+        // The SDK package name (headless closure, default-features = false), and the crates a
+        // rule package may depend on.
+        packages: &[
+            PackageSpec {
+                package: "thrum-engine",
+                default_features: false,
+                features: &[],
+            },
+            PackageSpec {
+                package: "thrum-core",
+                default_features: true,
+                features: &[],
+            },
+            PackageSpec {
+                package: "thrum-sim2d",
+                default_features: true,
+                features: &[],
+            },
+        ],
         rule_packages: true,
         controls: Some((Part::Profile2dControls, &[".config/sim2d-profile/"])),
     },
@@ -103,7 +116,18 @@ pub(crate) const GUARDS: &[Guard] = &[
         check: Part::SdkSurfaceCheck,
         paths: &[],
         // The rustdoc JSON of the SDK and its derive crate.
-        packages: &["thrum-engine", "thrum-derive"],
+        packages: &[
+            PackageSpec {
+                package: "thrum-engine",
+                default_features: true,
+                features: &[],
+            },
+            PackageSpec {
+                package: "thrum-derive",
+                default_features: true,
+                features: &[],
+            },
+        ],
         rule_packages: false,
         // The controls build a scratch crate written by the script alone.
         controls: Some((Part::SdkSurfaceControls, &[])),
@@ -119,8 +143,13 @@ pub(crate) const GUARDS: &[Guard] = &[
             "docs/SPRITE-SCENES.md",
             "README.md",
         ],
-        // The guides' examples compile against the SDK.
-        packages: &["thrum-engine"],
+        // The guides' examples compile against the SDK with `default-features = false` and
+        // `multiplayer,sound`.
+        packages: &[PackageSpec {
+            package: "thrum-engine",
+            default_features: false,
+            features: &["multiplayer", "sound"],
+        }],
         rule_packages: false,
         controls: None,
     },
@@ -143,9 +172,15 @@ impl Selection {
         }
     }
 
-    /// Whether `step` runs at all. The guards and the script-suite steps always do: the suites
-    /// they run are chosen by the suite selection.
+    /// Whether `step` runs at all (including main-tier guard controls).
+    #[cfg_attr(not(test), expect(dead_code, reason = "used by step_selection tests"))]
     pub(crate) fn runs_step(&self, step: Step) -> bool {
+        self.runs_step_for(step, true)
+    }
+
+    /// Whether `step` runs for the current tier (`run_controls == false` in `./dev check`,
+    /// `true` in `./dev check-all` on main).
+    pub(crate) fn runs_step_for(&self, step: Step, run_controls: bool) -> bool {
         match step {
             Step::ExactBaseline
             | Step::RepoGuards
@@ -160,10 +195,12 @@ impl Selection {
             | Step::WorkspaceTests
             | Step::DocTests => self.runs(Part::Compile),
             Step::Profile2d => {
-                self.runs(Part::Profile2dCheck) || self.runs(Part::Profile2dControls)
+                self.runs(Part::Profile2dCheck)
+                    || (run_controls && self.runs(Part::Profile2dControls))
             }
             Step::SdkSurface => {
-                self.runs(Part::SdkSurfaceCheck) || self.runs(Part::SdkSurfaceControls)
+                self.runs(Part::SdkSurfaceCheck)
+                    || (run_controls && self.runs(Part::SdkSurfaceControls))
             }
             Step::SdkGuides => self.runs(Part::SdkGuidesCheck),
         }
@@ -242,17 +279,26 @@ pub(crate) fn rule_packages(text: &str) -> Vec<String> {
     found
 }
 
-/// The first changed path in `package` or in a workspace package it depends on, with that
-/// package's name; or why the package cannot be followed.
-fn reached(graph: &Graph, paths: &[String], package: &str) -> Option<String> {
-    let mut seen = BTreeSet::new();
-    let mut pending = vec![package.to_owned()];
-    while let Some(name) = pending.pop() {
-        if !seen.insert(name.clone()) {
-            continue;
+/// The first changed path in `package` or in a workspace package it depends on within the
+/// active Cargo features (normal and build dependencies only), or why the package cannot be
+/// followed.
+fn reached(
+    graph: &Graph,
+    paths: &[String],
+    package: &str,
+    default_features: bool,
+    features: &[&str],
+) -> Option<String> {
+    let closure = match graph.feature_closure(package, default_features, features) {
+        Ok(closure) => closure,
+        Err(missing) => {
+            return Some(format!(
+                "it reads package {missing}, which the graph does not hold"
+            ));
         }
+    };
+    for name in closure {
         let Some(found) = graph.packages.iter().find(|p| p.name == name) else {
-            // A declared package the graph lacks is not a reason to skip the guard.
             return Some(format!(
                 "it reads package {name}, which the graph does not hold"
             ));
@@ -264,7 +310,6 @@ fn reached(graph: &Graph, paths: &[String], package: &str) -> Option<String> {
                 format!("{path} is in package {name}, which {package} depends on")
             });
         }
-        pending.extend(found.dependencies.iter().cloned());
     }
     None
 }
@@ -332,16 +377,21 @@ pub(crate) fn select(
             .clone()
             .or_else(|| path_touched(guard.paths, paths))
             .or_else(|| {
-                guard
-                    .packages
-                    .iter()
-                    .find_map(|package| reached(graph, paths, package))
+                guard.packages.iter().find_map(|spec| {
+                    reached(
+                        graph,
+                        paths,
+                        spec.package,
+                        spec.default_features,
+                        spec.features,
+                    )
+                })
             });
         if check.is_none() && guard.rule_packages {
             check = match &reads.rule_packages {
                 Ok(packages) => packages
                     .iter()
-                    .find_map(|package| reached(graph, paths, package)),
+                    .find_map(|package| reached(graph, paths, package, false, &[])),
                 Err(why) => Some(why.clone()),
             };
         }

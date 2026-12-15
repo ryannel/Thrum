@@ -1,7 +1,7 @@
 //! Workspace device-test inventory, touched-crate selection, short shared-crate checks and
 //! `./dev gpu-tests` runner (GATE-TIME WP29 and WP30).
 
-mod proof;
+pub(crate) mod proof;
 mod short;
 
 use std::{
@@ -1223,11 +1223,7 @@ mod tests {
     use crate::selection::{Graph, Package};
 
     fn sample_graph() -> Graph {
-        let pkg = |name: &str, folder: &str, deps: &[&str]| Package {
-            name: name.into(),
-            folder: folder.into(),
-            dependencies: deps.iter().map(|d| (*d).into()).collect(),
-        };
+        let pkg = |name: &str, folder: &str, deps: &[&str]| Package::simple(name, folder, deps);
         Graph {
             packages: vec![
                 pkg("thrum-core", "crates/thrum-core", &[]),

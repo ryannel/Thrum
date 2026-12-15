@@ -169,6 +169,29 @@ impl ScriptSuites {
     }
 }
 
+const REPO_CHECK_SUITE: &str = "test_repo_check.py";
+const REPO_CHECK_EMBEDDED_SUITES: &[&str] = &["test_shape_rules.py", "test_shape_ratchet.py"];
+
+/// Returns the script suites to dispatch in one pass. When `test_repo_check.py` runs, its
+/// `load_tests` hook already runs `test_shape_rules.py` and `test_shape_ratchet.py`, so neither is
+/// invoked a second time in the same pass (GATE-TIME WP48).
+fn selected_script_suites(
+    runnable: &[String],
+    chosen: &selection::suites::Selection,
+) -> Vec<String> {
+    let repo_check_selected =
+        runnable.iter().any(|name| name == REPO_CHECK_SUITE) && chosen.includes(REPO_CHECK_SUITE);
+    runnable
+        .iter()
+        .filter(|name| {
+            name.as_str() != GAME_RULES_SUITE
+                && chosen.includes(name)
+                && !(repo_check_selected && REPO_CHECK_EMBEDDED_SUITES.contains(&name.as_str()))
+        })
+        .cloned()
+        .collect()
+}
+
 /// Runs the selected suites that share the guards' lane.
 fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
     let suites = ScriptSuites::discover(Path::new("."))?;
@@ -177,10 +200,7 @@ fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
         .arg("--version")
         .output()
         .is_ok_and(|output| output.status.success());
-    for name in suites.runnable {
-        if name == GAME_RULES_SUITE || !chosen.includes(&name) {
-            continue;
-        }
+    for name in selected_script_suites(&suites.runnable, chosen) {
         let path = format!("scripts/{name}");
         if Path::new(&name).extension().is_some_and(|ext| ext == "py") {
             announce_suite(&name)?;
@@ -1226,7 +1246,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
                 } else {
                     check_schedule::OnFailure::ReportAll
                 },
-                &|step| chosen.steps.runs_step(step),
+                &|step| chosen.steps.runs_step_for(step, all),
                 |step, record| {
                     run_check_step(
                         step,
@@ -1342,12 +1362,14 @@ fn run_check_step(
             "scripts/sim2d_profile.py",
             Part::Profile2dCheck,
             Part::Profile2dControls,
+            all,
         ),
         Step::SdkSurface => guard(
             &chosen.steps,
             "scripts/sdk_surface.py",
             Part::SdkSurfaceCheck,
             Part::SdkSurfaceControls,
+            all,
         ),
         Step::SdkGuides => python_cpu_only(&["scripts/test_sdk_guides.py", "--compile"]),
         Step::ExactBaseline => python_cpu_only(&["scripts/exact_baselines.py", "guard"]),
@@ -1394,16 +1416,37 @@ fn run_check_step(
     }
 }
 
-/// A guard's check and its controls, each where the change's step selection runs it.
+/// Actions a guard step dispatches for `steps`. Refusal-fixture controls run only in
+/// `./dev check-all` on main (`run_controls == true`), never in `./dev check` (GATE-TIME WP48).
+fn guard_actions(
+    steps: &selection::steps::Selection,
+    check: selection::steps::Part,
+    controls: selection::steps::Part,
+    run_controls: bool,
+) -> Vec<(selection::steps::Part, &'static str, bool)> {
+    vec![
+        (check, "check", steps.runs(check)),
+        (controls, "controls", run_controls && steps.runs(controls)),
+    ]
+}
+
+/// A guard's check and its controls, each where the change's step selection and tier run it.
 fn guard(
     steps: &selection::steps::Selection,
     script: &str,
     check: selection::steps::Part,
     controls: selection::steps::Part,
+    run_controls: bool,
 ) -> TaskResult {
-    for (part, action) in [(check, "check"), (controls, "controls")] {
-        if steps.runs(part) {
+    for (part, action, active) in guard_actions(steps, check, controls, run_controls) {
+        if active {
             python_cpu_only(&[script, action])?;
+        } else if action == "controls" && !run_controls {
+            writeln!(
+                std::io::stdout().lock(),
+                "{}: not run in ./dev check (runs on main in ./dev check-all)",
+                part.name()
+            )?;
         } else {
             writeln!(
                 std::io::stdout().lock(),
@@ -2446,5 +2489,120 @@ mod load_verdict_tests {
         let check = CheckRecord::for_command(false, true, false);
         assert!(!matches!(check.rerun_limit, super::RerunLimit::Workspace));
         assert_eq!(check.exit(Ok(())).unwrap(), 0);
+    }
+
+    #[test]
+    fn merge_tier_trim_never_dispatches_guard_controls_in_merge_check_and_keeps_them_in_check_all()
+    {
+        use crate::{
+            check_schedule::Step,
+            selection::steps::{Part, Selection},
+        };
+        use std::collections::BTreeMap;
+
+        let all_steps = Selection::All("shared input".to_owned());
+        let control_parts = Selection::Parts(BTreeMap::from([
+            (Part::Profile2dCheck, "scripts/sim2d_profile.py".to_owned()),
+            (
+                Part::Profile2dControls,
+                "scripts/sim2d_profile.py".to_owned(),
+            ),
+            (Part::SdkSurfaceCheck, "scripts/sdk_surface.py".to_owned()),
+            (
+                Part::SdkSurfaceControls,
+                "scripts/sdk_surface.py".to_owned(),
+            ),
+        ]));
+        let controls_only = Selection::Parts(BTreeMap::from([
+            (Part::Profile2dControls, "controls only".to_owned()),
+            (Part::SdkSurfaceControls, "controls only".to_owned()),
+        ]));
+
+        for selection in [&all_steps, &control_parts, &controls_only] {
+            for (check, controls) in [
+                (Part::Profile2dCheck, Part::Profile2dControls),
+                (Part::SdkSurfaceCheck, Part::SdkSurfaceControls),
+            ] {
+                let merge = super::guard_actions(selection, check, controls, false);
+                assert!(
+                    !merge
+                        .iter()
+                        .any(|(_, action, active)| *action == "controls" && *active),
+                    "merge check must never dispatch controls: {merge:?}"
+                );
+                let main = super::guard_actions(selection, check, controls, true);
+                assert!(
+                    main.iter()
+                        .any(|(_, action, active)| *action == "controls" && *active),
+                    "check-all must dispatch controls: {main:?}"
+                );
+            }
+        }
+        assert!(all_steps.runs_step_for(Step::Profile2d, false));
+        assert!(all_steps.runs_step_for(Step::SdkSurface, false));
+        assert!(!controls_only.runs_step_for(Step::Profile2d, false));
+        assert!(!controls_only.runs_step_for(Step::SdkSurface, false));
+        assert!(controls_only.runs_step_for(Step::Profile2d, true));
+        assert!(controls_only.runs_step_for(Step::SdkSurface, true));
+    }
+
+    #[test]
+    fn merge_tier_trim_deduplicates_shape_suites_when_repo_check_runs_and_verifies_load_tests() {
+        use crate::selection::suites::Selection;
+        use std::collections::BTreeSet;
+
+        let runnable: Vec<String> = [
+            "test_game_rules.py",
+            "test_repo_check.py",
+            "test_shape_ratchet.py",
+            "test_shape_rules.py",
+            "test_other.py",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+
+        // Under Selection::All, test_repo_check.py runs and the two embedded shape suites do not.
+        let all = super::selected_script_suites(&runnable, &Selection::All("whole".to_owned()));
+        assert_eq!(all, ["test_repo_check.py", "test_other.py"]);
+
+        // When test_repo_check.py is selected alongside both shape suites, neither runs twice.
+        let with_repo = super::selected_script_suites(
+            &runnable,
+            &Selection::Suites(BTreeSet::from([
+                "test_repo_check.py".to_owned(),
+                "test_shape_rules.py".to_owned(),
+                "test_shape_ratchet.py".to_owned(),
+            ])),
+        );
+        assert_eq!(with_repo, ["test_repo_check.py"]);
+
+        // Without test_repo_check.py, each shape suite still runs standalone.
+        let rules_only = super::selected_script_suites(
+            &runnable,
+            &Selection::Suites(BTreeSet::from(["test_shape_rules.py".to_owned()])),
+        );
+        assert_eq!(rules_only, ["test_shape_rules.py"]);
+
+        let ratchet_only = super::selected_script_suites(
+            &runnable,
+            &Selection::Suites(BTreeSet::from(["test_shape_ratchet.py".to_owned()])),
+        );
+        assert_eq!(ratchet_only, ["test_shape_ratchet.py"]);
+
+        // Hold the skip to scripts/test_repo_check.py's load_tests actually loading both modules.
+        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let source = std::fs::read_to_string(repo_root.join("scripts/test_repo_check.py"))
+            .expect("read scripts/test_repo_check.py");
+        let load_tests_body = source
+            .split("def load_tests(")
+            .nth(1)
+            .expect("scripts/test_repo_check.py must define load_tests");
+        assert!(
+            load_tests_body.contains("test_shape_rules")
+                && load_tests_body.contains("test_shape_ratchet")
+                && load_tests_body.contains("loadTestsFromModule"),
+            "scripts/test_repo_check.py load_tests must load test_shape_rules and test_shape_ratchet"
+        );
     }
 }

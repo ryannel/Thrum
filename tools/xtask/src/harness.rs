@@ -196,11 +196,7 @@ mod tests {
         };
         let graph = crate::selection::Graph {
             packages: ["sdk", "other"]
-                .map(|name| crate::selection::Package {
-                    name: name.into(),
-                    folder: format!("crates/{name}"),
-                    dependencies: Vec::new(),
-                })
+                .map(|name| crate::selection::Package::simple(name, format!("crates/{name}"), &[]))
                 .into(),
         };
         let package =

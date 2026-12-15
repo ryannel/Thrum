@@ -13,9 +13,15 @@ use serde_json::{Value, json};
 use super::{CaseVerdict, DispatchManifest, TestCase};
 use crate::selection::{Graph, SHARED_INPUTS, package_inputs};
 
-/// Additional GPU-proof configuration input beyond [`SHARED_INPUTS`] (which already includes
-/// `tools/xtask/`, Cargo manifests, toolchain and Nextest config).
-const GPU_INVENTORY_INPUT: &str = ".config/device-tests.tsv";
+/// Additional GPU-proof configuration inputs beyond [`SHARED_INPUTS`] (which already includes
+/// `tools/xtask/`, Cargo manifests, toolchain and Nextest config). Tier lists left `SHARED_INPUTS`
+/// in WP48 but remain hashed by `--check-proof`.
+const GPU_CONFIG_INPUTS: &[&str] = &[
+    ".config/device-tests.tsv",
+    ".config/draw-probe-tests.txt",
+    ".config/shared-gpu-checks.tsv",
+    ".config/long-tests.txt",
+];
 
 /// Timing breakdown (in seconds) recorded alongside a GPU proof.
 #[derive(Debug, Clone, Copy)]
@@ -108,7 +114,9 @@ pub(crate) fn compute_input_fingerprint(
         let trimmed = shared.trim_end_matches('/');
         input_paths.extend(list_path_files(root, trimmed)?);
     }
-    input_paths.extend(list_path_files(root, GPU_INVENTORY_INPUT)?);
+    for config in GPU_CONFIG_INPUTS {
+        input_paths.extend(list_path_files(root, config)?);
+    }
 
     let mut file_hashes = BTreeMap::new();
     for rel in input_paths {
@@ -528,11 +536,7 @@ mod tests {
 
     #[test]
     fn dependency_closure_follows_forward_workspace_edges_only() {
-        let pkg = |name: &str, folder: &str, deps: &[&str]| Package {
-            name: name.into(),
-            folder: folder.into(),
-            dependencies: deps.iter().map(|d| (*d).into()).collect(),
-        };
+        let pkg = |name: &str, folder: &str, deps: &[&str]| Package::simple(name, folder, deps);
         let graph = Graph {
             packages: vec![
                 pkg("thrum-core", "crates/thrum-core", &[]),
@@ -575,16 +579,8 @@ mod tests {
 
         let graph = Graph {
             packages: vec![
-                Package {
-                    name: "pkg-gpu".into(),
-                    folder: "crates/pkg-gpu".into(),
-                    dependencies: vec![],
-                },
-                Package {
-                    name: "pkg-other".into(),
-                    folder: "crates/pkg-other".into(),
-                    dependencies: vec![],
-                },
+                Package::simple("pkg-gpu", "crates/pkg-gpu", &[]),
+                Package::simple("pkg-other", "crates/pkg-other", &[]),
             ],
         };
         let case = TestCase {
@@ -689,26 +685,14 @@ mod tests {
 
         let graph = Graph {
             packages: vec![
-                Package {
-                    name: "thrum-render".into(),
-                    folder: "crates/thrum-render".into(),
-                    dependencies: vec![],
-                },
-                Package {
-                    name: "thrum-asset-gpu".into(),
-                    folder: "crates/thrum-asset-gpu".into(),
-                    dependencies: vec!["thrum-render".into()],
-                },
-                Package {
-                    name: "pkg-other".into(),
-                    folder: "crates/pkg-other".into(),
-                    dependencies: vec![],
-                },
-                Package {
-                    name: "xtask".into(),
-                    folder: "tools/xtask".into(),
-                    dependencies: vec![],
-                },
+                Package::simple("thrum-render", "crates/thrum-render", &[]),
+                Package::simple(
+                    "thrum-asset-gpu",
+                    "crates/thrum-asset-gpu",
+                    &["thrum-render"],
+                ),
+                Package::simple("pkg-other", "crates/pkg-other", &[]),
+                Package::simple("xtask", "tools/xtask", &[]),
             ],
         };
         let case = TestCase {

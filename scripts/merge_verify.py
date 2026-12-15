@@ -33,7 +33,6 @@ FREE_FLOOR = 30_000_000_000
 BUILD_HEADROOM = 14 * GIB
 MAIN = "refs/remotes/origin/main"
 COMMAND = ("./dev", "check")
-PROFILE_CONTROLS = "/tmp/sim2d/profile-controls/*/target/"
 CARGO_CONFIG = (".cargo/config", ".cargo/config.toml")
 RUSTFMT_CONFIG = (".rustfmt.toml", "rustfmt.toml")
 CLIPPY_CONFIG = (".clippy.toml", "clippy.toml")
@@ -337,9 +336,9 @@ def prepare_checkout(root, checkout, common, commit, lease):
 
 def clean_checkout(checkout, lease):
     # Keep Cargo products in the standard location and start per-run state clean.
-    # The 2D guard builds standalone Cargo fixture workspaces. Keep their build
-    # products too, while regenerating the fixture inputs on every run.
-    git(checkout, "clean", "-ffdxq", "-e", "/target/", "-e", PROFILE_CONTROLS, lease=lease)
+    # Guard refusal controls run on main in `./dev check-all`, so `tmp/sim2d/profile-controls`
+    # is cleaned rather than retained (GATE-TIME WP48).
+    git(checkout, "clean", "-ffdxq", "-e", "/target/", lease=lease)
     real_directory(checkout / "target")
     for path in (checkout / "target/nextest", checkout / "target/tmp"):
         if path.is_symlink() or path.is_file():
@@ -349,12 +348,11 @@ def clean_checkout(checkout, lease):
 
 
 def build_directories(checkout):
-    paths = [checkout / "target", *sorted(checkout.glob(PROFILE_CONTROLS.strip("/")))]
-    for path in paths:
-        real_directory(path)
-        if path.resolve() != checkout.resolve() / path.relative_to(checkout):
-            raise Unavailable(f"build directory is redirected: {path}")
-    return [path for path in paths if path.exists()]
+    target = checkout / "target"
+    real_directory(target)
+    if target.resolve() != checkout.resolve() / "target":
+        raise Unavailable(f"build directory is redirected: {target}")
+    return [target] if target.exists() else []
 
 
 def retained_bytes(checkout):
@@ -447,9 +445,8 @@ def trim(checkout, retained):
     """Reclaim optional outputs before the common host build, under the lease."""
     target = checkout / "target"
     debug = target / "debug"
-    controls = [path for path in build_directories(checkout) if path != target]
     # Incremental is off for verification. Prefer the common host/Wasm
-    # libraries and standalone 2D build products to example and test links.
+    # libraries to example and test links.
     real_directory(debug)
     tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
     # Prefer retaining the native test links over rendered docs and the
@@ -460,7 +457,7 @@ def trim(checkout, retained):
             evict(eviction_group(path))
             retained = retained_bytes(checkout)
     retained = trim_tests(checkout, tests, retained)
-    for path in (target / "wasm32-unknown-unknown", *controls, target):
+    for path in (target / "wasm32-unknown-unknown", target):
         if retained <= CAP:
             break
         if path.exists() or path.is_symlink():

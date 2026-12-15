@@ -3006,6 +3006,8 @@ xtask::bin/xtask	load_verdict_tests::load_verdict_check_all_case_stopped_again_w
 xtask::bin/xtask	load_verdict_tests::load_verdict_check_all_case_stopped_again_while_quiet_fails	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	load_verdict_tests::load_verdict_check_all_has_no_device_and_its_merge_twin_keeps_its_retry	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	load_verdict_tests::load_verdict_check_all_run_with_no_stop_measures_nothing	cpu	workspace	tools/xtask/src/main.rs
+xtask::bin/xtask	load_verdict_tests::merge_tier_trim_deduplicates_shape_suites_when_repo_check_runs_and_verifies_load_tests	cpu	workspace	tools/xtask/src/main.rs
+xtask::bin/xtask	load_verdict_tests::merge_tier_trim_never_dispatches_guard_controls_in_merge_check_and_keeps_them_in_check_all	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	load_verdict_tests::load_verdict_long_tests_assertion_fails_and_is_not_run_again	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	load_verdict_tests::load_verdict_long_tests_busy_stop_and_assertion_together_fail	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	load_verdict_tests::load_verdict_long_tests_case_passing_alone_passes_and_names_both_times	cpu	workspace	tools/xtask/src/main.rs
@@ -3060,6 +3062,7 @@ xtask::bin/xtask	selection::tests::selection_runs_the_whole_workspace_for_a_path
 xtask::bin/xtask	selection::tests::selection_runs_the_whole_workspace_for_each_shared_input	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_takes_a_dev_dependency_edge_in_the_graph	cpu	workspace	tools/xtask/src/selection.rs
 xtask::bin/xtask	selection::tests::selection_takes_no_rust_test_for_documents_scripts_and_guard_data	cpu	workspace	tools/xtask/src/selection.rs
+xtask::bin/xtask	selection::steps::tests::narrow_merge_reach_on_workspace_graph_and_proof_reuse	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	selection::steps::tests::step_selection_of_a_plans_file_runs_the_guards_and_docs_checks_and_compiles_nothing	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	selection::steps::tests::step_selection_of_a_rust_file_no_guard_reads_compiles_whole_and_runs_no_guard	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	selection::steps::tests::step_selection_of_a_rust_file_the_profile_guard_reads_runs_its_check_alone	cpu	workspace	tools/xtask/src/selection/steps/tests.rs

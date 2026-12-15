@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-use super::{Graph, git, matches, nul_paths};
+use super::{Graph, PackageSpec, git, matches, nul_paths};
 
 // The repo-check suite's load_tests hook also executes the entire shape-rules suite.
 const SHAPE_RULE_INPUTS: &[&str] = &[
@@ -20,6 +20,7 @@ const REPO_CHECK_INPUTS: &[&str] = &[
     "docs/plans/",
     ".agents/skills/thrum-engineering/references/patterns.md",
     "scripts/module_build_cache.py",
+    ".config/long-tests.txt",
 ];
 
 /// Inputs outside scripts/ of suites whose repository reads are established. A folder ends in '/'.
@@ -53,7 +54,11 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
                 ".config/sim2d-profile/clippy.toml",
                 "tools/thrum-cli/support/rules-rustc.rs",
             ],
-            packages: &["thrum-engine"],
+            packages: &[PackageSpec {
+                package: "thrum-engine",
+                default_features: false,
+                features: &[],
+            }],
         },
     ),
     (
@@ -64,6 +69,8 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
                 ".gitattributes",
                 ".config/device-tests.tsv",
                 ".config/draw-probe-tests.txt",
+                ".config/shared-gpu-checks.tsv",
+                ".config/long-tests.txt",
             ],
             packages: &[],
         },
@@ -354,7 +361,7 @@ const INDIRECT_SCRIPT_INPUTS: &[(&str, &[&str])] = &[(
 
 struct Inputs {
     paths: &'static [&'static str],
-    packages: &'static [&'static str],
+    packages: &'static [PackageSpec],
 }
 
 impl Inputs {
@@ -365,19 +372,21 @@ impl Inputs {
         {
             return true;
         }
-        let mut seen = BTreeSet::new();
-        let mut pending = self.packages.to_vec();
-        while let Some(name) = pending.pop() {
-            if !seen.insert(name) {
-                continue;
-            }
-            let Some(package) = graph.packages.iter().find(|package| package.name == name) else {
+        for spec in self.packages {
+            let Ok(closure) =
+                graph.feature_closure(spec.package, spec.default_features, spec.features)
+            else {
                 return true; // A missing declaration target is not a reason to skip a suite.
             };
-            if paths.iter().any(|path| super::under(path, &package.folder)) {
-                return true;
+            for name in closure {
+                let Some(package) = graph.packages.iter().find(|package| package.name == name)
+                else {
+                    return true;
+                };
+                if paths.iter().any(|path| super::under(path, &package.folder)) {
+                    return true;
+                }
             }
-            pending.extend(package.dependencies.iter().map(String::as_str));
         }
         false
     }

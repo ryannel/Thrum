@@ -252,35 +252,46 @@ before. The two rules for how a test is written need nothing built: they bind a 
   Done. Until WP11 a new test goes in a test file that exists. *(owner, 21 Nov 2026, approving the lead's
   proposal of fewer test binaries, from 265 towards one a package)*
 - **The merge tier is targeted.** `./dev check` runs the test binaries of each workspace package that holds
-  a changed file (Markdown inside a package included) and every package that depends on one, directly or
-  through others, by Cargo's graph. Outside every package, Markdown and files under `docs/` or the root
-  `tests/fixtures/` select only the Rust tests a declared edge names for them. The landing that adds a Rust
+  a changed file (Markdown inside a package included) and every package whose `package_inputs` reaches one:
+  crossing at most one `dev-dependency` hop and transitive normal and build dependencies after it (keeping
+  optional dependencies unified as in `--workspace` builds; GATE-TIME WP48). Outside every package, Markdown and
+  files under `docs/` or the root `tests/fixtures/` select only the Rust tests a declared edge names for them. The landing that adds a Rust
   test reading `docs/`, `tests/fixtures/` or another package's files declares the edge in
   `tools/xtask/src/selection.rs`; the undeclared-read guard in `./dev check` scans every workspace package's
   Rust sources and fails on any path literal that leaves its package with no declared edge or workspace
   dependency. One shared function (`package_inputs`) gives a test binary's inputs for both the merge
-  selection and `./dev gpu-tests --check-proof` (which adds `tools/xtask/` and `.config/device-tests.tsv`).
-  The check runs the script suites whose inputs the change touches, and runs a
+  selection and `./dev gpu-tests --check-proof` (which adds `tools/xtask/` and `.config/device-tests.tsv`,
+  `.config/draw-probe-tests.txt`, `.config/shared-gpu-checks.tsv` and `.config/long-tests.txt`).
+  The check runs the script suites whose inputs the change touches (walking suite package inputs over normal
+  and build dependencies within the Cargo features the suite enables, and running `test_shape_rules.py` and
+  `test_shape_ratchet.py` once through `test_repo_check.py` when `test_repo_check.py` runs), and runs a
   suite whose inputs are not established on every merge. The check derives inputs under `scripts/` from Python
   imports and spelled file names in the suite and the files it reaches. The landing that adds a reader of a path
   outside `scripts/`, or of a script reached another way, declares the input in
   `tools/xtask/src/selection/suites.rs`. The change is what differs from the
   checkout's merge base with main. *(The suite selection is the planner's reading of the owner's 20 November decision.)*
-- **Each step runs when the change reaches what it reads (from GATE-TIME WP38).** The exact-baseline guard,
+- **Each step runs when the change reaches what it reads (from GATE-TIME WP38 and WP48).** The exact-baseline guard,
   the repository guards and the docs checks run on every merge. rustfmt runs when the change touches a Rust
   file or a shared input. The three Clippy steps (workspace, wasm, tests behind a feature), the test build and
   the doc tests run, whole, when the change reaches any package or a shared input; a change that reaches no
   package compiles nothing. The 2D profile guard and the game SDK surface and guide guards run their check
-  when the change reaches a package the guard reads, the guard's script or the files that script reaches, or
-  its configuration, and their controls, which prove the guard still refuses, when the change touches the
-  guard's script or the files it reaches, its fixtures, its configuration or a shared input. A script suite
+  when the change reaches a package the guard reads (following normal and build dependencies within the Cargo
+  features the guard enables, and walking registered `rule_package` entries with `default-features = false`),
+  the guard's script or the files that script reaches, or its configuration. From WP48, guard refusal controls
+  (`scripts/sim2d_profile.py controls` and `scripts/sdk_surface.py controls`) run on main in `./dev check-all`
+  (`workspace-tests`), never in `./dev check`, while `steps::select` still marks touched guard-control inputs
+  and `scripts/repo_check.py` plus each guard's `check` step continue to guard workspace packages and
+  `.config/sim2d-profile/clippy.toml` parity before every merge. A script suite
   runs when the change touches its inputs. The landing that gives a guard a new read declares it in
   `tools/xtask/src/selection/steps.rs`, as a suite's input is declared. `./dev selection` prints the steps a
   change runs.
-- **A shared input selects everything.** A change to the root manifest, the lockfile, the toolchain file, the
-  lint configuration, `./dev` itself, `tools/xtask` or the test runner's configuration runs every step, every
-  workspace test and every script suite in the merge tier (CPU-only from WP32). So does a path the selection has
-  no rule for, or a checkout whose change it cannot compute. Documents, the plans, `scripts/` and guard data under `.config/` select no Rust tests except where
+- **A shared input selects everything.** A change to the root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`,
+  `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`, `tools/xtask/` or `.config/nextest.toml` runs every merge step,
+  every workspace CPU test and every script suite in the merge tier (CPU-only from WP32). Tier lists under
+  `.config/` (`.config/long-tests.txt`, `.config/draw-probe-tests.txt`, `.config/shared-gpu-checks.tsv`) are
+  not shared inputs: they select `xtask` and `test_gpu_tests_schedule.py`, with `.config/long-tests.txt` also
+  selecting every package that has a `features=` line in `.config/long-tests.txt` plus `test_repo_check.py`.
+  So does a path the selection has no rule for, or a checkout whose change it cannot compute, select everything. Documents, the plans, `scripts/` and other guard data under `.config/` select no Rust tests except where
   a shared input or declared edge covers them. Script suites that read them are selected by their inputs.
 - **The risk the selection accepts.** The undeclared-read guard in `./dev check` refuses any Rust path literal
   that leaves its package without a declared edge, so an undeclared literal read fails before merge. A read

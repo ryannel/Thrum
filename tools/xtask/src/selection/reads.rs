@@ -700,11 +700,7 @@ mod tests {
 
     fn sample_graph() -> Graph {
         Graph {
-            packages: vec![Package {
-                name: "sample".into(),
-                folder: "crates/sample".into(),
-                dependencies: vec![],
-            }],
+            packages: vec![Package::simple("sample", "crates/sample", &[])],
         }
     }
 
