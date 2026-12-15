@@ -323,13 +323,12 @@ impl Graph {
                 let dep_features = dependency
                     .get("features")
                     .and_then(serde_json::Value::as_array)
-                    .map(|arr| {
+                    .map_or_default(|arr| {
                         arr.iter()
                             .filter_map(serde_json::Value::as_str)
                             .map(str::to_owned)
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
                 normal_build_deps.push(WorkspaceDep {
                     package: dep_name.clone(),
                     key,
@@ -341,23 +340,19 @@ impl Graph {
             let features = package
                 .get("features")
                 .and_then(serde_json::Value::as_object)
-                .map(|obj| {
+                .map_or_default(|obj| {
                     obj.iter()
                         .map(|(k, v)| {
-                            let vals = v
-                                .as_array()
-                                .map(|arr| {
-                                    arr.iter()
-                                        .filter_map(serde_json::Value::as_str)
-                                        .map(str::to_owned)
-                                        .collect()
-                                })
-                                .unwrap_or_default();
+                            let vals = v.as_array().map_or_default(|arr| {
+                                arr.iter()
+                                    .filter_map(serde_json::Value::as_str)
+                                    .map(str::to_owned)
+                                    .collect()
+                            });
                             (k.clone(), vals)
                         })
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             packages.push(Package {
                 name: json_str(package, "name")?.to_owned(),
                 folder: folder_text(relative),
