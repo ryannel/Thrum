@@ -1468,7 +1468,7 @@
     {
       "id": "WP29",
       "name": "The wooded-ridge fog example compiles in the cross-target check",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "APPLE-PRESENTATION:WP30"
       ],
