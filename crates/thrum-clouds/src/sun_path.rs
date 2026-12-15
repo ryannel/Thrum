@@ -1,12 +1,14 @@
 #[cfg(target_arch = "wasm32")]
 pub(crate) mod ground_reference;
+mod schedule;
 
 use crate::noise::{Noise, SHAPE_PERIOD, SHAPE_SIZE};
 use crate::{Error, RowStamp, WeatherMap};
+use schedule::{PlacedInput, ScheduleInput, SunSchedule};
 use thrum_cloud_model::State;
 use thrum_render::{
     atmosphere::{GpuSunMapping, SunOpticalDepth},
-    contribution::{EffectState, EffectStep, EffectTime},
+    contribution::EffectTime,
     runtime::DeviceSite,
 };
 
@@ -95,7 +97,6 @@ struct Uniform {
 
 /// Retained optical depths toward the Sun, and the atmosphere's ground field.
 pub struct SunPath {
-    profile: SunProfile,
     products: [wgpu::Texture; 3],
     clear_columns: [wgpu::Buffer; 3],
     ground: wgpu::Texture,
@@ -105,30 +106,17 @@ pub struct SunPath {
     groups: Vec<wgpu::BindGroup>,
     pub(crate) shape_noise: Noise,
     noise_preparation: Option<wgpu::CommandBuffer>,
-    ground_needs_refresh: bool,
-    clock: EffectState,
-    origins: [[f64; 2]; 3],
-    pending_origins: [[f64; 2]; 3],
-    direction: [f32; 3],
     pub(crate) frame_heights: [f64; 2],
-    pending_direction: [f32; 3],
-    runs: bool,
-    ranges: [(u32, u32); 3],
-    stamps: [Vec<RowStamp>; 3],
-    pending_stamps: [Vec<RowStamp>; 3],
-    last_stamp: Option<RowStamp>,
-    pending_stamp: Option<RowStamp>,
+    schedule: SunSchedule,
 }
 
 impl SunPath {
     pub(crate) fn set_maximum_ages(&mut self, ages: [f64; 3]) {
-        for (level, age) in self.profile.levels.iter_mut().zip(ages) {
-            level.maximum_age = age;
-        }
+        self.schedule.set_maximum_ages(ages);
     }
 
     pub(crate) fn invalidate(&mut self) {
-        self.clock.invalidate();
+        self.schedule.invalidate();
     }
 
     pub(crate) fn uniforms(&self) -> &[wgpu::Buffer] {
@@ -312,9 +300,7 @@ impl SunPath {
             &ground,
             &mapping,
         ));
-        let size = profile.size as usize;
         Ok(Self {
-            profile,
             products,
             clear_columns,
             ground,
@@ -324,19 +310,8 @@ impl SunPath {
             groups,
             shape_noise,
             noise_preparation,
-            ground_needs_refresh: false,
-            clock: EffectState::new(0),
-            origins: [[0.0; 2]; 3],
-            pending_origins: [[0.0; 2]; 3],
-            direction: [0.0, 1.0, 0.0],
             frame_heights: [0.0; 2],
-            pending_direction: [0.0, 1.0, 0.0],
-            runs: false,
-            ranges: [(0, 0); 3],
-            stamps: std::array::from_fn(|_| Vec::with_capacity(size)),
-            pending_stamps: std::array::from_fn(|_| Vec::with_capacity(size)),
-            last_stamp: None,
-            pending_stamp: None,
+            schedule: SunSchedule::new(profile),
         })
     }
 
@@ -345,7 +320,7 @@ impl SunPath {
         device: &DeviceSite,
         (ground, mapping): (wgpu::Texture, wgpu::Buffer),
     ) -> Result<SunTarget, Error> {
-        validate_target(&self.profile, &ground, &mapping)?;
+        validate_target(&self.schedule.profile, &ground, &mapping)?;
         let views = self.products.each_ref().map(product_view);
         let groups = ground_groups(
             device,
@@ -363,7 +338,9 @@ impl SunPath {
     }
 
     pub(crate) fn install_target(&mut self, target: SunTarget) {
-        self.ground_needs_refresh |= self.ground != target.ground || self.mapping != target.mapping;
+        if self.ground != target.ground || self.mapping != target.mapping {
+            self.schedule.mark_ground_dirty();
+        }
         self.ground = target.ground;
         self.mapping = target.mapping;
         let [ground, far] = target.groups;
@@ -392,7 +369,7 @@ impl SunPath {
     }
     /// Reconstruct the simulation clock with the product's device generation.
     pub fn rebuild(&mut self, generation: u64, epoch: u64) {
-        self.clock.rebuild(generation, epoch);
+        self.schedule.rebuild(generation, epoch);
     }
 
     /// Upload a frame's mapping and select a tick's product update.
@@ -427,101 +404,32 @@ impl SunPath {
         shapes: Option<&crate::shapes::Shapes>,
         placed_map_dirty: bool,
     ) -> Result<(), Error> {
-        let step = self.clock.begin(time, u64::MAX, [0; 2]);
         let (model, kind) = weather.density_data(state);
         let mut heights = weather.height_range();
         if let Some(shapes) = shapes {
             heights = shapes.heights(state, kind, model.pitch, heights);
         }
-        if !camera.iter().all(|x| x.is_finite())
-            || !sun.iter().all(|x| x.is_finite())
-            || sun.iter().map(|x| x * x).sum::<f32>() < 0.5
-        {
-            return Err(Error::Unsupported("Sun path frame coordinates"));
-        }
-        let elevation = f64::from(sun[1])
-            .clamp(-1.0, 1.0)
-            .asin()
-            .max(self.profile.lowest_elevation);
-        let horizontal = f64::from(sun[0]).hypot(f64::from(sun[2]));
-        let azimuth = if horizontal > 1e-12 {
-            [
-                f64::from(sun[0]) / horizontal,
-                f64::from(sun[2]) / horizontal,
-            ]
-        } else {
-            [1.0, 0.0]
-        };
-        self.pending_direction = [
-            (azimuth[0] * elevation.cos()) as f32,
-            elevation.sin() as f32,
-            (azimuth[1] * elevation.cos()) as f32,
-        ];
-        let steady_high = weather.volume.local_volumes()
-            && self.pending_direction[1].min(self.direction[1]) >= 0.55
-            && !cut
-            && !time.capture;
-        let tolerance = if steady_high {
-            // Smooth high-Sun rotation stays sub-texel across batched row
-            // updates instead of triggering full 3-level resets every second.
-            0.008
-        } else {
-            0.0005
-        };
-        let jumped = self
-            .pending_direction
-            .iter()
-            .zip(self.direction)
-            .any(|(a, b)| (*a - b).abs() > tolerance);
-        self.pending_origins = std::array::from_fn(|i| {
-            let width = self.profile.levels[i].texel * f64::from(self.profile.size);
-            let block = width / 4.0;
-            std::array::from_fn(|a| {
-                ((camera[a] - state.travel()[a]) / block).floor() * block - width / 2.0
-            })
-        });
-        let moved = std::array::from_fn::<_, 3, _>(|i| {
-            !super::weather::same_origin(self.pending_origins[i], self.origins[i])
-        });
-        // The trace can select new placed forms on the same tick. Refresh
-        // their shade even with no weather time available for rotating rows.
-        // Map dirtiness survives recordings that wrote inputs but never submitted.
-        let placed_changed = shapes.is_some_and(crate::shapes::Shapes::history_invalid)
-            || (step == EffectStep::Keep && placed_map_dirty);
-        self.runs = self.ground_needs_refresh
-            || step != EffectStep::Keep
-            || placed_changed
-            || jumped
-            || (!time.capture
-                && (shapes.is_some() || weather.volume.local_volumes())
-                && moved.contains(&true));
-        if self.runs {
-            let stamp = RowStamp {
-                tick: time.tick,
-                time: state.time(),
-                parameters: state.parameters(),
-                procedural_share: state.procedural_share(),
-            };
-            let previous = self.last_stamp.unwrap_or(stamp);
-            let elapsed = (stamp.time - previous.time).max(0.0);
-            // Keep the shadow windows current with the weather map during a
-            // coverage or type ramp. Older optical-depth strips can expose
-            // straight shadow edges as the deck goes from thin to opaque.
-            let ramp_age = super::weather::ramp_row_age(previous, stamp, elapsed);
-            self.pending_stamp = Some(stamp);
-            for (i, moved) in moved.into_iter().enumerate() {
-                let origin = self.pending_origins[i];
-                let rows = &mut self.pending_stamps[i];
-                rows.clone_from(&self.stamps[i]);
-                rows.resize(self.profile.size as usize, stamp);
-                let reset = step == EffectStep::Reset || placed_changed || jumped || moved;
-                let age = self.profile.levels[i].maximum_age.min(ramp_age);
-                let (start, count) = if steady_high && kind.deck <= 0.0 && !reset {
-                    batch_sun_rows(rows, stamp, age)
-                } else {
-                    super::weather::update_rows(rows, stamp, elapsed, age, reset)
-                };
-                self.ranges[i] = (start, count);
+        let runs = self.schedule.plan(ScheduleInput {
+            time,
+            state,
+            camera,
+            sun,
+            cut,
+            deck: kind.deck,
+            local_volumes: weather.volume.local_volumes(),
+            placed: shapes.map(|shapes| PlacedInput {
+                lease_changed: shapes.history_invalid(),
+                map_dirty: placed_map_dirty,
+            }),
+        })?;
+        if runs {
+            let pending_origins = self.schedule.pending_origins();
+            let pending_direction = self.schedule.pending_direction();
+            let ranges = self.schedule.ranges();
+            let profile = &self.schedule.profile;
+            for i in 0..3 {
+                let origin = pending_origins[i];
+                let (start, count) = ranges[i];
                 let mut w = [[0.0; 4]; 4];
                 for (j, entry) in w.iter_mut().enumerate() {
                     *entry = [
@@ -536,13 +444,13 @@ impl SunPath {
                     origin: [
                         0.0,
                         0.0,
-                        self.profile.levels[i].texel as f32,
-                        self.profile.size as f32,
+                        profile.levels[i].texel as f32,
+                        profile.size as f32,
                     ],
                     direction: [
-                        self.pending_direction[0],
-                        self.pending_direction[1],
-                        self.pending_direction[2],
+                        pending_direction[0],
+                        pending_direction[1],
+                        pending_direction[2],
                         0.0,
                     ],
                     physical: [
@@ -555,10 +463,10 @@ impl SunPath {
                         model.detail_mean as f32,
                         (origin[0].rem_euclid(SHAPE_PERIOD) / SHAPE_PERIOD) as f32,
                         (origin[1].rem_euclid(SHAPE_PERIOD) / SHAPE_PERIOD) as f32,
-                        self.profile.levels[i].texel as f32,
+                        profile.levels[i].texel as f32,
                     ],
                     bank_noise: crate::noise::bank_noise(origin, kind.deck),
-                    rows: [start, count, self.profile.levels[i].slices, 0],
+                    rows: [start, count, profile.levels[i].slices, 0],
                     volume: [
                         (origin[0] - weather.volume.anchor[0]) as f32,
                         (origin[1] - weather.volume.anchor[1]) as f32,
@@ -569,14 +477,14 @@ impl SunPath {
                 };
                 queue.write_buffer(&self.params[i], 0, bytemuck::bytes_of(&uniform));
             }
-            let outer = self.pending_origins[2];
+            let outer = pending_origins[2];
             let mut w = [[0.0; 4]; 4];
             for (i, entry) in w.iter_mut().enumerate().take(3) {
                 *entry = [
-                    (self.pending_origins[i][0] - outer[0]) as f32,
-                    (self.pending_origins[i][1] - outer[1]) as f32,
-                    self.profile.levels[i].texel as f32,
-                    self.profile.levels[i].slices as f32,
+                    (pending_origins[i][0] - outer[0]) as f32,
+                    (pending_origins[i][1] - outer[1]) as f32,
+                    profile.levels[i].texel as f32,
+                    profile.levels[i].slices as f32,
                 ];
             }
             let uniform = Uniform {
@@ -584,12 +492,12 @@ impl SunPath {
                 origin: [
                     0.0,
                     0.0,
-                    (self.profile.levels[2].texel * f64::from(self.profile.size)
-                        / f64::from(self.profile.ground_size)) as f32,
-                    self.profile.ground_size as f32,
+                    (profile.levels[2].texel * f64::from(profile.size)
+                        / f64::from(profile.ground_size)) as f32,
+                    profile.ground_size as f32,
                 ],
                 direction: [0.0; 4],
-                physical: [self.profile.size as f32, 0.0, 0.0, 0.0],
+                physical: [profile.size as f32, 0.0, 0.0, 0.0],
                 erosion: [0.0; 4],
                 bank_noise: [0.0; 4],
                 rows: [0; 4],
@@ -616,22 +524,15 @@ impl SunPath {
         heights: [f64; 2],
         cut: bool,
     ) {
-        let origins = if self.runs {
-            self.pending_origins
-        } else {
-            self.origins
-        };
-        let direction = if self.runs {
-            self.pending_direction
-        } else {
-            self.direction
-        };
+        let origins = self.schedule.active_origins();
+        let direction = self.schedule.active_direction();
+        let profile = &self.schedule.profile;
         let travel = state.display_travel(
             f64::from(time.display_phase),
             time.tick_duration.as_secs_f64(),
             cut,
         );
-        let width = self.profile.levels[2].texel * f64::from(self.profile.size);
+        let width = profile.levels[2].texel * f64::from(profile.size);
         let metadata = GpuSunMapping {
             region: [
                 (origins[2][0] + travel[0]) as f32,
@@ -643,25 +544,25 @@ impl SunPath {
                 heights[0] as f32,
                 0.0,
                 0.0,
-                f32::from(u8::from(self.runs || self.clock.committed().is_some())),
+                f32::from(u8::from(self.schedule.is_active())),
             ],
             path_border: [
                 direction[0],
                 direction[1],
                 direction[2],
-                (width * self.profile.border_fraction) as f32,
+                (width * profile.border_fraction) as f32,
             ],
             far: [0.0, 1.0, 0.0, 0.0],
             near: [
                 (origins[0][0] + travel[0]) as f32,
                 (origins[0][1] + travel[1]) as f32,
-                (self.profile.levels[0].texel * f64::from(self.profile.size)) as f32,
+                (profile.levels[0].texel * f64::from(profile.size)) as f32,
                 0.0,
             ],
             middle: [
                 (origins[1][0] + travel[0]) as f32,
                 (origins[1][1] + travel[1]) as f32,
-                (self.profile.levels[1].texel * f64::from(self.profile.size)) as f32,
+                (profile.levels[1].texel * f64::from(profile.size)) as f32,
                 0.0,
             ],
         };
@@ -691,13 +592,15 @@ impl SunPath {
         {
             pass.set_bind_group(1, &shapes.group, &[]);
         }
+        let profile = &self.schedule.profile;
+        let ranges = self.schedule.ranges();
         match index {
             0..=2 => {
-                pass.dispatch_workgroups(self.profile.size.div_ceil(32), self.ranges[index].1, 1);
+                pass.dispatch_workgroups(profile.size.div_ceil(32), ranges[index].1, 1);
             }
             3 => pass.dispatch_workgroups(
-                self.profile.ground_size.div_ceil(8),
-                self.profile.ground_size.div_ceil(8),
+                profile.ground_size.div_ceil(8),
+                profile.ground_size.div_ceil(8),
                 1,
             ),
             _ => pass.dispatch_workgroups(1, 1, 1),
@@ -705,50 +608,36 @@ impl SunPath {
     }
     /// Commit only for a submitted encoder.
     pub fn submitted(&mut self) {
-        self.clock.submitted();
-        if self.runs {
-            self.origins = self.pending_origins;
-            self.direction = self.pending_direction;
-            std::mem::swap(&mut self.stamps, &mut self.pending_stamps);
-            self.last_stamp = self.pending_stamp.take();
-            self.ground_needs_refresh = false;
-        }
-        self.runs = false;
+        self.schedule.submitted();
     }
     pub(crate) fn work(&self, index: usize) -> u64 {
         if !self.runs(index) {
             return 0;
         }
+        let profile = &self.schedule.profile;
+        let ranges = self.schedule.ranges();
         match index {
             0..=2 => {
-                u64::from(self.profile.size)
-                    * u64::from(self.ranges[index].1)
-                    * u64::from(self.profile.levels[index].slices)
+                u64::from(profile.size)
+                    * u64::from(ranges[index].1)
+                    * u64::from(profile.levels[index].slices)
             }
-            3 => u64::from(self.profile.ground_size).pow(2),
+            3 => u64::from(profile.ground_size).pow(2),
             _ => 1,
         }
     }
 
     /// Whether this pass has work in the current recording.
     pub fn runs(&self, index: usize) -> bool {
-        if !self.runs {
-            return false;
-        }
-        match index {
-            0..=2 => self.ranges[index].1 > 0,
-            3 => self.ground_needs_refresh || self.ranges.iter().any(|range| range.1 > 0),
-            4 => self.ground_needs_refresh || self.ranges[2].1 > 0,
-            _ => false,
-        }
+        self.schedule.runs(index)
     }
     /// Last submitted tick and weather time of each level's rows.
     pub fn row_stamps(&self) -> &[Vec<RowStamp>; 3] {
-        &self.stamps
+        self.schedule.row_stamps()
     }
     /// Declared dimensions and weather-time cadences.
     pub fn profile(&self) -> &SunProfile {
-        &self.profile
+        &self.schedule.profile
     }
     /// Physical height windows.
     pub fn products(&self) -> &[wgpu::Texture; 3] {
@@ -766,24 +655,6 @@ impl SunPath {
     pub(crate) fn clear_columns(&self) -> &[wgpu::Buffer; 3] {
         &self.clear_columns
     }
-}
-
-fn batch_sun_rows(rows: &mut [RowStamp], stamp: RowStamp, age: f64) -> (u32, u32) {
-    let size = u32::try_from(rows.len()).expect("texture row count");
-    let newest = rows.iter().map(|row| row.time).fold(0.0, f64::max);
-    let elapsed = (stamp.time - newest).max(0.0);
-    let due = rows
-        .iter()
-        .filter(|row| stamp.time - row.time >= age)
-        .count();
-    if due == 0 && elapsed + 1e-9 < age * 0.5 {
-        return (0, 0);
-    }
-    // The usual rotating quota amortizes dispatches. A shorter age or an
-    // irregular submission must also catch up every already due row.
-    let due = u32::try_from(due).expect("at most the texture row count");
-    let count = super::weather::rows_to_update(elapsed, age, size).max(due);
-    super::weather::write_oldest_rows(rows, stamp, count)
 }
 
 #[cfg(test)]

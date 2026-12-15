@@ -52,7 +52,12 @@ thrum_test_support::macos_gpu_test! {
         clear.step(1, 1.0).expect("match the placed tick");
         input.publish(Arc::new(clear)).expect("clear the held caster");
         let output = placed_fixture::output(&gpu);
-        placed_fixture::frame(&gpu, &mut host, &output, std::time::Duration::from_secs(2));
+        let full_turn = sun_strip_full_turn(&fixture.config.sun);
+        let mut now = std::time::Duration::from_secs(2);
+        for _ in 0..full_turn {
+            placed_fixture::frame(&gpu, &mut host, &output, now);
+            now += std::time::Duration::from_millis(16);
+        }
         let depth = placed_fixture::ground(&gpu, &input);
         assert!(depth.as_chunks::<8>().0.iter().all(|texel| texel[..2] == [0, 0]));
         let sky = input.sky_products().expect("replacement trace");
@@ -66,7 +71,7 @@ thrum_test_support::macos_gpu_test! {
         let clear_transmission = 0x3c00_u16.to_le_bytes();
         assert!(bytes.as_chunks::<8>().0.iter().all(|texel| texel[6..8] == clear_transmission));
         host.source_mut().view = placed_fixture::column_view(180.0);
-        placed_fixture::frame(&gpu, &mut host, &output, std::time::Duration::from_secs(3));
+        placed_fixture::frame(&gpu, &mut host, &output, now);
         let moved = placed_fixture::ground(&gpu, &input);
         assert_eq!(moved, depth, "moving the window revived a cleared caster");
     }
@@ -89,6 +94,7 @@ thrum_test_support::macos_gpu_test! {
         let sun = [elevation.cos(), elevation.sin(), 0.0];
         let range = [25.0, 40.0];
         let (mut host, input) = pollster::block_on(fixture.submit(&gpu, range, true, true, sun));
+        input.observe_cost_work();
         let output = output(&gpu);
         let read_ground = |input: &thrum_clouds::WeatherInput| {
             let (_, mapping) = input.ground_product().expect("ground mapping");
@@ -97,6 +103,13 @@ thrum_test_support::macos_gpu_test! {
                 thrum_test_support::readback::buffer(&gpu.device, &gpu.queue, &mapping, ..),
             )
         };
+        let sun_profile = &fixture.config.sun;
+        let full_level_work: [u64; 3] = std::array::from_fn(|level| {
+            u64::from(sun_profile.size)
+                * u64::from(sun_profile.size)
+                * u64::from(sun_profile.levels[level].slices)
+        });
+        let full_turn = sun_strip_full_turn(sun_profile);
         assert_eq!(input.shapes_report().expect("volume report").volume_instances, 1);
         let (volume, initial_mapping) = read_ground(&input);
         let mut now = Duration::from_secs(1);
@@ -111,6 +124,37 @@ thrum_test_support::macos_gpu_test! {
             assert_eq!(report.placed_map_updated, !moves_windows);
             assert_eq!(report.placement_upload_bytes > 0, !moves_windows);
             assert_eq!(input.placed_map().expect("placed state").2.tick(), fixture.state.tick());
+            let work = input.cost_work().expect("Sun path work on camera move");
+            if moves_windows {
+                assert_eq!(
+                    work[2].1, full_level_work[0],
+                    "shifted Sun window must refill in its frame"
+                );
+                assert!(work[5].1 > 0, "ground field must recompose after window refill");
+            } else {
+                for level in 0..3 {
+                    assert!(
+                        work[2 + level].1 > 0 && work[2 + level].1 < full_level_work[level],
+                        "placed-map change wrote {} work units on level {level} (full={})",
+                        work[2 + level].1,
+                        full_level_work[level]
+                    );
+                }
+                for step in 1..full_turn {
+                    now += Duration::from_millis(16);
+                    frame(&gpu, &mut host, &output, now);
+                    let drain = input.shapes_report().expect("drain report");
+                    assert_eq!(drain.placement_upload_bytes, 0);
+                    assert!(!drain.placed_map_updated);
+                    let drain_work = input.cost_work().expect("Sun path work during strip turn");
+                    for level in 0..3 {
+                        assert!(
+                            drain_work[2 + level].1 < full_level_work[level],
+                            "strip frame {step} refilled level {level}"
+                        );
+                    }
+                }
+            }
             let (actual, mapping) = read_ground(&input);
             let (_fresh, reference) = pollster::block_on(
                 fixture.submit_at(&gpu, range, true, true, sun, camera_z),
@@ -129,6 +173,10 @@ thrum_test_support::macos_gpu_test! {
             let unchanged = input.shapes_report().expect("unchanged report");
             assert_eq!(unchanged.placement_upload_bytes, 0);
             assert!(!unchanged.placed_map_updated);
+            let idle_work = input.cost_work().expect("Sun path work at still camera");
+            for &(pass, count) in &idle_work[2..] {
+                assert_eq!(count, 0, "still camera wrote {count} work units in {pass}");
+            }
             let (repeated, repeated_mapping) = read_ground(&input);
             assert!(repeated == actual, "unchanged camera changed ground optical depth");
             assert_eq!(repeated_mapping, mapping);
@@ -136,6 +184,25 @@ thrum_test_support::macos_gpu_test! {
             now += Duration::from_millis(16);
         }
     }
+}
+
+#[cfg(target_os = "macos")]
+fn sun_strip_full_turn(sun: &thrum_clouds::SunProfile) -> u32 {
+    sun.levels
+        .iter()
+        .map(|level| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "clamped strip count fits in u32"
+            )]
+            let strip = ((1.0 / 60.0) / level.maximum_age * f64::from(sun.size))
+                .ceil()
+                .clamp(1.0, f64::from(sun.size - 1)) as u32;
+            sun.size.div_ceil(strip)
+        })
+        .max()
+        .expect("three Sun levels")
 }
 
 #[cfg(target_os = "macos")]

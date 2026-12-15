@@ -2675,7 +2675,7 @@
     {
       "id": "WP49",
       "name": "Moving the camera no longer refills the Sun path under placed clouds",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "As steady as the shadow update of a shipped open-world game: moving the camera never makes one frame pay for the whole cloud shadow product.",
       "items": [
@@ -2685,8 +2685,8 @@
           "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --lib placed_rows 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
           "ask": "Do the `placed_rows` cases drive the same schedule `SunPath` runs each frame, and not a copy of it? Outside a capture frame, is there any path left by which a changed placed map alone, at a repeated tick, writes every row of a level?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP49/WP49.md",
           "verdict": "",
           "review": ""
         },
@@ -2696,8 +2696,8 @@
           "check": "sh -c 'THRUM_REQUIRE_GPU=1 cargo test --locked --offline -p thrum-clouds --test placed_shade_gpu paused_camera 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP49/WP49.md",
           "verdict": "",
           "review": ""
         }

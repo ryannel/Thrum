@@ -521,6 +521,9 @@ thrum-clouds	shade::tests::lighting_stage_snapshots	device	ignored:workspace	cra
 thrum-clouds	shade::tests::heaped_knobs_reach_the_submitted_recording	device	workspace	crates/thrum-clouds/src/shade/tests.rs
 thrum-clouds	shapes::tests::march_heights_enclose_scaled_hash_selected_columns	cpu	workspace	crates/thrum-clouds/src/shapes/tests.rs
 thrum-clouds	sun_path::tests::batched_rows_respect_age_across_uneven_submissions_and_a_shorter_bound	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
+thrum-clouds	sun_path::tests::placed_rows_drain_in_one_strip_turn_while_paused_and_stop	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
+thrum-clouds	sun_path::tests::placed_rows_never_refill_at_120fps_on_60hz_ticks	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
+thrum-clouds	sun_path::tests::placed_rows_still_refill_on_lease_sun_jump_moved_window_reset_and_capture	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
 thrum-clouds	sun_path::tests::sun_shader_and_uniform_layout_validate	cpu	workspace	crates/thrum-clouds/src/sun_path/tests.rs
 thrum-clouds	weather::tests::coherent_global_ramp_does_not_leave_half_second_old_rows	cpu	workspace	crates/thrum-clouds/src/weather/tests.rs
 thrum-clouds	weather::tests::weather_columns_match_the_model_store_changes_only_and_survive_discarded_recentres	device	workspace	crates/thrum-clouds/src/weather/tests.rs
