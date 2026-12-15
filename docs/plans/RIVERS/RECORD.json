@@ -1965,7 +1965,30 @@
     },
     "WP20": {
       "definitions": "167f9dae43e3af17e3104e528f714bad0fe09217371f669f50e792525bcd8898",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "812257c92ffd3df1a7ce05b7f57cbe1263a2b7f4",
+          "review": ".orchestrate/evidence/RIVERS/WP20-review.md",
+          "items": {
+            "WP20.1": "pass"
+          },
+          "summary": "`RIVERS` `WP20` passes. Commit `9445a8a5a4aa` updates `opt_out` in `examples/water/tests/flow_bands_gpu.rs` to account for the 512-byte (`2 * 16 * 16`) `Crests` hull-clearance arrays added across all water profiles in `0fa2a6818ebb` (`WATERS` `WP36`) and asserts that `\"water parameters\"` and `\"accepted water parameters\"` allocate identical byte sizes with and without `flow_bands`, leaving `examples/water/tests/fixtures/flow-opt-out-pre-wp5.json`, all shaders, production code and `water-scene`'s device-requiring test count unchanged. All three `water-scene::flow_bands_gpu` cases pass on `mac-metal` under `./dev gpu-tests`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 7147931,
+            "output": 32232,
+            "turns": 1
+          },
+          "at": "2026-12-15T15:15:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes:",
@@ -1995,6 +2018,13 @@
           "output": 21433,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "812257c92ffd3df1a7ce05b7f57cbe1263a2b7f4",
+        "review": ".orchestrate/evidence/RIVERS/WP20-review.md",
+        "checked": "9445a8a5a4aa1f5783526c2afdf8aa15ab0b833f",
+        "at": "2026-12-15T15:15:58Z"
       }
     }
   },
