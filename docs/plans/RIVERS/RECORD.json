@@ -1970,6 +1970,31 @@
         "by": "plan",
         "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes:",
         "at": "2026-12-14T19:07:40Z"
+      },
+      "ready_for_review": {
+        "commit": "9445a8a5a4aa1f5783526c2afdf8aa15ab0b833f",
+        "checked": "9445a8a5a4aa1f5783526c2afdf8aa15ab0b833f",
+        "at": "2026-12-15T15:05:53Z",
+        "reused": [
+          "WP20.1"
+        ],
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 2449914,
+          "output": 21433,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 2449914,
+          "output": 21433,
+          "turns": 1
+        }
       }
     }
   },

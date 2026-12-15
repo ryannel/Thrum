@@ -752,7 +752,7 @@
     {
       "id": "WP20",
       "name": "The flow opt-out check accounts for hull clearance on shared crests, and the hourly GPU check passes again",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "WP5.1's flow opt-out proof holds against the unchanged pre-WP5 Metal receipt, proves that flow adds zero bytes to the shared parameter buffers, and changes no shader or look.",
       "items": [
