@@ -5078,7 +5078,31 @@
     },
     "WP49": {
       "definitions": "58ad943187e21b2e14027fff2852ce309c30ca12ffeec883f0f5c667f4195fe4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "c33c7bacd5e8adb40a8ba4af157092ef0d104422",
+          "review": ".orchestrate/evidence/CLOUDS/WP49-review.md",
+          "items": {
+            "WP49.1": "pass",
+            "WP49.2": "pass"
+          },
+          "summary": "WP49 passes. `SunPath` now delegates its frame scheduling to `SunSchedule` (`crates/thrum-clouds/src/sun_path/schedule.rs`), which tracks a monotonic placed-map revision and per-row placed revisions so that, outside a capture frame, a placed-map change alone ages existing rows and rotates at most one tick's strip on repeated ticks instead of refilling every row of all three Sun-path levels. Lease changes, Sun jumps over the tolerance bound, moved Sun-path windows, resets and read-only capture frames still refill in their frame, and on Metal a paused camera move from volume to column form drains to byte-equality with a fresh submission over one strip turn without refilling any level and then writes nothing while still.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 8243860,
+            "output": 77654,
+            "turns": 1
+          },
+          "at": "2026-12-15T22:50:46Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its Must Fix findin",
@@ -5105,6 +5129,13 @@
           "output": 484136,
           "turns": 7
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c33c7bacd5e8adb40a8ba4af157092ef0d104422",
+        "review": ".orchestrate/evidence/CLOUDS/WP49-review.md",
+        "checked": "5ebd6099406081ebdbda5abb38bcfbce2f436a22",
+        "at": "2026-12-15T22:50:46Z"
       }
     },
     "WP50": {

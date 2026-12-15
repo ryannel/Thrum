@@ -2675,7 +2675,7 @@
     {
       "id": "WP49",
       "name": "Moving the camera no longer refills the Sun path under placed clouds",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "As steady as the shadow update of a shipped open-world game: moving the camera never makes one frame pay for the whole cloud shadow product.",
       "items": [
@@ -2687,8 +2687,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP49/WP49.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP49-review.md"
         },
         {
           "id": "WP49.2",
@@ -2698,8 +2698,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP49/WP49.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP49-review.md"
         }
       ],
       "failed_reviews": 0,
