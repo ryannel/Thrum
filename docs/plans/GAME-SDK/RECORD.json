@@ -21,7 +21,13 @@
       "output": 1992,
       "turns": 1
     },
-    "at": "2026-12-14T07:15:55Z"
+    "at": "2026-12-14T07:15:55Z",
+    "items_owed": [
+      "WP90",
+      "WP91",
+      "WP92",
+      "WP93"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4842,12 +4848,12 @@
       }
     },
     "WP30": {
-      "definitions": "66768540b0fb7e5a96e997de06d3033b73ad409f8b81c5242c7af14df086b4ca",
+      "definitions": "5801af46f6427024d6832894a54075aafc7505037de3ca4fe69be48fae42cae4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
-        "at": "2026-12-08T20:38:29Z"
+        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
+        "at": "2026-12-15T20:31:35Z"
       }
     },
     "WP8": {
@@ -5496,6 +5502,42 @@
         "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one)",
         "at": "2026-12-14T07:13:11Z"
       }
+    },
+    "WP90": {
+      "definitions": "a725667d1a5dac12a453801cedbfd13ad4d76d4ae0043594f0bcff063ffc8604",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
+        "at": "2026-12-15T20:31:35Z"
+      }
+    },
+    "WP91": {
+      "definitions": "02dcdb1c495baba4784958c1475766199f541521c5e3ae3a181ca409f509a074",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
+        "at": "2026-12-15T20:31:35Z"
+      }
+    },
+    "WP92": {
+      "definitions": "1206310b3fddd6cc462abcc2c0fd5fb2bbc864656841e18526b04fee77ed432e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
+        "at": "2026-12-15T20:31:35Z"
+      }
+    },
+    "WP93": {
+      "definitions": "8acc19179d0ac79924b00d09c7761dcd1cd1083a17db6f3928c14a83baed33b5",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
+        "at": "2026-12-15T20:31:35Z"
+      }
     }
   },
   "tasks": [
@@ -5779,11 +5821,15 @@
     {
       "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one). Small repeated objects must stay on the ground across banks and page seams. The game and its art keep their owners.\n\nAt 073b7de20, the public FoliageInstance carries an ID, a root, a uniform scale and a yaw.\n- A rigid twig needs full orientation.\n- A multi-contact scatter, such as needle litter, must follow the rendered terrain triangles across its whole footprint.\n- The valley's workarounds duplicate geometry per site.\n\nOutcome: a reusable capability on Metal and in the browser.\n- Instances stay shared and keep their authored poses.\n- A headless client can read position and residency evidence.\n- **Test:** a grounded sample spans a tile edge. It is seen near-parallel and from above, across a detail transition, after the terrain changes.\n- **Rigid objects:** a support point stays in contact.\n- **Scatter:** each independent piece touches the new surface.\n- **Cost:** account for it at forest scale, natively and in the browser.\n\nEvidence, private and local only, never used in qualification or source control:\n- **Captures:** /Users/ryannel/Workspace/asset-library/tmp/grove/qa/gravity170.jpg shows native captures before and after the valley's asset-side workaround. The right pair shows the ground problem.\n- **Failing run.** From /Users/ryannel/Workspace/asset-library run:\n    node factory/scripts/grove/integration/needle-contact.mjs tmp/grove/studio/exhibit/river-bend-63848287de3f6cbf6f33\n  - It reads the player floor, the instance stream and the GLBs.\n  - It finds 85,758 of 292,494 near-tier needles whose lowest vertex sits over 1 cm high.\n  - The asset alone accounts for 17,720 of those, even on a flat plane.\n  - A fitted tangent alone still leaves more than 33,000.\n- **Passing run:** the same command on tmp/grove/studio/exhibit/river-bend-06fea9bde534588a7470, the valley's per-site workaround. It uses 4 grounded quads per catch, 16 groups and 91,952 vertices for an 80 x 88 m study.\n\nPlan it in VEGETATION with TERRAIN, which owns the rendered ground surface and its pages and detail, and name any CONTENT-LOOP or GAME-SDK change. Exchange folder: /Users/ryannel/Workspace/thrum/tmp/valley-handoff/. Leave STATUS.md alone: the script writes it.",
       "at": "2026-12-14T07:13:11Z"
+    },
+    {
+      "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).\n\n1. An agent's change-and-see loop. Today a builder waits minutes to hours on compiles and checks before it sees what\n   a change did. Outcome: an agent changes game code, shaders, scenes or assets and sees the result in the running\n   game, or in a run without a window, in seconds with a warm cache, on the Mac and in Chrome. This covers game code\n   too, not only the assets Content loop already reloads. Decide which modules own this (Game SDK, Content loop, Gate\n   time, Creator or a new one), how far it can go for Rust code, and what it costs. Keep public semantics and\n   determinism intact.\n\n2. Tracing one input through the game. Outcome: an agent can ask where a key press or touch went: which handler or UI\n   element consumed it, what the game's rules did with it, and what changed on screen, at a chosen tick of a replay.\n   It builds on Game SDK's input-only replay (D1) and its inspector and `thrum mcp` work, without duplicating them.\n\nConstraints: follow AGENTS.md's engine rules and the performance policy, start from first principles, and name owners\nand dependencies so the work doesn't collide with water (Waters and Rivers belong to the owner's own session) or the\nrunning builders. These aren't creative or subjective work, so the creative hold doesn't apply.\n\nDone: a design change and work packages with checkable items in the owning modules, merged to main, with the module\nlist updated.",
+      "at": "2026-12-15T20:31:35Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-14T07:13:11Z"
+    "host": "antigravity",
+    "at": "2026-12-15T20:31:35Z"
   },
   "design_history": [
     {
