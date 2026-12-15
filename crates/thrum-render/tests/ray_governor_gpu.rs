@@ -382,27 +382,9 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
         "no pipeline creation during play: {:?}",
         report.pipelines
     );
-}
-}
 
-#[cfg(feature = "creation-counters")]
-thrum_test_support::macos_gpu_test! {
-fn hard_traced_scene_lists_no_governed_ray_knobs_at_any_tier() {
-    use ray_support::support as ray_test;
-    use std::time::Duration;
-    use support::{Source, World};
-    use thrum_render::{
-        capabilities::AmbientOcclusionRequest,
-        governor::{DisplayRecord, ThermalState},
-        present::SurfaceProfile,
-        runtime::{FrameConfig, FrameHost, SurfaceOutput},
-        synthetic::{FrameLighting, SunShadowMethod, SyntheticLight, SyntheticScene},
-    };
-
-    let Some(gpu) = ray_test::gate("hard traced governor") else {
-        return;
-    };
-    let (device, queue, caps) = ray_test::device(&gpu, "ray-query", 1);
+    // A scene prepared with Traced and hard edges alone lists no governed ray value at any tier.
+    let (device, queue, caps) = ray_test::device(&gpu, "ray-query", 2);
     let mut scene = SyntheticScene::grid(1).expect("grid");
     scene.view = scene.view.with_reconstruction(true);
     scene.sun_shadows = true;
@@ -410,11 +392,6 @@ fn hard_traced_scene_lists_no_governed_ray_knobs_at_any_tier() {
     scene.sun_penumbra = false;
     scene.lamp_shadows = false;
     scene.ambient_occlusion = AmbientOcclusionRequest::Off;
-    let extent = [64, 64];
-    let surface = SurfaceProfile {
-        format: wgpu::TextureFormat::Rgba8Unorm,
-        extent,
-    };
     let mut host = pollster::block_on(FrameHost::new(
         &caps,
         &queue,
@@ -456,10 +433,6 @@ fn hard_traced_scene_lists_no_governed_ray_knobs_at_any_tier() {
         extent,
     };
 
-    let display = |thermal| DisplayRecord {
-        interval: Duration::from_secs(1),
-        thermal,
-    };
     assert!(host.enable_governor(display(ThermalState::Nominal)));
 
     let ray_knob_names = [

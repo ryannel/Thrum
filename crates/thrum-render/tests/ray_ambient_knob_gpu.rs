@@ -243,19 +243,7 @@ fn common_origin_sees_a_thin_sheet_at_one_hundred_metres() {
     assert_eq!(outside, 0, "a lifted start must not extend beyond 6 mm from the visible face");
     println!("At a 6 mm radius: {inside}/48 hits at 3.5 mm, {outside}/48 at 6.02 mm");
     println!("At 100 m: {clear}/48 hits on the open plane, {blocked}/48 hits with the 5 mm sheet");
-}
-}
 
-#[cfg(feature = "creation-counters")]
-thrum_test_support::macos_gpu_test! {
-fn distant_thin_receiver_keeps_its_front_face_and_rejects_rear_sheets() {
-    use glam::Vec3;
-    use ray_shadow_support as fixture;
-    use ray_support::support;
-    use thrum_render::synthetic::{FrameLighting, SyntheticView};
-
-    let Some(gpu) = support::gate("ambient reach at the visible face of a thin plate") else { return };
-    let (device, queue, caps) = support::device(&gpu, "ray-query", 1);
     let view = SyntheticView::perspective(
         [0.0, 100.0, 0.0], [0.0; 3], Vec3::Z.to_array(), 0.8, 1.0, 0.05, 400.0,
     ).unwrap();
