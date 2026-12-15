@@ -640,7 +640,7 @@
     {
       "id": "WP6",
       "name": "A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As a shipped Mac game behaves: pull out the headphones and the sound carries on from the speakers within a moment, with no restart and no setting to touch. Held on the owner's states, the output epoch and the frames a device-free stand-in is handed, and on one silenced run of the real output. No item is judged by ear, and no check unplugs a real device: the native path past the stand-in is a reviewer's to trace.",
       "items": [
         {
