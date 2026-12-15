@@ -3,7 +3,7 @@
 use std::fmt;
 
 use thrum_core::profile::{
-    Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader, folded_random,
+    Digest, Number, StateDecode, StateDecodeError, StateEncode, StateReader, random,
 };
 use thrum_sim3d::Vector3;
 
@@ -234,7 +234,7 @@ impl<Ctx, Val> StepView<'_, Ctx, Val> {
     /// Keyed random draw in `[0, 1)`, keyed by this character, tick and stream so it never
     /// depends on which character was asked first.
     pub fn random(&self, stream: u32) -> Number {
-        folded_random(self.seed, self.tick, u128::from(self.character.0), stream)
+        random(self.seed, self.tick, u128::from(self.character.0), stream)
     }
 }
 
