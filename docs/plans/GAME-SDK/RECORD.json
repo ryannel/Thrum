@@ -1,33 +1,24 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "2ff9f075021adfb4a4f7659a23dbecde04bc78a7",
-    "hash": "22961a09ea55af7c612bd992f62625b5c5e3fdf16b1ecce916d90055b22b3e3f",
+    "commit": "f17e3fde5e2e7c28dfce4de93c674737bf26e964",
+    "hash": "1c7bf0197a9c5aa6afc56b753f6e81f5b16dccd6937b0eb7009ba8c312e94e89",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "medium",
-    "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
-    },
-    "cli": "codex-cli 0.177.4",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 37198,
-      "cached": 300363,
-      "output": 1992,
+      "input": 0,
+      "cached": 17053743,
+      "output": 96766,
       "turns": 1
     },
-    "at": "2026-12-14T07:15:55Z",
-    "items_owed": [
-      "WP90",
-      "WP91",
-      "WP92",
-      "WP93"
-    ]
+    "at": "2026-12-15T20:46:48Z"
   },
   "work_packages": {
     "WP1": {
@@ -7739,6 +7730,35 @@
       "at": "2026-12-13T23:37:36Z",
       "items_owed": [
         "WP89"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-73.md",
+      "commit": "2ff9f075021adfb4a4f7659a23dbecde04bc78a7",
+      "hash": "22961a09ea55af7c612bd992f62625b5c5e3fdf16b1ecce916d90055b22b3e3f",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 37198,
+        "cached": 300363,
+        "output": 1992,
+        "turns": 1
+      },
+      "at": "2026-12-14T07:15:55Z",
+      "items_owed": [
+        "WP90",
+        "WP91",
+        "WP92",
+        "WP93"
       ]
     }
   ],
