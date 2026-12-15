@@ -1636,7 +1636,7 @@
     {
       "id": "WP28",
       "name": "A long Mac or iPhone session no longer collects Objective-C objects on the render thread",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "The render thread of a shipped Metal game: whatever one frame's work autoreleases is gone before the next frame's work starts, as wgpu's own Metal backend arranges around its command buffers. Nothing is judged by eye.",
       "items": [
         {
