@@ -604,12 +604,12 @@
       }
     },
     "WP7": {
-      "definitions": "dba527c11af60a78e0400386904f62adcd19e0b0e83294c32f6c24a6ffe761da",
+      "definitions": "0115d1ae0aeb068d53a854799db5be1a1ae2bb11ebceab37de21db3897c7e97f",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Mus",
-        "at": "2026-12-15T22:24:56Z"
+        "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix fi",
+        "at": "2026-12-15T22:52:28Z"
       },
       "ends_stretch": true
     }
@@ -658,11 +658,15 @@
     {
       "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 1 Must Fix findings. Revise COOKED-DRAW and ATMOSPHERE, CREATOR wherever those findings call for a plan change.",
       "at": "2026-12-15T22:24:56Z"
+    },
+    {
+      "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix findings. Revise CREATOR and PLATFORM-RUNTIME-WEB wherever those findings call for a plan change.",
+      "at": "2026-12-15T22:52:28Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-15T22:24:56Z"
+    "at": "2026-12-15T22:52:28Z"
   },
   "design_history": [
     {
