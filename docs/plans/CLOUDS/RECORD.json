@@ -4977,7 +4977,7 @@
         {
           "verdict": "fail",
           "commit": "d5770c414a0f42ba30c59470377803b878252a42",
-          "review": ".orchestrate/evidence/CLOUDS/WP48-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP48-review-1.md",
           "items": {
             "WP48.1": "fail"
           },
@@ -5017,6 +5017,28 @@
             "turns": 1
           },
           "at": "2026-12-15T03:33:28Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "abd3c7d03d11b48dc1944f080951fe9685f94857",
+          "review": ".orchestrate/evidence/CLOUDS/WP48-review.md",
+          "items": {
+            "WP48.1": "pass"
+          },
+          "summary": "WP48 passes. `scripts/cloud_cost.py` writes no tripwire explanation or disposition of its own across all twelve cost scenes, leaves tripped flags open in recorded runs until `<record-stem>-dispositions.json` supplies non-empty `found` and `follow_up` entries naming a work package or plan item, persists and emits closed disposition text and source paths on `check`, and preserves pre-WP48 `disposition_origin: \"script\"` fixtures without failing under shared GPU load drift. All four Must Fix findings from the first review are resolved and verified across CLI `record`, `check` and `refuse` runs.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 7218842,
+            "output": 64021,
+            "turns": 1
+          },
+          "at": "2026-12-15T07:54:32Z"
         }
       ],
       "authorised": {
@@ -5045,6 +5067,13 @@
           "output": 556590,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "abd3c7d03d11b48dc1944f080951fe9685f94857",
+        "review": ".orchestrate/evidence/CLOUDS/WP48-review.md",
+        "checked": "66d813f57d9c29da5927f45013a8e29919470fa5",
+        "at": "2026-12-15T07:54:32Z"
       }
     },
     "WP49": {
