@@ -5018,7 +5018,31 @@
     },
     "WP53": {
       "definitions": "160ff0cc08d8cb89892339e2750623c796e5e2c12d3ef7c605b37307adbddb42",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "2286f40380ff519c1565ee9d45a514d593d9fe1c",
+          "review": ".orchestrate/evidence/CLOUDS/WP53-review.md",
+          "items": {
+            "WP53.1": "pass",
+            "WP53.2": "pass"
+          },
+          "summary": "WP53 passes. `Layer` and `SunPath` now omit dead entry points, disabled local-light-cache shaders, unused sparse-trace shaders at `refresh_stride == 1`, and dead coarse-level / stop-mode branches from `WEATHER_SHARED_KEYS = true` shader compilation while keeping rendered cloud output and Play-phase pipeline closure intact; `SunPath` compiles `ground` and `far` from a density-free module (`sun_path/compose.wgsl`); and `Observed` compiles `diagnostic::Probe` only when stage observation is requested, running `heaped_knobs_reach_the_submitted_recording` across both `local_light` selections on one small-extent host. Every device assertion on the four `thrum-clouds` Metal cases holds at unchanged tolerances, `.config/nextest.toml` and `thrum-clouds`'s device-requiring test count (`55`) are unchanged, and all 54 selected workspace device cases in `./dev gpu-tests -p thrum-clouds` pass on the first attempt inside the 60 s guard under recorded concurrent load (`47.4` mean / `123` max runnable threads on 14 processors).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 13955416,
+            "output": 14614,
+            "turns": 1
+          },
+          "at": "2026-12-15T02:07:05Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asks for one change (Must Fix 1): WP53.1 re",
@@ -5045,6 +5069,13 @@
           "output": 485965,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2286f40380ff519c1565ee9d45a514d593d9fe1c",
+        "review": ".orchestrate/evidence/CLOUDS/WP53-review.md",
+        "checked": "390aa61c0f8b65d495737dac1460a85918283f44",
+        "at": "2026-12-15T02:07:05Z"
       }
     }
   },

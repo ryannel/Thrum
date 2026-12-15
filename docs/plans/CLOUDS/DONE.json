@@ -2610,7 +2610,7 @@
     {
       "id": "WP53",
       "name": "The plume cloud device checks compile only the pipelines they run, and the hourly GPU check stops timing out on them",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "All device assertions on submitted cloud uniform headers, centre-ray transmission, Sun optical depth, placed-caster clearing and anchored weather-volume keys hold with rendered cloud output and Play-phase pipeline closure unchanged, and `./dev gpu-tests -p thrum-clouds` passes on the first attempt inside the 60 s guard with ambient machine load recorded alongside the run and no timeout, retry or `UNJUDGED` verdict.",
       "items": [
@@ -2634,8 +2634,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP53/WP53-evidence.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP53-review.md"
         },
         {
           "id": "WP53.2",
@@ -2644,8 +2644,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP53/WP53-evidence.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP53-review.md"
         }
       ],
       "failed_reviews": 0,
