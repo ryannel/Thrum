@@ -3443,7 +3443,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^space3d::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^level3d::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP16.2",
@@ -3451,7 +3453,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_walk_3d::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP16.3",
@@ -3460,7 +3464,9 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP16.4",
@@ -3469,7 +3475,9 @@
           "lock": "simulator",
           "target": "ios-sim",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP16.5",
@@ -3477,7 +3485,9 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^input_trace_level3d::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,

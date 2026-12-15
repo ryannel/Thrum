@@ -2042,12 +2042,12 @@
       }
     },
     "WP4": {
-      "definitions": "0786ba11c94071e24e1c6a372139cc65bcd2cacf8d2a08686e7a706a51b98977",
+      "definitions": "d5a48d006109ff881674e3f3478ef49d2bcd87b81154123300b3959e00f42945",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 5 Must Fix ",
-        "at": "2026-12-08T20:38:29Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
+        "at": "2026-12-15T21:40:09Z"
       }
     },
     "WP6": {
@@ -4794,12 +4794,12 @@
       }
     },
     "WP16": {
-      "definitions": "20a9b82d577e300e6c47c953f430edfe44b87c5dbc99d0b6829edc211aa11bdd",
+      "definitions": "66b4e9d02f4412faedd340166b3803306ffb8c6c54be75b3e8a8e429ee628406",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan the next work packages of module GAME-SDK, up to WP10: write their items in its done-when file. Its plan names them",
-        "at": "2026-12-08T19:50:05Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
+        "at": "2026-12-15T21:40:09Z"
       }
     },
     "WP17": {
@@ -5495,30 +5495,30 @@
       }
     },
     "WP90": {
-      "definitions": "a725667d1a5dac12a453801cedbfd13ad4d76d4ae0043594f0bcff063ffc8604",
+      "definitions": "a4d27655fe2578ed0aec4d9881fd7e6d366d0946f1b7aed9b4760d570e047d00",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
-        "at": "2026-12-15T20:31:35Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
+        "at": "2026-12-15T21:40:09Z"
       }
     },
     "WP91": {
-      "definitions": "02dcdb1c495baba4784958c1475766199f541521c5e3ae3a181ca409f509a074",
+      "definitions": "7990c9b9ebdeaa1ecb9f3390b895e3d014ca6e4957af6d7d14f7b11b38bf1b76",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
-        "at": "2026-12-15T20:31:35Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
+        "at": "2026-12-15T21:40:09Z"
       }
     },
     "WP92": {
-      "definitions": "1206310b3fddd6cc462abcc2c0fd5fb2bbc864656841e18526b04fee77ed432e",
+      "definitions": "e8326aea5fc8f4e0f6625fec64d3653621168c0ac795dc5a030fa3a73da7b77c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
-        "at": "2026-12-15T20:31:35Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
+        "at": "2026-12-15T21:40:09Z"
       }
     },
     "WP93": {
@@ -5816,11 +5816,15 @@
     {
       "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).\n\n1. An agent's change-and-see loop. Today a builder waits minutes to hours on compiles and checks before it sees what\n   a change did. Outcome: an agent changes game code, shaders, scenes or assets and sees the result in the running\n   game, or in a run without a window, in seconds with a warm cache, on the Mac and in Chrome. This covers game code\n   too, not only the assets Content loop already reloads. Decide which modules own this (Game SDK, Content loop, Gate\n   time, Creator or a new one), how far it can go for Rust code, and what it costs. Keep public semantics and\n   determinism intact.\n\n2. Tracing one input through the game. Outcome: an agent can ask where a key press or touch went: which handler or UI\n   element consumed it, what the game's rules did with it, and what changed on screen, at a chosen tick of a replay.\n   It builds on Game SDK's input-only replay (D1) and its inspector and `thrum mcp` work, without duplicating them.\n\nConstraints: follow AGENTS.md's engine rules and the performance policy, start from first principles, and name owners\nand dependencies so the work doesn't collide with water (Waters and Rivers belong to the owner's own session) or the\nrunning builders. These aren't creative or subjective work, so the creative hold doesn't apply.\n\nDone: a design change and work packages with checkable items in the owning modules, merged to main, with the module\nlist updated.",
       "at": "2026-12-15T20:31:35Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix findings.",
+      "at": "2026-12-15T21:40:09Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-15T20:31:35Z"
+    "at": "2026-12-15T21:40:09Z"
   },
   "design_history": [
     {
