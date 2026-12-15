@@ -530,7 +530,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 - COOKED-DRAW's design: Design Ready for Review · [design](COOKED-DRAW/DESIGN.md) · [plan](COOKED-DRAW/PLAN.md)
 - CREATOR's design: Design Ready for Review · [design](CREATOR/DESIGN.md) · [plan](CREATOR/PLAN.md)
-- The wooded-ridge fog example compiles in the cross-target check (ATMOSPHERE WP29): Not Started · [plan](ATMOSPHERE/PLAN.md)
+- Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest (ATMOSPHERE WP31): Not Started · [plan](ATMOSPHERE/PLAN.md)
 - Moving the camera no longer refills the Sun path under placed clouds (CLOUDS WP49): Not Started · [plan](CLOUDS/PLAN.md)
 - Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices (SIM-2D WP8): Not Started · [plan](SIM-2D/PLAN.md)
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10): Not Started · [plan](RAY-TRACING/PLAN.md)
@@ -541,34 +541,35 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
-- The flow opt-out check accounts for hull clearance on shared crests, and the hourly GPU check passes again (RIVERS WP20), 15 Dec · [review](../../.orchestrate/evidence/RIVERS/WP20-review.md)
+- The wooded-ridge fog example compiles in the cross-target check (ATMOSPHERE WP29), 15 Dec
+- The flow opt-out check accounts for hull clearance on shared crests, and the hourly GPU check passes again (RIVERS WP20), 15 Dec · review `.orchestrate/evidence/RIVERS/WP20-review.md` (cleared)
 - A cloud cost tripwire that trips is answered by what its builder found, and never by the script (CLOUDS WP48), 15 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP48-review.md)
-- Resizing the foam window checks resampled stocks instead of a cleared bank (WATERS WP52), 15 Dec · [review](../../.orchestrate/evidence/WATERS/WP52-review.md)
+- Resizing the foam window checks resampled stocks instead of a cleared bank (WATERS WP52), 15 Dec · review `.orchestrate/evidence/WATERS/WP52-review.md` (cleared)
 - The renderer's unit tests compile for Linux and Windows again (APPLE-PRESENTATION WP30), 15 Dec
 - A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes (GATE-TIME WP46), 15 Dec · [review](../../.orchestrate/evidence/GATE-TIME/WP46-review.md)
 - The plume cloud device checks compile only the pipelines they run, and the hourly GPU check stops timing out on them (CLOUDS WP53), 15 Dec · [review](../../.orchestrate/evidence/CLOUDS/WP53-review.md)
 - A long Mac or iPhone session no longer collects Objective-C objects on the render thread (APPLE-PRESENTATION WP28), 15 Dec
-- A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted (AUDIO WP6), 15 Dec · [review](../../.orchestrate/evidence/AUDIO/WP6-review.md)
+- A game whose headphones are pulled out, or that starts before a sound device is there, is heard again on the Mac without being restarted (AUDIO WP6), 15 Dec · review `.orchestrate/evidence/AUDIO/WP6-review.md` (cleared)
 - Two thousand animals animate in view at once, and the far ones are posed by the GPU alone (ANIMATION WP3), 14 Dec · [review](../../.orchestrate/evidence/ANIMATION/WP3-review.md)
 - Chrome draws Sun shadows without a zero-instance warning (ATMOSPHERE WP26), 14 Dec · [review](../../.orchestrate/evidence/ATMOSPHERE/WP26-review.md)
-- A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27), 14 Dec · [review](../../.orchestrate/evidence/APPLE-PRESENTATION/WP27-review.md)
+- A graphics device lost in the middle of a frame no longer crashes the Mac game when MetalFX is on (APPLE-PRESENTATION WP27), 14 Dec · review `.orchestrate/evidence/APPLE-PRESENTATION/WP27-review.md` (cleared)
 - Ground fog softens a wooded ridge without showing a second Sun in front of it (ATMOSPHERE WP25), 14 Dec · [review](../../.orchestrate/evidence/ATMOSPHERE/WP25-review.md)
 - The cloud march spends its time only where cloud is, and the sky looks the same (CLOUDS WP47), 14 Dec · review `.orchestrate/evidence/CLOUDS/WP47-review.md` (cleared)
 - Mac power and process checks still find the right records when another app emits invalid UTF-8 (PLATFORM-RUNTIME-MAC WP17), 14 Dec · review `.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17-review.md` (cleared)
-- A shipped level loads its navigation tiles from the cooked store and builds none on first visit (NAVIGATION WP3), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP3-review.md)
-- Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did (NPC WP4), 14 Dec · [review](../../.orchestrate/evidence/NPC/WP4-review.md)
+- A shipped level loads its navigation tiles from the cooked store and builds none on first visit (NAVIGATION WP3), 14 Dec · review `.orchestrate/evidence/NAVIGATION/WP3-review.md` (cleared)
+- Animals take turns at the drinking spots and perches, and a developer sees why each chose what it did (NPC WP4), 14 Dec · review `.orchestrate/evidence/NPC/WP4-review.md` (cleared)
 - Every CPU test the workspace compiles runs before a merge that reaches it: tests behind a Cargo feature run, and a test missing from the inventory fails the check (GATE-TIME WP45), 14 Dec · review `.orchestrate/evidence/GATE-TIME/WP45-review.md` (cleared)
 - `thrum check` refuses a game's rules that keep state between calls, and each thing the checker refuses has a test that it still does (GAME-SDK WP46), 14 Dec · review `.orchestrate/evidence/GAME-SDK/WP46-review.md` (cleared)
-- A long search reuses the coarse graph, so its cost no longer grows with the size of the level (NAVIGATION WP10), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP10-review.md)
-- The reference bank rewind drops a claim with either keyed draw (NPC WP13), 14 Dec · [review](../../.orchestrate/evidence/NPC/WP13-review.md)
+- A long search reuses the coarse graph, so its cost no longer grows with the size of the level (NAVIGATION WP10), 14 Dec · review `.orchestrate/evidence/NAVIGATION/WP10-review.md` (cleared)
+- The reference bank rewind drops a claim with either keyed draw (NPC WP13), 14 Dec · review `.orchestrate/evidence/NPC/WP13-review.md` (cleared)
 - The match service's launcher and bounds tests run before every merge again, and pass on a busy Mac (MATCH-HOSTING WP8), 14 Dec · review `.orchestrate/evidence/MATCH-HOSTING/WP8-review.md` (cleared)
-- The route pass does only the work its allowance counts, and throws none away (NAVIGATION WP9), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP9-review.md)
+- The route pass does only the work its allowance counts, and throws none away (NAVIGATION WP9), 14 Dec · review `.orchestrate/evidence/NAVIGATION/WP9-review.md` (cleared)
 - A scene with clouds overhead and sunlight through water draws, and two features can no longer claim one slot of the forward light group unnoticed (ATMOSPHERE WP23), 14 Dec · [review](../../.orchestrate/evidence/ATMOSPHERE/WP23-review.md)
 - The seeded 3D collision cases are 1,000 different cases, drawn from the corrected draw, and hold on the three devices (SIM-2D WP7), 14 Dec · review `.orchestrate/evidence/SIM-2D/WP7-review.md` (cleared)
 - The reference crowd spawns its enemies from the corrected draw, and its traces hold on the Mac, in Chrome and on the iPhone simulator (SIM-2D WP6), 14 Dec · review `.orchestrate/evidence/SIM-2D/WP6-review.md` (cleared)
 - Launcher tests wait for their own match service on a busy Mac (MATCH-HOSTING WP9), 14 Dec · review `.orchestrate/evidence/MATCH-HOSTING/WP9-review.md` (cleared)
 - A cook that fails says so, and a changed cooker never serves an old product (CONTENT-LOOP WP12), 14 Dec · review `.orchestrate/evidence/CONTENT-LOOP/WP12-review.md` (cleared)
-- A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused (NAVIGATION WP8), 14 Dec · [review](../../.orchestrate/evidence/NAVIGATION/WP8-review.md)
+- A route whose goal is off the mesh walks as near as it can and then stops searching, and a damaged saved route is refused (NAVIGATION WP8), 14 Dec · review `.orchestrate/evidence/NAVIGATION/WP8-review.md` (cleared)
 - Main and mirror views report Sun cascade coverage and texel size before pose selection (SCENE-VIEWS WP5), 14 Dec · review `.orchestrate/evidence/SCENE-VIEWS/WP5-review.md` (cleared)
 - A change that breaks the SDK's Chrome code or its sound module for the browser fails its merge's check (GATE-TIME WP44), 14 Dec · review `.orchestrate/evidence/GATE-TIME/WP44-review.md` (cleared)
 - A random draw keyed by seed, tick, entity and stream differs when any one of them does (SIM-2D WP5), 14 Dec · review `.orchestrate/evidence/SIM-2D/WP5-review.md` (cleared)
@@ -628,9 +629,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - At noon, exposed cloud shoulders catch the Sun and thin fringes show sky through them (CLOUDS WP41), 8 Dec · review `.orchestrate/evidence/CLOUDS/WP41-review.md` (cleared)
 - Merge and builder checks finish without acquiring or waiting for the GPU (GATE-TIME WP32), 8 Dec · review `.orchestrate/evidence/GATE-TIME/WP32-review.md` (cleared)
 - The crowd is hosted on the Mac and joined from Chrome and a second Mac process, with no rule changed (GAME-SDK WP5), 8 Dec · review `.orchestrate/evidence/GAME-SDK/WP5-review.md` (cleared)
-- A visitor raises the lake, sets the stream's flow and takes the day from dawn to night, and the rivers hold up in motion, in shade and from under water, on the Mac and in Chrome (RIVERS WP7), 8 Dec · review `.orchestrate/evidence/RIVERS/WP7-review.md` (cleared)
-- The channel keeps the reflected bank as it meets the sea (WATERS WP34), 8 Dec · review `.orchestrate/evidence/WATERS/WP34-review.md` (cleared)
-- The showcase passes review on the Mac and in Chrome, its motion on the built-in display is on record, and the V1 exit record is written (SHOWCASE WP8), 8 Dec · review `.orchestrate/evidence/SHOWCASE/WP8-review.md` (cleared)
 
 ## All modules
 
@@ -643,7 +641,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18 | Done 7 Dec |
 | 6 | CREATOR | A newcomer starts a scene with one command, tunes it with controls, requests ambient and material occlusion on SkyGame, and sees where frame time goes, on Mac and in Chrome | APPLE-TILE WP3; ENVIRONMENT WP2 for forest controls in WP6; COOKED-DRAW WP8, GATE-TIME WP47, WATERS WP41 and CLOUDS WP48 for WP7 | Design Ready for Review |
 | 7 | APPLE-PRESENTATION | Sharp, stable images from upscaling, highlights brighter than SDR white, and a governor that holds the frame rate | APPLE-TILE WP0, WP2, WP3, WP11, WP12 and WP13; ATMOSPHERE WP12, SHOWCASE WP7 and V1-FRAME-COST WP4 and WP10 for its post-V1 WP17; V1-FRAME-COST WP3 for its WP20; APPLE-TILE WP17 for WP22; ATMOSPHERE WP22 for WP25; ATMOSPHERE WP31 for WP29 | Waiting: On Dependency, ATMOSPHERE:WP31 |
-| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 | WP29 of 29 · Not Started |
+| 8 | ATMOSPHERE | One physical sky, Sun, haze, night and stars, which every other part of the engine reads, the air near the camera, where haze, fog and shafts of light are drawn, and the soft darkening where things meet the ground in shade | CONTENT-LOOP WP4 for its WP9 to pass the full check; APPLE-PRESENTATION WP3 and SHOWCASE WP9 for its WP6; APPLE-PRESENTATION WP7 for its WP12; V1-FRAME-COST WP3 for its WP16 and WP6 for its WP17; SHOWCASE WP7 and WP11 for its WP18; SHOWCASE WP10 for WP19, RIVERS WP18 for WP27 | WP31 of 29 · Not Started |
 | 9 | BASELINE-GUARD | A change that alters another module's exact reference images is found on main within about two hours and traced to the commit that made it | APPLE-TILE WP14, T2-CAPTURE WP5 and ATMOSPHERE WP17 for its WP4 | Done 13 Dec |
 | 10 | CULLING | Only what the camera can see is drawn, decided on the GPU | APPLE-TILE WP2, BASELINE-GUARD WP1, plus TEST-SUPPORT WP7 for its WP4 | Done 2 Dec |
 | 11 | EFFECT-GRAPH | Sea, clouds and sky run their own simulation and drawing steps inside the one frame, and answer a game's questions every tick even when a frame is skipped | APPLE-TILE WP2 and WP3, APPLE-PRESENTATION WP2, BASELINE-GUARD WP1 | Done 30 Nov |
