@@ -285,14 +285,9 @@ The guide recording matches 603 Crowd data rows, and the sine control diverges a
   on Mac, Chrome Wasm and the iPhone simulator. [Corpus review](../../../.orchestrate/evidence/SIM-2D/WP7/WP7.1.md)
   and [item checks](../../../.orchestrate/evidence/SIM-2D/WP7/final.json).
 
-- 2026-12-14 WP8. Moved every `folded_random` call in `crates/thrum-npc`, `examples/herd-3d`,
-  `examples/npc-run` and `examples/v1-game/src/wildlife` to `random` on top of `NPC` WP13
-  (`CALLED = 7` in `examples/herd-3d/src/bank_trace.rs`), changing no rule, tuning constant or
-  assertion. On Mac, `python3 scripts/npc_conformance.py retain --scene` regenerated all three
-  retained digest files: `examples/npc-run/tests/fixtures/herd-digests.txt`,
-  `examples/npc-run/tests/fixtures/crowd-digests.txt` and
-  `examples/npc-run/tests/fixtures/bank-digests.txt`. Verified all 73 `thrum-npc`/`herd-3d`
-  tests, all 9 `npc-run::it` tests, and `herd`, `crowd` and `bank` conformance on Mac (release
-  and debug), Chrome Wasm and the iPhone simulator (function only), with `changed_rewinds: 1`
-  and `dropped_claims: 1` on `bank`. Exact baselines rely on the scheduled `exact-images`
-  main-branch check. [WP8.1 evidence](../../../.orchestrate/evidence/SIM-2D/WP8/WP8.1.md).
+- 2026-12-14 WP8. Moved every `folded_random` call in `crates/thrum-npc`, `examples/herd-3d`, `examples/npc-run` and `examples/v1-game/src/wildlife` to `random` on top of `NPC` WP13 (`CALLED = 7` in `examples/herd-3d/src/bank_trace.rs`), changing no rule, tuning constant or assertion.
+  On Mac, `python3 scripts/npc_conformance.py retain --scene` regenerated `herd-digests.txt`, `crowd-digests.txt` and `bank-digests.txt` under `examples/npc-run/tests/fixtures/`.
+  Verified all 73 `thrum-npc`/`herd-3d` tests, all 9 `npc-run::it` tests, and `herd`, `crowd` and `bank` conformance on Mac (release and debug), Chrome Wasm and the iPhone simulator (function only), with `changed_rewinds: 1` and `dropped_claims: 1` on `bank`.
+  Exact baselines rely on the scheduled `exact-images` main-branch check. [WP8.1 evidence](../../../.orchestrate/evidence/SIM-2D/WP8/WP8.1.md).
+- 2026-12-15 Replanned WP8.5 after orchestrate 3.14.8 refused `python3 scripts/exact_baselines.py verify` for calling `main-check` inside an item check ([handoff](../../../.orchestrate/evidence/SIM-2D/WP8-handoff.md)).
+  WP8.5 now proves on the checkout that every registered Mac and Chrome exact baseline matches its recorded pin with no refresh or retirement by `SIM-2D` (`python3 scripts/exact_baselines.py guard`), leaving rendered comparison on `main` to the scheduled `exact-images` main-branch check.

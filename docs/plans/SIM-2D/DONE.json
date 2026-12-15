@@ -630,11 +630,11 @@
         },
         {
           "id": "WP8.5",
-          "statement": "Every registered exact baseline, on the Mac and in Chrome, passes the verifier at the claimed commit: moving the wildlife selection's draws moved no retained image.",
-          "check": "python3 scripts/exact_baselines.py verify",
+          "statement": "Every registered Mac and Chrome exact baseline's definition, retained references and comparison files match its pin at the candidate commit, and `.config/exact-baselines.json` records no refresh or retirement by `SIM-2D`: moving the wildlife selection's draws moved no protected baseline or pin. Guard: the exact-baseline reference guard in `./dev check`.",
+          "check": "python3 scripts/exact_baselines.py guard && python3 -c \"import json; b = json.load(open('.config/exact-baselines.json')); assert not any(e.get('refresh', {}).get('module') == 'SIM-2D' for e in b['baselines'] + b.get('retired', []))\"",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "main-branch check exact-images",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }

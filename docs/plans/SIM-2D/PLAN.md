@@ -93,14 +93,16 @@ case number once, not as tick and entity both.
 
 Criteria: WP8.1–WP8.5 in the done-when file.
 
-Take NPC WP13 from main before resuming the migration at `7c6ed02bb90f`. Keep its recorded bank
-input and rerun retention for all three scenes and the WP8 checks on the combined tree.
+Resume from the merged implementation at `ce1f5e933` and the results in
+[the builder handoff](../../../.orchestrate/evidence/SIM-2D/WP8-handoff.md). Take `main` first and move any
+new `folded_random` call if `NPC` landed one meanwhile.
 
 `NPC`'s files: `crates/thrum-npc` (wander in `src/steering.rs`, and its tests), `examples/herd-3d`,
 `examples/npc-run`, and the wildlife selection in `examples/v1-game/src/wildlife`.
 `scripts/npc_conformance.py retain --scene` makes each scene's digests again. Move the call sites and retain;
-change no rule, no tuning and no assertion. `NPC` may have a builder at work in these files: take main first,
-and move whatever calls the folded draw on the day, including scenes `NPC` has added since this was planned.
+change no rule, no tuning and no assertion. WP8 needs no exact-baseline refresh: WP8.5 checks the registered
+reference pins and that `SIM-2D` recorded no baseline refresh on the candidate, while the scheduled
+`exact-images` main-branch check compares rendered Mac and Chrome output on `main` after merge.
 
 ## WP9 A random reachable point is drawn from the corrected draw, and the folded draw is gone
 
