@@ -826,12 +826,12 @@
       }
     },
     "WP8": {
-      "definitions": "84dd160652de4c6e2b49960aa97ab91806e34ecee8a961665ea94e2e51f8ba52",
+      "definitions": "5fa80822c4e14bff6bc75fc209c328128e17012bd17bff9ef65039c3eb4eafe4",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "SIM-2D WP8 needs something no plan provides yet. The builder wrote: NPC must update its recorded bank input to restore t",
-        "at": "2026-12-14T07:24:53Z"
+        "task": "SIM-2D WP8 is blocked because its item WP8.5 asks for a main-branch check (python3 scripts/exact_baselines.py verify), w",
+        "at": "2026-12-15T16:16:09Z"
       }
     },
     "WP9": {
@@ -881,11 +881,15 @@
     {
       "task": "SIM-2D WP8 needs something no plan provides yet. The builder wrote: NPC must update its recorded bank input to restore the dropped-claim witness before WP8 can merge. The builder's handoff, .orchestrate/evidence/SIM-2D/WP8-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/sim-2d at 7c6ed02bb90f, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP SIM-2D WP8: builder: <where the plan provides it>`.",
       "at": "2026-12-14T07:24:53Z"
+    },
+    {
+      "task": "SIM-2D WP8 is blocked because its item WP8.5 asks for a main-branch check (python3 scripts/exact_baselines.py verify), which orchestrate 3.14.8 refuses as a done-when check. The builder's handoff is .orchestrate/evidence/SIM-2D/WP8-handoff.md. Change WP8.5 so a builder can prove it on its own branch, keeping what it was meant to prove, and leave the main-branch run to the main checks.",
+      "at": "2026-12-15T16:16:09Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-14T07:24:53Z"
+    "host": "antigravity",
+    "at": "2026-12-15T16:16:09Z"
   },
   "design_history": [
     {

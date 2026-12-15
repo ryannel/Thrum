@@ -581,7 +581,7 @@
     {
       "id": "WP8",
       "name": "Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "NPC:WP13"
       ],
@@ -593,8 +593,8 @@
           "check": "sh -c '! rg -q folded_random crates/thrum-npc examples/herd-3d examples/npc-run examples/v1-game' && cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^(herd|crowd|bank)::/)' --no-tests=fail && python3 scripts/npc_conformance.py herd --target mac-metal && python3 scripts/npc_conformance.py crowd --target mac-metal && python3 scripts/npc_conformance.py bank --target mac-metal",
           "ask": "Read the diff in `NPC`'s files. Is every change either a call moved from a `folded_` name to `random` or `random_u64`, or a retained value made again? Did any rule, tuning constant or assertion change?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.1.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -603,8 +603,8 @@
           "statement": "As Wasm in Chrome the reference herd's, crowd's and bank's digests reproduce the values WP8.1 retained.",
           "check": "python3 scripts/npc_conformance.py herd --target chrome-webgpu && python3 scripts/npc_conformance.py crowd --target chrome-webgpu && python3 scripts/npc_conformance.py bank --target chrome-webgpu",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.2-chrome.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -613,8 +613,8 @@
           "statement": "In the iPhone simulator the reference herd's, crowd's and bank's digests reproduce the values WP8.1 retained.",
           "check": "python3 scripts/npc_conformance.py herd --target ios-sim && python3 scripts/npc_conformance.py crowd --target ios-sim && python3 scripts/npc_conformance.py bank --target ios-sim",
           "target": "ios-sim",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.3-ios-sim.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -623,8 +623,8 @@
           "statement": "Every test of `thrum-npc` and `herd-3d` passes with its draws moved to `random`, asserting what it asserted.",
           "check": "cargo nextest run --locked --offline -p thrum-npc -p herd-3d --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.4-tests.log",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -640,17 +640,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP8.5 can't be met as written because orchestrate 3.14.8 refuses `python3 scripts/exact_baselines.py verify` for calling `main-check`; a planner must change or drop WP8.5.",
-        "work": {
-          "commit": "d8761eab9270e2cc88af1b70de1d2b10425dacbf",
-          "branch": "build/sim-2d-40d835f1",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/SIM-2D/WP8-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP9",
