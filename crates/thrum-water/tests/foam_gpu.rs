@@ -14,27 +14,42 @@ struct Patch {
 fn patch(fixture: &Fixture, stock: usize) -> Patch {
     let (witness, cells) = fixture.foam();
     let side = usize::try_from(witness.side).expect("foam grid");
+    let active = usize::try_from(witness.active_side).expect("active foam grid");
     let plane = witness.banks[1] * 2 * side * side;
     let spacing = f64::from(witness.spacing[0]);
     let origin = witness.origins[1][0].map(f64::from);
     let mut mass = 0.0;
     let mut first = [0.0; 2];
     let mut second = 0.0;
-    for (index, value) in cells[plane..plane + side * side].iter().enumerate() {
-        let value = f64::from(value[stock]);
-        let index = u32::try_from(index).expect("foam cell index");
-        let position = [index % witness.side, index / witness.side];
-        let [x, z] =
-            std::array::from_fn(|axis| origin[axis] + (f64::from(position[axis]) + 0.5) * spacing);
-        mass += value;
-        first[0] += value * x;
-        first[1] += value * z;
-        second += value * (x * x + z * z);
+    for y in 0..active {
+        let row = plane + y * side;
+        for (x, value) in cells[row..row + active].iter().enumerate() {
+            let value = f64::from(value[stock]);
+            let position = [
+                u32::try_from(x).expect("foam cell x"),
+                u32::try_from(y).expect("foam cell y"),
+            ];
+            let [wx, wz] = std::array::from_fn(|axis| {
+                origin[axis] + (f64::from(position[axis]) + 0.5) * spacing
+            });
+            mass += value;
+            first[0] += value * wx;
+            first[1] += value * wz;
+            second += value * (wx * wx + wz * wz);
+        }
     }
-    let centre = first.map(|sum| sum / mass);
-    let width = (second / mass - centre[0].powi(2) - centre[1].powi(2))
-        .max(0.0)
-        .sqrt();
+    let centre = if mass > 0.0 {
+        first.map(|sum| sum / mass)
+    } else {
+        [0.0; 2]
+    };
+    let width = if mass > 0.0 {
+        (second / mass - centre[0].powi(2) - centre[1].powi(2))
+            .max(0.0)
+            .sqrt()
+    } else {
+        0.0
+    };
     Patch {
         mass,
         centre,
@@ -72,21 +87,68 @@ fn resizing_active_foam_recovers_both_endpoint_banks() {
     fixture.draw(0);
     let initial = fixture.foam().0;
     assert_eq!(initial.active_side, initial.side);
+    assert_eq!(initial.side, 256);
+
+    let interior_spot = [-4.0_f32, 0.0];
+    let outer_spot = [-30.0_f32, 0.0];
+    fixture.seed_foam(0, |p| {
+        let mut stocks = [0.0; 4];
+        if (p[0] - interior_spot[0])
+            .abs()
+            .max((p[1] - interior_spot[1]).abs())
+            <= 0.25
+        {
+            stocks[2] = 0.25;
+        }
+        if (p[0] - outer_spot[0])
+            .abs()
+            .max((p[1] - outer_spot[1]).abs())
+            <= 0.25
+        {
+            stocks[3] = 0.25;
+        }
+        stocks
+    });
+
+    let seeded_interior = patch(&fixture, 2);
+    let seeded_outer = patch(&fixture, 3);
+    assert!(seeded_interior.mass > 0.0, "{seeded_interior:?}");
+    assert!(seeded_outer.mass > 0.0, "{seeded_outer:?}");
+
     let mut previous = initial;
+    let mut kept = seeded_interior;
     for (side, tick) in [(128, 8), (256, 24)] {
-        seed(&fixture, [-4.0, 0.0], 2);
         fixture.foam_quality("water.foam_level_size", side);
         fixture.draw(tick);
-        let (resized, cells) = fixture.foam();
+        let resized = fixture.foam().0;
         assert_eq!(resized.active_side, side);
         assert_eq!(resized.side, previous.side);
-        assert_eq!(resized.report.resets, previous.report.resets + 1);
+        assert_eq!(resized.report.resets, previous.report.resets);
         assert_eq!(resized.report.ticks, [tick; 2]);
-        assert!(cells.iter().flatten().all(|stock| *stock == 0.0));
-        seed(&fixture, [-4.0, 0.0], 2);
-        let before = patch(&fixture, 2);
+
+        let resampled = patch(&fixture, 2);
+        assert!(
+            (resampled.mass - kept.mass).abs() < 1e-6,
+            "side {side}: resampled {resampled:?}, expected mass {}",
+            kept.mass
+        );
+        for axis in 0..2 {
+            assert!(
+                (resampled.centre[axis] - kept.centre[axis]).abs() < 1e-6,
+                "side {side}: resampled {resampled:?}, expected centre {:?}",
+                kept.centre
+            );
+        }
+        let outer = patch(&fixture, 3);
+        assert!(
+            outer.mass == 0.0,
+            "side {side}: outer patch should be dropped, got {outer:?}"
+        );
+
         fixture.draw(tick + 8);
-        assert_age(&patch(&fixture, 2), &before, 8);
+        let aged = patch(&fixture, 2);
+        assert_age(&aged, &resampled, 8);
+        kept = aged;
         previous = fixture.foam().0;
     }
 }
