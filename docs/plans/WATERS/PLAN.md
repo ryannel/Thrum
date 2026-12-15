@@ -142,16 +142,18 @@ Apply the [candidate and stop rule](DESIGN.md#gale-crests-and-whitewater-wp30) b
 
 [Review](../../../.orchestrate/evidence/WATERS/WP52-review.md)
 
+## WP41 A water cost tripwire that trips is answered by what its builder found, and never by the script
+
+This check can be reviewed independently of WP36. Content Loop, Game SDK, Terrain,
+Vegetation and Platform Runtime Web use WP41 as their dependency. WP37.1 uses the same
+command line.
+[Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
+
 ## WP36 Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one
 
 High prepares what the water prepares today. Level values are yours, by measurement and by eye. Keep
 WP36.3's recordings: WP37 and WP40 are judged beside them.
 [Design](DESIGN.md#quality-settings-and-presets-wp36)
-
-## WP41 A water cost tripwire that trips is answered by what its builder found, and never by the script
-
-Keep `check`'s command line as it is: WP37.1 runs it.
-[Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
 
 ## WP53 Flowing water meets an emergent rock without a moving dotted rim at Medium quality on Mac and Chrome
 

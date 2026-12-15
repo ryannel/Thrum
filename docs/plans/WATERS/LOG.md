@@ -2964,3 +2964,8 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   findings. It reuses that take across unrelated commits, rejects copied answers and never writes
   its own dispositions. Eight script tests passed, including the four disposition cases. No timing
   or visual claim. [Proof](../../../.orchestrate/evidence/WATERS/WP41/WP41.md).
+
+- 16 December 2026. Put WP41 ahead of WP36 for review. The cost tool landed at
+  `2b00c04c0`. The post-merge check deferred to WP36 because of their order, even though
+  the tool has no preset review prerequisite. This keeps the consumer dependency and
+  check names, the existing verdicts and the builder holds unchanged.
