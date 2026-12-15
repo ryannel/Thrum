@@ -706,7 +706,7 @@
     {
       "id": "WP10",
       "name": "A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for behaviour over time: a begun step ends exactly once and gives back what it took, on every device, and a print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -726,10 +726,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.2",
@@ -748,10 +748,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_nesting:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.3",
@@ -772,8 +772,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_choice:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.4",
@@ -793,10 +793,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_state:: tests pass); .orchestrate/evidence/NPC/WP10/notes.md#wp104-ask--is-all-routine-progress-in-the-digested-entity-state",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.5",
@@ -825,8 +825,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_record:: + why --trace visit); .orchestrate/evidence/NPC/WP10/WP10.5-why-visit.txt; .orchestrate/evidence/NPC/WP10/notes.md#wp105-inspection--why---trace-visit",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.6",
@@ -847,8 +847,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check.log (pass_order:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.7",
@@ -876,8 +876,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/visit-mac-metal.json; .orchestrate/evidence/NPC/WP10/check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.8",
@@ -905,8 +905,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/visit-chrome-webgpu.json; .orchestrate/evidence/NPC/WP10/check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.9",
@@ -934,8 +934,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/visit-ios-sim.json; .orchestrate/evidence/NPC/WP10/check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.10",
@@ -954,10 +954,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_spots:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.11",
@@ -976,10 +976,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_lifetime:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.12",
@@ -1000,8 +1000,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check.log (routine_endings:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
           "id": "WP10.13",
@@ -1022,12 +1022,39 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check.log (step_view:: tests pass)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Phase-2 completion into a second claiming step holds the unsettled claim in ActOutbox outside Cursor, breaking mid-routine decode parity",
+          "item": "WP10.4",
+          "repeat": false
+        },
+        {
+          "name": "A claiming step that begins after Phase-2 claim completion or from start_routine before act_character loses its claim and fails with NoSpot or SpotLost",
+          "item": "WP10.10",
+          "repeat": false
+        },
+        {
+          "name": "Alongside ignores nested side steps (SubRoutine, FirstThatCan, Alongside) and spot or move side steps admitted up to depth four",
+          "item": "WP10.2",
+          "repeat": false
+        },
+        {
+          "name": "An unbegun Alongside side step calls its ending callback, and start_routine before act_character runs the first step twice on that tick",
+          "item": "WP10.1",
+          "repeat": false
+        },
+        {
+          "name": "start_routine before act_character shortens an exit activity by one tick, and Choice::hold after Wake::Done fails to start the held option's routine",
+          "item": "WP10.11",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP11",

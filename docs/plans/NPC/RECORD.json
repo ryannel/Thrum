@@ -546,7 +546,69 @@
     },
     "WP10": {
       "definitions": "630dcecc5e9e5cdbf5625cc7c6efcf439e2056e96c9f63201d5a3823627ff479",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2059ac5693c6c4ca71636849a620f3956f2745fc",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md",
+          "items": {
+            "WP10.1": "fail",
+            "WP10.2": "fail",
+            "WP10.3": "pass",
+            "WP10.4": "fail",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "fail",
+            "WP10.11": "fail",
+            "WP10.12": "pass",
+            "WP10.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "Phase-2 completion into a second claiming step holds the unsettled claim in ActOutbox outside Cursor, breaking mid-routine decode parity",
+              "item": "WP10.4",
+              "repeat": false
+            },
+            {
+              "name": "A claiming step that begins after Phase-2 claim completion or from start_routine before act_character loses its claim and fails with NoSpot or SpotLost",
+              "item": "WP10.10",
+              "repeat": false
+            },
+            {
+              "name": "Alongside ignores nested side steps (SubRoutine, FirstThatCan, Alongside) and spot or move side steps admitted up to depth four",
+              "item": "WP10.2",
+              "repeat": false
+            },
+            {
+              "name": "An unbegun Alongside side step calls its ending callback, and start_routine before act_character runs the first step twice on that tick",
+              "item": "WP10.1",
+              "repeat": false
+            },
+            {
+              "name": "start_routine before act_character shortens an exit activity by one tick, and Choice::hold after Wake::Done fails to start the held option's routine",
+              "item": "WP10.11",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails review on five verified Must Fix defects in `crates/thrum-npc`, failing items `WP10.1`, `WP10.2`, `WP10.4`, `WP10.10` and `WP10.11`. The reference `visit` scene, three-target determinism (`mac-metal`, `chrome-webgpu`, `ios-sim`), the standard pass order (`WP10.6`), scored-choice routine joining (`WP10.3`), ending payloads (`WP10.12`), step views (`WP10.13`) and the `why --trace visit` diagnostic prints (`WP10.5`) are clean and pass, but standalone CPU probes exposed real lifecycle and state-encoding bugs in consecutive spot claims, `Alongside` side-step nesting and unbegun endings, `start_routine` called from a rule before the tick's `Act` pass, and `Choice::hold` after `Wake::Done`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 17957936,
+            "output": 133872,
+            "turns": 1
+          },
+          "at": "2026-12-15T00:02:32Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
