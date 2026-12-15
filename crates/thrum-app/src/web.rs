@@ -138,6 +138,24 @@ pub struct WebStatus {
     pub recovered: u64,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum TimingObservation {
+    #[default]
+    Off,
+    FrameDemand,
+    Diagnostic,
+}
+
+impl TimingObservation {
+    const fn is_observing(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+
+    const fn is_diagnostic(self) -> bool {
+        matches!(self, Self::Diagnostic)
+    }
+}
+
 /// One canvas, its WebGPU device and a game's frame runtime.
 pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     canvas: HtmlCanvasElement,
@@ -161,8 +179,7 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     profile_minimum: u64,
     profile_enabled: bool,
     observed_frame: Option<FrameSample>,
-    observe_completion: bool,
-    diagnostic_timing: bool,
+    timing_observation: TimingObservation,
     picture: crate::next_picture::NextPicture,
     held_contribution: Option<Box<dyn SceneContribution>>,
     attach_error: Option<String>,
@@ -278,8 +295,7 @@ where
         profile_minimum: 0,
         profile_enabled: false,
         observed_frame: None,
-        observe_completion: false,
-        diagnostic_timing: false,
+        timing_observation: TimingObservation::Off,
         picture: crate::next_picture::NextPicture::default(),
         held_contribution: None,
         attach_error: None,
@@ -348,10 +364,17 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         #[cfg(feature = "interface")]
         game.interface_tick(now);
         let demand = game.frame_timing_demand();
-        self.observe_completion = self.diagnostic_timing || demand == Some(true);
+        if !self.timing_observation.is_diagnostic() {
+            self.timing_observation = if demand == Some(true) {
+                TimingObservation::FrameDemand
+            } else {
+                TimingObservation::Off
+            };
+        }
         if let Some(requested) = demand {
-            self.host
-                .set_timing_requested(self.diagnostic_timing || requested || self.profile_enabled);
+            self.host.set_timing_requested(
+                self.timing_observation.is_diagnostic() || requested || self.profile_enabled,
+            );
         }
         let picture = self.picture.arm(&mut self.host, game.picture_request());
         let result = self.frame_with_edits(timestamp_ms, |host, replaced| {
@@ -396,8 +419,9 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         if !self.clock.visible() || self.graphics.is_lost() {
             self.profile_minimum = self.host.last_submission().map_or(0, |order| order + 1);
         }
-        self.host
-            .set_timing_requested(self.diagnostic_timing || writes_report || enabled);
+        self.host.set_timing_requested(
+            self.timing_observation.is_diagnostic() || writes_report || enabled,
+        );
         self.profile
             .set_available(self.clock.visible() && !self.graphics.is_lost());
         self.profile
@@ -491,8 +515,11 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
 
     /// Request GPU pass timestamps and retain the latest completed frame sample.
     pub fn set_timing_enabled(&mut self, enabled: bool) {
-        self.diagnostic_timing = enabled;
-        self.observe_completion = enabled;
+        self.timing_observation = if enabled {
+            TimingObservation::Diagnostic
+        } else {
+            TimingObservation::Off
+        };
         self.host.set_timing_requested(enabled);
         if enabled && self.frame_cost.is_none() {
             self.observe_frame_cost();
@@ -711,12 +738,14 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
 
     fn collect_completed(&mut self) -> Result<(), FrameError> {
         while let Some(mut sample) = self.host.poll_completed()? {
-            if self.samples.len() < SAMPLES || self.profile.is_enabled() || self.observe_completion
+            if self.samples.len() < SAMPLES
+                || self.profile.is_enabled()
+                || self.timing_observation.is_observing()
             {
                 sample.detach_gpu_timing();
             }
             self.profile.push(&sample, self.clock.last());
-            if self.observe_completion {
+            if self.timing_observation.is_observing() {
                 self.observed_frame = Some(sample.clone());
             }
             if self.samples.len() < SAMPLES {
