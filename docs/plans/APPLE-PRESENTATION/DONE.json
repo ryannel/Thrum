@@ -1654,7 +1654,7 @@
     {
       "id": "WP30",
       "name": "The renderer's unit tests compile for Linux and Windows again",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "A multi-platform Rust renderer crate whose unit tests compile cleanly on every checked target without OS-gating test modules or weakening Metal device assertions. Nothing is judged by eye.",
       "items": [
         {
@@ -1662,8 +1662,8 @@
           "statement": "With creation-counters and test-support enabled, every library, example, test and bench target of thrum-render type-checks for x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc from this Mac while the native-segment device test module and its cases remain compiled on every platform without OS conditional-compilation attributes. Record: one Linux and Windows cross-target type-check of thrum-render with its test features enabled (guarded on main by the scheduled cross-target check, and at merge once GATE-TIME:WP49 lands).",
           "check": "set -eu; test -f crates/thrum-render/src/runtime/tests/device/native.rs && ! grep -Eq '#!?\\[cfg' crates/thrum-render/src/runtime/tests/device/native.rs; shims=$(mktemp -d \"${TMPDIR:-/tmp}/thrum-wp30-cross.XXXXXX\"); trap 'rm -rf \"$shims\"' EXIT; printf '%s\\n' '#!/usr/bin/env bash' 'out=\"\"; prev=\"\"' 'for a in \"$@\"; do' '  if [ \"$prev\" = \"-o\" ]; then out=\"$a\"; fi' '  case \"$a\" in -Fo*|/Fo*) out=\"${a:3}\";; esac' '  prev=\"$a\"' 'done' 'if [ -n \"$out\" ]; then : >\"$out\"; fi' 'exit 0' >\"$shims/fakecc\"; printf '%s\\n' '#!/usr/bin/env bash' 'for a in \"$@\"; do' '  case \"$a\" in' '    -out:*|/OUT:*|/out:*) : >\"${a#*:}\"; exit 0;;' '    *.a|*.lib) : >\"$a\"; exit 0;;' '  esac' 'done' 'exit 0' >\"$shims/fakear\"; chmod +x \"$shims/fakecc\" \"$shims/fakear\"; for n in x86_64-linux-gnu-gcc x86_64-linux-gnu-g++ ml64.exe; do ln -s \"$shims/fakecc\" \"$shims/$n\"; done; PATH=\"$(dirname \"$(rustup which --toolchain stable rustc)\"):$shims:$PATH\" RUSTC_WRAPPER= CC_x86_64_unknown_linux_gnu=\"$shims/fakecc\" CXX_x86_64_unknown_linux_gnu=\"$shims/fakecc\" AR_x86_64_unknown_linux_gnu=\"$shims/fakear\" CC_x86_64_pc_windows_msvc=\"$shims/fakecc\" CXX_x86_64_pc_windows_msvc=\"$shims/fakecc\" AR_x86_64_pc_windows_msvc=\"$shims/fakear\" cargo check --locked --offline -p thrum-render --features creation-counters,test-support --all-targets --target x86_64-unknown-linux-gnu --target x86_64-pc-windows-msvc",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP30/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1673,8 +1673,8 @@
           "check": "PATH=\"$(dirname \"$(rustup which --toolchain stable rustc)\"):$PATH\" RUSTC_WRAPPER= THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --lib --no-tests=fail -E 'test(native_recording_refused)'",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP30/README.md",
           "verdict": "",
           "review": ""
         }

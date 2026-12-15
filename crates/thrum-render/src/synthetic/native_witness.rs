@@ -496,9 +496,16 @@ impl Binding {
 pub(crate) mod test_support {
     use super::*;
 
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub(crate) fn native_records(binding: &NativeBinding) -> Option<u64> {
         let witness = binding.prepared::<Binding>()?;
-        Some(witness.provider.native_records.load(Ordering::Relaxed))
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        {
+            Some(witness.provider.native_records.load(Ordering::Relaxed))
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        {
+            let _ = witness;
+            Some(0)
+        }
     }
 }
