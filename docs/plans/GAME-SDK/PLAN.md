@@ -14,6 +14,7 @@
 - Assumption: WP56 refuses a level over its scene's declared tile limit; tile storage does not grow.
 - Assumption: rules can read the solved water sample. A plant’s unsigned variation seed selects an entry in the family’s declared order by remainder.
 - Assumption: local ground starts with disjoint rectangular patches at twice or four times base resolution, feathered to base heights at the perimeter.
+- Assumption: dev `.ron` edits keep the world unless solid level geometry changed; foreground Mac reload focus moves to WP93.
 
 ## WP1 Scenes, phases and rules in plain Rust against one crate: done
 
@@ -114,9 +115,21 @@
 ## WP45 A second `thrum run` compiles nothing: done
 [Item checks](../../../.orchestrate/evidence/GAME-SDK/WP45/README.md)
 
-## WP46 Checks reject persistent rule state and test each refusal
+## WP46 Checks reject persistent rule state and test each refusal: done
 
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
+
+## WP30 Code changes reload within seconds while preserving the world
+
+## WP90 Agents see code, shader, content and asset edits in seconds
+
+[Design](DESIGN.md#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93)
+
+## WP91 Replays trace one input across UI, rules and screen state
+
+[Design](DESIGN.md#tracing-one-input-through-a-replay-wp91-and-wp92)
+
+## WP92 CLI and MCP trace inputs with submitted pixel diffs
 
 ## WP86 Two outside projects try painting and sampling ground
 
@@ -271,13 +284,13 @@ Gets items after track 10's approval. Needs WP36 and NPC WP6.
 
 Ask the lead to commission WP25.3’s fresh reader.
 
-## WP30 Code changes reload within seconds while preserving the world
-
-Preflight WP30.6 access before taking the GPU lock.
-
 ## WP8 A newcomer builds 2D, 3D and online games from the book
 
 Ask the lead to commission three fresh readers.
+
+## WP93 Foreground Mac window and panel reload sitting
+
+Preflight WP93.1 access before taking the GPU lock.
 
 ## WP19 The owner evaluates 2D and 3D games with gamepad and sound
 

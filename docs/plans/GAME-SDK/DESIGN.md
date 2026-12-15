@@ -70,6 +70,19 @@ The owner, 10 December 2026, after a third round of six games written against th
 gave it: "fold this round in, then approve the game AI base and unpark its work."
 [What the third game AI round found](#what-the-third-game-ai-round-found) is what it changed.
 
+The owner, 15 December 2026, on two changes learned from another engine built for AI agents (Talos):
+"1. An agent's change-and-see loop. Today a builder waits minutes to hours on compiles and checks before it sees
+what a change did. Outcome: an agent changes game code, shaders, scenes or assets and sees the result in the
+running game, or in a run without a window, in seconds with a warm cache, on the Mac and in Chrome. This covers
+game code too, not only the assets Content loop already reloads. Decide which modules own this (Game SDK,
+Content loop, Gate time, Creator or a new one), how far it can go for Rust code, and what it costs. Keep public
+semantics and determinism intact. 2. Tracing one input through the game. Outcome: an agent can ask where a key
+press or touch went: which handler or UI element consumed it, what the game's rules did with it, and what
+changed on screen, at a chosen tick of a replay. It builds on Game SDK's input-only replay (D1) and its
+inspector and `thrum mcp` work, without duplicating them."
+[An agent's change-and-see loop](#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93) and
+[tracing one input through a replay](#tracing-one-input-through-a-replay-wp91-and-wp92) are the answer.
+
 The outcome: a developer or agent who has never seen Thrum builds a small 3D game, a small 2D game and a
 networked game from the SDK's documentation alone, and the code reads as plainly as the game it describes. One
 structure and one vocabulary across 2D, 3D, single-player and multiplayer; good-looking defaults; mistakes that
@@ -160,6 +173,18 @@ Each is the owner's. A builder builds what it says and nothing it rules out.
   pages through `thrum` (R1). Then a guide that stands on its own for each of those (R3). Then the profiler
   and the inspector, for tuning 2,000 enemies (R5). Co-op, hosting and the rest follow. Sound from rules is
   welcome and does not block the milestone. Each work package keeps its bar.
+
+**15 December 2026.** The owner's words are in [the request](#the-request).
+
+- **O13 Fast agent feedback and causal input tracing belong to the SDK.** `GAME-SDK` owns the inner
+  change-and-see loop across Rust game code, WGSL [shader hooks](../GLOSSARY.md#shader-hook), `.ron` scenes and
+  content, and `CONTENT-LOOP`'s cooked assets in both windowed and windowless (`thrum mcp`) runs on the Mac and
+  in Chrome (WP30, WP90 and WP93), and owns causal [input tracing](../GLOSSARY.md#input-trace) over D1
+  recordings through `thrum trace` and `thrum mcp`'s `trace_input` (WP91 and WP92). `CONTENT-LOOP` keeps cooked
+  assets, watcher and `DevServer` as built; `CREATOR` keeps `thrum-controls`; `COOKED-DRAW` keeps 3D
+  `MaterialReload`; `GATE-TIME` keeps merge and main test tiers rather than the inner edit loop; and
+  [rulings 18 and 19 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8) cover the narrow hooks in
+  `thrum-render`, `thrum-app` and `thrum-ui`. Public Rust semantics (O2) and D1 determinism stay intact.
 
 **What seven games found.** On 26 November three agents each wrote a whole game against the design as the
 review amended it, and the design was rewritten from their reports. On 27 November four more wrote a 2D
@@ -4339,6 +4364,8 @@ Each plugs in at the extension point named, with the code it allows and what mus
 | **Host migration** | After the first release. Needs `SESSION` | 5 | `Multiplayer::players(1..=4).host_migration(true)` | Every machine already holds the whole world and steps it from input, so another takes over as host at a tick. No rule changes |
 | **A save that keeps who was chasing whom** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP39 | 7, 1 | `Kept<(Hind, Transform3d, InHerd, AiState)>`, and nothing more at `entities.respawn(save)` | `respawn` gives every kept entity a new `Entity`. An `Entity` held in a kept component, a resource of the save or the engine's AI state is changed to the new one where the save keeps the entity it named, and to none where it does not. `AiState` is what the engine holds for a character: its choice, its routine's cursor with the spot and the carried thing the routine holds, its overlay, its percepts, claims, route goal, who moves it, tier, think number and place on its itinerary. So a restored deer is on the step it was on, with its routine value and any body it holds. A claim on a spot whose owner the save does not keep is dropped, so no restored guard holds a bell rope nobody can release. An `Entity` that names something the level built, a house or a shop, is changed to the one the level rebuilt, by its place in the level's recipe, so no game keeps a map of its own for that |
 | **A random draw for one entity in any rule** | After the first release, with [track 10](../ARCHITECTURE.md#track-10-game-ai). Built in WP36 | 1 | `random.for_entity(guard).chance(0.2)`, and `random.for_entity(rival).keyed(bend).chance(0.1)` | Keyed by the entity as well as the function and the tick, as it already is inside `par_each`. So one guard's glance does not depend on the guards before it in the loop, and adding a townsperson changes nobody else's morning. `.keyed(key)` takes the place of the tick, so the draw is the same on every tick for as long as the key is: this rival misjudges this bend, and does not shimmer |
+| **Shader hooks** | Built in WP90 (O13) | 5, 7 | `pub const TINT: ShaderAsset = ShaderAsset::new("tint");` and `scene.shader(art::TINT)` | Optional game-authored WGSL function (`shade_sprite` in 2D under [ruling 19](../ARCHITECTURE.md#seam-rulings-for-track-8), `cooked_surface` in 3D over `COOKED-DRAW`'s `MaterialReload`). Checked by `naga` in `thrum check`, replaced at a frame boundary over the dev link with zero Rust compile, and presentation-only: tick count and world digest never depend on it |
+| **Tracing one input** | Built in WP91 and WP92 (O13) | 8 | `thrum trace run.thrum-rec --tick 42 [--input key:Space] [--pictures out/]` and `thrum mcp`'s `trace_input` | Replays any D1 recording uninstrumented to `T - 1` and instruments tick `T` alone, reporting UI routing, rules and `dev_read` world diffs, and semantic plus optional T2 pixel diffs with zero idle cost in normal play and bit-identical tick digests |
 
 ## What the first outside game asked for
 
@@ -4480,7 +4507,8 @@ Flutter's are to their users: installed once with `cargo install`, and the same 
 | `thrum shot <file>` | A picture, with no screen | WP23 |
 | `thrum serve [--port <n>]` | Hosts a match with no window | WP5 |
 | `thrum export`, with `--mac`, `--web`, `--ios` or `--server` | [Export](#export) | WP27 |
-| `thrum tools`, `thrum mcp` | [The tools page](#the-tools-page) and [an agent's connection](#an-agents-connection) | WP29; WP32 |
+| `thrum tools`, `thrum mcp` | [The tools page](#the-tools-page) and [an agent's connection](#an-agents-connection) | WP29; WP32; `reload` in WP90; `trace_input` in WP92 |
+| `thrum trace <recording> --tick <n> [--input <spec>] [--pictures <dir>] [--web]` | [Tracing one input through a replay](#tracing-one-input-through-a-replay-wp91-and-wp92) | WP92 |
 
 - **It needs no engine checkout and no Python.** Today `cargo play` is an alias that runs a script inside an
   engine checkout, which a game in its own repository does not have. The tool is a crate of the workspace
@@ -4732,9 +4760,13 @@ the Chrome tab, and on the Mac the process that holds the window, both outlive i
     window is opened again, and the game starts in a new process and a new window as
     [a restart](#the-tool) does, by that restart's own checks, with no image and with a recording of
     the second kind below. That process's window is the one kept from then on.
-  - **Only a game `thrum run --mac` starts is built in two parts**, and the code that loads a game is
-    `dev` code. Every other game is one program, as it was: in Chrome, on the simulator, exported,
-    tested or run with no window.
+  - **Only a Mac `dev` game started by `thrum run --mac` or by `thrum mcp` (`mac-metal` or `offscreen`) is built in two parts**, and the code that loads a game is
+    `dev` code. WP30 builds the two-part host for `thrum run --mac` (with its attended foreground OS-window
+    focus sitting split to WP93), and WP90 carries the same persistent engine host to `thrum mcp`'s
+    windowless `offscreen` and windowed `mac-metal` sessions ([ruling 18](../ARCHITECTURE.md#seam-rulings-for-track-8))
+    alongside warm-cache checks, dynamic `.ron` content and `.wgsl` shader hooks
+    ([an agent's change-and-see loop](#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93)). Every other
+    game is one program, as it was: in Chrome, on the simulator, exported, served or tested.
 - **Where the registered state has the same shape**, which is every change to a rule's body, a frame
   function, a look, a setting or a rule's constant, the new program installs the image as a joining machine
   installs a baseline, and play goes on from the same tick with the new code. This screen's state, such as a
@@ -5195,6 +5227,8 @@ same connection the tools page uses, so a person watching sees what the agent do
 | Picture | The next submitted frame, as an image, with the submission's identity, the two committed ticks it was drawn between and how far between them |
 | Profile | The tick by rule and the frame by pass |
 | Network | The conditions and the link's figures, in a match. From WP31 |
+| Reload | Apply pending code, WGSL shader-hook, `.ron` content and cooked-asset changes into the running `offscreen`, `mac-metal` or `chrome-webgpu` session, waiting until the promotion barrier completes and returning what reloaded, whether the world image was kept or the scene re-entered, and step timings. From WP90 |
+| Trace input | [An input trace](#tracing-one-input-through-a-replay-wp91-and-wp92) at a chosen committed tick of a saved recording or the active `dev` session's retained recording buffer, with optional T2 submitted pixel diffs. From WP92 |
 | Log | Each error since the last read, with its code |
 
 **With no window, the session is the game run offscreen**, which is what [`thrum shot`](#the-tool) starts,
@@ -6848,7 +6882,11 @@ each capture by its own two ticks and fraction.
 | WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. The exported web game plays WP18's sound from a relative path | Its own WP7, WP18 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
 | WP25 | [The book](#the-book) as a book: its site with the kit games playable in it, WP23's guard held over every page of it, the opening line of the guides WP23 and WP6 left, the README's path to the book alone, and `llms.txt` | Its own WP27, for the playable examples |
-| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac, in the window the game already had, drawn whole at the rebuilt game's capacity and beside a controls panel that shows the rebuilt game's settings, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not | Its own WP5, for the world image, WP7 and WP28 |
+| WP30 | [Code that reloads](#code-that-reloads): a saved source file carried into the running game with its world kept, on the Mac (in a leased background window), drawn whole at the rebuilt game's capacity and beside a controls panel that shows the rebuilt game's settings, and in Chrome, with function on the simulator; a restart that says why where the world could not be kept, because its shape changed, the world's capacity included, or it names a record, a map, a prefab or an open offer's function the rebuilt game cannot rebuild, or the scene could not be returned to; and a recording that starts from what the rebuilt game entered, the image where it was kept and the scene's entry where it was not. Moved ahead of WP86 on 15 December 2026, with its attended foreground OS-window focus check split to WP93 | Its own WP5, WP7 and WP28 (all Done) |
+| WP90 | [An agent's change-and-see loop](#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93): warm-cache reload in seconds across Rust game code, WGSL shader hooks (`ShaderAsset`, `Scene::shader`), dynamic `.ron` scenes and content, and `CONTENT-LOOP` cooked assets in `thrum run` and in `thrum mcp` (`offscreen` with no window, `mac-metal` and `chrome-webgpu`), with `thrum mcp`'s `reload` barrier and warm step-time tripwires | Its own WP30, WP32 and WP45 (WP32 and WP45 Done) |
+| WP91 | [Tracing one input through a replay](#tracing-one-input-through-a-replay-wp91-and-wp92), in `crates/thrum`: optional backward-compatible `screen_events` in `Recording` plus hypothetical input probes at tick `T`, uninstrumented replay to `T - 1`, single-tick Stage 1 UI/handler/action routing, Stage 2 rule execution and `dev_read` world diffs, and Stage 3 CPU semantic presentation diffs with zero idle cost and bit-identical tick digests | Its own WP13 and WP28 (both Done) |
+| WP92 | [Tracing one input from the CLI and MCP](#tracing-one-input-through-a-replay-wp91-and-wp92): `thrum trace` and `thrum mcp`'s `trace_input` over saved recordings and a live `dev` session's retained recording buffer, paired `T - 1` and `T` T2 submitted frames and pixel-diff bounding boxes on Mac offscreen Metal and Chrome WebGPU, and the book and `AGENTS.md` updates | Its own WP91 and WP32 (WP32 Done) |
+| WP93 | Foreground Mac OS-window and controls-panel focus sitting across a live code reload (`THRUM_BACKGROUND=0`), split from WP30 so unattended reload and input tracing land without waiting on a panel sitting | Its own WP30 |
 | WP8 | The book judged whole: every chapter against what is built, the content reference, [the guard](#1-a-game-one-crate-one-package-one-value), and three fresh agents | Its own WP1 to WP7, WP15 to WP18 and WP23 to WP32 |
 | WP19 | The owner's sitting: the owner plays a 2D game and a 3D game with a pad in hand and the sound on, and says what is wrong | Its own WP15, WP17 and WP18 |
 | WP9 | The showcase on the SDK, in the games repository | `GAME-SPLIT:WP4`, which follows the V1 exit |
@@ -8026,10 +8064,20 @@ advanced explicitly, and captures and timing records stay in the work package's 
   closure checks. Build, scan and measure all four release exports in `WP27/check.py`.
 - **WP25** covers seam ruling 15’s guides and `docs/MATCH-HOSTING.md` in
   `scripts/test_sdk_guides.py` through `Book.test_standalone_book`.
-- **WP30** precompiles separate library variants for `code_reload_world::` and
+- **WP30 and WP93** precompile separate library variants for `code_reload_world::` and
   `code_reload_recordings::` in a `.config/nextest.toml` setup script outside the ten-second timer.
-  WP30.3 stays unattended. WP30.6 uses `THRUM_BACKGROUND=0`. Check the unlocked console, Screen
-  Recording and Accessibility before taking `gpu`. Missing permissions mean `BLOCKED needs_access`.
+  WP30.3 stays unattended. WP93.1 (split from WP30.6) uses `THRUM_BACKGROUND=0`: check the unlocked console,
+  Screen Recording and Accessibility before taking `gpu`; missing permissions mean `BLOCKED needs_access`.
+- **WP90** keeps `change_and_see::` CPU guards offline in `thrum-cli::it` and runs real Mac (`offscreen` and
+  leased `mac-metal`) and hardware `chrome-webgpu` warm-reload proofs in `.orchestrate/evidence/GAME-SDK/WP90/check.py`,
+  recording warm `step_ms` breakdowns, compiled unit counts and machine load as tripwires rather than flaky
+  wall-clock gates.
+- **WP91 and WP92** keep CPU trace proofs (`input_trace_routing::`, `input_trace_rules::` and
+  `input_trace_cli::`) offline in `thrum::it` (`--features dev`) and `thrum-cli::it`, and prove paired
+  `T - 1` and `T` T2 submitted frames and pixel-diff bounding boxes on Mac offscreen Metal and hardware Chrome
+  WebGPU in `.orchestrate/evidence/GAME-SDK/WP92/check.py`. Every new public item in `crates/thrum`
+  (`ShaderAsset` and `Scene::shader`) carries a runnable doctest and exposes only `std`/`core`/`alloc` types so
+  `scripts/sdk_surface.py` passes unchanged.
 - **WP8** enforces seam ruling 5 in `repo_check.py` and `game_gate.py`. Exempt the proving ground and
   its iPhone app, engine proofs under `examples/`, old sky-kit scenes until WP10 and the sibling
   showcase until WP9. **WP9** removes the `v1-game` package exemption from `.config/architecture.toml`.
@@ -8824,3 +8872,184 @@ and no count.
   40,000; a level swapped for a larger one while the game runs, and back; one cell over the limit.
 - A measurement, not a pass condition: the frame time of a tile game at the default limit with a 2,304-cell
   level, before and after, since the prepared world capacity rises from 2,816 rows to 16,896.
+
+## An agent's change-and-see loop (WP90, with WP30 and WP93)
+
+Today an agent driving a game through `thrum mcp`, or a maker saving files under `thrum run`, pays tens of
+seconds to minutes between an edit and a picture of what it did:
+
+1. `thrum mcp`'s `agent_game` session (`offscreen`, `mac-metal` and headless `chrome-webgpu`) has no file
+   watcher, no `reload` tool and no persistent two-part Mac host, so an agent must `stop` and cold-start from
+   tick 0 on every edit.
+2. Each reload in `thrum-cli` runs `cargo metadata` three times, runs `check_isolated` (`cargo clippy` on
+   lifted `src/rules.rs`) even when `rules` did not change, spawns `cargo rustdoc` (`probe::check_root_name`)
+   whenever `src/lib.rs` holds any `#[derive]` or `prefabs!`/`ids!` macro, compiles the whole game crate once
+   in `probe::build` (`--cfg=thrum_rules_probe` plus `rules-entry`) and a second time in `launch::build`, and
+   passes `THRUM_CHECKED_RULES_DIGEST` in the compiler environment where changing rules invalidates Cargo's
+   unit fingerprint.
+3. Saving `assets/content/*.ron` triggers a full Rust check and rebuild (and on Chrome a `wasm-bindgen`
+   re-bundle because `THRUM_SDK_CONTENT_JSON` embeds content at compile time), and SDK scenes have no live WGSL
+   shader-hook promotion over the dev link.
+
+### Module ownership
+
+`GAME-SDK` owns the whole inner change-and-see loop (O13), with no new fifth module:
+
+- **`GAME-SDK`** already owns `crates/thrum`, `tools/thrum-cli`, `thrum run`, `thrum mcp`, the dev link (WP28),
+  the world image (WP5), live code reload (WP30) and repeat-run build freshness (WP45). Putting the warm
+  loop in a separate module would split `tools/thrum-cli/src/launch.rs`, `rules.rs` and `crates/thrum/src/game/play`
+  across two owners.
+- **`CONTENT-LOOP`** keeps cooked assets, the BLAKE3 store, the file watcher and `DevServer` as built (WP1 to
+  WP12 Done). `GAME-SDK` reads `Publications` and `AssetStore` head generations rather than building a second
+  asset watcher.
+- **`CREATOR`** keeps `thrum-controls` (`Declarations replaced whole` under ruling 18) and `ProfileWindow`.
+  **`COOKED-DRAW`** (`crates/thrum-asset-gpu/src/material.rs`) keeps 3D `MaterialReload` (`cooked_surface`) as
+  built.
+- **`GATE-TIME`** keeps merge and main workspace test tiers (`./dev check`), never the inner edit-and-see loop
+  of a running game.
+- **[Rulings 18 and 19 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8)** cover the two narrow engine
+  hooks: `FrameHost` replacing a prepared scene on the kept device inside `thrum_app::offscreen::Offscreen` as
+  well as the AppKit window, and an optional WGSL fragment hook (`shade_sprite`) on `RENDER-2D`'s `SpritePass`
+  (`crates/thrum-render/src/sprite`, Done).
+
+### How far live reload goes for Rust, shaders, scenes and assets
+
+Public Rust semantics (O2: Rust only, no scripting layer, no binary function hot-patching) and D1 determinism
+stay intact across four rungs:
+
+| Rung | Edit kind | Rust / wasm compile | What happens in the running session | Warm wall time (target, measured as tripwire) |
+|---|---|---|---|---|
+| **1. Assets & WGSL shader hooks** | Source art (`assets/*.png`, sheets, textures, sounds) or `ShaderAsset` (`assets/*.wgsl`) | **0 units** | `CONTENT-LOOP` cooks and publishes art; `reload_shader` validates WGSL with `naga` and swaps the 2D `SpritePass` or 3D `MaterialReload` pipeline at a frame boundary. Tick count and world digest do not change; invalid WGSL keeps the prior shader and reports `file:line:column` | Milliseconds to ~0.5 s |
+| **2. Scenes & content data** | `assets/content/*.ron` | **0 units** | `dev` builds read `.ron` from disk on Mac and `/__thrum/content.json` in Chrome (`thrum export` keeps static embedding). `content::Catalog::compile` and every registered validator run live; invalid `.ron` keeps the running world untouched with `T06xx`. Valid `.ron` keeps the live world image (starting a new image-rooted recording) when loaded level-map geometry and world-referenced IDs hold, or cleanly re-enters the current scene on the kept device/tab when a loaded map's solid layout or a referenced ID changed | < 0.5 s |
+| **3. Compatible Rust game code** | Rule logic or constants, frame functions, UI, cameras, looks, settings ranges, or new unused types/assets | **1 thin game crate** (0 `rules` clippy when `rules` digest is unchanged; parallel when changed) | Persistent Mac two-part engine host (`offscreen` or `mac-metal`) loads the new game `.dylib` on the kept Metal device (and kept AppKit window when windowed); Chrome reloads the kept headless/visible tab against the warm `DevServer` wasm bundle. World image installs at the exact committed tick and a new image-rooted recording begins | ~1–3 s on Mac, ~2–4 s in Chrome |
+| **4. Structural Rust or engine-boundary edits** | (a) Changed component/resource/scene layout, phase order, `max_entities`, or deleted world-referenced ID/map/`Prefab<N>`/`deals`; (b) changed `thrum` Cargo features, lockfile engine dependencies, toolchain or 2D-vs-3D surface contract | (a) **1 thin game crate**; (b) **host + game** | (a) Refuses the world image naming what stood in the way and deterministically re-enters the active scene on the **same** kept Metal device/window/tab (~1–4 s); (b) restarts the host process once (~5–20 s) and resumes warm reloads | ~1–4 s for (a); ~5–20 s once for (b) |
+
+### What makes the warm Rust path seconds instead of minutes
+
+1. **Cached Cargo graph.** `thrum-cli` resolves `cargo metadata` once when a `thrum run` or `thrum mcp` session
+   starts and re-runs it only when `Cargo.toml`, `Cargo.lock` or `.cargo/config.toml` changes (0 `cargo metadata`
+   subprocesses on `.rs`, `.ron`, `.wgsl` or art saves).
+2. **Receipt-gated and parallel rules check.** Canonical `rules` token hashing skips `check_isolated` entirely
+   when `target/checked-rules/<digest>` already holds a receipt for that rules digest (every frame-function,
+   UI, camera, look or non-rule edit). When `rules` did change, `check_isolated` (`cargo clippy --no-deps` in
+   its isolated target directory from WP45) runs **concurrently** with the thin game crate build rather than
+   serially ahead of it, and `dev` builds read the checked-rules receipt at load/startup without passing a
+   changing `THRUM_CHECKED_RULES_DIGEST` environment variable into `rustc` (preserving Cargo's unit fingerprint).
+3. **Fast root-module check without `cargo rustdoc` on ordinary games.** `rules::root_can_expand` recognises
+   passive `#[derive(..)]` and inert attributes alongside `thrum`'s own declarative macros (`prefabs!`, `ids!`,
+   `rules_module!`) by syntax inspection, invoking `probe::check_root_name` only when the crate root invokes an
+   arbitrary macro that could expand a second `mod rules`.
+4. **Single game compile per reload.** Startup validation (`Game::startup_checks`: schedules, access conflicts,
+   prefabs, content IDs, shader hooks) runs inside the newly loaded candidate library (on Mac) or a fast host
+   validation call before handoff, eliminating `probe::build` (`--cfg=thrum_rules_probe` plus `rules-entry`)
+   from the reload loop so the game crate compiles once instead of twice. On failure, the candidate is
+   discarded and the live game continues uninterrupted at its current tick.
+5. **Shader hooks in `crates/thrum`.** A game declares `pub const TINT: ShaderAsset = ShaderAsset::new("tint");`
+   (resolving `assets/tint.wgsl` in the catalog) and attaches `scene.shader(art::TINT)`. In 2D, the file defines
+   `fn shade_sprite(sample: SpriteSample) -> vec4<f32>` over `SpriteSample { color, uv, tint, world_xy }`
+   (ruling 19); in 3D, it feeds `COOKED-DRAW`'s `MaterialReload` (`cooked_surface`). `thrum check` validates
+   every `ShaderAsset` with `naga` before launch, and `reload_shader` promotes edits at a frame boundary with
+   zero Rust rebuild. Because a shader hook runs only during frame extraction/rendering, rules cannot read it
+   and D1 world digests cannot drift.
+6. **Windowless and windowed `thrum mcp` parity.** `thrum mcp` keeps an `Edits` watcher on the started game's
+   directory (`offscreen`, `mac-metal` or `chrome-webgpu`) and exposes a `reload` tool (also triggered
+   automatically before `step` or `picture` when an agent opts in or calls `reload` explicitly). `reload` blocks
+   until pending asset cooks, shader-hook swaps, `.ron` content compilations or thin-library/tab handoffs have
+   promoted into the live session, so the very next `picture` or committed read is guaranteed to reflect the
+   change. It returns structured JSON naming `reloaded` (`assets`, `shaders`, `content`, `code`), `world`
+   (`kept` at `tick`, `reentered_scene` with `reason`, or `restarted_host` with `reason`), `compiled_units`,
+   and `step_ms` (`cook_ms`, `check_ms`, `compile_ms`, `handoff_ms`, `total_ms`).
+
+### What it costs
+
+- **Shipping builds (`thrum export`, `thrum serve`, games built without `dev`) pay zero**: one static binary or
+  wasm bundle, static embedded content catalog, zero shared-library indirection, zero dev link or reload code.
+- **In `dev` builds**, tick execution crosses the engine/game library boundary once per tick (`step`) and frame
+  preparation once per frame (`extract`/`paint`), never per entity or per query row. Each Rust code reload
+  retains one idle thin game `.dylib` mapping in the Mac host process until `stop` (typically hundreds of KiB
+  of code/rodata; never `dlclose`d, avoiding Rust vtable or thread-local drop hazards); asset, shader-hook and
+  `.ron` content reloads load zero `.dylib`s. Warm `step_ms` breakdowns, compiled unit counts and machine load
+  are recorded as tripwires on both Mac and Chrome.
+
+## Tracing one input through a replay (WP91 and WP92)
+
+`GAME-SDK` already records authoritative admitted inputs per tick (`Recording` in WP13), inspects live entities
+and resources (`Value::read_fields` / `dev_read` in WP28 and the tools page in WP29), and captures submitted
+frames with exact tick bounds (`thrum mcp` in WP32, over `T2-CAPTURE`). What an agent still cannot ask without
+adding ad-hoc logging and recompiling is *why* an input did or did not act at tick `T`: whether a modal scrim or
+disabled button ate the press, whether `InputContext` or pause suppressed it, which rules read the resulting
+action or command and what each wrote, and which pixels or UI nodes changed on screen as a result.
+
+### Extending D1 recordings without breaking determinism or Format 1
+
+Authoritative D1 `recording::Input` stores the admitted `RecordedFrame`s, `commands`, `replies`, `settings`,
+`pause` and `edit` for each committed tick. Raw OS/browser events that an interface control swallowed or a
+paused screen ignored never enter `RecordedFrame`. To trace real presses and touches without changing D1's
+rule-set identity, world digest or `SESSION` wire packets:
+
+- `Committed` in `crates/thrum/src/game/recording.rs` gains an optional backward-compatible field,
+  `#[serde(default, skip_serializing_if = "Vec::is_empty")] screen_events: Vec<RecordedScreenEvent>`, capturing
+  timestamped raw screen inputs (key press/release, pad button/axis/stick, pointer move/down/up, touch
+  down/move/up with `(x, y)` and viewport size) observed prior to that committed tick during `dev`, `--record`
+  and `TestScreen` runs.
+- Existing Format 1 recordings without `screen_events` load unchanged, and `screen_events` never participate in
+  world digests or multiplayer packets.
+- In addition, `thrum trace` and `thrum mcp`'s `trace_input` accept an optional `--input <spec>` probe (for
+  example `key:Space`, `pad:South`, `click:420,260` or `touch:180,640` with viewport dimensions) that either
+  filters the recorded `screen_events` at tick `T` or evaluates that raw probe against the exact reconstructed
+  interface and world state at the start of tick `T` on *any* D1 recording (including headless input-only
+  recordings and WP30/WP90 image-rooted reload recordings).
+- Every `dev` session also retains a bounded in-memory recording buffer from launch (or from the latest reload's
+  baseline image), so an agent connected over `thrum mcp` can call `trace_input` on an earlier or just-stepped
+  tick immediately without having launched with `--record`.
+
+### Replay to `T - 1` and single-tick instrumentation at `T`
+
+Tracing tick `T` replays the recording **uninstrumented** from its start (or baseline world image) through
+committed tick `T - 1`, snapshots the pre-tick world and screen presentation at `T - 1`, and enables trace
+hooks **only during tick `T`**. Normal play and uninstrumented ticks pay zero per-tick allocations, zero extra
+clock reads and zero world clones (verified by a counter guard, as WP28.4 guards idle profiling). Stepping tick
+`T` under tracing must commit the **bit-identical world digest** as uninstrumented `play_recording` at tick `T`.
+
+The trace produces one structured JSON report (and concise human summary on the CLI) with three causal stages:
+
+1. **Stage 1 — Screen, UI and handler routing (`where the input went first`).**
+   - Reconstructs tick `T - 1`'s submitted interface layout and runs the traced event(s) through `GAME-UI`'s
+     `Router` disposition witness ([ruling 19](../ARCHITECTURE.md#seam-rulings-for-track-8)) and the SDK's
+     `Display` / `TestScreen` adapter:
+     - **Consumed by UI**: names the hit or focused `NodeId`, control kind, label or `ChoiceKey`, drawn and hit
+       bounds `[x, y, w, h]`, touch-overlay widget (`Touch::stick` or `Touch::button`) when applicable, and
+       whether it **activated** (`Intent::Activate` / `Cancel`) or was **swallowed without firing** with the
+       exact reason (`disabled_control`, `disarmed_scope`, `exclusive_modal_scrim`, `slid_off_control`,
+       `suspended_contact`).
+     - **Frame-function handler effect**: when a UI control activated or a frame function read `LocalActions`,
+       records what the frame closure queued for tick `T`: `Outbox` `Command`s (type and fields), `Offer`
+       `Reply` (offer ID, choice key and waiting/immediate state), `Request`s (pause, resume, scene change,
+       save, `InputContext` change) or `Screen<T>` local writes.
+     - **Gameplay action binding**: when the event passed past UI (`passed_to_game`), records whether gameplay
+       sampling admitted or suppressed it (`paused_screen_ignores_new_press`, `inactive_context` naming active
+       vs required `InputContext`, `pointer_capture_gesture`, or `unbound_input`), and lists every `Actions`
+       field transition admitted into tick `T`'s `InputFrame` (`pressed` count, `held`, `released`, axis/stick/
+       heading `before -> after`). When no `screen_events` or `--input` probe are present, Stage 1 reports
+       `source: "admitted_recording"` with the action and command transitions recorded at tick `T`.
+2. **Stage 2 — Rules and world diff (`what the game's rules did with it`).**
+   - Walks `Program`'s flat schedule at tick `T` in written order, recording for every rule whether it **ran**
+     or was **skipped** (`paused`, `inactive_phase`, `cadence`, `condition_false`) and whether it **read the
+     traced input** (`Inputs<A>`, `control` function `&A`, `Commands<C>` or `Offers::accept` matching Stage 1's
+     seat, action, command or offer reply).
+   - Across `Program`'s post-rule barrier, diffs only the components and resources in that rule's `Signature`
+     write set plus its staged structural `Changes` (`spawn`, `despawn`, `insert`, `remove`, `enable`/`disable`,
+     `set_parent`, `Events<E>`, phase/scene transitions and `LevelMut2d`/`LevelMut3d` piece edits), serialising
+     changed fields `before -> after` through WP28's existing `Value::read_fields` (`dev_read`) and
+     `Data::same_encoding` — never a parallel inspector serializer.
+3. **Stage 3 — Screen diff (`what changed on screen between T - 1 and T`).**
+   - Always computes a deterministic CPU **semantic screen diff** comparing frame extraction at `T - 1` and `T`
+     (at interpolation fraction `1.0`): camera pose/projection `before -> after`; extracted sprites, shapes,
+     models and tiles added, removed or moved (entity, prefab, asset/frame, world position and projected screen
+     bounds); interface tree diffs (modals opened/closed, focused node, control text/enabled changes, active
+     `InputContext`); and emitted `Shown<Sound>`, `Audio` or pad rumble requests.
+   - When `--pictures <dir>` (CLI) or `pictures: true` (`thrum mcp` `trace_input`) is requested on Mac
+     (`offscreen` Metal) or Chrome (`chrome-webgpu`), renders and captures tick `T - 1` and tick `T` at
+     fraction `1.0` through `T2-CAPTURE`, returning both PNG paths (or MCP image attachments), their T2
+     submission IDs, `changed_pixels`, `changed_fraction`, `max_channel_delta`, and the tight screen-space
+     bounding box `[min_x, min_y, max_x, max_y]` of changed pixels alongside the semantic diff.

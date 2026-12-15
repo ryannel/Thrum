@@ -1635,3 +1635,25 @@ does; a rule with a seed, a tick, an entity and a stream uses the keyed draw.
 - **Source** — Random123's name for the generator's shape (2x32).
 
 Proposed: the planner chose the name.
+
+### Shader hook
+
+An optional game-authored WGSL function that customises how a scene shades a sprite (`shade_sprite`) or a 3D
+cooked surface (`cooked_surface`) without changing lighting authority, collision or world state. Checked before
+play and replaced live over the dev link in a running `dev` session with no Rust rebuild. Defined in
+[the game SDK's design](GAME-SDK/DESIGN.md#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93).
+
+- **Source** — extends `COOKED-DRAW` and `CREATOR`'s "material hook" to 2D and 3D scenes on the game SDK.
+
+Proposed: the planner chose the name.
+
+### Input trace
+
+The causal account of what became of an input at one committed tick of a replay: which interface control,
+frame-function handler or action binding consumed or suppressed it, which rules read it and what each changed in
+the world, and what changed on screen between the preceding tick and that tick. Produced by `thrum trace` and
+`thrum mcp`'s `trace_input` over [the game SDK's recordings](GAME-SDK/DESIGN.md#tracing-one-input-through-a-replay-wp91-and-wp92).
+
+- **Source** — the field's term (input tracing / causal replay debugging, as in Talos).
+
+Proposed: the planner chose the name.

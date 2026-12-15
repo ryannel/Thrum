@@ -43,7 +43,7 @@ still consume WP10. Their own schedules are unchanged.
 | 34 | GATE-TIME | A merge's check takes about five minutes where it took fifty: it runs only the fast tests its change can reach, side by side and each once, and the long tests and the whole workspace run on main after the merge | Nothing to start; TEST-SUPPORT WP2 for the runs that happen twice; TEST-SUPPORT WP6 for the guard rules; WATERS WP7 for the water scene's slow tests; REVIEW-RENDER WP2 for the reference tests; DEAD-TOOLS WP2 for the contributor guide |
 | 35 | DEAD-TOOLS | Scripts, benches and records that nothing runs or reads are gone and the check refuses new ones, no tool writes into `docs/evidence`, and each module's record of what it copied is tracked in Git | Nothing to start; TEST-SUPPORT WP2 for its last work package |
 | 36 | DEAD-CODE | Engine code that nothing calls is gone, and a scene contribution no longer writes empty methods | GATE-TIME WP1 to start; GATE-TIME WP6 for the contribution's defaults; WATERS WP7 for the water scene's settings; HOST WP3 for the game's projection; REVIEW-RENDER WP3 and GATE-TIME WP6 for the two helpers |
-| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89 |
+| 37 | GAME-SDK | A developer or an agent builds a 2D, a 3D or an online game in plain Rust against one documented crate, with one tool that makes, runs, reloads, traces, checks, exports and hosts it, and the showcase uses the same public SDK | Nothing to start: the owner approved its design on 27 November 2026. RENDER-2D WP7 for frame functions dressing moving sprites in WP3; SESSION WP7, WP9 and WP10 and PLATFORM-RUNTIME-MAC WP7 for a game played online with its declared player limit, local controller prediction and unattended Mac window launches under Screen Sharing; GAME-UI WP4 for menus and status displays and GAME-UI WP6 for the iPhone simulator; APPLE-PRESENTATION WP8 to WP12, RAY-TRACING WP6 and MESH-SHADING WP3 for 3D models that turn between ticks; SIM-3D for a 3D character that walks on the ground and is stopped by walls; AUDIO for sound, with its WP5 for music in layers; MATCH-HOSTING WP1 for a match found by an invite code and WP2 for the host exported for Linux; GAME-SPLIT WP4 for the showcase on the SDK; SIM-2D WP4 for the rules check of WP46, VEGETATION WP18 for WP89 |
 | 38 | SIM-3D | A 3D game's characters and shots find what is near them, what a ray meets and where they are stopped, the same on every device, and a character walks over hills, steps and solid models | SIM-2D WP3; SHOWCASE WP8 and WP17 for guided movement in WP6 |
 | 39 | AUDIO | A game's sounds and music are heard on the Mac, in Chrome and on the iPhone simulator, mixed in one place and never stalling a frame | |
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 |
@@ -3477,7 +3477,7 @@ could be a module of its own; it stays `GAME-SDK`'s because that module owns the
 | Module | Owns (state and code) | Expected code home |
 |---|---|---|
 | `MATCH-HOSTING` | The match service: which matches are running, each one's invite code, ticket and host process, and the bounds on what a stranger can ask. The launcher that starts a host, the contract a host keeps with it, the operator's package and the recipe that runs both on a Linux machine from it, and the operator's guide. It holds no match state and no seat count: a match and its seats stay `SESSION`'s and the game's, inside its host | A new crate with a binary, registered when its first work package lands; the recipe's files; `docs/MATCH-HOSTING.md` |
-| `GAME-SDK`, added | The tool, `thrum`, as an installed program with its templates; the published form of `thrum` and of the crates it is built from, their versions and changelog; the book and its site; the dev link, the tools page and the MCP server; the game's side of hosted play | A new crate for the tool; `docs/sdk/`; additions in `crates/thrum` |
+| `GAME-SDK`, added | The tool, `thrum` (including `thrum trace`), as an installed program with its templates; the published form of `thrum` and of the crates it is built from, their versions and changelog; the book and its site; the dev link, the tools page, the MCP server, the warm change-and-see reload loop across windowed and windowless (`thrum mcp`) runs (code, WGSL shader hooks, dynamic `dev` content and `CONTENT-LOOP` cooked assets), and replay input tracing; the game's side of hosted play (`CONTENT-LOOP` keeps cooked assets, watcher and `DevServer`; `CREATOR` keeps `thrum-controls`; `COOKED-DRAW` keeps 3D `MaterialReload`; `GATE-TIME` keeps merge and main test tiers) | `tools/thrum-cli`; `docs/sdk/`; additions in `crates/thrum` |
 | `AUDIO`, added | Music in layers and a replaced track, in the mix, the cooked form and the cook | `thrum-audio`, `thrum-audio-format` and the cooker's music arm |
 
 ### Off the V1 path (track 8)
@@ -3495,7 +3495,8 @@ path the engine's own workspace takes.
 | `GAME-SDK` WP18 | `AUDIO:WP4`, Done, and `AUDIO:WP5` | Music in layers is the mix's |
 | `GAME-SDK` WP28, WP29 | Its own WP23, and WP6 for WP29 | The dev link is the game's connection to the tool that started it, and the page's proof tunes the `top-down` template's crowd. A game played alone needs no match |
 | `GAME-SDK` WP32 | Its own WP29 | `thrum mcp` is a second client of the dev link. The inspector the game's milestone needs waits for nothing that only an agent's connection uses |
-| `GAME-SDK` WP31, WP30 | Its own WP5, with WP29 and WP32 for WP31 and WP7 and WP28 for WP30 | Network conditions need a match, and a reload hands on the world image a joining machine is sent |
+| `GAME-SDK` WP31, WP30, WP90, WP93 | Its own WP5, with WP29 and WP32 for WP31, WP7 and WP28 for WP30, and WP30, WP32 and WP45 for WP90 and WP93 | Network conditions need a match; reload hands on the world image a joining machine is sent, WP90 carries the warm change-and-see loop into windowless and windowed `thrum mcp` and `thrum run`, and WP93 holds the attended foreground Mac window sitting |
+| `GAME-SDK` WP91, WP92 | Its own WP13, WP28 and WP32 (all Done) | Input tracing replays a D1 recording to `T - 1`, instruments tick `T` through the UI router, rule barriers and `dev_read`, and serves `thrum trace` and `thrum mcp`'s `trace_input` with optional T2 submitted pixel diffs |
 | `MATCH-HOSTING` WP1, WP2 | `SESSION:WP7` and `TRANSPORT:WP2`, both Done | They use the engine's proof host, so they start now, beside `GAME-SDK` |
 | `MATCH-HOSTING` WP3 | `GAME-SDK`'s WP26 and WP27 | An SDK game's exported host and website |
 | `MATCH-HOSTING` WP4 | The owner | A rented machine, a name and payment |
@@ -3525,7 +3526,10 @@ first three rows are what its next milestone needs, a working game for one playe
 | `MATCH-HOSTING` WP1 and `GAME-SDK` WP26 | Play co-op by invite code, with the three targets in one match and a seat kept through a drop |
 | `GAME-SDK` WP27, `MATCH-HOSTING` WP2 and WP3 | Export its app, its website and its Linux host, and run them under the recipe. `MATCH-HOSTING` WP4, the owner's, puts it on the internet |
 | `GAME-SDK` WP25 | Read one book, and point its agents at `llms.txt` |
-| `GAME-SDK` WP30 | Be reloaded with its world kept |
+| `GAME-SDK` WP30 | Be reloaded with its world kept in unattended Mac and Chrome runs |
+| `GAME-SDK` WP90 | Edit Rust game code, WGSL shader hooks, `.ron` scenes and content or cooked assets and see the result in seconds on a warm cache, in `thrum run` or in windowless and windowed `thrum mcp`, on the Mac and in Chrome |
+| `GAME-SDK` WP91, then WP92 | Trace where a key press, pad input, pointer click or touch went at a chosen tick of a saved or live replay through `thrum trace` and `thrum mcp`'s `trace_input`, across UI routing, rules and world diffs, and semantic or T2 pixel diffs |
+| `GAME-SDK` WP93 | Verify foreground Mac OS-window and controls-panel focus across a live code reload in an attended sitting |
 
 ### Seam rulings for track 8
 
@@ -3585,17 +3589,29 @@ exact. Once built, each belongs to its owner.
 17. **The iPhone shell in a project** (`GAME-UI`'s one shell). `GAME-SDK` WP27 writes an Xcode project
     around the shell as built, and changes nothing of it.
 18. **A reload inside the Mac's process** (the frame runtime in `thrum-render`, which is `HOST`'s and the
-    platform modules'; `thrum-controls` and its AppKit panel, which are `CREATOR`'s; the Mac shell in
-    `thrum-app`). Built in `GAME-SDK` WP30. Two additions, and a third thing only where a builder finds
-    the shell must pass one of them through. The frame host takes a scene prepared whole on the device it
-    already has, between two frames, in place of the scene it was drawing, by the path it takes a scene
-    prepared for a replacement device; the device, the surface and the window are not made again
+    platform modules'; `thrum-controls` and its AppKit panel, which are `CREATOR`'s; the Mac shell and
+    offscreen host in `thrum-app`). Built in `GAME-SDK` WP30 and extended to `thrum_app::offscreen::Offscreen`
+    for windowless `thrum mcp` sessions in `GAME-SDK` WP90, with WP30's attended foreground OS-window sitting
+    split to `GAME-SDK` WP93. Two additions, and a third thing only where a builder finds the shell must pass
+    one of them through. The frame host takes a scene prepared whole on the device it already has, between two
+    frames, in place of the scene it was drawing, by the path it takes a scene prepared for a replacement
+    device; the device, and in a windowed run the surface and the window, are not made again
     ([GAME-SDK](GAME-SDK/DESIGN.md#code-that-reloads)). And the controls model takes a new set of
     declarations in place of the one it has, whole, with the AppKit panel building its controls again
     inside the panel it has ([CREATOR](CREATOR/DESIGN.md#declarations-replaced-whole)). A host that is
     never handed a second scene, and an app that never replaces its declarations, behave as today. Under
     [track 7's shared-files rule](#off-the-v1-path-track-7) the frame runtime's part lands when no V1 work
     package that holds it is open.
+19. **A 2D shader hook and an interface routing witness** (`RENDER-2D`'s `SpritePass` in
+    `crates/thrum-render/src/sprite`; `GAME-UI`'s `Router` in `crates/thrum-ui/src/input.rs`, both Done with
+    no open work packages). Additions only. In `GAME-SDK` WP90: an optional WGSL fragment hook (`shade_sprite`)
+    on `SpritePass`, validated with `naga` (`file:line:column` diagnostics) and prepared and promoted at a frame
+    boundary on the kept device; a scene without a shader hook compiles the byte-identical built-in WGSL with
+    zero runtime cost ([GAME-SDK](GAME-SDK/DESIGN.md#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93)).
+    In `GAME-SDK` WP91: a read-only routing disposition witness on `Router` reporting which node and bounds
+    consumed, activated, cancelled or suppressed an event (`disabled_control`, `disarmed_scope`,
+    `exclusive_scope`, `slid_off_control`, `suspended_contact` or `passed_to_game`), with zero change to normal
+    routing or layout ([GAME-SDK](GAME-SDK/DESIGN.md#tracing-one-input-through-a-replay-wp91-and-wp92)).
 
 ### Interfaces (track 8)
 
@@ -3605,8 +3621,8 @@ exact. Once built, each belongs to its owner.
 | **The launch contract**: the address a host binds and the times it is given, what it reports, when it ends itself, how it is stopped, and that it shares no save with another host | `MATCH-HOSTING` → `GAME-SDK`'s `thrum serve` and `thrum export --server`; `SESSION`'s proof host | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#2-the-launch-contract) |
 | **The operator's package**: the folder a recipe runs from, with the place a game's exported host takes | `MATCH-HOSTING` → `GAME-SDK`'s `thrum export --server` | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#6-the-recipe-the-operators-package-and-a-host-on-linux) |
 | **Music in layers and a replaced track** | `AUDIO` → `GAME-SDK` | [AUDIO](AUDIO/DESIGN.md#13-music-in-layers) |
-| **The tool**, `thrum`, which is the game commands of track 7 as one installed program | `GAME-SDK` → every game | [GAME-SDK](GAME-SDK/DESIGN.md#the-tool) |
-| **The dev link's messages** | `GAME-SDK` → its tools page, `thrum mcp`, a maker's own tools | [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
+| **The tool**, `thrum` (including `thrum trace`), which is the game commands of track 7 as one installed program | `GAME-SDK` → every game and agent | [GAME-SDK](GAME-SDK/DESIGN.md#the-tool) |
+| **The dev link's messages** (including `reload`, `reload_shader`, `reload_content` and `trace_input`) | `GAME-SDK` → its tools page, `thrum mcp`, a maker's own tools | [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
 | **A re-addressed ticket**, and **the conditioner round a real link** | `TRANSPORT`, built under ruling 13 → `MATCH-HOSTING`, `GAME-SDK` | [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md#4-a-ticket-for-the-address-players-reach), [GAME-SDK](GAME-SDK/DESIGN.md#the-dev-link) |
 
 ### Module planning input (track 8)
@@ -5492,3 +5508,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-13 Added [track 12](#track-12-the-code-review-of-12-december) from the lead's task on the code review of 12 December (`038917660`; 64 must fix). Round one is planned with items: 15 work packages in eleven modules for the 20 findings about checks, tools and records (`GATE-TIME` WP43 to WP47 between WP38 and WP39, `TEST-SUPPORT` WP9, `PLATFORM-RUNTIME-MAC` WP12, `REPO-RULES` WP6 ahead of WP3, `SIM-2D` WP4, `GAME-SDK` WP46 ahead of WP4, `CONTENT-LOOP` WP12 ahead of WP10, `WATERS` WP41 ahead of WP37, `CLOUDS` WP48 ahead of WP29, `MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 ahead of WP3). Round two, the 42 engine findings, is grouped by owner in the track and left to those modules' planners. SC3-4 is not fixed, with the reason; R6a-2 and C1a-3 wait for the medium round. No building work package or item changed. Tried on `93c996a17`: the iPhone build has not compiled since 5 December.
 - 2026-12-15 `APPLE-PRESENTATION` WP29 unblocked from `needs_dependency`: `ATMOSPHERE` gains WP31 immediately after running WP29 and ahead of WP30 so `crates/thrum-render/src/atmosphere/reflection.rs` creates its reflection bind group layout through `DeviceSite::create_bind_group_layout`, giving `atmosphere governed specular prefilter` a Metal stage key during harvest, and `APPLE-PRESENTATION` WP29 depends on `ATMOSPHERE:WP31`. No interface or building work package's items changed.
 - 2026-12-15 Routed four external valley free-exploration findings behind round one and ahead of unstarted feature work, leaving running builders (`ANIMATION` WP4, `ATMOSPHERE` WP29, `CLOUDS` WP49, `GATE-TIME` WP48, `RAY-TRACING` WP10 and `SIM-2D` WP8) and in-progress `WATERS` WP36 untouched: `COOKED-DRAW` WP8 (main-view frustum culling for ordinary static placements and single-level `MeshLod` surfaces on both cooked draw paths while keeping Sun shadows, mirror reflections, ray instances and C07 history), `CREATOR` WP7 (`SkyGame` ambient occlusion request, completed-frame and `ProfileWindow` method-and-cost readout, and cooked surface material occlusion across `thrum-app`, `thrum-render` and `thrum-asset-gpu`, serialized after `COOKED-DRAW` WP8), `VEGETATION` WP21 (3D radial distance `|world_pivot - eye|` and persistent Sun-caster hysteresis removing the 5.98 cm `clip.w = 0.05` canopy shadow drop, aligned with unstarted WP11 and WP19), and `WATERS` WP53 (per-pixel opaque distance retention across `2×2` reduced `water gather` blocks at `Preset::Medium` removing the moving dotted rim at emergent rock contacts, after WP41 and ahead of WP49). All four prove on Thrum-owned scenes on Mac Metal and Chrome WebGPU with zero private inputs in qualification or Git.
+- 2026-12-15 Planned two Talos-inspired capabilities in `GAME-SDK` from the owner's 15 December request ("1. An agent's change-and-see loop... 2. Tracing one input through the game"), with no fifth module and zero overlap with water (`WATERS`, `RIVERS`) or running builders (`ANIMATION` WP4, `ATMOSPHERE` WP31, `CLOUDS` WP49, `GATE-TIME` WP48, `SIM-2D` WP8): `GAME-SDK` owns the inner edit-and-see loop (`WP30`, `WP90`, `WP93`) and replay input tracing (`WP91`, `WP92`), while `CONTENT-LOOP` keeps cooked assets and `DevServer`, `CREATOR` keeps `thrum-controls`, `COOKED-DRAW` keeps 3D `MaterialReload`, and `GATE-TIME` keeps merge and main test tiers. Extended [ruling 18 of track 8](#seam-rulings-for-track-8) so `FrameHost` scene replacement also serves `thrum_app::offscreen::Offscreen` in windowless `thrum mcp` runs, added ruling 19 for an optional 2D `SpritePass` WGSL shader hook (`RENDER-2D`, Done) and a read-only `Router` disposition witness (`GAME-UI`, Done), moved unattended `WP30` (`WP30.1`–`WP30.5`) plus new `WP90`–`WP92` ahead of `WATERS`-gated `WP86`, and split WP30's attended foreground Mac window sitting to `WP93` ahead of `WP19`.
