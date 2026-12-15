@@ -336,33 +336,46 @@ impl SoftSun {
         device: &DeviceSite,
         ambient: Option<&ambient::Pipelines>,
     ) -> Self {
-        let knob = |name: &str, effect, value, range| QualityKnob {
+        let knob = |name: &str, effect, value, range, invalidation, governor_steps| QualityKnob {
             name: name.into(),
             effect,
             value,
             range,
-            invalidation: QualityInvalidation::EffectHistory,
-            governor_steps: None,
+            invalidation,
+            governor_steps,
         };
         let settings = QualitySettings::new(vec![
-            knob(Self::PENUMBRA, "Trace and filter the Sun disc", 1, 0..=1),
+            knob(
+                Self::PENUMBRA,
+                "Trace and filter the Sun disc",
+                1,
+                0..=1,
+                QualityInvalidation::EffectHistory,
+                Some([1, 1, 0]),
+            ),
             knob(
                 Self::SETTLE,
                 "Lifetime of a Sun disc sample in submitted frames",
                 16,
                 1..=Self::MAX_SETTLE,
+                QualityInvalidation::EffectHistory,
+                None,
             ),
             knob(
                 Self::DIVE,
                 "Maximum angle below the receiver plane in degrees",
                 30,
                 1..=89,
+                QualityInvalidation::EffectHistory,
+                None,
             ),
             knob(
                 Self::RIM,
                 "Current rim rays used to verify a soft edge",
                 4,
                 0..=4,
+                QualityInvalidation::None,
+                Some([4, 2, 2]),
             ),
         ])
         .expect("valid Sun penumbra controls");

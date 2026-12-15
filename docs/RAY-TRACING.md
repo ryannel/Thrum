@@ -117,15 +117,50 @@ Once prepared, a caller (such as the quality governor) lists and adjusts ray qua
 `FrameHost::quality_knobs()` and `FrameHost::set_quality_knob(name, value)` without knowing about
 ray tracing. Changing any control creates no pipelines and no GPU resources:
 
-| Control name | Range | Default | History invalidated |
-|---|---|---|---|
-| `Sun penumbra` | `0..=1` | `1` | `EffectHistory` (soft Sun only) |
-| `Sun penumbra settle length` | `1..=31` | `16` | `EffectHistory` (soft Sun only) |
-| `Sun penumbra dive limit` | `1..=89` | `30` | `EffectHistory` (soft Sun only) |
-| `Sun penumbra rim rays` | `0..=4` | `4` | `EffectHistory` (soft Sun only) |
-| `lamp shadow rays` | `0..=64` | `64` | `ViewHistory` |
-| `Ambient occlusion extent` | `0..=2` (`0` off, `1` half, `2` full) | `1` | `EffectHistory` (ambient only) |
-| `Ambient occlusion settle length` | `1..=31` | `16` | `EffectHistory` (ambient only) |
+| Control name | Range | Default | History invalidated | Governor tiers (0 / 1 / 2) |
+|---|---|---|---|---|
+| `Sun penumbra` | `0..=1` | `1` | `EffectHistory` (soft Sun only) | `1` / `1` / `0` |
+| `Sun penumbra settle length` | `1..=31` | `16` | `EffectHistory` (soft Sun only) | ungoverned |
+| `Sun penumbra dive limit` | `1..=89` | `30` | `EffectHistory` (soft Sun only) | ungoverned |
+| `Sun penumbra rim rays` | `0..=4` | `4` | `None` | `4` / `2` / `2` *(not read when penumbra is off)* |
+| `lamp shadow rays` | `0..=32` | `32` | `ViewHistory` | ungoverned |
+| `Ambient occlusion extent` | `0..=2` (`0` off, `1` half, `2` full) | `1` | `EffectHistory` (ambient only) | `1` / `0` / `0` |
+| `Ambient occlusion settle length` | `1..=31` | `16` | `EffectHistory` (ambient only) | ungoverned |
+
+#### Governor tiers
+
+When frames run late or the platform reports thermal pressure with the quality governor enabled,
+the governor lowers render scale first and then steps prepared ray quality controls by tier:
+
+- **First tier (tier 0):** every ray control holds its declared default (traced ambient occlusion
+  at half extent, soft Sun penumbra on with 4 rim rays). With the governor off (including offscreen
+  runs and captures), all seven controls stay at their defaults.
+- **Second tier (tier 1):** `Ambient occlusion extent` drops to `0` (off; the ambient receiver
+  raster pass, ambient trace, and ambient filter encode no work) and `Sun penumbra rim rays` drops
+  from `4` to `2`, while `Sun penumbra` stays `1` (on).
+- **Third tier (tier 2):** `Sun penumbra` drops to `0` (off; hard centre-ray Sun shadows only,
+  with all four soft Sun visibility passes skipped) while `Ambient occlusion extent` stays `0`.
+- **Recovery:** when headroom or thermal state allows stepping back up, tier 1 restores the soft
+  Sun penumbra (2 rim rays) and tier 0 restores traced ambient occlusion (half extent) and 4 rim
+  rays.
+
+A control is registered only when the scene prepared its effect, so a hard-edged `Traced` scene
+lists no governed ray controls at any tier. No tier change creates a pipeline or GPU resource, and
+none invalidates the view's reconstruction history:
+
+- `Sun penumbra rim rays` declares `QualityInvalidation::None` (read only by the forward fragment
+  shader), so tier `0 ↔ 1` changes keep the soft Sun history intact.
+- `Sun penumbra` invalidates only the soft Sun history (`EffectHistory`); returning penumbrae start
+  hard for one frame and settle over the declared settle length.
+- `Ambient occlusion extent` invalidates only the ambient history (`EffectHistory`); returning
+  occlusion starts unoccluded and settles over its settle length.
+
+**Ungoverned controls:** `Sun penumbra settle length`, `Sun penumbra dive limit`, and
+`Ambient occlusion settle length` change look rather than GPU cost and are not stepped.
+`lamp shadow rays` is left ungoverned for three reasons: it declares `ViewHistory` invalidation
+(which the governor registry refuses because dropping lamp shadows lets light leak through walls
+in one frame), it is the smallest cost on record, and capping by count drops whichever lamps a
+fragment encounters last. A lamp-heavy night scene is therefore relieved by render scale alone.
 
 ## What each request resolves to when rays cannot run
 

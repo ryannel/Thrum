@@ -384,6 +384,12 @@ name = "ray_quality_knobs_gpu"
 path = "tests/ray_quality_knobs_gpu.rs"
 required-features = ["creation-counters"]
 
+# Target named directly by RAY-TRACING WP10.1.
+[[test]]
+name = "ray_governor_gpu"
+path = "tests/ray_governor_gpu.rs"
+required-features = ["creation-counters"]
+
 [[test]]
 name = "timestamp_budget"
 path = "tests/timestamp_budget.rs"

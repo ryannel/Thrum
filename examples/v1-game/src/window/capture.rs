@@ -1080,6 +1080,20 @@ async fn record(
             .set_render_scale(thrum_render::synthetic::RenderScale::Percent67)
             .map_err(|error| error.to_string())?;
     }
+    if let Ok(tier) = crate::content::launch_value("THRUM_CAPTURE_RAY_TIER") {
+        if governed {
+            return Err("THRUM_CAPTURE_RAY_TIER requires the governor off".into());
+        }
+        let tier: usize = tier
+            .parse()
+            .ok()
+            .filter(|tier| *tier <= 2)
+            .ok_or("THRUM_CAPTURE_RAY_TIER must be 0, 1, or 2")?;
+        apply_ray_tier(driver.host_mut(), tier)?;
+    }
+    let mut ray_tier_schedule = parse_ray_tier_schedule(governed)?;
+    let mut ray_tier_changes = Vec::new();
+    let mut ray_submitted = 0usize;
     let (preset_requested, preset_accepted) =
         prepare_parameters(&mut driver, scenario, &mode, haze_take, parity_checkpoint)?;
     if mode == "still"
@@ -1330,6 +1344,18 @@ async fn record(
         if let Some(take) = &mut menu_take {
             take.dispatch(&mut driver, origin, opportunity.scenario_time)?;
         }
+        if let Some((_, tier)) = ray_tier_schedule
+            .first()
+            .copied()
+            .filter(|(frame, _)| *frame == ray_submitted)
+        {
+            ray_tier_schedule.remove(0);
+            apply_ray_tier(driver.host_mut(), tier)?;
+            ray_tier_changes.push(json!({
+                "frame": ray_submitted,
+                "tier": tier,
+            }));
+        }
         let step = WorkClock::start().map_err(|e| e.to_string())?;
         let admission_usage = driver.capture_usage();
         let omissions_before = driver.omissions();
@@ -1348,6 +1374,9 @@ async fn record(
                 .map_err(|error| error.to_string())?
         };
         let step = step.finish().map_err(|e| e.to_string())?;
+        if report.submitted {
+            ray_submitted += 1;
+        }
         let returned = origin.elapsed();
         if (elapsed_observation || target_wind || sprite_cost)
             && running
@@ -1508,6 +1537,30 @@ async fn record(
         "ring_omissions":driver.omissions(),"writer_omissions":trace.writer_omissions,
         "writer_result":writer_result,"complete":complete});
     let penumbra = driver.host().quality_knobs();
+    let ray_knob_names = [
+        "Sun penumbra",
+        "Sun penumbra settle length",
+        "Sun penumbra dive limit",
+        "Sun penumbra rim rays",
+        "lamp shadow rays",
+        "Ambient occlusion extent",
+        "Ambient occlusion settle length",
+    ];
+    let ray_quality_knobs: std::collections::BTreeMap<&str, u32> = ray_knob_names
+        .iter()
+        .filter_map(|&name| {
+            penumbra
+                .iter()
+                .find(|knob| knob.name == name)
+                .map(|knob| (name, knob.value))
+        })
+        .collect();
+    if !ray_quality_knobs.is_empty() {
+        result["ray_quality_knobs"] = json!(ray_quality_knobs);
+    }
+    if !ray_tier_changes.is_empty() {
+        result["ray_tier_changes"] = json!(ray_tier_changes);
+    }
     if let Some(knob) = penumbra.iter().find(|knob| knob.name == "Sun penumbra") {
         result["sun_penumbra"] = json!({
             "enabled": knob.value != 0,
@@ -2218,4 +2271,55 @@ pub(super) fn prepare_route(
     host.world_mut().pause()?;
     host.set_camera_route(route)?;
     Ok(elapsed)
+}
+
+fn apply_ray_tier<W, V>(
+    host: &mut thrum_render::runtime::FrameHost<W, V>,
+    tier: usize,
+) -> Result<(), String>
+where
+    W: FrameWorld,
+    V: thrum_render::runtime::SceneSource<W::Page>,
+{
+    let governed_ray_knobs = [
+        "Ambient occlusion extent",
+        "Sun penumbra",
+        "Sun penumbra rim rays",
+    ];
+    for knob in host.quality_knobs() {
+        if governed_ray_knobs.contains(&knob.name.as_str())
+            && let Some(steps) = knob.governor_steps
+        {
+            host.set_quality_knob(&knob.name, steps[tier])
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn parse_ray_tier_schedule(governed: bool) -> Result<Vec<(usize, usize)>, String> {
+    let Ok(raw) = crate::content::launch_value("THRUM_CAPTURE_RAY_TIER_SCHEDULE") else {
+        return Ok(Vec::new());
+    };
+    if governed {
+        return Err("THRUM_CAPTURE_RAY_TIER_SCHEDULE requires the governor off".into());
+    }
+    let mut schedule = Vec::new();
+    for entry in raw.split(',').filter(|s| !s.trim().is_empty()) {
+        let (frame, tier) = entry
+            .trim()
+            .split_once(':')
+            .ok_or("THRUM_CAPTURE_RAY_TIER_SCHEDULE entries must be frame:tier")?;
+        let frame = frame
+            .parse::<usize>()
+            .map_err(|_| "THRUM_CAPTURE_RAY_TIER_SCHEDULE frame must be an integer")?;
+        let tier = tier
+            .parse::<usize>()
+            .ok()
+            .filter(|tier| *tier <= 2)
+            .ok_or("THRUM_CAPTURE_RAY_TIER_SCHEDULE tier must be 0, 1, or 2")?;
+        schedule.push((frame, tier));
+    }
+    schedule.sort_by_key(|&(frame, _)| frame);
+    Ok(schedule)
 }

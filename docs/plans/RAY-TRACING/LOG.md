@@ -296,3 +296,15 @@
   ray are left as they are, and no medium finding is brought in. No Done work package and no item of WP6,
   WP8 or WP9 changed. [Design](DESIGN.md#the-ray-effects-under-the-governor-wp10) ·
   [findings read and reasons](../../../.orchestrate/evidence/RAY-TRACING/WP10-planning.md)
+- 2026-12-15 WP10 built and verified on Apple M3 Max Metal. Declared governor steps on `Ambient occlusion extent`
+  (`[1, 0, 0]`), `Sun penumbra` (`[1, 1, 0]`), and `Sun penumbra rim rays` (`[4, 2, 2]`, with invalidation changed
+  to `None` so tier `0 ↔ 1` changes keep soft Sun history); `governor.rs` and `runtime/governor.rs` are untouched.
+  Verified on Metal: `ray_governor_gpu` (2/2 passed: thermal-held tiers `0→1→2→1→0`, zero play allocations, view
+  and soft-Sun history retention, skipped ambient/soft-Sun passes, and no governed ray knobs on hard-edged `Traced`),
+  `ray_quality_knobs_gpu` (1/1 passed), T2 captures across all four tier transitions, the fast low caster at tier 1
+  (`rim_rays = 2` shows no second edge or trail), and identical night lamp shadows across all three tiers. Recorded
+  6 interleaved 720p route runs beside the retained `Maps` and hard `Traced` rows, updated `docs/RAY-TRACING.md`
+  (also correcting `lamp shadow rays` range/default to `0..=32` / `32` to match code) and `docs/design/maturity.json`.
+  [WP10.1 log](../../../.orchestrate/evidence/RAY-TRACING/WP10/WP10.1-ray-governor.log) ·
+  [WP10.2 captures](../../../.orchestrate/evidence/RAY-TRACING/WP10/captures/README.md) ·
+  [WP10.3 timing](../../../.orchestrate/evidence/RAY-TRACING/WP10/tier-timing.md)

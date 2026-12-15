@@ -251,13 +251,13 @@ impl Ambient {
     const SETTLE: &str = "Ambient occlusion settle length";
 
     pub(in crate::synthetic) fn new(device: &DeviceSite, radius: f32) -> Self {
-        let knob = |name: &str, effect, value, range| QualityKnob {
+        let knob = |name: &str, effect, value, range, governor_steps| QualityKnob {
             name: name.into(),
             effect,
             value,
             range,
             invalidation: QualityInvalidation::EffectHistory,
-            governor_steps: None,
+            governor_steps,
         };
         let settings = QualitySettings::new(vec![
             knob(
@@ -265,12 +265,14 @@ impl Ambient {
                 "Trace no ambient rays, at half extent, or at full extent",
                 1,
                 0..=2,
+                Some([1, 0, 0]),
             ),
             knob(
                 Self::SETTLE,
                 "Lifetime of an ambient ray sample in submitted frames",
                 16,
                 1..=31,
+                None,
             ),
         ])
         .expect("valid ambient occlusion controls");

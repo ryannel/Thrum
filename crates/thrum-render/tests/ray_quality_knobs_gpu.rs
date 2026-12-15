@@ -72,7 +72,7 @@ fn ray_quality_knobs_declare_and_respect_invalidation_without_allocating() {
             QualityInvalidation::EffectHistory,
         ),
         ("Sun penumbra dive limit", QualityInvalidation::EffectHistory),
-        ("Sun penumbra rim rays", QualityInvalidation::EffectHistory),
+        ("Sun penumbra rim rays", QualityInvalidation::None),
         ("lamp shadow rays", QualityInvalidation::ViewHistory),
         (
             "Ambient occlusion extent",
@@ -204,6 +204,20 @@ fn ray_quality_knobs_declare_and_respect_invalidation_without_allocating() {
             if target != current {
                 let (view_valid, soft_valid, ambient_valid) = host.ray_history_valid_for_probe();
                 match expected_invalidation {
+                    QualityInvalidation::None => {
+                        assert!(
+                            view_valid,
+                            "{name:?} ({current} -> {target}) must not invalidate view history"
+                        );
+                        assert!(
+                            soft_valid,
+                            "{name:?} ({current} -> {target}) must not invalidate soft-Sun history"
+                        );
+                        assert!(
+                            ambient_valid,
+                            "{name:?} ({current} -> {target}) must not invalidate ambient history"
+                        );
+                    }
                     QualityInvalidation::ViewHistory => {
                         assert!(
                             !view_valid,
