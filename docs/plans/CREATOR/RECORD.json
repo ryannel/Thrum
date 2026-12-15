@@ -21,7 +21,10 @@
       "output": 2671,
       "turns": 1
     },
-    "at": "2026-12-05T08:20:47Z"
+    "at": "2026-12-05T08:20:47Z",
+    "items_owed": [
+      "WP7"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -605,6 +608,16 @@
         "checked": "f63310aa3b91e03a3b481adc818e03f7a43e8856",
         "at": "2026-12-09T11:13:57Z"
       }
+    },
+    "WP7": {
+      "definitions": "4974d3beb7470c592597c24e205ddeb9eef7f5de07591ade5b9e1d63f2c9ae0e",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Route four findings from the external valley showcase to the modules that own them, as general Thrum capabilities or fix",
+        "at": "2026-12-15T17:02:26Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -643,11 +656,15 @@
     {
       "task": "The design review of CREATOR at .orchestrate/evidence/CREATOR/design-review.md asked for changes, with its 2 Must Fix findings. Revise CREATOR and ENVIRONMENT, SHOWCASE, T2-CAPTURE wherever those findings call for a plan change.",
       "at": "2026-12-05T08:18:29Z"
+    },
+    {
+      "task": "Route four findings from the external valley showcase to the modules that own them, as general Thrum capabilities or fixes, and plan a work package for each (or fold one into an existing not-started work package where it fits exactly). The details, numbers and private diagnostic files are in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/overnight-15-dec.md, sections 1 to 4. Those files are private and local only: use them to diagnose, never in qualification or source control. Prove each outcome on Thrum-owned scenes on Metal and Chrome.\n\n1. An ordinary static mesh outside the camera, including a single-level one, costs no main-view work, while its off-screen shadows and reflections stay correct.\n2. A game built on the SDK (SkyGame) can ask for ambient occlusion on Metal and WebGPU, see the method and its cost, and supply material occlusion on cooked surfaces, so contacts look grounded in motion without a dark ring. Screen-space AO is already on the default Mac and Chrome path by owner decision; find the gap in SkyGame's surface.\n3. Dappled sunlight under a canopy stays continuous as the player moves a few centimetres in either direction; today it switches in a 5.98 cm step, with caster counts changing.\n4. Water meets a rock without a moving dotted rim at Medium quality, with the current kept; high water with caustics hides it, spatial sampling alone doesn't.\n\nThe owner wants convincing free exploration in every direction, judged against shipped high-end games, with motion quality first. Keep the existing work's priorities.\n\nAn earlier planner turn on this task finished its plan, but couldn't merge it because the network was down. Its work is in the latest stash named 'planner: Route four findings from the external valley showcase to the' (git stash list; git stash show -p). Reuse it on the current main, and fix only what conflicts or has gone stale.",
+      "at": "2026-12-15T17:02:26Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-05T08:18:29Z"
+    "host": "antigravity",
+    "at": "2026-12-15T17:02:26Z"
   },
   "design_history": [
     {
