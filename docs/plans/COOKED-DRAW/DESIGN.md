@@ -639,14 +639,15 @@ validated finite in `0.0..=1.0`, written to `MaterialRecord.surface[0]`) and
 `.occlusion_texture(name)` (an optional cooked linear 2D mipmapped texture resolved through
 WP2's detail-texture loader, including an ordinary greyscale `*.linear.png` ambient-occlusion
 map whose channels expand to `R = G = B = ao`, bound to `@group(2) @binding(3)` `orm_textures`
-for rigid placements and `FoliageBatch`es, deduplicated and included in `PlacementProducts` and
+for rigid placements, `SkinnedPlacement`s via `ResidentSkin` / `Pipelines::bind_skins` and
+`FoliageBatch`es, deduplicated and included in `PlacementProducts` and
 WP7's `DrawResidency.sampled_textures`). When `occlusion_texture` is present on a placement,
 `material_record` sets bit 0 of `MaterialRecord.flags[0]` (`(material.flags.x & 1u) != 0u`,
 marking an occlusion-only `orm_textures` binding where only `orm.r` carries occlusion; `0` when
 absent), which [`ATMOSPHERE`'s forward light step](../ATMOSPHERE/DESIGN.md#cooked-surface-material-occlusion-seam)
 (`material_lighting.wgsl` and `wetness.rs`) uses to replace `orm.gb` with `vec2(1.0)` so
 `roughness` (`material.surface.y`), `metalness` (`material.surface.z`), direct Sun and local
-lights stay untouched under C08 across dry, wet, secondary, ambient-receiver, hooked and
+lights stay untouched under C08 across dry, wet, secondary, ambient-receiver, hooked, skinned and
 `FoliageBatch` draws. WP7 also adds `occlusion: f32` to `CookedSurface` in `src/material.wgsl`
 (initialized from `record.surface.x`, finite-checked and clamped to `0.0..=1.0` into
 `result.surface.x` while keeping `record.flags` intact), preserving all existing

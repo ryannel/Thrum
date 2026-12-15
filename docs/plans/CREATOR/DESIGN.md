@@ -318,7 +318,12 @@ ruling 18 of the module list.
 
 It reads frame samples from `thrum-render`. In WP2 only, under
 [the seam ruling](../ARCHITECTURE.md#interfaces), its builder adds the timing-demand switch and the "not requested"
-reason to the frame runtime, and one call in `examples/v1-game` that declares the profiler group. Any other change
+reason to the frame runtime, and one call in `examples/v1-game` that declares the profiler group. In WP7 only, under
+[the SkyGame contact-light seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
+its builder wires completed-frame `Game::observe_frame` delivery in `thrum_app::web::WebShell` without forcing GPU
+timing demand on while the profiler is off ([`PLATFORM-RUNTIME-WEB`](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam)),
+applies indirect-only material occlusion and occlusion-only `orm.gb` gating in `thrum-render`, and adds cooked
+material occlusion placements and `CookedSurface.occlusion` in `thrum-asset-gpu`. Any other change
 to the frame runtime, the shells' policy or the V1 game goes in the log as a proposal for the module list.
 
 ## Declarations replaced whole
@@ -424,25 +429,60 @@ grounding contacts cleanly on Metal and WebGPU:
 
 ### Mechanism
 
-Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
+Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact)
+and [browser completed-frame game observation](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam),
 serialized after [`COOKED-DRAW` WP8](../COOKED-DRAW/DESIGN.md#off-camera-static-meshes-and-single-level-surfaces-wp8):
 
-- **`SkyGame` ambient occlusion request and observation (`crates/thrum-app`).** Re-export
-  `AmbientOcclusionMethod`, `AmbientOcclusionRequest` and `AmbientOcclusionSelection` from
-  `thrum_app::sky`. Add `SkyGame::with_ambient_occlusion(self, request: AmbientOcclusionRequest) -> Self`
-  (defaulting to `AmbientOcclusionRequest::Off` when omitted so existing starter and kit scenes keep
-  their pixels; refusing non-finite or non-positive radii when enabled with `GameError::InvalidScene`).
-  Propagate the request identically across native windows, native offscreen and live captures, and
-  browser `BrowserScene` launches. Implement `Game::observe_frame` on `SkyGame` to publish a shared
-  read-only observation handle (`AmbientOcclusionReport` / `SkyGame::observe_ambient_occlusion`)
-  recording the latest completed frame's `AmbientOcclusionSelection` and timestamped AO GPU pass
-  nanoseconds (when timing is active).
-- **Profiler readout on Mac and Chrome (`crates/thrum-app/src/profile/window.rs`).** Add an
-  `"Ambient occlusion"` row to `ProfileWindow::rows` derived from the latest sample's
-  `AmbientOcclusionSelection`: report `"off"`, or the resolved method (`"screen-space"` /
-  `"ray-traced"`), radius in metres and any fallback reason (`requested -> resolved (reason)`),
-  honouring the existing `"profiler off"` / stale-window reasons and pairing with the existing
-  `GPU <pass>` median duration row (including Chrome's observed timer quantization step).
+- **`SkyGame` ambient occlusion request, Metal ray-query admission and observation (`crates/thrum-app`).**
+  - Re-export `AmbientOcclusionMethod`, `AmbientOcclusionRequest`, `AmbientOcclusionSelection` and
+    `RayStructureSelection` from `thrum_app::sky`. Add
+    `SkyGame::with_ambient_occlusion(self, request: AmbientOcclusionRequest) -> Result<Self, GameError>`
+    (or checked builder stored and validated with `GameError::InvalidScene` on non-finite or
+    non-positive enabled radii; defaulting to `AmbientOcclusionRequest::Off` when omitted so
+    existing starter and kit scenes keep their pixels and device recipe).
+  - *Mac Metal ray-traced AO admission across window, capture and offscreen launches:* When
+    `SkyGame`'s request prefers `AmbientOcclusionMethod::Traced`, `impl Game for SkyGame` returns
+    `&[HardwareRequest { feature: HardwareFeature::RayQuery, required: false }]` from
+    `Game::hardware_requests` and `&[HardwareFeature::RayQuery]` from `Game::prefer_apple_tile_with`
+    (remaining `&[]` for `Off` and `ScreenSpace` so existing kit and starter runs stay on the
+    default `Portable` recipe). Add `SkyGame::headless_device(&self)` (or `sky::headless_device_for(&game)`),
+    leaving `sky::headless_device()` unchanged for `Off` / `ScreenSpace` callers, and use it in
+    `sky::capture`, `sky::live_capture` and `Offscreen<SkyGame>` launches so headless Metal opens
+    with optional `HardwareFeature::RayQuery` and `with_preferred_recipe(Recipe::AppleTile)` when
+    `RayQuery` is enabled on the opened device. On eligible Apple-tile Metal hardware, requesting
+    `Traced` resolves to `method: Some(AmbientOcclusionMethod::Traced)` with `fallback: None`; when
+    ray queries or `AppleTile` are unavailable (including Chrome WebGPU or restricted Metal),
+    `AmbientOcclusionSelection::resolve` falls back cleanly to
+    `method: Some(AmbientOcclusionMethod::ScreenSpace)` with the `RayStructureSelection` reason.
+  - *Completed-frame and endpoint observation across Mac and Chrome:* Expose a shared read-only
+    observation handle (`AmbientOcclusionReport` / `SkyGame::observe_ambient_occlusion`) seeded in
+    `SkyGame::build_host` and on device recovery from `host.ambient_occlusion_selection()` (so
+    endpoint-only `sky::capture` and `sky::live_capture` runs that render via `draw_endpoint` /
+    `capture_pixels` report the prepared `AmbientOcclusionSelection`, and drain any completed
+    `host.poll_completed()` samples into `SkyGame::observe_frame`), updated on Mac in `WindowGame`
+    (`App::keep_sample`) and `Offscreen::completed`, and updated in Chrome by `WebShell` delivering
+    every drained `FrameSample` in `collect_completed` / `frame_game` (including `poll_completed` /
+    `next_submitted_image`) to `Game::observe_frame` in submission order without requiring
+    `Game::frame_timing_demand() == Some(true)` (keeping `SkyGame::frame_timing_demand()` at `None`
+    so `WP2.4` and `WP2.5`'s zero-timestamp profiler-off invariant holds).
+  - *Multi-pass AO GPU duration:* Define `AmbientOcclusionReport`'s timestamped AO GPU duration
+    (`ao_gpu_ns: Option<f64>`) as the sum across all executed graph passes belonging to the active
+    AO method in `sample.gpu_pass_ns`: for `AmbientOcclusionMethod::ScreenSpace`, the executed
+    `screen-space occlusion *` passes (`"screen-space occlusion depth"`,
+    `"screen-space occlusion depth mip 1"`, `"screen-space occlusion depth mip 2"` when present for
+    the extent, `"screen-space occlusion gather"` and `"screen-space occlusion resolve"`); for
+    `AmbientOcclusionMethod::Traced`, the three traced AO passes (`"ambient receiver raster"`,
+    `"traced ambient visibility"` and `"traced ambient visibility filter"`). Report `Some(0.0)` when
+    AO is `Off` on a timed sample, and `None` when GPU timestamps were not requested, are
+    unsupported or faulted.
+- **Profiler readout on Mac and Chrome (`crates/thrum-app/src/profile/window.rs`).** Append an
+  `"Ambient occlusion"` row immediately after the four CPU stage rows (`"Encode + submit"`) and
+  before the `GPU <pass>` rows so existing `WP2` row indices and `GPU `-prefix filters stay intact.
+  Derive its text from the latest sample's `AmbientOcclusionSelection`: report `"off"`, or the
+  resolved method (`"screen-space"` / `"ray-traced"`), radius in metres and any fallback reason
+  (`requested -> resolved (reason)`), honouring the existing `"profiler off"` / stale-window reasons
+  and pairing with the per-pass `GPU <pass>` median duration rows for the active method's passes
+  (including Chrome's observed timer quantization step).
 - **Indirect-only material occlusion (`crates/thrum-render` and `crates/thrum-asset-gpu`).**
   - In `crates/thrum-render/src/shaders.rs`, compute
     `let surface_ao = clamp(material.surface.x * orm.r, 0.0, 1.0);` and pass `surface_ao` to
@@ -456,15 +496,16 @@ serialized after [`COOKED-DRAW` WP8](../COOKED-DRAW/DESIGN.md#off-camera-static-
     `flags == [0; 4]`) keep `orm.gb` intact, whereas cooked occlusion-only bindings ignore
     `orm.gb` (`vec2(1.0)`) so an ordinary greyscale `*.linear.png` occlusion map (`R = G = B = ao`)
     never alters roughness or metalness in direct Sun or local light across dry, wet, secondary,
-    ambient-receiver, hooked or `FoliageBatch` draws under C08.
+    ambient-receiver, hooked, skinned or `FoliageBatch` draws under C08.
   - Keep `CookedMaterial { base_colour, roughness, metalness }` struct fields unchanged so existing
     struct literals compile untouched. Add `MeshPlacement::occlusion(self, factor: f32) -> Self`
     (default `1.0`, validated finite in `0.0..=1.0` at `CookedAssets::new`, stored in
     `MaterialRecord.surface[0]`) and `MeshPlacement::occlusion_texture(self, name: impl Into<String>) -> Self`
     (an optional cooked linear 2D mipmapped texture—such as an ordinary greyscale `*.linear.png`
     occlusion map—resolved and deduplicated through the existing linear detail loader, bound to
-    `@group(2) @binding(3)` `orm_textures` for rigid placements and `FoliageBatch`es, setting bit 0
-    of `MaterialRecord.flags[0]`, and recorded in `PlacementProducts` and
+    `@group(2) @binding(3)` `orm_textures` for rigid placements, `SkinnedPlacement`s via
+    `ResidentSkin` / `Pipelines::bind_skins` and `FoliageBatch`es, setting bit 0 of
+    `MaterialRecord.flags[0]`, and recorded in `PlacementProducts` and
     `DrawResidency.sampled_textures`).
   - Add `occlusion: f32` to `CookedSurface` in `crates/thrum-asset-gpu/src/material.wgsl`,
     initialized from `record.surface.x`, finite-checked via `cooked_glue_finite` and clamped to
@@ -475,15 +516,20 @@ serialized after [`COOKED-DRAW` WP8](../COOKED-DRAW/DESIGN.md#off-camera-static-
 ### Cost and proof
 
 With AO off and no occlusion texture bound, shaders bind the existing 1×1 white `defaults[1]` texel,
-`surface.x == 1.0` and `(flags.x & 1u) == 0u`, adding zero textures, bind groups or passes. With
-screen-space AO requested and a cooked occlusion map or hook factor supplied, `orm_textures` is
-already sampled once in the forward pass (`synthetic.wgsl`), adding zero extra texture bindings.
-Prove CPU validation, `MaterialRecord.flags[0]` encoding and `ProfileWindow` formatting in
-`thrum-app` and `thrum-asset-gpu` under `./dev check`, extend an existing GPU test case (zero added
-device-requiring tests) with an ordinary greyscale cooked `*.linear.png` occlusion map (`R = G = B = ao < 1.0`)
-on a rough surface proving C08 indirect-only attenuation while direct Sun and wet/dry roughness and
-metalness stay unchanged, and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in motion
-and under changing light across low direct Sun and cast shade on Mac Metal and hardware Chrome
-WebGPU (comparing AO off, screen-space AO, screen-space AO + greyscale cooked material occlusion,
-ray-traced request fallback reporting on Chrome, and an albedo-darkened control that exhibits the
-unwanted direct-Sun dark ring), with profiler readouts and capture-off frame-cost tripwires.
+`surface.x == 1.0` and `(flags.x & 1u) == 0u`, and `SkyGame` requests no extra hardware features,
+adding zero textures, bind groups or passes. With screen-space or ray-traced AO requested and a
+cooked occlusion map or hook factor supplied, `orm_textures` is already sampled once in the forward
+pass (`synthetic.wgsl`), adding zero extra texture bindings. Prove CPU validation, Metal
+`HardwareFeature::RayQuery` / `Recipe::AppleTile` request wiring, multi-pass `ao_gpu_ns` summation,
+`MaterialRecord.flags[0]` encoding (across rigid, skinned and foliage placements) and `ProfileWindow`
+row ordering and formatting in `thrum-app` and `thrum-asset-gpu` under `./dev check`, extend an
+existing GPU test case (zero added device-requiring tests) with an ordinary greyscale cooked
+`*.linear.png` occlusion map (`R = G = B = ao < 1.0`) on a rough surface proving C08 indirect-only
+attenuation while direct Sun and wet/dry roughness and metalness stay unchanged, and prove a
+Thrum-owned `SkyGame` boulder-and-root contact scene in motion and under changing light across low
+direct Sun and cast shade on Mac Metal (`ScreenSpace` and `Traced`) and hardware Chrome WebGPU
+(`ScreenSpace` and `Traced -> ScreenSpace` fallback reporting), comparing AO off, screen-space AO,
+ray-traced AO on Mac Metal, AO + greyscale cooked material occlusion, and an albedo-darkened
+control that exhibits the unwanted direct-Sun dark ring, with live completed-frame observation,
+profiler readouts (preserving zero timestamp work while the profiler is off) and capture-off
+frame-cost tripwires.

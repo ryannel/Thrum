@@ -76,5 +76,7 @@ edits `crates/thrum-asset-gpu` at a time. Register WP7.1's new device-free `thru
 test case without adding a new workspace device-test entry (including an ordinary greyscale cooked
 `*.linear.png` occlusion map verifying direct-Sun roughness/metalness invariance across dry and wet
 forward shading), and prove a Thrum-owned `SkyGame` boulder-and-root contact scene in motion and
-under direct Sun and shade on Mac Metal and hardware Chrome WebGPU. Keep private diagnostic inputs
+under direct Sun and shade on Mac Metal (`ScreenSpace` and `Traced`) and hardware Chrome WebGPU
+(`ScreenSpace` and `Traced -> ScreenSpace` fallback reporting), keeping `SkyGame::frame_timing_demand()`
+at `None` so profiler-off browser runs submit zero timestamp queries. Keep private diagnostic inputs
 out of qualification and Git.

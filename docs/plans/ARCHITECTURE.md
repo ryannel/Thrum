@@ -4506,17 +4506,23 @@ qualification and Git:
   motion history intact.
 - [CREATOR WP7](CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7), serialized after
   `COOKED-DRAW` WP8 so one builder edits `crates/thrum-asset-gpu` at a time, exposes ambient occlusion
-  requests and completed-frame `AmbientOcclusionSelection` observation on `SkyGame` alongside an
-  `"Ambient occlusion"` readout in `ProfileWindow` on Mac and Chrome. Under this seam ruling, WP7's
-  builder also applies `clamp(material.surface.x * orm.r, 0.0, 1.0)` in `crates/thrum-render/src/shaders.rs`
-  and gates `orm.gb` with `select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u)` in
-  `material_lighting.wgsl` and `wetness.rs` under
-  [`ATMOSPHERE`'s forward light step](ATMOSPHERE/DESIGN.md#cooked-surface-material-occlusion-seam)
+  requests (including optional Mac Metal `HardwareFeature::RayQuery` and `Recipe::AppleTile` admission
+  across windows, `Offscreen` and native sky captures when `AmbientOcclusionMethod::Traced` is
+  requested) and completed-frame `AmbientOcclusionSelection` plus summed multi-pass AO GPU timing
+  observation on `SkyGame` alongside an `"Ambient occlusion"` readout in `ProfileWindow` on Mac and
+  Chrome. Under this seam ruling, WP7's builder also delivers every drained `FrameSample` in
+  `thrum_app::web::WebShell` to `Game::observe_frame` in submission order without requiring
+  `Game::frame_timing_demand() == Some(true)` ([`PLATFORM-RUNTIME-WEB`](PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam),
+  keeping profiler-off browser runs untimed), applies `clamp(material.surface.x * orm.r, 0.0, 1.0)` in
+  `crates/thrum-render/src/shaders.rs` and gates `orm.gb` with
+  `select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u)` in `material_lighting.wgsl` and
+  `wetness.rs` under [`ATMOSPHERE`'s forward light step](ATMOSPHERE/DESIGN.md#cooked-surface-material-occlusion-seam)
   so material occlusion (including ordinary greyscale cooked `*.linear.png` maps where `R = G = B = ao`)
   attenuates indirect ambient light only without altering roughness, metalness, direct Sun or local
   lights under C08, and adds `MeshPlacement::occlusion`, `MeshPlacement::occlusion_texture` (reusing
-  `CONTENT-LOOP` WP11's cooked linear 2D mipmapped texture path on `orm_textures` binding 3 and
-  setting bit 0 of `MaterialRecord.flags[0]`) and `CookedSurface.occlusion` in
+  `CONTENT-LOOP` WP11's cooked linear 2D mipmapped texture path on `orm_textures` binding 3 across
+  rigid, skinned and foliage placements and setting bit 0 of `MaterialRecord.flags[0]`) and
+  `CookedSurface.occlusion` in
   [`COOKED-DRAW`](COOKED-DRAW/DESIGN.md#material-occlusion-on-cooked-surfaces-creator-wp7-seam),
   keeping existing `CookedMaterial` struct literals and legacy `cooked_surface` hooks unchanged.
 - [VEGETATION WP21](VEGETATION/DESIGN.md#canopy-shadow-continuity-across-small-steps-and-turns-wp21),
@@ -5513,3 +5519,4 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-15 `APPLE-PRESENTATION` WP29 unblocked from `needs_dependency`: `ATMOSPHERE` gains WP31 immediately after running WP29 and ahead of WP30 so `crates/thrum-render/src/atmosphere/reflection.rs` creates its reflection bind group layout through `DeviceSite::create_bind_group_layout`, giving `atmosphere governed specular prefilter` a Metal stage key during harvest, and `APPLE-PRESENTATION` WP29 depends on `ATMOSPHERE:WP31`. No interface or building work package's items changed.
 - 2026-12-15 Routed four external valley free-exploration findings behind round one and ahead of unstarted feature work, leaving running builders (`ANIMATION` WP4, `ATMOSPHERE` WP29, `CLOUDS` WP49, `GATE-TIME` WP48, `RAY-TRACING` WP10 and `SIM-2D` WP8) and in-progress `WATERS` WP36 untouched: `COOKED-DRAW` WP8 (main-view frustum culling for ordinary static placements and single-level `MeshLod` surfaces on both cooked draw paths while keeping Sun shadows, mirror reflections, ray instances and C07 history), `CREATOR` WP7 (`SkyGame` ambient occlusion request, completed-frame and `ProfileWindow` method-and-cost readout, and cooked surface material occlusion across `thrum-app`, `thrum-render` and `thrum-asset-gpu`, serialized after `COOKED-DRAW` WP8), `VEGETATION` WP21 (3D radial distance `|world_pivot - eye|` and persistent Sun-caster hysteresis removing the 5.98 cm `clip.w = 0.05` canopy shadow drop, aligned with unstarted WP11 and WP19), and `WATERS` WP53 (per-pixel opaque distance retention across `2×2` reduced `water gather` blocks at `Preset::Medium` removing the moving dotted rim at emergent rock contacts, after WP41 and ahead of WP49). All four prove on Thrum-owned scenes on Mac Metal and Chrome WebGPU with zero private inputs in qualification or Git.
 - 2026-12-15 Planned two Talos-inspired capabilities in `GAME-SDK` from the owner's 15 December request ("1. An agent's change-and-see loop... 2. Tracing one input through the game"), with no fifth module and zero overlap with water (`WATERS`, `RIVERS`) or running builders (`ANIMATION` WP4, `ATMOSPHERE` WP31, `CLOUDS` WP49, `GATE-TIME` WP48, `SIM-2D` WP8): `GAME-SDK` owns the inner edit-and-see loop (`WP30`, `WP90`, `WP93`) and replay input tracing (`WP91`, `WP92`), while `CONTENT-LOOP` keeps cooked assets and `DevServer`, `CREATOR` keeps `thrum-controls`, `COOKED-DRAW` keeps 3D `MaterialReload`, and `GATE-TIME` keeps merge and main test tiers. Extended [ruling 18 of track 8](#seam-rulings-for-track-8) so `FrameHost` scene replacement also serves `thrum_app::offscreen::Offscreen` in windowless `thrum mcp` runs, added ruling 19 for an optional 2D `SpritePass` WGSL shader hook (`RENDER-2D`, Done) and a read-only `Router` disposition witness (`GAME-UI`, Done), moved unattended `WP30` (`WP30.1`–`WP30.5`) plus new `WP90`–`WP92` ahead of `WATERS`-gated `WP86`, and split WP30's attended foreground Mac window sitting to `WP93` ahead of `WP19`.
+- 2026-12-15 Revised [`CREATOR` WP7](CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) and [its seam ruling](#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact) after the [`CREATOR` design review](../../.orchestrate/evidence/CREATOR/design-review.md), leaving running builders (`ANIMATION` WP4, `ATMOSPHERE` WP30, `GATE-TIME` WP48, `RAY-TRACING` WP8, `SIM-2D` WP8) and all `PLATFORM-RUNTIME-WEB` and `COOKED-DRAW` work packages untouched: `SkyGame` requests optional `HardwareFeature::RayQuery` and `Recipe::AppleTile` across Mac windows, `Offscreen` and native sky captures when `AmbientOcclusionMethod::Traced` is requested; `thrum_app::web::WebShell` delivers every drained `FrameSample` to `Game::observe_frame` in submission order without requiring `Game::frame_timing_demand() == Some(true)` ([`PLATFORM-RUNTIME-WEB`](PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam), preserving profiler-off untimed browser runs); `AmbientOcclusionReport` sums `sample.gpu_pass_ns` across the active AO method's passes; and `MeshPlacement::occlusion` / `occlusion_texture` also carry through `SkinnedPlacement` ([`COOKED-DRAW`](COOKED-DRAW/DESIGN.md#material-occlusion-on-cooked-surfaces-creator-wp7-seam)).

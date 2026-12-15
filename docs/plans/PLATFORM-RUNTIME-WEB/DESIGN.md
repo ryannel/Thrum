@@ -322,6 +322,22 @@ reports and reconcile eligible submissions with observations and documented excl
 unexplained gaps, layout refusals or stale credit. Callback intervals and repeated source labels
 cannot supply samples. A scale or tier change is unnecessary.
 
+## Completed-frame game observation (CREATOR WP7 seam)
+
+Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
+[`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) aligns
+`thrum_app::web::WebShell`'s completed-frame delivery with `App::keep_sample` and
+`Offscreen::completed`: every `FrameSample` drained in `WebShell::collect_completed` (including
+samples drained via `poll_completed` / `next_submitted_image`) is buffered in submission order and
+delivered to `Game::observe_frame` in `WebShell::frame_game` (cleared on device-generation
+replacement) regardless of `Game::frame_timing_demand()`, rather than gating `observe_frame` on
+`game.frame_timing_demand() == Some(true)`. Timestamp query demand remains governed solely by
+`game.frame_timing_demand()` and `update_profiler` (`writes_report || enabled`), so a `Game` that
+leaves `frame_timing_demand()` at `None` (such as `SkyGame`) observes completed-frame selection
+metadata while the profiler is off (`gpu_pass_ns == None`, zero timestamp writes, resolves or
+readbacks) and receives timestamped `gpu_pass_ns` when the profiler or a report enables timing. This
+preserves WP2's frame-slot admission and profiler-intake invariants and WP3's governor feedback.
+
 ## Follow-ups
 
 Neither is planned; each needs its own commission.
