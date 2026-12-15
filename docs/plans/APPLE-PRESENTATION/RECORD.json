@@ -3367,12 +3367,12 @@
       }
     },
     "WP29": {
-      "definitions": "35f7ddbe538fa72d3e35e09de3d34e2dcd96529ff43f63cb78763180508d5193",
+      "definitions": "3b26dbc1a47468497bce9d5b84095212688210ae59e542d380bd5b30a5620eaf",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
-        "at": "2026-12-13T11:28:18Z"
+        "task": "APPLE-PRESENTATION WP29 needs something no plan provides yet. The builder wrote: ATMOSPHERE must fix `prepare_governed_c",
+        "at": "2026-12-15T16:48:18Z"
       }
     },
     "WP30": {
@@ -3597,11 +3597,15 @@
     {
       "task": "The design review of APPLE-PRESENTATION at .orchestrate/evidence/APPLE-PRESENTATION/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-14T21:58:24Z"
+    },
+    {
+      "task": "APPLE-PRESENTATION WP29 needs something no plan provides yet. The builder wrote: ATMOSPHERE must fix `prepare_governed_cube` in `crates/thrum-render/src/atmosphere/reflection.rs` (from ATMOSPHERE WP16) to create its bind group layout through `DeviceSite::create_bind_group_layout` so Metal stage harvest keys `atmosphere governed specular prefilter` and WP29.3 (`archive-faults`) can run. The builder's handoff, .orchestrate/evidence/APPLE-PRESENTATION/WP29-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/apple-presentation at 67340f34e714, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP APPLE-PRESENTATION WP29: builder: <where the plan provides it>`.",
+      "at": "2026-12-15T16:48:18Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-14T21:58:24Z"
+    "at": "2026-12-15T16:48:18Z"
   },
   "design_history": [
     {

@@ -1685,7 +1685,7 @@
     {
       "id": "WP29",
       "name": "A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "ATMOSPHERE:WP31"
       ],
@@ -1698,7 +1698,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP29.2",
@@ -1717,21 +1719,13 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": ""
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_dependency",
-        "what": "ATMOSPHERE must fix `prepare_governed_cube` in `crates/thrum-render/src/atmosphere/reflection.rs` (from ATMOSPHERE WP16) to create its bind group layout through `DeviceSite::create_bind_group_layout` so Metal stage harvest keys `atmosphere governed specular prefilter` and WP29.3 (`archive-faults`) can run.",
-        "work": {
-          "commit": "67340f34e714a2ad5ff7a3a9d83a0834a6d19361",
-          "branch": "build/apple-presentation",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/APPLE-PRESENTATION/WP29-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP17",
