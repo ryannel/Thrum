@@ -5387,7 +5387,30 @@
     },
     "WP52": {
       "definitions": "a8b71f176dd104d471926402b540b52c0ebadce8245555b48330672743061d1c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "509aaf9c5eeb87f212f1da34df8a2f4f5a3d6595",
+          "review": ".orchestrate/evidence/WATERS/WP52-review.md",
+          "items": {
+            "WP52.1": "pass"
+          },
+          "summary": "`WATERS` `WP52` passes. Commit `66d813f57d9c` updates `crates/thrum-water/tests/foam_gpu.rs` so `patch` integrates only over the active `0..active_side` window and `foam_gpu::resizing_active_foam_recovers_both_endpoint_banks` verifies `WP36`'s stock resampling across `256 -> 128 -> 256` without touching any production code, shader, pass or device-test count. All seven `foam_gpu` cases pass on `mac-metal` under `./dev gpu-tests`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 4310459,
+            "output": 48029,
+            "turns": 1
+          },
+          "at": "2026-12-15T07:54:23Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes:",
@@ -5414,6 +5437,13 @@
           "output": 38135,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "509aaf9c5eeb87f212f1da34df8a2f4f5a3d6595",
+        "review": ".orchestrate/evidence/WATERS/WP52-review.md",
+        "checked": "66d813f57d9c29da5927f45013a8e29919470fa5",
+        "at": "2026-12-15T07:54:23Z"
       }
     }
   },
