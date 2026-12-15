@@ -86,29 +86,39 @@ impl ReflectionPrepared {
             lod_max_clamp: (MIP_COUNT - 1) as f32,
             ..Default::default()
         });
+        let cube_label = if overlay.is_some() {
+            "atmosphere overlay specular prefilter"
+        } else {
+            "atmosphere sky specular prefilter"
+        };
         let cube_shader = if overlay.is_some() {
             crate::shaders::Shader::AtmosphereOverlayReflection
         } else {
             crate::shaders::Shader::AtmosphereReflection
         };
-        let cube_pipeline = pipeline(
+        let cube_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some(cube_label),
+            entries: &reflection_bindings(overlay.is_some()),
+        });
+        let cube_pipeline = pipeline_with_group(
             device,
-            if overlay.is_some() {
-                "atmosphere overlay specular prefilter"
-            } else {
-                "atmosphere sky specular prefilter"
-            },
+            cube_label,
             "reflection_main",
             cube_shader,
-            &reflection_bindings(overlay.is_some()),
+            &cube_layout,
         );
-        let cube_layout = cube_pipeline.get_bind_group_layout(0);
         // Overlay products retain the reference projection arithmetic at
         // every cadence, including when they switch per-level encoding.
         #[cfg(target_os = "macos")]
-        let governed_cube_pipeline = overlay
-            .is_none()
-            .then(|| prepare_governed_cube(device, &cube_layout));
+        let governed_cube_pipeline = overlay.is_none().then(|| {
+            pipeline_with_group(
+                device,
+                "atmosphere governed specular prefilter",
+                "reflection_main",
+                crate::shaders::Shader::AtmosphereGovernedReflection,
+                &cube_layout,
+            )
+        });
         let cube_groups = std::array::from_fn(|mip| {
             let output = cube.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
@@ -274,23 +284,24 @@ impl ReflectionPrepared {
     }
 }
 
-#[cfg(target_os = "macos")]
-fn prepare_governed_cube(
+fn pipeline_with_group(
     device: &crate::runtime::DeviceSite,
+    label: &str,
+    entry: &str,
+    source: crate::shaders::Shader,
     group: &wgpu::BindGroupLayout,
 ) -> wgpu::ComputePipeline {
-    let label = "atmosphere governed specular prefilter";
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(label),
         bind_group_layouts: &[Some(group)],
         immediate_size: 0,
     });
-    let module = crate::shaders::Shader::AtmosphereGovernedReflection.compile(device, label);
+    let module = source.compile(device, label);
     device.compute(&wgpu::ComputePipelineDescriptor {
         label: Some(label),
         layout: Some(&layout),
         module: &module,
-        entry_point: Some("reflection_main"),
+        entry_point: Some(entry),
         compilation_options: wgpu::PipelineCompilationOptions::default(),
         cache: None,
     })
@@ -372,20 +383,7 @@ fn pipeline(
         label: Some(label),
         entries,
     });
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some(label),
-        bind_group_layouts: &[Some(&group)],
-        immediate_size: 0,
-    });
-    let module = source.compile(device, label);
-    device.compute(&wgpu::ComputePipelineDescriptor {
-        label: Some(label),
-        layout: Some(&layout),
-        module: &module,
-        entry_point: Some(entry),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        cache: None,
-    })
+    pipeline_with_group(device, label, entry, source, &group)
 }
 
 /// The sky chart source, the work shared by a texel's taps and the tap lookup.

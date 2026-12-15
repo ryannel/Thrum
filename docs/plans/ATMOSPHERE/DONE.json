@@ -1489,7 +1489,7 @@
     {
       "id": "WP31",
       "name": "Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Offline Metal stage harvest and pipeline archives cover every sky reflection compute pipeline created on a harvest-enabled DeviceSite, with zero change to shader arithmetic, bound resources or rendered pixels. Nothing is judged by eye.",
       "items": [
@@ -1499,8 +1499,8 @@
           "target": "mac-metal",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline --profile gpu-tests -p thrum-render --features creation-counters --lib -E 'test(/atmosphere::reflection::tests::/) & test(stage_harvest)' --no-tests=fail",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP31/README.md"
         }
       ],
       "failed_reviews": 0,

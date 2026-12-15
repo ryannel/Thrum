@@ -462,6 +462,7 @@ fn check_analytic_cube(
     uniform: &wgpu::Buffer,
     sky: &wgpu::Texture,
     prepared: &ReflectionPrepared,
+    governed: bool,
 ) {
     // Unit radiance stays in [1,2]: two fp16 roundings contribute at most
     // 1/1024. The separate approximation allowance covers the 128-point
@@ -493,7 +494,7 @@ fn check_analytic_cube(
         for stage in (0..MIP_COUNT).map(AtmosphereStage::Reflection) {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             prepared
-                .encode(stage, false, &mut pass)
+                .encode(stage, governed, &mut pass)
                 .expect("analytic cube stage");
         }
         queue.submit([encoder.finish()]);
@@ -649,16 +650,113 @@ fn independent_hemisphere_integral_has_analytic_smith_limits() {
     }
 }
 
+#[cfg(native_pinned_metal)]
+fn attach_stage_harvest(
+    capabilities: &mut crate::capabilities::DeviceCapabilities,
+) -> thrum_test_support::Scratch {
+    let harvest = thrum_test_support::Scratch::new("atmosphere-reflection-stage-harvest");
+    capabilities.set_metal_preparation(Some(crate::capabilities::metallib::Preparation::harvest(
+        harvest.path().to_owned(),
+    )));
+    harvest
+}
+
+#[cfg(native_pinned_metal)]
+fn assert_stage_harvest(root: &std::path::Path) {
+    let mut keys = std::collections::BTreeSet::new();
+    let mut entry_points = Vec::new();
+    for entry in std::fs::read_dir(root).expect("read reflection stage harvest directory") {
+        let path = entry.expect("harvest directory entry").path();
+        assert!(
+            path.is_dir(),
+            "expected stage directory at {}",
+            path.display()
+        );
+        let dir_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("UTF-8 stage key directory name");
+        assert!(
+            keys.insert(dir_name.to_owned()),
+            "duplicate stage key directory {dir_name}"
+        );
+        let source = std::fs::read(path.join("source.metal")).expect("read source.metal");
+        assert!(
+            !source.is_empty(),
+            "empty source.metal in {}",
+            path.display()
+        );
+        let record_bytes = std::fs::read(path.join("stage.record")).expect("read stage.record");
+        let (records, _) =
+            wgpu_hal::metal::split_stage_records(&record_bytes).expect("decode stage.record");
+        let records = records.expect("present stage record table");
+        assert_eq!(
+            records.len(),
+            1,
+            "expected one stage record in {}",
+            path.display()
+        );
+        assert!(
+            !records[0].function.is_empty(),
+            "empty Metal function name in {}",
+            path.display()
+        );
+        let options: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(path.join("options.json")).expect("read options.json"),
+        )
+        .expect("parse options.json");
+        let pipeline = blake3::Hash::from_hex(
+            options["pipeline_key"]
+                .as_str()
+                .expect("pipeline_key string"),
+        )
+        .expect("hex pipeline_key");
+        let translator = options["translator"].as_str().expect("translator string");
+        let language = usize::try_from(
+            options["language_version"]
+                .as_u64()
+                .expect("language_version u64"),
+        )
+        .expect("Metal language version fits usize");
+        let computed = crate::capabilities::metallib::stage_key(&pipeline, translator, language);
+        assert_eq!(
+            computed, dir_name,
+            "computed stage_key must match directory name"
+        );
+        entry_points.push(
+            options["entry_point"]
+                .as_str()
+                .expect("entry_point string")
+                .to_owned(),
+        );
+    }
+    entry_points.sort();
+    assert_eq!(
+        keys.len(),
+        4,
+        "expected four distinct harvested reflection stages, got {entry_points:?}"
+    );
+    assert_eq!(
+        entry_points,
+        vec![
+            "dfg_main".to_owned(),
+            "prefilter_samples_main".to_owned(),
+            "reflection_main".to_owned(),
+            "reflection_main".to_owned(),
+        ]
+    );
+}
+
 #[test]
-fn gpu_reflection_constant_all_faces_mips_and_independent_dfg() {
+fn gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest() {
     pollster::block_on(async {
         let Some(crate::test_device::Opened {
             gpu: test_gpu,
             device,
             queue,
-            ..
+            capabilities,
         }) = crate::test_device::open(
-            "gpu_reflection_constant_all_faces_mips_and_independent_dfg",
+            "gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest",
             None,
             crate::capabilities::DeviceProfile::Portable,
             &crate::capabilities::DeviceRestriction {
@@ -672,6 +770,10 @@ fn gpu_reflection_constant_all_faces_mips_and_independent_dfg() {
         let adapter = test_gpu.adapter.clone();
         #[cfg(target_os = "macos")]
         assert_eq!(adapter.get_info().backend, wgpu::Backend::Metal);
+        #[cfg(native_pinned_metal)]
+        let mut capabilities = capabilities;
+        #[cfg(native_pinned_metal)]
+        let harvest = attach_stage_harvest(&mut capabilities);
         let mut frame = [0.0_f32; 32];
         frame[19] = 2.0;
         frame[21] = 1.0;
@@ -695,20 +797,10 @@ fn gpu_reflection_constant_all_faces_mips_and_independent_dfg() {
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        let bytes: Vec<_> = (0..192 * 108)
+        let constant_sky_bytes: Vec<_> = (0..192 * 108)
             .flat_map(|_| [0x6400_u16, 0x6000, 0x5c00, 0])
             .flat_map(u16::to_le_bytes)
             .collect();
-        queue.write_texture(
-            sky.as_image_copy(),
-            &bytes,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(192 * 8),
-                rows_per_image: Some(108),
-            },
-            sky.size(),
-        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
@@ -718,41 +810,63 @@ fn gpu_reflection_constant_all_faces_mips_and_independent_dfg() {
         // Reflection samples only the sky view.
         let views = crate::atmosphere::stage::Charts::from_fn(|_| sky_view.clone());
         let prepared = ReflectionPrepared::new(
-            &crate::runtime::DeviceSite::untracked(wgpu::Device::clone(&device)),
+            capabilities.site(),
             &uniform,
             &crate::atmosphere::gpu::chart_entries(AtmosphereStage::Reflection(0), &views),
             &sampler,
         );
+        #[cfg(native_pinned_metal)]
+        assert_stage_harvest(harvest.path());
         assert_eq!(prepared.cube.width(), CUBE_SIZE);
         assert_eq!(prepared.cube.depth_or_array_layers(), 6);
         assert_eq!(prepared.cube.mip_level_count(), MIP_COUNT);
         assert_eq!([prepared.dfg.width(), prepared.dfg.height()], [DFG_SIZE; 2]);
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        for stage in std::iter::once(AtmosphereStage::Dfg)
-            .chain((0..MIP_COUNT).map(AtmosphereStage::Reflection))
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             prepared
-                .encode(stage, false, &mut pass)
-                .expect("prepared reflection stage");
+                .encode(AtmosphereStage::Dfg, false, &mut pass)
+                .expect("prepared DFG stage");
         }
         queue.submit([encoder.finish()]);
         let reader = reader(&device);
-        for mip in 0..MIP_COUNT {
-            let texels = read_texture(&device, &queue, &reader, &prepared.cube, mip);
-            assert_eq!(texels.len(), (6 * (CUBE_SIZE >> mip).pow(2)) as usize);
-            for (index, texel) in texels.iter().enumerate() {
-                assert!(texel.iter().all(|value| value.is_finite()));
-                for (actual, expected) in texel[..3].iter().zip([1024.0, 512.0, 256.0]) {
-                    assert!(
-                        (actual - expected).abs() <= expected / 1024.0,
-                        "constant RGB mip={mip}, texel={index}: {texel:?}"
-                    );
+        check_dfg(&read_texture(&device, &queue, &reader, &prepared.dfg, 0));
+        for governed in [false, true] {
+            queue.write_buffer(&uniform, 0, frame.map(f32::to_le_bytes).as_flattened());
+            queue.write_texture(
+                sky.as_image_copy(),
+                &constant_sky_bytes,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(192 * 8),
+                    rows_per_image: Some(108),
+                },
+                sky.size(),
+            );
+            let mut encoder =
+                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            for stage in (0..MIP_COUNT).map(AtmosphereStage::Reflection) {
+                let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+                prepared
+                    .encode(stage, governed, &mut pass)
+                    .expect("prepared reflection stage");
+            }
+            queue.submit([encoder.finish()]);
+            for mip in 0..MIP_COUNT {
+                let texels = read_texture(&device, &queue, &reader, &prepared.cube, mip);
+                assert_eq!(texels.len(), (6 * (CUBE_SIZE >> mip).pow(2)) as usize);
+                for (index, texel) in texels.iter().enumerate() {
+                    assert!(texel.iter().all(|value| value.is_finite()));
+                    for (actual, expected) in texel[..3].iter().zip([1024.0, 512.0, 256.0]) {
+                        assert!(
+                            (actual - expected).abs() <= expected / 1024.0,
+                            "constant RGB governed={governed} mip={mip}, texel={index}: {texel:?}"
+                        );
+                    }
                 }
             }
+            check_consumer(&device, &queue, &uniform, &prepared);
+            check_analytic_cube(&device, &queue, &uniform, &sky, &prepared, governed);
         }
-        check_dfg(&read_texture(&device, &queue, &reader, &prepared.dfg, 0));
-        check_consumer(&device, &queue, &uniform, &prepared);
-        check_analytic_cube(&device, &queue, &uniform, &sky, &prepared);
     });
 }

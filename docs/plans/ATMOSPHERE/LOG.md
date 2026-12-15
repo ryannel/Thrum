@@ -1726,3 +1726,14 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   `d7d21664e`, `rustup run stable cargo check --locked --offline -p v1-game --example ridge` on macOS, and
   `bash scripts/check_cross_target.sh` (Linux, Windows, iOS device/sim, shipped Mac, and creation-counters-without-pinned-metal)
   passing end to end. See `.orchestrate/evidence/ATMOSPHERE/WP29/README.md` and `.orchestrate/evidence/ATMOSPHERE/WP29/check.log`.
+- 2026-12-15 WP31. Updated `ReflectionPrepared::prepare` in `crates/thrum-render/src/atmosphere/reflection.rs` to create
+  its group-0 reflection bind group layout through `DeviceSite::create_bind_group_layout` and share that keyed layout
+  across the reference prefilter pipeline, macOS's `"atmosphere governed specular prefilter"` pipeline, and the seven
+  per-mip `cube_groups` bind groups. Extended the existing `atmosphere::reflection::tests` GPU case in
+  `crates/thrum-render/src/atmosphere/reflection/tests.rs` (renamed to
+  `gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest` and updated in place in
+  `.config/device-tests.tsv`, keeping the workspace GPU test count unchanged) to attach `Preparation::harvest` under
+  `#[cfg(native_pinned_metal)]`, assert all four harvested stage directories (`source.metal`, decoded `stage.record`,
+  and `options.json` matching `stage_key`), and verify both `governed = false` and `governed = true` dispatches.
+  Verified WP31.1 on Metal (`1 passed` in 1.52s), `cargo clippy --locked -p thrum-render --lib --features creation-counters -- -D warnings`,
+  and `THRUM_MERGE_VERIFY=1 ./dev check` passing. See `.orchestrate/evidence/ATMOSPHERE/WP31/README.md`.
