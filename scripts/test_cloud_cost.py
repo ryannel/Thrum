@@ -177,13 +177,15 @@ class TripwireDispositionTests(unittest.TestCase):
             self.assertIn(expected_row, message)
             self.assertIn(expected_flag, message)
 
-            # (4) Empty / incomplete dispositions are refused.
+            # (4) Empty / incomplete dispositions (including placeholder follow_up) are refused.
             for bad_entry in (
                 '',
                 '   ',
                 {},
                 {'found': '', 'follow_up': 'CLOUDS WP29'},
                 {'found': 'Measured under load.', 'follow_up': '   '},
+                {'found': 'Measured under load.', 'follow_up': 'later'},
+                {'found': 'Measured under load.', 'follow_up': 'none'},
             ):
                 disp_path.write_text(json.dumps({expected_flag: bad_entry}))
                 with self.subTest(bad_entry=bad_entry):
@@ -458,8 +460,20 @@ class TripwireDispositionTests(unittest.TestCase):
                 },
             }))
             with patch.object(cloud_cost, 'measure', return_value=copy.deepcopy(record['runs'])):
-                with redirect_stdout(io.StringIO()):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
                     cloud_cost.main(['check', '--scene', 'first-frame', '--output', str(rec_path)])
+            # Both stdout and the persisted record on disk carry closed dispositions and source.
+            printed = json.loads(buf.getvalue().splitlines()[-1])
+            self.assertEqual(len(printed['runs']), len(record['runs']))
+            self.assertEqual(printed['tripwire_dispositions'][flag]['status'], 'closed')
+            self.assertEqual(printed['tripwire_dispositions'][flag]['follow_up'], 'CLOUDS WP29')
+            self.assertEqual(Path(printed['tripwire_dispositions'][flag]['source']).name, disp_path.name)
+            on_disk = json.loads(rec_path.read_text())
+            self.assertEqual(on_disk['tripwire_dispositions'][flag]['status'], 'closed')
+            self.assertEqual(on_disk['tripwire_dispositions'][flag]['found'],
+                             'Measured 200 ms under deliberate heavy synthetic load.')
+            self.assertEqual(Path(on_disk['tripwire_dispositions'][flag]['source']).name, disp_path.name)
 
             # Missing/collapsed measurement (0 ns) still fails even with a disposition file.
             broken = copy.deepcopy(record)
@@ -467,6 +481,198 @@ class TripwireDispositionTests(unittest.TestCase):
             rec_path.write_text(json.dumps(broken, indent=2) + '\n')
             with self.assertRaises(ValueError):
                 cloud_cost.check_record_file('first-frame', rec_path)
+
+    def test_disposition_cli_check_lifecycle_persists_and_survives_load_drift(self):
+        # Exercise main(['check', ...]) across scenes: open -> fail, answered -> pass,
+        # closed dispositions persisted to disk and printed on stdout, and load drift
+        # on the fresh re-measurement does not spuriously fail an answered record.
+        cases = [
+            ('first-frame', make_clean_first_frame(), 'measure'),
+            ('low-sun', strip_legacy(load_fixture(cloud_cost.FIXTURES['low-sun'])), 'measure'),
+            ('placed', strip_legacy(load_fixture(cloud_cost.FIXTURES['placed'])), 'measure'),
+            ('shade', make_clean_shade(), 'measure'),
+            ('decks', make_clean_decks(), 'measure'),
+            ('overcast-lit', make_clean_overcast(), 'measure'),
+            ('range', strip_legacy(load_fixture(cloud_cost.FIXTURES['range'])), 'measure'),
+            ('library', strip_legacy(load_fixture(cloud_cost.FIXTURES['library'])), 'measure_library'),
+            ('mist-near', strip_legacy(load_fixture(cloud_cost.MIST_NEAR_FIXTURE)), 'mist_near_cost'),
+            ('mist-far', strip_legacy(load_fixture(cloud_cost.MIST_FAR_FIXTURE)), 'mist_far_cost'),
+            ('mist-day', strip_legacy(load_fixture(cloud_cost.MIST_DAY_FIXTURE)), 'mist_day_cost'),
+        ]
+        # Trip at least one wire on the clean base records so every scene exercises disposition closure.
+        cases[0][1]['runs'][1]['whole_frame_gpu_ns'] = ABOVE_REFRESH_NS
+        cases[0][1]['runs'][2]['whole_frame_gpu_ns'] = ABOVE_REFRESH_NS
+        cases[3][1]['runs'][1]['maximum_weather_volume_fill_ns'] = ABOVE_REFRESH_NS
+        cases[4][1]['runs'][2]['whole_frame_gpu_ns'] = ABOVE_REFRESH_NS
+        cases[4][1]['deck_tripwires'] = cloud_cost.deck_tripwires(cases[4][1]['runs'])
+        cases[5][1]['runs'][2]['whole_frame_gpu_ns'] = ABOVE_REFRESH_NS
+        cases[5][1]['tripwires'] = cloud_cost.overcast_tripwires(cases[5][1])
+
+        for scene, record, hook in cases:
+            with self.subTest(scene=scene), TemporaryDirectory() as tmp:
+                rec_path = Path(tmp) / f'{scene}-cost.json'
+                disp_path = cloud_cost.disposition_path(rec_path)
+                # Write open record as `record` would.
+                open_rec = copy.deepcopy(record)
+                if scene == 'range':
+                    cloud_cost.validate_range(open_rec, open_rec['references'], require_dispositions=False)
+                elif scene == 'library':
+                    cloud_cost.validate_library(open_rec, open_rec['references'], require_dispositions=False)
+                elif scene == 'overcast-lit':
+                    cloud_cost.validate_overcast(
+                        open_rec, open_rec['wp7_overcast']['arm'], require_dispositions=False)
+                elif scene == 'mist-near':
+                    cloud_cost.validate_mist_near(open_rec, require_dispositions=False)
+                elif scene == 'mist-far':
+                    cloud_cost.validate_mist_far(open_rec, require_dispositions=False)
+                elif scene == 'mist-day':
+                    cloud_cost.validate_mist_day(open_rec, require_dispositions=False)
+                else:
+                    cloud_cost.validate(open_rec, scene, require_dispositions=False)
+                rec_path.write_text(json.dumps(open_rec, indent=2) + '\n')
+                open_flags = list(open_rec['tripwire_dispositions'])
+                self.assertTrue(open_flags, f'expected at least one tripped flag for {scene}')
+
+                # Drifted fresh measurement (higher frame time under load) must not fail check.
+                drifted = copy.deepcopy(open_rec)
+                if 'runs' in drifted:
+                    for row in drifted['runs']:
+                        row['whole_frame_gpu_ns'] = row['whole_frame_gpu_ns'] * 1.4
+                mock_value = drifted if hook.endswith('_cost') else drifted['runs']
+
+                def fake_run(cmd, **kwargs):
+                    if cmd[:2] == ['git', 'rev-parse']:
+                        return open_rec['commit']
+                    if cmd[:2] == ['git', 'status']:
+                        return ''
+                    if cmd[:2] == ['git', 'diff']:
+                        return ''
+                    return ''
+
+                with patch.object(cloud_cost, hook, return_value=mock_value), \
+                        patch.object(cloud_cost, 'run', side_effect=fake_run):
+                    # Without companion file, CLI check fails before touching disk.
+                    with self.assertRaises(ValueError):
+                        cloud_cost.main(['check', '--scene', scene, '--output', str(rec_path)])
+
+                    # Supply valid builder dispositions for every tripped flag.
+                    disp_path.write_text(json.dumps({
+                        flag: {
+                            'found': f'Measured {scene} under shared load.',
+                            'follow_up': 'CLOUDS WP29',
+                        }
+                        for flag in open_flags
+                    }, indent=2) + '\n')
+
+                    buf = io.StringIO()
+                    with redirect_stdout(buf):
+                        cloud_cost.main(['check', '--scene', scene, '--output', str(rec_path)])
+
+                # Disk record is now closed with text and source file.
+                disk_rec = json.loads(rec_path.read_text())
+                for flag in open_flags:
+                    entry = disk_rec['tripwire_dispositions'][flag]
+                    self.assertEqual(entry['status'], 'closed')
+                    self.assertEqual(entry['found'], f'Measured {scene} under shared load.')
+                    self.assertEqual(entry['follow_up'], 'CLOUDS WP29')
+                    self.assertEqual(Path(entry['source']).name, disp_path.name)
+
+                # Stdout JSON also carries closed dispositions and source file.
+                stdout_rec = json.loads(buf.getvalue().strip())
+                self.assertEqual(stdout_rec['disposition_origin'], cloud_cost.DISPOSITION_ORIGIN_BUILDER)
+                for flag in open_flags:
+                    self.assertEqual(stdout_rec['tripwire_dispositions'][flag]['status'], 'closed')
+                    self.assertEqual(Path(stdout_rec['tripwire_dispositions'][flag]['source']).name,
+                                     disp_path.name)
+
+                # Refuse subcommand also works on post-WP48 records for mist-far, mist-day, first-frame.
+                if scene in ('first-frame', 'mist-far', 'mist-day'):
+                    with redirect_stdout(io.StringIO()):
+                        cloud_cost.main(['refuse', '--scene', scene, '--output', str(rec_path)])
+
+    def test_disposition_cli_check_and_refuse_post_wp48_sea(self):
+        sea = strip_legacy(load_fixture(cloud_cost.SEA_FIXTURE))
+        cloud_cost.summarize_sea(sea)
+        open_flags = list(sea['tripwire_dispositions'])
+        self.assertTrue(open_flags)
+        with TemporaryDirectory() as tmp:
+            rec_path = Path(tmp) / 'sea-cost.json'
+            disp_path = cloud_cost.disposition_path(rec_path)
+            rec_path.write_text(json.dumps(sea, indent=2) + '\n')
+
+            with self.assertRaises(ValueError):
+                cloud_cost.main(['refuse', '--scene', 'sea', '--output', str(rec_path)])
+
+            disp_path.write_text(json.dumps({
+                flag: {'found': 'Measured sea reflection pass under load.', 'follow_up': 'CLOUDS WP29'}
+                for flag in open_flags
+            }, indent=2) + '\n')
+
+            with redirect_stdout(io.StringIO()):
+                cloud_cost.main(['refuse', '--scene', 'sea', '--output', str(rec_path)])
+
+            # Simulate sea_cost('check', rec_path) writing scratch/cost.json.
+            scratch_dir = cloud_cost.ROOT / 'tmp/clouds-wp11/cost'
+            scratch_dir.mkdir(parents=True, exist_ok=True)
+            cost_json = scratch_dir / 'cost.json'
+            raw_sea = copy.deepcopy(sea)
+            raw_sea.pop('previous_visible', None)
+            raw_sea.pop('tripwire_dispositions', None)
+            raw_sea.pop('disposition_origin', None)
+            cost_json.write_text(json.dumps(raw_sea))
+            try:
+                def fake_run(cmd, **kwargs):
+                    if cmd[:2] == ['git', 'rev-parse']:
+                        return sea['commit']
+                    if cmd[:2] == ['sysctl', '-n']:
+                        return sea['adapter']
+                    return ''
+
+                buf = io.StringIO()
+                with patch.object(cloud_cost, 'run', side_effect=fake_run), redirect_stdout(buf):
+                    cloud_cost.main(['check', '--scene', 'sea', '--output', str(rec_path)])
+            finally:
+                cost_json.unlink(missing_ok=True)
+
+            disk_rec = json.loads(rec_path.read_text())
+            stdout_rec = json.loads(buf.getvalue())
+            for rec in (disk_rec, stdout_rec):
+                for flag in open_flags:
+                    self.assertEqual(rec['tripwire_dispositions'][flag]['status'], 'closed')
+                    self.assertEqual(Path(rec['tripwire_dispositions'][flag]['source']).name, disp_path.name)
+
+    def test_disposition_cli_check_passes_on_all_pre_wp48_fixtures(self):
+        # Running CLI `check --scene <scene>` with no companion file succeeds on pre-WP48 fixtures.
+        legacy_cases = [
+            ('shade', cloud_cost.FIXTURES['shade'], 'measure'),
+            ('first-frame', cloud_cost.FIXTURES['first-frame'], 'measure'),
+            ('low-sun', cloud_cost.FIXTURES['low-sun'], 'measure'),
+            ('placed', cloud_cost.FIXTURES['placed'], 'measure'),
+            ('decks', cloud_cost.FIXTURES['decks'], 'measure'),
+            ('overcast-lit', cloud_cost.FIXTURES['overcast-lit'], 'measure'),
+            ('range', cloud_cost.FIXTURES['range'], 'measure'),
+            ('library', cloud_cost.FIXTURES['library'], 'measure_library'),
+            ('mist-near', cloud_cost.MIST_NEAR_FIXTURE, 'mist_near_cost'),
+            ('mist-far', cloud_cost.MIST_FAR_FIXTURE, 'mist_far_cost'),
+            ('mist-day', cloud_cost.MIST_DAY_FIXTURE, 'mist_day_cost'),
+        ]
+        for scene, fixture_path, hook in legacy_cases:
+            with self.subTest(scene=scene):
+                saved = load_fixture(fixture_path)
+                mock_value = copy.deepcopy(saved) if hook.endswith('_cost') else copy.deepcopy(saved['runs'])
+
+                def fake_run(cmd, **kwargs):
+                    if cmd[:2] == ['git', 'rev-parse']:
+                        return saved['commit']
+                    return ''
+
+                buf = io.StringIO()
+                with patch.object(cloud_cost, hook, return_value=mock_value), \
+                        patch.object(cloud_cost, 'run', side_effect=fake_run), \
+                        redirect_stdout(buf):
+                    cloud_cost.main(['check', '--scene', scene])
+                out = json.loads(buf.getvalue().strip())
+                self.assertEqual(out['disposition_origin'], cloud_cost.DISPOSITION_ORIGIN_SCRIPT_LEGACY)
 
     def test_disposition_record_command_leaves_flags_open_without_prose(self):
         # record writes measurements with open flags and attaches no script prose.

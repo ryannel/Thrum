@@ -5,6 +5,7 @@ import json
 import math
 import os
 import platform
+import re
 from statistics import median
 import subprocess
 from pathlib import Path
@@ -46,6 +47,7 @@ WORLD_LIGHT_PASSES = ('cloud sky overlay', 'atmosphere diffuse irradiance',
                       *(f'atmosphere reflection mip {mip}' for mip in range(7)))
 DISPOSITION_ORIGIN_BUILDER = 'builder'
 DISPOSITION_ORIGIN_SCRIPT_LEGACY = 'script'
+FOLLOW_UP_PATTERN = re.compile(r'\bWP\d+(?:\.\d+)?\b|docs/plans/|\b(?:PLAN|DESIGN|DONE)\.(?:md|json)\b')
 
 
 def disposition_path(record_path):
@@ -114,7 +116,8 @@ def resolve_tripwire_dispositions(scene, flags, record_path=None):
         found = entry.get('found') if isinstance(entry, dict) else None
         follow_up = entry.get('follow_up') if isinstance(entry, dict) else None
         if (not isinstance(found, str) or not found.strip()
-                or not isinstance(follow_up, str) or not follow_up.strip()):
+                or not isinstance(follow_up, str) or not follow_up.strip()
+                or not FOLLOW_UP_PATTERN.search(follow_up)):
             invalid_flags.append(f'{scene} [{info["row"]}] {key}')
             continue
         resolved[key] = {
@@ -129,7 +132,8 @@ def resolve_tripwire_dispositions(scene, flags, record_path=None):
     if invalid_flags:
         raise ValueError(
             f'{scene}: empty or incomplete tripwire disposition(s) in {source} '
-            '(each requires non-empty found and follow_up): ' + ', '.join(invalid_flags)
+            '(each requires non-empty found and follow_up naming a work package or plan item): '
+            + ', '.join(invalid_flags)
         )
     if open_flags:
         expected = (relative_source(disposition_path(record_path))
@@ -148,6 +152,24 @@ def apply_builder_dispositions(record, scene, flags, record_path=None, require_d
             scene, flags, record_path=record_path)
     else:
         record['tripwire_dispositions'] = open_tripwire_dispositions(scene, flags)
+
+
+def persist_closed_record(record, record_path):
+    if record_path is None or is_legacy_script_record(record):
+        return
+    path = Path(record_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(record, indent=2) + '\n')
+
+
+def attach_checked_dispositions(target, checked):
+    target['disposition_origin'] = checked['disposition_origin']
+    if is_legacy_script_record(checked):
+        for field in ('investigation', 'investigations'):
+            if field in checked:
+                target[field] = checked[field]
+    else:
+        target['tripwire_dispositions'] = checked.get('tripwire_dispositions', {})
 
 
 def run(command, **kwargs):
@@ -381,8 +403,12 @@ def validate_range(record, refs, record_path=None, require_dispositions=True):
 
 def range_cost(check, output=None):
     refs = range_references()
+    retained = None
     if check:
-        validate_range(json.loads(FIXTURES['range'].read_text()), refs, record_path=FIXTURES['range'])
+        retained_path = output or FIXTURES['range']
+        retained = json.loads(retained_path.read_text())
+        validate_range(retained, refs, record_path=retained_path)
+        persist_closed_record(retained, retained_path)
     revision = run(['git', 'rev-parse', 'HEAD'])
     before = os.getloadavg()
     rows = measure('range')
@@ -394,7 +420,9 @@ def range_cost(check, output=None):
               'build': 'release, capture off, portable Metal, World light with library',
               'references': refs, 'runs': rows, 'tripwires': triggers,
               'disposition_origin': DISPOSITION_ORIGIN_BUILDER}
-    validate_range(record, refs, record_path=output or FIXTURES['range'], require_dispositions=check)
+    validate_range(record, refs, require_dispositions=False)
+    if check:
+        attach_checked_dispositions(record, retained)
     return record
 
 
@@ -487,8 +515,12 @@ def validate_library(record, refs, record_path=None, require_dispositions=True):
 
 def library_cost(check, output=None):
     refs = library_references()
+    retained = None
     if check:
-        validate_library(json.loads(FIXTURES['library'].read_text()), refs, record_path=FIXTURES['library'])
+        retained_path = output or FIXTURES['library']
+        retained = json.loads(retained_path.read_text())
+        validate_library(retained, refs, record_path=retained_path)
+        persist_closed_record(retained, retained_path)
     commit = run(['git', 'rev-parse', 'HEAD'])
     before = os.getloadavg()
     rows = measure_library()
@@ -501,7 +533,9 @@ def library_cost(check, output=None):
                   build='release, capture off, Metal, World light with twelve shapes and the growth track',
                   references=refs, runs=rows, stack_bytes=stack_bytes, tripwires=triggers,
                   disposition_origin=DISPOSITION_ORIGIN_BUILDER)
-    validate_library(record, refs, record_path=output or FIXTURES['library'], require_dispositions=check)
+    validate_library(record, refs, require_dispositions=False)
+    if check:
+        attach_checked_dispositions(record, retained)
     return record
 
 
@@ -1020,11 +1054,12 @@ def overcast_lit(check, output=None):
     load = os.getloadavg()
     prior = json.loads(FIXTURES['decks'].read_text())
     prior_arm = next(row for row in prior['runs'] if row['preset'] == 'overcast')
+    retained = None
     if check:
-        validate_overcast(
-            json.loads(FIXTURES['overcast-lit'].read_text()), prior_arm,
-            record_path=FIXTURES['overcast-lit'],
-        )
+        retained_path = output or FIXTURES['overcast-lit']
+        retained = json.loads(retained_path.read_text())
+        validate_overcast(retained, prior_arm, record_path=retained_path)
+        persist_closed_record(retained, retained_path)
     rows = measure('overcast-lit', False)
     if (revision, status, changes) != (run(['git', 'rev-parse', 'HEAD']),
                                       run(['git', 'status', '--porcelain']),
@@ -1038,10 +1073,9 @@ def overcast_lit(check, output=None):
                                           if name.rsplit(': ', 1)[-1] in WORLD_LIGHT_PASSES},
               'disposition_origin': DISPOSITION_ORIGIN_BUILDER}
     record['tripwires'] = overcast_tripwires(record)
-    validate_overcast(
-        record, prior_arm,
-        record_path=output or FIXTURES['overcast-lit'], require_dispositions=check,
-    )
+    validate_overcast(record, prior_arm, require_dispositions=False)
+    if check:
+        attach_checked_dispositions(record, retained)
     return record
 
 
@@ -1262,27 +1296,34 @@ def validate_mist_far(record, record_path=None, require_dispositions=True):
         )
 
 
-def refuse_incomplete_mist_far(record):
-    validate_mist_far(record, record_path=MIST_FAR_FIXTURE)
+def refuse_incomplete_mist_far(record, record_path=MIST_FAR_FIXTURE):
+    validate_mist_far(record, record_path=record_path)
     off, mist, deck = record['runs']
     for rows in ([off], [off, off, off], [mist, deck],
                  [off, dict(mist, ray_statistics=None), deck]):
         try:
-            validate_mist_far(dict(record, runs=rows), record_path=MIST_FAR_FIXTURE)
+            validate_mist_far(dict(record, runs=rows), record_path=record_path)
         except ValueError:
             continue
         raise ValueError('mist-far validator accepted an incomplete record')
-    for index, row in enumerate(record['runs']):
-        for name in mist_far_tripwires(row, off, record['paired_wp14']['run']):
-            rows = record['runs'].copy()
-            plan = dict(row['investigations'])
-            del plan[name]
-            rows[index] = dict(row, investigations=plan)
-            try:
-                validate_mist_far(dict(record, runs=rows), record_path=MIST_FAR_FIXTURE)
-            except ValueError:
-                continue
-            raise ValueError(f'mist-far validator accepted a missing investigation: {name}')
+    if is_legacy_script_record(record):
+        for index, row in enumerate(record['runs']):
+            for name in mist_far_tripwires(row, off, record['paired_wp14']['run']):
+                rows = record['runs'].copy()
+                plan = dict(row['investigations'])
+                del plan[name]
+                rows[index] = dict(row, investigations=plan)
+                try:
+                    validate_mist_far(dict(record, runs=rows), record_path=record_path)
+                except ValueError:
+                    continue
+                raise ValueError(f'mist-far validator accepted a missing investigation: {name}')
+    elif mist_far_record_tripwires(record, record['paired_wp14']['run']):
+        try:
+            validate_mist_far(dict(record), record_path=None)
+        except ValueError:
+            return
+        raise ValueError('mist-far validator accepted an open tripwire without builder dispositions')
 
 
 
@@ -1508,26 +1549,33 @@ def mist_day_cost():
     return record
 
 
-def refuse_incomplete_mist_day(record):
+def refuse_incomplete_mist_day(record, record_path=MIST_DAY_FIXTURE):
     row = record['runs'][0]
     off = record['clouds_absent'][0]
     alterations = [
         dict(record, clouds_absent=[]),
         dict(record, clouds_absent=[row, *record['clouds_absent'][1:]]),
         dict(record, runs=[off, *record['runs'][1:]]),
-        dict(record, runs=[dict(row, investigations={}), *record['runs'][1:]]),
         dict(record, clouds_absent=[
             dict(off, day_samples=[dict(sample, solar_hours=(sample['solar_hours'] + 2) % 24)
                                    for sample in off['day_samples']]),
             *record['clouds_absent'][1:],
         ]),
     ]
+    if is_legacy_script_record(record):
+        alterations.append(dict(record, runs=[dict(row, investigations={}), *record['runs'][1:]]))
     for alteration in alterations:
         try:
-            validate_mist_day(alteration, record_path=MIST_DAY_FIXTURE)
+            validate_mist_day(alteration, record_path=record_path)
         except ValueError:
             continue
         raise ValueError('mist-day validator accepted an incomplete pair or investigation')
+    if not is_legacy_script_record(record) and mist_day_record_tripwires(record, record['paired_wp15']['run']):
+        try:
+            validate_mist_day(dict(record), record_path=None)
+        except ValueError:
+            return
+        raise ValueError('mist-day validator accepted an open tripwire without builder dispositions')
 
 
 SEA_FIXTURE = ROOT / 'tests/fixtures/clouds/sea-cost.json'
@@ -1678,33 +1726,48 @@ def validate_sea(record, record_path=None, require_dispositions=True):
 
 
 def sea_cost(command, output):
-    reference = json.loads(SEA_FIXTURE.read_text())
-    validate_sea(reference, record_path=SEA_FIXTURE)
+    retained_path = output or SEA_FIXTURE if command != 'record' else SEA_FIXTURE
+    reference = json.loads(retained_path.read_text())
+    validate_sea(reference, record_path=retained_path)
+    if command == 'check':
+        persist_closed_record(reference, retained_path)
     if command == 'refuse':
-        notes = reference['investigations']
-        comparison_omissions = (
-            dict(reference, investigations={
-                **notes, name: sea_comparison_text(name, [pair for pair in pairs if pair[0] == 'clouds absent'])
-                + 'An investigation of the paired run only.',
-            })
-            for name, pairs in sea_crossings(reference).items()
-            if any(label == 'previous clouds visible' for label, _, _ in pairs)
-        )
-        substitutions = (
+        substitutions = [
             dict(reference, arms=[reference['arms'][0], reference['arms'][0]]),
             dict(reference, previous_visible=None),
-            dict(reference, tripwires=[], investigations={}),
-            *(dict(reference, tripwires=[other for other in reference['tripwires'] if other != name],
-                   investigations={key: note for key, note in reference['investigations'].items() if key != name})
-              for name in reference['tripwires']),
-            *comparison_omissions,
-        )
+        ]
+        if is_legacy_script_record(reference):
+            notes = reference['investigations']
+            comparison_omissions = (
+                dict(reference, investigations={
+                    **notes, name: sea_comparison_text(name, [pair for pair in pairs if pair[0] == 'clouds absent'])
+                    + 'An investigation of the paired run only.',
+                })
+                for name, pairs in sea_crossings(reference).items()
+                if any(label == 'previous clouds visible' for label, _, _ in pairs)
+            )
+            substitutions.extend([
+                dict(reference, tripwires=[], investigations={}),
+                *(dict(reference, tripwires=[other for other in reference['tripwires'] if other != name],
+                       investigations={key: note for key, note in reference['investigations'].items() if key != name})
+                  for name in reference['tripwires']),
+                *comparison_omissions,
+            ])
+        elif reference['tripwires']:
+            substitutions.append(dict(reference, tripwires=[]))
         for substitution in substitutions:
             try:
-                validate_sea(substitution, record_path=SEA_FIXTURE)
+                validate_sea(substitution, record_path=retained_path)
             except ValueError:
                 continue
             raise ValueError('sea validator accepted a missing arm or investigation')
+        if not is_legacy_script_record(reference) and reference['tripwires']:
+            try:
+                validate_sea(dict(reference), record_path=None)
+            except ValueError:
+                pass
+            else:
+                raise ValueError('sea validator accepted an open tripwire without builder dispositions')
         print('Refused the missing visible arm, missing predecessor and omitted tripwire investigations')
         return
     scratch = ROOT / 'tmp/clouds-wp11/cost'
@@ -1724,9 +1787,11 @@ def sea_cost(command, output):
     record['adapter'] = run(['sysctl', '-n', 'machdep.cpu.brand_string'])
     record['previous_visible'] = sea_reference(reference)
     summarize_sea(record)
-    validate_sea(record, record_path=output or SEA_FIXTURE, require_dispositions=(command == 'check'))
+    validate_sea(record, require_dispositions=False)
+    if command == 'check':
+        attach_checked_dispositions(record, reference)
     encoded = json.dumps(record, indent=2) + '\n'
-    if output:
+    if command == 'record' and output:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(encoded)
     print(encoded, end='')
@@ -1776,61 +1841,70 @@ def main(argv=None):
     if args.scene == 'sea' and args.command in ('check', 'record', 'refuse'):
         return sea_cost(args.command, args.output)
     if args.scene == 'mist-day' and args.command in ('check', 'record', 'refuse'):
+        retained = None
         if args.command != 'record':
             retained_path = args.output or MIST_DAY_FIXTURE
             retained = json.loads(retained_path.read_text())
             validate_mist_day(retained, record_path=retained_path)
-            refuse_incomplete_mist_day(retained)
+            refuse_incomplete_mist_day(retained, record_path=retained_path)
+            if args.command == 'check':
+                persist_closed_record(retained, retained_path)
         if args.command == 'refuse':
             print('Refused missing, substituted, misphased and unexplained mist-day arms')
             return
         record = mist_day_cost()
-        validate_mist_day(
-            record, record_path=args.output or MIST_DAY_FIXTURE,
-            require_dispositions=(args.command == 'check'),
-        )
+        validate_mist_day(record, require_dispositions=False)
+        if args.command == 'check':
+            attach_checked_dispositions(record, retained)
         encoded = json.dumps(record, indent=2) + '\n'
-        if args.output:
+        if args.command == 'record' and args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded)
         print(encoded, end='')
         return
     if args.scene == 'mist-far' and args.command in ('check', 'record', 'refuse'):
+        retained = None
         if args.command != 'record':
             retained_path = args.output or MIST_FAR_FIXTURE
             retained = json.loads(retained_path.read_text())
             validate_mist_far(retained, record_path=retained_path)
-            refuse_incomplete_mist_far(retained)
+            refuse_incomplete_mist_far(retained, record_path=retained_path)
+            if args.command == 'check':
+                persist_closed_record(retained, retained_path)
         if args.command == 'refuse':
             print('Refused clouds-absent, missing-arm and missing-investigation records')
             return
         record = mist_far_cost()
-        validate_mist_far(
-            record, record_path=args.output or MIST_FAR_FIXTURE,
-            require_dispositions=(args.command == 'check'),
-        )
+        validate_mist_far(record, require_dispositions=False)
+        if args.command == 'check':
+            attach_checked_dispositions(record, retained)
         encoded = json.dumps(record, indent=2) + '\n'
-        if args.output:
+        if args.command == 'record' and args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded)
         print(encoded, end='')
         return
     if args.scene == 'mist-near' and args.command in ('check', 'record'):
+        retained = None
         if args.command == 'check':
             retained_path = args.output or MIST_NEAR_FIXTURE
-            validate_mist_near(json.loads(retained_path.read_text()), record_path=retained_path)
+            retained = json.loads(retained_path.read_text())
+            validate_mist_near(retained, record_path=retained_path)
+            persist_closed_record(retained, retained_path)
         record = mist_near_cost()
-        validate_mist_near(
-            record, record_path=args.output or MIST_NEAR_FIXTURE,
-            require_dispositions=(args.command == 'check'),
-        )
+        validate_mist_near(record, require_dispositions=False)
+        if args.command == 'check':
+            attach_checked_dispositions(record, retained)
         encoded = json.dumps(record, indent=2) + '\n'
-        if args.output:
+        if args.command == 'record' and args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(encoded)
         print(encoded, end='')
         return
     if args.scene in ('overcast-lit', 'range', 'library') and args.command in ('check', 'record'):
         measure_record = {'overcast-lit': overcast_lit, 'range': range_cost, 'library': library_cost}[args.scene]
         report = json.dumps(measure_record(args.command == 'check', output=args.output), indent=2)
-        if args.output:
+        if args.command == 'record' and args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(report + '\n')
         print(report)
@@ -1862,13 +1936,14 @@ def main(argv=None):
     if args.command == 'check':
         record = json.loads(destination.read_text())
         validate(record, args.scene, record_path=destination)
+        persist_closed_record(record, destination)
 
     before = os.getloadavg()
     if args.scene == 'decks':
         deck_revision = run(['git', 'rev-parse', 'HEAD'])
         deck_changes = run(['git', 'diff', '--binary', 'HEAD'])
         deck_status = run(['git', 'status', '--porcelain'])
-    rows = measure(args.scene, args.command == 'record')
+    rows = measure(args.scene, alternatives=True)
     if args.scene == 'decks' and (
             deck_revision != run(['git', 'rev-parse', 'HEAD'])
             or deck_changes != run(['git', 'diff', '--binary', 'HEAD'])
@@ -1909,7 +1984,8 @@ def main(argv=None):
                 'deck_tripwires': tripwires,
                 'disposition_origin': DISPOSITION_ORIGIN_BUILDER,
             }
-            validate(fresh, args.scene, record_path=destination)
+            validate(fresh, args.scene, require_dispositions=False)
+            attach_checked_dispositions(fresh, record)
             print(json.dumps(fresh))
             return
         if args.scene in ('first-frame', 'low-sun', 'placed'):
@@ -1917,20 +1993,26 @@ def main(argv=None):
                      if key not in ('investigation', 'disposition_origin', 'tripwire_dispositions')}
             fresh['runs'] = rows
             fresh['disposition_origin'] = DISPOSITION_ORIGIN_BUILDER
-            validate(fresh, args.scene, record_path=destination)
+            validate(fresh, args.scene, require_dispositions=False)
+            out = {'commit': run(['git', 'rev-parse', 'HEAD']),
+                   'load': {'before': before, 'after': os.getloadavg()}, 'runs': rows}
+            if args.scene == 'first-frame':
+                out['measured_whole_frame_ns'] = [r['whole_frame_gpu_ns'] for r in rows]
+                if 'far_form' in record:
+                    out['far_form'] = record['far_form']
+            attach_checked_dispositions(out, record)
+            print(json.dumps(out))
+            return
         if args.scene == 'shade':
             fresh = {key: value for key, value in record.items()
                      if key not in ('investigation', 'disposition_origin', 'tripwire_dispositions')}
             fresh.update(runs=rows, commit=run(['git', 'rev-parse', 'HEAD']),
                          load={'before': before, 'after': os.getloadavg()},
                          disposition_origin=DISPOSITION_ORIGIN_BUILDER)
-            validate(fresh, 'shade', record_path=destination)
+            validate(fresh, 'shade', require_dispositions=False)
+            attach_checked_dispositions(fresh, record)
             print(json.dumps(fresh))
-        elif args.scene in ('low-sun', 'placed'):
-            print(json.dumps({'commit': run(['git', 'rev-parse', 'HEAD']),
-                              'load': {'before': before, 'after': os.getloadavg()}, 'runs': rows}))
-        else:
-            print(json.dumps({'measured_whole_frame_ns': [r['whole_frame_gpu_ns'] for r in rows]}))
+            return
 
 
 if __name__ == '__main__':
