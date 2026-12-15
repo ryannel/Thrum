@@ -1756,7 +1756,7 @@
     {
       "id": "WP46",
       "name": "A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As sound as a build system's dependency tracking: a test's inputs are found from the code that reads them, and one list serves every question asked of it.",
       "items": [
         {
@@ -1765,7 +1765,9 @@
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/data_readers/)'",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "tools/xtask/src/selection.rs (`selection_for_data_readers_selects_declared_readers_and_package_markdown`); .orchestrate/evidence/GATE-TIME/WP46/audit.md"
+          "evidence": "tools/xtask/src/selection.rs (`selection_for_data_readers_selects_declared_readers_and_package_markdown`); .orchestrate/evidence/GATE-TIME/WP46/audit.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP46-review.md"
         },
         {
           "id": "WP46.2",
@@ -1775,8 +1777,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "tools/xtask/src/selection/reads.rs (`undeclared_read_*` fixtures + merged workspace guard, wired as preflight step `undeclared-read guard` in `./dev check`); .orchestrate/evidence/GATE-TIME/WP46/audit.md (37 covered external reads, 0 undeclared)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP46-review.md"
         },
         {
           "id": "WP46.3",
@@ -1786,8 +1788,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "tools/xtask/src/selection.rs (`package_inputs`) shared by merge selection and tools/xtask/src/device_tests/proof.rs (`compute_input_fingerprint` + `proof_inputs_invalidate_on_declared_edge_package_markdown_xtask_and_closure_source`); ORCHESTRATE.md, CONTRIBUTING.md, .agents/skills/thrum-engineering/SKILL.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP46-review.md"
         }
       ],
       "failed_reviews": 0,

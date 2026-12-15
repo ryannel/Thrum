@@ -4245,7 +4245,32 @@
     },
     "WP46": {
       "definitions": "756ac39ada920944d116b0c983e25940318316e3232e8e481c97cf982cf0614e",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "8bce92c078642d6e831724c2b422c811a9e68fab",
+          "review": ".orchestrate/evidence/GATE-TIME/WP46-review.md",
+          "items": {
+            "WP46.1": "pass",
+            "WP46.2": "pass",
+            "WP46.3": "pass"
+          },
+          "summary": "WP46 passes. Both `./dev check` test selection (`selection::select`) and `./dev gpu-tests --check-proof` (`device_tests::proof::compute_input_fingerprint`) now derive a test binary's inputs from one shared `selection::package_inputs` function covering package files (Markdown included), transitive workspace dependencies, and declared edges. The new `undeclared-read guard` runs in `./dev check` preflight, audits all 37 external path-literal reads across workspace packages with zero undeclared reads, and `ORCHESTRATE.md`, `CONTRIBUTING.md`, and `.agents/skills/thrum-engineering/SKILL.md` state the updated rules and remaining runtime-assembly risk as designed.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 16569901,
+            "output": 80126,
+            "turns": 1
+          },
+          "at": "2026-12-15T04:16:56Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner wants the fixes from the code review planned. The review is in tmp/code-review-2026-12-12/ (REVIEW.md, with th",
@@ -4272,6 +4297,13 @@
           "output": 290551,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8bce92c078642d6e831724c2b422c811a9e68fab",
+        "review": ".orchestrate/evidence/GATE-TIME/WP46-review.md",
+        "checked": "3c9bcb9ac458a4b43dfec6cccbd1f250cde30470",
+        "at": "2026-12-15T04:16:56Z"
       }
     },
     "WP47": {
