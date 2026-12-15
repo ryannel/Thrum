@@ -2684,7 +2684,7 @@
     {
       "id": "WP52",
       "name": "Resizing the foam window checks resampled stocks instead of a cleared bank",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "The foam resize guard proves WP36's stock resampling across shrinks and grows without changing any shader, pass or look, and main's hourly gpu-tests check passes thrum-water again.",
       "items": [
