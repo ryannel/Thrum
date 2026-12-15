@@ -187,11 +187,10 @@ fn common_origin_sees_a_thin_sheet_at_one_hundred_metres() {
     use glam::{Mat4, Vec3, Vec4};
     use ray_shadow_support as fixture;
     use ray_support::support;
-    use thrum_render::synthetic::SyntheticView;
+    use thrum_render::synthetic::{FrameLighting, SyntheticView};
 
     let Some(gpu) = support::gate("ambient origin at the supported caster separation") else { return };
     let (device, queue, caps) = support::device(&gpu, "ray-query", 1);
-    use thrum_render::synthetic::FrameLighting;
     let view = SyntheticView::perspective(
         [0.0, 100.0, 0.0], [0.0; 3], Vec3::Z.to_array(), 0.8, 1.0, 0.05, 400.0,
     ).unwrap();

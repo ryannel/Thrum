@@ -327,9 +327,8 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
 
     // Warm one frame so soft-Sun history is valid before recovering to tier 0.
     drop(submit(&mut host, Duration::from_millis(100)));
-    assert_eq!(
+    assert!(
         host.ray_history_valid_for_probe().1,
-        true,
         "soft-Sun history must be valid before 1 -> 0"
     );
 
