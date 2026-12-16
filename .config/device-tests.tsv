@@ -3733,3 +3733,15 @@ thrum-npc::it	senses::proximity_senses_behind_and_ahead_and_interval_overrides_c
 npc-run::it	watch::recorded_watch_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/watch.rs
 npc-run::it	watch::straight_watch_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/watch.rs
 npc-run::it	watch::parallel_watch_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/watch.rs
+thrum-engine	game::multiplayer::tests::dev_authority::code_reload_in_match_is_refused_with_reason	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
+thrum-cli::it	code_reload_recordings::fallback_scene_reentry_recordings_preserve_dead_handles_and_counts	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
+thrum-cli::it	code_reload_recordings::kept_world_reload_splits_recordings_and_replays_image_root_standalone	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
+thrum-cli::it	code_reload_recordings::queued_hands_and_bot_hand_for_image_rooted_recordings	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
+thrum-cli::it	code_reload_recordings::shared_setting_slider_widen_move_and_narrow_clamp_recording	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
+thrum-cli::it	code_reload_world::check_breaking_save_leaves_old_game_running_and_prints_finding	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	code_reload_world::code_reload_in_a_match_is_refused_with_reason	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	code_reload_world::constant_and_frame_edit_keeps_world_with_per_library_decls_and_two_maps	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	code_reload_world::missing_record_missing_map_and_changed_prefab_requirement_fallback	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	code_reload_world::non_first_scene_data_enum_and_scene_rename_fallback	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	code_reload_world::queued_choices_with_offers_and_all_players_bot_offer_reload	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	code_reload_world::three_phase_clock_continuation_phase_insertion_and_resume_scene	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs

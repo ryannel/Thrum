@@ -35,7 +35,7 @@ pub fn __dev_deliver_game(game: Game) {
 /// ```
 /// # #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
 /// fn run_host() -> thrum::Result {
-///     thrum::__dev_run_mac_host()
+///     thrum::__dev_run_mac_host(std::path::Path::new("game.dylib"))
 /// }
 /// ```
 ///
@@ -43,8 +43,8 @@ pub fn __dev_deliver_game(game: Game) {
 /// The initial game library could not be loaded or the host shell failed.
 #[cfg(all(feature = "dev", target_os = "macos"))]
 #[doc(hidden)]
-pub fn __dev_run_mac_host() -> Result {
-    mac::host_dylib::run_mac_host()
+pub fn __dev_run_mac_host(library: &std::path::Path) -> Result {
+    mac::host_dylib::run_mac_host(library)
 }
 
 impl Game {

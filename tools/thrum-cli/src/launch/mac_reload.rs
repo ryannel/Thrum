@@ -332,7 +332,7 @@ fn link_host(
     links: &BTreeSet<String>,
 ) -> Result<()> {
     let src = work.join("mac_host_main.rs");
-    let source = "fn main() -> thrum::Result {\n    thrum::__dev_run_mac_host()\n}\n";
+    let source = "fn main() -> thrum::Result {\n    let path = std::env::var_os(\"THRUM_DEV_GAME_DYLIB\").ok_or_else(|| thrum::Error::invalid(\"mac dev host\", \"THRUM_DEV_GAME_DYLIB is not set\"))?;\n    thrum::__dev_run_mac_host(std::path::Path::new(&path))\n}\n";
     if fs::read_to_string(&src).ok().as_deref() != Some(source) {
         fs::write(&src, source)?;
     }

@@ -93,13 +93,7 @@ pub(crate) fn load_game_library(path: &Path) -> Result<Game> {
 }
 
 /// Entry point for the persistent macOS two-part development host binary.
-pub(crate) fn run_mac_host() -> Result {
-    let path = std::env::var_os("THRUM_DEV_GAME_DYLIB").ok_or_else(|| {
-        Error::invalid(
-            "mac dev host",
-            "THRUM_DEV_GAME_DYLIB is not set; launch through `thrum run --mac`",
-        )
-    })?;
-    let game = load_game_library(Path::new(&path))?;
+pub(crate) fn run_mac_host(library: &Path) -> Result {
+    let game = load_game_library(library)?;
     super::launch(game)
 }
