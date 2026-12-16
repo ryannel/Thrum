@@ -5144,7 +5144,7 @@
         {
           "verdict": "fail",
           "commit": "3357e8918ca1acfa93a8898991ff5ee25e75c906",
-          "review": ".orchestrate/evidence/CLOUDS/WP50-review.md",
+          "review": ".orchestrate/evidence/CLOUDS/WP50-review-1.md",
           "items": {
             "WP50.1": "pass",
             "WP50.2": "fail",
@@ -5176,6 +5176,30 @@
             "turns": 1
           },
           "at": "2026-12-16T07:15:08Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "3ba7da7180922f179aba8b334ca86412282459a3",
+          "review": ".orchestrate/evidence/CLOUDS/WP50-review.md",
+          "items": {
+            "WP50.1": "pass",
+            "WP50.2": "pass",
+            "WP50.3": "pass"
+          },
+          "summary": "WP50 passes. Both Must Fix defects from the first review of `WP50.2` are resolved in `a74997d4aa33`: `resolve_sparse_sky` no longer resets untraced texel age to `0.0` or clamps stale history to `2\u00d72` lattice corner extrema when `motion < 0.5`, and `LightCache` refreshes visible requested nodes whenever coverage or cloud type is actively ramping, so `stride = 2` thickens from fair cumulus to overcast and clears back to bright sunlit cumulus smoothly without `2\u00d72` staircase blocks, stale overcast darkening, or vertical lighting seams. `WP50.1`'s submission-history `RefreshCycle` check and `WP50.3`'s before/after 2 m release cost and phase-rotation records continue to pass, keeping `trace_stride = 2` on every ramp frame (`0` full traces) and cutting ramp rays by `74.2%`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 26260800,
+            "output": 45181,
+            "turns": 1
+          },
+          "at": "2026-12-16T09:28:07Z"
         }
       ],
       "authorised": {
@@ -5204,6 +5228,13 @@
           "output": 983032,
           "turns": 5
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "3ba7da7180922f179aba8b334ca86412282459a3",
+        "review": ".orchestrate/evidence/CLOUDS/WP50-review.md",
+        "checked": "a74997d4aa33ff29485e090b1de5f6c57302abd0",
+        "at": "2026-12-16T09:28:07Z"
       }
     },
     "WP51": {
