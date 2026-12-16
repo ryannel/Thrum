@@ -230,11 +230,6 @@ threads-required = 4
 filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
 threads-required = 12
 
-[[profile.default.overrides]]
-# The 2,000-body memory match uses a four-thread Rayon pool for the replicas.
-filter = 'package(match-proof) & test(=steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link)'
-threads-required = 4
-
 # The exempt list: each test over ten seconds alone on the test build `./dev check` uses, as
 # GATE-TIME M8 measured it. It is empty: GATE-TIME M2, M9 and M3 made each test fast or moved it to
 # the main tier. No landing adds a name (the rule `limit-exempt`).
@@ -280,10 +275,6 @@ filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_mat
 run-extra-args = ["--thrum-merge-weight=12"]
 
 [[profile.merge-first.overrides]]
-filter = 'package(match-proof) & test(=steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
@@ -318,10 +309,6 @@ run-extra-args = ["--thrum-merge-weight=4"]
 [[profile.merge-rerun.overrides]]
 filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
 run-extra-args = ["--thrum-merge-weight=12"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(match-proof) & test(=steady::sixteen_bit_controls_keep_five_worlds_equal_on_a_conditioned_link)'
-run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-rerun.overrides]]
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'

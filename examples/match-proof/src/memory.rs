@@ -481,9 +481,10 @@ fn execute(run: MemoryRun<'_>) -> Result<Value, String> {
             )
         })
         .collect::<Result<Vec<_>, _>>()?;
-    // Each replica owns its world. Dispatch the 2,000-body deterministic
-    // fixture independently too so the full five-world check fits the fast tier.
-    let pool = (run.ticks >= 3_000 || run.bodies >= 2_000)
+    // Keep the worker pool for soaks and cost measurements. Joining four
+    // workers on every tick of a short deterministic proof spends most of
+    // its time waiting for the scheduler on a busy build host.
+    let pool = (run.ticks >= 3_000 || (run.costs && run.bodies >= 2_000))
         .then(|| rayon::ThreadPoolBuilder::new().num_threads(4).build())
         .transpose()
         .map_err(|error| error.to_string())?;
