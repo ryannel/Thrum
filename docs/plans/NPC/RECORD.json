@@ -659,7 +659,7 @@
         {
           "verdict": "fail",
           "commit": "65a91914fbaa5afaca0789c8af3c3a218933bc88",
-          "review": ".orchestrate/evidence/NPC/WP10-review.md",
+          "review": ".orchestrate/evidence/NPC/WP10-review-3.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "pass",
@@ -697,6 +697,40 @@
             "turns": 1
           },
           "at": "2026-12-16T14:59:25Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "d0c1b6528fac3685af4970345b02129acd78d0bc",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "pass",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.13": "pass"
+          },
+          "summary": "WP10 passes. All earlier Must Fix defects across Reviews 1\u20133 are resolved, including Review 3's same-tick claim-abortion leak and `LeaveSpot` scoping bug: aborting an unsettled claiming frame now cancels its request in `ClaimRequests` via `release_pending_spot` without leaking or evicting pre-held spots, and `LeaveSpot` in both `exec.rs` and `side.rs` releases only its own enclosing routine's `held_spot` or untracked character-kept spots. All 125 `thrum-npc` and `npc-run` tests, all four rounds of standalone CPU probes, the code-blind `why --trace visit` StateTree-style inspection (`WP10.5`), the world-state audit (`WP10.4`), and three-target determinism (`mac-metal`, `chrome-webgpu`, `ios-sim`) pass with earlier retained digests untouched.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 9072794,
+            "output": 79168,
+            "turns": 1
+          },
+          "at": "2026-12-16T18:11:06Z"
         }
       ],
       "authorised": {
@@ -725,6 +759,13 @@
           "output": 139511,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d0c1b6528fac3685af4970345b02129acd78d0bc",
+        "review": ".orchestrate/evidence/NPC/WP10-review.md",
+        "checked": "d0ae117985cc42de97c0b3c0ff6f14a699c5b5dc",
+        "at": "2026-12-16T18:11:06Z"
       }
     },
     "WP11": {

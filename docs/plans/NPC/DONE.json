@@ -706,7 +706,7 @@
     {
       "id": "WP10",
       "name": "A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness for behaviour over time: a begun step ends exactly once and gives back what it took, on every device, and a print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -956,7 +956,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check-r4.log (routine_spots:: 8/8 pass, including same_tick_aborted_claim_cancels_request_without_leaking_spot and inner_subroutine_leave_spot_preserves_outer_and_pending_spots)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
@@ -1027,15 +1027,7 @@
         }
       ],
       "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
-      "findings": [
-        {
-          "name": "Same-tick abortion of an awaiting claim leaks the spot in settle_act_pass, and LeaveSpot alongside inside an inner SubRoutine evicts the outer routine's spot into SpotLost",
-          "item": "WP10.10",
-          "different": "Review 1's consecutive Phase-2 claim stranding and Review 2's top-level Alongside transfer_side_spot / LeaveSpot bugs are resolved, but aborting a claiming step on the tick it requested a spot (such as Alongside main finishing on tick 1 while side requests ClaimSpot/ClaimAndGo, or start_routine interrupted before settle_act_pass) leaves the request in ActOutbox.claims after outbox.releases drains so settle_act_pass grants and leaks the spot, and side.rs's new spots.held_by fallback in LeaveSpot evicts an outer routine's held_spot from Spots without clearing active.held_spot, failing the outer routine with SpotLost on the next tick.",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 2
     },
     {
       "id": "WP11",
