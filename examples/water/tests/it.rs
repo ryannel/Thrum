@@ -19,4 +19,6 @@ mod window_grow_gpu;
 mod surf_cut;
 
 mod held_frames_gpu;
+mod ray_admission_gpu;
+mod ray_instances_gpu;
 mod river_shade_gpu;

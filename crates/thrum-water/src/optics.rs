@@ -48,10 +48,10 @@ impl GatherTap {
         self.0.lock().expect("fall gather tap").clone()
     }
 
-    fn prepare(&self, surface: &SceneSurface<'_>) -> Option<wgpu::Buffer> {
+    fn allocate(surface: &SceneSurface<'_>) -> Option<wgpu::Buffer> {
         let [width, height] = surface.render_capacity?;
         let size = u64::from(width) * u64::from(height) * size_of::<[f32; 8]>() as u64;
-        let buffer = (size > 0
+        (size > 0
             && size <= surface.limits.max_storage_buffer_binding_size
             && size <= surface.limits.max_buffer_size)
             .then(|| {
@@ -61,9 +61,11 @@ impl GatherTap {
                     usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
                     mapped_at_creation: false,
                 })
-            });
-        self.0.lock().expect("fall gather tap").clone_from(&buffer);
-        buffer
+            })
+    }
+
+    pub(super) fn publish(&self, buffer: Option<wgpu::Buffer>) {
+        *self.0.lock().expect("fall gather tap") = buffer;
     }
 }
 
@@ -379,6 +381,7 @@ struct Inputs {
 pub(super) struct Gather {
     profile: Optics,
     pub(super) buffer: wgpu::Buffer,
+    pub(super) witness: Option<wgpu::Buffer>,
     group: wgpu::BindGroup,
     pipeline: wgpu::ComputePipeline,
     fields: regions::Shallows,
@@ -446,7 +449,9 @@ impl Gather {
                 | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let witness = tap.filter(|_| falls).and_then(|tap| tap.prepare(surface));
+        let witness = tap
+            .filter(|_| falls)
+            .and_then(|_| GatherTap::allocate(surface));
         let mut entries = vec![uniform(wgpu::ShaderStages::COMPUTE)];
         let mut bindings = vec![entry(&buffer)];
         if let Some(witness) = &witness {
@@ -506,6 +511,7 @@ impl Gather {
         Self {
             profile,
             buffer,
+            witness,
             group,
             pipeline,
             fields: regions::Shallows::default(),

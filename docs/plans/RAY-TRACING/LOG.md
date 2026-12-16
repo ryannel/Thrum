@@ -317,3 +317,12 @@
   scope line, rolled back `scene.ray_hit_radiance` on failed/replaced attachment in `runtime.rs`, and added a
   cloud-enabled `sun_optical_depth` Metal case to `ray_hit_radiance_gpu` (verified on Apple M3 Max Metal).
   [WP8.5 review fix](../../../.orchestrate/evidence/RAY-TRACING/WP8/WP8.5-review-fix.md)
+- 2026-12-16 WP9 built and verified on Apple M3 Max Metal: added candidate preparation to `thrum_water::Water`
+  (deferring tap/mailbox writes and quality-support installation until infallible commit, supplying caustics
+  draw targets, keeping ordinary `rebuild` unchanged) and to `examples/water/src/floating/draw.rs` (`Draw`,
+  building hull BLASes on ray demand via `ContributionCandidate::with_initialization` and offering craft/float
+  instances at their drawn poses). Verified `ray_admission_gpu` (admission with mirror view, extent resize,
+  device replacement, ordinary rebuild path, and byte-identical `PreparationFailed` fallback), `ray_instances_gpu`
+  (craft/floats in structure, traced view hit/distance before and on first frame after move, water absent), and
+  consolidated `ray_instances_seam` on Metal.
+  [WP9 evidence](../../../.orchestrate/evidence/RAY-TRACING/WP9/README.md)

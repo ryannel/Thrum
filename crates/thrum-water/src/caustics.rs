@@ -504,6 +504,24 @@ impl Caustics {
         self.targets.get(pass)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn draw_targets(&self) -> Vec<(usize, EffectDrawTarget)> {
+        let first = self.first_rung();
+        let mut targets: Vec<_> = self
+            .targets
+            .iter()
+            .enumerate()
+            .map(|(offset, target)| (first + offset, target.clone()))
+            .collect();
+        if let Some(columns) = &self.columns {
+            targets.push((
+                first + (RUNGS + filter::PASSES) as usize,
+                columns.target.clone(),
+            ));
+        }
+        targets
+    }
+
     pub(super) fn contains(&self, index: usize) -> bool {
         let end = self.first_rung()
             + (RUNGS + filter::PASSES) as usize

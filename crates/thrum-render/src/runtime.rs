@@ -1766,6 +1766,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         )
     }
 
+    /// Requested and resolved ray-structure admission of the active 3D scene.
+    #[must_use]
+    pub fn ray_structure_selection(&self) -> crate::capabilities::RayStructureSelection {
+        self.prepared.three_d().map_or(
+            crate::capabilities::RayStructureSelection::NotRequested,
+            PreparedSynthetic::ray_structure_selection,
+        )
+    }
+
     /// Requested and resolved radiance-at-a-hit selection of the active 3D scene.
     #[must_use]
     pub fn hit_radiance_selection(&self) -> crate::capabilities::HitRadianceSelection {

@@ -709,7 +709,7 @@
     {
       "id": "WP9",
       "name": "A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "items": [
         {
@@ -719,8 +719,8 @@
           "ask": "Each needs a yes. 1. Do the water and the craft-and-floats draw each prepare a candidate from a shared borrow of their accepted state, writing only resources the candidate owns? 2. Is each one's commit infallible, with every fallible step, GPU error scopes included, finished before it? 3. Does a dropped candidate leave the water's accepted resources, its histories and its mirror views as they were? 4. Is the ordinary `rebuild` path of both unchanged for a scene with no ray demand?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP9/WP9.1-admission.log",
           "verdict": "",
           "review": ""
         },
@@ -730,8 +730,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p water-scene --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^ray_instances_gpu::/)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP9/WP9.2-instances.log"
         }
       ],
       "failed_reviews": 0,

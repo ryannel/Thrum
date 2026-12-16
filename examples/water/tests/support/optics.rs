@@ -32,6 +32,16 @@ pub(crate) struct Fixed {
     objects: Vec<([f64; 3], u32)>,
 }
 
+impl Fixed {
+    pub(crate) fn new(view: &SyntheticView, light: FrameLighting) -> Self {
+        Self {
+            view: *view,
+            light,
+            objects: Vec::new(),
+        }
+    }
+}
+
 impl SceneSource<SourceTick> for Fixed {
     fn extract(&self, into: &mut RenderExtractor, tick: &SourceTick) -> ExtractReport {
         into.extract(*tick, [0.0; 3], |sink| {

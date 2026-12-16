@@ -1178,3 +1178,48 @@ impl YardFloat {
         float.position.y + f64::from(Self::SCALE) * float.draft()
     }
 }
+
+/// Shared poses of the craft and floats for a water scene contribution.
+pub struct CraftAndFloats {
+    fleet: Arc<Mutex<Fleet>>,
+}
+
+impl CraftAndFloats {
+    /// Create a craft-and-floats draw contribution with the given initial bodies.
+    pub fn new(
+        bodies: Vec<Body>,
+        opaque: thrum_water::OpticsBodies,
+    ) -> (Self, Box<dyn thrum_render::contribution::SceneContribution>) {
+        let count = bodies.len();
+        let fleet = Arc::new(Mutex::new(Fleet {
+            stone: None,
+            previous: bodies.clone(),
+            current: bodies,
+            craft_present: true,
+            tick: 0,
+            observe: None,
+            #[cfg(target_arch = "wasm32")]
+            reply_ages: std::collections::VecDeque::new(),
+            #[cfg(target_arch = "wasm32")]
+            wake_sample: None,
+        }));
+        let draw = Draw::new(Arc::clone(&fleet), opaque, count).reflected();
+        (Self { fleet }, Box::new(draw))
+    }
+
+    /// Move a body to a new pose for the next frame.
+    ///
+    /// # Panics
+    /// Panics if the fleet lock was poisoned.
+    pub fn place(&self, index: usize, position: DVec3, rotation: glam::DQuat) {
+        let mut fleet = self.fleet.lock().expect("floating fleet");
+        if let Some(body) = fleet.previous.get_mut(index) {
+            body.position = position;
+            body.rotation = rotation;
+        }
+        if let Some(body) = fleet.current.get_mut(index) {
+            body.position = position;
+            body.rotation = rotation;
+        }
+    }
+}

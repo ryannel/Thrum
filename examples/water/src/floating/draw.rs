@@ -41,6 +41,13 @@ struct Instance {
 
 type Matrix = [[f32; 4]; 4];
 
+#[cfg(not(target_arch = "wasm32"))]
+struct RayMeshes {
+    craft: wgpu::Blas,
+    float: wgpu::Blas,
+    stone: Option<wgpu::Blas>,
+}
+
 struct Prepared {
     pipeline: wgpu::RenderPipeline,
     shadow: Option<wgpu::RenderPipeline>,
@@ -52,6 +59,8 @@ struct Prepared {
     float: Range<u32>,
     stone: Range<u32>,
     bounds: [[Vec3; 2]; 2],
+    #[cfg(not(target_arch = "wasm32"))]
+    rays: Option<RayMeshes>,
 }
 
 pub(super) struct Draw {
@@ -119,9 +128,228 @@ impl Draw {
         self.float_scale = scale;
         self
     }
+
+    fn stage(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<(Prepared, Vec<wgpu::CommandBuffer>), thrum_render::runtime::FrameError> {
+        let device = surface.device;
+        let mut vertices = Vec::new();
+        craft(&mut vertices, self.craft_draft);
+        let split = u32::try_from(vertices.len()).map_err(|_| {
+            thrum_render::runtime::FrameError::InvalidState(
+                "floating mesh exceeds the vertex index range",
+            )
+        })?;
+        float(&mut vertices);
+        if self.float_scale.to_bits() != 1.0_f32.to_bits() {
+            for vertex in &mut vertices[split as usize..] {
+                vertex.position = vertex.position.map(|value| value * self.float_scale);
+            }
+        }
+        let end = u32::try_from(vertices.len()).map_err(|_| {
+            thrum_render::runtime::FrameError::InvalidState(
+                "floating mesh exceeds the vertex index range",
+            )
+        })?;
+        let pipeline = opaque_pipeline(surface, include_str!("draw/hull.wgsl"), Geometry::Floating);
+        let shadow = surface
+            .shadow
+            .map(|shadow| prepare_shadow(device, shadow, Geometry::Floating));
+        let (craft_vertices, float_vertices) = vertices.split_at(split as usize);
+        let bounds = [local_bounds(craft_vertices), local_bounds(float_vertices)];
+        let (count, drop_enabled) = {
+            let fleet = self.fleet.lock().expect("fleet");
+            (fleet.current.len(), fleet.stone.is_some())
+        };
+        if drop_enabled {
+            stone_mesh(&mut vertices);
+        }
+        let total = u32::try_from(vertices.len()).expect("bounded solid mesh");
+        #[cfg(not(target_arch = "wasm32"))]
+        let vertex_usage = if surface.ray_demand {
+            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::BLAS_INPUT
+        } else {
+            wgpu::BufferUsages::VERTEX
+        };
+        #[cfg(target_arch = "wasm32")]
+        let vertex_usage = wgpu::BufferUsages::VERTEX;
+        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("floating hull geometry"),
+            contents: bytemuck::cast_slice(&vertices),
+            usage: vertex_usage,
+        });
+        #[cfg(not(target_arch = "wasm32"))]
+        let (rays, initialization) = if surface.ray_demand {
+            let (meshes, build) =
+                prepare_ray_meshes(device, &vertices, 0..split, split..end, end..total);
+            (Some(meshes), vec![build])
+        } else {
+            (None, Vec::new())
+        };
+        #[cfg(target_arch = "wasm32")]
+        let initialization = Vec::new();
+        let count = count + usize::from(drop_enabled);
+        let instances = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("floating hull poses"),
+            size: (size_of::<Instance>() * count) as u64,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let prepared = Prepared {
+            pipeline,
+            shadow,
+            secondary: surface
+                .secondary_surfaces
+                .iter()
+                .map(|view| {
+                    secondary::prepare(
+                        surface,
+                        view,
+                        Geometry::Floating,
+                        include_str!("draw/hull.wgsl"),
+                    )
+                })
+                .collect(),
+            vertices,
+            instances,
+            queue: surface.queue.clone(),
+            craft: 0..split,
+            float: split..end,
+            stone: end..total,
+            bounds,
+            #[cfg(not(target_arch = "wasm32"))]
+            rays,
+        };
+        Ok((prepared, initialization))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn prepare_ray_meshes(
+    device: &thrum_render::runtime::DeviceSite,
+    vertices: &wgpu::Buffer,
+    craft: Range<u32>,
+    float: Range<u32>,
+    stone: Range<u32>,
+) -> (RayMeshes, wgpu::CommandBuffer) {
+    let make = |label, count| {
+        let size = wgpu::BlasTriangleGeometrySizeDescriptor {
+            vertex_format: wgpu::VertexFormat::Float32x3,
+            vertex_count: count,
+            index_format: None,
+            index_count: None,
+            flags: wgpu::AccelerationStructureGeometryFlags::OPAQUE,
+        };
+        let blas = device.create_blas(
+            &wgpu::CreateBlasDescriptor {
+                label: Some(label),
+                flags: wgpu::AccelerationStructureFlags::PREFER_FAST_TRACE,
+                update_mode: wgpu::AccelerationStructureUpdateMode::Build,
+            },
+            wgpu::BlasGeometrySizeDescriptors::Triangles {
+                descriptors: vec![size.clone()],
+            },
+        );
+        (blas, size)
+    };
+    let (craft_blas, craft_size) = make("floating craft mesh structure", craft.end - craft.start);
+    let (float_blas, float_size) = make("floating buoy mesh structure", float.end - float.start);
+    let stone_pair =
+        (!stone.is_empty()).then(|| make("floating stone mesh structure", stone.end - stone.start));
+    let stride = size_of::<Vertex>() as u64;
+    let entry = |blas, size, first_vertex| wgpu::BlasBuildEntry {
+        blas,
+        geometry: wgpu::BlasGeometries::TriangleGeometries(vec![wgpu::BlasTriangleGeometry {
+            size,
+            vertex_buffer: vertices,
+            first_vertex,
+            vertex_stride: stride,
+            index_buffer: None,
+            first_index: None,
+            transform_buffer: None,
+            transform_buffer_offset: None,
+        }]),
+    };
+    let mut builds = vec![
+        entry(&craft_blas, &craft_size, craft.start),
+        entry(&float_blas, &float_size, float.start),
+    ];
+    if let Some((blas, size)) = &stone_pair {
+        builds.push(entry(blas, size, stone.start));
+    }
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("floating hull mesh structures"),
+    });
+    encoder.build_acceleration_structures(builds.iter(), []);
+    (
+        RayMeshes {
+            craft: craft_blas,
+            float: float_blas,
+            stone: stone_pair.map(|(blas, _)| blas),
+        },
+        encoder.finish(),
+    )
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn affine_transform(m: Matrix) -> [f32; 12] {
+    [
+        m[0][0], m[1][0], m[2][0], m[3][0], m[0][1], m[1][1], m[2][1], m[3][1], m[0][2], m[1][2],
+        m[2][2], m[3][2],
+    ]
 }
 
 impl SceneContribution for Draw {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn supports_candidate_preparation(&self) -> bool {
+        true
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prepare_candidate(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<thrum_render::contribution::ContributionCandidate, thrum_render::runtime::FrameError>
+    {
+        let (prepared, initialization) = self.stage(surface)?;
+        Ok(thrum_render::contribution::ContributionCandidate::new(
+            self.passes(),
+            self.effect_graph(),
+            move |draw: &mut Self| {
+                draw.previous.clear();
+                draw.prepared = Some(prepared);
+            },
+        )
+        .with_initialization(initialization))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn ray_instances(&self, instances: &mut thrum_render::contribution::RayInstances<'_>) {
+        let Some(prepared) = &self.prepared else {
+            return;
+        };
+        let Some(rays) = &prepared.rays else {
+            return;
+        };
+        let fleet = self.fleet.lock().expect("floating fleet");
+        for (index, body) in fleet.current.iter().take(self.visible_count).enumerate() {
+            let mesh = match body.hull {
+                Hull::Craft if !fleet.craft_present => continue,
+                Hull::Craft => &rays.craft,
+                Hull::Float => &rays.float,
+            };
+            if let Some(&model) = self.recorded.get(index) {
+                instances.offer(mesh, affine_transform(model), 0b11);
+            }
+        }
+        if let Some(stone) = &rays.stone
+            && let Some(&model) = self.recorded.get(fleet.current.len())
+        {
+            instances.offer(stone, affine_transform(model), 0b11);
+        }
+    }
+
     fn secondary_views_enabled(&self) -> bool {
         self.reflected
     }
@@ -159,75 +387,12 @@ impl SceneContribution for Draw {
         &mut self,
         surface: &SceneSurface<'_>,
     ) -> Result<(), thrum_render::runtime::FrameError> {
-        let device = surface.device;
-        let mut vertices = Vec::new();
-        craft(&mut vertices, self.craft_draft);
-        let split = u32::try_from(vertices.len()).map_err(|_| {
-            thrum_render::runtime::FrameError::InvalidState(
-                "floating mesh exceeds the vertex index range",
-            )
-        })?;
-        float(&mut vertices);
-        if self.float_scale.to_bits() != 1.0_f32.to_bits() {
-            for vertex in &mut vertices[split as usize..] {
-                vertex.position = vertex.position.map(|value| value * self.float_scale);
-            }
+        let (prepared, initialization) = self.stage(surface)?;
+        if !initialization.is_empty() {
+            surface.queue.submit(initialization);
         }
-        let end = u32::try_from(vertices.len()).map_err(|_| {
-            thrum_render::runtime::FrameError::InvalidState(
-                "floating mesh exceeds the vertex index range",
-            )
-        })?;
-        let pipeline = opaque_pipeline(surface, include_str!("draw/hull.wgsl"), Geometry::Floating);
-        let shadow = surface
-            .shadow
-            .map(|shadow| prepare_shadow(device, shadow, Geometry::Floating));
-        let (craft_vertices, float_vertices) = vertices.split_at(split as usize);
-        let bounds = [local_bounds(craft_vertices), local_bounds(float_vertices)];
-        let (count, drop_enabled) = {
-            let fleet = self.fleet.lock().expect("fleet");
-            (fleet.current.len(), fleet.stone.is_some())
-        };
-        if drop_enabled {
-            stone_mesh(&mut vertices);
-        }
-        let total = u32::try_from(vertices.len()).expect("bounded solid mesh");
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("floating hull geometry"),
-            contents: bytemuck::cast_slice(&vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let count = count + usize::from(drop_enabled);
-        let instances = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("floating hull poses"),
-            size: (size_of::<Instance>() * count) as u64,
-            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
         self.previous.clear();
-        self.prepared = Some(Prepared {
-            pipeline,
-            shadow,
-            secondary: surface
-                .secondary_surfaces
-                .iter()
-                .map(|view| {
-                    secondary::prepare(
-                        surface,
-                        view,
-                        Geometry::Floating,
-                        include_str!("draw/hull.wgsl"),
-                    )
-                })
-                .collect(),
-            vertices,
-            instances,
-            queue: surface.queue.clone(),
-            craft: 0..split,
-            float: split..end,
-            stone: end..total,
-            bounds,
-        });
+        self.prepared = Some(prepared);
         Ok(())
     }
 

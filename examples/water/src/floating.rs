@@ -11,8 +11,8 @@ pub(crate) use scene::{
 
 use glam::{DQuat, DVec2, DVec3};
 pub use scene::{
-    FloatingScene, OPTICS_COST_CASTER, WakeDemo, WakeView, WhitewaterDemo, build, build_optics_arm,
-    build_paired, build_wake, build_wake_paired,
+    CraftAndFloats, FloatingScene, OPTICS_COST_CASTER, WakeDemo, WakeView, WhitewaterDemo, build,
+    build_optics_arm, build_paired, build_wake, build_wake_paired,
 };
 use std::time::Duration;
 use thrum_sea_model::{LongWaves, Spectrum};

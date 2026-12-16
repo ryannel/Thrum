@@ -489,6 +489,21 @@ impl Water {
         }
     }
 
+    /// Compute the effective profile for a device's quality support without mutating accepted state.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn effective_profile_for(&self, support: quality::Support) -> Profile {
+        if self.quality_support == support {
+            return self.profile;
+        }
+        let resolved = quality::resolve(self.quality.asked, self.present(), support);
+        let runs = resolved.runs;
+        let mut profile = self.requested;
+        profile.scene_mirror &= runs.level(quality::Setting::Reflections) > 0;
+        profile.caustics &= runs.level(quality::Setting::Caustics) > 0;
+        profile.shafts &= runs.level(quality::Setting::Shafts) > 0;
+        profile
+    }
+
     /// Resolve the asked selection and set the effective profile and every knob from it.
     fn apply_quality(&mut self) {
         let resolved = quality::resolve(self.quality.asked, self.present(), self.quality_support);
@@ -1150,114 +1165,90 @@ fn surf_cache_bounds(
         .then_some([lo, hi, horizontal.next_up()])
 }
 
-impl SceneContribution for Water {
-    fn secondary_view_slots(&self) -> Vec<thrum_render::contribution::SecondaryViewSlot> {
-        if self.profile.scene_mirror {
-            optics::mirror::slots()
-        } else {
-            Vec::new()
-        }
-    }
+struct PreviousReport {
+    interaction: Option<interaction::Report>,
+    foam: Option<foam::Report>,
+    foam_pattern_invalidations: u64,
+}
 
-    #[cfg(not(target_arch = "wasm32"))]
-    fn secondary_resize_job(
+impl Water {
+    fn prepare_state(
         &self,
-    ) -> Result<
-        Option<thrum_render::contribution::SecondaryResizeJob>,
-        thrum_render::runtime::FrameError,
-    > {
-        Ok(self
-            .prepared
-            .as_ref()
-            .and_then(prepare::Prepared::mirror_resize_job))
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn extent_resize_job(
-        &self,
-        extent: [u32; 2],
-        resize_secondary: bool,
-    ) -> Result<
-        Option<thrum_render::contribution::ExtentResizeJob>,
-        thrum_render::runtime::FrameError,
-    > {
-        Ok(self
-            .prepared
-            .as_ref()
-            .and_then(|p| p.resize_job(Some(extent), resize_secondary)))
-    }
-
-    fn passes(&self) -> ContributionPasses {
-        ContributionPasses {
-            upload: true,
-            compute: false,
-        }
-    }
-    fn needs_render_capacity(&self, extent: [u32; 2]) -> bool {
-        self.prepared.as_ref().is_some_and(|p| {
-            p.overlay_depth
-                .as_ref()
-                .is_some_and(|depth| depth.needs_capacity(extent))
-                || p.lens_history
-                    .as_ref()
-                    .is_some_and(|lens| lens.needs_capacity(extent))
-        })
-    }
-
-    fn rebuild(
-        &mut self,
         surface: &SceneSurface<'_>,
-    ) -> Result<(), thrum_render::runtime::FrameError> {
-        let support = quality::Support::from_limits(&surface.limits);
-        if self.quality_support != support {
-            self.quality_support = support;
-            self.apply_quality();
-        }
-        let carried = self.carried.take().map(|state| *state);
+        profile: Profile,
+        carried: Option<prepare::Carried>,
+    ) -> Result<(prepare::Prepared, PreviousReport), thrum_render::runtime::FrameError> {
         let map = self.map.lock().map_err(|_| {
             thrum_render::runtime::FrameError::Scene(WaterError::UnavailableMap.to_string())
         })?;
-        let (interaction, foam, foam_pattern_invalidations) = {
+        let previous_report = {
             let report = self.report.lock().expect("water report");
-            (
-                report.interaction,
-                report.foam,
-                report.foam_pattern_invalidations,
-            )
+            PreviousReport {
+                interaction: report.interaction,
+                foam: report.foam,
+                foam_pattern_invalidations: report.foam_pattern_invalidations,
+            }
         };
-        self.prepared = Some(
-            prepare::new(
-                surface,
-                (self.profile, self.projection),
-                &map,
-                self.mapped,
-                self.spectrum.long.len(),
-                (
-                    self.live_waves.is_some(),
-                    self.crest_wind.is_some(),
-                    (!self
-                        .flow
-                        .as_ref()
-                        .is_some_and(|f| f.inspection == Some(RiverInspection::Rectangle)))
-                    .then_some(self.offshore_base[0]),
-                ),
-                self.overlay.as_ref(),
-                self.query.clone(),
-                self.interaction.clone(),
-                interaction,
-                self.foam
-                    .clone()
-                    .map(|whitewater| (whitewater, foam.unwrap_or_default())),
-                (
-                    self.surf_tap.as_ref().is_some_and(|tap| tap.1),
-                    self.lens_tap.as_ref(),
-                    self.river_tap.is_some(),
-                ),
-                (self.falls.as_ref(), self.gather_tap.as_ref()),
-                (self.spray(), carried, self.foam_pattern.is_some()),
-            )
-            .map_err(thrum_render::runtime::FrameError::Scene)?,
-        );
+        let prepared = prepare::new(
+            surface,
+            (profile, self.projection),
+            &map,
+            self.mapped,
+            self.spectrum.long.len(),
+            (
+                self.live_waves.is_some(),
+                self.crest_wind.is_some(),
+                (!self
+                    .flow
+                    .as_ref()
+                    .is_some_and(|f| f.inspection == Some(RiverInspection::Rectangle)))
+                .then_some(self.offshore_base[0]),
+            ),
+            self.overlay.as_ref(),
+            self.query.clone(),
+            self.interaction.clone(),
+            previous_report.interaction,
+            self.foam
+                .clone()
+                .map(|whitewater| (whitewater, previous_report.foam.unwrap_or_default())),
+            (
+                self.surf_tap.as_ref().is_some_and(|tap| tap.1),
+                self.lens_tap.as_ref(),
+                self.river_tap.is_some(),
+            ),
+            (self.falls.as_ref(), self.gather_tap.as_ref()),
+            (self.spray(), carried, self.foam_pattern.is_some()),
+        )
+        .map_err(thrum_render::runtime::FrameError::Scene)?;
+        Ok((prepared, previous_report))
+    }
+
+    fn install_prepared(
+        &mut self,
+        prepared: prepare::Prepared,
+        PreviousReport {
+            interaction,
+            foam,
+            foam_pattern_invalidations,
+        }: PreviousReport,
+    ) {
+        if let Some(mailbox) = &self.query
+            && prepared.query.is_some()
+        {
+            mailbox.set_rain_tracks(prepared.map.as_ref());
+        }
+        if let Some(tap) = &self.lens_tap
+            && prepared.lens_history.is_some()
+        {
+            tap.clear();
+        }
+        if self.falls.is_some()
+            && let Some(tap) = &self.gather_tap
+            && let Some(gather) = &prepared.gather
+        {
+            tap.publish(gather.witness.clone());
+        }
+        self.prepared = Some(prepared);
         *self.report.lock().expect("water report") = WaterReport {
             quality: Some(self.quality.clone()),
             kernel_path: Some("portable-wgsl"),
@@ -1333,6 +1324,109 @@ impl SceneContribution for Water {
                 .and_then(|prepared| prepared.shafts.as_ref())
                 .map(|shafts| shafts.texture().clone());
         }
+    }
+}
+
+impl SceneContribution for Water {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn supports_candidate_preparation(&self) -> bool {
+        true
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prepare_candidate(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<thrum_render::contribution::ContributionCandidate, thrum_render::runtime::FrameError>
+    {
+        let support = quality::Support::from_limits(&surface.limits);
+        let profile = self.effective_profile_for(support);
+        let (prepared, previous_report) = self.prepare_state(surface, profile, None)?;
+        let graph = prepared.graph();
+        let draw_targets = prepared
+            .caustics
+            .as_ref()
+            .map_or_default(caustics::Caustics::draw_targets);
+        Ok(thrum_render::contribution::ContributionCandidate::new(
+            self.passes(),
+            graph,
+            move |water: &mut Self| {
+                if water.quality_support != support {
+                    water.quality_support = support;
+                    water.apply_quality();
+                }
+                water.carried = None;
+                water.install_prepared(prepared, previous_report);
+            },
+        )
+        .with_effect_draw_targets(draw_targets))
+    }
+
+    fn secondary_view_slots(&self) -> Vec<thrum_render::contribution::SecondaryViewSlot> {
+        if self.profile.scene_mirror {
+            optics::mirror::slots()
+        } else {
+            Vec::new()
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn secondary_resize_job(
+        &self,
+    ) -> Result<
+        Option<thrum_render::contribution::SecondaryResizeJob>,
+        thrum_render::runtime::FrameError,
+    > {
+        Ok(self
+            .prepared
+            .as_ref()
+            .and_then(prepare::Prepared::mirror_resize_job))
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn extent_resize_job(
+        &self,
+        extent: [u32; 2],
+        resize_secondary: bool,
+    ) -> Result<
+        Option<thrum_render::contribution::ExtentResizeJob>,
+        thrum_render::runtime::FrameError,
+    > {
+        Ok(self
+            .prepared
+            .as_ref()
+            .and_then(|p| p.resize_job(Some(extent), resize_secondary)))
+    }
+
+    fn passes(&self) -> ContributionPasses {
+        ContributionPasses {
+            upload: true,
+            compute: false,
+        }
+    }
+    fn needs_render_capacity(&self, extent: [u32; 2]) -> bool {
+        self.prepared.as_ref().is_some_and(|p| {
+            p.overlay_depth
+                .as_ref()
+                .is_some_and(|depth| depth.needs_capacity(extent))
+                || p.lens_history
+                    .as_ref()
+                    .is_some_and(|lens| lens.needs_capacity(extent))
+        })
+    }
+
+    fn rebuild(
+        &mut self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<(), thrum_render::runtime::FrameError> {
+        let support = quality::Support::from_limits(&surface.limits);
+        if self.quality_support != support {
+            self.quality_support = support;
+            self.apply_quality();
+        }
+        let carried = self.carried.take().map(|state| *state);
+        let (prepared, previous_report) = self.prepare_state(surface, self.profile, carried)?;
+        self.install_prepared(prepared, previous_report);
         Ok(())
     }
     fn stage_reprepare(&mut self, sun_path: Option<&mut thrum_render::sun_path::SunPathProvider>) {

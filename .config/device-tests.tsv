@@ -1947,8 +1947,6 @@ thrum-render::ray_governor_gpu	ray_effects_step_by_governor_tier_without_allocat
 thrum-render::ray_hit_radiance_gpu	radiance_at_a_hit_matches_scene_geometry_lighting_motion_edits_and_mask	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_hit_radiance_gpu.rs
 thrum-render::ray_hit_radiance_selection_gpu	hit_radiance_selection_fallback_and_device_replacement	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_hit_radiance_selection_gpu.rs
 thrum-render::ray_instances_seam	metal::a_contribution_offers_scene_membership_after_upload_without_any_draw	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_instances_seam.rs
-thrum-render::ray_instances_seam	metal::traced_view_distinguishes_adjoining_coplanar_placements	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_instances_seam.rs
-thrum-render::ray_instances_seam	metal::visual_replacement_on_the_same_device_reuses_prepared_meshes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_instances_seam.rs
 thrum-render::ray_lamp_shadow_gpu	metal::direct_lamps_obey_distance_overlap_and_quality	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_lamp_shadow_gpu.rs
 thrum-render::ray_quality_knobs_gpu	ray_quality_knobs_declare_and_respect_invalidation_without_allocating	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_quality_knobs_gpu.rs
 thrum-render::ray_request_gpu	metal::mac_launch_admits_rays_and_keeps_the_original_recipe_on_fallback	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/ray_request_gpu.rs
@@ -2910,6 +2908,8 @@ water-scene::it	inland_floating_gpu::lake_remains_sheltered_in_the_gale_and_sett
 water-scene::it	inland_floating_gpu::query_current_carries_a_float_and_the_dry_bank_stops_it	device	workspace	examples/water/tests/inland_floating_gpu.rs
 water-scene::it	level_gpu::stage_raises_the_surface_by_two_metres	device	workspace	examples/water/tests/level_gpu.rs
 water-scene::it	portable_ground_band_gpu::water_fits_the_portable_binding_budget_under_ground_weather	device	workspace	examples/water/tests/portable_ground_band_gpu.rs
+water-scene::it	ray_admission_gpu::water_scene_admits_ray_structure_fallback_resize_and_device_replacement	device	workspace	examples/water/tests/ray_admission_gpu.rs
+water-scene::it	ray_instances_gpu::craft_and_floats_appear_and_move_in_ray_structure_without_water_surface	device	workspace	examples/water/tests/ray_instances_gpu.rs
 water-scene::it	river_shade_gpu::wall_shadow_cuts_direct_sun_on_river_and_foam_while_keeping_sky_light	device	workspace	examples/water/tests/river_shade_gpu.rs
 water-scene::it	scene_gpu::optics_sun_edits_keep_the_submitted_camera_independent	device	workspace	examples/water/tests/scene_gpu.rs
 water-scene::it	scene_gpu::scene_ticks_and_declares_one_water_contribution	device	workspace	examples/water/tests/scene_gpu.rs

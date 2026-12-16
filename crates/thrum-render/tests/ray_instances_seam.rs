@@ -222,15 +222,14 @@ mod metal {
                 [list[1].slot + 1, 0]
             );
         });
+        traced_view_distinguishes_adjoining_coplanar_placements(&gpu);
+        visual_replacement_on_the_same_device_reuses_prepared_meshes(&gpu);
     }
     }
 
-    thrum_test_support::macos_gpu_test! {
-    fn traced_view_distinguishes_adjoining_coplanar_placements() {
-        let Some(gpu) = ray_support::support::gate("traced view instance identity") else {
-            return;
-        };
-        let (device, queue, caps) = ray_support::support::device(&gpu, "ray-query", 1);
+    #[cfg(target_os = "macos")]
+    fn traced_view_distinguishes_adjoining_coplanar_placements(gpu: &thrum_test_support::Gpu) {
+        let (device, queue, caps) = ray_support::support::device(gpu, "ray-query", 1);
         let mut scene = SyntheticScene::grid(1).expect("scene");
         scene.ray_structure = true;
         scene.view = SyntheticView::perspective(
@@ -322,18 +321,11 @@ mod metal {
                 );
             }
         }
-        println!(
-            "coplanar placement RGBA8: near {left:?} {right:?}, far {far_left:?} {far_right:?}, sky {sky:?}"
-        );
-    }
     }
 
-    thrum_test_support::macos_gpu_test! {
-    fn visual_replacement_on_the_same_device_reuses_prepared_meshes() {
-        let Some(gpu) = ray_support::support::gate("ray mesh visual replacement") else {
-            return;
-        };
-        let (_, queue, caps) = ray_support::support::device(&gpu, "ray-query", 1);
+    #[cfg(target_os = "macos")]
+    fn visual_replacement_on_the_same_device_reuses_prepared_meshes(gpu: &thrum_test_support::Gpu) {
+        let (_, queue, caps) = ray_support::support::device(gpu, "ray-query", 1);
         let caps = caps.with_ray_preparation_observation();
         let mut scene = SyntheticScene::grid(1).expect("scene");
         scene.ray_structure = true;
@@ -372,7 +364,5 @@ mod metal {
         assert!(probe.take_recorded().is_empty());
         assert_eq!(host.capture_pixels().expect("replaced frame"), before);
         assert!(probe.take_recorded().is_empty());
-        println!("same-device visual preparation and first frame built zero mesh structures");
-    }
     }
 }

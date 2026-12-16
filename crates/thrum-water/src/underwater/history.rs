@@ -25,6 +25,10 @@ impl LensTap {
     pub fn latest(&self) -> Option<(wgpu::Texture, u32)> {
         self.0.lock().expect("water lens tap").clone()
     }
+
+    pub(crate) fn clear(&self) {
+        *self.0.lock().expect("water lens tap") = None;
+    }
 }
 
 const COVERAGE: u32 = 37;
@@ -74,9 +78,6 @@ pub(crate) struct History {
 impl History {
     pub(super) const PARAMETERS: u32 = 36;
     pub(crate) fn new(surface: &SceneSurface<'_>, tap: Option<&LensTap>) -> Self {
-        if let Some(tap) = tap {
-            *tap.0.lock().expect("water lens tap") = None;
-        }
         let device = surface.device;
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("water lens history inputs"),

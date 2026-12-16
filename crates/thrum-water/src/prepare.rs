@@ -772,7 +772,6 @@ pub(super) fn new(
     let query = if let Some(query) = carried.query {
         Some(query)
     } else if let Some(mailbox) = mailbox {
-        mailbox.set_rain_tracks(map_gpu.as_ref());
         let rivers = map_gpu.as_ref().is_some_and(MapGpu::has_rivers);
         query::validate(
             profile.query.expect("enabled query limits"),
