@@ -644,7 +644,7 @@
     {
       "id": "WP8",
       "name": "A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "The world a shipped game's ray-traced reflection shows on its default setting, as Unreal's Lumen reflections do from their surface cache: recognisably the same scene under the same Sun, shadow and sky, with flat surface colour in place of texture, and nothing black, missing, leaking or a frame late.",
       "items": [
