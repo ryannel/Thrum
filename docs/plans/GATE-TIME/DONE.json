@@ -1798,7 +1798,7 @@
     {
       "id": "WP48",
       "name": "Guard refusal controls move to main, and merge selection stops at one dev-dependency hop and active Cargo features",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "As disciplined as a dependency graph Cargo itself would draw: the merge check runs only what a change can compile or read, and refusal-fixture self-tests run on main rather than holding the merge queue.",
       "items": [
         {
@@ -1808,8 +1808,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP48/record.md#wp481--guard-refusal-controls-merge_verifypy-cleanup-and-shape-suite-deduplication (commit c19344a2969408adf384c9fd66e80c79c724c264; step_selection, merge_tier_trim, and 23 tests in scripts/test_merge_verify.py pass)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md"
         },
         {
           "id": "WP48.2",
@@ -1818,22 +1818,29 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP48/record.md#wp482--one-hop-dev-dependency-reach-feature-scoped-guardsuite-inputs-and-config-tier-list-rules (commit c19344a2969408adf384c9fd66e80c79c724c264; narrow_merge_reach passes on the live workspace graph and proof-reuse fixture)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md"
         },
         {
           "id": "WP48.3",
           "statement": "On this Mac beside builders, paired warm runs of `THRUM_MERGE_CACHE=0 THRUM_MERGE_VERIFY=1 ./dev check` on the commit before this work and with it record the wall time, load, selected package count and step times for the two 14 December incident shapes: (1) a one-line change in `crates/thrum-render/src/atmosphere/`, and (2) a change touching `scripts/sim2d_profile.py` and `.config/long-tests.txt`. With this work, (1) runs neither `2D profile guard` nor `test_game_rules.py` and selects fewer than 40 packages, (2) runs `sim2d_profile.py check` without `controls`, skips `Selection::Whole` and invokes `test_shape_rules.py` and `test_shape_ratchet.py` once through `test_repo_check.py`, and both shapes finish faster than before. One committed-candidate run of `THRUM_MERGE_VERIFY=1 ./dev check` (or a fixture checkout prepared by `scripts/merge_verify.py` if `merge-cargo-v3` is busy) verifies that `tmp/sim2d/profile-controls` is removed during checkout preparation, and `./dev check-all`'s step dispatch still runs both `sim2d_profile.py controls` and `sdk_surface.py controls`. `ORCHESTRATE.md` and `CONTRIBUTING.md` state that guard refusal controls run in `./dev check-all` on main, that package selection crosses one `dev-dependency` hop and guard/suite reach follows active features, and which files remain shared inputs. Record: the paired before-and-after logs, load and step-time comparison table, and cache-cleanup verification log, in the evidence folder.",
           "ask": "From the recorded logs: do the paired before-and-after runs use the same warm build setup, report the load during each run, and show wall-time and step-time drops on both the `thrum-render` change (no `2D profile guard`, no `test_game_rules.py`, fewer than 40 selected packages) and the `sim2d_profile.py` + `.config/long-tests.txt` change (no `controls`, no whole-workspace fallback, shape suites run once)? Does `./dev check-all` still run `sim2d_profile.py controls` and `sdk_surface.py controls` while `steps::select` still marks touched guard-control inputs for main-tier callers, and do `selection::select` and `--check-proof` still share one `package_inputs` function? Do `ORCHESTRATE.md` and `CONTRIBUTING.md` match the built rules?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP48/record.md#wp483--paired-warm-timing-record-cache-cleanup-and-documentation (before-shape1-atmosphere-cold.log, before-shape1-atmosphere.log, before-shape2-sim2d-longtests.log at 9a6792d21 vs after-shape1-atmosphere.log, after-shape2-sim2d-longtests.log at c19344a29; cache-cleanup-verify.log)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Shape 1 timing pair compares a cold before-run with a warm after-run",
+          "item": "WP48.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP49",

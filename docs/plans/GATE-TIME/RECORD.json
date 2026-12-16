@@ -4317,7 +4317,39 @@
     },
     "WP48": {
       "definitions": "3ee8381bb602b9140f74960aeaad0cf3a74df00a11c313aeb87617066f8deeea",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "dd24cca6c18ee8455b90619db39c78d2c25efd1a",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md",
+          "items": {
+            "WP48.1": "pass",
+            "WP48.2": "pass",
+            "WP48.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Shape 1 timing pair compares a cold before-run with a warm after-run",
+              "item": "WP48.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP48 fails on one Must Fix in `WP48.3`. The implementation and guard tests for `WP48.1` and `WP48.2` \u2014 moving guard refusal controls to `./dev check-all`, removing `PROFILE_CONTROLS` retention from `scripts/merge_verify.py`, deduplicating the embedded shape suites, bounding `package_inputs` to one `dev-dependency` hop, scoping guard and suite package reach to active Cargo features, and moving the three `.config/` tier lists out of `SHARED_INPUTS` \u2014 are sound and pass, and the documentation and Shape 2 warm timing pair meet `WP48.3`. However, Shape 1's recorded before-and-after table in `WP48/record.md` compares a cold `BEFORE` build (`1,060` Cargo compilations from an empty module build cache) against a warm `AFTER` build (`59` compilations) after two overlapping `BEFORE` warm invocations collided on the admission queue and log file, so `WP48.3`'s paired warm timing requirement is not met for Shape 1.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 20505171,
+            "output": 96667,
+            "turns": 1
+          },
+          "at": "2026-12-16T06:22:07Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fi",
