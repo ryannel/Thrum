@@ -345,7 +345,15 @@ leaves the cloud before this limit.
 A separate ground projection writes the existing Sun optical-depth product. The sky-light cube
 and the depth-limited player view read the same filtered field. Only the player view takes the
 camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.
-The ordinary cloud compositor supplies the weather displacement to scene reconstruction.
+The camera trace also records distance and the share of extinction due to
+shallow convection. Accumulate both as opacity-weighted moments so filtering with
+an empty ray preserves the correct depth and drift. The compositor uses hardware
+linear filtering for continuous sky. A stopped neighbour switches it to a
+four-tap gather that excludes foreground stops. Over geometry use the nearest
+trace and test its depth against the full-resolution surface. The two travel
+vectors come from the last submitted origins of the mixed layer and the line.
+A front can sweep across slower-moving air. A single vector per pixel still
+approximates vertical motion, shear and overlapping layers.
 
 The three `cloud front quality` settings take 30%, 40% or 50% of each internal render dimension
 and minimum occupied steps of 187, 113 or 67 m. All keep the lighting, shadows, rain and fine

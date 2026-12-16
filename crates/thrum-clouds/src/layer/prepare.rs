@@ -791,15 +791,6 @@ pub(super) fn compose(
         entries: &[uniform_entry, sampled[0], sampled[1]],
     });
     let compose_group = super::temporal::compose_group(device, params, textures, &compose_layout);
-    let compose_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some(COMPOSE),
-        bind_group_layouts: &[
-            Some(surface.view_layout),
-            Some(input),
-            Some(&compose_layout),
-        ],
-        immediate_size: 0,
-    });
     let compose_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(COMPOSE),
         source: wgpu::ShaderSource::Wgsl(
@@ -811,6 +802,24 @@ pub(super) fn compose(
             )
             .into(),
         ),
+    });
+    let compose = compose_pipeline(surface, input, &compose_layout, &compose_shader);
+    (compose, compose_group, compose_layout.into_raw())
+}
+
+/// The carrier of a sky ray can differ. The colour, motion and reactive
+/// attachments all have the same blend contract at this boundary.
+pub(super) fn compose_pipeline(
+    surface: &SceneSurface<'_>,
+    input: &wgpu::BindGroupLayout,
+    compose_layout: &wgpu::BindGroupLayout,
+    compose_shader: &wgpu::ShaderModule,
+) -> wgpu::RenderPipeline {
+    let device = surface.device;
+    let compose_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some(COMPOSE),
+        bind_group_layouts: &[Some(surface.view_layout), Some(input), Some(compose_layout)],
+        immediate_size: 0,
     });
     let mut targets = surface.color_formats.map(|format| {
         Some(wgpu::ColorTargetState {
@@ -846,11 +855,11 @@ pub(super) fn compose(
             alpha: wgpu::BlendComponent::REPLACE,
         });
     }
-    let compose = device.render(&wgpu::RenderPipelineDescriptor {
+    device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(COMPOSE),
         layout: Some(&compose_pipeline_layout),
         vertex: wgpu::VertexState {
-            module: &compose_shader,
+            module: compose_shader,
             entry_point: Some("vertex"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             buffers: &[],
@@ -859,15 +868,14 @@ pub(super) fn compose(
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
-            module: &compose_shader,
+            module: compose_shader,
             entry_point: Some("fragment"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             targets: &targets,
         }),
         multiview_mask: None,
         cache: None,
-    });
-    (compose, compose_group, compose_layout.into_raw())
+    })
 }
 
 fn field_pipeline(

@@ -539,6 +539,7 @@ thrum-cloud-model::it	visibility::identical_footprints_do_not_make_identical_vis
 thrum-clouds	ground::tests::ground_density_records_match_the_shader	cpu	workspace	crates/thrum-clouds/src/ground.rs
 thrum-clouds	layer::front::grid::tests::tile_index_lists_every_intersecting_support_and_clears_on_reset	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::front::grid::tests::view_lighting_and_deposition_shaders_agree_on_the_gpu_records	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
+thrum-clouds	layer::front::tests::history_travel_follows_the_air_separately_from_the_front	cpu	workspace	crates/thrum-clouds/src/layer/front.rs
 thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_storage_changes	device	workspace	crates/thrum-clouds/src/layer/tests/history.rs
 thrum-clouds	layer::tests::refresh_cycle_equal_cycle_change_over_different_tick_counts_decides_alike	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::refresh_cycle_keeps_stride_two_and_history_through_5s_ramp_at_60_and_120_hz	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs

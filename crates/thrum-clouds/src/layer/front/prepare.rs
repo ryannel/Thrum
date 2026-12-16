@@ -179,6 +179,60 @@ fn propagate(
     (light, shadow)
 }
 
+pub(super) fn compose_source() -> String {
+    [
+        include_str!("../params.wgsl"),
+        include_str!("../view.wgsl"),
+        include_str!("compose.wgsl"),
+    ]
+    .join("\n")
+}
+
+fn compose(
+    surface: &SceneSurface<'_>,
+    params: &wgpu::Buffer,
+    targets: &[wgpu::TextureView; 2],
+    filter: &wgpu::Sampler,
+    input: &wgpu::BindGroupLayout,
+) -> (wgpu::RenderPipeline, wgpu::BindGroup) {
+    let device = surface.device;
+    let texture = |i| {
+        binding::texture(
+            i,
+            Stage::FRAGMENT,
+            wgpu::TextureSampleType::Float { filterable: true },
+            View::D2Array,
+        )
+    };
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some(layer::COMPOSE),
+        entries: &[
+            binding::uniform(0, Stage::FRAGMENT, params.size()),
+            texture(1),
+            texture(2),
+            binding::sampler(3, Stage::FRAGMENT, wgpu::SamplerBindingType::Filtering),
+        ],
+    });
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(layer::COMPOSE),
+        layout: &layout,
+        entries: &[
+            buf(0, params),
+            tex(1, &targets[0]),
+            tex(2, &targets[1]),
+            sampler(3, filter),
+        ],
+    });
+    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(layer::COMPOSE),
+        source: wgpu::ShaderSource::Wgsl(compose_source().into()),
+    });
+    (
+        layer::prepare::compose_pipeline(surface, input, &layout, &shader),
+        group,
+    )
+}
+
 fn field_kernels(
     device: &DeviceSite,
     params: &wgpu::Buffer,
@@ -306,7 +360,6 @@ impl Sky {
         };
         let shared_filter =
             |index| binding::sampler(index, Stage::COMPUTE, wgpu::SamplerBindingType::Filtering);
-        let profile_entry = binding::uniform(0, Stage::COMPUTE | Stage::FRAGMENT, view.size());
         let format = wgpu::TextureFormat::Rgba16Float;
         let slots = [
             binding::uniform(0, Stage::COMPUTE, params.size()),
@@ -373,22 +426,7 @@ impl Sky {
             ],
             &entries[..8],
         );
-        let (compose, blend, _) = layer::prepare::compose(
-            surface,
-            &view,
-            &transport,
-            profile_entry,
-            |i, _| {
-                binding::texture(
-                    i,
-                    Stage::FRAGMENT,
-                    wgpu::TextureSampleType::Float { filterable: false },
-                    View::D2Array,
-                )
-            },
-            &input,
-            false,
-        );
+        let (compose, blend) = compose(surface, &view, &targets, &filter, &input);
         Ok((
             Gpu {
                 queue: surface.queue.clone(),

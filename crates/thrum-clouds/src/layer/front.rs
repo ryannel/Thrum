@@ -51,6 +51,28 @@ struct Kernel {
     group: wgpu::BindGroup,
 }
 
+#[derive(Clone, Copy)]
+struct Origins {
+    line: [f32; 2],
+    air: Option<[f32; 2]>,
+}
+
+impl Origins {
+    fn drift(self, prior: Option<Self>) -> [f32; 4] {
+        let past = prior.unwrap_or(self);
+        let [dx, dz] = self
+            .air
+            .zip(past.air)
+            .map_or([0.0; 2], |(a, b)| [a[0] - b[0], a[1] - b[1]]);
+        [
+            dx,
+            dz,
+            self.line[0] - past.line[0],
+            self.line[1] - past.line[1],
+        ]
+    }
+}
+
 struct Gpu {
     queue: wgpu::Queue,
     generation: u64,
@@ -81,8 +103,8 @@ struct Gpu {
     capacity: [u32; 2],
     active: [u32; 2],
     field: Option<FrontFrame>,
-    previous: Option<[f32; 3]>,
-    pending: Option<[f32; 3]>,
+    previous: Option<Origins>,
+    pending: Option<Origins>,
     report: FrontReport,
 }
 
@@ -440,10 +462,16 @@ impl Gpu {
                 + size_of_val(&self.bins.sources[..]) as u64
                 + size_of_val(&self.bins.indices[..]) as u64,
         };
-        self.pending = active.then_some([x, y, z]);
-        let past = self.previous.unwrap_or([x, y, z]);
+        let now = Origins {
+            line: [x, z],
+            air: sample.and_then(FrontFrame::mixed_layer).map(|a| {
+                let [u, _, v] = a.origin();
+                [u as f32, v as f32]
+            }),
+        };
+        self.pending = active.then_some(now);
         let view = Uniform {
-            drift: [0.0, 0.0, x - past[0], z - past[2]],
+            drift: now.drift(self.previous),
             temporal: [
                 u32::from(!frame.history_reset && self.previous.is_some()),
                 0,
@@ -463,5 +491,29 @@ impl Gpu {
             .write_buffer(&self.mapping, 0, bytemuck::bytes_of(&mapping));
         self.queue
             .write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Origins;
+
+    #[test]
+    fn history_travel_follows_the_air_separately_from_the_front() {
+        let a = Origins {
+            line: [20.0, -60.0],
+            air: Some([10.0, -10.0]),
+        };
+        let b = Origins {
+            line: [26.0, -42.0],
+            air: Some([17.0, -11.0]),
+        };
+        assert_eq!(a.drift(None), [0.0; 4]);
+        assert_eq!(b.drift(Some(a)), [7.0, -1.0, 6.0, 18.0]);
+        assert_eq!(b.drift(Some(b)), [0.0; 4]);
+        assert_eq!(
+            b.drift(Some(Origins { air: None, ..a })),
+            [0.0, 0.0, 6.0, 18.0]
+        );
     }
 }

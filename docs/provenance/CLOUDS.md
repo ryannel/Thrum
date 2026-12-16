@@ -4,6 +4,12 @@ This is CLOUDS's record of what it copied or translated, from where and under wh
 keep current. It was first copied from `PROVENANCE.md` in CLOUDS's working folder,
 `.orchestrate/evidence/CLOUDS/`. The `design-proof/` and `M1-` files it names are kept in that working folder.
 
+The [convective front](../plans/CLOUDS/DESIGN.md#a-storm-moving-across-the-valley)
+uses original Rust and WGSL. Its design cites the meteorological and rendering
+references used for the model. The two Thrum profiles reuse the engine's own
+cloud detail and atmosphere products. No external shader, sky image or
+simulation data was copied.
+
 M2 translates the local CPU weather rules to WGSL and implements the approved
 Weather/Shade design. It copies no Broadsides file and adds no third-party asset.
 

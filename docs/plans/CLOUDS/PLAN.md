@@ -10,9 +10,11 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 ## Weather-front delivery
 
 Qualify [fronts](DESIGN.md#a-storm-moving-across-the-valley) over land and sea. Inspect rain,
-rolling motion, shadow, reflections and breakup. Time every setting on Metal and Chrome with
-capture off.
-
+rolling motion, shadow, reflections and breakup. Follow a continuous player turn from
+the clear sector under the shelf and out into broken cloud. Check play speed and
+accelerated weather separately. Resolve flat shadowed undersides and verify night
+lighting. Repeat the first 1080p cost samples at the showcase extent for every setting
+on Metal and Chrome with capture off. Keep the paired cloud-off controls.
 
 ## Open for the human
 

@@ -373,11 +373,12 @@ fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> AerialStub {
 }
 fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
 ";
-        for source in [
-            shader() + include_str!("fill.wgsl"),
-            shader() + include_str!("light.wgsl"),
-            view_source(environment, false),
-            view_source(environment, true),
+        for (source, uses_field) in [
+            (shader() + include_str!("fill.wgsl"), true),
+            (shader() + include_str!("light.wgsl"), true),
+            (view_source(environment, false), true),
+            (view_source(environment, true), true),
+            (super::super::prepare::compose_source(), false),
         ] {
             let module = naga::front::wgsl::parse_str(&source)
                 .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
@@ -387,6 +388,9 @@ fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
             )
             .validate(&module)
             .expect("valid front WGSL");
+            if !uses_field {
+                continue;
+            }
             for (name, size) in [
                 ("FrontParams", size_of::<super::Parameters>()),
                 ("SourceParcel", size_of::<SourceParcel>()),

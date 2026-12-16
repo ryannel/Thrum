@@ -23,5 +23,8 @@ fn weather_view(@builtin(global_invocation_id) id: vec3<u32>) {
         light=light*air.transmission+air.scatter*opacity;
     }
     textureStore(output_light,id.xy,0,vec4(light*environment_storage_scale(),trace.transmission));
-    textureStore(output_front,id.xy,0,vec4(trace.distance*0.001,opacity,opacity*0.19,1.0));
+    // Opacity-weighted position and share of shallow convection stay
+    // meaningful after linear filtering across neighbouring clear rays.
+    let marker=select(0.0,1.0,depth>0.0);
+    textureStore(output_front,id.xy,0,vec4(trace.distance*0.001*opacity,opacity,trace.thermal,marker));
 }

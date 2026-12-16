@@ -13,6 +13,7 @@ struct Passage {
     light: vec3<f32>,
     transmission: f32,
     distance: f32,
+    thermal: f32,
 }
 
 fn sample_bank(p:vec3<f32>) -> vec4<f32> {
@@ -50,7 +51,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let ray=frontal_direction(direction,storm);
     let bounds=intervals(origin,ray,storm);
     let end=min(limit,bounds.y);
-    var total=Passage(vec3(0.0),1.0,0.0);
+    var total=Passage(vec3(0.0),1.0,0.0,0.0);
     if end<=bounds.x {return total;}
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
     // Scattering orders broaden and photons find shorter paths as
@@ -164,6 +165,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         total.light+=removed*source;
         total.transmission*=1.0-opacity;
         weight+=removed*at;
+        total.thermal+=select(0.0,removed,thermal);
     }
     total.distance=weight/max(1e-8,1.0-total.transmission);
     return total;
