@@ -182,7 +182,18 @@ pub(super) struct InProcess {
 
 impl InProcess {
     pub(super) fn start(config: Config) -> Self {
+        // A wildcard listener on macOS can share its port with a different
+        // process bound to 127.0.0.1. IPv4 requests would go to that process.
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("loopback TCP");
+        Self::serve(config, listener)
+    }
+
+    pub(super) fn dual_stack(config: Config) -> Self {
         let listener = TcpListener::bind((Ipv6Addr::UNSPECIFIED, 0)).expect("dual-stack TCP");
+        Self::serve(config, listener)
+    }
+
+    fn serve(config: Config, listener: TcpListener) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let clock = Arc::new(AtomicU64::new(0));
         let watch = Arc::clone(&stop);

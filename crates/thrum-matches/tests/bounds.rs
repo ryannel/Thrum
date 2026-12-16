@@ -51,7 +51,7 @@ fn direct_rates_ignore_a_header_and_reset_on_the_manual_clock() {
     let folder = Folder::new();
     let mut cfg = fixture::config(&folder, folder.available_ports(5));
     cfg.creates_per_minute = 1;
-    let service = InProcess::start(cfg);
+    let service = InProcess::dual_stack(cfg);
     let api = service.api;
     let first = api.create();
     first.created_port();
@@ -94,7 +94,7 @@ fn configured_proxy_counts_the_last_address_only_for_trusted_peers() {
     cfg.creates_per_minute = 1;
     cfg.proxy_header = Some("X-Forwarded-For".into());
     cfg.proxies = vec!["127.0.0.0/24".parse().expect("trusted range")];
-    let service = InProcess::start(cfg);
+    let service = InProcess::dual_stack(cfg);
     let api = service.api;
     let body = json!({"rule_set": RULE});
     api.post(false, "/create", &body, "X-Forwarded-For: 192.0.2.1\r\n")
@@ -161,7 +161,7 @@ fn direct_pending_total_form_and_deadline() {
     cfg.request_wait = Duration::from_millis(450);
     cfg.unfinished = 4;
     cfg.unfinished_per_ip = 2;
-    let service = InProcess::start(cfg);
+    let service = InProcess::dual_stack(cfg);
     let api = service.api;
     api.send(false, &Api::headers("/resolve", 513, ""))
         .refusal("too_large");
