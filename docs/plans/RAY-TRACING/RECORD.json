@@ -1096,7 +1096,41 @@
     },
     "WP8": {
       "definitions": "363df08fcde8f097a000b5ab73d01504c67696c691ba6ca5b00455b7ab9f3f28",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "613ee065c83d3e4565090e1386197a447863a441",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "fail"
+          },
+          "findings": [
+            {
+              "name": "documented environment_products call fails WGSL compilation on scenes with sun_optical_depth",
+              "item": "WP8.5",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP8` fails review on `WP8.5`, while `WP8.1`, `WP8.2`, `WP8.3` and `WP8.4` pass. The GPU implementation, hit table, normal pool, cost record, fallback selection and visual reflection view in the populated valley all meet the design and quality bar across noon, low-Sun, dusk, overcast, fast-yaw and realtime mover captures. However, `docs/RAY-TRACING.md` instructs calling contributions to pair `surface.ray_hit_radiance()` with `surface.environment_products()`, which omits `cloud_factor` while `HitRadianceProducts::shader_source` emits a call to `cloud_factor(world_point)` whenever the scene has `sun_optical_depth` (including every `examples/water` scene `WP8` was built to serve), causing WGSL compilation to fail and traced preparation to abort with `PreparationFailed`, and `SceneContribution::requests_ray_hit_radiance` rustdoc names a nonexistent `ContributionFrame::ray_hit_radiance_group`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 23968987,
+            "output": 186117,
+            "turns": 1
+          },
+          "at": "2026-12-16T18:46:58Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-revie",

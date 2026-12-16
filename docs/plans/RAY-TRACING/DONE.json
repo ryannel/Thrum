@@ -644,7 +644,7 @@
     {
       "id": "WP8",
       "name": "A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "The world a shipped game's ray-traced reflection shows on its default setting, as Unreal's Lumen reflections do from their surface cache: recognisably the same scene under the same Sun, shadow and sky, with flat surface colour in place of texture, and nothing black, missing, leaking or a frame late.",
       "items": [
@@ -656,8 +656,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP8/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md"
         },
         {
           "id": "WP8.2",
@@ -668,8 +668,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP8/WP8.2-hit-radiance.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md"
         },
         {
           "id": "WP8.3",
@@ -679,8 +679,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP8/WP8.3-selection.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md"
         },
         {
           "id": "WP8.4",
@@ -689,22 +689,29 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP8/captures/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md"
         },
         {
           "id": "WP8.5",
           "statement": "The public documentation says how a contribution asks for the radiance at a hit and calls it, what a hit is shaded with and what it leaves out (textures, lamps, a second bounce), how an instance gives its reflection colour and clears the reflected bit, and what the request resolves to where rays cannot run. The maturity ledger has a row for the radiance at a hit with implementation, correctness, visuals and device kept apart, recorded as run on this Mac and not a default. The hardware-native decision's record of 17 November 2026 gains a dated amendment in the owner's words of 12 December 2026: ray queries on the Apple tile recipe also serve reflections on water, shaded from a reflection colour and with no bindless material table, and its readiness constraints stay for work that shades a hit with its full material.",
           "check": "sh -c 'grep -qi \"radiance at a hit\" docs/RAY-TRACING.md && grep -qi \"reflection colour\" docs/RAY-TRACING.md && grep -qi \"radiance at a hit\" docs/design/maturity.json && grep -q \"12 December 2026\" docs/design/decisions/HARDWARE-NATIVE-ENGINE.md'",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "docs/RAY-TRACING.md",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "documented environment_products call fails WGSL compilation on scenes with sun_optical_depth",
+          "item": "WP8.5",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP9",
