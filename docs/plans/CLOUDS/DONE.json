@@ -2913,7 +2913,7 @@
     {
       "id": "WP29",
       "name": "The stable, detailed valley sky runs at gameplay cost",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. The frame with clouds on holds 8.33 ms at 67%. The cloud cost is recorded against the 1.00 ms target as a tripwire.",
       "items": [
@@ -2939,17 +2939,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP29.1's repeated 2 m capture-off Metal screen on integrated WP43\u201353 (`afbaf8ab2`) misses the 8.33 ms whole-frame median limit (`22.425 ms` and `35.018 ms`, cloud cost `+12.98`\u2013`+16.24 ms` mean); in-run attribution shows ray-march traversal and stepping (`6.348 ms`, 57.2% of the `11.091 ms` trace) plus lighting (`2.131 ms`), density/page reads (`1.326 ms`), erosion reads (`0.838 ms`), and per-frame `cloud weather volume` (`~1.0\u20131.5 ms`) need planner-scheduled reduction work packages before WP29 can pass.",
-        "work": {
-          "commit": "afbaf8ab226c82f541f8bd35fabb861deece1b87",
-          "branch": "build/clouds-ba218dcb",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/CLOUDS/WP29-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP30",
