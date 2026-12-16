@@ -2589,7 +2589,7 @@
         {
           "verdict": "fail",
           "commit": "273ad39c1cadd7024b6c82a2a8d36213a19f83e5",
-          "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review.md",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review-1.md",
           "items": {
             "WP30.1": "pass",
             "WP30.2": "pass",
@@ -2628,6 +2628,32 @@
             "turns": 1
           },
           "at": "2026-12-16T04:20:38Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "c845d05bad4aa6140d9690d1700cb06e8f677335",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review.md",
+          "items": {
+            "WP30.1": "pass",
+            "WP30.2": "pass",
+            "WP30.3": "pass",
+            "WP30.4": "pass",
+            "WP30.5": "pass"
+          },
+          "summary": "WP30 passes (`WP30.1`, `WP30.2`, `WP30.3`, `WP30.4` and `WP30.5` all pass). All three Must Fix findings from Round 1 are resolved: `view_volume.wgsl` and `forward_air_sun_visibility` now count cloud and `GroundBand` optical depth `tau` exactly once on both dry-air single scatter and `Shade`'s `ground_medium` (restoring 100% of golden backlit mist across open-saddle slopes, mid-ground pines and distant skylines while keeping mid-trunk solar breakthrough suppressed by `246\u00d7\u2013285\u00d7` across held and moving crossings), and `examples/water/src/ridge_crossing.rs` (`?ridge-crossing=<amount>`) proves and times the full forest trunk crossing with `Shade`, live `Ground` fog, `Water::sun_path_provider()` and `portable TAAU` on hardware Chrome WebGPU matching native Mac Metal.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 31613970,
+            "output": 131529,
+            "turns": 1
+          },
+          "at": "2026-12-16T10:10:22Z"
         }
       ],
       "authorised": {
@@ -2656,6 +2682,13 @@
           "output": 1583261,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "c845d05bad4aa6140d9690d1700cb06e8f677335",
+        "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review.md",
+        "checked": "60352d4782286daba0e95474c48082be452e8d04",
+        "at": "2026-12-16T10:10:22Z"
       }
     },
     "WP31": {

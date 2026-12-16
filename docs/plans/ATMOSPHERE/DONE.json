@@ -1509,7 +1509,7 @@
     {
       "id": "WP30",
       "name": "A trunk or ridge in mist hides the Sun across the whole crossing while moving and held still, while an opening stays bright",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Red Dead Redemption 2\u2019s morning forest mist in motion and at rest: a tree trunk, branch or ridge crossing in front of a low Sun keeps the solar disk hidden from first contact to exit edge with no mid-trunk flash or blocky silhouette glow, shaded mist retains depth across the blocker, and an opening in the same view stays bright.",
       "items": [
         {
@@ -1540,7 +1540,7 @@
           "ask": "1. Across held poses spanning at least two near view-volume depth-slice boundaries, did the pre-repair build reproduce the mid-trunk direct-Sun breakthrough where slice quadrature landed behind the trunk, and does the repaired build hold direct solar scatter off across the entire crossing while preserving diffuse mist and the adjacent open-gap peak? 2. Within one 8x8 froxel of trunk and branch silhouettes, are the blocky froxel glow steps gone in scene-linear profiles? 3. Does forward fragment sampled-texture admission stay within WebGPU\u2019s 16-texture stage limit with overlay, ground band, wetness and Water Sun-path active together, with neither an opaque depth prepass nor a receiver-shadow mask? 4. What changed in atmosphere aerial perspective and forward opaque GPU pass times on Portable, Apple Tile and Chrome WebGPU with fog on and off?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP30/summary.json; .orchestrate/evidence/ATMOSPHERE/WP30/README.md#wp303--matched-beforeafter-scene-linear-profiles-held--moving-and-paired-gpu-pass-timings",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review.md"
         },
         {
@@ -1550,7 +1550,7 @@
           "inspect": "Watch the T2 realtime moving crossing at 1\u00d7 on Portable with TAAU and on Apple Tile with MetalFX, then step through the matched T2 fixed held poses across the trunk and ridge crossing. 1. Does the misty forest crossing as a whole look like a shipped high-end game beside the Red Dead Redemption 2 morning-mist reference? 2. From first contact behind the near trunk or ridge until the disk clears the far edge, does the solar disk stay hidden across every held pose and moving frame, with no mid-trunk flash, reappearance or 8\u00d78 blocky glow along trunk and branch edges? 3. Does diffuse mist still separate the foreground trunk, mid-ground trees and ridge in depth while the opening in the same view stays bright with backlit mist? 4. With TAAU and MetalFX active in motion, does the real solar disk emerge cleanly into the opening and hide cleanly on return without ghosting, pumping or hard steps?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP30/crops/metal-portable-d65-before-vs-after-1x.png; .orchestrate/evidence/ATMOSPHERE/WP30/crops/metal-portable-motion-sheet.png; .orchestrate/evidence/ATMOSPHERE/WP30/crops/metal-native-motion-sheet.png; .orchestrate/evidence/ATMOSPHERE/WP30/README.md#wp304--mac-metal-portable-taau-and-apple-tile-metalfx-t2-fixed--realtime-visual-inspection",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review.md"
         },
         {
@@ -1560,29 +1560,12 @@
           "inspect": "Watch the T2 realtime moving crossing at 1\u00d7 in hardware Chrome WebGPU with temporal upscaling on, then inspect the matched T2 fixed held poses across the trunk and ridge crossing. 1. Does the misty forest crossing as a whole pass beside the Red Dead Redemption 2 morning-mist reference and match the native Portable look? 2. Does the solar disk stay hidden across the entire trunk and ridge crossing in both held and moving views, with no mid-trunk breakthrough or blocky froxel edge bleed? 3. Does mist remain visible across the shaded trunk while the opening in the same view stays bright, with clean emergence and return of the disk?",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ATMOSPHERE/WP30/chrome/after-fixed/d32.png; .orchestrate/evidence/ATMOSPHERE/WP30/chrome/after-fixed/gap.png; .orchestrate/evidence/ATMOSPHERE/WP30/crops/chrome-realtime-motion-sheet.png; .orchestrate/evidence/ATMOSPHERE/WP30/README.md#wp305--hardware-chrome-webgpu-t2-fixed--realtime-visual-inspection",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "chrome-crossing-not-run-on-trunk-or-water-sun-path",
-          "item": "WP30.5",
-          "repeat": false
-        },
-        {
-          "name": "forward-resolve-double-counts-ground-band-tau-on-medium",
-          "item": "WP30.4",
-          "repeat": false
-        },
-        {
-          "name": "wp30-3-profiles-misattribute-tau-loss-and-omit-chrome-crossing",
-          "item": "WP30.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP27",
