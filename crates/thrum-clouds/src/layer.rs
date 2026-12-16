@@ -94,6 +94,18 @@ pub struct SkyProducts {
     pub raster_view_projection: [[f32; 4]; 4],
     /// Atomic count and indices of rejected off-phase land and mixed blocks, when sparse stops run.
     pub rejected_blocks: Option<wgpu::Buffer>,
+    /// Whether the resolve pass bounded retained history to the fresh neighbourhood.
+    pub bound_history: bool,
+    /// Graded refresh response name selected for this submission.
+    pub refresh_response: &'static str,
+    /// Refresh phase index dispatched for this submission (`0..stride²`).
+    pub trace_phase: u32,
+    /// Unit direction toward the Sun used by this submission.
+    pub sun_direction: [f32; 3],
+    /// Largest Sun angular separation (radians) across the active refresh cycle.
+    pub sun_cycle_angle: f64,
+    /// Largest Sun `y` (`sin(elevation)`) difference across the active refresh cycle.
+    pub sun_cycle_y_delta: f64,
 }
 
 #[repr(C)]
@@ -131,6 +143,11 @@ struct LayerSample {
     weather: refresh::WeatherSubmission,
     cleared_history: bool,
     sun_direction: [f32; 3],
+    sun_cycle_angle: f64,
+    sun_cycle_y_delta: f64,
+    refresh_response: &'static str,
+    bound_history: bool,
+    trace_phase: u32,
     environment: thrum_render::atmosphere::EnvironmentEpoch,
     history_valid: bool,
     raster: [[f32; 4]; 4],
@@ -454,24 +471,14 @@ impl Layer {
         let active_extent = self.active_extent();
         let parameters = state.parameters();
         let weather_time = state.time();
+        let sun_direction = environment.true_sun.toward_sun;
         let weather_submission = refresh::WeatherSubmission {
             weather_time,
             coverage: parameters.coverage,
             kind: parameters.kind,
+            sun_direction,
         };
         let weather_decision = self.refresh.evaluate(weather_submission, stride, reset);
-        let sun_direction = environment.true_sun.toward_sun;
-        // During rapid low-Sun descent (such as sunset/twilight time-lapse),
-        // solar colour and intensity shift across the whole sky each frame.
-        // Force a full trace so un-reconstructed sparse blocks do not show a
-        // 2x2 stale-lighting checkerboard. (WP51 moves Sun onto RefreshCycle.)
-        let sun_lighting_changed = self.committed.is_some_and(|old| {
-            let dy = (old.sun_direction[1] - sun_direction[1]).abs();
-            let dot = old.sun_direction[0] * sun_direction[0]
-                + old.sun_direction[1] * sun_direction[1]
-                + old.sun_direction[2] * sun_direction[2];
-            (sun_direction[1] < 0.22 && dy > 2.5e-4) || dot < 0.999_95
-        });
         let unreliable_sparse_trace = stride > 1
             && self.committed.is_some_and(|old| {
                 weather_decision.full_trace
@@ -485,28 +492,38 @@ impl Layer {
             });
         // Without scene motion as a trace input, the current depth is the
         // only verified surface. Use the design's full-trace fallback.
-        // Continuous weather ramps keep the selected stride; discontinuities
-        // (such as a one-tick jump) force a full trace without history.
+        // Continuous weather ramps and continuous Sun motion keep the selected
+        // stride; discontinuities (such as a weather or time-of-day jump) force
+        // a full trace without history.
         let full_trace = self.stops == Stops::PerPixel
             || reset
             || frame.time.capture
             || active_extent.iter().any(|&side| side < stride)
             || weather_decision.full_trace
-            || sun_lighting_changed
             || (unreliable_sparse_trace && !sparse_stops);
         self.trace_stride = if full_trace { 1 } else { stride };
         let history_current = if sparse_stops {
-            !sun_lighting_changed && weather_decision.history_valid
+            weather_decision.history_valid
         } else {
-            !sun_lighting_changed && !weather_decision.full_trace
+            !weather_decision.full_trace
         };
         let history_valid = !reset && history_current;
         let cleared_history = full_trace && !history_valid;
+        let trace_phase = if self.trace_stride > 1 {
+            self.ordinal % (self.trace_stride * self.trace_stride)
+        } else {
+            0
+        };
         self.pending = (!frame.time.capture).then_some(LayerSample {
             travel,
             weather: weather_submission,
             cleared_history,
             sun_direction,
+            sun_cycle_angle: weather_decision.cycle_sun_angle,
+            sun_cycle_y_delta: weather_decision.cycle_sun_y_delta,
+            refresh_response: weather_decision.response.as_str(),
+            bound_history: history_valid && weather_decision.bound_history,
+            trace_phase,
             environment: environment.epoch,
             history_valid,
             raster: frame.view_proj,
@@ -612,7 +629,8 @@ impl Layer {
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
         if self.fill_light.is_some() {
             let weather_changing = weather_decision.cycle_coverage_delta > 0.0
-                || weather_decision.cycle_kind_delta > 0.0;
+                || weather_decision.cycle_kind_delta > 0.0
+                || weather_decision.sun_over_tolerance();
             self.upload_light(
                 weather,
                 state,
@@ -825,6 +843,12 @@ impl Layer {
             upload_bytes,
             raster_view_projection: self.committed.map_or([[0.0; 4]; 4], |s| s.raster),
             rejected_blocks: self.temporal.rejected().cloned(),
+            bound_history: self.committed.is_some_and(|s| s.bound_history),
+            refresh_response: self.committed.map_or("reset", |s| s.refresh_response),
+            trace_phase: self.committed.map_or(0, |s| s.trace_phase),
+            sun_direction: self.committed.map_or([0.0, 1.0, 0.0], |s| s.sun_direction),
+            sun_cycle_angle: self.committed.map_or(0.0, |s| s.sun_cycle_angle),
+            sun_cycle_y_delta: self.committed.map_or(0.0, |s| s.sun_cycle_y_delta),
         }
     }
 

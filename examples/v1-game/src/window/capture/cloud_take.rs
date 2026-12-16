@@ -62,6 +62,28 @@ pub(super) enum Take {
         #[serde(default)]
         pan_to: Option<f32>,
     },
+    SunDescent {
+        from_hours: f64,
+        to_hours: f64,
+        #[serde(default = "default_descent_hold")]
+        hold_seconds: f64,
+        #[serde(default = "default_descent_seconds")]
+        descent_seconds: f64,
+        #[serde(default = "default_descent_hold")]
+        tail_seconds: f64,
+        #[serde(default)]
+        time_lapse: Option<f64>,
+        #[serde(default)]
+        yaw: Option<f32>,
+    },
+}
+
+fn default_descent_hold() -> f64 {
+    1.0
+}
+
+fn default_descent_seconds() -> f64 {
+    8.0
 }
 
 fn default_ramp_hold() -> f64 {
@@ -141,6 +163,15 @@ impl Take {
                     + 5.0
                     + *overcast_seconds
                     + if *return_to_fair { 6.5 } else { 0.0 };
+                (end + 0.5, end, end)
+            }
+            Self::SunDescent {
+                hold_seconds,
+                descent_seconds,
+                tail_seconds,
+                ..
+            } => {
+                let end = 1.0 + *hold_seconds + *descent_seconds + *tail_seconds;
                 (end + 0.5, end, end)
             }
             _ => (8.5, 8.0, 8.0),
@@ -303,6 +334,7 @@ impl Take {
                 }
                 Ok(edit)
             }
+            Self::SunDescent { .. } => self.apply_sun_descent(driver, base_tick, discrete_stage),
             _ if *discrete_stage != 0 || elapsed < 2.0 => Ok(None),
             action => {
                 *discrete_stage = 1;
@@ -346,5 +378,49 @@ impl Take {
                 }
             }
         }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded solar-hour interpolation narrows to f32 for DayCycle"
+    )]
+    fn apply_sun_descent(
+        &self,
+        driver: &mut Offscreen<HostedGame<WindowGame>>,
+        base_tick: u64,
+        discrete_stage: &mut u8,
+    ) -> Result<Option<Value>, String> {
+        let Self::SunDescent {
+            from_hours,
+            to_hours,
+            hold_seconds,
+            descent_seconds,
+            time_lapse,
+            yaw,
+            ..
+        } = *self
+        else {
+            unreachable!("apply_sun_descent called for non-SunDescent take")
+        };
+        let tick = driver.host().world().tick().saturating_sub(base_tick);
+        let sim_elapsed = f64::from(u32::try_from(tick).unwrap_or(u32::MAX)) / 60.0;
+        if *discrete_stage == 0 {
+            *discrete_stage = 1;
+            if let Some(yaw) = yaw {
+                driver.host_mut().set_camera_yaw(yaw.to_radians())?;
+            }
+            if let Some(rate) = time_lapse {
+                driver
+                    .parameters(&json!({"clouds.time_lapse": rate}).to_string())
+                    .map_err(|error| error.to_string())?;
+            }
+        }
+        let progress = ((sim_elapsed - hold_seconds) / descent_seconds.max(1e-6)).clamp(0.0, 1.0);
+        let hours = (to_hours - from_hours).mul_add(progress, from_hours);
+        crate::host::scrub_haze_sun(driver.host_mut(), (hours / 24.0) as f32)?;
+        Ok(Some(json!({
+            "sky.solar_time": hours,
+            "sim_elapsed": sim_elapsed,
+        })))
     }
 }

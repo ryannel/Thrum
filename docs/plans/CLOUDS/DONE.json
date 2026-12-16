@@ -2749,7 +2749,7 @@
     {
       "id": "WP51",
       "name": "A moving Sun keeps the sky's sparse refresh",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2758,8 +2758,8 @@
           "statement": "Device-free sun_cycle tests drive the running decision with Sun directions from actual submission sequences. At 1x at noon and 5 degrees, strides two and four at 60 and 120 submissions per second keep the selected stride and history. Replay the four consecutive over-tolerance submissions from WP51.2 with their preceding cycle. Each selects stride two and correction or bounding of retained history. A time-of-day jump traces in full without history immediately and restores the stride within one cycle. Two continuous sequences splitting the same cycle change across different frame counts decide alike. Show one rate within tolerance at stride two that exceeds it at stride four.",
           "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --lib sun_cycle 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP51/WP51.md",
           "verdict": "",
           "review": ""
         },
@@ -2768,8 +2768,8 @@
           "statement": "On Metal the rapid WP39 descent keeps stride two and uses corrected or bounded history for a complete over-tolerance cycle. The descent and 60x sunset lapse show no lattice or stale light. Each full trace due to continuous Sun motion removes a demonstrated visible defect at a recorded cost.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the WP39 low-Sun descent and in a 60x lapse from mid-afternoon to after sunset, in the valley's fair sky. Retain one frame at 10 degrees and one at 3 degrees of the descent beside a frame of the same tick and camera traced at stride one. 1. Seen whole, does the light move across the sky as one continuous sunset? 2. Is there no 2x2 lattice, checkerboard or stipple of stale colour or brightness on a cloud body, a margin or the sky? 3. Do lit shoulders and sheltered recesses stay distinct, with no bank lagging the others in colour? 4. Is there no pop or flash when the response to the moving Sun starts or stops? 5. In the two matched pairs, is every bank of the stride-one frame present with the same outline, opacity and light? Keep both unmarked takes with form digest and effective settings. 6. From the running layer\u2019s per-submission Sun directions, cycle changes and stated tolerance, identify four successive descent submissions that each exceed tolerance and would each have triggered the old low-Sun full trace (Sun y below 0.22 and absolute change in y above 0.00025). Do the dispatched phases, ray counts and resolve show all four stride-two phases in turn and corrected or bounded history used off phase on sky throughout? 7. For both takes, record elevation, response and rays per submission, separating extra surface rays. For each interval traced in full for continuous Sun motion, does a matched sparse replay with history correction or bounding visibly fail a numbered visual judgement that the full trace passes? Give the failing cue, first and last submission, elevation range and extra rays over that replay.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP51/WP51.md; .orchestrate/evidence/CLOUDS/WP51/descent-s2-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP51/lapse60-s2-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP51/descent-s2-submissions.tsv; .orchestrate/evidence/CLOUDS/WP51/lapse60-s2-submissions.tsv",
           "verdict": "",
           "review": ""
         }

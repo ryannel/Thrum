@@ -234,7 +234,16 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                             let motion_weight = 1.0 - smoothstep(0.5, f32(stride), motion);
                             let weight = agreement * motion_weight;
                             if weight > 0.0 {
-                                value = mix(value, clamp(retained, sample.low, sample.high), weight);
+                                let bounded = clamp(retained, sample.low, sample.high);
+                                let fresh_rgb = sample.transport.rgb;
+                                let delta = bounded.rgb - fresh_rgb;
+                                let limit = 0.02 * fresh_rgb;
+                                let interior = smoothstep(0.75, 0.98, sample.opacity);
+                                let limited = vec4(
+                                    mix(bounded.rgb, fresh_rgb + clamp(delta, -limit, limit), interior),
+                                    bounded.a,
+                                );
+                                value = mix(value, limited, weight);
                                 distance = select(sample.front, old_front.x, depth_matches && motion < 0.5);
                                 age = old_age + 1.0;
                             } else {

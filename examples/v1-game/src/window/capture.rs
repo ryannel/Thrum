@@ -807,7 +807,32 @@ fn prepare_parameters(
         host.set_camera_pitch(pitch)?;
         host.set_camera_yaw(yaw)?;
     }
-    let day_take = matches!(&cloud_take, Some(cloud_take::Take::Day));
+    if let Some(cloud_take::Take::SunDescent {
+        from_hours,
+        yaw,
+        time_lapse,
+        ..
+    }) = &cloud_take
+    {
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "solar hour fraction narrows to f32 for DayCycle"
+        )]
+        let fraction = (*from_hours / 24.0) as f32;
+        crate::host::scrub_haze_sun(driver.host_mut(), fraction)?;
+        if let Some(yaw) = *yaw {
+            driver.host_mut().set_camera_yaw(yaw.to_radians())?;
+        }
+        if let Some(rate) = *time_lapse {
+            driver
+                .parameters(&json!({"clouds.time_lapse": rate}).to_string())
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    let day_take = matches!(
+        &cloud_take,
+        Some(cloud_take::Take::Day | cloud_take::Take::SunDescent { .. })
+    );
     let settle_ground =
         crate::content::launch_value("THRUM_CAPTURE_SETTLE_GROUND").as_deref() == Ok("1");
     if (weather_motion(scenario) && !day_take) || library_view || settle_ground {
@@ -1461,6 +1486,17 @@ async fn record(
                 let layer = driver.host().cloud_sky_products();
                 record["cloud_history_valid"] =
                     json!(layer.as_ref().map(|layer| layer.history_valid));
+                record["cloud_bound_history"] =
+                    json!(layer.as_ref().map(|layer| layer.bound_history));
+                record["cloud_refresh_response"] =
+                    json!(layer.as_ref().map(|layer| layer.refresh_response));
+                record["cloud_trace_phase"] = json!(layer.as_ref().map(|layer| layer.trace_phase));
+                record["cloud_sun_direction"] =
+                    json!(layer.as_ref().map(|layer| layer.sun_direction));
+                record["cloud_sun_cycle_angle"] =
+                    json!(layer.as_ref().map(|layer| layer.sun_cycle_angle));
+                record["cloud_sun_cycle_y_delta"] =
+                    json!(layer.as_ref().map(|layer| layer.sun_cycle_y_delta));
                 record["cloud_upload_bytes"] =
                     json!(layer.as_ref().map(|layer| layer.upload_bytes));
                 record["cloud_trace_stride"] =
@@ -1494,7 +1530,10 @@ async fn record(
             }
         }
         if report.submitted
-            && (matches!(cloud_take, Some(cloud_take::Take::Day)) || scenario == "clouds-route")
+            && (matches!(
+                cloud_take,
+                Some(cloud_take::Take::Day | cloud_take::Take::SunDescent { .. })
+            ) || scenario == "clouds-route")
         {
             let host = driver.host_mut();
             record["solar_hours"] = json!(host.time_of_day() * 24.0);

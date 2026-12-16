@@ -15,6 +15,7 @@ fn weather_lapse_rejects_stale_refresh_phases() {
                 weather_time: f64::from(step) * dt_per_sub,
                 coverage: 0.5,
                 kind: 1.0,
+                ..Default::default()
             };
             let d = cycle.evaluate(sub, stride, step == 0);
             cycle.commit(sub, d.full_trace && !d.history_valid);
@@ -45,6 +46,7 @@ fn refresh_cycle_tracks_actual_tick_span_at_60_and_120_hz() {
             weather_time: f64::from(frame) * dt,
             coverage: 0.5,
             kind: 1.0,
+            ..Default::default()
         };
         let d = cycle_60.evaluate(sub, 2, frame == 0);
         if frame > 0 {
@@ -74,6 +76,7 @@ fn refresh_cycle_tracks_actual_tick_span_at_60_and_120_hz() {
             weather_time: f64::from(tick) * dt,
             coverage: 0.5,
             kind: 1.0,
+            ..Default::default()
         };
         let d = cycle_120.evaluate(sub, 2, frame == 0);
         if frame > 0 {
@@ -136,6 +139,7 @@ fn refresh_cycle_keeps_stride_two_and_history_through_5s_ramp_at_60_and_120_hz()
                 weather_time: state.time(),
                 coverage: p.coverage,
                 kind: p.kind,
+                ..Default::default()
             };
             for _ in 0..subs_per_tick {
                 let d = cycle.evaluate(sub, 2, frame == 0);
@@ -170,6 +174,7 @@ fn refresh_cycle_one_tick_jump_forces_full_trace_and_recovers_within_one_cycle()
             weather_time: f64::from(tick) * dt,
             coverage: 0.0,
             kind: 1.0,
+            ..Default::default()
         };
         let d = cycle.evaluate(sub, 2, tick == 0);
         cycle.commit(sub, d.full_trace && !d.history_valid);
@@ -180,6 +185,7 @@ fn refresh_cycle_one_tick_jump_forces_full_trace_and_recovers_within_one_cycle()
         weather_time: 6.0 * dt,
         coverage: 1.0,
         kind: 0.0,
+        ..Default::default()
     };
     let d_jump = cycle.evaluate(jump, 2, false);
     assert_eq!(d_jump.response, WeatherResponse::FullTrace);
@@ -194,6 +200,7 @@ fn refresh_cycle_one_tick_jump_forces_full_trace_and_recovers_within_one_cycle()
         weather_time: 7.0 * dt,
         coverage: 1.0,
         kind: 0.0,
+        ..Default::default()
     };
     let d_next = cycle.evaluate(next, 2, false);
     assert_eq!(d_next.retained_submissions, 1);
@@ -223,6 +230,7 @@ fn refresh_cycle_per_tick_rate_within_stride_two_exceeds_on_longer_cycle() {
                 weather_time: f64::from(tick) * dt,
                 coverage: (0.50 + f64::from(tick) * rate_per_tick).min(1.0),
                 kind: (1.0 - f64::from(tick) * rate_per_tick).max(0.0),
+                ..Default::default()
             };
             let d = cycle.evaluate(sub, stride, tick == 0);
             cycle.commit(sub, d.full_trace && !d.history_valid);
@@ -260,6 +268,7 @@ fn refresh_cycle_equal_cycle_change_over_different_tick_counts_decides_alike() {
             weather_time: 0.0,
             coverage: cov,
             kind: 1.0,
+            ..Default::default()
         };
         let d0 = cycle.evaluate(base, 2, true);
         cycle.commit(base, d0.full_trace && !d0.history_valid);
@@ -271,6 +280,7 @@ fn refresh_cycle_equal_cycle_change_over_different_tick_counts_decides_alike() {
                 weather_time: f64::from(step) * dt,
                 coverage: cov,
                 kind: 1.0,
+                ..Default::default()
             };
             last = cycle.evaluate(sub, 2, false);
             cycle.commit(sub, last.full_trace && !last.history_valid);
@@ -305,6 +315,299 @@ fn refresh_cycle_equal_cycle_change_over_different_tick_counts_decides_alike() {
     assert_eq!(jump_one.trace_stride, jump_three.trace_stride);
     assert_eq!(jump_one.history_valid, jump_three.history_valid);
     assert_eq!(jump_one.full_trace, jump_three.full_trace);
+}
+
+/// Equinox Sun direction at −45° latitude (matches `DayCycle::sample`),
+/// indexed by solar hour in `[0, 24)`.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "unit Sun direction narrows to f32 as in EnvironmentProducts"
+)]
+fn day_cycle_sun(solar_hours: f64) -> [f32; 3] {
+    let hour_angle = std::f64::consts::TAU * ((solar_hours - 12.0) / 24.0);
+    let (sin_h, cos_h) = hour_angle.sin_cos();
+    let (sin_lat, cos_lat) = (-std::f64::consts::FRAC_PI_4).sin_cos();
+    [
+        (-sin_h) as f32,
+        (cos_lat * cos_h) as f32,
+        (sin_lat * cos_h) as f32,
+    ]
+}
+
+#[test]
+fn sun_cycle_keeps_stride_and_history_at_1x_noon_and_five_degrees() {
+    use refresh::{RefreshCycle, WeatherResponse, WeatherSubmission};
+
+    // Proving ground 1x day cycle: 18,000 ticks (300 s) per 24 solar hours.
+    let dt = 1.0 / 60.0;
+    let hours_per_tick = 24.0 / 18_000.0;
+    let five_deg_hour = 12.0
+        + (5.0_f64.to_radians().sin() * std::f64::consts::SQRT_2)
+            .acos()
+            .to_degrees()
+            / 15.0;
+
+    for (label, start_hour, expect_keep_stride_4) in
+        [("noon", 12.0, true), ("five_deg", five_deg_hour, false)]
+    {
+        for stride in [2u32, 4u32] {
+            for subs_per_tick in [1u32, 2u32] {
+                let mut cycle = RefreshCycle::default();
+                let mut frame = 0u32;
+                for tick in 0..32u32 {
+                    for sub_in_tick in 0..subs_per_tick {
+                        let frac_tick =
+                            f64::from(tick) + f64::from(sub_in_tick) / f64::from(subs_per_tick);
+                        let sub = WeatherSubmission {
+                            weather_time: f64::from(tick) * dt,
+                            coverage: 0.5,
+                            kind: 1.0,
+                            sun_direction: day_cycle_sun(start_hour + frac_tick * hours_per_tick),
+                        };
+                        let d = cycle.evaluate(sub, stride, frame == 0);
+                        if frame > 0 {
+                            assert_eq!(
+                                d.trace_stride, stride,
+                                "{label} stride={stride} subs_per_tick={subs_per_tick} frame={frame} dropped stride"
+                            );
+                            assert!(
+                                d.history_valid,
+                                "{label} stride={stride} subs_per_tick={subs_per_tick} frame={frame} dropped history"
+                            );
+                            assert!(!d.full_trace);
+                            if stride == 2 || expect_keep_stride_4 {
+                                assert_eq!(
+                                    d.response,
+                                    WeatherResponse::Keep,
+                                    "{label} stride={stride} subs_per_tick={subs_per_tick} frame={frame}"
+                                );
+                            }
+                        }
+                        cycle.commit(sub, d.full_trace && !d.history_valid);
+                        frame += 1;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn sun_cycle_replays_wp51_2_four_over_tolerance_descent_submissions() {
+    use refresh::{
+        RefreshCycle, SUN_LOW_Y_BOUND_TOLERANCE, SUN_LOW_Y_CEILING, WeatherResponse,
+        WeatherSubmission,
+    };
+
+    // Literal per-submission `(weather_time, sun_direction)` sequence recorded
+    // from WP51.2's Metal WP39 descent (`descent-s2`, submission IDs 102..=108,
+    // ticks 465..=492, elevation 3.88° -> 2.99°): 3 preceding cycle submissions
+    // (phases 2, 3, 0) followed by 4 consecutive over-tolerance submissions
+    // (phases 1, 2, 3, 0).
+    #[expect(
+        clippy::excessive_precision,
+        reason = "literal f32 Sun directions logged from the Metal WP51.2 descent capture"
+    )]
+    let sequence: [(f64, [f32; 3]); 7] = [
+        (7.750_000, [-0.995_421_59, 0.067_586_66, -0.067_586_66]),
+        (7.833_333, [-0.995_814_38, 0.064_628_06, -0.064_628_06]),
+        (7.916_667, [-0.996_163_01, 0.061_884_15, -0.061_884_15]),
+        (7.966_667, [-0.996_469_62, 0.059_364_65, -0.059_364_65]),
+        (7.966_667, [-0.996_587_99, 0.058_362_10, -0.058_362_10]),
+        (8.116_667, [-0.997_117_16, 0.053_653_64, -0.053_653_64]),
+        (8.200_000, [-0.997_273_86, 0.052_177_00, -0.052_177_00]),
+    ];
+
+    let mut cycle = RefreshCycle::default();
+    let mut prev_y = sequence[0].1[1];
+    for (idx, (weather_time, sun_direction)) in sequence.into_iter().enumerate() {
+        let sub = WeatherSubmission {
+            weather_time,
+            coverage: 0.5,
+            kind: 1.0,
+            sun_direction,
+        };
+        let d = cycle.evaluate(sub, 2, idx == 0);
+        if idx >= 3 {
+            let step_dy = (sun_direction[1] - prev_y).abs();
+            assert!(
+                f64::from(sun_direction[1]) < SUN_LOW_Y_CEILING,
+                "submission {idx} must be in low-Sun regime"
+            );
+            assert!(
+                step_dy > 2.5e-4,
+                "submission {idx} step_dy={step_dy} would trigger old low-Sun full trace"
+            );
+            assert!(
+                d.cycle_sun_y_delta > SUN_LOW_Y_BOUND_TOLERANCE,
+                "submission {idx} must exceed cycle low-Sun tolerance"
+            );
+            assert_eq!(d.response, WeatherResponse::BoundHistory);
+            assert_eq!(d.trace_stride, 2);
+            assert!(d.history_valid);
+            assert!(d.bound_history);
+            assert!(!d.full_trace);
+        }
+        cycle.commit(sub, d.full_trace && !d.history_valid);
+        prev_y = sun_direction[1];
+    }
+}
+
+#[test]
+fn sun_cycle_time_of_day_jump_forces_full_trace_and_recovers_within_one_cycle() {
+    use refresh::{RefreshCycle, WeatherResponse, WeatherSubmission};
+
+    let dt = 1.0 / 60.0;
+    for stride in [2u32, 4u32] {
+        let mut cycle = RefreshCycle::default();
+        for tick in 0..8u32 {
+            let sub = WeatherSubmission {
+                weather_time: f64::from(tick) * dt,
+                coverage: 0.5,
+                kind: 1.0,
+                sun_direction: day_cycle_sun(12.0),
+            };
+            let d = cycle.evaluate(sub, stride, tick == 0);
+            cycle.commit(sub, d.full_trace && !d.history_valid);
+        }
+
+        // Jump from noon (12.0) to sunset (17.8).
+        let jump = WeatherSubmission {
+            weather_time: 8.0 * dt,
+            coverage: 0.5,
+            kind: 1.0,
+            sun_direction: day_cycle_sun(17.8),
+        };
+        let d_jump = cycle.evaluate(jump, stride, false);
+        assert_eq!(d_jump.response, WeatherResponse::FullTrace);
+        assert_eq!(d_jump.trace_stride, 1);
+        assert!(d_jump.full_trace);
+        assert!(!d_jump.history_valid);
+        cycle.commit(jump, d_jump.full_trace && !d_jump.history_valid);
+
+        // Next submission restores the selected stride with history valid.
+        let next = WeatherSubmission {
+            weather_time: 9.0 * dt,
+            coverage: 0.5,
+            kind: 1.0,
+            sun_direction: day_cycle_sun(17.8),
+        };
+        let d_next = cycle.evaluate(next, stride, false);
+        assert_eq!(d_next.retained_submissions, 1);
+        assert_eq!(d_next.response, WeatherResponse::Keep);
+        assert_eq!(d_next.trace_stride, stride);
+        assert!(d_next.history_valid);
+        assert!(!d_next.full_trace);
+    }
+}
+
+#[test]
+fn sun_cycle_equal_cycle_change_over_different_frame_counts_decides_alike() {
+    use refresh::{RefreshCycle, WeatherResponse, WeatherSubmission};
+
+    let dt = 1.0 / 60.0;
+    // Compare splitting a total solar-hour delta across 1 advancing tick
+    // (+ 2 repeated ticks) vs 3 advancing ticks in a stride-2 cycle at low Sun.
+    let eval_split = |base_hour: f64, deltas: [f64; 3]| {
+        let mut cycle = RefreshCycle::default();
+        let mut hour = base_hour;
+        let base = WeatherSubmission {
+            weather_time: 0.0,
+            coverage: 0.5,
+            kind: 1.0,
+            sun_direction: day_cycle_sun(hour),
+        };
+        let d0 = cycle.evaluate(base, 2, true);
+        cycle.commit(base, d0.full_trace && !d0.history_valid);
+
+        let mut last = d0;
+        for (step, delta) in (1u32..=3).zip(deltas) {
+            hour += delta;
+            let sub = WeatherSubmission {
+                weather_time: f64::from(step) * dt,
+                coverage: 0.5,
+                kind: 1.0,
+                sun_direction: day_cycle_sun(hour),
+            };
+            last = cycle.evaluate(sub, 2, false);
+            cycle.commit(sub, last.full_trace && !last.history_valid);
+        }
+        last
+    };
+
+    // Within low-Sun tolerance (~0.00055 Δy): Keep
+    let keep_one = eval_split(17.5, [0.003, 0.0, 0.0]);
+    let keep_three = eval_split(17.5, [0.001, 0.001, 0.001]);
+    assert_eq!(keep_one.response, WeatherResponse::Keep);
+    assert_eq!(keep_one.response, keep_three.response);
+    assert_eq!(keep_one.trace_stride, keep_three.trace_stride);
+    assert_eq!(keep_one.history_valid, keep_three.history_valid);
+    assert_eq!(keep_one.bound_history, keep_three.bound_history);
+
+    // Over low-Sun tolerance, continuous (~0.0033 Δy): BoundHistory
+    let bound_one = eval_split(17.5, [0.018, 0.0, 0.0]);
+    let bound_three = eval_split(17.5, [0.006, 0.006, 0.006]);
+    assert_eq!(bound_one.response, WeatherResponse::BoundHistory);
+    assert_eq!(bound_one.response, bound_three.response);
+    assert_eq!(bound_one.trace_stride, bound_three.trace_stride);
+    assert_eq!(bound_one.history_valid, bound_three.history_valid);
+    assert_eq!(bound_one.bound_history, bound_three.bound_history);
+
+    // Discontinuity (~0.118 rad > 0.08 rad): FullTrace
+    let jump_one = eval_split(17.5, [0.0, 0.0, 0.45]);
+    let jump_three = eval_split(17.5, [0.15, 0.15, 0.15]);
+    assert_eq!(jump_one.response, WeatherResponse::FullTrace);
+    assert_eq!(jump_one.response, jump_three.response);
+    assert_eq!(jump_one.trace_stride, jump_three.trace_stride);
+    assert_eq!(jump_one.history_valid, jump_three.history_valid);
+    assert_eq!(jump_one.full_trace, jump_three.full_trace);
+}
+
+#[test]
+fn sun_cycle_rate_within_stride_two_exceeds_at_stride_four() {
+    use refresh::{RefreshCycle, SUN_LOW_Y_BOUND_TOLERANCE, WeatherResponse, WeatherSubmission};
+
+    let dt = 1.0 / 60.0;
+    // 1x proving-ground DayCycle at 5 degrees (60 sub/s):
+    // 3 ticks (stride 2) -> Δy ≈ 0.000735 <= 0.0015 (Keep)
+    // 15 ticks (stride 4) -> Δy ≈ 0.00367 > 0.0015 (BoundHistory)
+    let hours_per_tick = 24.0 / 18_000.0;
+    let five_deg_hour = 12.0
+        + (5.0_f64.to_radians().sin() * std::f64::consts::SQRT_2)
+            .acos()
+            .to_degrees()
+            / 15.0;
+
+    let run = |stride: u32| {
+        let mut cycle = RefreshCycle::default();
+        let mut last = None;
+        for tick in 0..=20u32 {
+            let sub = WeatherSubmission {
+                weather_time: f64::from(tick) * dt,
+                coverage: 0.5,
+                kind: 1.0,
+                sun_direction: day_cycle_sun(five_deg_hour + f64::from(tick) * hours_per_tick),
+            };
+            let d = cycle.evaluate(sub, stride, tick == 0);
+            cycle.commit(sub, d.full_trace && !d.history_valid);
+            last = Some(d);
+        }
+        last.unwrap()
+    };
+
+    let d2 = run(2);
+    assert!(d2.cycle_sun_y_delta <= SUN_LOW_Y_BOUND_TOLERANCE);
+    assert_eq!(d2.response, WeatherResponse::Keep);
+    assert_eq!(d2.trace_stride, 2);
+    assert!(d2.history_valid);
+    assert!(!d2.bound_history);
+
+    let d4 = run(4);
+    assert!(d4.cycle_sun_y_delta > SUN_LOW_Y_BOUND_TOLERANCE);
+    assert_eq!(d4.response, WeatherResponse::BoundHistory);
+    assert_eq!(d4.trace_stride, 4);
+    assert!(d4.history_valid);
+    assert!(d4.bound_history);
 }
 
 #[test]
