@@ -337,10 +337,10 @@ fn older_store_is_discarded_before_cooking() {
     assert!(manifest.resolve("ship", &[Profile::Portable]).is_some());
 }
 
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Scratch {
-    fn new(version: &str, rev: &str) -> Self {
+    pub(super) fn new(version: &str, rev: &str) -> Self {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
             "thrum-dispatch-{}-{}",
             std::process::id(),

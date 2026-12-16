@@ -102,8 +102,15 @@ pub(super) fn check_root_name(
     let items = index[document["root"].to_string()]["inner"]["module"]["items"]
         .as_array()
         .ok_or("rustdoc did not report the game crate's root module")?;
+    let mut rules_module = false;
     for id in items {
         let item = &index[id.to_string()];
+        if item["name"] == "rules"
+            && item["inner"].get("module").is_some()
+            && std::mem::replace(&mut rules_module, true)
+        {
+            return Err(format!("{}: declare one rules module", root.display()).into());
+        }
         if item["name"] == "rules"
             && ["function", "constant", "static"]
                 .iter()
@@ -294,6 +301,9 @@ fn compile(
             "-o",
         ])
         .arg(&output)
+        // The MCP process owns stdout, including when a compiler wrapper
+        // prints a banner while it builds the expansion helper.
+        .stdout(Stdio::null())
         .stdin(Stdio::piped());
     arguments(&mut command);
     let mut child = command.arg("-").spawn()?;

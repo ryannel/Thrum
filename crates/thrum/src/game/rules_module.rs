@@ -16,6 +16,7 @@ pub struct RulesModule {
     path: &'static str,
     defining_crate: Option<&'static str>,
     digest: Option<&'static str>,
+    pass_digest: Option<&'static str>,
     packaged_pass: Option<&'static str>,
     build: (
         Option<&'static str>,
@@ -49,6 +50,7 @@ impl RulesModule {
             path,
             defining_crate: None,
             digest,
+            pass_digest: digest,
             packaged_pass,
             build,
         }
@@ -76,9 +78,27 @@ impl RulesModule {
             path,
             defining_crate: Some(defining_crate),
             digest,
+            pass_digest: digest,
             packaged_pass,
             build,
         }
+    }
+
+    /// Attach the canonical token digest emitted alongside the D1 source identity.
+    ///
+    /// ```
+    /// let module = thrum::RulesModule::declared(module_path!(), "crate::rules", None, None, (None, None, "example", None));
+    /// let _declaration = module.__with_pass_digest(None);
+    /// ```
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __with_pass_digest(mut self, digest: Option<&'static str>) -> Self {
+        self.pass_digest = digest;
+        self
+    }
+
+    pub(super) const fn pass_digest(self) -> Option<&'static str> {
+        self.pass_digest
     }
 
     pub(super) const fn path(self) -> &'static str {
@@ -160,13 +180,14 @@ impl RulesModule {
 macro_rules! rules_module {
     (crate::rules) => {{
         use crate::rules as _;
+        let (source, tokens) = $crate::__derive::rules_sources!(rules);
         $crate::RulesModule::declared(
             module_path!(),
             "crate::rules",
-            $crate::__derive::rules_sources!(rules),
+            source,
             option_env!("THRUM_CHECKED_RULES_DIGEST"),
             (option_env!("THRUM_SDK_CATALOG_JSON"), option_env!("THRUM_SDK_CONTENT_JSON"), match option_env!("CARGO_PKG_NAME") { Some(name) => name, None => "" }, option_env!("THRUM_SDK_STORE")),
-        )
+        ).__with_pass_digest(tokens)
     }};
     (crate::$($module:ident)::+) => {{
         use crate::$($module)::+ as _;
@@ -174,11 +195,12 @@ macro_rules! rules_module {
     }};
     ($dependency:ident) => {{
         use ::$dependency as _;
+        let (name, (source,tokens)) = $crate::__derive::rules_dependency!($dependency);
         $crate::RulesModule::dependency(
             stringify!($dependency),
-            $crate::__derive::rules_dependency!($dependency),
+            (name,source),
             option_env!("THRUM_CHECKED_RULES_DIGEST"),
             (option_env!("THRUM_SDK_CATALOG_JSON"), option_env!("THRUM_SDK_CONTENT_JSON"), match option_env!("CARGO_PKG_NAME") { Some(name) => name, None => "" }, option_env!("THRUM_SDK_STORE")),
-        )
+        ).__with_pass_digest(tokens)
     }};
 }

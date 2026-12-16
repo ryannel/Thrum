@@ -8940,11 +8940,15 @@ stay intact across four rungs:
    subprocesses on `.rs`, `.ron`, `.wgsl` or art saves).
 2. **Receipt-gated and parallel rules check.** `tools/thrum-cli/src/rules.rs` (`digest`) and
    `crates/thrum-derive/src/rules_sources.rs` (`fingerprint`) share the same canonical `rules` token hashing
-   so `target/checked-rules/<digest>` and `RulesModule::digest()` produce identical `thrum-rule-sources-v1`
-   digests. Because `check_isolated` lifts local `src/art.rs` into the isolated rules check without adding
-   `src/art.rs` to `RulesModule::digest()`, the `check_isolated` skip receipt keys on
-   `(rules_digest, local_art_tokens)`, skipping Clippy on every frame-function, UI, camera, look or non-rule
-   edit while still re-running Clippy if `src/art.rs` changes. When `rules` or `src/art.rs` did change,
+   in the host-only `thrum-build-id` crate. The `thrum-rule-sources-v1` source hash in
+   `RulesModule::digest()` stays byte-for-byte compatible with Format 1 recordings, multiplayer identities
+   and the checkout's `cargo play` checker. The installed command and `RulesModule::pass_digest()` use a
+   separate token digest under the same profile to verify `target/checked-rules/<digest>`. That split keeps
+   layout edits cheap while preserving the original replay comparison. The isolation proof under
+   `checked-rules/isolated/` covers that token digest, the tokens of the lifted local `src/art.rs` if present,
+   the isolated manifest, compiler and checker revision. It can skip Clippy on frame, UI, camera or look edits.
+   A change to the lifted declarations needs a fresh proof. A successful isolation check by itself grants
+   no permission to play. When `rules` or `src/art.rs` did change,
    `check_isolated` (`cargo clippy --no-deps` in its isolated target directory from WP45) runs **concurrently**
    with the thin game crate build rather than serially ahead of it. Native `dev` builds read the checked-rules
    receipt from disk and `tools/thrum-cli/src/launch/web.rs` passes the verified receipt digest to the browser

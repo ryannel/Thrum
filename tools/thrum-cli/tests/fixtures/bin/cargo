@@ -1,4 +1,10 @@
 #!/bin/sh
+if [ "$THRUM_COUNT_CARGO" = 1 ]; then
+    printf '%s\n' "$*" >> "$THRUM_FIXTURE/commands"
+    case "$1" in
+        clippy|rustdoc) exit 0 ;;
+    esac
+fi
 if [ "$1" = locate-project ]; then
     printf '%s/Cargo.toml\n' "$THRUM_FIXTURE"
 elif [ "$1" = metadata ]; then

@@ -1,9 +1,9 @@
+mod check;
 pub(crate) mod probe;
 
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use syn::{Attribute, Item, Macro, spanned::Spanned, visit::Visit};
 
 use crate::{
@@ -13,12 +13,7 @@ use crate::{
 };
 
 const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
-const LINTS: [&str; 4] = [
-    "float_arithmetic",
-    "disallowed_methods",
-    "disallowed_types",
-    "disallowed_macros",
-];
+use thrum_build_id::rules::{LINTS, fingerprint};
 const STATE: &str =
     "Keep changing state in game components or pass precomputed data into the rule.";
 const SAFE: &str = "Use safe Rust and pass state into the rule.";
@@ -96,43 +91,14 @@ impl Cargo<'_> {
 }
 
 pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
-    fs::create_dir_all(output)?;
+    let selection = check::Selection::read(cargo, output)?;
+    let digest = selection.digest.clone();
+    let expected = selection.expected.clone();
+    selection.isolate(cargo, output)?;
     let target = target(cargo.game)?;
     let root = Path::new(text(target, "src_path")?);
-    let source = fs::read_to_string(root)?;
-    let external = cargo.rules_package()?;
-    let expected = external.map_or(Ok("crate::rules"), |(edge, _)| text(edge, "name"))?;
-    let mut files = BTreeMap::new();
-    let mut digest_files = BTreeMap::new();
-    let mut expanded_root = false;
-    let rules_root = if let Some((_, package)) = external {
-        let target = self::target(package)?;
-        let root = Path::new(text(target, "src_path")?);
-        validate_package(package)?;
-        read_sources(
-            root.parent().ok_or("rules target has no folder")?,
-            root.parent().ok_or("rules target has no folder")?,
-            &mut files,
-        )?;
-        if let Some(name) = root.file_name().and_then(std::ffi::OsStr::to_str)
-            && name != "lib.rs"
-            && let Some(value) = files.remove(name)
-        {
-            files.insert("lib.rs".to_owned(), value);
-        }
-        digest_files.clone_from(&files);
-        root
-    } else {
-        expanded_root = read_local(root, &source, &mut files, &mut digest_files)?;
-        root
-    };
-    let digest = digest(&digest_files);
-    check_isolated(cargo, output, rules_root, files, external.is_none())?;
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
-    if expanded_root {
-        probe::check_root_name(cargo, target, root, &probe_dir)?;
-    }
     let probe = probe::build(cargo, target, &probe_dir)?;
     let result = probe::run(cargo, &probe, false)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
@@ -145,11 +111,7 @@ pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
         );
     }
     probe::run(cargo, &probe, true)?;
-    let receipt_dir = Path::new(text(cargo.metadata, "target_directory")?).join("checked-rules");
-    fs::create_dir_all(&receipt_dir)?;
-    let temporary = receipt_dir.join(format!(".{}-{}", digest, std::process::id()));
-    fs::write(&temporary, format!("{digest}\n"))?;
-    fs::rename(temporary, receipt_dir.join(&digest))?;
+    check::publish(cargo, &digest)?;
     Ok(digest)
 }
 
@@ -256,6 +218,92 @@ fn read_local(
     Ok(expanded_root)
 }
 
+// Trust built-ins and the SDK's inert derives. An arbitrary derive or
+// attribute can introduce root items, just like a macro invocation.
+fn passive(attr: &Attribute) -> bool {
+    let path = attr.path();
+    if path.is_ident("derive") {
+        return attr
+            .parse_args_with(
+                syn::punctuated::Punctuated::<syn::Path, syn::Token![,]>::parse_terminated,
+            )
+            .is_ok_and(|paths| {
+                paths.iter().all(|derive| {
+                    let Some(last) = derive.segments.last() else {
+                        return false;
+                    };
+                    let name = last.ident.to_string();
+                    let prefix = derive.segments.first().map(|s| s.ident.to_string());
+                    let own = derive.segments.len() == 1
+                        || derive.segments.len() == 2 && prefix.as_deref() == Some("thrum");
+                    own && matches!(
+                        name.as_str(),
+                        "Clone"
+                            | "Copy"
+                            | "Debug"
+                            | "Default"
+                            | "PartialEq"
+                            | "Eq"
+                            | "PartialOrd"
+                            | "Ord"
+                            | "Hash"
+                            | "Data"
+                            | "Component"
+                            | "Resource"
+                            | "Save"
+                            | "Event"
+                            | "Command"
+                            | "Scene"
+                            | "Phase"
+                            | "Actions"
+                            | "LocalActions"
+                            | "Params"
+                            | "Content"
+                            | "Settings"
+                    )
+                })
+            });
+    }
+    [
+        "doc",
+        "allow",
+        "warn",
+        "deny",
+        "forbid",
+        "expect",
+        "deprecated",
+        "cfg",
+        "repr",
+        "non_exhaustive",
+        "inline",
+        "cold",
+        "must_use",
+        "test",
+        "ignore",
+        "should_panic",
+        "track_caller",
+        "automatically_derived",
+        "path",
+        "params",
+        "content",
+        "save",
+        "data",
+        "context",
+    ]
+    .iter()
+    .any(|name| path.is_ident(name))
+}
+fn known_macro(path: &syn::Path) -> bool {
+    let own =
+        path.segments.len() == 1 || path.segments.len() == 2 && path.segments[0].ident == "thrum";
+    own && path.segments.last().is_some_and(|last| {
+        matches!(
+            last.ident.to_string().as_str(),
+            "prefabs" | "ids" | "rules_module"
+        )
+    })
+}
+
 fn root_can_expand(item: &Item) -> bool {
     let attrs = match item {
         Item::Const(item) => &item.attrs,
@@ -272,10 +320,11 @@ fn root_can_expand(item: &Item) -> bool {
         Item::Type(item) => &item.attrs,
         Item::Union(item) => &item.attrs,
         Item::Use(item) => &item.attrs,
+        Item::Macro(item) if item.ident.is_none() && known_macro(&item.mac.path) => &item.attrs,
         // An invocation, or syntax syn doesn't recognise, needs the compiler.
         _ => return true,
     };
-    attrs.iter().any(|attr| !attr.path().is_ident("doc"))
+    attrs.iter().any(|attr| !passive(attr))
 }
 
 fn read_sources(root: &Path, folder: &Path, out: &mut BTreeMap<String, String>) -> Result<()> {
@@ -467,20 +516,7 @@ impl<'ast> Visit<'ast> for StaticType<'_, '_> {
 }
 
 fn digest(files: &BTreeMap<String, String>) -> String {
-    fn field(hash: &mut Sha256, bytes: &[u8]) {
-        hash.update((bytes.len() as u64).to_le_bytes());
-        hash.update(bytes);
-    }
-    let mut hash = Sha256::new();
-    hash.update(b"thrum-rule-sources-v1\0");
-    hash.update(LINTS.join(","));
-    hash.update(b",unsafe_code\0");
-    field(&mut hash, PROFILE);
-    for (name, source) in files {
-        field(&mut hash, name.as_bytes());
-        field(&mut hash, source.as_bytes());
-    }
-    format!("{:x}", hash.finalize())
+    fingerprint(PROFILE, files).tokens
 }
 
 fn advice(code: &str, message: &str) -> Option<&'static str> {
@@ -597,23 +633,11 @@ fn check_isolated(
     cargo: &Cargo<'_>,
     output: &Path,
     root: &Path,
-    mut files: BTreeMap<String, String>,
-    local: bool,
+    files: BTreeMap<String, String>,
 ) -> Result<()> {
-    for (name, source) in &files {
-        let path = source_path(root, name);
-        check_syntax(&path, source)?;
-    }
     let project = output.join("rules");
     let source_dir = project.join("src");
     fs::create_dir_all(&source_dir)?;
-    if local && let Ok(art) = fs::read_to_string(cargo.directory.join("src/art.rs")) {
-        files.insert("art.rs".to_owned(), art);
-        files
-            .get_mut("lib.rs")
-            .ok_or("missing lifted rules root")?
-            .push_str("\n#[doc(hidden)] pub mod art;\n");
-    }
     // Rewrite only what changed, so Cargo finds an unchanged rules crate fresh.
     for stale in catalog::files(&source_dir)? {
         let relative = stale

@@ -7,7 +7,7 @@ fn main() {
         }
     } else {
         let path = game.__declared_rules_path().unwrap_or("");
-        let digest = game.__rules_digest().unwrap_or("");
+        let digest = game.__rules_pass_digest().unwrap_or("");
         println!("{}\n{digest}", path.split_whitespace().collect::<String>());
     }
 }

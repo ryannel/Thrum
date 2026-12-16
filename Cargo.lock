@@ -3523,6 +3523,7 @@ version = "0.1.0"
 name = "thrum-build-id"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "sha2",
 ]
 
@@ -3537,6 +3538,7 @@ dependencies = [
  "sha2",
  "syn 2.0.119",
  "thrum-asset",
+ "thrum-build-id",
  "thrum-cook",
  "thrum-engine",
 ]
@@ -3633,7 +3635,6 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
- "sha2",
  "syn 2.0.119",
  "thrum-build-id",
 ]

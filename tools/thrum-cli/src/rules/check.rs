@@ -1,0 +1,138 @@
+//! Split the proof of rule isolation from game startup. The former is a
+//! function of the lifted sources and toolchain. The latter must run on
+//! each newly compiled game, even if a rules receipt already exists.
+use super::{
+    Cargo, Result, check_isolated, check_syntax, digest, probe, read_local, read_sources,
+    rules_manifest, source_path, target, text, validate_package, write_changed,
+};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub(super) struct Selection {
+    pub(super) expected: String,
+    pub(super) digest: String,
+    root: PathBuf,
+    sources: BTreeMap<String, String>,
+    art: Option<String>,
+    receipt: PathBuf,
+}
+
+fn receipts(cargo: &Cargo<'_>) -> Result<PathBuf> {
+    Ok(Path::new(text(cargo.metadata, "target_directory")?).join("checked-rules"))
+}
+
+fn lifted_art(cargo: &Cargo<'_>, local: bool) -> Result<Option<String>> {
+    if !local {
+        return Ok(None);
+    }
+    match fs::read_to_string(cargo.directory.join("src/art.rs")) {
+        Ok(art) => Ok(Some(art)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn proof(cargo: &Cargo<'_>, rules: &str, art: Option<&str>) -> Result<PathBuf> {
+    let mut hash = Sha256::new();
+    hash.update(b"thrum-isolated-rules-v1\0");
+    hash.update(rules);
+    hash.update(art.map_or_else(
+        || String::from("absent"),
+        |source| thrum_build_id::rules::lifted(source.as_bytes()),
+    ));
+    hash.update(rules_manifest(cargo)?);
+    hash.update(env!("THRUM_TOOL_REVISION"));
+    hash.update(cargo.compiler.as_encoded_bytes());
+    if let Ok(stat) = fs::metadata(&cargo.compiler)
+        && let Ok(modified) = stat.modified()
+    {
+        hash.update(format!("{modified:?}"));
+    }
+    Ok(receipts(cargo)?
+        .join("isolated")
+        .join(format!("{:x}", hash.finalize())))
+}
+
+impl Selection {
+    pub(super) fn read(cargo: &Cargo<'_>, output: &Path) -> Result<Self> {
+        fs::create_dir_all(output)?;
+        let entry = target(cargo.game)?;
+        let root = Path::new(text(entry, "src_path")?);
+        let external = cargo.rules_package()?;
+        let expected = external
+            .map_or(Ok("crate::rules"), |(edge, _)| text(edge, "name"))?
+            .to_owned();
+        let mut sources = BTreeMap::new();
+        let (root, digest) = if let Some((_, package)) = external {
+            let root = Path::new(text(target(package)?, "src_path")?);
+            validate_package(package)?;
+            let dir = root.parent().ok_or("rules target has no folder")?;
+            read_sources(dir, dir, &mut sources)?;
+            if let Some(name) = root.file_name().and_then(std::ffi::OsStr::to_str)
+                && name != "lib.rs"
+                && let Some(value) = sources.remove(name)
+            {
+                sources.insert("lib.rs".to_owned(), value);
+            }
+            (root, digest(&sources))
+        } else {
+            let mut selected = BTreeMap::new();
+            if read_local(
+                root,
+                &fs::read_to_string(root)?,
+                &mut sources,
+                &mut selected,
+            )? {
+                let folder = output.join("probe");
+                fs::create_dir_all(&folder)?;
+                probe::check_root_name(cargo, entry, root, &folder)?;
+            }
+            (root, digest(&selected))
+        };
+        let art = lifted_art(cargo, external.is_none())?;
+        let receipt = proof(cargo, &digest, art.as_deref())?;
+        Ok(Self {
+            root: root.to_owned(),
+            expected,
+            digest,
+            sources,
+            art,
+            receipt,
+        })
+    }
+
+    pub(super) fn isolate(mut self, cargo: &Cargo<'_>, output: &Path) -> Result<bool> {
+        if fs::read_to_string(&self.receipt).is_ok_and(|value| value == self.digest) {
+            return Ok(false);
+        }
+        for (name, source) in &self.sources {
+            check_syntax(&source_path(&self.root, name), source)?;
+        }
+        if let Some(art) = self.art {
+            self.sources.insert("art.rs".to_owned(), art);
+            self.sources
+                .get_mut("lib.rs")
+                .ok_or("missing lifted rules root")?
+                .push_str("\n#[doc(hidden)] pub mod art;\n");
+        }
+        check_isolated(cargo, output, &self.root, self.sources)?;
+        fs::create_dir_all(self.receipt.parent().ok_or("receipt directory")?)?;
+        write_changed(&self.receipt, self.digest.as_bytes())?;
+        Ok(true)
+    }
+}
+
+/// A valid isolation receipt alone does not grant play. Verify the
+/// declaration and run startup checks before accepting a new program.
+pub(super) fn publish(cargo: &Cargo<'_>, digest: &str) -> Result<()> {
+    let dir = receipts(cargo)?;
+    fs::create_dir_all(&dir)?;
+    let temporary = dir.join(format!(".{digest}-{}", std::process::id()));
+    fs::write(&temporary, format!("{digest}\n"))?;
+    fs::rename(temporary, dir.join(digest))?;
+    Ok(())
+}

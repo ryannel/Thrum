@@ -8,7 +8,11 @@ publish.workspace = true
 readme = "README.md"
 repository = "https://github.com/ryannel/Thrum"
 
+[features]
+rules = ["dep:proc-macro2"]
+
 [dependencies]
+proc-macro2 = { version = "1.0.107", optional = true }
 sha2 = "0.10.9"
 
 [lints]

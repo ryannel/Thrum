@@ -1,6 +1,9 @@
 //! Package-local source fingerprints for the simulation build. Build scripts
 //! run this on the host. The generated value is identical across targets.
 
+#[cfg(feature = "rules")]
+pub mod rules;
+
 use sha2::{Digest, Sha256};
 use std::{
     env, fs, io,

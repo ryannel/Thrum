@@ -8,29 +8,9 @@ use serde_json::Value;
 
 use crate::{Result, args::Mode, source};
 
-pub(super) fn matched(
-    directory: &Path,
-    legacy: Option<&Path>,
-    mode: Mode,
-) -> Result<(Value, &'static str)> {
-    let web = mode == Mode::Web;
-    let document = resolve_match(directory, legacy, true).map_err(|error| {
-        let diagnostic = error.to_string();
-        source::backend_resolution_help(&diagnostic, web)
-            .map_or(error, |help| format!("{diagnostic}\n\n{help}").into())
-    })?;
-    let backend = if web {
-        "portable"
-    } else {
-        backend(
-            &document,
-            package(&document, directory)?,
-            directory,
-            legacy.is_some(),
-        )?
-    };
-    Ok((document, backend))
-}
+mod cache;
+
+pub(super) use cache::matched;
 
 fn backend(info: &Value, game: &Value, directory: &Path, offline: bool) -> Result<&'static str> {
     let engine = source::resolved_thrum(info, game)?;
@@ -68,6 +48,9 @@ fn backend(info: &Value, game: &Value, directory: &Path, offline: bool) -> Resul
 }
 
 pub(super) fn admit_cook(directory: &Path, legacy: Option<&Path>) -> Result<()> {
+    if cache::current(directory, legacy)?.is_some() {
+        return Ok(());
+    }
     resolve_match(directory, legacy, false).map(|_| ())
 }
 
@@ -102,10 +85,16 @@ fn resolve_match(directory: &Path, legacy: Option<&Path>, update_lock: bool) -> 
     Ok(document)
 }
 
-pub(super) fn matched_locked(directory: &Path, legacy: Option<&Path>) -> Result<Value> {
+pub(super) fn matched_locked(
+    directory: &Path,
+    legacy: Option<&Path>,
+) -> Result<std::sync::Arc<Value>> {
+    if let Some(graph) = cache::current(directory, legacy)? {
+        return Ok(graph);
+    }
     let document = parse(&resolve(directory, true, legacy.is_some())?)?;
     source::require_match(&document, package(&document, directory)?, legacy)?;
-    Ok(document)
+    Ok(std::sync::Arc::new(document))
 }
 
 fn workspace_root(directory: &Path) -> Result<PathBuf> {

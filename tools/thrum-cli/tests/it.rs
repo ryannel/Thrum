@@ -1,5 +1,6 @@
 //! Game authoring command integration tests.
 
+mod change_and_see;
 mod dev_changes;
 mod dev_cost;
 mod dev_fixture;
@@ -25,3 +26,8 @@ mod version_match;
 mod match_prediction;
 mod match_prediction_3d;
 mod rules_refusal;
+
+// An inline module lets change_and_see check the proc macro in the real compiler.
+mod rules {
+    pub(crate) const PORT: u32 = 3;
+}

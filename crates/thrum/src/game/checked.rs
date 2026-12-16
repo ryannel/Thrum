@@ -20,6 +20,18 @@ impl Game {
         assets.verify(&game)
     }
 
+    /// The canonical receipt checked by the installed command.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Game::new("Sketch").scene(|_: &mut thrum::Scene| {}).__rules_pass_digest(),None);
+    /// ```
+    #[doc(hidden)]
+    pub fn __rules_pass_digest(&self) -> Option<&'static str> {
+        self.description
+            .rules_module
+            .and_then(super::RulesModule::pass_digest)
+    }
+
     /// Verify that the running program was built from rules that passed the profile.
     ///
     /// ```
@@ -30,7 +42,9 @@ impl Game {
     #[doc(hidden)]
     pub fn __require_rules_pass(&self) -> Result {
         let (digest, packaged_pass) = self.checked_digest()?;
-        if packaged_pass == Some(digest) || has_local_pass(digest) {
+        // Older checkout receipts are pinned to exact D1 bytes.
+        let passed = |key| packaged_pass == Some(key) || has_local_pass(key);
+        if passed(digest) || self.__rules_digest().is_some_and(passed) {
             return Ok(());
         }
         Err(missing_pass(&self.description.name))
@@ -68,7 +82,7 @@ impl Game {
     fn checked_digest(&self) -> Result<(&'static str, Option<&'static str>)> {
         let module = self.require_rules_module()?;
         let digest = module
-            .digest()
+            .pass_digest()
             .ok_or_else(|| missing_pass(&self.description.name))?;
         Ok((digest, module.packaged_pass()))
     }

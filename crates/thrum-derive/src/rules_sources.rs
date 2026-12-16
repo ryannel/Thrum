@@ -6,7 +6,6 @@ use std::{
 
 use proc_macro2::{Ident, TokenStream};
 use quote::quote;
-use sha2::{Digest, Sha256};
 use syn::Item;
 
 const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
@@ -37,9 +36,10 @@ pub(super) fn local(module: &Ident) -> TokenStream {
         } else {
             files.keys().map(|path| directory.join(path)).collect()
         };
-        Some(fingerprint(files, &tracked))
+        Some(fingerprint(&files, &tracked))
     };
-    expression().unwrap_or_else(|| quote!(::core::option::Option::None))
+    expression()
+        .unwrap_or_else(|| quote!((::core::option::Option::None, ::core::option::Option::None)))
 }
 
 // syn normally delegates tokenization to the compiler in a proc macro. The
@@ -102,7 +102,7 @@ pub(super) fn dependency(root: &Path) -> io::Result<TokenStream> {
     {
         files.insert("lib.rs".to_owned(), bytes);
     }
-    Ok(fingerprint(files, &tracked))
+    Ok(fingerprint(&files, &tracked))
 }
 
 fn is_rust_source(path: &Path) -> bool {
@@ -134,23 +134,14 @@ fn collect(
     Ok(())
 }
 
-fn fingerprint(files: BTreeMap<String, Vec<u8>>, tracked: &[PathBuf]) -> TokenStream {
-    let mut hash = Sha256::new();
-    hash.update(b"thrum-rule-sources-v1\0float_arithmetic,disallowed_methods,disallowed_types,disallowed_macros,unsafe_code\0");
-    field(&mut hash, PROFILE);
-    for (path, bytes) in files {
-        field(&mut hash, path.as_bytes());
-        field(&mut hash, &bytes);
-    }
-    let digest = format!("{:x}", hash.finalize());
+fn fingerprint(files: &BTreeMap<String, Vec<u8>>, tracked: &[PathBuf]) -> TokenStream {
+    proc_macro2::fallback::force();
+    let thrum_build_id::rules::Fingerprint { source, tokens } =
+        thrum_build_id::rules::fingerprint(PROFILE, files);
+    proc_macro2::fallback::unforce();
     let tracked = tracked.iter().map(|path| path.to_string_lossy());
     quote!({
         #(const _: &[u8] = ::core::include_bytes!(#tracked);)*
-        ::core::option::Option::Some(#digest)
+        (::core::option::Option::Some(#source),::core::option::Option::Some(#tokens))
     })
-}
-
-fn field(hash: &mut Sha256, bytes: &[u8]) {
-    hash.update((bytes.len() as u64).to_le_bytes());
-    hash.update(bytes);
 }
