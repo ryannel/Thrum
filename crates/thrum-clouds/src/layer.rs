@@ -611,7 +611,17 @@ impl Layer {
         self.queue
             .write_buffer(&self.params, 0, bytemuck::bytes_of(&uniform));
         if self.fill_light.is_some() {
-            self.upload_light(weather, state, frame, inverse_raster, travel, reset);
+            let weather_changing = weather_decision.cycle_coverage_delta > 0.0
+                || weather_decision.cycle_kind_delta > 0.0;
+            self.upload_light(
+                weather,
+                state,
+                frame,
+                inverse_raster,
+                travel,
+                reset,
+                weather_changing,
+            );
         }
         if let Some(rejected) = self.temporal.rejected() {
             self.queue.write_buffer(rejected, 0, &[0; 4]);
@@ -628,6 +638,10 @@ impl Layer {
         clippy::cast_possible_truncation,
         reason = "extinction is a small shader coefficient"
     )]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "light cache upload forwards per-frame weather and camera state"
+    )]
     fn upload_light(
         &mut self,
         weather: &WeatherMap,
@@ -636,6 +650,7 @@ impl Layer {
         inverse_raster: Mat4,
         travel: [f64; 2],
         reset: bool,
+        weather_changing: bool,
     ) {
         let Some(environment) = frame.environment else {
             return;
@@ -666,6 +681,7 @@ impl Layer {
                 capture: frame.time.capture,
                 age: self.local_light_age,
                 weather_rate: state.parameters().time_scale,
+                weather_changing,
                 fine: &fine,
                 coarse: coarse.as_ref(),
             },

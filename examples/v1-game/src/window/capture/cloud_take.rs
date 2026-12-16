@@ -155,6 +155,7 @@ impl Take {
         &self,
         driver: &mut Offscreen<HostedGame<WindowGame>>,
         eye: [f32; 3],
+        base_tick: u64,
         elapsed: f64,
         discrete_stage: &mut u8,
     ) -> Result<Option<Value>, String> {
@@ -269,17 +270,22 @@ impl Take {
                 pan_from,
                 pan_to,
             } => {
+                // Drive preset triggers and pan yaw from deterministic 60 Hz
+                // simulation ticks after the opening hold so stride-2 and
+                // stride-1 runs match on both tick and camera angle.
+                let tick = driver.host().world().tick().saturating_sub(base_tick);
                 let mut edit = None;
+                let sim_elapsed = f64::from(u32::try_from(tick).unwrap_or(u32::MAX)) / 60.0;
                 if let (Some(from), Some(to)) = (*pan_from, *pan_to) {
                     let (_, soft_end, _) = self.bounds();
                     let span = (soft_end - 1.0).max(0.1);
-                    let yaw = (to - from).mul_add(phase(1.0, span) as f32, from);
+                    let progress = (sim_elapsed / span).clamp(0.0, 1.0);
+                    let yaw = (to - from).mul_add(progress as f32, from);
                     driver.host_mut().set_camera_yaw(yaw.to_radians())?;
                     edit = Some(json!({"camera.yaw": yaw}));
                 }
-                let overcast_at = 1.0 + *fair_seconds;
-                let fair_at = overcast_at + 5.0 + *overcast_seconds;
-                if *discrete_stage == 0 && elapsed >= overcast_at {
+                let fair_at = *fair_seconds + 5.0 + *overcast_seconds;
+                if *discrete_stage == 0 && sim_elapsed >= *fair_seconds {
                     *discrete_stage = 1;
                     let value: Value = serde_json::from_str(include_str!(
                         "../../../params/clouds-overcast.params.json"
@@ -287,7 +293,7 @@ impl Take {
                     .map_err(|error| error.to_string())?;
                     return parameter(driver, value);
                 }
-                if *return_to_fair && *discrete_stage == 1 && elapsed >= fair_at {
+                if *return_to_fair && *discrete_stage == 1 && sim_elapsed >= fair_at {
                     *discrete_stage = 2;
                     let value: Value = serde_json::from_str(include_str!(
                         "../../../params/clouds-fair.params.json"

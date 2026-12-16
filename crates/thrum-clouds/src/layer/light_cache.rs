@@ -163,6 +163,8 @@ pub(crate) struct Frame<'a> {
     /// Weather seconds before an unchanged cache refreshes.
     pub age: f64,
     pub weather_rate: f64,
+    /// Whether coverage or cloud type is actively changing across the refresh cycle.
+    pub weather_changing: bool,
     pub fine: &'a [FineLight],
     pub coarse: Option<&'a LightBricks<'a>>,
 }
@@ -614,7 +616,8 @@ impl LightCache {
             .sum::<u32>();
         let sweep = (columns + self.slots.len() as u32).div_ceil(self.budget);
         self.refresh_visible = self.requests == REQUESTS
-            && needs_visible_refresh(sweep, frame.weather_rate, frame.age);
+            && (frame.weather_changing
+                || needs_visible_refresh(sweep, frame.weather_rate, frame.age));
         let params = [
             frame.extinction.max(1e-6),
             frame.pixel_angle,

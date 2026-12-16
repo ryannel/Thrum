@@ -166,7 +166,7 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
     var value = sample.transport;
     var distance = sample.front;
     var reactive = sample.opacity;
-    var age = 0.0;
+    var age = select(f32(stride * stride - 1u), 0.0, traced);
     if cloud.temporal.x != 0u {
         let uv = cloud_ground_texel_uv(texel);
         let hit = cloud.inverse_raster * vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
@@ -202,6 +202,7 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                         && (depth_matches || (sample.opacity == 0.0 && old_front.y == 0.0));
                     let bound_history = cloud.temporal.x > 1u;
                     if !traced && old_age < age_limit {
+                        let both_clear = sample.opacity == 0.0 && old_front.y == 0.0;
                         if coherent_steady && !bound_history {
                             // A cache fill can change the illumination even at
                             // the same tick and unchanged optical depth. Keep
@@ -218,17 +219,32 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                             let interior = smoothstep(0.75, 0.98, sample.opacity);
                             value = vec4(mix(bounded, fresh_rgb + clamp(delta, -limit, limit), interior), retained.a);
                             distance = old_front.x;
-                            age = old_age+1.0;
-                        } else if motion < 0.5 {
-                            value = clamp(retained_in_current_storage(old), sample.low, sample.high);
-                            distance = select(sample.front, old_front.x, depth_matches);
-                            age = select(0.0, old_age + 1.0, bound_history && coherent_steady);
-                        } else if depth_matches {
-                            let agreement = 1.0-smoothstep(0.025,0.15,abs(old.a-value.a));
-                            let weight = agreement*(1.0-smoothstep(0.5,f32(stride),motion));
-                            value = mix(value,clamp(retained_in_current_storage(old),sample.low,sample.high),weight);
-                            age = select(0.0,old_age+1.0,weight>0.0);
+                            age = old_age + 1.0;
+                        } else if depth_matches || both_clear {
+                            // When weather or camera motion changes optical
+                            // depth or radiance, blend smoothly back to the
+                            // bilinear fresh sample instead of clamping stale
+                            // history to a flat 2x2 corner extremum, and never
+                            // reset an untraced texel's age to zero.
+                            let retained = retained_in_current_storage(old);
+                            let rgb_diff = length(retained.rgb - sample.transport.rgb)
+                                / max(0.05, max(length(retained.rgb), length(sample.transport.rgb)));
+                            let rgb_agreement = 1.0 - smoothstep(0.06, 0.25, rgb_diff);
+                            let agreement = (1.0 - smoothstep(0.025, 0.15, opacity_diff)) * rgb_agreement;
+                            let motion_weight = 1.0 - smoothstep(0.5, f32(stride), motion);
+                            let weight = agreement * motion_weight;
+                            if weight > 0.0 {
+                                value = mix(value, clamp(retained, sample.low, sample.high), weight);
+                                distance = select(sample.front, old_front.x, depth_matches && motion < 0.5);
+                                age = old_age + 1.0;
+                            } else {
+                                age = age_limit;
+                            }
+                        } else {
+                            age = age_limit;
                         }
+                    } else if !traced {
+                        age = age_limit;
                     }
                     reactive = abs(value.a-old.a)*(1.0-value.a);
                 }

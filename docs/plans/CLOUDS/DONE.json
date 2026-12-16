@@ -2727,8 +2727,8 @@
           "statement": "On Metal at refresh stride two, the valley sky goes from fair to overcast and back over the game's 5 s response with no lattice, ghost or pop, and matches a full trace of the same tick.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two at 2 m in the WP38 fair noon framing, with the camera still and again in the WP38 pan. Change the weather from fair to overcast, hold, and back to fair, each over the game's 5 s response. Retain one frame from the middle of each change beside a frame of the same tick and camera traced at stride one. 1. Seen whole, does the sky thicken and clear as one continuous sky? 2. During each change, is there no 2x2 or 4x4 lattice, checkerboard or stipple on a cloud body, a margin or the clear sky between? 3. Do margins grow and recede without a trailing, doubled or lagging edge? 4. Is there no pop or flash in the first or last frames of a change? 5. In the two matched pairs, is every bank of the stride-one frame present with the same outline, opacity and light? Retain the unmarked takes with form digest and effective settings.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP50/WP50.md; .orchestrate/evidence/CLOUDS/WP50/still-s2-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP50/pan-s2-unmarked.mp4",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CLOUDS/WP50-review.md"
         },

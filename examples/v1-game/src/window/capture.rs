@@ -1201,6 +1201,7 @@ async fn record(
         })
     });
     let mut cloud_edit_done = 0u8;
+    let cloud_base_tick = driver.host().world().tick();
     let cloud_eye = cloud_take
         .as_ref()
         .map(|_| {
@@ -1244,14 +1245,6 @@ async fn record(
         }
         let fixed_end = if matches!(scenario, "exit-stop" | "forest-route") {
             24
-        } else if matches!(cloud_take, Some(cloud_take::Take::WeatherRamp { .. })) {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "bounded ramp duration"
-            )]
-            let frames = (soft_end * 60.0).ceil() as u32;
-            frames.max(480)
         } else {
             480
         };
@@ -1316,7 +1309,9 @@ async fn record(
             )
             .await?;
         let cloud_edit = match (&cloud_take, cloud_eye) {
-            (Some(take), Some(eye)) => take.apply(&mut driver, eye, t, &mut cloud_edit_done)?,
+            (Some(take), Some(eye)) => {
+                take.apply(&mut driver, eye, cloud_base_tick, t, &mut cloud_edit_done)?
+            }
             _ => None,
         };
         let yaw = requested_yaw(scenario, t, recovery_mode);
