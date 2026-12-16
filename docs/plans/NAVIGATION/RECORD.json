@@ -333,6 +333,28 @@
         "by": "plan",
         "task": "Plan the next work packages of module NAVIGATION, up to WP7: write their items in its done-when file. Its plan names the",
         "at": "2026-12-09T22:17:42Z"
+      },
+      "ready_for_review": {
+        "commit": "80e631411289f84e0778b626af009cd693734621",
+        "checked": "80e631411289f84e0778b626af009cd693734621",
+        "at": "2026-12-16T08:37:27Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 356989754,
+          "output": 1378825,
+          "turns": 6
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 356989754,
+          "output": 1378825,
+          "turns": 6
+        }
       }
     },
     "WP5": {
