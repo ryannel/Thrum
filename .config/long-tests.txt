@@ -8,6 +8,9 @@
 # not start `long:`. `./dev long-tests` runs the ignored tests of each binary.
 #
 # <package> <test binary> <build>
+# A test moved for a failure under load gets a fix package before the line lands.
+# <package> <test binary> <build> # held-for-failure owner=<MODULE>:WP<n> <fault>
+# A long test held for its duration keeps its ordinary line.
 #   release  release with overflow checks on (debug assertions off)
 #   debug    the debug build, for a test that failed in release; docs/plans/GATE-TIME/LOG.md gives
 #            the release failure and names the module that owns the test
@@ -51,7 +54,7 @@ v1-game features=draw-probe mesh_stage_gpu
 # Not run: a binary behind a feature that failed when it was listed. It runs in no tier until the
 # module that owns it fixes it and moves it to a feature line above; `./dev check` still lints it.
 #
-# <package> not-run <test binary> features=<feature>[,...] owner=<MODULE> # <its failure>
+# <package> not-run <test binary> features=<feature>[,...] owner=<MODULE>:WP<n> # <its failure>
 
 # CLOUDS WP8.9 compares the named capabilities using the creation ledger.
 thrum-clouds features=thrum-render/creation-counters capabilities_gpu

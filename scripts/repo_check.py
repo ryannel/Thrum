@@ -467,13 +467,53 @@ def check_rust_layout(root, files):
 
 LONG_TESTS = ".config/long-tests.txt"
 REASONED_IGNORE = re.compile(r'#\[ignore\s*=\s*"((?:[^"\\]|\\.)*)"\s*\]')
+
+
+def check_held_out(root, text):
+    """A failure-only exception has an open fix in the owning module's plan."""
+    errors = []
+    for number, line in enumerate(text.splitlines(), 1):
+        command, _, comment = line.partition("#")
+        fields = command.split()
+        if len(fields) < 2:
+            continue
+        if fields[1] == "not-run":
+            tokens = fields[3:]
+        elif "held-for-failure" in comment.split():
+            tokens = comment.split()
+        else:
+            continue
+        location = f"{LONG_TESTS}:{number}"
+        owners = [token for token in tokens if token.startswith("owner=")]
+        owner = re.fullmatch(r"owner=([A-Z][A-Z0-9-]*):(WP[1-9][0-9]*)", owners[0]) if len(owners) == 1 else None
+        if not owner:
+            errors.append(f"{location}: a test held for failure needs one owner=<MODULE>:WP<n>")
+            continue
+        module, work = owner.groups()
+        plan = root / "docs/plans" / module
+        try:
+            items = json.loads((plan / "DONE.json").read_text(encoding="utf-8"))["work_packages"]
+            package = next((entry for entry in items if entry["id"] == work), None)
+            if package is None:
+                errors.append(f"{location}: {owners[0]} is missing from {module}/DONE.json")
+                continue
+            record = plan / "RECORD.json"
+            records = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
+            entry = records.get("work_packages", {}).get(work, {})
+            if package.get("status") == "done" or entry.get("done"):
+                errors.append(f"{location}: {owners[0]} is Done and its test must return to the suite")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            errors.append(f"{location}: cannot verify {owners[0]} in the module plan ({error})")
+    return errors
+
+
 def parse_main_tier_list(text):
     """Parse the main-tier list into its long-test binaries, its feature entries and its errors.
 
     A long-test line is `<package> <test binary> release|debug`. A feature line is
     `<package> features=<feature>[,<feature>...] [<test binary>...]`: with no binary it covers every test
     binary of the package. A not-run line, `<package> not-run <test binary> features=<feature>[,...]
-    owner=<MODULE> # <its failure>`, records a binary behind a feature that failed when it was listed: it
+    owner=<MODULE>:WP<n> # <its failure>`, records a binary behind a feature that failed when it was listed: it
     runs in no tier until its owner fixes it, and the line accounts for it. Returns
     ({(package, binary)}, [(package, {feature}, {binary} or None, line)], errors); a not-run line joins the
     feature entries as covering its one binary, so the coverage guard accepts it.
@@ -489,7 +529,7 @@ def parse_main_tier_list(text):
             names = frozenset(name for name in parts.get("features", "").split(",") if name)
             if len(fields) != 5 or not names or not parts.get("owner") or not failure:
                 errors.append(f"{LONG_TESTS}:{number}: expected `<package> not-run <test binary> "
-                              "features=<feature>[,...] owner=<MODULE> # <its failure>`")
+                              "features=<feature>[,...] owner=<MODULE>:WP<n> # <its failure>`")
                 continue
             features.append((fields[0], names, frozenset([fields[2]]), number))
             continue
@@ -962,6 +1002,7 @@ def main():
     errors += check_manifest_inventory(ROOT, metadata)
     main_tier = (ROOT / LONG_TESTS).read_text(encoding="utf-8")
     errors += check_test_files_compiled(ROOT, metadata)
+    errors += check_held_out(ROOT, main_tier)
     errors += check_long_tests(ROOT, metadata, main_tier)
     errors += check_feature_tests(ROOT, metadata, main_tier)
     if errors:

@@ -272,6 +272,10 @@ default pool. A test that can't be made fast
 is a long test: it is marked `#[ignore = "long: …"]`, its binary is listed in `.config/long-tests.txt` with the
 fault it leaves unguarded before a merge written beside it, and only `./dev long-tests` runs it. A new long test
 needs a plan's done-when item that asks for it, and no shortened copy of it stays in the merge tier.
+When a test is held out for failure, a planner writes its open fix package before the line lands.
+A `not-run` entry carries `owner=<MODULE>:WP<n>`. A long line for a failure carries
+`# held-for-failure owner=<MODULE>:WP<n>` and the fault. Both checks reject a missing or Done owner.
+Duration alone needs no failure marker.
 
 **A test proves its behaviour on the smallest world that shows it, and tests logic without a device.** The world
 is the grid, valley, cooked store, count of entities, ticks or frames the test builds to run on. Use the

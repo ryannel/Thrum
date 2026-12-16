@@ -74,6 +74,42 @@ class DevLauncher(unittest.TestCase):
                     self.assertEqual(json.loads(result.stdout)["wrapper"], supplied or "")
 
 
+class HeldOutTests(unittest.TestCase):
+    def test_held_out_requires_one_open_owner_for_each_kind_of_exception(self):
+        for line in ("p not-run it features=f {owner} # fails on startup",
+                     "p it release # held-for-failure {owner} fails under load"):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                plan = root / "docs/plans/MODULE-2"
+                plan.mkdir(parents=True)
+
+                def errors(owner):
+                    return repo_check.check_held_out(root, line.format(owner=owner))
+
+                for bad in ("", "owner=MODULE-2", "owner=../MODULE:WP2", "owner=MODULE-2:WP2 owner=M:WP1"):
+                    self.assertIn("owner=<MODULE>:WP<n>", errors(bad)[0])
+                valid = "owner=MODULE-2:WP2"
+                self.assertIn("cannot verify", errors(valid)[0])
+                (plan / "DONE.json").write_text(json.dumps({"work_packages": [{"id": "WP1"}]}))
+                self.assertIn("missing", errors(valid)[0])
+                item = {"id": "WP2", "status": "in_progress"}
+                (plan / "DONE.json").write_text(json.dumps({"work_packages": [item]}))
+                self.assertEqual(errors(valid), [])
+                (plan / "RECORD.json").write_text(json.dumps({"work_packages": {"WP2": {"done": {"by": "review"}}}}))
+                self.assertIn("is Done", errors(valid)[0])
+                (plan / "RECORD.json").write_text("bad record")
+                self.assertIn("cannot verify", errors(valid)[0])
+                (plan / "RECORD.json").write_text("{}")
+                item["status"] = "done"
+                (plan / "DONE.json").write_text(json.dumps({"work_packages": [item]}))
+                self.assertIn("is Done", errors(valid)[0])
+
+    def test_held_out_leaves_a_duration_based_long_test_alone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            text = "# example held-for-failure\np it debug # one hour soak\np features=one it\n"
+            self.assertEqual(repo_check.check_held_out(Path(directory), text), [])
+
+
 class PublishedManifests(unittest.TestCase):
     def test_outside_exact_version_requires_a_reason(self):
         declared = {"requirement": "=1.2.3"}
@@ -451,8 +487,8 @@ class RepositoryChecks(unittest.TestCase):
                                 for e in check(root, metadata, "render features=counters seam zz_probe_gpu\n")))
             # A binary listed as not run, with its owner and failure, is accounted for; without them it is not.
             not_run = listed.replace("probe stage", "probe stage newer").replace("game features=render/fault fault\n", "")
-            self.assertEqual(check(root, metadata, not_run + "game not-run fault features=render/fault owner=X # fails\n"), [])
-            self.assertEqual(len(check(root, metadata, not_run + "game not-run fault features=render/fault owner=X\n")), 1)
+            self.assertEqual(check(root, metadata, not_run + "game not-run fault features=render/fault owner=X:WP1 # fails\n"), [])
+            self.assertEqual(len(check(root, metadata, not_run + "game not-run fault features=render/fault owner=X:WP1\n")), 1)
             self.assertIn(".config/long-tests.txt:3: expected `<package> not-run",
                           repo_check.parse_main_tier_list(not_run + "game not-run fault features=render/fault\n")[2][0])
             # The list's own lines are checked against the workspace.
