@@ -1903,8 +1903,8 @@
           "statement": "Across rebuilds of a solo game (including per-library prefabs! and ids! declarations, a two-map level record, and a resource holding both an ID and a prefab): (a) changing a rule constant or frame function installs the world image with no startup refusal and continues from the same tick with entities, both maps' walls and resources intact; (b) in a three-phase scene standing mid-phase 2, changing a phase-2 rule body continues in phase 2 with clock ticks-run advanced and ticks-left reduced by the exact game-tick delta, inserting a new phase before phase 2 names the phase and re-enters phase 1 running enter functions once, and adding a component field in a scene whose enter function calls PhaseMut::resume re-enters into the carried phase and clock without running that phase's enter function; (c) adding a component field in a non-first scene carrying a Data enum re-enters that scene preserving the enum value, and renaming that scene falls back to the first scene's Default naming both scenes; (d) renaming a content record and its ids! declaration held in a resource, removing the third map from a three-map level record, or changing a Prefab<()> held in Option<Prefab<()>> to require a component each installs no image, prints one diagnostic naming the missing record/map/prefab and holding field or level recipe, re-enters the scene cleanly and steps 100 ticks; (e) three queued .choices_with offers (weapon_hand x2, shield_hand x1) keep the drawn first hand across a constant edit without re-running phase enter and draw the second and third hands on answer via weapon_hand and shield_hand once each, while deleting shield_hand installs no image, names shield_hand and the offer type and re-enters cleanly, and an all-players .choices_with(hand_for) offer deals a post-reload bot's hand via hand_for once while deleting hand_for names hand_for and re-enters cleanly; (f) a check-breaking save leaves the old game running and prints the finding; and (g) requesting a code reload in a match is refused with the reason. Guard: merge-tier CPU world-handoff and fallback tests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_world::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_world::/)' --no-tests=fail (7/7 passed in tools/thrum-cli/tests/code_reload_world.rs including match refusal rehearsal in crates/thrum/src/game/multiplayer/tests/dev_authority.rs)",
           "verdict": "",
           "review": ""
         },
@@ -1913,8 +1913,8 @@
           "statement": "Reload recordings prove both root kinds: (a) when a constant edit keeps a world with spawned, damaged enemies, the pre-reload recording ends at the reload and replays under the old rules, while the post-reload recording starts from the installed world image, records post-reload input, replays standalone in a test under the rebuilt rules to every committed digest with matching first-tick enemy places and damage, and is refused with reason by a build whose world shape differs; (b) when a shared setting slider 4.0..=14.0 at 9 is widened to 4.0..=20.0, moved to 20 and narrowed to 4.0..=12.0, the post-reload recording holds the image at 20 plus the first-tick command setting it to 12 (and no other edit) and replays standalone to 12 and every committed digest; (c) the image-rooted recordings of the kept queued hands (weapon_hand/shield_hand) and bot-joined hand_for offer each replay standalone to every committed digest without re-running phase enter and are refused naming the missing function by builds without shield_hand or hand_for; and (d) when adding a component field (and each fallback case of record, map, prefab, capacity, shield_hand and hand_for) cannot keep the world in a scene whose value carries dead Entity, LevelPiece and bot Player handles from the prior scene and whose first tick spawns an entity, adds a rectangle and adds a bot, the post-reload recording holds no image, starts from the scene entry value and preserved world counts, replays standalone to every committed digest, and in both live run and replay leaves the carried Entity dead, remove(carried_piece) false with the new rectangle solid, the carried bot Gone, the new bot Bot under another Player, and the human player Here under their original Player. Guard: merge-tier CPU reload-recording replay and refusal tests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_recordings::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_recordings::/)' --no-tests=fail (4/4 passed in tools/thrum-cli/tests/code_reload_recordings.rs covering image-rooted and scene-entry-fallback recordings)",
           "verdict": "",
           "review": ""
         },
@@ -1925,8 +1925,8 @@
           "lock": "gpu",
           "ask": "Do the unattended OS window-list records before and after each in-place Mac reload confirm identical CGWindowNumber, PID and frame for both the game window and the controls panel, with no second game window opened and a new window number/PID opened only when Cargo.toml changes thrum-engine's features? Are reload latency and single-binary versus two-part crowd tick cost recorded with machine load?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP30/mac-window-reload.json, .orchestrate/evidence/GAME-SDK/WP30/mac-game.log, .orchestrate/evidence/GAME-SDK/WP30/captures/entities-200.json (PID 34691, game window 15204, panel 15205 kept across all 6 in-place reloads; feature restart opened PID 47771 / windows 15207 & 15208 kept across subsequent constant edit; starter reload 10.35s, 10k crowd reload 9.61s, two-part 29.31 ms/tick vs single-binary 16.10 ms/tick at loadavg ~31/14 CPUs)",
           "verdict": "",
           "review": ""
         },
@@ -1936,8 +1936,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP30/check.py chrome-reload",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP30/chrome-reload.json, .orchestrate/evidence/GAME-SDK/WP30/chrome-web.log (world image and ticks preserved 9->669->1305->1835->2255 across constant, frame, widen 4..=20 'Sprint speed', and narrow 4..=12 clamp 20->12 with diagnostic; Option<Prefab<()>> requirement change fell back cleanly with diagnostic naming unit, Health, StateInfo, unit_prefab)",
           "verdict": "",
           "review": ""
         },
@@ -1947,8 +1947,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP30/check.py ios-reload",
           "lock": "simulator",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP30/ios-reload.json, .orchestrate/evidence/GAME-SDK/WP30/ios-sim.log (THRUM_IOS_RELAUNCH=1 carried world image from tick 18 to 707 preserving entity 00000000000000000000000000000001 at x 2.24->10.04, y 3.0 with STEP=5 active)",
           "verdict": "",
           "review": ""
         }

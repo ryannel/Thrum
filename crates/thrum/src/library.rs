@@ -101,8 +101,7 @@ pub(crate) fn prefabs(set: usize) -> Vec<&'static Declaration> {
     registry
         .sets
         .get(set)
-        .map(|entry| entry.prefabs.clone())
-        .unwrap_or_default()
+        .map_or_default(|entry| entry.prefabs.clone())
 }
 
 pub(crate) fn prefab_count(set: usize) -> usize {
@@ -118,8 +117,7 @@ pub(crate) fn ids(set: usize) -> Vec<&'static IdDeclaration> {
     registry
         .sets
         .get(set)
-        .map(|entry| entry.ids.clone())
-        .unwrap_or_default()
+        .map_or_default(|entry| entry.ids.clone())
 }
 
 /// Run a closure inside a fresh isolated per-library declaration scope.
