@@ -113,7 +113,14 @@ fn cases(xml: &str) -> impl Iterator<Item = (TestTime, &str)> {
                 seconds: xml_attribute(&tag, "time")
                     .and_then(|time| time.parse().ok())
                     .unwrap_or(f64::NAN),
-                timed_out: body.contains("<failure type=\"test timeout\""),
+                // Nextest can put a panic message before the type when the
+                // timeout kills a child while the test waits for its reply.
+                timed_out: body
+                    .split_once("<failure")
+                    .and_then(|(_, attrs)| attrs.split_once('>'))
+                    .and_then(|(tag, _)| xml_attribute(tag, "type"))
+                    .as_deref()
+                    == Some("test timeout"),
                 failed: body.contains("<failure")
                     || body.contains("<error")
                     || body.contains("<skipped"),

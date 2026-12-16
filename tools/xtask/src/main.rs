@@ -1989,7 +1989,9 @@ mod tests {
 <testcase name="a &amp; b" classname="game::cooked" time="61.000">
 <failure type="test timeout"/><system-out>test timed out</system-out></testcase>
 <testcase name="fails" classname="game::cooked" time="2.0">
-<failure type="test failure"/><system-out>waited until it timed out</system-out></testcase>
+<failure message="timed out" type="test failure"/><system-out>type="test timeout"</system-out></testcase>
+<testcase name="server" classname="game::cooked" time="10.016">
+<failure message="child &apos;service&apos; exited" type="test timeout">SIGTERM</failure></testcase>
 <testcase name="slow" classname="model::report" time="12.25"/>
 </testsuite></testsuites>"#;
         let times = junit_times(xml);
@@ -2003,6 +2005,7 @@ mod tests {
                 ("game::cooked fast", 1.5, false, false),
                 ("game::cooked a & b", 61.0, true, true),
                 ("game::cooked fails", 2.0, false, true),
+                ("game::cooked server", 10.016, true, true),
                 ("model::report slow", 12.25, false, false)
             ]
         );
