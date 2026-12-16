@@ -2,6 +2,8 @@
 """Check resolved type identities and examples in the Game SDK's public API."""
 
 import argparse
+import atexit
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -28,6 +30,20 @@ def cargo(arguments, directory=ROOT, *, env=None):
     return result.stdout
 
 
+@cache
+def rustdoc_wrapper():
+    """Use the same JSON-only wrapper as the game CLI, once per guard process."""
+    scratch = ROOT / "tmp" / "sdk-surface"
+    scratch.mkdir(parents=True, exist_ok=True)
+    work = tempfile.TemporaryDirectory(prefix="rustdoc-", dir=scratch)
+    atexit.register(work.cleanup)
+    program = Path(work.name) / ("rules-rustdoc.exe" if os.name == "nt" else "rules-rustdoc")
+    source = ROOT / "tools" / "thrum-cli" / "support" / "rules-rustdoc.rs"
+    subprocess.run([os.environ.get("RUSTC", "rustc"), "--edition=2024", source, "-o", program],
+                   check=True)
+    return program
+
+
 def document(crate, directory=ROOT, target=None, *, features=()):
     metadata = json.loads(cargo(["metadata", "--locked", "--offline", "--format-version", "1",
                                  "--no-deps", *features], directory))
@@ -38,11 +54,12 @@ def document(crate, directory=ROOT, target=None, *, features=()):
     else:
         kind, name = target
     selection = ["--lib"] if kind == "lib" else ["--bin", name]
-    # JSON output is unstable. Scope the opt-in to just the documented crate.
-    # Build scripts can track RUSTC_BOOTSTRAP. Keep their fingerprints
-    # apart from ordinary builds and from other crates' rustdoc runs.
-    env = dict(os.environ, RUSTC_BOOTSTRAP=name.replace("-", "_"),
-               CARGO_BUILD_BUILD_DIR=str(Path(metadata["build_directory"]) / "sdk-rustdoc" / crate))
+    # Only the rustdoc child gets the unstable JSON opt-in. Cargo and
+    # build scripts see the same inputs as the ordinary check, so they
+    # can share dependencies instead of rebuilding a tree per crate.
+    env = dict(os.environ, RUSTDOC=str(rustdoc_wrapper()),
+               THRUM_RULES_RUSTDOC=os.environ.get("RUSTDOC") or "rustdoc",
+               THRUM_RULES_BOOTSTRAP=name.replace("-", "_"))
     cargo(["rustdoc", "--locked", "--offline", "-p", crate, *features, *selection, "--",
            "-Z", "unstable-options", "--output-format", "json",
            "--document-private-items", "--document-hidden-items"], directory,
@@ -207,7 +224,8 @@ def controls():
         (directory / "backend" / "src" / "lib.rs").write_text("pub struct Handle;\n")
         (directory / "Cargo.toml").write_text(
             '[workspace]\n[package]\nname = "surface_control"\nversion = "0.0.0"\n'
-            'edition = "2024"\n[dependencies]\nbackend = { path = "backend" }\n')
+            'edition = "2024"\n[features]\ndefault = ["play"]\nplay = []\n'
+            '[dependencies]\nbackend = { path = "backend" }\n')
         (directory / "src" / "lib.rs").touch()
         cargo(["generate-lockfile", "--offline"], directory)
         for name, (source, item) in CONTROLS.items():
@@ -217,6 +235,16 @@ def controls():
             if actual != expected:
                 raise ValueError(f"{name}: expected {expected}, got {actual}")
             print(f"{name}: {actual[0] if actual else 'accepted'}")
+        # A macro or feature may change the root the SDK guard inspects.
+        # Reusing the build directory must never reuse the other variant's JSON.
+        (directory / "src" / "lib.rs").write_text(
+            '#[cfg(feature = "play")] pub type Played = backend::Handle;\n')
+        for flags in [(), ("--no-default-features",), ()]:
+            doc = document("surface_control", directory, features=flags)
+            actual = Surface(doc, False).check()
+            expected = [] if flags else ["surface_control::Played exposes backend::Handle"]
+            if actual != expected:
+                raise ValueError(f"{flags}: expected {expected}, got {actual}")
 
 
 def check():

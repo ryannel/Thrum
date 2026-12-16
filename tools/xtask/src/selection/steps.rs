@@ -2,13 +2,11 @@
 //! suites are chosen by what they read.
 //!
 //! The exact-baseline guard and the repository guards always run. rustfmt runs for a changed Rust
-//! file. The three Clippy steps and scoped test build run for a change that
-//! reaches a package. Hourly workspace-tests adds doctests and guard controls. The 2D profile guard and the game SDK surface and guide guards run their
-//! check when the change reaches a package the guard reads, the guard's script or a file that
-//! script reaches by name, or the guard's configuration, and their controls when the change
-//! touches the script, the files it reaches or the guard's fixtures and configuration. A shared
-//! input, a path with no rule and a change that cannot be computed run every step, as they run the
-//! whole workspace's tests. A landing that gives a guard a new read declares it in [`GUARDS`].
+//! file. The three Clippy steps and scoped test build run for a change that reaches a
+//! package. The 2D and SDK guards follow package reads, script inputs and configuration.
+//! A shared input selects every merge step. An unknown path or an unavailable diff also
+//! selects every package for fast CPU tests. Hourly workspace-tests adds doctests and
+//! guard controls. A new read by a guard belongs in [`GUARDS`].
 
 use std::{collections::BTreeMap, path::Path};
 
@@ -85,6 +83,7 @@ pub(crate) const GUARDS: &[Guard] = &[
             ".config/architecture.toml",
             ".config/sim2d-profile/",
             "tools/thrum-cli/support/rules-rustc.rs",
+            "tools/thrum-cli/support/rules-rustdoc.rs",
             "crates/thrum-derive/support/portable-profile.toml",
         ],
         // The SDK package name (headless closure, default-features = false), and the crates a
@@ -112,7 +111,7 @@ pub(crate) const GUARDS: &[Guard] = &[
     Guard {
         script: "scripts/sdk_surface.py",
         check: Part::SdkSurfaceCheck,
-        paths: &[],
+        paths: &["tools/thrum-cli/support/rules-rustdoc.rs"],
         // The rustdoc JSON of the SDK and its derive crate.
         packages: &[
             PackageSpec {

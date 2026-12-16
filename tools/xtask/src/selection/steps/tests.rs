@@ -155,6 +155,9 @@ fn step_selection_of_the_sdk_surface_script_runs_its_check_and_controls() {
     assert!(selection.steps.runs(Part::SdkSurfaceCheck));
     assert!(selection.steps.runs(Part::SdkSurfaceControls));
     assert!(!selection.steps.runs(Part::Compile));
+    let wrapper = chosen(&["tools/thrum-cli/support/rules-rustdoc.rs"]);
+    assert!(wrapper.steps.runs(Part::SdkSurfaceCheck));
+    assert!(wrapper.steps.runs(Part::Profile2dCheck));
     // And the SDK guides guard for a guide.
     let selection = chosen(&["docs/sdk/rules.md"]);
     assert!(selection.steps.runs(Part::SdkGuidesCheck));

@@ -473,7 +473,8 @@ def trim(checkout, retained):
     tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
     # Prefer retaining the native test links over rendered docs and the
     # optional Cargo products of Nextest setup scripts and test subprocesses.
-    for path in (debug / "incremental", debug / "examples", target / "doc",
+    # Earlier probes stored a separate dependency graph per documented crate.
+    for path in (target / "sdk-rustdoc", debug / "incremental", debug / "examples", target / "doc",
                  target / "nextest-cargo"):
         if retained > CAP and (path.exists() or path.is_symlink()):
             evict(eviction_group(path))

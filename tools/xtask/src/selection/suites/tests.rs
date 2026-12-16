@@ -90,6 +90,7 @@ fn game_rules_selects_the_clippy_profile_and_rustc_wrapper() {
     assert!(inputs.touched(&graph, &[".config/sim2d-profile/clippy.toml".into()]));
     assert!(!inputs.touched(&graph, &[".config/sim2d-profile/other.toml".into()]));
     assert!(inputs.touched(&graph, &["tools/thrum-cli/support/rules-rustc.rs".into()]));
+    assert!(inputs.touched(&graph, &["tools/thrum-cli/support/rules-rustdoc.rs".into()]));
     assert!(!inputs.touched(&graph, &["tools/thrum-cli/support/other.rs".into()]));
 }
 

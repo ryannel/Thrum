@@ -49,6 +49,7 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
                 ".config/architecture.toml",
                 ".config/sim2d-profile/clippy.toml",
                 "tools/thrum-cli/support/rules-rustc.rs",
+                "tools/thrum-cli/support/rules-rustdoc.rs",
             ],
             packages: &[PackageSpec {
                 package: "thrum-engine",

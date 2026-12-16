@@ -372,15 +372,19 @@ os.kill(os.getppid(), signal.SIGKILL)
     def test_trims_rendered_docs_before_workspace_test_units(self):
         self.assert_check(self.run_check(FIXTURE_PRODUCTS="full"), 0, "cold")
         test_unit = self.target / "debug/build/common/0123456789abcdef"
+        old = self.target / "sdk-rustdoc"
+        old.mkdir()
+        (old / "fixture").write_bytes(b"x" * (1024 * 1024))
         rustdoc = self.target / "doc"
         rustdoc.mkdir()
         (rustdoc / "index.html").write_bytes(b"x" * (1024 * 1024))
-        cap = verify.retained_bytes(self.checkout) - 512 * 1024
+        cap = verify.retained_bytes(self.checkout) - 1536 * 1024
 
         with patch.object(verify, "CAP", cap):
             retained = verify.trim(self.checkout, verify.retained_bytes(self.checkout))
 
         self.assertLessEqual(retained, cap)
+        self.assertFalse(old.exists())
         self.assertFalse(rustdoc.exists())
         self.assertTrue((test_unit / "out/it-0123456789abcdef").is_file())
 
