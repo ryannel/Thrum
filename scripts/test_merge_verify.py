@@ -532,6 +532,29 @@ os.kill(os.getppid(), signal.SIGKILL)
                 config.unlink()
         self.assert_check(self.run_check(root=caller), 0, "warm", f"check cwd={self.checkout}")
 
+    def test_offline_transport_settings_do_not_change_checkout_or_output_identity(self):
+        env = {"GIT_CONFIG_COUNT": "4"}
+        for n, (key, value) in enumerate((
+            ("credential.https://example.invalid.helper", ""),
+            ("credential.https://example.invalid.useHttpPath", "true"),
+            ("http.https://example.invalid.proactiveAuth", "none"),
+            ("http.https://example.invalid.followRedirects", "false"),
+        )):
+            env[f"GIT_CONFIG_KEY_{n}"] = key
+            env[f"GIT_CONFIG_VALUE_{n}"] = value
+        self.assert_check(self.run_check(), 0, "cold")
+        self.assert_check(self.run_check(**env), 0, "warm", f"check cwd={self.checkout}")
+        verify.check_environment(self.root, {"GIT_CONFIG_COUNT": "0"})
+        for key in ("core.hooksPath", "core.worktree", "include.path", "filter.x.clean",
+                    "url.https://example.invalid.insteadOf", "http.cookieFile", "credential.unrecognised"):
+            with self.subTest(key=key), self.assertRaisesRegex(verify.Unavailable, "GIT_CONFIG_COUNT"):
+                verify.check_environment(self.root, env | {"GIT_CONFIG_KEY_3": key})
+        for override in ({"GIT_CONFIG_COUNT": "invalid"}, {"GIT_CONFIG_COUNT": "5"},
+                         {"GIT_CONFIG_COUNT": "-1"}, {"GIT_INDEX_FILE": "other"},
+                         {"CARGO_TARGET_DIR": "other"}):
+            with self.subTest(override=override), self.assertRaises(verify.Unavailable):
+                verify.check_environment(self.root, env | override)
+
     def test_override_diagnostic_names_the_settings_and_never_their_values(self):
         env = {"GIT_INDEX_FILE": "private/index", "CARGO_TARGET_DIR": "private/output"}
         with self.assertRaises(verify.Unavailable) as refused:

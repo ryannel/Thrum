@@ -60,6 +60,24 @@ def say(message):
     print(f"merge verification cache: {message}", flush=True)
 
 
+def transport_config(env):
+    """Only transport settings, irrelevant to the offline checkout and Cargo inputs."""
+    count = env.get("GIT_CONFIG_COUNT", "")
+    if not count.isascii() or not count.isdecimal() or len(count) > 5:
+        return False
+    for i in range(int(count)):
+        key = env.get(f"GIT_CONFIG_KEY_{i}", "").lower()
+        section, _, name = key.partition(".")
+        scope, _, setting = name.rpartition(".")
+        # No includes, path rewrites, filters, hooks or repository settings.
+        if (scope and not scope.startswith(("https://", "http://"))) or f"GIT_CONFIG_VALUE_{i}" not in env:
+            return False
+        if not ((section == "credential" and setting in {"helper", "usehttppath"}) or
+                (section == "http" and setting in {"proactiveauth", "followredirects"})):
+            return False
+    return True
+
+
 def check_environment(root, env):
     if env.get("THRUM_MERGE_CACHE") == "0":
         raise Unavailable("disabled by THRUM_MERGE_CACHE=0")
@@ -76,7 +94,8 @@ def check_environment(root, env):
     # search path can also resolve a different tool after changing directories.
     git_overrides = git(root, "rev-parse", "--local-env-vars").decode().splitlines()
     output_overrides = ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR")
-    overrides = [key for key in (*git_overrides, *output_overrides) if key in env]
+    overrides = [key for key in (*git_overrides, *output_overrides) if key in env
+                 and not (key == "GIT_CONFIG_COUNT" and transport_config(env))]
     if overrides:
         # The key identifies a caller setting that prevents reuse. Its value
         # can contain private paths or Git configuration and stays out of logs.
