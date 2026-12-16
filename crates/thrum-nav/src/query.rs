@@ -532,6 +532,10 @@ impl NavMesh {
         let mut segment = 0;
         for (entry, pair) in corridor.windows(2).enumerate() {
             let (from, to) = (pair[0], pair[1]);
+            if let Some(link) = links.iter().find(|l| l.entry == entry + 1) {
+                segment = segment.max(link.corner);
+                continue;
+            }
             let Some(gate) = self.tags(to).1 else {
                 continue;
             };

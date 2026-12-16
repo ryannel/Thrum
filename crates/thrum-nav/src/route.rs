@@ -657,6 +657,22 @@ impl NavMesh {
 
     /// Where a stale held path stops, if it is stale, and whether the
     /// change that made it stale has settled so a search may serve it.
+    fn link_cut(link: &HeldLink, progress: u32) -> Cut {
+        if progress >= link.index || link.index <= 1 {
+            Cut {
+                index: link.index.max(1),
+                t: Number::ZERO,
+                point: link.near,
+            }
+        } else {
+            Cut {
+                index: link.index - 1,
+                t: Number::ONE,
+                point: link.near,
+            }
+        }
+    }
+
     fn cut(&self, held: &Held, at: Vector3, progress: u32) -> Option<(Cut, bool)> {
         let mut best: Option<(Cut, bool)> = None;
         let mut take = |cut: Cut, ready: bool| {
@@ -707,6 +723,17 @@ impl NavMesh {
                 });
             } else {
                 for j in first - 1..last {
+                    let step = count(j + 1);
+                    if let Some(hl) = held.links.iter().find(|hl| hl.index == step) {
+                        // A link segment (near -> far) is off-mesh, never walkable
+                        // ground. Never intersect its chord with a tile square; if
+                        // the link lands in the stale tile, stop at its near end.
+                        if self.agent.tile_of(hl.far.x, hl.far.z) == tile {
+                            cut = Some(Self::link_cut(hl, progress));
+                            break;
+                        }
+                        continue;
+                    }
                     let (a, b) = (held.corners[j], held.corners[j + 1]);
                     let from = if j + 1 == first {
                         fraction(a, b, at)
@@ -715,7 +742,7 @@ impl NavMesh {
                     };
                     if let Some(t) = entry(a, b, from, low, high) {
                         cut = Some(Cut {
-                            index: count(j + 1),
+                            index: step,
                             t,
                             point: a + (b - a) * t,
                         });
@@ -834,21 +861,35 @@ impl NavMesh {
             if link.index < route.progress {
                 continue;
             }
-            let stale = self
+            let link_changed = self
                 .state
                 .links
                 .get(&link.link)
                 .is_none_or(|l| !l.open || l.generation != link.generation)
                 || route.request.filter.refuses_link(link.kind);
-            if stale {
-                let cut_index = link.index.saturating_sub(1).max(1);
-                let cut = Cut {
-                    index: cut_index,
-                    t: Number::ONE,
-                    point: link.near,
-                };
+            let tile_stale = |p: Vector3| {
+                let tile = self.agent.tile_of(p.x, p.z);
+                self.loaded(tile).is_none()
+                    || held
+                        .generations
+                        .iter()
+                        .find(|&&(t, _)| t == tile)
+                        .is_some_and(|&(_, generation)| self.generation(tile) != Some(generation))
+            };
+            let unattached = !self.attached_links.iter().any(|al| al.id == link.link)
+                || tile_stale(link.near)
+                || tile_stale(link.far);
+            if link_changed || unattached {
+                let ready = link_changed
+                    || [link.near, link.far].into_iter().all(|p| {
+                        let tile = self.agent.tile_of(p.x, p.z);
+                        self.state.slots.get(&tile).is_none_or(|slot| {
+                            slot.status == TileStatus::Usable && self.loaded(tile).is_some()
+                        })
+                    });
+                let cut = Self::link_cut(link, route.progress);
                 if best.is_none_or(|(b, _)| (cut.index, cut.t) < (b.index, b.t)) {
-                    best = Some((cut, true));
+                    best = Some((cut, ready));
                 }
                 break;
             }

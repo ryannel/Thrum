@@ -6,14 +6,14 @@
 
 use thrum_core::{StableId, profile::Number};
 use thrum_nav::{
-    DEFAULT_ROUTE_ALLOWANCE, NavFilter, NavLevel, NavLink, NavMesh, Next, PathOutcome,
-    RouteRequest, TileBuilder,
+    DEFAULT_ROUTE_ALLOWANCE, Demand, Interest, MemoryStore, NavFilter, NavLevel, NavLink, NavMesh,
+    Next, PathOutcome, RouteRequest, TileBuilder,
 };
 use thrum_nav_fixtures::{
-    levels::{n, ratio, vi, walker},
+    levels::{n, ratio, solid, vi, walker},
     mover::step_toward,
 };
-use thrum_sim3d::Vector3;
+use thrum_sim3d::{FixedLevel, PieceBuilder, Vector3};
 
 use crate::{link_far::two_halves_level, links::link_level};
 
@@ -265,4 +265,212 @@ fn links_near_lists_only_usable_attached_links_within_radius_once() {
     // Closing link 1 removes it from links_near.
     assert!(mesh.set_link_open(1, false));
     assert_eq!(mesh.links_near(vi(11, 0, 6), n(3)).len(), 0);
+}
+
+#[test]
+fn stale_far_tile_across_chasm_jump_stops_at_near_end_until_rebuilt_and_served() {
+    // Two islands separated by a chasm across tile boundaries:
+    // tile [0, 0] (x in 0..8) and tile [2, 0] (x in 16..24), chasm x in 8..16.
+    let mut b = PieceBuilder::default();
+    let pieces = vec![
+        solid(&mut b, vi(0, -1, 0), vi(8, 0, 12)),
+        solid(&mut b, vi(16, -1, 0), vi(24, 0, 12)),
+    ];
+    let fixed = FixedLevel::assemble(&pieces);
+    let links = vec![NavLink::two_way(1, vi(7, 0, 6), vi(17, 0, 6), KIND_JUMP)];
+    let level = NavLevel::new(&fixed).with_links(&links);
+    let mut builder = TileBuilder::default();
+    let mut mesh = NavMesh::build_whole(level, walker(), &mut builder);
+    let agent = *mesh.agent();
+
+    let id = StableId(41);
+    let mut pos = vi(2, 0, 6);
+    let goal = vi(22, 0, 6);
+    mesh.set_route(id, RouteRequest::to(goal, ratio(1, 2)));
+    for _ in 0..2 {
+        drop(
+            mesh.route_pass(&|_| Some(pos), DEFAULT_ROUTE_ALLOWANCE, |jobs, run| {
+                jobs.iter_mut().for_each(run);
+            }),
+        );
+    }
+    assert!(
+        matches!(mesh.next_step(id), Some(Next::Corner { .. })),
+        "got {:?}, links={:?}",
+        mesh.next_step(id),
+        mesh.overlay([0, 0], [3, 2], None).links
+    );
+
+    // Invalidate tile [2, 0] (the jump's far end) leaving it queued/absent.
+    mesh.level_changed(vi(18, 0, 5), vi(20, 2, 7));
+
+    // Walk toward the jump's near end while tile [2, 0] is absent:
+    // every Corner must stay on the mesh and never cross past link.near (x <= 7.25),
+    // and at link.near the route waits (Next::Searching) rather than stepping into the chasm.
+    let mut waited_at_near = false;
+    for _ in 0..80 {
+        drop(
+            mesh.route_pass(&|_| Some(pos), DEFAULT_ROUTE_ALLOWANCE, |jobs, run| {
+                jobs.iter_mut().for_each(run);
+            }),
+        );
+        let next = mesh.next_step(id).expect("route step");
+        match next {
+            Next::Corner { at, .. } => {
+                assert!(
+                    mesh.nearest_point(at).is_some(),
+                    "Corner {at:?} must lie on walkable mesh while far tile is absent"
+                );
+                assert!(
+                    at.x <= n(7) + ratio(1, 4),
+                    "Corner {at:?} must not cross beyond link.near into the chasm"
+                );
+                pos = step_toward(&fixed, &agent, agent.layers, pos, at, ratio(1, 4));
+                assert!(
+                    pos.y >= -ratio(1, 2),
+                    "mover must not fall into chasm: {pos:?}"
+                );
+            }
+            Next::Searching => {
+                assert!(
+                    (pos.x - n(7)).abs() <= n(1),
+                    "should wait near link.near, waited at {pos:?}"
+                );
+                waited_at_near = true;
+                break;
+            }
+            other => panic!("unexpected Next while far tile absent: {other:?}"),
+        }
+    }
+    assert!(
+        waited_at_near,
+        "route should reach link.near and wait while far tile is absent"
+    );
+
+    // Rebuild tile [2, 0] at a new generation, then run a tick with zero route allowance
+    // (simulating waiting in the round-robin queue): still must not emit an off-mesh Corner.
+    let store = MemoryStore::default();
+    let interests = [Interest {
+        at: vi(12, 0, 6),
+        radius: n(40),
+    }];
+    let demand = Demand {
+        allowance: 100_000,
+        margin: n(8),
+    };
+    for _ in 0..20 {
+        mesh.step_with_store(level, &interests, demand, &store);
+        mesh.ready(level, &store, |jobs, build| {
+            jobs.iter_mut().for_each(build);
+        });
+    }
+    drop(mesh.route_pass(&|_| Some(pos), 0, |jobs, run| {
+        jobs.iter_mut().for_each(run);
+    }));
+    match mesh.next_step(id).expect("route step") {
+        Next::Searching => {}
+        Next::Corner { at, .. } => {
+            assert!(mesh.nearest_point(at).is_some());
+            assert!(at.x <= n(7) + ratio(1, 4));
+        }
+        other => panic!("unexpected Next while waiting in round-robin queue: {other:?}"),
+    }
+
+    // Once served with allowance, the route re-searches, takes the jump, and arrives.
+    let mut saw_link = false;
+    let mut arrived = false;
+    for _ in 0..160 {
+        drop(
+            mesh.route_pass(&|_| Some(pos), DEFAULT_ROUTE_ALLOWANCE, |jobs, run| {
+                jobs.iter_mut().for_each(run);
+            }),
+        );
+        match mesh.next_step(id).expect("route step") {
+            Next::Corner { at, .. } => {
+                assert!(mesh.nearest_point(at).is_some());
+                pos = step_toward(&fixed, &agent, agent.layers, pos, at, ratio(1, 4));
+            }
+            Next::Link { far, .. } => {
+                saw_link = true;
+                pos = far;
+            }
+            Next::Arrived => {
+                arrived = true;
+                break;
+            }
+            Next::Searching => {}
+            other => panic!("unexpected Next after rebuild: {other:?}"),
+        }
+    }
+    assert!(saw_link, "should cross the jump link after rebuild");
+    assert!(arrived, "should arrive at goal after rebuild");
+}
+
+#[test]
+fn stale_far_tile_across_one_way_drop_never_emits_midair_corner() {
+    // High ledge in tile [0, 0] (x in 0..7, y = 3) dropping to lower floor in tile [1, 0] (x in 8..16, y = 0).
+    let mut b = PieceBuilder::default();
+    let pieces = vec![
+        solid(&mut b, vi(0, 2, 0), vi(7, 3, 10)),
+        solid(&mut b, vi(8, -1, 0), vi(16, 0, 10)),
+    ];
+    let fixed = FixedLevel::assemble(&pieces);
+    let links = vec![NavLink::one_way(
+        2,
+        Vector3::new(ratio(62, 10), n(3), n(4)),
+        Vector3::new(ratio(95, 10), n(0), n(4)),
+        KIND_DROP,
+    )];
+    let level = NavLevel::new(&fixed).with_links(&links);
+    let mut builder = TileBuilder::default();
+    let mut mesh = NavMesh::build_whole(level, walker(), &mut builder);
+    let agent = *mesh.agent();
+
+    let id = StableId(42);
+    let mut pos = vi(2, 3, 4);
+    let goal = vi(14, 0, 4);
+    mesh.set_route(id, RouteRequest::to(goal, ratio(1, 2)));
+    drop(
+        mesh.route_pass(&|_| Some(pos), DEFAULT_ROUTE_ALLOWANCE, |jobs, run| {
+            jobs.iter_mut().for_each(run);
+        }),
+    );
+
+    // Invalidate the lower floor tile [1, 0] while approaching the ledge drop.
+    mesh.level_changed(vi(10, 0, 3), vi(12, 1, 5));
+
+    let mut waited_on_ledge = false;
+    for _ in 0..80 {
+        drop(
+            mesh.route_pass(&|_| Some(pos), DEFAULT_ROUTE_ALLOWANCE, |jobs, run| {
+                jobs.iter_mut().for_each(run);
+            }),
+        );
+        match mesh.next_step(id).expect("route step") {
+            Next::Corner { at, .. } => {
+                assert!(
+                    mesh.nearest_point(at).is_some(),
+                    "Corner {at:?} must be on walkable mesh, never mid-air past the ledge"
+                );
+                assert!(
+                    at.x <= ratio(65, 10) && (at.y - n(3)).abs() <= ratio(1, 2),
+                    "Corner {at:?} must stay on the y=3 ledge at or before drop.near"
+                );
+                pos = step_toward(&fixed, &agent, agent.layers, pos, at, ratio(1, 4));
+                assert!(
+                    pos.y >= n(2) + ratio(1, 2),
+                    "mover must stay on y=3 ledge while lower tile absent: {pos:?}"
+                );
+            }
+            Next::Searching => {
+                waited_on_ledge = true;
+                break;
+            }
+            other => panic!("unexpected Next on ledge while lower tile absent: {other:?}"),
+        }
+    }
+    assert!(
+        waited_on_ledge,
+        "walker should stop and wait at drop.near on the ledge"
+    );
 }

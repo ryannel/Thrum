@@ -295,6 +295,36 @@ pub(crate) fn mesh(
     Payload { bytes, counts }
 }
 
+/// Sample a lip-clearing quadratic Bezier arc between two lifted link endpoints.
+/// For flat links (`a.y == b.y`) this reduces to a symmetric parabola of height
+/// `clearance`; for vertical links it arches above `a.y.max(b.y)` so the curve
+/// and its directional chevrons clear solid ledges and platform walls.
+fn sample_link_arc(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let dz = b[2] - a[2];
+    let horiz = (dx * dx + dz * dz).sqrt();
+    let clearance = (horiz * 0.24).clamp(0.55, 2.2);
+    let peak_y = a[1].max(b[1]) + 2.0 * clearance + 0.5 * dy.abs();
+    let mid = [f32::midpoint(a[0], b[0]), peak_y, f32::midpoint(a[2], b[2])];
+    let u = 1.0 - t;
+    let w0 = u * u;
+    let w1 = 2.0 * u * t;
+    let w2 = t * t;
+    [
+        w0 * a[0] + w1 * mid[0] + w2 * b[0],
+        w0 * a[1] + w1 * mid[1] + w2 * b[1],
+        w0 * a[2] + w1 * mid[2] + w2 * b[2],
+    ]
+}
+
+fn points_close(a: [f32; 3], b: [f32; 3]) -> bool {
+    let dx = a[0] - b[0];
+    let dy = a[1] - b[1];
+    let dz = a[2] - b[2];
+    dx * dx + dy * dy + dz * dz <= 0.15 * 0.15
+}
+
 /// The path's ribbon segments and nav link arcs/arrows, then markers at each
 /// path corner and nav link end.
 pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlayStyle) -> Payload {
@@ -302,28 +332,55 @@ pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlaySt
         .iter()
         .filter_map(|&corner| point(corner, style.path_lift_m))
         .collect();
-    let ribbon = rgba(style.path);
-    let ribbon_widths = widths(style.path_half_px, style.path_half_m);
-    let mut instances: Vec<LineInstance> = points
-        .windows(2)
-        .filter(|pair| pair[0].map(f32::to_bits) != pair[1].map(f32::to_bits))
-        .map(|pair| LineInstance {
-            a: pair[0],
-            colour: ribbon,
-            b: pair[1],
-            widths: ribbon_widths,
+    let lifted_links: Vec<([f32; 3], [f32; 3], &OverlayLink)> = links
+        .iter()
+        .filter_map(|link| {
+            let a = point(link.start, style.path_lift_m)?;
+            let b = point(link.end, style.path_lift_m)?;
+            Some((a, b, link))
         })
         .collect();
+    let ribbon = rgba(style.path);
+    let ribbon_widths = widths(style.path_half_px, style.path_half_m);
+    let mut instances: Vec<LineInstance> = Vec::with_capacity(points.len() + links.len() * 20);
+    let arc_steps = 12usize;
+    for pair in points.windows(2) {
+        if pair[0].map(f32::to_bits) == pair[1].map(f32::to_bits) {
+            continue;
+        }
+        let is_link_leg = lifted_links.iter().any(|&(a, b, _)| {
+            (points_close(pair[0], a) && points_close(pair[1], b))
+                || (points_close(pair[0], b) && points_close(pair[1], a))
+        });
+        if is_link_leg {
+            let sample = |t: f32| {
+                let mut p = sample_link_arc(pair[0], pair[1], t);
+                p[1] += 0.04;
+                p
+            };
+            for step in 0..arc_steps {
+                let t0 = step as f32 / arc_steps as f32;
+                let t1 = (step + 1) as f32 / arc_steps as f32;
+                instances.push(LineInstance {
+                    a: sample(t0),
+                    colour: ribbon,
+                    b: sample(t1),
+                    widths: ribbon_widths,
+                });
+            }
+        } else {
+            instances.push(LineInstance {
+                a: pair[0],
+                colour: ribbon,
+                b: pair[1],
+                widths: ribbon_widths,
+            });
+        }
+    }
     let mut link_markers: Vec<LineInstance> = Vec::with_capacity(links.len() * 2);
     let link_widths = widths(style.link_half_px, style.link_half_m);
     let end_widths = widths(style.link_end_px, style.link_end_m);
-    for link in links {
-        let (Some(a), Some(b)) = (
-            point(link.start, style.path_lift_m),
-            point(link.end, style.path_lift_m),
-        ) else {
-            continue;
-        };
+    for &(a, b, link) in &lifted_links {
         let colour = rgba(match link.state {
             OverlayLinkState::Usable => style.link_usable,
             OverlayLinkState::Closed => style.link_closed,
@@ -338,16 +395,10 @@ pub(crate) fn path(corners: &[Vector3], links: &[OverlayLink], style: &OverlaySt
         if dist < 1e-4 {
             continue;
         }
-        // Parabolic arc lifted cleanly above the chord so links read from above and walking height.
-        let arc_height = (horiz * 0.24).clamp(0.45, 2.2);
-        let sample = |t: f32| -> [f32; 3] {
-            let lift = arc_height * 4.0 * t * (1.0 - t);
-            [a[0] + dx * t, a[1] + dy * t + lift, a[2] + dz * t]
-        };
-        let steps = 12usize;
-        for step in 0..steps {
-            let t0 = step as f32 / steps as f32;
-            let t1 = (step + 1) as f32 / steps as f32;
+        let sample = |t: f32| -> [f32; 3] { sample_link_arc(a, b, t) };
+        for step in 0..arc_steps {
+            let t0 = step as f32 / arc_steps as f32;
+            let t1 = (step + 1) as f32 / arc_steps as f32;
             instances.push(LineInstance {
                 a: sample(t0),
                 colour,

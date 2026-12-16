@@ -3256,6 +3256,7 @@ thrum-nav-overlay	solid::tests::non_finite_or_flat_solids_draw_nothing	cpu	works
 thrum-nav-overlay	batch::tests::edges_on_tile_boundaries_are_one_tile_coloured_line_at_mesh_height_and_inner_edges_keep_theirs	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
 thrum-nav-overlay	batch::tests::a_boundary_portal_with_no_polygon_edge_under_it_still_draws_its_tile_edge_once	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
 thrum-nav-overlay	batch::tests::the_grid_key_follows_square_size_and_line_offset_not_states_or_extent	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
+thrum-nav-overlay	batch::tests::vertical_link_arc_clears_upper_ledge_lip_for_ladder_and_drop	cpu	workspace	crates/thrum-nav-overlay/src/batch/tests.rs
 thrum-nav-overlay	feed::tests::a_new_tile_grid_redraws_the_mesh_tile_edges_but_a_state_change_does_not	cpu	workspace	crates/thrum-nav-overlay/src/feed/tests.rs
 thrum-cook::it	look_chain::a_set_with_no_look_chain_is_admitted	cpu	workspace	crates/thrum-cook/tests/look_chain.rs
 thrum-cook::it	look_chain::a_look_chain_that_is_not_a_parent_to_child_run_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/look_chain.rs
@@ -3480,6 +3481,8 @@ thrum-nav::it	route_links::closing_link_mid_walk_reroutes_or_gives_no_way	cpu	wo
 thrum-nav::it	route_links::query_filter_refuses_and_scales_link_kinds_on_one_mesh	cpu	workspace	crates/thrum-nav/tests/route_links.rs
 thrum-nav::it	route_links::coarse_search_under_half_link_scale_matches_fine_search_cost	cpu	workspace	crates/thrum-nav/tests/route_links.rs
 thrum-nav::it	route_links::links_near_lists_only_usable_attached_links_within_radius_once	cpu	workspace	crates/thrum-nav/tests/route_links.rs
+thrum-nav::it	route_links::stale_far_tile_across_chasm_jump_stops_at_near_end_until_rebuilt_and_served	cpu	workspace	crates/thrum-nav/tests/route_links.rs
+thrum-nav::it	route_links::stale_far_tile_across_one_way_drop_never_emits_midair_corner	cpu	workspace	crates/thrum-nav/tests/route_links.rs
 thrum-nav::it	link_rules::rule_added_link_changes_no_tile_is_in_nav_state_and_overlay_and_stale_when_removed	cpu	workspace	crates/thrum-nav/tests/link_rules.rs
 thrum-nav::it	link_rules::rule_added_link_becomes_usable_on_same_tick_in_four_runs	cpu	workspace	crates/thrum-nav/tests/link_rules.rs
 nav-run::it	link_trek::the_link_trek_reproduces_every_retained_tick_after_its_rewinds	cpu	workspace	examples/nav-run/tests/link_trek.rs

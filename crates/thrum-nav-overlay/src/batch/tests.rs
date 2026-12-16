@@ -388,3 +388,34 @@ fn the_grid_key_follows_square_size_and_line_offset_not_states_or_extent() {
     );
     assert_eq!(grid_key(&[]), None);
 }
+
+#[test]
+fn vertical_link_arc_clears_upper_ledge_lip_for_ladder_and_drop() {
+    // Ladder from foot (y=0.12) to platform top (y=2.32), 2m horizontal span with wall at t=0.5.
+    let foot = [-33.5_f32, 0.12, -3.0];
+    let top = [-35.5_f32, 2.32, -3.0];
+    for step in 5..=9 {
+        let t = step as f32 / 10.0;
+        let p = super::sample_link_arc(foot, top, t);
+        assert!(
+            p[1] > top[1],
+            "ladder arc at t={t} must clear upper ledge y={}, got {}",
+            top[1],
+            p[1]
+        );
+    }
+
+    // One-way drop from platform top (y=2.32) to ground (y=0.12), 2.5m horizontal span with wall at t=0.4.
+    let drop_top = [-37.0_f32, 2.32, -4.5];
+    let drop_ground = [-37.0_f32, 0.12, -7.0];
+    for step in 1..=5 {
+        let t = step as f32 / 10.0;
+        let p = super::sample_link_arc(drop_top, drop_ground, t);
+        assert!(
+            p[1] > drop_top[1],
+            "drop arc at t={t} must clear upper ledge y={}, got {}",
+            drop_top[1],
+            p[1]
+        );
+    }
+}

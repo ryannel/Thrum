@@ -1501,8 +1501,8 @@
           "check": "rg -q 'mod nav_valley_links;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^nav_valley_links::/)' --no-tests=fail",
           "inspect": "Run the proving ground's navigation selection with the navigation overlay on and send the walker from the near bank to the platform's top and back to the ground. Inspect T2 stills of each link from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the overlay read as a navigation link view does in the reference: can you tell at a glance where a character may leave the mesh and where it lands? 2. Is each of the three links drawn from end to end, with both ends on the mesh, and can the one-way drop be told from the two-way links? 3. Does the drawn path run to a link's near end, along the link and on from its far end, with no leg drawn across the river or up the platform's side anywhere else? 4. Does the walker go to each link's near end, cross to its far end without stopping or turning back, and walk on? How the crossing itself is animated is not judged. 5. With the jump closed, is the link drawn as closed and does the walker stop taking it?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "`nav_valley_links::`: 2 pass on Mac (platform top joined only by links, near-bank->top path uses jump+ladder, top->ground path uses drop, closed jump blocks river crossing). Mac visual inspection in .orchestrate/evidence/NAVIGATION/WP4/inspect-mac.md with updated T2 captures in .orchestrate/evidence/NAVIGATION/WP4/valley/{links-above,links-jump-low,links-platform-low,links-above-closed,links-walk,links-walk-drop}/ verifying lip-clearing vertical link arcs, unobstructed south-facing overhead framing of all 6 endpoints, one-way vs two-way chevrons, continuous walk and closed-jump south detour.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
@@ -1523,7 +1523,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`route_links::`: 5 pass on Mac \u2014 Corner->Link (with 0 searches while off-mesh)->Corner->Arrived across jump/drop/ladder, closing mid-walk rerouting/NoWay, query filter link refusal and cost scaling on one mesh, coarse search under 0.5 link scale matching fine search cost, and links_near listing usable attached links once. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`route_links::`: 7 pass on Mac — Corner->Link (with 0 searches while off-mesh)->Corner->Arrived across jump/drop/ladder, closing mid-walk rerouting/NoWay, query filter link refusal and cost scaling on one mesh, coarse search under 0.5 link scale matching fine search cost, links_near listing usable attached links once, and stale/absent far-tile regression tests for both chasm jump and one-way ledge drop (route never emits an off-mesh Corner, waits at link.near, and crosses after rebuild and turn service). Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
