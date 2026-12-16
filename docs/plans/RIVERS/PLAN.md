@@ -82,8 +82,9 @@ extend the island checks. The two sources of evidence are independent of any out
 
 ## WP20 The flow opt-out check accounts for hull clearance on shared crests, and the hourly GPU check passes again
 
-`main` fails the hourly `gpu-tests` check until this merges. Keep `examples/water/tests/fixtures/flow-opt-out-pre-wp5.json`
-and all shaders and looks unchanged. [Design](DESIGN.md#hull-clearance-in-the-flow-opt-out-receipt-wp20)
+The [original repair](DESIGN.md#hull-clearance-in-the-flow-opt-out-receipt-wp20) is in place.
+Keep `examples/water/tests/fixtures/flow-opt-out-pre-wp5.json` frozen. Account for
+subsequent shared surface lighting constants in both arms of the storage test.
 
 ## WP16 A game can register a surveyed river and tell why its flow bands are inactive
 

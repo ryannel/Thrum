@@ -224,7 +224,7 @@ impl Foam {
                 + include_str!("spray_shore.wgsl")
                 + include_str!("shore.wgsl")
         } else {
-            "fn foam_wet(_level: u32, _local: vec2<i32>, plain: bool) -> bool { return plain; }
+            "fn shore_state(_level:u32, _local:vec2<i32>)->u32 {return 0u;}
              fn stranded_shore(_local: vec2<i32>) -> bool { return false; }
              fn shore_uprush(_level: u32, _local: vec2<i32>, plain: vec2<f32>) -> vec2<f32> { return plain; }
              fn shore_rates(_level: u32, _local: vec2<i32>, loss: f32) -> vec2<f32> {
@@ -763,9 +763,13 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             (1.0 - time.alpha) * tick_seconds - midpoint,
             chop as f32,
         ];
-        settings.banks[3] = u32::try_from(long.len()).expect("bounded wave components");
-        for (out, component) in settings.components.iter_mut().zip(long) {
-            *out = Component::at(component, origin, seconds);
+        // Long spectra have stable slots for forcing transitions. A
+        // dormant slot contributes nothing even during inverse iteration.
+        // Preserve the sum order of every nonzero component.
+        for component in long.iter().filter(|wave| wave.amplitude != 0.0) {
+            settings.components[settings.banks[3] as usize] =
+                Component::at(component, origin, seconds);
+            settings.banks[3] += 1;
         }
         let page = self.whitewater.input.0.lock().expect("foam hull input");
         if self.work == Work::Step && page.0 == time.tick {

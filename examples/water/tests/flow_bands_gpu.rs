@@ -207,8 +207,11 @@ mod flow {
         // Gale wave-group vec4 and 16 hull-clearance vec4s.
         const GALE_WAVE_GROUP_BYTES: u64 = 2 * 16;
         const CREST_HULL_CLEARANCE_BYTES: u64 = 2 * 16 * 16;
-        const FIELD_AND_CREST_BYTES: u64 =
-            21 * 16 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES;
+        // The three wind slope tensors and the two transforms for the
+        // optical section are shared even when every flow band is disabled.
+        const SURFACE_LIGHTING_BYTES: u64 = (3 + 2) * 16;
+        const SHARED_FIELD_BYTES: u64 =
+            21 * 16 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES + SURFACE_LIGHTING_BYTES;
         let mut with_flow = scene(gpu, map(false), camera(3.5));
         drop(with_flow.fixture.frame_without_timings(0.0));
         let with_flow_resources = with_flow
@@ -257,14 +260,14 @@ mod flow {
             .iter_mut()
             .find(|(name, _)| name == "water parameters")
             .expect("shared water uniform");
-        *parameters -= FIELD_AND_CREST_BYTES;
+        *parameters -= SHARED_FIELD_BYTES;
         // The accepted displacement snapshot belongs to wave history and
         // has the same layout whether the map has flow bands or not.
         for (label, expected_bytes) in [
             ("accepted water long displacement", 5_242_880),
             (
                 "accepted water parameters",
-                704 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES,
+                704 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES + SURFACE_LIGHTING_BYTES,
             ),
             ("accepted water wind displacement", 7_864_320),
         ] {

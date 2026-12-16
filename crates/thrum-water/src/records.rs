@@ -1,6 +1,7 @@
 use thrum_sea::Ambient;
 use thrum_sea_model::{Component, Spectrum};
 use thrum_water_model::Row;
+pub(super) mod recovery;
 #[cfg(test)]
 mod tests;
 
@@ -18,6 +19,8 @@ pub(super) struct Parameters {
     pub(super) overlay: [u32; 4],
     pub(super) crest_now: crate::crest::Crests,
     pub(super) crest_before: crate::crest::Crests,
+    pub(super) recovery: [[f32; 4]; 3],
+    pub(super) cavity: [[f32; 4]; 2],
 }
 pub(super) fn long_variances(long: &[Component]) -> [[f32; 4]; 8] {
     std::array::from_fn(|level| {
@@ -95,6 +98,8 @@ impl Parameters {
             overlay: [0; 4],
             crest_now: bytemuck::Zeroable::zeroed(),
             crest_before: bytemuck::Zeroable::zeroed(),
+            recovery: [[1.0, 0.0, 1.0, 0.0]; 3],
+            cavity: [[0.; 4]; 2],
         }
     }
 

@@ -159,7 +159,10 @@ fn water_optical_paths(
         // the crest, or return to air. A missing or unrelated bed sample
         // cannot attenuate the deep-water in-scatter as a near black object.
         let downward = smoothstep(0.03,0.50,-refracted_ray.y);
-        let valid = select(0.0,through.edge,through.distance>0.0);
+        // The incident sample is at this raster pixel, including the
+        // first and last rows. Only the displaced lookup can leave the
+        // image. Its border weight has already returned to this sample.
+        let valid = select(0.0,1.0,through.distance>0.0);
         let footprint = smoothstep(0.12,0.82,n.y) * downward;
         transmission *= footprint * valid;
     }

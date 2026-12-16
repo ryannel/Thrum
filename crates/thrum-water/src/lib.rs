@@ -264,6 +264,7 @@ pub struct Water {
     previous_crest: Option<crest::Crests>,
     recorded_forcing: Option<ForcingWitness>,
     long_variances: [[f32; 4]; 8],
+    recovery: [[f32; 4]; 3],
     full_long_covariance: [f32; 3],
     height_rms: f32,
     mirror_roughness: optics::MirrorRoughness,
@@ -692,6 +693,10 @@ impl Water {
             previous_crest: None,
             recorded_forcing: None,
             long_variances: records::long_variances(&spectrum.long),
+            recovery: {
+                let bands = records::recovery::moments(&spectrum);
+                records::recovery::blend(bands, bands, 0.0)
+            },
             full_long_covariance: records::long_covariance(&spectrum.long, 0.0),
             height_rms: records::height_rms(&spectrum),
             mirror_roughness: profile
@@ -1781,6 +1786,12 @@ impl SceneContribution for Water {
             parameters.scatter[3] = live.rms;
             parameters.heights = live.heights;
             parameters.long_covariance = live.covariance;
+        }
+        parameters.recovery = live
+            .as_ref()
+            .map_or(self.recovery, |sample| sample.recovery);
+        if let Some(cache) = &p.surf_cache {
+            parameters.cavity = cache.cavity(now);
         }
         // The extra lane holds the geometric disc radius. The shader
         // folds it into the covariance of the sun-reflecting normals.

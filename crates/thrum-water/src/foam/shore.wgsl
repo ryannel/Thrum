@@ -47,6 +47,23 @@ fn cavity_discharge(sample:SurfPoint,point:vec2<f32>,spacing:f32) -> vec2<f32>{
     return vec2(sample.transport.z*source.x,source.y/max(source.x,0.00001));
 }
 
+// The last band packs two consecutive Eulerian time rows per texel.
+// x is the free-surface correction and y the cross-shore velocity.
+fn shore_carrier(point:vec2<f32>,sample:SurfPoint)->vec2<f32> {
+    if sample.transport.z<=0.0 {return vec2(0.0);}
+    let s=dot(point-surf.transect.xy,surf.transect.zw);
+    let p=vec2(s/surf.reach.z,(sample.incident_phase-1.)*surf.coarse.w);
+    let i=vec2<i32>(floor(p));
+    let offset=i32(surf.jet.w)+2*(i32(surf.coarse.w)+1);
+    let t=vec2(i.x,offset+i.y/2);
+    let a=mix(textureLoad(breaker_section,t,0),
+         textureLoad(breaker_section,t+vec2(1,0),0),fract(p.x));
+    if i.y%2==0 {return mix(a.xy,a.zw,fract(p.y));}
+    let b=mix(textureLoad(breaker_section,t+vec2(0,1),0).xy,
+        textureLoad(breaker_section,t+vec2(1,1),0).xy,fract(p.x));
+    return mix(a.zw,b,fract(p.y));
+}
+
 @compute @workgroup_size(8, 8)
 fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
     let level = id.z;
@@ -85,7 +102,9 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
             let track = map_wave_track(point, answer.body, current);
             let short = foam_column(point, vec4(0.0, gains.yzw * sample.short_weight), dt, current, track);
             let wake = wake_at(point, dt);
-            let thickness = depth + sample.displacement.y + short.displacement.y + wake.x;
+            let carrier=shore_carrier(point,sample);
+            let thickness = depth + sample.displacement.y + short.displacement.y + wake.x
+                + carrier.x * sample.transport.z;
             let wet = thickness > 0.0;
             birth.wet = select(1u, 2u, wet);
             if wet {
@@ -96,6 +115,7 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
                     let upward = short.velocity.y + wake.w + sample.swash_rates.z;
                     birth.uprush = swash_drift(surface_slope - bed_slope, upward, depth, swash);
                 }
+                birth.uprush = mix(birth.uprush, surf.transect.zw*carrier.y, sample.transport.z);
                 let short_loss = lost_wave_power(vec4(0.0, answer.row.gains.yzw),
                     vec4(0.0, gains.yzw), water.heights);
                 let aeration = select(1.0, mix(0.018, 0.40, smoothstep(1.56, 2.36, sample.index)),
@@ -156,9 +176,8 @@ fn shore_rates(level: u32, local: vec2<i32>, distributed: f32) -> vec2<f32> {
     return rates;
 }
 
-fn foam_wet(level: u32, local: vec2<i32>, plain: bool) -> bool {
-    let wet = shore_births[foam_index(0u, level, local)].wet;
-    return select(wet == 2u, plain, wet == 0u);
+fn shore_state(level:u32,local:vec2<i32>)->u32 {
+    return shore_births[foam_index(0u,level,local)].wet;
 }
 
 fn stranded_shore(local: vec2<i32>) -> bool {

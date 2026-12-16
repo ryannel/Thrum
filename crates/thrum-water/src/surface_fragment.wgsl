@@ -37,6 +37,22 @@ fn filtered_layer(t:texture_2d_array<f32>,s:sampler,uv:vec2<f32>,dx:vec2<f32>,dy
     let moments=sample_field(t,s,uv,layer+3,dx,dy);
     return FilteredLayer(derivative.xy,moments.xyz,vec3(derivative.zw,moments.w));
 }
+// A magnified cubic reconstruction has an intrinsic width of one
+// third of a texel squared per axis. In the limit of a point sample
+// return that part of the slope covariance to the coherent ripple.
+// Interpolate raw moments so that fading the coherent part never
+// deletes it. A two-texel-wide box already covers the cubic variance.
+fn resolved_wind(m:FilteredLayer, band:u32, dx:vec2<f32>, dy:vec2<f32>, scale:f32)->FilteredLayer {
+    if water.overlay.w<3u {return m;}
+    let cell=256./scale;
+    let trace=(dot(dx,dx)+dot(dy,dy))*cell*cell;
+    let share=max(0.,1.0-0.25*trace);
+    let g=water.recovery[band];
+    let full=mat2x2(g.xy,g.yz)*m.slope;
+    let second=vec3(full.x*full.x,full.x*full.y,full.y*full.y);
+    return FilteredLayer(mix(m.slope,full,share),mix(m.second,second,share),m.differential);
+}
+
 // Rotate the upward tangent frame onto the *oriented* material sheet.
 // Taking a horizontal slope instead would flip the reflection across a
 // vertical wall and would give the underside of an arch an upper sky.

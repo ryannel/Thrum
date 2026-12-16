@@ -669,10 +669,13 @@ pub(super) fn new(
     let surf_cache = surf
         .as_ref()
         .map(|surf| {
+            let section = profile
+                .optics
+                .and_then(|_| map.surf_profile()?.section.breaker());
             Cache::new(
-                device,
+                (device, surface.queue),
                 map_gpu.as_ref().expect("mapped surf"),
-                surf,
+                (surf, section),
                 &mesh,
                 count,
                 (whitewater.is_some() || field_overlay.is_some())
@@ -1915,6 +1918,8 @@ fn shader_source(
             + vertex_output
             + include_str!("surface_vertex_return.wgsl")
             + include_str!("surface/glitter.wgsl")
+            + include_str!("foam/reflectance.wgsl")
+            + include_str!("surface/cavity.wgsl")
             + include_str!("surface_fragment.wgsl")
             + fragment_entry
             + include_str!("surface_fragment_derivatives.wgsl")
@@ -1998,7 +2003,8 @@ fn shader_source(
         } else {
             // The surf helpers are parsed even when the fragment skips foam.
             concat!(include_str!("foam/noise.wgsl"), "const FOAM_ENABLED: bool = false;
-             fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
+             fn opposing_foam(_p:vec3<f32>, _level:f32)->vec3<f32> {return vec3(0.);}
+             fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _material:vec3<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
                  _face: f32, _incline: f32, _folded: bool, _distant: f32) -> vec4<f32> { return vec4(0.0); }")
                 .into()
         },

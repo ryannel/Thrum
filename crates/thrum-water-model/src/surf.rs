@@ -1,6 +1,6 @@
 use crate::{
     BedPyramid, BodyKind, BreakerSection, CutConfig, Field, Map, MapSample, Sheet, SheetPoint,
-    ShoreConfig, ShoreTransform, Source, Surface, WaterError, WholeCut, cut, limit, shoaling,
+    ShoreConfig, ShoreTransform, Source, Surface, WaterError, WholeCut, limit, shoaling,
 };
 use std::{
     collections::HashMap,
@@ -703,12 +703,8 @@ impl SurfSheet<'_> {
                 displacement[axis] += section.throw * envelope * scale * fade * vector[axis] / norm;
             }
         }
-        if let (Some(run), Some(wave)) = (run, driver)
-            && (row.level - run.incident().1).abs() < 0.0001
-            && depth > 0.0
-        {
-            let (q, weight) = run.sample(rest, time, wave);
-            let weight = weight * smooth(depth / run.grid().1) * row.gains[0].clamp(0.0, 1.0);
+        if let (Some(run), Some(wave)) = (run, driver) {
+            let (q, weight) = run.blended_sample(rest, time, wave, row, depth);
             height += (q[1] - height) * weight;
             let axis = run.transect().1;
             transport = [q[2], q[3], weight];
@@ -893,56 +889,9 @@ impl SurfSheet<'_> {
             .surf_throw_reach(waves.components(), waves.choppiness())
             .expect("prepared surf sheet")
     }
-
-    fn column(&self, point: [f64; 2], overall: f64) -> Result<crate::Column, WaterError> {
-        let profile = &self.surf.profile;
-        if self.map.bodies.len() != 1
-            || !matches!(
-                self.map.bodies[0].kind,
-                BodyKind::Sea | BodyKind::Basin { .. }
-            )
-            || profile.section.breaker().is_some()
-        {
-            return cut(self, point, profile.cut);
-        }
-        let row = self.map.row(self.body, point);
-        let waves = &self.field.layers[0];
-        let swash = limit(row, 0.0, self.variances, self.map.profile).swash_depth;
-        let chop = waves.choppiness();
-        let throw = self.surf.max_throw;
-        // Sum |a| <= sqrt(2N) sigma. The very same amplitudes
-        // enter the limiter in kinematics, so scale*sum |a| is
-        // bounded even before evaluating shoaling, phase and lag.
-        let count = waves
-            .components()
-            .iter()
-            .filter(|c| c.amplitude != 0.0)
-            .count();
-        let scale = 0.15 * (2.0 * count as f64).sqrt();
-        let bore = 0.5 * profile.breaker_ratio * profile.section.bore_index();
-        let reach = |p| {
-            let Some(bed) = self.map.bed.height(p) else {
-                return f64::INFINITY;
-            };
-            let depth = row.level - bed;
-            if depth + swash <= 0.0 || row.gains[0] == 0.0 {
-                return 0.0;
-            }
-            let amplitude = scale * (depth + swash);
-            // Above the bore index the section has zero throw.
-            let pitching = amplitude.min(bore * depth.max(profile.lag_floor));
-            let radius = amplitude * chop + pitching * throw * swash_fade(depth, swash);
-            if depth < 0.85 * swash
-                && let Some((_, coverage)) = self.surf.contour(self.map, self.body, p, depth, swash)
-            {
-                let ordinary = smooth((depth / swash - 0.35) / (0.85 - 0.35));
-                return radius * (1.0 - smooth(coverage) * (1.0 - ordinary));
-            }
-            radius
-        };
-        cut::cut_projected(self, point, profile.cut, overall, reach)
-    }
 }
+
+mod projection;
 
 /// Bounds the horizontal displacement of a surf sheet for the current wave field.
 pub struct ThrowReach<'a> {

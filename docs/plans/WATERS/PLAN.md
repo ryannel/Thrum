@@ -25,6 +25,9 @@ a signed-off work package mean different things.
    Include the new beach section and compare reflected sunlight, moving bed detail and
    the wet edge through a full cycle. Repeat the walk under cloud shadow with a clear
    control. Check bright crests for clipping and the inside wall for lost detail.
+   Include the second-interface and cheaper plane modes. Look for abrupt switches at
+   the chart limits. Check agitation beneath the lip against the subsequent wash,
+   sample the last row of the viewport and compare a still camera with a walking one.
 4. Qualify the cost and continuity work in WP42–WP48, WP50 and WP51 against the same
    controls and device recipes. WP37 needs the measured settings matrix, tail intervals,
    real-time recordings and cost dispositions. Attribute any run below the 30 fps floor and

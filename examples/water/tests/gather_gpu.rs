@@ -59,7 +59,81 @@ fn gather_admits_visible_bodies_and_preserves_the_waterless_graph() {
     rig.host.set_scene_contribution(Box::<thrum_render::contribution::SceneContributions>::default()).expect("detach");
     assert_eq!(graph(&rig), baseline);
     assert_eq!(rig.host.storage_report(), storage);
+    drop(rig);
+    incident_samples_reach_the_window_edges(&gpu);
 }
+}
+
+// A level, unforced section and a single luminous floor leave no
+// physical discontinuity at any of the four sides of the viewport.
+#[cfg(target_os = "macos")]
+fn incident_samples_reach_the_window_edges(gpu: &thrum_test_support::Gpu) {
+    use std::sync::{Arc, Mutex};
+    use thrum_sea_model::{Cascade, Component, Spectrum};
+    use thrum_water::{Optics, OpticsPaths, Profile, Water};
+    use thrum_water_model::{BreakerSection, SurfProfile};
+
+    const WIDTH: usize = 257;
+    const HEIGHT: usize = 145;
+    let (mut map, _, _) = support::surf::beach();
+    let wave = Component {
+        wave_vector: [0.12, 0.0],
+        amplitude: 0.1,
+        phase: 0.0,
+    };
+    let section = BreakerSection::from_swell(map.bed(), 0., [-80., 0.], [-6., 0.], wave)
+        .expect("wet transect");
+    map.set_wave_gains(0, [0.; 4]).expect("no incident wave");
+    map.enable_surf(SurfProfile {
+        section,
+        ..SurfProfile::default()
+    })
+    .expect("surf");
+    let spectrum = Spectrum {
+        long: vec![],
+        cascades: [160., 37., 9.].map(|l| Cascade::new(l, &[]).expect("empty band")),
+        tail_slope_variance: 0.,
+    };
+    let optics = Optics {
+        paths: OpticsPaths {
+            see_through: true,
+            ..OpticsPaths::default()
+        },
+        ..Optics::default()
+    };
+    let surface = Water::mapped(
+        Arc::new(Mutex::new(map)),
+        spectrum,
+        Profile {
+            optics: Some(optics),
+            ..Profile::default()
+        },
+    )
+    .expect("level water");
+    let panel = Panel {
+        centre: [-20., -0.65, 0.],
+        half_size: [8., 0.05, 8.],
+        radiant: true,
+    };
+    let view = camera([-20., 2., -0.1], [-20., 0., 0.], 0.7, 1. / 16384.);
+    let mut rig = Rig::with_extent(
+        gpu,
+        &view,
+        sun(7., 0.000_01),
+        &[panel],
+        None,
+        [WIDTH, HEIGHT].map(|n| u32::try_from(n).expect("fixture size")),
+    );
+    attach(&mut rig, surface);
+    let (_, pixels) = rig.scene_colour();
+    let red = |x: usize, y: usize| pixels[y * WIDTH + x][0];
+    let (x, y) = (WIDTH / 2, HEIGHT / 2);
+    let reference = red(x, y);
+    let sides = [red(0, y), red(WIDTH - 1, y), red(x, 0), red(x, HEIGHT - 1)];
+    assert!(
+        reference > 0.1 && sides.iter().all(|v| *v > 0.7 * reference),
+        "floor through the water, centre {reference}, edges {sides:?}"
+    );
 }
 
 thrum_test_support::macos_gpu_test! {

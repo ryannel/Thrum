@@ -251,7 +251,63 @@ keeps its original layout. A receiver without a lent foam texture can omit its p
 A registered lease retains its binding even before residency. Validate the final layout
 against device limits. This case adds neither copies of the records nor another pass.
 Cloud cost remains separate from the water quality comparison. Compare dry, clear and
-cloud-lit runs at identical clocks and camera poses.
+cloud-lit runs at identical clocks and camera poses. The example scales weather
+chart resolution with the Sun chart. Low uses 64, Medium and High 128, Ultra 256
+samples per side. Increasing cell width in the same proportion keeps the physical
+reach of all four levels. The weather model and volume dimensions are unchanged.
+
+#### Detail in the hollow and across the footprint
+
+For each wind band, preparation integrates the power surviving cubic reconstruction on
+the actual Fourier lattice. The tensor that maps those slopes back to the original
+two-dimensional covariance is constant until the next spectrum change. A resolved
+pixel interpolates **raw second moments** as well as mean slope. As its footprint grows,
+roughness takes over from moving structure. The lowest surface detail uses the original
+filtered moments. A single spectral line and moving mixtures both have CPU checks.
+The 48-byte uniform extension also carries the variance for the far side of the lip.
+
+Within a breaking section, prepare signed distance from the same material panels,
+indexed by station, height and phase. A ray crossing the wave also crosses phases at
+the measured oblique delay. Derivatives include that delay. At the highest surface
+detail the first crossing on the water side gives the second interface of a jet.
+Apply extinction over that length, estimate the fraction of facets above the critical
+angle, and transform solar solid angle through Snell's law. On the air side the
+second hit can be water or foam on the opposite wall. Evaluate that patch with the
+same illumination and transported stocks. This is a bounded second hit. Paths after
+total internal reflection still use an approximation.
+
+The 96 × 48 × 64 table holds eight signed bytes per cell in the immutable end of the
+surf cache (2.25 MiB). Each search stops after twenty steps at most. A missing impact,
+insufficient binding space, coarser settings or a ray outside the local chart leave
+the cheaper exit plane and sky window available. Two uniform rows carry the transform.
+The floor seen through the incident pixel stays valid right to the viewport boundary.
+Only the offset lookup can leave the frame. The Metal check uses all four edges of
+a 257 × 145 view of a level submerged panel.
+
+#### Material transport and column queries
+
+The bubbles underneath an overhang move with the trough. Project in material order,
+retaining the first liquid surface above the bed at each station. Two phases share
+a texel in the existing section texture. The 384-panel run adds about 0.77 MiB.
+Use its elevation difference to decide wetness and its horizontal velocity for the
+transport step, reusing that result at the shore. The order of nonzero contributions
+and the ownership of the stocks are unchanged.
+
+The coverage estimate combines coarse patches on transported labels with fine gaps
+on the sheet. Filter the unresolved part of the distribution against the local footprint.
+Fresh and ageing stocks set the share of rolling whitewater and thin wash. The
+[measured whitecap spectrum](https://www.frontiersin.org/journals/earth-science/articles/10.3389/feart.2019.00014/full)
+uses equation 7 at the three liquid absorption coefficients already used by the jet.
+The remnant retains this spectral shape with an assumed mean albedo of 0.18.
+Both are approximations to area averages under the actual hemispherical and direct
+light. They do not measure the albedo of an individual bubble.
+
+For a CPU column query the solved cross-shore displacement shifts the centre of
+each projected bound. The remaining spectral contribution still uses a conservative
+radius. Keep a material cell whenever all four corners cannot exclude the column on
+the same side. The reference comparison includes actual reversed panels, every
+crossing and the highest accepted branch, even with no incoming power or an edited
+datum. The accelerator cannot decide a hit.
 
 ### Interaction, light and cost
 

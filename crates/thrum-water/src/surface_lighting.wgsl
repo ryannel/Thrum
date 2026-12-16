@@ -73,7 +73,8 @@
         let up = abs(sheet_area.y) / max(length(sheet_area), 1e-20);
         let incline = (1.0 - smoothstep(0.52, 0.92, up)) * smoothstep(0.004, 0.042, row.loss);
         let folded = !faces_camera && view.camera_xyz_time.y > row.level;
-        whitewater=foam_surface(input.world,input.rest,row,dx,dy,determinant,
+        let material=vec3(film_rest,max(length(film_dx),length(film_dy)));
+        whitewater=foam_surface(input.world,input.rest,material,row,dx,dy,determinant,
             face, select(0.0, incline, input.surf_weight > 0.0), folded, distant);
         if PLUNGING_SURF && input.surf_weight > 0.0 {
             // The transported stock rides on the free surface. A lip may
@@ -135,8 +136,25 @@
         passage.water_light=incident*water.scatter.rgb/3.14159265;
         passage.attenuation=sheet_transmission(gap);
     }
-    let reflected=reflected_sky(slope, covariance, transpose(frame) * v, frame,passage);
+    var h:Hollow;
+    var opposite_variance=0.;
+    if CAVITY_NODES>0u && PLUNGING_SURF && OPTICS_ENABLED && use_sheet_normal && water.overlay.w>=4u {
+        h=hollow_at(input.world);
+        let bands=vec3(water.recovery[0].w,water.recovery[1].w,water.recovery[2].w);
+        opposite_variance=tail+0.5*dot(bands,row.gains.yzw*row.gains.yzw)+0.5*variance;
+    }
+    var reflected=reflected_sky(slope, covariance, transpose(frame) * v, frame,passage);
     let fresnel=clamp(reflected.w,0.0,1.0);
+    if h.support>0. {
+        let ray=reflect(-v,n);
+        let wall=first_wall(h,ray,1.);
+        if wall.weight>0. {
+            let footprint=sqrt(max(1.e-6,variance));
+            let cover=wall.weight*smoothstep(0.,2.*footprint,-dot(ray,wall.normal));
+            let bounce=across_hollow(input.world,ray,wall,row.level,opposite_variance,l,incident_beam,incident);
+            reflected=vec4(mix(reflected.rgb,bounce*fresnel,cover),fresnel);
+        }
+    }
     // A dielectric interface splits the reflected and transmitted paths by R.
     // The environment lends its filtered radiance; its opaque-material DFG is not R.
     let paths=water_optical_paths(row,input.world,vec2<u32>(input.clip.xy),n,v,covariance,reflected.rgb,fresnel,hollow_surface,input.body);

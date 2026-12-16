@@ -36,6 +36,9 @@
     let wake_xz=wake_dx.x*wake_dx.y+wake_dy.x*wake_dy.y;
     let wake_zz=dot(vec2(wake_dx.y,wake_dy.y),vec2(wake_dx.y,wake_dy.y));
     var covariance=vec3(tail,0.0,tail)+vec3(wake_xx,wake_xz,wake_zz)/12.0;
+    var film_rest=input.rest;
+    var film_dx=dx;
+    var film_dy=dy;
     if PLUNGING_SURF && use_sheet_normal {
         // The panel rest grid slides tangentially past material.
         // Pull the pixel footprint into material coordinates, and the
@@ -45,6 +48,9 @@
         let x=vec2(1.,0.)+axis*offset_label.y;
         let z=vec2(0.,1.)+axis*offset_label.z;
         let into_material=mat2x2(x,z);
+        film_rest+=axis*offset_label.x;
+        film_dx=into_material*dx;
+        film_dy=into_material*dy;
         let fine=fine_slopes(motion.departure+axis*offset_label.x,
             into_material*departure_dx,into_material*departure_dy,tail);
         let residual=vec3(tail,0.,tail)-fine.resolved;
@@ -81,7 +87,7 @@
     // periodic renewal. The folded sheet uses its own material map.
     // At the lowest Surface detail setting this band stays entirely
     // in the covariance, with no change to total slope energy.
-    if !(PLUNGING_SURF && use_sheet_normal) && OPTICS_ENABLED && tail>0.0 && water.overlay.w>=3u {
+    if !(PLUNGING_SURF && use_sheet_normal) && tail>0.0 && water.overlay.w>=3u {
         var fine=fine_slopes(motion.departure,departure_dx,departure_dy,tail);
         if motion.blend<1.0 {
             let other=fine_slopes(motion.second,second_dx,second_dy,tail);
@@ -98,9 +104,11 @@
     for(var band=0u;band<3u;band++) {
         let scale=water.lengths[band];
         let layer=i32(band*5u);
-        var m=filtered_layer(cascades,periodic,motion.departure/scale,departure_dx/scale,departure_dy/scale,layer);
+        let first=filtered_layer(cascades,periodic,motion.departure/scale,departure_dx/scale,departure_dy/scale,layer);
+        var m=resolved_wind(first,band,departure_dx,departure_dy,scale);
         if motion.blend < 1.0 {
-            let ambient = filtered_layer(cascades,periodic,motion.second/scale,second_dx/scale,second_dy/scale,layer);
+            let other = filtered_layer(cascades,periodic,motion.second/scale,second_dx/scale,second_dy/scale,layer);
+            let ambient=resolved_wind(other,band,second_dx,second_dy,scale);
             m = FilteredLayer(mix(ambient.slope,m.slope,motion.blend),
                 mix(ambient.second,m.second,motion.blend),mix(ambient.differential,m.differential,motion.blend));
         }

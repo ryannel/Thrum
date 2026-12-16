@@ -39,7 +39,7 @@
             lace *= mix(1.0, froth, on_sheet);
         }
     }
-    return vec4(air, max(lace, front), stocks.zw);
+    return vec4(air, max(lace, front), fresh_share(sample.stocks), stocks.w);
 }
 
 @group(1) @binding(0) var shore_depth: texture_depth_2d;
@@ -140,7 +140,7 @@ fn shore_is_wet(point: vec2<f32>, gains: vec4<f32>, depth: f32) -> bool {
     let retained_film = 1.0 - smoothstep(0.20, 0.34, bank_grade);
     let reflection = sheen * fresnel * 0.72 * (1.0 - foam) * retained_film * grounded;
     let opacity = reflection + foam;
-    let light = (reflection * sky + foam * 0.24 * incident) / max(1e-6, opacity);
+    let light = (reflection * sky + foam * froth(0.) * incident) / max(1e-6, opacity);
     let air = environment_aerial(ground, uv);
     let colour = (light * air.transmission + air.scatter) * environment_storage_scale();
     return Output(vec4(colour, opacity), vec2(0.0), foam);

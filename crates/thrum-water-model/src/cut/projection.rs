@@ -10,7 +10,7 @@ pub(crate) fn cut_projected(
     point: [f64; 2],
     config: CutConfig,
     overall: f64,
-    reach: impl Fn([f64; 2]) -> f64,
+    landing: impl Fn([f64; 2]) -> ([f64; 2], f64),
 ) -> Result<Column, WaterError> {
     let fine = Bounds::for_reach(point, config, overall)?;
     let width = fine.hi[0] - fine.lo[0] + 1;
@@ -19,34 +19,33 @@ pub(crate) fn cut_projected(
         // Do not turn a large, sparse coarse search into a dense one.
         return cut_cells(sheet, point, config, fine);
     }
-    let mut above = vec![0.0; usize::try_from(width).expect("positive column width")];
+    let mut above = vec![0_u8; usize::try_from(width).expect("positive column width")];
     let mut active = Bounds {
         lo: fine.hi,
         hi: fine.lo,
     };
     for z in fine.lo[1]..=fine.hi[1] {
         let pz = f64::from(z) * config.cell;
-        let mut left: f64 = 0.0;
+        let mut left = 0_u8;
         for (x, top) in (fine.lo[0]..=fine.hi[0]).zip(&mut above) {
             let px = f64::from(x) * config.cell;
-            let radius = reach([px, pz]);
-            let current = radius.max(*top);
-            *top = radius;
-            if x > fine.lo[0] && z > fine.lo[1] {
-                let r = current.max(left);
-                // Include the landing-box epsilon and roundoff in both
-                // the vector bound and the grid-to-world transformation.
-                let pad = r + 1.0e-8 + 1.0e-12 * (r + px.abs() + pz.abs() + config.cell);
-                if point[0] >= px - config.cell - pad
-                    && point[0] <= px + pad
-                    && point[1] >= pz - config.cell - pad
-                    && point[1] <= pz + pad
-                {
-                    active.lo[0] = active.lo[0].min(x - 1);
-                    active.lo[1] = active.lo[1].min(z - 1);
-                    active.hi[0] = active.hi[0].max(x);
-                    active.hi[1] = active.hi[1].max(z);
-                }
+            // Combine the four half-space tests over the cell. The
+            // solved wave can translate a vertex a long way in just one
+            // direction. Only the residual sea needs a symmetric bound.
+            let ([x0, z0], radius) = landing([px, pz]);
+            let pad =
+                radius + 1.0e-8 + 1.0e-12 * (radius + px.abs() + pz.abs() + overall + config.cell);
+            let mask = u8::from(x0 - pad <= point[0])
+                | (u8::from(x0 + pad >= point[0]) << 1)
+                | (u8::from(z0 - pad <= point[1]) << 2)
+                | (u8::from(z0 + pad >= point[1]) << 3);
+            let current = mask | *top;
+            *top = mask;
+            if x > fine.lo[0] && z > fine.lo[1] && (current | left) == 15 {
+                active.lo[0] = active.lo[0].min(x - 1);
+                active.lo[1] = active.lo[1].min(z - 1);
+                active.hi[0] = active.hi[0].max(x);
+                active.hi[1] = active.hi[1].max(z);
             }
             left = current;
         }

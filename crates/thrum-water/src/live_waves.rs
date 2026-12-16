@@ -476,6 +476,7 @@ struct Revision {
     displacement: [f64; 2],
     short_deformation: f64,
     jacobian_variances: [[f64; 4]; 2],
+    recovery: [records::recovery::Bands; 2],
 }
 
 pub(super) struct Sample {
@@ -485,6 +486,7 @@ pub(super) struct Sample {
     pub(super) jacobian_variances: [f32; 4],
     pub(super) choppiness: f64,
     pub(super) tail: f32,
+    pub(super) recovery: [[f32; 4]; 3],
     pub(super) heights: [f32; 4],
     pub(super) rms: f32,
     pub(super) covariance: [[f32; 4]; 8],
@@ -573,6 +575,7 @@ impl LiveWaves {
             long,
             choppiness,
             tail: tail as f32,
+            recovery: records::recovery::blend(cached.recovery[0], cached.recovery[1], weight),
             heights,
             rms: energies.into_iter().sum::<f64>().sqrt() as f32,
             covariance,
@@ -604,6 +607,7 @@ impl Revision {
             displacement,
             short_deformation,
             jacobian_variances: [transition.start(), transition.target()].map(jacobian_variances),
+            recovery: [transition.start(), transition.target()].map(records::recovery::moments),
         }
     }
 }

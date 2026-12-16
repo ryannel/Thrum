@@ -1,4 +1,4 @@
-use super::SurfGpu;
+use super::{SurfGpu, cavity};
 use crate::{
     WaterError,
     column::{COMPONENT_LIMIT, Component},
@@ -90,6 +90,7 @@ pub(crate) struct Cache {
     settings: wgpu::Buffer,
     components: wgpu::Buffer,
     samples: wgpu::Buffer,
+    chart: Option<cavity::Chart>,
     work: Option<wgpu::Buffer>,
     group: wgpu::BindGroup,
     pipeline: wgpu::ComputePipeline,
@@ -102,9 +103,9 @@ pub(crate) struct Cache {
 
 impl Cache {
     pub(crate) fn new(
-        device: &DeviceSite,
+        (device, queue): (&DeviceSite, &wgpu::Queue),
         map: &MapGpu,
-        surf: &SurfGpu,
+        (surf, section): (&SurfGpu, Option<&thrum_water_model::BreakerRun>),
         mesh: &wgpu::Buffer,
         count: u32,
         shore_lattice: Option<([usize; 2], bool)>,
@@ -151,7 +152,22 @@ impl Cache {
             (COMPONENT_LIMIT * size_of::<Component>()) as u64,
             Usage::STORAGE | Usage::COPY_DST,
         );
-        let samples = buffer(PASS, bytes, Usage::STORAGE | Usage::COPY_SRC);
+        // The moving samples keep their layout and dispatch. The immutable
+        // distance field fits in the same read-only surface binding.
+        let room = bytes + stride * cavity::NODES as u64;
+        let chart = section
+            .filter(|_| room <= sample_limit)
+            .and_then(cavity::Chart::new);
+        let usage = Usage::STORAGE | Usage::COPY_SRC;
+        let samples = if let Some(chart) = &chart {
+            let buffer = buffer(PASS, room, usage | Usage::COPY_DST);
+            let records = chart.pack(section.expect("chart around strike"));
+            assert_eq!(records.len() as u64, room - bytes);
+            queue.write_buffer(&buffer, bytes, &records);
+            buffer
+        } else {
+            buffer(PASS, bytes, usage)
+        };
         let work = measure_work.then(|| {
             buffer(
                 "surf field work counts",
@@ -226,10 +242,17 @@ impl Cache {
             pipeline,
             count,
             dispatch_count,
+            chart,
             shore_size,
             distant_foam,
             recorded_anchor: [0.0; 2],
         })
+    }
+
+    pub(crate) fn cavity(&self, time: f64) -> [[f32; 4]; 2] {
+        self.chart
+            .as_ref()
+            .map_or([[0.; 4]; 2], |c| c.parameters(time))
     }
 
     pub(crate) fn declare(&self, graph: &mut EffectGraph) -> EffectAccess {
@@ -245,7 +268,15 @@ impl Cache {
                 bytes: self.samples.size(),
                 usage: self.samples.usage(),
             },
-            ResourceScope::Transient,
+            if self.chart.is_some() {
+                ResourceScope::Persistent {
+                    owner: 0x7368_6565,
+                    epoch: 0,
+                    initialized: true,
+                }
+            } else {
+                ResourceScope::Transient
+            },
         ));
         graph.passes.push(EffectPass {
             name: PASS.into(),
@@ -253,6 +284,7 @@ impl Cache {
             async_eligible: false,
             accesses: vec![EffectAccess {
                 kind: AccessKind::StorageWrite,
+                range: 0..u64::from(self.dispatch_count) * size_of::<CacheSample>() as u64,
                 ..read.clone()
             }],
         });
@@ -411,12 +443,23 @@ impl Cache {
     pub(crate) fn source(cache: Option<&Self>, tidal: bool) -> String {
         let enabled = cache.is_some();
         let shore = cache.is_some_and(|cache| cache.shore_size[0] > 0);
+        let tail = if cache.is_some_and(|c| c.chart.is_some()) {
+            cavity::NODES
+        } else {
+            0
+        };
         Self::ring_source(enabled, tidal)
+            + &format!("const CAVITY_NODES: u32 = {tail}u;\n")
             + &format!("const SURF_SHORE_GRID_ENABLED: bool = {shore};\n")
             + if enabled {
-                concat!(include_str!("front.wgsl"), include_str!("render.wgsl"))
+                concat!(
+                    include_str!("front.wgsl"),
+                    include_str!("render.wgsl"),
+                    include_str!("cavity.wgsl")
+                )
             } else {
-                "fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
+                "fn cavity_read(_p:vec3<u32>)->mat2x4<f32> {return mat2x4<f32>();}
+                 fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_previous(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_short_weights(_index: u32, _plunge: bool) -> vec2<f32> { return vec2(1.0); }
                  fn surf_drift(_index:u32)->f32 {return 0.0;}

@@ -8,6 +8,8 @@
         let b = reading.second + renewal * foam_renewal(other, 32.0);
         lace = mix(ranked_cover(stocks, b, footprint),
             ranked_cover(stocks, a, footprint), reading.weight);
+    } else if sheets {
+        lace = swash_cover(stocks,material.xy,material.z,rest,footprint);
     } else {
         lace = ranked_cover(stocks, point.xz, footprint);
     }

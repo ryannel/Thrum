@@ -254,6 +254,12 @@ impl Selection {
             };
         let mut config = profile();
         // Keep the angular domain, including the penumbra, at every rung.
+        // Preserve the weather map's physical reach as well as that of
+        // the sun. The same row age now refreshes fewer columns.
+        config.weather.size /= divisor;
+        for texel in &mut config.weather.texels {
+            *texel *= f64::from(divisor);
+        }
         config.sun.size /= divisor;
         config.sun.ground_size /= divisor;
         for level in &mut config.sun.levels {

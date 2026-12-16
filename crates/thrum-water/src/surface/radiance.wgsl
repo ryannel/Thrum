@@ -29,7 +29,7 @@
         // retarded section as the drawn surface. A ray that misses the
         // plane or reflects internally retains the deep-water path.
         let support = length(input.exit_plane.xyz);
-        if support > 0.06 {
+        if support > 0.06 && h.support<1. {
             let exterior = input.exit_plane.xyz/support;
             let ray = refract(-v,n,1.0/1.333);
             let incidence = dot(exterior,ray);
@@ -45,10 +45,29 @@
                 // Replace a complete path only where the second interface
                 // opens to the sky. At grazing incidence the Fresnel loss
                 // hands the light back to the internal continuation.
-                let visible=visibility*(1.0-water_fresnel(sqrt(cosine2)));
+                let visible=visibility*(1.0-water_fresnel(sqrt(cosine2)))*(1.-h.support);
                 let jet=sky_light*water.scatter.rgb/3.14159265*(1.0-attenuation)
                     +incident_beam*single + sky*attenuation;
                 light=mix(light,paths.reflected+(1.0-fresnel)*jet,visible);
+            }
+        }
+        if h.support>0. {
+            let ray=refract(-v,n,1./1.333);
+            let wall=first_wall(h,ray,-1.);
+            let incidence=dot(wall.normal,ray);
+            if wall.weight>0. && incidence>0. {
+                let separation=incidence*wall.travel;
+                let attenuation=sheet_transmission(wall.travel);
+                let single=jet_scatter(ray,l,wall.normal,separation,wall.travel,attenuation);
+                let exit=escape_cone(ray,wall.normal,opposite_variance);
+                let sky=environment_sky_radiance(select(vec3(0.,1.,0.),exit.xyz,exit.w>0.));
+                let solar=through_sun(ray,wall.normal,l,opposite_variance);
+                let source=sky_light*water.scatter.rgb/3.14159265;
+                let bounce=incident*water.scatter.rgb/3.14159265;
+                let through=mix(bounce,sky,exit.w)+incident_beam*min(48.,solar);
+                let jet=source*(1.-attenuation)+incident_beam*single+through*attenuation;
+                light=mix(light,paths.reflected+(1.-fresnel)*jet,
+                    wall.weight*smoothstep(0.,0.22,incidence));
             }
         }
     }
@@ -85,6 +104,6 @@
         // projected sunlight differ from the irradiance in a deep column.
         if whitewater.y>0.0 {
             let film=environment_diffuse(n)+sunlight*max(0.,dot(n,l));
-            light=mix(light,film*vec3(0.86,0.90,0.89)/3.14159265,whitewater.y);
+            light=mix(light,film*froth(whitewater.z),whitewater.y);
         }
     }

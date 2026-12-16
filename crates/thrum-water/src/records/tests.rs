@@ -47,7 +47,9 @@ fn gpu_parameter_size_and_member_offsets_match_the_actual_shader() {
                 carriage,
                 overlay,
                 crest_now,
-                crest_before
+                crest_before,
+                recovery,
+                cavity
             ),
         ],
     );

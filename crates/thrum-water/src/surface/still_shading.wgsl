@@ -1,6 +1,10 @@
     if !row.owned || inside_hull(input.world) { discard; }
     let surf_normal = input.surf_normal_variance.xyz;
     let use_sheet_normal = false;
+    let tail=0.;
+    let film_rest = input.rest;
+    let film_dx = dx;
+    let film_dy = dy;
     var slope = wake_slope;
     let wake_xx = dot(vec2(wake_dx.x, wake_dy.x), vec2(wake_dx.x, wake_dy.x));
     let wake_xz = dot(vec2(wake_dx.x, wake_dy.x), vec2(wake_dx.y, wake_dy.y));

@@ -23,14 +23,17 @@ fn prepare_transport(@builtin(global_invocation_id) id: vec3<u32>) {
         let flow_gains = limit_flow(flow.xy, depth, swash);
         let dt_column = foam_settings.camera.z;
         let wake = wake_at(point, dt_column);
+        // A resolved shore cell already owns both the wet test
+        // and the drift. The plain column is needed only off that grid.
+        let state=shore_state(level,local);
         var column: Wave;
-        if row.has_bed {
+        if row.has_bed && state==0u {
             let current = row.row.water.yz;
             let track = map_wave_track(point, row.body, current);
             column = foam_column(point, gain, dt_column, current, track);
             column.displacement.y += foam_flow_height(point, current, track, flow_gains, spacing);
         }
-        if foam_wet(level, local, depth + column.displacement.y + wake.x > 0.0) {
+        if select(state==2u,depth + column.displacement.y + wake.x > 0.0,state==0u) {
             let wave = foam_wave(point, gain, spacing);
             let energy_before = row.row.gains * water.heights;
             let loss = lost_wave_power(row.row.gains, gain, water.heights);

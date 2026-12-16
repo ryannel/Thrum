@@ -1,5 +1,7 @@
 //! Immutable surf data, lent to the field cache, column query and whitewater.
 pub(crate) mod cache;
+mod cavity;
+mod drift;
 mod sheet;
 mod shoaling;
 #[cfg(test)]
@@ -120,9 +122,10 @@ impl SurfGpu {
             [r.rows().next().map_or(0, <[[_; 4]]>::len), r.rows().len()]
         });
         let width_used = phase_count.max(solved[0] + 4);
+        let height_used = base_rows + 2 * solved[1] + solved[1].div_ceil(2);
         let section = texture(
             "breaker section",
-            [width_used, base_rows + 2 * solved[1], 1],
+            [width_used, height_used, 1],
             wgpu::TextureFormat::Rgba32Float,
         )?;
         let levels = map.surf_bed_pyramid().expect("prepared surf").levels();
@@ -170,7 +173,7 @@ impl SurfGpu {
         }
         let mut onset = f64::INFINITY;
         let mut previous = 0.0;
-        let mut table = Vec::with_capacity(width_used * (base_rows + 2 * solved[1]));
+        let mut table = Vec::with_capacity(width_used * height_used);
         for (index, row) in section_rows {
             if row.iter().any(|point| point.throw > 0.0) {
                 onset = onset.min(previous);
@@ -218,6 +221,7 @@ impl SurfGpu {
                 table.resize(table.len() + width_used - solved[0] - 3, [0.0; 4]);
             }
             sheet::append_run(&mut table, run, width_used);
+            drift::append(&mut table, run, width_used);
         }
         write(
             queue,

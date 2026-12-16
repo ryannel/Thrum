@@ -111,7 +111,69 @@ fn foam_renewal(cycle: u32, salt: f32) -> vec2<f32> {
 fn gaussian_lower_tail(x: f32) -> f32 {
     return 0.5 * (1.0 + sign(x) * sqrt(1.0 - exp(-0.63662 * x * x)));
 }
-fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
+// Approximate the inverse of gaussian_lower_tail for a one-sided
+// interval, clipping only the two infinite tails.
+fn film_quantile(cover:f32)->f32 {
+    let c=2.*cover-1.;
+    return sign(c)*sqrt(-1.57079633*log(max(1.e-7,1.-c*c)));
+}
+
+// Two scales separate drifting clusters of bubbles and the narrower
+// seams within each cluster. The material coordinate carries the
+// clusters. Bubbles are renewed in the current patch of the sheet,
+// where their own diameter stays finite in a thinning or torn jet.
+// Both scales use conditional probabilities so a pixel which loses
+// all resolved modes tends back to the transported area fraction.
+fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprint:f32)->f32 {
+    let fraction=clamp(stocks.y+stocks.z,0.,1.);
+    if fraction<=0.0001 || fraction>=0.999 {return fraction;}
+    // For smoothstep-filtered uniform noise, sigma=(26/35)/sqrt(12).
+    // Dividing the sum of the gradient variances by twelve times
+    // the field variance gives 7/13 for a square pixel.
+    let inv_sigma=sqrt(12.)*35./26.;
+    let cluster=vec2(foam_noise(0.65*label+71.),foam_noise(label*1.9-11.))-0.5;
+    let weights=vec2(0.6,0.42)*inverseSqrt(vec2(1.)+(7./13.)*
+        vec2(0.65*0.65,1.9*1.9)*(size*size));
+    let offset=inv_sigma*dot(weights,cluster);
+    let local=gaussian_lower_tail((film_quantile(fraction)-offset)*inverseSqrt(1.-dot(weights,weights)));
+    if local<=0.0001 || local>=0.999 || footprint>=0.8 {return local;}
+    var place=rest*3.;
+    var mean=0.;
+    var total=0.;
+    var variance=0.;
+    let amplitudes=array(0.78,0.48,0.33,0.23);
+    var diameter=3.*footprint;
+    let rotation=mat2x2(vec2(0.8,0.6),vec2(-0.6,0.8));
+    for(var i=0u;i<4u;i++) {
+        let q=diameter*diameter;
+        let retained=(1.-smoothstep(0.25,2.,diameter))*inverseSqrt(1.+(7./13.)*q);
+        let a=amplitudes[i];
+        if retained>0. {
+            mean+=a*retained*(foam_noise(place)-0.5);
+        }
+        total+=a*a;
+        variance+=a*a*(1.-retained*retained);
+        place=rotation*place*3.+vec2(21.3,-13.7);
+        diameter*=3.;
+    }
+    let z=mean*inv_sigma;
+    let width=sqrt(-1.57079633*total*log(1.-local*local));
+    let sd=sqrt(max(1.e-6,variance));
+    return gaussian_lower_tail((width-z)/sd)-gaussian_lower_tail((-width-z)/sd);
+}
+
+fn fresh_share(s:vec4<f32>)->f32 {
+    return s.y/max(0.0001,s.y+s.z);
+}
+fn opposing_foam(p:vec3<f32>,level:f32)->vec3<f32> {
+    let support=1.-smoothstep(0.07,0.87,p.y-level);
+    if support<=0. {return vec3(0.);}
+    let sample=foam_at(p.xz,vec4(0.),0.027*foam_settings.time_wind.zw);
+    let s=sample.stocks;
+    return vec3(support*clamp(vec2(s.x,s.y+s.z),vec2(0.),vec2(1.)),fresh_share(s));
+}
+
+fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
     face: f32, incline: f32, folded: bool, distant: f32) -> vec4<f32> {
     let footprint = max(length(dx), length(dy));
     let shape = water.crest_now;
@@ -195,7 +257,8 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, row: SurfaceRow, dx: vec2<f32
     // and the hull's own film keep their contact profile.
     let shore_mix = select(smoothstep(0.16, 0.95, row.loss),
         smoothstep(0.015, 0.12, row.loss), SURF_CACHE_ENABLED);
-    if shore_mix > 0.0 {
+    let sheets=PLUNGING_SURF && pattern_side()<=1u && all(row.current==vec2(0.));
+    if shore_mix > 0.0 && !sheets {
         let holes = foam_noise(point.xz * vec2(0.65, 1.18));
         let porous = mix(0.23, 0.83, smoothstep(0.24, 0.78, holes));
         let shallow = mix(1.0, porous, shore_mix);
