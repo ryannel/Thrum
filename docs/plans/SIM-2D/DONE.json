@@ -581,7 +581,7 @@
     {
       "id": "WP8",
       "name": "Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "NPC:WP13"
       ],
@@ -595,8 +595,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.1.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP8-review.md"
         },
         {
           "id": "WP8.2",
@@ -605,8 +605,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.2-chrome.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP8-review.md"
         },
         {
           "id": "WP8.3",
@@ -615,8 +615,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.3-ios-sim.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP8-review.md"
         },
         {
           "id": "WP8.4",
@@ -625,8 +625,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.4-tests.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP8-review.md"
         },
         {
           "id": "WP8.5",
@@ -635,8 +635,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/SIM-2D/WP8/WP8.5-guard.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/SIM-2D/WP8-review.md"
         }
       ],
       "failed_reviews": 0,

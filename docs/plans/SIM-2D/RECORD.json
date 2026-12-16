@@ -827,7 +827,34 @@
     },
     "WP8": {
       "definitions": "5fa80822c4e14bff6bc75fc209c328128e17012bd17bff9ef65039c3eb4eafe4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "415c8fba79330f67675dbc2f7c1370b82f3a545b",
+          "review": ".orchestrate/evidence/SIM-2D/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "summary": "Work package WP8 passes: every `folded_random` call in `crates/thrum-npc`, `examples/herd-3d`, `examples/npc-run` (including `NPC` WP10's `StepView::random` added while WP8 was in flight), and `examples/v1-game/src/wildlife` now uses the Philox4x64-10 keyed draw `random`, with no rule, tuning constant, or assertion altered. The reference `herd`, `crowd`, and `bank` world digests were regenerated on the Mac through `scripts/npc_conformance.py retain` and reproduced tick for tick on `mac-metal` (release and debug; straight, rewind, and parallel), `chrome-webgpu`, and `ios-sim` (function only), while all 108 `thrum-npc`/`herd-3d` tests, all 13 `npc-run` tests, all 9 `v1-game` `npc_valley` tests, the 2D deterministic rules profile guard, and the exact-baseline reference guard pass.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 6116337,
+            "output": 44264,
+            "turns": 1
+          },
+          "at": "2026-12-16T02:46:27Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "SIM-2D WP8 is blocked because its item WP8.5 asks for a main-branch check (python3 scripts/exact_baselines.py verify), w",
@@ -854,6 +881,13 @@
           "output": 241188,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "415c8fba79330f67675dbc2f7c1370b82f3a545b",
+        "review": ".orchestrate/evidence/SIM-2D/WP8-review.md",
+        "checked": "946708f634430d6f0ad946d27026cbfeebd2a07e",
+        "at": "2026-12-16T02:46:27Z"
       }
     },
     "WP9": {
