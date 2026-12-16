@@ -36,6 +36,27 @@ for arg in "$@"; do
   prev="$arg"
 done
 if [ "$crate" = "thrum" ] && [ "$has_lib" = "1" ]; then
+  n=$#
+  i=0
+  prev=""
+  while [ "$i" -lt "$n" ]; do
+    arg="$1"
+    shift
+    i=$((i + 1))
+    if [ "$prev" = "--extern" ]; then
+      case "$arg" in
+        *=*.rmeta)
+          rlib="${arg%.rmeta}.rlib"
+          path="${rlib#*=}"
+          if [ -f "$path" ]; then
+            arg="$rlib"
+          fi
+          ;;
+      esac
+    fi
+    set -- "$@" "$arg"
+    prev="$arg"
+  done
   exec "$RUSTC" "$@" --crate-type dylib -C prefer-dynamic
 fi
 exec "$RUSTC" "$@"
