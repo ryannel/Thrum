@@ -1685,7 +1685,7 @@
     {
       "id": "WP29",
       "name": "A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "ATMOSPHERE:WP31"
       ],
@@ -1699,8 +1699,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP29-review.md"
         },
         {
           "id": "WP29.2",
@@ -1709,8 +1709,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP29-review.md"
         },
         {
           "id": "WP29.3",
@@ -1720,8 +1720,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP29-review.md"
         }
       ],
       "failed_reviews": 0,

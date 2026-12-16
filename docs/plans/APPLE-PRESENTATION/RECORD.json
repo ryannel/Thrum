@@ -3368,7 +3368,32 @@
     },
     "WP29": {
       "definitions": "3b26dbc1a47468497bce9d5b84095212688210ae59e542d380bd5b30a5620eaf",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "21fb54c2fbf0edf981b80ac61ce6df94362514fb",
+          "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP29-review.md",
+          "items": {
+            "WP29.1": "pass",
+            "WP29.2": "pass",
+            "WP29.3": "pass"
+          },
+          "summary": "Work package WP29 passes: `create_pipeline` in `vendor/wgpu-hal-30.0.1/src/metal/archive.rs` and `vendor/wgpu-hal-patches/0002-metal-pipeline-archive.patch` now retries any failed archived pipeline creation unconditionally with no archive attached and with `MTLPipelineOption::empty()` under `Policy::Fallback` and `Policy::Repair`, confining Metal error-message inspection to labelling `Policy::Strict` failures. Offline pin verification, `thrum-render`'s `pipeline_archive` device tests across render and compute pipelines, and the game-level `archive-faults` witness (`stale`, `corrupt`, and `miss`) all confirm that missing pipelines compile and repair cleanly before readiness with zero compilations during play while the strict witness remains uncompromised.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 6543112,
+            "output": 11308,
+            "turns": 1
+          },
+          "at": "2026-12-16T16:11:54Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "APPLE-PRESENTATION WP29 needs something no plan provides yet. The builder wrote: ATMOSPHERE must fix `prepare_governed_c",
@@ -3395,6 +3420,13 @@
           "output": 23573,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "21fb54c2fbf0edf981b80ac61ce6df94362514fb",
+        "review": ".orchestrate/evidence/APPLE-PRESENTATION/WP29-review.md",
+        "checked": "2b91a1ff3b82cd4eaeba34398b23ce24c3ed9611",
+        "at": "2026-12-16T16:11:54Z"
       }
     },
     "WP30": {
