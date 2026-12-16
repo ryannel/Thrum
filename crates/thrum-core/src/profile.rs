@@ -420,18 +420,6 @@ pub fn philox2x32_10(counter: u64, mut key: u32) -> u64 {
     (u64::from(x) << 32) | u64::from(y)
 }
 
-/// Folded draw retained for existing callers during migration. Use [`random_u64`] for new rules.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the legacy fold XORs individual 32-bit words"
-)]
-pub fn folded_random_u64(seed: u64, tick: u64, entity: u128, stream: u32) -> u64 {
-    let x = tick as u32 ^ entity as u32 ^ (entity >> 64) as u32;
-    let y = (tick >> 32) as u32 ^ (entity >> 32) as u32 ^ (entity >> 96) as u32 ^ stream;
-    let key = seed as u32 ^ (seed >> 32) as u32;
-    philox2x32_10((u64::from(y) << 32) | u64::from(x), key)
-}
-
 /// Convert a draw's top 24 bits to an exactly representable number in `[0, 1)`.
 pub fn random_fraction(draw: u64) -> Number {
     Number((draw >> 40) as f32 / 16_777_216.0)
@@ -440,11 +428,6 @@ pub fn random_fraction(draw: u64) -> Number {
 /// Draw a profile number in `[0, 1)` using [`random_u64`] and [`random_fraction`].
 pub fn random(seed: u64, tick: u64, entity: u128, stream: u32) -> Number {
     random_fraction(random_u64(seed, tick, entity, stream))
-}
-
-/// Folded draw converted to a profile number in `[0, 1)`. Use [`random`] for new rules.
-pub fn folded_random(seed: u64, tick: u64, entity: u128, stream: u32) -> Number {
-    random_fraction(folded_random_u64(seed, tick, entity, stream))
 }
 
 /// Deliberately platform-dependent operation for the conformance negative control.

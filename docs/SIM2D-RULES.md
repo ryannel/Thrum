@@ -40,7 +40,6 @@ entity and stream in separate words, with two words for the entity.
 in `[0, 1)`. Use `random(seed, tick, entity, stream)` to draw and convert in one call.
 Supply the tick and stable entity identity, with a distinct stream per purpose.
 There is no mutable cursor, so replay and parallel chunks do not change draws.
-Reserve the `folded_` functions for existing callers awaiting migration.
 
 ## Register and check
 

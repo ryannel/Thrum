@@ -645,7 +645,7 @@
     {
       "id": "WP9",
       "name": "A random reachable point is drawn from the corrected draw, and the folded draw is gone",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "No trace of the defect is left to copy: one keyed draw, one two-word generator, and no caller that steps round either.",
       "items": [
@@ -655,8 +655,8 @@
           "check": "sh -c '! rg -q folded_random crates/thrum-nav examples/nav-run examples/trek-3d examples/trek-routes examples/valley-walk-3d' && cargo nextest run --locked --offline -p thrum-nav --no-tests=fail && python3 scripts/nav_conformance.py vectors --target mac-metal && python3 scripts/nav_conformance.py trek --target mac-metal",
           "ask": "Did any retained navigation vector or trek digest change in this work package? If one did, was it made again by `nav_conformance.py`'s retain command, and does the evidence hold its run in Chrome and in the iPhone simulator?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP9/WP9.1.md",
           "verdict": "",
           "review": ""
         },
@@ -666,8 +666,8 @@
           "check": "sh -c '! rg -q folded_random crates examples tools docs/SIM2D-RULES.md' && cargo nextest run --locked --offline -p thrum-core --lib -E 'test(/keyed_draw|two_word/)' --no-tests=fail",
           "ask": "Search the workspace for calls to `random`, `random_u64` and the two-word generator. Does any caller still fold, XOR or truncate a seed, tick, entity or stream before passing it, where the keyed draw would take the value whole? Does any comment or guide still describe the fold as how the profile draws? Is the keyed draw's layout still the design's table?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/SIM-2D/WP9/WP9.2.md",
           "verdict": "",
           "review": ""
         }
