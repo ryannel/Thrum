@@ -56,7 +56,7 @@ pub(crate) fn profile() -> Profile {
     Profile {
         level_rate: 1e-7,
         imbalance: 1e-4,
-        ..Profile::default()
+        ..super::numerical_profile()
     }
 }
 

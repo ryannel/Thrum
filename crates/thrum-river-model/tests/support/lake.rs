@@ -314,7 +314,7 @@ pub(crate) const RANGE: [f64; 2] = [3.1, 3.7];
 /// The valley at 0.25 m cells with `banks`, solved at its samples, and its river file.
 pub(crate) fn sampled(banks: Banks) -> (Grid, thrum_river_model::Samples, RiverFile) {
     let (grid, declaration) = lake(0.25, banks, RANGE);
-    let profile = thrum_river_model::Profile::default();
+    let profile = super::numerical_profile();
     let (samples, file) = solve_at_gauges(&grid, &declaration, &profile);
     (grid, samples, file)
 }

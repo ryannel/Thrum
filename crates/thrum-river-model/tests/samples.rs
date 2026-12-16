@@ -32,7 +32,7 @@ fn levels_across_a_range_are_never_more_than_the_spacing_apart() {
 #[test]
 fn a_lake_s_outlet_is_solved_across_its_range_and_its_discharge_follows_the_head() {
     let (grid, declaration) = lake(0.25, HIGH, [3.1, 3.7]);
-    let profile = Profile::default();
+    let profile = support::numerical_profile();
     let s = solve_samples(&grid, &declaration, &profile, &[]).unwrap();
     assert_eq!(s.gauges, sample_levels([3.1, 3.7], 0.3));
     assert_eq!(s.gauges.len(), 3);

@@ -160,10 +160,9 @@ fn the_waterline_moves_at_most_a_cell_for_each_centimetre_of_gauge() {
 #[test]
 fn a_chart_with_one_sample_answers_to_the_bit_and_its_stage_adds() {
     let (grid, declaration) = lake(DX, HIGH, RANGE);
-    let s = solve(&grid, &declaration, &Profile::default()).unwrap();
-    let file = s
-        .file(key(&grid, &declaration, &Profile::default()))
-        .unwrap();
+    let profile = support::numerical_profile();
+    let s = solve(&grid, &declaration, &profile).unwrap();
+    let file = s.file(key(&grid, &declaration, &profile)).unwrap();
     let at = [RANGE[0]; 2];
     let (plain, _) = water(&grid, &file, at, RANGE[0], false);
     let (one, river) = water(&grid, &file, at, RANGE[0], true);
