@@ -228,8 +228,8 @@ impl SceneContribution for Sky {
         let groups = [w / 8, h / 4, d / 4 + grid::EXTRA_GROUPS];
         let (kernel, groups) = match index {
             0 => (&gpu.fill, groups),
-            1 => (&gpu.light, groups),
-            2 => (
+            2 => (&gpu.light, groups),
+            1 => (
                 &gpu.shadow,
                 [
                     gpu.ground.width().div_ceil(8),
@@ -365,10 +365,10 @@ impl Gpu {
         let [sx, sy, sz] = frame
             .environment
             .map_or([0.0, 1.0, 0.0], |env| env.true_sun.toward_sun);
-        let (scale, step) = match quality {
-            0 => (60, 187.0),
-            1 => (80, 113.0),
-            _ => (100, 67.0),
+        let (scale, step, ground_rays) = match quality {
+            0 => (60, 187.0, 1.0),
+            1 => (80, 113.0, 2.0),
+            _ => (100, 67.0, 4.0),
         };
         self.active = std::array::from_fn(|i| {
             (frame.render_extent[i] * scale)
@@ -413,6 +413,7 @@ impl Gpu {
             let v = frame.camera[2] - z;
             lift = [nz * u - nx * v, nx * u + nz * v, layer.rise() as f32, 0.0];
         }
+        lift[3] = self.bins.rain_top;
         let params = Parameters {
             air,
             lift,
@@ -433,7 +434,7 @@ impl Gpu {
                 time * along * 0.4,
                 time * ascent * 0.31,
                 time * normal * 0.4,
-                0.84,
+                ground_rays,
             ],
         };
         let mapping = GpuSunMapping {

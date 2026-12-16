@@ -5,11 +5,11 @@ struct FrontParams {
     span: vec4<f32>,      // xyz metric span, camera far distance for sky
     sun: vec4<f32>,       // unit direction to sun, in moving frame, then usable daylight
     receiver: vec4<f32>,  // XZ ground texture minimum, span and mapping plane
-    detail: vec4<f32>,    // erosion flow, detail strength
+    detail: vec4<f32>,    // erosion flow, ground rays per lit cell
     outflow: vec4<f32>,   // weighted stretch axis and relative ice travel
     phases: vec4<f32>,    // rain drift XZ, inverse fall height, ice lower bound
     air: vec4<f32>,       // local air minus line XZ, bottom and inverse depth
-    lift: vec4<f32>,      // eye in line axes, thermal travel, reserved
+    lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
 }
 struct SourceParcel {
     centre: vec4<f32>,

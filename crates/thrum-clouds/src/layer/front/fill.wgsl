@@ -74,5 +74,8 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         let broken=0.63*tuft.r+0.37*fibres.r;
         mixture.y=clamp(mixture.y+0.74*smoothstep(0.0,0.26,mixture.y)*(broken-0.55),0.0,1.0);
     }
-    textureStore(coarse,id,vec4(mixture,0.0));
+    // Reserve room for the lower light path in the lighting volume.
+    // Interpolate the rain fraction after accounting for occupied water.
+    let rain=mixture.z*(1.0-max(mixture.x,0.68*mixture.y));
+    textureStore(coarse,id,vec4(mixture,rain));
 }

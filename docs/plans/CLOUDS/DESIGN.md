@@ -336,7 +336,26 @@ to the Sun. Mirrored samples share a lookup. This avoids treating one bright hor
 direction as the colour of the entire sky at sunset. Interpolate the atmosphere's Sun
 irradiance between three heights. Successive orders broaden the phase and shorten
 the effective light path, following the [Frostbite scattering approximation](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf#page=41).
-The two detail scales modulate escape locally. This is approximate transport.
+The shortest segment also sees the variation inside a filtered cell. At a view
+sample compare the extinction here with that along the Sun, up and down.
+Apply the change in optical depth to the cached beam, and a ratio of diffuse
+transmissions to the two hemispheres. A uniform column leaves all three alone.
+
+The [light returning from below](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)
+uses the lower hemisphere of ATMOSPHERE's clear-sky chart. Sample the shared Sun
+optical depth at the ground footprints, with softer attenuation for a diffuse
+return. Account for intervening cloud by probing the density on the way down.
+At the edge of the Sun map, blend into the diffuse access estimate for that
+cell. This uses the atmosphere model's ground reflectance. Local surface colour
+and a reflected image of the terrain do not enter this estimate.
+
+Build the Sun map before lighting the volumes. Store combined mass, weighted
+beam, weighted sky access and weighted ground access in the existing lighting
+cell. The remaining channel in the deposit carries the rain fraction. Read it
+in occupied cells only, below the highest rain support plus its trilinear
+footprint. This costs up to one more filtered deposit read per wet step and
+up to twenty cloud probes per lit cell, without another pass or volume.
+These are approximations to transport.
 
 The solar disc is much brighter than the sky. A residual transmission of 0.001 can
 leave a conspicuous pinpoint after tone mapping. Integrate to 1e−8 near the disc,
@@ -356,8 +375,9 @@ A front can sweep across slower-moving air. A single vector per pixel still
 approximates vertical motion, shear and overlapping layers.
 
 The three `cloud front quality` settings take 30%, 40% or 50% of each internal render dimension
-and minimum occupied steps of 187, 113 or 67 m. All keep the lighting, shadows, rain and fine
-structure. The shared compute path runs on the registry-selected Metal or portable recipe.
+and minimum occupied steps of 187, 113 or 67 m. Ground return uses one, two or
+four lobes. The lower two settings share the broad shape across the shortest
+lighting segment. All retain directional fine samples, lighting, shadows and rain. The shared compute path runs on the registry-selected Metal or portable recipe.
 A promoted specialisation needs its own measured win. Measure fill, lighting, trace, compose,
 memory and whole-frame tails, including a fast-moving front, camera cuts and closed sky. Aim for
 8.33 ms total and investigate any row over 33.3 ms. No front allocations or passes on existing scenes.

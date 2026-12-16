@@ -141,6 +141,7 @@ fn propagate(
     ground: &wgpu::Texture,
 ) -> (Kernel, Kernel) {
     let light_source = grid::shader() + include_str!("light.wgsl");
+    let ground = ground.create_view(&wgpu::TextureViewDescriptor::default());
     let light = kernel(
         device,
         LIGHT,
@@ -155,6 +156,7 @@ fn propagate(
             tex(5, shallow[0]),
             sampler(6, repeat),
             tex(7, shallow[1]),
+            tex(8, &ground),
         ],
     );
     let shadow = kernel(
@@ -169,10 +171,7 @@ fn propagate(
             sampler(2, filter),
             tex(5, shallow[0]),
             sampler(6, repeat),
-            tex(
-                4,
-                &ground.create_view(&wgpu::TextureViewDescriptor::default()),
-            ),
+            tex(4, &ground),
         ],
     );
 

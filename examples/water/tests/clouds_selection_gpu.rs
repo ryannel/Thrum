@@ -71,7 +71,8 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
     let names:Vec<_>=graph.pass_names().collect();
     let index=|label:&str|names.iter().position(|name|name.ends_with(label))
         .unwrap_or_else(|| panic!("{label}: {names:?}"));
-    assert!(index("cloud front density")<index("cloud front lighting"));
+    assert!(index("cloud front density")<index("cloud front shadow"));
+    assert!(index("cloud front shadow")<index("cloud front lighting"));
     assert!(index("cloud front lighting")<index("cloud sky overlay"));
     assert!(index("cloud sky overlay")<index("water surface"));
     assert!(index("cloud front shadow")<index("water surface"));

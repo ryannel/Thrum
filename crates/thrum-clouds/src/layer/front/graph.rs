@@ -84,18 +84,19 @@ impl Gpu {
             ],
         ));
         graph.passes.push(compute(
+            SHADOW,
+            vec![params.clone(), read(bank), read(shallow), write(ground)],
+        ));
+        graph.passes.push(compute(
             LIGHT,
             vec![
                 params.clone(),
                 read(bank),
                 read(shallow),
+                read(ground),
                 write(lit),
                 write(bright),
             ],
-        ));
-        graph.passes.push(compute(
-            SHADOW,
-            vec![params.clone(), read(bank), read(shallow), write(ground)],
         ));
         graph.sun_paths.push(SunPathResources {
             optical_depth: ground,

@@ -7,6 +7,7 @@
 @group(0) @binding(5) var air_mass: texture_3d<f32>;
 @group(0) @binding(6) var periodic_filter: sampler;
 @group(0) @binding(7) var air_light: texture_storage_3d<rgba8unorm, write>;
+@group(0) @binding(8) var ground_depth: texture_2d<f32>;
 
 fn coarse_sigma(sample: vec3<f32>) -> f32 {
     let amount = max(sample.r, sample.g*0.68);
@@ -65,6 +66,42 @@ fn sky_access(point:vec3<f32>)->f32 {
     return up*0.24+sides*0.19;
 }
 
+// Each lobe looks at a different patch of the ground, through the
+// billows immediately below the sample. The receiver already has Sun
+// optical depth. Broaden its transmission for a diffuse return and
+// approach the local sky estimate beyond the finite shadow map.
+fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
+    let direction=vec3(side.x,-1.0,side.y);
+    let path=max(0.0,point.y)*length(direction);
+    let down=normalize(direction);
+    var depth=0.0;
+    var distance=0.0;
+    var step=168.0;
+    for(var i=0u;i<5u && distance<path && depth<8.0;i++){
+        let span=min(step,path-distance);
+        depth+=field_sigma(point+down*(distance+0.5*span))*span;
+        distance+=span;
+        step*=1.87;
+    }
+    let footprint=point.xz+side*point.y;
+    let n=storm.direction.xy;
+    let world=storm.origin.xz+vec2(n.y,-n.x)*footprint.x+n*footprint.y;
+    let uv=(world-storm.receiver.xy)/storm.receiver.z;
+    let edge=max(abs(uv.x-0.5),abs(uv.y-0.5));
+    let tau=textureSampleLevel(ground_depth,linear_clamp,uv,0.0).r;
+    let reflected=mix(1.0/(1.0+0.21*tau),sky,smoothstep(0.40,0.5,edge));
+    return reflected/(1.0+0.67*depth);
+}
+
+fn ground_access(point:vec3<f32>,sky:f32)->f32 {
+    if storm.detail.w==1.0 {return reflected_lobe(point,vec2(0.0),sky);}
+    let diagonal=reflected_lobe(point,vec2(1.0,1.0),sky)
+                +reflected_lobe(point,vec2(-1.0,-1.0),sky);
+    if storm.detail.w==2.0 {return 0.5*diagonal;}
+    return 0.25*(diagonal+reflected_lobe(point,vec2(1.0,-1.0),sky)
+                         +reflected_lobe(point,vec2(-1.0,1.0),sky));
+}
+
 @compute @workgroup_size(8,4,4)
 fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=textureDimensions(light_field);
@@ -101,7 +138,9 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     }
     // Filter the light weighted by the local mass. Clear neighbours must
     // not leak sunlight into a deeply shadowed base or a rain shaft.
-    let result=vec4(water,beam*mass,access*mass,rain);
+    var reflected=0.0;
+    if water>0.0 {reflected=water*ground_access(point,access);}
+    let result=vec4(mass,beam*mass,access*mass,reflected);
     if shallow {textureStore(air_light,at,result);}
     else {textureStore(light_field,at,result);}
 }

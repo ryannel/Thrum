@@ -137,6 +137,7 @@ pub(super) struct Bins {
     pub line_count: usize,
     offsets: Vec<u32>,
     pub phases: [f32; 4],
+    pub rain_top: f32,
 }
 
 impl Bins {
@@ -150,6 +151,7 @@ impl Bins {
             line_count: 0,
             offsets: vec![0; COUNT],
             phases: [0.0; 4],
+            rain_top: 0.0,
         }
     }
     #[expect(
@@ -163,6 +165,7 @@ impl Bins {
         // One sounding supplies a common condensation height and fall
         // vector. Leave the ice path disabled above the entire domain.
         self.phases = [0.0, 0.0, 0.0, grid.low[1] + grid.span[1]];
+        self.rain_top = grid.low[1];
         let line = frame.map_or(&[][..], FrontFrame::parcels);
         self.line_count = line.len();
         let other = frame
@@ -205,6 +208,9 @@ impl Bins {
                     self.phases[3] = self.phases[3].min(bottom);
                 }
                 Condensate::Rain => {
+                    // Include the trilinear footprint just beyond the deposit.
+                    let top = parcel.centre[1] + radius[1] + grid.span[1] / SIZE[1] as f32;
+                    self.rain_top = self.rain_top.max(top);
                     self.phases[0] = parcel.drift[0];
                     self.phases[1] = parcel.drift[2];
                     self.phases[2] = parcel.drift[3];
@@ -281,6 +287,15 @@ mod tests {
         let mut bins = Bins::new();
         bins.fill(grid, Some(&sample));
         assert_eq!(bins.sources.len(), sample.parcels().len());
+        let mut rainy = false;
+        for p in &bins.sources {
+            if p.composition[2] > 0.0 {
+                rainy = true;
+                let top = p.centre[1] + 1.0 / p.inverse[1];
+                assert!(bins.rain_top >= top + 0.99 * grid.span[1] / SIZE[1] as f32);
+            }
+        }
+        assert!(rainy, "this sounding must exercise the rain path");
         assert!(
             bins.indices.len() > COUNT + 1
                 && size_of_val(&bins.indices[..]) as u64 <= Bins::INDEX_BYTES
@@ -347,6 +362,7 @@ mod tests {
         }
         assert!(seam > 0);
         bins.fill(grid, None);
+        assert_eq!(bins.rain_top, grid.low[1]);
         assert!(bins.sources.is_empty());
         assert_eq!(bins.indices.len(), COUNT + 1);
         assert!(bins.indices.iter().all(|i| *i as usize == COUNT + 1));
