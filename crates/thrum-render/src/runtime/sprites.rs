@@ -13,6 +13,52 @@ use crate::{
 use std::{sync::Arc, time::Duration};
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
+    /// Replace the prepared 2D sprite scene and optional interface on the existing device and
+    /// surface between two frames, keeping the device, queue and presenter intact.
+    ///
+    /// # Errors
+    /// Refuses a non-2D host or a GPU/slot preparation failure, leaving the current scene intact.
+    pub async fn replace_sprite_scene(
+        &mut self,
+        sprites: crate::sprite::SpriteScene,
+        interface: Option<crate::sprite::InterfaceConfig>,
+    ) -> Result<(), FrameError> {
+        let PreparedRenderer::TwoD(current) = &self.prepared else {
+            return Err(FrameError::InvalidState(
+                "replace_sprite_scene requires a 2D sprite host",
+            ));
+        };
+        let capabilities = current.capabilities.clone();
+        let _region = self
+            .creations
+            .region(super::creation::CreationPhase::Recovery, "scene-replace");
+        let prepared_interface =
+            super::prepare_interface(&capabilities, &self.queue, interface.as_ref()).await?;
+        let mut gpu = preparation::prepare_sprites(
+            &capabilities,
+            &self.queue,
+            sprites,
+            self.render_extent,
+            self.presenter.as_ref().map(SurfacePresenter::profile),
+            prepared_interface
+                .as_deref()
+                .map(crate::sprite::interface::PreparedInterface::inputs),
+        )
+        .await?;
+        preparation::bind_presenter(&gpu.prepared, &mut gpu.slots, self.presenter.as_ref())?;
+        self.retired_slots
+            .extend(std::mem::replace(&mut self.slots, gpu.slots));
+        self.prepared = gpu.prepared;
+        self.interface = prepared_interface;
+        self.last_view_source = None;
+        self.extractor.invalidate_history();
+        self.history_reset_pending = super::ViewDiscontinuity::CameraCut;
+        self.upload_reset_pending = true;
+        self.visual_owner = Arc::new(());
+        self.generation = self.generation.saturating_add(1);
+        Ok(())
+    }
+
     pub(super) fn attach_sprite_contribution(
         &mut self,
         contribution: &mut dyn SceneContribution,

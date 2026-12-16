@@ -1000,7 +1000,6 @@ impl Assembly {
         }
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn read_image(
         reader: &mut thrum_core::profile::StateReader<'_>,
         decoders: &[Decoder],

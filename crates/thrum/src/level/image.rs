@@ -51,7 +51,16 @@ impl Recipe {
                 SolidPiece::Map(key, _) if has_sheet && content.tiles.contains_key(&key) => {
                     Some(read_sheet(&mut input)?)
                 }
-                SolidPiece::Map(..) => return Err(StateDecodeError::Invalid),
+                SolidPiece::Map(key, _) => {
+                    if let Some(map_name) = crate::data::lookup_old_map_name(key) {
+                        crate::data::record_image_issue(format!(
+                            "map '{map_name}' in the level recipe is gone"
+                        ));
+                    } else {
+                        crate::data::record_image_issue("a map in the level recipe is gone");
+                    }
+                    return Err(StateDecodeError::Invalid);
+                }
                 _ if has_sheet => return Err(StateDecodeError::Invalid),
                 _ => None,
             };

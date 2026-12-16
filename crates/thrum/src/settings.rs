@@ -185,6 +185,8 @@ pub struct Panel {
     pub(crate) controls: Controls,
     owners: Vec<Owner>,
     readouts: Map<String, Json>,
+    clamps: Option<Vec<crate::game::reload::SettingClamp>>,
+    current_shared: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -194,11 +196,23 @@ pub(crate) enum Owner {
 }
 
 impl Panel {
+    pub(crate) fn collecting_clamps() -> Self {
+        Self {
+            clamps: Some(Vec::new()),
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn take_clamps(&mut self) -> Vec<crate::game::reload::SettingClamp> {
+        self.clamps.take().unwrap_or_default()
+    }
+
     pub(crate) fn register(
         &mut self,
         owner: Owner,
         declare: impl FnOnce(&mut Self) -> Result,
     ) -> Result {
+        self.current_shared = matches!(owner, Owner::Shared(_));
         declare(self)?;
         self.owners.resize(self.controls.specs().len(), owner);
         Ok(())
@@ -284,9 +298,24 @@ impl Panel {
         step: f32,
         unit: &'static str,
     ) -> Result {
+        let mut start_value = value;
+        if let Some(clamps) = &mut self.clamps {
+            let min = *range.start();
+            let max = *range.end();
+            if value < min || value > max {
+                let clamped = value.clamp(min, max);
+                clamps.push(crate::game::reload::SettingClamp {
+                    key: key.to_owned(),
+                    old_value: value,
+                    new_value: clamped,
+                    shared: self.current_shared,
+                });
+                start_value = clamped;
+            }
+        }
         self.controls
             .slider(key, label, range)
-            .default(value)
+            .default(start_value)
             .step(step)
             .display(thrum_controls::Display::plain(2, unit))
             .add()

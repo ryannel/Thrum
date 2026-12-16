@@ -20,7 +20,7 @@ use crate::{Result, args::GameCommand, catalog::AssetWatch, rules::Cargo, tools_
 
 const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;
-const DEV_LIMIT: usize = 8 * 1024 * 1024;
+const DEV_LIMIT: usize = 64 * 1024 * 1024;
 
 pub(crate) fn prerequisites(compiler: &std::ffi::OsStr, binding_version: &str) -> Result<()> {
     let target = Command::new(compiler)
@@ -55,6 +55,7 @@ struct Edition {
     page: String,
     replay: Option<Arc<[u8]>>,
     resume: Option<String>,
+    handoff: Option<String>,
     latest: Option<String>,
     sound: Option<Arc<super::SoundModule>>,
 }
@@ -88,6 +89,24 @@ pub(super) fn serve(
             });
             match rebuilt {
                 Ok(page) => {
+                    let handoff = tools
+                        .as_ref()
+                        .filter(|tools| tools.bridge.ready())
+                        .and_then(|tools| {
+                            tools
+                                .bridge
+                                .reload_request(
+                                    serde_json::json!({"request": "take_reload_handoff"}),
+                                    Duration::from_secs(5),
+                                )
+                                .ok()
+                        })
+                        .and_then(|reply| {
+                            reply
+                                .get("result")
+                                .and_then(|r| r.get("handoff"))
+                                .and_then(|h| serde_json::to_string(h).ok())
+                        });
                     let mut edition = server.edition.lock().expect("game server edition");
                     let replay = edition.replay.clone();
                     let resume = edition.latest.take().or_else(|| edition.resume.take());
@@ -101,6 +120,7 @@ pub(super) fn serve(
                         page,
                         replay,
                         resume,
+                        handoff,
                         latest: None,
                         sound,
                     };
@@ -215,6 +235,7 @@ fn initial(
         page: page.render(1, cargo.assets.has_sheets())?,
         replay,
         resume: None,
+        handoff: None,
         latest: None,
         sound,
     };
@@ -384,6 +405,13 @@ fn respond(
             "text/plain",
             edition.resume.as_deref().unwrap_or("").as_bytes().to_vec(),
         ),
+        (Some("GET"), "/handoff") if generation == Some(edition.generation) => {
+            if let Some(handoff) = &edition.handoff {
+                ("application/json", handoff.as_bytes().to_vec())
+            } else {
+                return response(&mut socket, "204 No Content", "application/json", b"");
+            }
+        }
         (Some("GET"), "/replay") if generation == Some(edition.generation) => {
             if let Some(replay) = &edition.replay {
                 ("application/octet-stream", replay.to_vec())

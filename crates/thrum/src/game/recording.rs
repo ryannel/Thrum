@@ -94,9 +94,23 @@ pub struct Recording(RecordedRun);
 struct RecordedRun {
     format: u32,
     rules: String,
-    start: Start,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start: Option<Start>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<super::reload::ReloadImage>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    ended_at_reload: bool,
     initial_digest: u64,
     ticks: Vec<Committed>,
+}
+
+impl RecordedRun {
+    const fn initial_tick(&self) -> u64 {
+        match &self.image {
+            Some(image) => image.tick,
+            None => 0,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -444,14 +458,32 @@ impl Recording {
             .map_err(|why| Error::invalid(path.display().to_string(), why.to_string()))
     }
 
-    /// Iterate over the recorded digests, including tick zero.
+    /// Iterate over the recorded digests, including the initial tick.
     ///
     /// ```
     /// fn ticks(run: &thrum::Recording) -> usize { run.digests().count() }
     /// ```
     pub fn digests(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
-        std::iter::once((0, self.0.initial_digest))
+        std::iter::once((self.0.initial_tick(), self.0.initial_digest))
             .chain(self.0.ticks.iter().map(|entry| (entry.tick, entry.digest)))
+    }
+
+    /// Whether this recording ended because of a live code reload.
+    ///
+    /// ```
+    /// fn reloaded(run: &thrum::Recording) -> bool { run.ended_at_reload() }
+    /// ```
+    pub const fn ended_at_reload(&self) -> bool {
+        self.0.ended_at_reload
+    }
+
+    /// Whether this recording starts from an installed reload world image.
+    ///
+    /// ```
+    /// fn from_image(run: &thrum::Recording) -> bool { run.starts_from_image() }
+    /// ```
+    pub const fn starts_from_image(&self) -> bool {
+        self.0.image.is_some()
     }
 
     pub(super) fn truncate(&mut self, tick: u64) {
@@ -489,12 +521,17 @@ impl TestGame {
     /// The rules are not checkable or the game is not at its original entry.
     pub fn start_recording(&mut self) -> Result {
         let rules = self.rules_digest.ok_or_else(unchecked)?;
-        let start = self
-            .initial_entry
-            .clone()
-            .ok_or_else(|| Error::invalid("recording", "the original entry cannot be recorded"))?;
         let digest = self.digest();
-        if self.runtime.tick() != 0 || self.initial_digest != Some(digest) {
+        let (start, image, expected_tick) = if let Some(image) = self.initial_image.clone() {
+            let tick = image.tick;
+            (None, Some(image), tick)
+        } else {
+            let start = self.initial_entry.clone().ok_or_else(|| {
+                Error::invalid("recording", "the original entry cannot be recorded")
+            })?;
+            (Some(start), None, 0)
+        };
+        if self.runtime.tick() != expected_tick || self.initial_digest != Some(digest) {
             return Err(Error::invalid(
                 "recording",
                 "start recording before changing the game",
@@ -505,6 +542,8 @@ impl TestGame {
             format: FORMAT,
             rules: rules.into(),
             start,
+            image,
+            ended_at_reload: false,
             initial_digest: digest,
             ticks: Vec::new(),
         }));
@@ -520,6 +559,23 @@ impl TestGame {
     /// ```
     pub const fn finish_recording(&mut self) -> Option<Recording> {
         self.recording.take()
+    }
+
+    /// End an active recording at a live code reload, marking it as ended at reload.
+    ///
+    /// ```
+    /// let mut game = thrum::Game::new("Room").scene(|_: &mut thrum::Scene| {}).test().unwrap();
+    /// assert!(game.__finish_recording_at_reload().is_none());
+    /// ```
+    #[doc(hidden)]
+    pub fn __finish_recording_at_reload(&mut self) -> Option<Recording> {
+        self.finish_recording_at_reload()
+    }
+
+    pub(crate) fn finish_recording_at_reload(&mut self) -> Option<Recording> {
+        let mut recording = self.recording.take()?;
+        recording.0.ended_at_reload = true;
+        Some(recording)
     }
 
     #[cfg(all(feature = "play", target_os = "macos"))]
@@ -609,19 +665,41 @@ impl Game {
     pub(super) fn open_recording(mut self, Recording(run): Recording) -> Result<TestGame> {
         let rules = self.__rules_digest().ok_or_else(unchecked)?;
         let compare = rules == run.rules;
-        self.description.save_setup = super::save::Setup::replay(run.start.starting_values);
-        let value = (self.first)();
-        let mut game = self.start_with_entry(
-            value,
-            run.start.seed,
-            super::DEFAULT_HISTORY,
-            &restart::Entry::Replay {
-                start: run.start.scene,
-                restore_counts: run.start.tool_entry,
-                headless: run.start.headless_match,
-            },
-        )?;
-        verify(&game, compare, 0, run.initial_digest)?;
+        let (mut game, initial_tick) = match (run.start, run.image) {
+            (Some(start), None) => {
+                self.description.save_setup = super::save::Setup::replay(start.starting_values);
+                let value = (self.first)();
+                let game = self.start_with_entry(
+                    value,
+                    start.seed,
+                    super::DEFAULT_HISTORY,
+                    &restart::Entry::Replay {
+                        start: start.scene,
+                        restore_counts: start.tool_entry,
+                        headless: start.headless_match,
+                    },
+                )?;
+                (game, 0)
+            }
+            (None, Some(image)) => {
+                let tick = image.tick;
+                let value = (self.first)();
+                let game = self.start_with_entry(
+                    value,
+                    0,
+                    super::DEFAULT_HISTORY,
+                    &restart::Entry::ReplayImage(image),
+                )?;
+                (game, tick)
+            }
+            _ => {
+                return Err(Error::invalid(
+                    "recording",
+                    "recording must have either a scene entry or a world image root",
+                ));
+            }
+        };
+        verify(&game, compare, initial_tick, run.initial_digest)?;
         let mut remaining = run.ticks.into_iter().peekable();
         if remaining.peek().is_some() {
             game.playback = Some(Playback { compare, remaining });
@@ -714,7 +792,10 @@ mod match_tests {
     impl Recording {
         #[cfg(feature = "multiplayer")]
         pub(in crate::game) fn checkpoint_is_only_at_entry(&self, slot: crate::Slot) -> bool {
-            self.0.start.starting_values.contains_key(slot.name())
+            let Some(start) = &self.0.start else {
+                return false;
+            };
+            start.starting_values.contains_key(slot.name())
                 && self
                     .0
                     .ticks

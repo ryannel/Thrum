@@ -16,7 +16,6 @@ use crate::{
     vec2,
 };
 
-#[cfg(feature = "multiplayer")]
 mod image;
 mod tile_collision;
 mod tiles;

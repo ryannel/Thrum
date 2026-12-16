@@ -46,6 +46,9 @@ pub(crate) mod recording;
 pub use recording::Recording;
 #[cfg(feature = "play")]
 mod play;
+pub(crate) mod reload;
+#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+pub use play::{__dev_deliver_game, __dev_run_mac_host};
 pub(crate) mod restart;
 mod rules_module;
 pub(crate) mod save;
@@ -99,6 +102,7 @@ struct Description {
     shared_settings: Vec<crate::settings::Shared>,
     capacity: u32,
     rate: u32,
+    library_set: usize,
     rules_module: Option<RulesModule>,
     persisted: Vec<save::Persisted>,
     captures: Vec<save::Capture>,
@@ -225,6 +229,7 @@ impl Game {
             shared_settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
             rate: 60,
+            library_set: crate::library::current(),
             rules_module: None,
             persisted: Vec::new(),
             captures: Vec::new(),
@@ -316,6 +321,7 @@ impl Game {
             resources,
             capacity,
             rate,
+            library_set,
             prefabs,
             rules_module,
             persisted,
@@ -362,7 +368,7 @@ impl Game {
         for (_, scene) in &scenes {
             scene.tiles.validate()?;
         }
-        let prefabs = Catalog::compile(prefabs)?;
+        let prefabs = Catalog::compile(prefabs, library_set)?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
                 .iter()
@@ -381,6 +387,7 @@ impl Game {
             embedded.as_ref(),
             initial_values,
             &prefabs,
+            library_set,
             |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
         )?;
         let restart_warning = entry.select(&mut value, &scenes, &content)?;
@@ -490,6 +497,7 @@ impl Game {
             content,
             capacity as usize,
             rules_module,
+            library_set,
         )?;
         if visible {
             register_picture_columns(&mut registry, frame_columns)?;
@@ -532,6 +540,7 @@ impl Game {
         state.presentation = visible;
         state.random_runs = program.rule_names.run_counters();
         state.input.clone_from(&program.input);
+        let global_resources = state.resources.clone();
         let mut authority = Authority {
             #[cfg(feature = "dev")]
             profile: None,
@@ -546,30 +555,112 @@ impl Game {
             seat_limit: multiplayer.as_ref().map(Multiplayer::seat_limit),
             ..Candidate::default()
         };
-        runtime.publish_initial(&mut authority, &mut candidate);
-        runtime
-            .edit_current(&mut authority, &mut candidate)
-            .map_err(operation_result)?;
-        #[cfg(feature = "multiplayer")]
-        if entry.holds_lobby_checkpoint()
-            && let Some(checkpoint) = &lobby_checkpoint
-        {
-            checkpoint.seed(
-                &mut authority,
-                &mut storage,
-                entry.reports_lobby_checkpoint(),
-            );
+        let mut initial_image: Option<reload::ReloadImage> = None;
+        let mut reload_outcome: Option<reload::ReloadOutcome> = None;
+        let mut installed_image = false;
+        match entry {
+            restart::Entry::ReplayImage(image) => {
+                let new_shape = reload::WorldShape::from_parts(
+                    capacity as usize,
+                    &authority.program,
+                    &global_resources,
+                );
+                if let Err(reason) = image.shape.compare(&new_shape) {
+                    return Err(Error::invalid("recording", reason));
+                }
+                let restored = reload::restore_reload_image(
+                    &mut runtime,
+                    &authority,
+                    capacity as usize,
+                    image,
+                )
+                .map_err(|reason| Error::invalid("recording", reason))?;
+                authority.state = restored;
+                authority.state.presentation = visible;
+                *authority.operation.get_mut().expect("operation") = Operation::Tick;
+                runtime.publish_initial(&mut authority, &mut candidate);
+                initial_image = Some(image.clone());
+                installed_image = true;
+            }
+            restart::Entry::Reload(handoff) => {
+                let new_shape = reload::WorldShape::from_parts(
+                    capacity as usize,
+                    &authority.program,
+                    &global_resources,
+                );
+                let attempt = handoff.image.shape.compare(&new_shape).and_then(|()| {
+                    reload::restore_reload_image(
+                        &mut runtime,
+                        &authority,
+                        capacity as usize,
+                        &handoff.image,
+                    )
+                });
+                match attempt {
+                    Ok(restored) => {
+                        authority.state = restored;
+                        authority.state.presentation = visible;
+                        *authority.operation.get_mut().expect("operation") = Operation::Tick;
+                        runtime.publish_initial(&mut authority, &mut candidate);
+                        initial_image = Some(handoff.image.clone());
+                        reload_outcome = Some(reload::ReloadOutcome {
+                            kept_world: true,
+                            diagnostic: None,
+                            restart_warning: None,
+                            setting_clamps: Vec::new(),
+                        });
+                        installed_image = true;
+                    }
+                    Err(reason) => {
+                        if let Some(restart) = &handoff.restart {
+                            restart.counts.restore(&mut authority.state);
+                        } else {
+                            authority.state.entry_counts = Some(restart::EntryCounts::default());
+                        }
+                        reload_outcome = Some(reload::ReloadOutcome {
+                            kept_world: false,
+                            diagnostic: Some(reason),
+                            restart_warning: restart_warning.clone(),
+                            setting_clamps: Vec::new(),
+                        });
+                    }
+                }
+            }
+            _ => {}
         }
-        assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
-        if let Some(events) = &mut events {
-            events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
+        if !installed_image {
+            runtime.publish_initial(&mut authority, &mut candidate);
+            runtime
+                .edit_current(&mut authority, &mut candidate)
+                .map_err(operation_result)?;
+            #[cfg(feature = "multiplayer")]
+            if entry.holds_lobby_checkpoint()
+                && let Some(checkpoint) = &lobby_checkpoint
+            {
+                checkpoint.seed(
+                    &mut authority,
+                    &mut storage,
+                    entry.reports_lobby_checkpoint(),
+                );
+            }
+            assert!(runtime.publish_current_if_available(&mut authority, &mut candidate));
+            if let Some(events) = &mut events {
+                events.push(runtime.tick(), rate as usize, &candidate.events, |_| 0);
+            }
+            authority.events.collect(&mut candidate.events);
+            *authority.operation.get_mut().expect("operation") = Operation::Tick;
         }
-        authority.events.collect(&mut candidate.events);
-        *authority.operation.get_mut().expect("operation") = Operation::Tick;
         let history = RuntimeHistory::new(&runtime, &authority, history_ticks);
-        let sampler = input::Sampler::new(authority.program.input.clone());
+        let mut sampler = input::Sampler::new(authority.program.input.clone());
+        if installed_image {
+            sampler.resume(&authority.state.input);
+        }
         let mut game = TestGame {
-            restart_warning,
+            restart_warning: if installed_image {
+                None
+            } else {
+                restart_warning
+            },
             #[cfg(feature = "dev")]
             trace_live: None,
             #[cfg(all(
@@ -586,14 +677,22 @@ impl Game {
             playback: None,
             initial_digest: None,
             rules_digest: rules_module.and_then(RulesModule::digest),
-            initial_entry: rules_module.and_then(RulesModule::digest).and_then(|_| {
-                recording::Start::new(
-                    seed,
-                    &authority.state,
-                    storage.starting.clone(),
-                    entry.starts_without_player(),
-                )
-            }),
+            initial_entry: if installed_image {
+                None
+            } else {
+                rules_module.and_then(RulesModule::digest).and_then(|_| {
+                    recording::Start::new(
+                        seed,
+                        &authority.state,
+                        storage.starting.clone(),
+                        entry.starts_without_player(),
+                    )
+                })
+            },
+            initial_image,
+            reload_outcome,
+            global_resources,
+            capacity: capacity as usize,
             storage,
             captures,
             restore: None,
@@ -651,7 +750,21 @@ impl Game {
         {
             game.screen.session.enabled = game.multiplayer.is_some();
         }
-        game.initialize_settings()?;
+        if installed_image {
+            for setting in &game.local_settings {
+                setting.install(&mut game.screen);
+            }
+            if matches!(entry, restart::Entry::Reload(_)) {
+                let clamps = game.clamp_settings_after_reload()?;
+                if let Some(outcome) = &mut game.reload_outcome {
+                    outcome.setting_clamps = clamps;
+                }
+            } else {
+                game.settings_panel_clamping(true).map(drop)?;
+            }
+        } else {
+            game.initialize_settings()?;
+        }
         game.record_pose_cuts();
         game.sync_input_state();
         if game.rules_digest.is_some() {
@@ -903,6 +1016,10 @@ pub struct TestGame {
     initial_digest: Option<u64>,
     rules_digest: Option<&'static str>,
     initial_entry: Option<recording::Start>,
+    initial_image: Option<reload::ReloadImage>,
+    pub(crate) reload_outcome: Option<reload::ReloadOutcome>,
+    global_resources: crate::runtime::Resources,
+    capacity: usize,
     pending_commands: Vec<crate::input::command::Message>,
     storage: save::Storage,
     captures: Vec<save::Capture>,

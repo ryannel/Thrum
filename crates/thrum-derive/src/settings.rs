@@ -187,7 +187,20 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             }
         }
     } else {
-        let data = super::expand_data(input, Some("Resource"))?;
+        let mut layout = input.clone();
+        if let Data::Struct(data) = &mut layout.data
+            && let Fields::Named(named) = &mut data.fields
+        {
+            for field in &mut named.named {
+                field.attrs.retain(|attr| {
+                    !attr.path().is_ident("slider")
+                        && !attr.path().is_ident("toggle")
+                        && !attr.path().is_ident("readout")
+                        && !attr.path().is_ident("doc")
+                });
+            }
+        }
+        let data = super::expand_data(&layout, Some("Resource"))?;
         quote! {
             #data
             impl #generics ::thrum::Settings for #name #args #where_clause {}

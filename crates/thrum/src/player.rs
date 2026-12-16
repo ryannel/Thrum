@@ -384,7 +384,6 @@ impl Roster {
         }
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn validate_image(&self) -> bool {
         self.seats.iter().enumerate().all(|(seat, entry)| {
             entry.is_none_or(|entry| {

@@ -5,7 +5,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
     marker::PhantomData,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, OnceLock},
 };
 
 use thrum_core::{
@@ -69,22 +69,32 @@ impl<N: Data> Data for Prefab<N> {
     #[cfg(feature = "dev")]
     fn dev_decode(value: &crate::dev::FieldValue) -> Result<Self> {
         let name: String = crate::dev::scalar(&[], value)?;
-        declaration_for::<N>(|item| item.name == name)
+        declaration_for::<N>(crate::library::current(), |item| item.name == name)
             .ok_or_else(|| Error::invalid(name, "no declared prefab with that requirement"))
     }
 
     fn read(reader: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
         let key = u128::read(reader)?;
-        declaration_for::<N>(|item| item.key == key).ok_or_else(|| reader.missing("prefab"))
+        let set = reader.library_set();
+        if let Some(found) = declaration_for::<N>(set, |item| item.key == key) {
+            return Ok(found);
+        }
+        if let Some(other) = crate::library::prefabs(set)
+            .into_iter()
+            .find(|item| item.key == key)
+        {
+            return Err(reader.mismatched_prefab(other.name, other.requirement_name));
+        }
+        Err(reader.missing("prefab"))
     }
 }
 
-fn declaration_for<N: Data>(matches: impl Fn(&Declaration) -> bool) -> Option<Prefab<N>> {
-    let declaration = DECLARATIONS
-        .lock()
-        .expect("prefab declarations")
-        .iter()
-        .copied()
+fn declaration_for<N: Data>(
+    set: usize,
+    matches: impl Fn(&Declaration) -> bool,
+) -> Option<Prefab<N>> {
+    let declaration = crate::library::prefabs(set)
+        .into_iter()
         .find(|item| item.requirement == N::SCHEMA_ID && matches(item))?;
     Some(Prefab {
         declaration,
@@ -105,10 +115,9 @@ pub struct Declaration {
     constant: &'static str,
     index: OnceLock<usize>,
     requirement: u128,
+    requirement_name: &'static str,
     registration: OnceLock<()>,
 }
-
-static DECLARATIONS: Mutex<Vec<&'static Declaration>> = Mutex::new(Vec::new());
 
 impl Prefab {
     /// Count the names already linked into the game, independent of its definitions.
@@ -120,7 +129,7 @@ impl Prefab {
     /// let _already_linked = thrum::Prefab::registered_names();
     /// ```
     pub fn registered_names() -> usize {
-        DECLARATIONS.lock().expect("prefab declarations").len()
+        crate::library::prefab_count(crate::library::current())
     }
 }
 
@@ -143,9 +152,23 @@ impl Declaration {
             block,
             constant,
             requirement,
+            requirement_name: "()",
             index: OnceLock::new(),
             registration: OnceLock::new(),
         }
+    }
+
+    /// Attach the readable name of the required component type for diagnostics.
+    #[doc(hidden)]
+    /// ```
+    /// use thrum::{Data, __derive::Declaration};
+    /// let _ = Declaration::new("bat", module_path!(), "BAT", <()>::SCHEMA_ID)
+    ///     .with_requirement_name(<()>::SCHEMA);
+    /// ```
+    #[must_use]
+    pub const fn with_requirement_name(mut self, requirement_name: &'static str) -> Self {
+        self.requirement_name = requirement_name;
+        self
     }
 
     /// Register the backing declaration from a program constructor.
@@ -160,7 +183,7 @@ impl Declaration {
     #[doc(hidden)]
     pub fn __register(&'static self) {
         self.registration.get_or_init(|| {
-            DECLARATIONS.lock().expect("prefab declarations").push(self);
+            crate::library::register_prefab(self);
         });
     }
 }
@@ -183,7 +206,8 @@ macro_rules! prefabs {
                 concat!(module_path!(), " at ", file!(), ":", line!()),
                 stringify!($constant),
                 <$ty>::__requirement(),
-            );
+            )
+            .with_requirement_name(<$ty>::__requirement_name());
             extern "C" fn register() {
                 DECLARATION.__register();
             }
@@ -202,9 +226,10 @@ macro_rules! prefabs {
 
 impl<N: Data> Prefab<N> {
     pub(crate) fn content_name(name: &str) -> std::result::Result<Self, String> {
-        let declarations = DECLARATIONS.lock().expect("prefab declarations");
+        let declarations = crate::library::prefabs(crate::library::current());
         let matching = declarations
             .iter()
+            .copied()
             .filter(|item| item.requirement == Self::__requirement());
         if let Some(declaration) = matching.clone().find(|item| item.name == name) {
             return Ok(Self::__declared(declaration));
@@ -240,6 +265,19 @@ impl<N> Prefab<N> {
         N: Data,
     {
         N::SCHEMA_ID
+    }
+
+    /// The required component name emitted by `prefabs!`.
+    #[doc(hidden)]
+    /// ```
+    /// use thrum::{Data, Prefab};
+    /// assert_eq!(Prefab::<()>::__requirement_name(), <()>::SCHEMA);
+    /// ```
+    pub const fn __requirement_name() -> &'static str
+    where
+        N: Data,
+    {
+        N::SCHEMA
     }
 
     pub(crate) const fn kept_name(self) -> &'static str {
@@ -1387,8 +1425,15 @@ pub(crate) fn missing_tweak(name: &str, column: Column) -> Error {
 pub(crate) struct Catalog(Vec<Arc<Prepared>>);
 
 impl Catalog {
-    pub(crate) fn compile(authored: Vec<Authored>) -> Result<Self> {
-        let mut declarations = DECLARATIONS.lock().expect("prefab declarations").clone();
+    pub(crate) fn shape_entries(&self) -> Vec<(String, u128)> {
+        self.0
+            .iter()
+            .map(|prepared| (prepared.name.to_owned(), prepared.key))
+            .collect()
+    }
+
+    pub(crate) fn compile(authored: Vec<Authored>, library_set: usize) -> Result<Self> {
+        let mut declarations = crate::library::prefabs(library_set);
         declarations.sort_unstable_by_key(|item| (item.name, item.block, item.constant));
         let mut names = BTreeMap::new();
         for (index, &declaration) in declarations.iter().enumerate() {

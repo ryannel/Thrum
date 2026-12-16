@@ -230,4 +230,6 @@ impl LinkedAction {
 mod wire;
 pub(crate) use wire::VERSION;
 
-pub(crate) use wire::{Address, Connection, EntityWatch, Envelope, Group, Request};
+pub(crate) use wire::{
+    Address, Connection, EntityWatch, Envelope, Group, PendingCodeReload, Request,
+};

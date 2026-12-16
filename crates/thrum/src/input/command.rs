@@ -203,11 +203,11 @@ unsafe impl<T: Command> Param for Commands<'_, T> {
 
     fn describe(name: &str, list: &mut ParameterList) {
         list.writer::<CommandRead<T>>(name);
-        #[cfg(feature = "multiplayer")]
         list.0.2.push((
             crate::runtime::image::ValueKind::Command,
             T::SCHEMA_ID,
             TypeId::of::<T>(),
+            T::SCHEMA,
             crate::runtime::image::read_value::<T>,
         ));
         list.0.1.push(CommandReader {

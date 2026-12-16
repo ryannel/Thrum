@@ -54,10 +54,10 @@ pub(crate) struct Program {
     pub(crate) lobby_setup: Option<crate::game::multiplayer::lobby::SetupWire>,
     #[cfg(feature = "multiplayer")]
     pub(crate) profiles: Vec<crate::game::save::profile::Spec>,
-    #[cfg(feature = "multiplayer")]
     pub(crate) image_readers: crate::runtime::image::ValueReaders,
     pub(crate) command_readers: Vec<crate::input::command::CommandReader>,
     pub(crate) input: crate::input::frame::Maps,
+    pub(crate) library_set: usize,
 }
 
 struct ScenePlan {
@@ -392,6 +392,7 @@ impl Program {
         content: Arc<crate::content::Catalog>,
         capacity: usize,
         rules_module: Option<crate::RulesModule>,
+        library_set: usize,
     ) -> Result<(Self, ComponentRegistry, Vec<RegisteredSystem<Authority>>)> {
         let mut scenes = Vec::new();
         let mut main = vec![Step::Manual];
@@ -616,12 +617,11 @@ impl Program {
                 command_readers.push(*reader);
             }
         }
-        #[cfg(feature = "multiplayer")]
         let image_readers = main
             .iter()
             .flat_map(Step::signatures)
             .flat_map(|(_, signature)| &signature.2)
-            .map(|&(kind, schema, id, decode)| ((kind, schema), (id, decode)))
+            .map(|&(kind, schema, id, name, decode)| ((kind, schema), (id, name, decode)))
             .collect();
         let (slots, systems, rule_names) =
             Self::bind_schedule(main, &columns, &scenes, rules_module)?;
@@ -629,7 +629,6 @@ impl Program {
             Self {
                 names: Arc::new(names),
                 command_readers,
-                #[cfg(feature = "multiplayer")]
                 image_readers,
                 save_decoders: Vec::new(),
                 #[cfg(feature = "multiplayer")]
@@ -647,6 +646,7 @@ impl Program {
                 content,
                 staging: Arc::new(Mutex::new(staging)),
                 input,
+                library_set,
             },
             registry,
             systems,
@@ -798,7 +798,6 @@ impl Program {
         Ok(())
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn image_scene_layout(
         &self,
         scene: usize,
@@ -833,6 +832,20 @@ impl Program {
             .any(|&(reader_phase, reader_kind)| {
                 reader_kind == kind && (reader_phase.is_none() || reader_phase == phase)
             })
+    }
+
+    pub(crate) fn scene_label(&self, scene: usize) -> &'static str {
+        self.scenes.get(scene).map_or("unknown", |plan| plan.label)
+    }
+
+    pub(crate) fn scene_plans_count(&self) -> usize {
+        self.scenes.len()
+    }
+
+    pub(crate) fn scene_resources(&self, scene: usize) -> &[crate::runtime::ValueRef] {
+        self.scenes
+            .get(scene)
+            .map_or(&[], |plan| plan.resources.as_slice())
     }
 
     pub(crate) fn deals(&self, scene: usize) -> &Arc<[(&'static str, TypeId)]> {

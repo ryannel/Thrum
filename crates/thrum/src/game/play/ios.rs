@@ -20,6 +20,7 @@ struct IosLaunchOptions {
     scene: Option<String>,
     entry_out: Option<PathBuf>,
     entry_in: Option<PathBuf>,
+    reload_handoff: Option<PathBuf>,
     dev_link: Option<String>,
     witness_path: Option<PathBuf>,
     script_path: Option<PathBuf>,
@@ -44,6 +45,9 @@ impl IosLaunchOptions {
                 }
                 Some("--thrum-entry-in") => {
                     options.entry_in = args.next().map(PathBuf::from);
+                }
+                Some("--thrum-reload-handoff") => {
+                    options.reload_handoff = args.next().map(PathBuf::from);
                 }
                 Some("--thrum-dev-link") => {
                     options.dev_link = args.next().and_then(|v| v.into_string().ok());
@@ -322,7 +326,29 @@ pub(super) fn launch(mut game: Game) -> Result {
     let backend = folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
     game.description.save_setup.backend = backend;
 
-    let mut game = if options.entry_out.is_some() {
+    let mut reload_warning: Option<String> = None;
+    let mut game = if let Some(handoff) = options
+        .reload_handoff
+        .as_ref()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|raw| serde_json::from_str::<super::super::reload::ReloadHandoff>(&raw).ok())
+    {
+        let (game, outcome) = game.start_for_reload(handoff)?;
+        let mut lines = Vec::new();
+        if let Some(diagnostic) = &outcome.diagnostic {
+            lines.push(format!("code reload: {diagnostic}"));
+        }
+        if let Some(warning) = &outcome.restart_warning {
+            lines.push(warning.clone());
+        }
+        for clamp in &outcome.setting_clamps {
+            lines.push(clamp.diagnostic());
+        }
+        if !lines.is_empty() {
+            reload_warning = Some(lines.join("\n"));
+        }
+        game
+    } else if options.entry_out.is_some() {
         let resume = options
             .entry_in
             .as_ref()
@@ -347,7 +373,10 @@ pub(super) fn launch(mut game: Game) -> Result {
         game.__dev_connect(addr)?;
     }
 
-    if let Some(warning) = game.restart_warning.as_deref() {
+    if let Some(warning) = reload_warning
+        .as_deref()
+        .or(game.restart_warning.as_deref())
+    {
         use std::io::Write as _;
         // A simulator app's stdio never reaches `thrum run --ios`, which
         // launched it detached; the tool reads this file and reports the line.

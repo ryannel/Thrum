@@ -62,7 +62,7 @@ impl Broker {
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         })?;
-        if (client == "mcp") != internal {
+        if (client == "mcp" || client == "reload") != internal {
             return None;
         }
         let messages = poll["requests"].as_array()?;
@@ -102,6 +102,7 @@ impl Broker {
                 | "trace_commit" | "trace_recording" | "input" | "pause" | "resume" | "step"
                 | "set_resource" | "spawn" | "despawn" | "network" | "set_network",
             ) => false,
+            Some("take_reload_handoff" | "code_reload") if client == "reload" => false,
             Some("stop") => {
                 let key = self.routes.iter().find_map(|(&key, route)| {
                     (route.client == client

@@ -91,7 +91,8 @@ impl Controls {
         if let Ok(index) = u16::try_from(index) {
             fields.insert(
                 "text".into(),
-                self.formatted(crate::ControlId(index)).into(),
+                self.formatted(crate::ControlId::new(index, self.declarations()))
+                    .into(),
             );
         }
     }

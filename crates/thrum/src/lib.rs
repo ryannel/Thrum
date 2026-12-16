@@ -13,6 +13,7 @@ mod frame;
 mod game;
 mod input;
 mod level;
+mod library;
 mod list;
 mod number;
 mod player;
@@ -26,6 +27,11 @@ mod settings;
 mod sound;
 #[doc(hidden)]
 pub use game::__verify_cooked_music;
+#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+#[doc(hidden)]
+pub use game::{__dev_deliver_game, __dev_run_mac_host};
+#[doc(hidden)]
+pub use library::__library_load_scope;
 #[cfg(feature = "sound")]
 #[doc(hidden)]
 pub use sound::output::Heard as __Heard;

@@ -89,7 +89,7 @@ impl Client {
     }
 
     pub(super) fn read_line(&mut self, line: &mut Vec<u8>) -> io::Result<Option<Value>> {
-        const MAX_MESSAGE: u64 = 8 * 1024 * 1024;
+        const MAX_MESSAGE: u64 = 64 * 1024 * 1024;
         use std::io::Read as _;
         if (&mut self.0)
             .take(MAX_MESSAGE.saturating_sub(line.len() as u64))

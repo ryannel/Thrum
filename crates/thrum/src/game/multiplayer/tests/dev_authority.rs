@@ -667,3 +667,22 @@ fn host_setting_burst_respects_action_limit_and_guest_screen_panel_ignores_share
         replayed.digest()
     );
 }
+
+#[test]
+fn code_reload_in_match_is_refused_with_reason() {
+    let mut table = TestMatch::new(match_game).unwrap();
+    let _guest = table.join(Link::default()).unwrap();
+    table.step_for(seconds(0.1)).unwrap();
+    let mut host_dev = attach(table.host());
+    send(&mut host_dev, 1, json!({"request": "take_reload_handoff"}));
+    table.step_for(seconds(0.05)).unwrap();
+    let reply = recv(&mut host_dev);
+    assert_eq!(reply["id"], 1);
+    assert_eq!(reply["error_code"], "T0312", "expected T0312: {reply}");
+    let error = reply["error"].as_str().unwrap_or("");
+    assert!(
+        error.contains("match") && error.contains("same rules"),
+        "expected match refusal reason: {error}"
+    );
+    println!("code_reload_match_refused_verified");
+}

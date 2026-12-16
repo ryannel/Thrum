@@ -16,6 +16,37 @@ mod web;
 use super::Game;
 use crate::Result;
 
+/// Deliver a newly constructed [`Game`] from a dynamically loaded macOS development library.
+///
+/// ```
+/// # #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+/// fn deliver(game: thrum::Game) {
+///     thrum::__dev_deliver_game(game);
+/// }
+/// ```
+#[cfg(all(feature = "dev", target_os = "macos"))]
+#[doc(hidden)]
+pub fn __dev_deliver_game(game: Game) {
+    mac::host_dylib::deliver_game(game);
+}
+
+/// Entry point for the persistent macOS two-part development host.
+///
+/// ```
+/// # #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+/// fn run_host() -> thrum::Result {
+///     thrum::__dev_run_mac_host()
+/// }
+/// ```
+///
+/// # Errors
+/// The initial game library could not be loaded or the host shell failed.
+#[cfg(all(feature = "dev", target_os = "macos"))]
+#[doc(hidden)]
+pub fn __dev_run_mac_host() -> Result {
+    mac::host_dylib::run_mac_host()
+}
+
 impl Game {
     /// Drive a warmed offscreen interval for the SDK allocation fixture.
     ///

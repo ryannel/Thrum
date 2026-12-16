@@ -48,6 +48,7 @@ enum Stage<'a> {
     Bind {
         key: u128,
         tiles: &'a mut BTreeMap<u128, Tilemap>,
+        tile_names: &'a mut BTreeMap<u128, String>,
     },
     Validate(&'a Catalog),
     GameValidators(&'a Catalog),
@@ -71,12 +72,17 @@ impl<'a> FieldCheck<'a> {
         source: &'a str,
         key: u128,
         tiles: &'a mut BTreeMap<u128, Tilemap>,
+        tile_names: &'a mut BTreeMap<u128, String>,
         glyphs: Option<&'a dyn Fn(char) -> bool>,
     ) -> Self {
         Self {
             source,
             path: String::new(),
-            stage: Stage::Bind { key, tiles },
+            stage: Stage::Bind {
+                key,
+                tiles,
+                tile_names,
+            },
             glyphs,
         }
     }
@@ -183,10 +189,17 @@ impl<'a> FieldCheck<'a> {
         if let Some(glyphs) = self.glyphs {
             check_glyphs(map, glyphs, || self.location())?;
         }
-        if let Stage::Bind { key, tiles } = &mut self.stage {
+        if let Stage::Bind {
+            key,
+            tiles,
+            tile_names,
+        } = &mut self.stage
+        {
+            let location = format!("{} field {}", self.source, self.path);
             let key = crate::data::schema_hash(*key, self.path.as_bytes());
             map.bind(key);
             tiles.insert(key, map.clone());
+            tile_names.insert(key, location);
         }
         Ok(())
     }

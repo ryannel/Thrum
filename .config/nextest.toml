@@ -59,7 +59,7 @@ setup = "sdk-dev-fixtures"
 command = ["python3", "tools/thrum-cli/tests/build_sdk_match_dev_fixture.py"]
 
 [[profile.default.scripts]]
-filter = 'package(thrum-cli) & test(/^match_(dev_authority|dev_network|dev_reads|lobby|pause|prediction|prediction_3d|profiles|roster|saves|world)::/)'
+filter = 'package(thrum-cli) & (test(/^match_(dev_authority|dev_network|dev_reads|lobby|pause|prediction|prediction_3d|profiles|roster|saves|world)::/)|test(/^code_reload_world::code_reload_in_a_match_is_refused_with_reason$/))'
 setup = "sdk-match-dev-fixture"
 
 # The SDK's sound check runs one prediction case of that rehearsal.

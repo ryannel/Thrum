@@ -58,6 +58,33 @@ impl Bridge {
         broker.poll(input, true)
     }
 
+    pub(super) fn reload_request(&self, mut request: Value, timeout: Duration) -> Result<Value> {
+        static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        request["id"] = json!(id);
+        let initial = self.poll(&json!({
+            "client": "reload",
+            "requests": [request],
+        }));
+        if let Some(events) = initial
+            && let Some(reply) = events.into_iter().find(|event| event["id"] == id)
+        {
+            return Ok(reply);
+        }
+        let deadline = std::time::Instant::now() + timeout;
+        while std::time::Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(15));
+            if let Some(events) = self.poll(&json!({
+                "client": "reload",
+                "requests": [],
+            })) && let Some(reply) = events.into_iter().find(|event| event["id"] == id)
+            {
+                return Ok(reply);
+            }
+        }
+        Err("timed out waiting for reload reply from running game".into())
+    }
+
     pub(super) fn exchange(&self, input: &[u8]) -> String {
         let mut broker = self.0.lock().expect("tools broker");
         broker.expire_game();

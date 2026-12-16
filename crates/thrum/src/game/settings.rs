@@ -25,6 +25,21 @@ impl TestGame {
 
     pub(super) fn settings_panel(&self, shared: bool) -> Result<Panel> {
         let mut panel = Panel::default();
+        self.fill_settings_panel(&mut panel, shared)?;
+        Ok(panel)
+    }
+
+    pub(super) fn settings_panel_clamping(
+        &self,
+        shared: bool,
+    ) -> Result<(Panel, Vec<super::reload::SettingClamp>)> {
+        let mut panel = Panel::collecting_clamps();
+        self.fill_settings_panel(&mut panel, shared)?;
+        let clamps = panel.take_clamps();
+        Ok((panel, clamps))
+    }
+
+    fn fill_settings_panel(&self, panel: &mut Panel, shared: bool) -> Result {
         for setting in &self.local_settings {
             panel.register(Owner::Local(*setting), |panel| {
                 setting.declare(&self.screen, panel)
@@ -37,7 +52,33 @@ impl TestGame {
                 })?;
             }
         }
-        Ok(panel)
+        Ok(())
+    }
+
+    pub(super) fn queue_clamped_shared_setting(&mut self, key: &str, value: f32) -> Result {
+        let (_, field) = settings::split(key)?;
+        let (panel, _) = self.settings_panel_clamping(true)?;
+        let Some(Owner::Shared(setting)) = panel.owner(key) else {
+            return Err(crate::Error::invalid(key, "no shared setting at that key"));
+        };
+        let next = (setting.edit)(
+            &self.authority.state.resources,
+            &self.inputs.settings,
+            field,
+            SettingValue::Number(value),
+        )?;
+        self.queue_setting(next);
+        Ok(())
+    }
+
+    pub(super) fn apply_clamped_local_setting(&mut self, key: &str, value: f32) -> Result {
+        let (_, field) = settings::split(key)?;
+        let (panel, _) = self.settings_panel_clamping(false)?;
+        let Some(Owner::Local(setting)) = panel.owner(key) else {
+            return Err(crate::Error::invalid(key, "no local setting at that key"));
+        };
+        setting.edit(&mut self.screen, field, SettingValue::Number(value))?;
+        self.persist_settings()
     }
 
     pub(crate) fn use_settings_file(&mut self, path: std::path::PathBuf) -> Result {

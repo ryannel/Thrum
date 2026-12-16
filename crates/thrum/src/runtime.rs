@@ -12,15 +12,10 @@ use thrum_core::{
 
 use crate::{Data, Entity, Event, PhaseClock, Result, Tick, data::DataWriter, time::PhaseTicks};
 
-#[cfg(feature = "multiplayer")]
 pub(crate) mod image;
 
 pub(crate) trait Value: Send + Sync {
     fn id(&self) -> TypeId;
-    #[cfg(all(
-        feature = "play",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
     fn describe(&self) -> String;
     #[cfg(feature = "dev")]
     fn read_fields(&self) -> crate::dev::FieldValue;
@@ -33,11 +28,12 @@ pub(crate) trait Value: Send + Sync {
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
     fn copy_box(&self) -> Box<dyn Value>;
-    #[cfg(feature = "multiplayer")]
     fn read_image_value(
         &self,
         reader: &mut thrum_core::profile::StateReader<'_>,
         content: &crate::content::Catalog,
+        library_set: usize,
+        owner: Option<String>,
     ) -> std::result::Result<Box<dyn Value>, thrum_core::profile::StateDecodeError>;
     fn copy_to(&self, target: &mut dyn Value);
     fn encode_value(&self, digest: &mut Digest<'_>);
@@ -50,10 +46,6 @@ impl<T: Data> Value for T {
     fn id(&self) -> TypeId {
         TypeId::of::<T>()
     }
-    #[cfg(all(
-        feature = "play",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
     fn describe(&self) -> String {
         format!("{self:?}")
     }
@@ -84,16 +76,22 @@ impl<T: Data> Value for T {
     fn copy_box(&self) -> Box<dyn Value> {
         Box::new(self.clone())
     }
-    #[cfg(feature = "multiplayer")]
     fn read_image_value(
         &self,
         reader: &mut thrum_core::profile::StateReader<'_>,
         content: &crate::content::Catalog,
+        library_set: usize,
+        owner: Option<String>,
     ) -> std::result::Result<Box<dyn Value>, thrum_core::profile::StateDecodeError> {
         use thrum_core::profile::StateDecodeError;
         reader.charge_allocation(size_of::<T>())?;
-        let value = T::read(&mut crate::data::DataReader::checking(reader, content))
-            .map_err(|_| StateDecodeError::Invalid)?;
+        let value = T::read(&mut crate::data::DataReader::checking_for(
+            reader,
+            content,
+            library_set,
+            owner,
+        ))
+        .map_err(|_| StateDecodeError::Invalid)?;
         Ok(Box::new(value))
     }
     fn copy_to(&self, target: &mut dyn Value) {
@@ -177,9 +175,9 @@ impl ValuePool {
     }
 }
 
-struct ResourceSlot {
-    value: Box<dyn Value>,
-    local: bool,
+pub(crate) struct ResourceSlot {
+    pub(crate) value: Box<dyn Value>,
+    pub(crate) local: bool,
     active: bool,
 }
 
@@ -212,7 +210,7 @@ impl Resources {
         }
     }
 
-    fn active(&self) -> impl Iterator<Item = &ResourceSlot> {
+    pub(crate) fn active(&self) -> impl Iterator<Item = &ResourceSlot> {
         self.0.iter().filter(|slot| slot.active)
     }
 

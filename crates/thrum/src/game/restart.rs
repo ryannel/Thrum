@@ -32,7 +32,6 @@ impl EntryCounts {
         }
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>) {
         self.entity.write(writer);
         self.piece.write(writer);
@@ -40,7 +39,6 @@ impl EntryCounts {
         self.stays.write(writer);
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn read_image(
         reader: &mut StateReader<'_>,
     ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
@@ -72,11 +70,13 @@ pub(super) enum Entry {
     },
     Fresh,
     Resume(Restart),
+    Reload(super::reload::ReloadHandoff),
     Replay {
         start: Restart,
         restore_counts: bool,
         headless: bool,
     },
+    ReplayImage(super::reload::ReloadImage),
 }
 
 impl Entry {
@@ -128,6 +128,14 @@ impl Entry {
                 Err(issue) => return Ok(Some(restart.warning(&issue, value.name()))),
             }
         }
+        if let Self::Reload(handoff) = self
+            && let Some(restart) = &handoff.restart
+        {
+            match restart.resolve(scenes, content) {
+                Ok(resumed) => *value = resumed,
+                Err(issue) => return Ok(Some(restart.warning(&issue, value.name()))),
+            }
+        }
         Ok(None)
     }
 
@@ -148,12 +156,12 @@ impl Entry {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-pub(super) struct Restart {
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Restart {
     scene: String,
     schema: String,
     bytes: Vec<u8>,
-    counts: EntryCounts,
+    pub(super) counts: EntryCounts,
 }
 
 impl Restart {
@@ -161,6 +169,11 @@ impl Restart {
         (record.len() <= LIMIT * 5)
             .then(|| serde_json::from_str(record).ok())
             .flatten()
+    }
+
+    pub(super) fn record_struct(game: &TestGame) -> Option<Self> {
+        let state = &game.authority.state;
+        Self::at_start(state, EntryCounts::at_entry(state))
     }
 
     pub(super) fn record(game: &TestGame) -> Option<String> {

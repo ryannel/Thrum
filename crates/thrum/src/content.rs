@@ -174,8 +174,6 @@ pub struct IdDeclaration {
     kind: fn() -> TypeId,
 }
 
-static IDS: Mutex<Vec<&'static IdDeclaration>> = Mutex::new(Vec::new());
-
 impl IdDeclaration {
     #[doc(hidden)]
     ///
@@ -205,7 +203,7 @@ impl IdDeclaration {
     /// let _: fn(&'static IdDeclaration) = IdDeclaration::register;
     /// ```
     pub fn register(&'static self) {
-        IDS.lock().expect("content declarations").push(self);
+        crate::library::register_id(self);
     }
 }
 
@@ -309,6 +307,7 @@ trait Table: Any + Send + Sync {
     fn bind(
         &mut self,
         tiles: &mut BTreeMap<u128, crate::Tilemap>,
+        tile_names: &mut BTreeMap<u128, String>,
         glyphs: &dyn Fn(char) -> bool,
     ) -> Result;
     fn validate(&self, catalog: &Catalog) -> Result;
@@ -332,6 +331,7 @@ impl<T: ContentType> Table for Records<T> {
     fn bind(
         &mut self,
         tiles: &mut BTreeMap<u128, crate::Tilemap>,
+        tile_names: &mut BTreeMap<u128, String>,
         glyphs: &dyn Fn(char) -> bool,
     ) -> Result {
         self.entries.sort_by(|a, b| a.name.cmp(&b.name));
@@ -345,6 +345,7 @@ impl<T: ContentType> Table for Records<T> {
                     &record.source,
                     schema_id(&record.name, &[T::SCHEMA]),
                     tiles,
+                    tile_names,
                     Some(glyphs),
                 );
                 data.check(&mut check)?;
@@ -381,6 +382,7 @@ impl<T: ContentType> Table for Records<T> {
 pub struct Catalog {
     types: Vec<(TypeId, Box<dyn Table>)>,
     pub(crate) tiles: BTreeMap<u128, crate::Tilemap>,
+    pub(crate) tile_names: BTreeMap<u128, String>,
     #[cfg(feature = "multiplayer")]
     match_records: BTreeMap<MatchRecord, [u8; 32]>,
 }
@@ -428,16 +430,37 @@ impl Catalog {
             .and_then(|(_, table)| table.any().downcast_ref())
     }
 
+    pub(crate) fn record_names(&self) -> BTreeMap<u128, String> {
+        let mut names = BTreeMap::new();
+        for (_, table) in &self.types {
+            for name in table.names() {
+                names.insert(schema_id(name, &[]), name.to_owned());
+            }
+        }
+        names
+    }
+
     pub(crate) fn compile<'a>(
         sources: Vec<Source>,
         fixtures: Vec<Fixture>,
         embedded: Option<&BTreeMap<String, String>>,
         initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
         prefabs: &crate::prefab::Catalog,
+        library_set: usize,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
-        fields::scope(|| {
-            Self::compile_inner(sources, fixtures, embedded, initial_values, prefabs, glyphs)
+        crate::library::with_set(library_set, || {
+            fields::scope(|| {
+                Self::compile_inner(
+                    sources,
+                    fixtures,
+                    embedded,
+                    initial_values,
+                    prefabs,
+                    library_set,
+                    glyphs,
+                )
+            })
         })
     }
 
@@ -447,6 +470,7 @@ impl Catalog {
         embedded: Option<&BTreeMap<String, String>>,
         initial_values: impl Iterator<Item = &'a dyn crate::runtime::Value>,
         prefabs: &crate::prefab::Catalog,
+        library_set: usize,
         glyphs: impl Fn(char) -> bool,
     ) -> Result<Arc<Self>> {
         let mut result = Self::default();
@@ -457,12 +481,12 @@ impl Catalog {
             (fixture.0)(&mut result, &glyphs)?;
         }
         for (_, table) in &mut result.types {
-            table.bind(&mut result.tiles, &glyphs)?;
+            table.bind(&mut result.tiles, &mut result.tile_names, &glyphs)?;
         }
         for (_, table) in &result.types {
             table.validate(&result)?;
         }
-        let mut declarations = IDS.lock().expect("content declarations").clone();
+        let mut declarations = crate::library::ids(library_set);
         declarations.sort_by_key(|id| (id.location, id.constant));
         for id in declarations {
             result.check_id(
@@ -610,7 +634,11 @@ pub(crate) struct Fixture(Arc<Insert>);
 
 enum FixtureValue<T> {
     Authored(T),
-    Bound(Arc<T>, BTreeMap<u128, crate::Tilemap>),
+    Bound(
+        Arc<T>,
+        BTreeMap<u128, crate::Tilemap>,
+        BTreeMap<u128, String>,
+    ),
 }
 
 impl Fixture {
@@ -627,24 +655,29 @@ impl Fixture {
                 // A fixture need not implement Clone. Bind its stable tile keys
                 // once, then share only its immutable record and tile values.
                 let mut tiles = BTreeMap::new();
+                let mut tile_names = BTreeMap::new();
                 let bound = data.check(&mut FieldCheck::bind(
                     &source,
                     schema_id(&name, &[T::SCHEMA]),
                     &mut tiles,
+                    &mut tile_names,
                     None,
                 ));
                 if let Err(error) = bound {
                     *value = Some(FixtureValue::Authored(data));
                     return Err(error);
                 }
-                *value = Some(FixtureValue::Bound(Arc::new(data), tiles));
+                *value = Some(FixtureValue::Bound(Arc::new(data), tiles, tile_names));
             }
-            let Some(FixtureValue::Bound(data, tiles)) = &*value else {
+            let Some(FixtureValue::Bound(data, tiles, tile_names)) = &*value else {
                 unreachable!("fixture is bound");
             };
             for (&key, map) in tiles {
                 fields::check_glyphs(map, glyphs, || source.clone())?;
                 catalog.tiles.insert(key, map.clone());
+            }
+            for (&key, location) in tile_names {
+                catalog.tile_names.insert(key, location.clone());
             }
             insert(
                 catalog,

@@ -1,0 +1,409 @@
+//! Two-part macOS development build for live code reload inside a persistent AppKit process.
+//!
+//! Part 1 is the shared engine library (`libthrum-*.dylib`) and a cached host executable
+//! (`host-<fingerprint>`) that opens the AppKit window and device once.
+//! Part 2 is a small game dynamic library (`game-gen<N>.dylib`) linked against that shared
+//! engine library on each save and loaded into the running host process via `dlopen`.
+
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+use crate::{
+    Result, catalog,
+    rules::{Cargo, has_kind, probe::messages, text},
+    source,
+};
+
+use super::Session;
+
+const WRAPPER_SCRIPT: &str = r#"#!/bin/sh
+RUSTC="$1"
+shift
+crate=""
+prev=""
+has_lib=0
+for arg in "$@"; do
+  if [ "$prev" = "--crate-name" ]; then
+    crate="$arg"
+  fi
+  if [ "$prev" = "--crate-type" ] && { [ "$arg" = "lib" ] || [ "$arg" = "rlib" ]; }; then
+    has_lib=1
+  fi
+  prev="$arg"
+done
+if [ "$crate" = "thrum" ] && [ "$has_lib" = "1" ]; then
+  exec "$RUSTC" "$@" --crate-type dylib -C prefer-dynamic
+fi
+exec "$RUSTC" "$@"
+"#;
+
+pub(super) struct MacParts {
+    pub(super) host: PathBuf,
+    pub(super) game_dylib: PathBuf,
+}
+
+pub(super) fn supported(cargo: &Cargo<'_>, dev: bool) -> bool {
+    cfg!(target_os = "macos")
+        && dev
+        && cargo.game["targets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
+}
+
+/// Stable fingerprint of the engine build (resolved `thrum-engine` package, its features,
+/// transitive engine dependency graph, and compiler version). When this changes, the host
+/// process must restart in a new window.
+pub(super) fn engine_fingerprint(cargo: &Cargo<'_>) -> Result<String> {
+    let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
+    let sdk_id = text(sdk, "id")?;
+    let mut nodes: BTreeMap<&str, (&serde_json::Value, Vec<&str>)> = BTreeMap::new();
+    for node in cargo.metadata["resolve"]["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        if let Some(id) = node["id"].as_str() {
+            let deps = node["dependencies"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+                .collect();
+            nodes.insert(id, (node, deps));
+        }
+    }
+    let mut visited = BTreeSet::new();
+    let mut queue = VecDeque::new();
+    queue.push_back(sdk_id);
+    while let Some(id) = queue.pop_front() {
+        if !visited.insert(id) {
+            continue;
+        }
+        if let Some((_, deps)) = nodes.get(id) {
+            for dep in deps {
+                queue.push_back(dep);
+            }
+        }
+    }
+    let rustc_version = Command::new(&cargo.compiler).arg("-vV").output()?;
+    let mut summary = String::new();
+    summary.push_str(&String::from_utf8_lossy(&rustc_version.stdout));
+    summary.push('\n');
+    for id in visited {
+        summary.push_str(id);
+        summary.push(':');
+        if let Some((node, _)) = nodes.get(id) {
+            let mut features: Vec<&str> = node["features"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+                .collect();
+            features.sort_unstable();
+            summary.push_str(&features.join(","));
+        }
+        summary.push('\n');
+    }
+    // Simple 128-bit FNV-1a hash for compact deterministic fingerprint.
+    let mut hash: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
+    for byte in summary.as_bytes() {
+        hash ^= u128::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0000_0100_0000_0000_0000_0000_013b);
+    }
+    Ok(format!("{hash:032x}"))
+}
+
+pub(super) fn build_parts(
+    cargo: &Cargo<'_>,
+    digest: &str,
+    session: &Session,
+    generation: u64,
+    fingerprint: &str,
+) -> Result<MacParts> {
+    let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-mac-reload");
+    fs::create_dir_all(&target_dir)?;
+    let wrapper = ensure_wrapper(&target_dir)?;
+
+    let lib_target = cargo.game["targets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
+        .ok_or("the game must declare a library target for Mac live code reload")?;
+    let lib_name = text(lib_target, "name")?.replace('-', "_");
+    let pkg_name = text(cargo.game, "name")?;
+
+    let sdk_dep = cargo.game["dependencies"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|dependency| source::is_sdk(&dependency["name"]) && dependency["kind"].is_null())
+        .ok_or("the game must depend on thrum")?;
+    let sdk_alias = sdk_dep["rename"].as_str().unwrap_or(text(sdk_dep, "name")?);
+
+    let mut build = cargo.command("build");
+    cargo.assets.apply(&mut build);
+    build
+        .args([
+            "--locked",
+            "-p",
+            pkg_name,
+            "--lib",
+            "--features",
+            &format!("{sdk_alias}/dev"),
+            "--message-format=json",
+        ])
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .env("RUSTC_WRAPPER", &wrapper)
+        .env("THRUM_CHECKED_RULES_DIGEST", digest);
+
+    let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
+        .into_iter()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
+        .map(|path| -> Result<_> {
+            let relative = path
+                .strip_prefix(cargo.directory)?
+                .to_str()
+                .ok_or("non-UTF-8 content path")?
+                .replace(std::path::MAIN_SEPARATOR, "/");
+            Ok((relative, fs::read_to_string(path)?))
+        })
+        .collect::<Result<_>>()?;
+    build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
+
+    let artifacts = messages(&mut build)?;
+    let sdk_pkg = source::resolved_thrum(cargo.metadata, cargo.game)?;
+    let sdk_id = text(sdk_pkg, "id")?;
+
+    let mut links = BTreeSet::new();
+    let mut game_rlib: Option<PathBuf> = None;
+    let mut thrum_dylib: Option<PathBuf> = None;
+    let mut thrum_rlib: Option<PathBuf> = None;
+
+    for artifact in &artifacts {
+        if artifact["reason"] == "build-script-executed" {
+            for linked in artifact["linked_paths"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+            {
+                links.insert(linked.to_owned());
+            }
+            continue;
+        }
+        if artifact["reason"] != "compiler-artifact" {
+            continue;
+        }
+        for file in artifact["filenames"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+        {
+            let path = Path::new(file);
+            if let Some(parent) = path.parent() {
+                links.insert(format!("dependency={}", parent.display()));
+            }
+            if artifact["package_id"] == sdk_id {
+                if path.extension().is_some_and(|ext| ext == "dylib") {
+                    thrum_dylib = Some(path.to_owned());
+                } else if path.extension().is_some_and(|ext| ext == "rlib") {
+                    thrum_rlib = Some(path.to_owned());
+                }
+            }
+            if game_rlib.is_none()
+                && artifact["package_id"] == cargo.game["id"]
+                && (has_kind(&artifact["target"], "lib") || has_kind(&artifact["target"], "rlib"))
+                && path.extension().is_some_and(|ext| ext == "rlib")
+            {
+                game_rlib = Some(path.to_owned());
+            }
+        }
+    }
+
+    let thrum_dylib = thrum_dylib
+        .or_else(|| {
+            thrum_rlib
+                .as_ref()
+                .map(|rlib| rlib.with_extension("dylib"))
+                .filter(|candidate| candidate.is_file())
+        })
+        .ok_or("Cargo did not emit libthrum.dylib for Mac two-part reload")?;
+    let game_rlib = game_rlib.ok_or("Cargo did not emit an .rlib for the game library")?;
+
+    let deps_dir = thrum_dylib
+        .parent()
+        .ok_or("libthrum.dylib has no parent directory")?;
+    let sysroot_libdir = target_libdir(&cargo.compiler)?;
+
+    let host = target_dir.join(format!("host-{}", &fingerprint[..16]));
+    if !host.is_file() {
+        link_host(
+            &cargo.compiler,
+            &target_dir,
+            &host,
+            &thrum_dylib,
+            deps_dir,
+            &sysroot_libdir,
+            &links,
+        )?;
+    }
+
+    let game_dylib = session.0.join(format!("game-gen{generation}.dylib"));
+    link_game_dylib(
+        &cargo.compiler,
+        session,
+        generation,
+        &lib_name,
+        &game_rlib,
+        &thrum_dylib,
+        deps_dir,
+        &sysroot_libdir,
+        &links,
+        &game_dylib,
+    )?;
+
+    Ok(MacParts { host, game_dylib })
+}
+
+fn ensure_wrapper(target_dir: &Path) -> Result<PathBuf> {
+    let path = target_dir.join("rustc-wrapper.sh");
+    let current = fs::read_to_string(&path).ok();
+    if current.as_deref() != Some(WRAPPER_SCRIPT) {
+        fs::write(&path, WRAPPER_SCRIPT)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+        }
+    }
+    Ok(path)
+}
+
+fn target_libdir(compiler: &std::ffi::OsStr) -> Result<PathBuf> {
+    let output = Command::new(compiler)
+        .args(["--print", "target-libdir"])
+        .output()?;
+    if !output.status.success() {
+        return Err("could not query rustc target-libdir".into());
+    }
+    Ok(PathBuf::from(
+        String::from_utf8_lossy(&output.stdout).trim(),
+    ))
+}
+
+fn link_host(
+    compiler: &std::ffi::OsStr,
+    work: &Path,
+    output: &Path,
+    thrum_dylib: &Path,
+    deps_dir: &Path,
+    sysroot_libdir: &Path,
+    links: &BTreeSet<String>,
+) -> Result<()> {
+    let src = work.join("mac_host_main.rs");
+    let source = "fn main() -> thrum::Result {\n    thrum::__dev_run_mac_host()\n}\n";
+    if fs::read_to_string(&src).ok().as_deref() != Some(source) {
+        fs::write(&src, source)?;
+    }
+    let staged = output.with_extension(format!("tmp-{}", std::process::id()));
+    let mut rustc = Command::new(compiler);
+    rustc
+        .args([
+            "--crate-name",
+            "thrum_mac_reload_host",
+            "--crate-type",
+            "bin",
+            "--edition",
+            "2024",
+            "-C",
+            "prefer-dynamic",
+            "--extern",
+        ])
+        .arg(format!("thrum={}", thrum_dylib.display()))
+        .arg("-C")
+        .arg(format!("link-arg=-Wl,-rpath,{}", deps_dir.display()))
+        .arg("-C")
+        .arg(format!("link-arg=-Wl,-rpath,{}", sysroot_libdir.display()));
+    for link in links {
+        rustc.args(["-L", link]);
+    }
+    rustc.arg("-o").arg(&staged).arg(&src);
+    let out = rustc.output()?;
+    if !out.status.success() {
+        drop(fs::remove_file(&staged));
+        return Err(format!(
+            "failed to link Mac reload host:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+        .into());
+    }
+    fs::rename(&staged, output)?;
+    Ok(())
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "rustc link command parameters for one game reload generation"
+)]
+fn link_game_dylib(
+    compiler: &std::ffi::OsStr,
+    session: &Session,
+    generation: u64,
+    lib_name: &str,
+    game_rlib: &Path,
+    thrum_dylib: &Path,
+    deps_dir: &Path,
+    sysroot_libdir: &Path,
+    links: &BTreeSet<String>,
+    output: &Path,
+) -> Result<()> {
+    let src = session.0.join(format!("game_shim_{generation}.rs"));
+    fs::write(
+        &src,
+        format!(
+            "#[unsafe(no_mangle)]\npub extern \"C\" fn __thrum_dev_build_game() {{\n    thrum::__dev_deliver_game({lib_name}::game());\n}}\n"
+        ),
+    )?;
+    let mut rustc = Command::new(compiler);
+    rustc
+        .args([
+            "--crate-name",
+            &format!("thrum_reload_game_{generation}"),
+            "--crate-type",
+            "dylib",
+            "--edition",
+            "2024",
+            "-C",
+            "prefer-dynamic",
+            "--extern",
+        ])
+        .arg(format!("{lib_name}={}", game_rlib.display()))
+        .arg("--extern")
+        .arg(format!("thrum={}", thrum_dylib.display()))
+        .arg("-C")
+        .arg(format!("link-arg=-Wl,-rpath,{}", deps_dir.display()))
+        .arg("-C")
+        .arg(format!("link-arg=-Wl,-rpath,{}", sysroot_libdir.display()));
+    for link in links {
+        rustc.args(["-L", link]);
+    }
+    rustc.arg("-o").arg(output).arg(&src);
+    let out = rustc.output()?;
+    if !out.status.success() {
+        return Err(format!(
+            "failed to link rebuilt game dylib:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+        .into());
+    }
+    Ok(())
+}

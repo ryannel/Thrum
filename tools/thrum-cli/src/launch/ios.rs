@@ -366,6 +366,7 @@ fn install_and_launch(
     command: &GameCommand,
     entry_out: &Path,
     entry_in: Option<&Path>,
+    reload_handoff: Option<&Path>,
     link: Option<&crate::dev_link::Listener>,
     ios_env: &IosEnvironment,
 ) -> Result<()> {
@@ -394,6 +395,9 @@ fn install_and_launch(
     launch.arg("--thrum-warning-out").arg(&warning);
     if let Some(resume) = entry_in {
         launch.arg("--thrum-entry-in").arg(resume);
+    }
+    if let Some(handoff) = reload_handoff {
+        launch.arg("--thrum-reload-handoff").arg(handoff);
     }
     if let Some(scene) = &command.scene {
         launch.arg("--thrum-scene").arg(scene);
@@ -446,7 +450,7 @@ pub(super) fn run(
     let udid = simulator_device(ios_env.device.as_deref())?;
     let entry = session.0.join("entry");
     install_and_launch(
-        &udid, &app, &bundle_id, cargo, command, &entry, None, link, ios_env,
+        &udid, &app, &bundle_id, cargo, command, &entry, None, None, link, ios_env,
     )?;
 
     {
@@ -465,6 +469,28 @@ pub(super) fn run(
         if let Some(edition) = edits.ready(cargo, output, command, &watch)? {
             match edition {
                 Ok((rebuilt_app, assets)) => {
+                    let handoff_path = tools
+                        .as_ref()
+                        .filter(|tools| tools.bridge.ready())
+                        .and_then(|tools| {
+                            tools
+                                .bridge
+                                .reload_request(
+                                    serde_json::json!({"request": "take_reload_handoff"}),
+                                    Duration::from_secs(5),
+                                )
+                                .ok()
+                        })
+                        .and_then(|reply| {
+                            reply
+                                .get("result")
+                                .and_then(|r| r.get("handoff"))
+                                .and_then(|h| serde_json::to_string(h).ok())
+                        })
+                        .and_then(|json| {
+                            let path = session.0.join(format!("handoff-{generation}.json"));
+                            fs::write(&path, json).ok().map(|()| path)
+                        });
                     let resume = session.0.join("resume");
                     let resume = if fs::copy(&entry, &resume).is_ok() {
                         Some(resume.as_path())
@@ -483,6 +509,7 @@ pub(super) fn run(
                         command,
                         &entry,
                         resume,
+                        handoff_path.as_deref(),
                         link,
                         ios_env,
                     )?;

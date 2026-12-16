@@ -50,13 +50,23 @@ pub const MAX_TEXT_BYTES: usize = 256;
 
 /// Index of one declared control within its [`Controls`].
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct ControlId(u16);
+pub struct ControlId {
+    index: u16,
+    declarations: u64,
+}
 
 impl ControlId {
+    pub(crate) fn new(index: u16, declarations: u64) -> Self {
+        Self {
+            index,
+            declarations,
+        }
+    }
+
     /// Position of the control in declaration order.
     #[must_use]
     pub fn index(self) -> usize {
-        usize::from(self.0)
+        usize::from(self.index)
     }
 }
 
@@ -320,6 +330,7 @@ pub struct Controls {
     values: Vec<Value>,
     revisions: Vec<u64>,
     revision: u64,
+    declarations: u64,
     clamped_edits: u64,
     resolver: Option<Resolver>,
 }
@@ -407,6 +418,52 @@ impl Controls {
             return false;
         }
         self.store(id, Value::Rows(rows))
+    }
+
+    /// Number of whole-declaration replacements performed on this model.
+    #[must_use]
+    pub fn declarations(&self) -> u64 {
+        self.declarations
+    }
+
+    /// Replace every declared control with the declarations made by `declare`, atomically.
+    /// Earlier handles become invalid. On error the previous declarations and values remain.
+    ///
+    /// # Errors
+    /// Returns any error produced by `declare`, leaving the model unchanged.
+    pub fn replace_declarations<T, E>(
+        &mut self,
+        declare: impl FnOnce(&mut Self) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let next_gen = self.declarations.wrapping_add(1);
+        let mut candidate = Self {
+            specs: Vec::new(),
+            values: Vec::new(),
+            revisions: Vec::new(),
+            revision: self.revision.wrapping_add(1),
+            declarations: next_gen,
+            clamped_edits: self.clamped_edits,
+            resolver: self.resolver.clone(),
+        };
+        let result = declare(&mut candidate)?;
+        candidate.revisions.fill(candidate.revision);
+        *self = candidate;
+        Ok(result)
+    }
+
+    /// Replace every declared control with those built in `next`.
+    /// Earlier handles become invalid and the declarations generation advances by one.
+    pub fn replace_from(&mut self, mut next: Self) {
+        let next_gen = self.declarations.wrapping_add(1);
+        let next_rev = self.revision.wrapping_add(1);
+        next.declarations = next_gen;
+        next.revision = next_rev;
+        next.clamped_edits = self.clamped_edits;
+        if next.resolver.is_none() {
+            next.resolver.clone_from(&self.resolver);
+        }
+        next.revisions.fill(next_rev);
+        *self = next;
     }
 
     /// An empty set of controls.
@@ -543,7 +600,10 @@ impl Controls {
         if self.specs.iter().any(|spec| spec.key == key) {
             return Err(ControlError::DuplicateKey(key));
         }
-        let id = ControlId(u16::try_from(self.specs.len()).map_err(|_| ControlError::TooMany)?);
+        let id = ControlId::new(
+            u16::try_from(self.specs.len()).map_err(|_| ControlError::TooMany)?,
+            self.declarations,
+        );
         self.specs.push(Spec {
             key,
             label,
@@ -576,7 +636,7 @@ impl Controls {
             let Ok(index) = u16::try_from(index) else {
                 break;
             };
-            let id = ControlId(index);
+            let id = ControlId::new(index, self.declarations);
             match groups.iter_mut().find(|(group, _)| *group == spec.group()) {
                 Some((_, ids)) => ids.push(id),
                 None => groups.push((spec.group(), vec![id])),
@@ -603,7 +663,7 @@ impl Controls {
             .iter()
             .position(|spec| spec.key == key)
             .and_then(|index| u16::try_from(index).ok())
-            .map(ControlId)
+            .map(|index| ControlId::new(index, self.declarations))
     }
 
     /// Current slider value in engine units.
@@ -652,11 +712,16 @@ impl Controls {
     /// Controls changed in code, or edited by a person or file, after `revision`, in
     /// declaration order. A person's edit counts even when it repeats the current value.
     pub fn changed_since(&self, revision: u64) -> impl Iterator<Item = ControlId> + '_ {
+        let declarations = self.declarations;
         self.revisions
             .iter()
             .enumerate()
             .filter(move |(_, changed)| **changed > revision)
-            .filter_map(|(index, _)| u16::try_from(index).ok().map(ControlId))
+            .filter_map(move |(index, _)| {
+                u16::try_from(index)
+                    .ok()
+                    .map(|idx| ControlId::new(idx, declarations))
+            })
     }
 
     /// People's edits that were clamped or snapped into range since declaration.
@@ -675,7 +740,7 @@ impl Controls {
                 .is_some_and(|target| target.key == spec.key && target.kind == spec.kind)
                 && let Ok(index) = u16::try_from(index)
             {
-                self.store(ControlId(index), value.clone());
+                self.store(ControlId::new(index, self.declarations), value.clone());
             }
         }
     }
@@ -684,14 +749,15 @@ impl Controls {
     /// # Errors
     /// Refuses a non-finite value or one outside the declared range; the model is unchanged.
     pub fn set(&mut self, slider: Slider, value: f32) -> Result<bool, ControlError> {
+        let spec = self.spec(slider.0)?;
         let Kind::Slider {
             min, max, display, ..
-        } = self.specs[slider.0.index()].kind
+        } = spec.kind
         else {
-            return Err(wrong_kind(&self.specs[slider.0.index()], "a number"));
+            return Err(wrong_kind(spec, "a number"));
         };
         if !value.is_finite() || !(min..=max).contains(&value) {
-            let key = self.specs[slider.0.index()].key.clone();
+            let key = spec.key.clone();
             return Err(ControlError::InvalidValue {
                 key,
                 cause: format!(
@@ -706,6 +772,9 @@ impl Controls {
 
     /// Set a toggle from code.
     pub fn set_flag(&mut self, toggle: Toggle, on: bool) -> bool {
+        if self.spec(toggle.0).is_err() {
+            return false;
+        }
         self.store(toggle.0, Value::Flag(on))
     }
 
@@ -797,8 +866,11 @@ impl Controls {
         Ok(self.store_edit(id, value))
     }
 
-    /// The declaration of `id`, refusing an ID this model never issued.
+    /// The declaration of `id`, refusing an ID this model never issued or from an earlier set.
     fn spec(&self, id: ControlId) -> Result<&Spec, ControlError> {
+        if id.declarations != self.declarations {
+            return Err(ControlError::UnknownId(id.index()));
+        }
         self.specs
             .get(id.index())
             .ok_or(ControlError::UnknownId(id.index()))

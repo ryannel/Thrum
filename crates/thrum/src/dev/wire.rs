@@ -15,7 +15,7 @@ pub(crate) const VERSION: u32 = 1;
 const MAX_REQUEST: usize = 64 * 1024;
 const MAX_TURN_REQUESTS: usize = 64;
 const MAX_IO_PER_TURN: usize = 64 * 1024;
-const MAX_OUTPUT: usize = 8 * 1024 * 1024;
+const MAX_OUTPUT: usize = 64 * 1024 * 1024;
 #[derive(Clone, Copy)]
 pub(crate) struct Address(SocketAddr);
 
@@ -153,6 +153,16 @@ pub(crate) enum Request {
         #[serde(default)]
         seat: Option<usize>,
     },
+    TakeReloadHandoff,
+    CodeReload {
+        library: String,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct PendingCodeReload {
+    pub(crate) id: u64,
+    pub(crate) library: String,
 }
 
 pub(crate) struct EntityWatch {
@@ -171,6 +181,7 @@ pub(crate) struct Connection {
     pub(crate) adapter: Option<Value>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) cooked: Option<std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>>,
+    pub(crate) pending_code_reload: Option<PendingCodeReload>,
     pub(crate) watches: BTreeMap<u64, EntityWatch>,
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<super::LinkedAction>,
@@ -202,6 +213,7 @@ impl Connection {
             adapter: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             cooked: None,
+            pending_code_reload: None,
             watches: BTreeMap::new(),
             profiles: BTreeSet::new(),
             actions: Vec::new(),

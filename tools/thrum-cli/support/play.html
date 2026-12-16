@@ -32,6 +32,8 @@ const generation = __THRUM_GENERATION__;
 const restartPath = "./entry?generation=" + generation;
 const response = await fetch("./resume?generation=" + generation, {cache: "no-store"});
 window.thrumRestartRecord = response.ok ? await response.text() : null;
+const handoff = await fetch("./handoff?generation=" + generation, {cache: "no-store"});
+window.thrumReloadHandoff = handoff.status === 200 ? await handoff.text() : null;
 const replay = await fetch("./replay?generation=" + generation, {cache: "no-store"});
 window.thrumReplay = replay.status === 200 ? new Uint8Array(await replay.arrayBuffer()) : null;
 let entryQueue = Promise.resolve();

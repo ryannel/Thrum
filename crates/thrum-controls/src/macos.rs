@@ -36,7 +36,8 @@ enum Edit {
 
 struct TargetIvars {
     edits: RefCell<Vec<Edit>>,
-    kinds: Vec<Kind>,
+    kinds: RefCell<Vec<Kind>>,
+    declarations: std::cell::Cell<u64>,
     wake: Option<Box<dyn Fn()>>,
 }
 
@@ -59,8 +60,8 @@ define_class!(
             let Ok(index) = u16::try_from(sender.tag()) else {
                 return;
             };
-            let id = ControlId(index);
-            let edit = match ivars.kinds.get(id.index()) {
+            let id = ControlId::new(index, ivars.declarations.get());
+            let edit = match ivars.kinds.borrow().get(id.index()) {
                 Some(Kind::Slider { .. }) => Edit::Number(id, sender.doubleValue()),
                 Some(Kind::Toggle) => Edit::Value(id, Value::Flag(sender.integerValue() != 0)),
                 Some(Kind::Text) => {
@@ -114,7 +115,45 @@ pub struct MacPanel {
     target: Retained<PanelTarget>,
     widgets: Vec<Widget>,
     seen: u64,
+    seen_declarations: u64,
     refused: Vec<String>,
+}
+
+fn build_column(
+    controls: &Controls,
+    target: &PanelTarget,
+    mtm: MainThreadMarker,
+) -> (Retained<NSStackView>, Vec<Widget>) {
+    let column = NSStackView::stackViewWithViews(&NSArray::new(), mtm);
+    column.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
+    column.setAlignment(NSLayoutAttribute::Leading);
+    column.setSpacing(6.0);
+    column.setEdgeInsets(NSEdgeInsets {
+        top: 12.0,
+        left: 14.0,
+        bottom: 14.0,
+        right: 14.0,
+    });
+    let mut widgets: Vec<Option<Widget>> = std::iter::repeat_with(|| None)
+        .take(controls.specs().len())
+        .collect();
+    for (group, ids) in controls.groups() {
+        if !group.is_empty() {
+            let header = NSTextField::labelWithString(&NSString::from_str(&heading(group)), mtm);
+            header.setFont(Some(&NSFont::boldSystemFontOfSize(12.0)));
+            header.setTextColor(Some(&NSColor::secondaryLabelColor()));
+            column.addArrangedSubview(&header);
+        }
+        for id in ids {
+            let spec = &controls.specs()[id.index()];
+            let text = controls.formatted(id);
+            let (row, widget) = build_row(spec, controls.value(id), &text, id, target, mtm);
+            column.addArrangedSubview(&row);
+            widgets[id.index()] = Some(widget);
+        }
+    }
+    let widgets: Vec<Widget> = widgets.into_iter().flatten().collect();
+    (column, widgets)
 }
 
 impl MacPanel {
@@ -132,45 +171,19 @@ impl MacPanel {
         let target = PanelTarget::new(
             TargetIvars {
                 edits: RefCell::new(Vec::new()),
-                kinds: controls
-                    .specs()
-                    .iter()
-                    .map(|spec| spec.kind().clone())
-                    .collect(),
+                kinds: RefCell::new(
+                    controls
+                        .specs()
+                        .iter()
+                        .map(|spec| spec.kind().clone())
+                        .collect(),
+                ),
+                declarations: std::cell::Cell::new(controls.declarations()),
                 wake,
             },
             mtm,
         );
-        let column = NSStackView::stackViewWithViews(&NSArray::new(), mtm);
-        column.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
-        column.setAlignment(NSLayoutAttribute::Leading);
-        column.setSpacing(6.0);
-        column.setEdgeInsets(NSEdgeInsets {
-            top: 12.0,
-            left: 14.0,
-            bottom: 14.0,
-            right: 14.0,
-        });
-        let mut widgets: Vec<Option<Widget>> = std::iter::repeat_with(|| None)
-            .take(controls.specs().len())
-            .collect();
-        for (group, ids) in controls.groups() {
-            if !group.is_empty() {
-                let header =
-                    NSTextField::labelWithString(&NSString::from_str(&heading(group)), mtm);
-                header.setFont(Some(&NSFont::boldSystemFontOfSize(12.0)));
-                header.setTextColor(Some(&NSColor::secondaryLabelColor()));
-                column.addArrangedSubview(&header);
-            }
-            for id in ids {
-                let spec = &controls.specs()[id.index()];
-                let text = controls.formatted(id);
-                let (row, widget) = build_row(spec, controls.value(id), &text, id, &target, mtm);
-                column.addArrangedSubview(&row);
-                widgets[id.index()] = Some(widget);
-            }
-        }
-        let widgets: Vec<Widget> = widgets.into_iter().flatten().collect();
+        let (column, widgets) = build_column(controls, &target, mtm);
         let style = NSWindowStyleMask::Titled
             | NSWindowStyleMask::Closable
             | NSWindowStyleMask::UtilityWindow
@@ -197,8 +210,36 @@ impl MacPanel {
             target,
             widgets,
             seen: controls.revision(),
+            seen_declarations: controls.declarations(),
             refused: Vec::new(),
         })
+    }
+
+    fn rebuild(&mut self, controls: &Controls) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let ivars = self.target.ivars();
+        ivars.edits.borrow_mut().clear();
+        *ivars.kinds.borrow_mut() = controls
+            .specs()
+            .iter()
+            .map(|spec| spec.kind().clone())
+            .collect();
+        ivars.declarations.set(controls.declarations());
+        let (column, widgets) = build_column(controls, &self.target, mtm);
+        let size = column.fittingSize();
+        let frame = self.panel.frame();
+        let top_left = NSPoint::new(frame.origin.x, frame.origin.y + frame.size.height);
+        self.panel.setContentView(Some(&column));
+        self.panel.setContentSize(NSSize::new(
+            size.width.max(LABEL_WIDTH + SLIDER_WIDTH + VALUE_WIDTH),
+            size.height,
+        ));
+        self.panel.setFrameTopLeftPoint(top_left);
+        self.widgets = widgets;
+        self.seen_declarations = controls.declarations();
+        self.seen = controls.revision();
     }
 
     /// Show the panel with its top-left corner at `top_left` in AppKit screen points
@@ -242,6 +283,10 @@ impl MacPanel {
     /// as text over the length limit or with a line break, puts its widget back to the model's
     /// value and its message in [`MacPanel::take_refused`].
     pub fn apply_edits(&mut self, controls: &mut Controls) -> usize {
+        if self.seen_declarations != controls.declarations() {
+            self.rebuild(controls);
+            return 0;
+        }
         let edits = std::mem::take(&mut *self.target.ivars().edits.borrow_mut());
         let mut changed = 0;
         let mut reset = Vec::new();
@@ -365,6 +410,10 @@ impl MacPanel {
     /// Show values that changed in `controls` since this panel last looked, whether a
     /// person, a parameter file or the game changed them.
     pub fn sync(&mut self, controls: &Controls) {
+        if self.seen_declarations != controls.declarations() {
+            self.rebuild(controls);
+            return;
+        }
         for id in controls.changed_since(self.seen) {
             self.show_value(controls, id);
         }

@@ -64,11 +64,44 @@ pub(super) fn launch(game: Game) -> Result {
             let live = match_join.is_some();
             #[cfg(not(feature = "multiplayer"))]
             let live = false;
+            let mut reload_warning: Option<String> = None;
             let mut game = if live {
                 game.test().map_err(js)?
             } else if let Some(replay) = replay {
                 let run = crate::Recording::from_bytes(&replay.to_vec()).map_err(js)?;
                 game.open_recording(run).map_err(js)?
+            } else if let Some(handoff) = Reflect::get(&window, &"thrumReloadHandoff".into())
+                .ok()
+                .and_then(|value| value.as_string())
+                .and_then(|raw| serde_json::from_str::<super::super::reload::ReloadHandoff>(&raw).ok())
+            {
+                let (game, outcome) = game.start_for_reload(handoff).map_err(js)?;
+                let mut lines = Vec::new();
+                if let Some(diagnostic) = &outcome.diagnostic {
+                    lines.push(format!("code reload: {diagnostic}"));
+                }
+                if let Some(warning) = &outcome.restart_warning {
+                    lines.push(warning.clone());
+                }
+                for clamp in &outcome.setting_clamps {
+                    lines.push(clamp.diagnostic());
+                }
+                if !lines.is_empty() {
+                    reload_warning = Some(lines.join("\n"));
+                }
+                let summary = serde_json::json!({
+                    "kept_world": outcome.kept_world,
+                    "diagnostic": outcome.diagnostic,
+                    "restart_warning": outcome.restart_warning,
+                    "setting_clamps": outcome.setting_clamps.iter().map(super::super::reload::SettingClamp::diagnostic).collect::<Vec<_>>(),
+                    "tick": game.committed_tick(),
+                });
+                let _ = Reflect::set(
+                    &window,
+                    &"thrumReloadOutcome".into(),
+                    &JsValue::from_str(&summary.to_string()),
+                );
+                game
             } else if entry.is_some() {
                 let resume = Reflect::get(&window, &"thrumRestartRecord".into())
                     .ok()
@@ -130,7 +163,7 @@ pub(super) fn launch(game: Game) -> Result {
             } else {
                 None
             };
-            let mut warning = game.restart_warning.clone();
+            let mut warning = reload_warning.or_else(|| game.restart_warning.clone());
             #[cfg(feature = "multiplayer")]
             let mut hosted = if let Some(ticket) = match_join {
                 use super::super::multiplayer::live::RunningGame;

@@ -18,6 +18,7 @@ impl Resources {
         layout: &Self,
         reader: &mut StateReader<'_>,
         content: &crate::content::Catalog,
+        library_set: usize,
     ) -> Result<Self, StateDecodeError> {
         let count = layout.active().count();
         if u64::decode(reader)? != count as u64 {
@@ -33,8 +34,11 @@ impl Resources {
             if u128::decode(reader)? != slot.value.schema() || bool::decode(reader)? != slot.local {
                 return Err(StateDecodeError::Invalid);
             }
+            let owner = Some(format!("resource {}", slot.value.name()));
             active.push(ResourceSlot {
-                value: slot.value.read_image_value(reader, content)?,
+                value: slot
+                    .value
+                    .read_image_value(reader, content, library_set, owner)?,
                 local: slot.local,
                 active: true,
             });
@@ -74,16 +78,27 @@ pub(crate) fn text<'a>(reader: &mut StateReader<'a>) -> Result<&'a str, StateDec
     std::str::from_utf8(reader.read_slice(count)?).map_err(|_| StateDecodeError::Invalid)
 }
 
-pub(crate) type ReadValue =
-    fn(&mut StateReader<'_>, &crate::content::Catalog) -> Result<super::ValueRef, StateDecodeError>;
+pub(crate) type ReadValue = fn(
+    &mut StateReader<'_>,
+    &crate::content::Catalog,
+    usize,
+    Option<String>,
+) -> Result<super::ValueRef, StateDecodeError>;
 
 pub(crate) fn read_value<T: crate::Data>(
     reader: &mut StateReader<'_>,
     content: &crate::content::Catalog,
+    library_set: usize,
+    owner: Option<String>,
 ) -> Result<super::ValueRef, StateDecodeError> {
     reader.charge_allocation(size_of::<T>())?;
-    let value = T::read(&mut crate::data::DataReader::checking(reader, content))
-        .map_err(|_| StateDecodeError::Invalid)?;
+    let value = T::read(&mut crate::data::DataReader::checking_for(
+        reader,
+        content,
+        library_set,
+        owner,
+    ))
+    .map_err(|_| StateDecodeError::Invalid)?;
     Ok(std::sync::Arc::new(value))
 }
 
@@ -94,7 +109,7 @@ pub(crate) enum ValueKind {
 }
 
 pub(crate) type ValueReaders =
-    std::collections::BTreeMap<(ValueKind, u128), (std::any::TypeId, ReadValue)>;
+    std::collections::BTreeMap<(ValueKind, u128), (std::any::TypeId, &'static str, ReadValue)>;
 
 pub(crate) fn registered(
     program: &crate::scene::Program,
@@ -102,11 +117,16 @@ pub(crate) fn registered(
     schema: u128,
     reader: &mut StateReader<'_>,
 ) -> Result<super::ValueRef, StateDecodeError> {
-    let (_, read) = program
+    let (_, name, read) = program
         .image_readers
         .get(&(kind, schema))
         .ok_or(StateDecodeError::Invalid)?;
-    read(reader, &program.content)
+    read(
+        reader,
+        &program.content,
+        program.library_set,
+        Some((*name).to_owned()),
+    )
 }
 
 impl super::State {
@@ -182,7 +202,13 @@ impl super::State {
             .image_scene_layout(scene, &unseeded.resources)
             .ok_or(invalid)?;
         let names = &program.names().0;
-        let scene_value = Some(SceneValue((names[scene].image)(reader, &program.content)?));
+        let scene_label = program.scene_label(scene);
+        let scene_value = Some(SceneValue((names[scene].image)(
+            reader,
+            &program.content,
+            program.library_set,
+            Some(format!("scene {scene_label}")),
+        )?));
         let scene_entered = u64::decode(reader)?;
         let scene_entry = u64::decode(reader)?;
         if scene_entered > tick || scene_entry == 0 {
@@ -210,7 +236,8 @@ impl super::State {
         for (_, counter) in &mut random_runs {
             *counter = u64::decode(reader)?;
         }
-        let resources = Resources::read_image(&layout, reader, &program.content)?;
+        let resources =
+            Resources::read_image(&layout, reader, &program.content, program.library_set)?;
         let tree = std::sync::Arc::new(crate::entity::family::Tree::read_image(reader, capacity)?);
         let (tiles, limit) = program.level(scene);
         let level = std::sync::Arc::new(crate::level::Recipe::read_image(
@@ -232,7 +259,12 @@ impl super::State {
             Some(match tag {
                 0 => Transition::Scene(
                     index,
-                    (names.get(index).ok_or(invalid)?.image)(reader, &program.content)?,
+                    (names.get(index).ok_or(invalid)?.image)(
+                        reader,
+                        &program.content,
+                        program.library_set,
+                        Some(format!("scene {}", program.scene_label(index))),
+                    )?,
                 ),
                 1 if index < names[scene].phase_values.len() => Transition::Phase(index),
                 _ => return Err(invalid),
@@ -353,7 +385,7 @@ mod tests {
         buffer.record(|digest| world.write_image(digest));
         let image = buffer.into_bytes().unwrap();
         let mut input = StateReader::new(&image, 1_024).unwrap();
-        let restored = Resources::read_image(&layout, &mut input, &content).unwrap();
+        let restored = Resources::read_image(&layout, &mut input, &content, 0).unwrap();
         assert!(input.is_finished());
         assert_eq!(restored.get::<Speed>(), Some(&Speed(num(4.0))));
 
@@ -363,7 +395,8 @@ mod tests {
             Resources::read_image(
                 &missing,
                 &mut StateReader::new(&image, 1_024).unwrap(),
-                &content
+                &content,
+                0,
             ),
             Err(StateDecodeError::Invalid)
         ));

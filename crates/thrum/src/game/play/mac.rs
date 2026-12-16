@@ -11,6 +11,8 @@ use super::{Game, hosted::Hosted};
 mod capture;
 #[cfg(feature = "dev")]
 mod dev_session;
+#[cfg(feature = "dev")]
+pub(super) mod host_dylib;
 mod pad;
 use crate::{Error, Result};
 

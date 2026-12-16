@@ -549,7 +549,6 @@ impl Maps {
         }
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn write_image(&self, digest: &mut Digest<'_>) {
         self.players
             .write(&mut crate::data::DataWriter::new(digest));
@@ -558,7 +557,6 @@ impl Maps {
         }
     }
 
-    #[cfg(feature = "multiplayer")]
     pub(crate) fn read_image(
         layout: &Self,
         roster: &Roster,
@@ -631,7 +629,6 @@ trait MapValues: Send + Sync {
     fn finish_sample(&mut self);
     fn resume_samples(&mut self, authority: &dyn MapValues);
     fn clear(&mut self, seat: usize);
-    #[cfg(feature = "multiplayer")]
     fn read_image(
         &mut self,
         reader: &mut crate::data::DataReader<'_, '_>,
@@ -760,7 +757,6 @@ impl<A: Actions> MapValues for Values<A> {
         self.last[seat] = A::default();
         self.bot_entry[seat] = A::default();
     }
-    #[cfg(feature = "multiplayer")]
     fn read_image(
         &mut self,
         reader: &mut crate::data::DataReader<'_, '_>,

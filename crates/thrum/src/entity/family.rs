@@ -120,7 +120,6 @@ pub(crate) struct Tree {
     hidden: BTreeSet<Entity>,
 }
 
-#[cfg(feature = "multiplayer")]
 mod image;
 
 impl Tree {

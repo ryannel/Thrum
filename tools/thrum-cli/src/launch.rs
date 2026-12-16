@@ -1,5 +1,6 @@
 mod changes;
 pub(crate) mod ios;
+mod mac_reload;
 pub(crate) mod web;
 
 use std::{
@@ -55,8 +56,7 @@ pub(crate) fn run(
     if command.mode == Mode::Ios {
         return ios::run(cargo, command, output, digest, dev, browser, ios_env);
     }
-    let executable = build(cargo, digest, command.mode, dev)?;
-    if command.bind.is_some()
+    let single_run = command.bind.is_some()
         || command.join.is_some()
         || command.mode == Mode::Shot
         || command.record.is_some()
@@ -64,8 +64,12 @@ pub(crate) fn run(
         || command
             .game_args
             .iter()
-            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"))
-    {
+            .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"));
+    if !single_run && command.mode == Mode::Mac && mac_reload::supported(cargo, dev) {
+        return run_mac_two_part(cargo, command, output, digest, browser);
+    }
+    let executable = build(cargo, digest, command.mode, dev)?;
+    if single_run {
         let _watch =
             if command.mode == Mode::Shot || command.bind.is_some() || command.join.is_some() {
                 None
@@ -232,6 +236,143 @@ pub(super) fn agent_game(
 
 struct Running(Child);
 
+fn run_mac_two_part(
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    output: &Path,
+    digest: &str,
+    browser: &tools_page::Browser,
+) -> Result<()> {
+    let watch = cargo.assets.watch(cargo.directory, cargo.legacy, false)?;
+    let tools = tools_page::Server::start(cargo.directory, false, browser)?;
+    let link = tools.link.as_ref();
+    let session = Session::new(output)?;
+    let mut edits = Edits::new(cargo)?;
+    let mut generation = 0_u64;
+    let mut fingerprint = mac_reload::engine_fingerprint(cargo)?;
+    let parts = mac_reload::build_parts(cargo, digest, &session, generation, &fingerprint)?;
+    let mut child = Running(native_two_part(
+        cargo,
+        command,
+        &parts.host,
+        &parts.game_dylib,
+        &session.0.join("entry"),
+        link,
+    )?);
+    loop {
+        if let Some(status) = child.0.try_wait()? {
+            drop(watch);
+            return if status.success() {
+                Ok(())
+            } else {
+                Err(format!("game exited with {status}").into())
+            };
+        }
+        if let Some(prepared) = edits.ready_metadata(cargo, output, command, &watch)? {
+            match prepared {
+                Ok((metadata, assets, digest)) => {
+                    let rebuilt = Cargo {
+                        game: metadata::package(&metadata, cargo.directory)?,
+                        metadata: &metadata,
+                        assets: &assets,
+                        ..cargo.clone()
+                    };
+                    let next_fingerprint = mac_reload::engine_fingerprint(&rebuilt)?;
+                    let next_generation = generation + 1;
+                    match mac_reload::build_parts(
+                        &rebuilt,
+                        &digest,
+                        &session,
+                        next_generation,
+                        &next_fingerprint,
+                    ) {
+                        Ok(parts) => {
+                            if next_fingerprint == fingerprint {
+                                let reply = tools.bridge.reload_request(
+                                    serde_json::json!({
+                                        "request": "code_reload",
+                                        "library": parts.game_dylib.to_string_lossy(),
+                                    }),
+                                    Duration::from_secs(30),
+                                );
+                                match reply {
+                                    Ok(reply) if reply.get("error").is_some() => {
+                                        let _reported = writeln!(
+                                            io::stderr().lock(),
+                                            "code reload refused: {}",
+                                            reply["error"].as_str().unwrap_or("unknown error")
+                                        );
+                                    }
+                                    Ok(_) => {
+                                        generation = next_generation;
+                                    }
+                                    Err(error) => {
+                                        let _reported = writeln!(
+                                            io::stderr().lock(),
+                                            "code reload failed: {error}"
+                                        );
+                                    }
+                                }
+                            } else {
+                                let _reported = writeln!(
+                                    io::stderr().lock(),
+                                    "code reload: engine build changed; opening a new window"
+                                );
+                                child.0.kill()?;
+                                child.0.wait()?;
+                                tools.bridge.reset();
+                                child = Running(native_two_part(
+                                    &rebuilt,
+                                    command,
+                                    &parts.host,
+                                    &parts.game_dylib,
+                                    &session.0.join("entry"),
+                                    link,
+                                )?);
+                                fingerprint = next_fingerprint;
+                                generation = next_generation;
+                            }
+                        }
+                        Err(error) => {
+                            let _reported = writeln!(io::stderr().lock(), "{error}");
+                        }
+                    }
+                }
+                Err(error) => {
+                    let _reported = writeln!(io::stderr().lock(), "{error}");
+                }
+            }
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn native_two_part(
+    cargo: &Cargo<'_>,
+    command: &GameCommand,
+    host: &Path,
+    game_dylib: &Path,
+    entry_out: &Path,
+    link: Option<&crate::dev_link::Listener>,
+) -> Result<Child> {
+    let mut launch = Command::new(host);
+    launch
+        .args(&command.game_args)
+        .current_dir(cargo.directory)
+        .env("THRUM_DEV_GAME_DYLIB", game_dylib);
+    cargo.assets.apply(&mut launch);
+    if let Some(link) = link {
+        launch
+            .arg("--thrum-dev-link")
+            .arg(link.address()?.to_string());
+    }
+    launch.arg("--thrum-entry-out").arg(entry_out);
+    if command.mcp {
+        launch.env("THRUM_BACKGROUND", "1");
+    }
+    Ok(launch.spawn()?)
+}
+
 impl Drop for Running {
     fn drop(&mut self) {
         let _stopped = self.0.kill();
@@ -314,6 +455,41 @@ impl<'a> Edits<'a> {
         })
     }
 
+    fn ready_metadata(
+        &mut self,
+        cargo: &Cargo<'_>,
+        output: &Path,
+        command: &GameCommand,
+        watch: &catalog::AssetWatch,
+    ) -> Result<Option<Result<(serde_json::Value, catalog::Assets, String)>>> {
+        if self.changes.ready()? {
+            self.pending = match self.prepare(cargo, command, watch) {
+                Ok(assets) => Some((assets, None)),
+                Err(error) => {
+                    self.pending = None;
+                    return Ok(Some(Err(error)));
+                }
+            };
+        }
+        if self.changes.settling() {
+            return Ok(None);
+        }
+        let Some((assets, head)) = &mut self.pending else {
+            return Ok(None);
+        };
+        match assets.sheets_published(head) {
+            Ok(false) => Ok(None),
+            Ok(true) => Ok(self
+                .pending
+                .take()
+                .map(|(assets, _)| check_reload(cargo, output, command, assets, watch))),
+            Err(error) => {
+                self.pending = None;
+                Ok(Some(Err(error)))
+            }
+        }
+    }
+
     fn ready(
         &mut self,
         cargo: &Cargo<'_>,
@@ -368,6 +544,37 @@ impl<'a> Edits<'a> {
         self.changes.retarget(&resolved)?;
         cargo.assets.refresh(cargo.directory, command.json)
     }
+}
+
+fn check_reload(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    command: &GameCommand,
+    assets: catalog::Assets,
+    watch: &catalog::AssetWatch,
+) -> Result<(serde_json::Value, catalog::Assets, String)> {
+    let (metadata, _) = {
+        let _admission = watch.admission();
+        metadata::matched(cargo.directory, cargo.legacy, command.mode)?
+    };
+    let rebuilt = Cargo {
+        game: metadata::package(&metadata, cargo.directory)?,
+        metadata: &metadata,
+        assets: &assets,
+        ..cargo.clone()
+    };
+    let digest = crate::rules::check(&rebuilt, output)?;
+    let current = {
+        let _admission = watch.admission();
+        metadata::matched_locked(cargo.directory, cargo.legacy)?
+    };
+    if current["resolve"] != metadata["resolve"] {
+        return Err(
+            "the game's Cargo resolution changed during its rules check; save again to rebuild"
+                .into(),
+        );
+    }
+    Ok((metadata, assets, digest))
 }
 
 fn reload(

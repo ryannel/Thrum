@@ -134,6 +134,25 @@ impl TestGame {
                 link.picture = Some(id);
                 continue;
             }
+            if let Request::CodeReload { library } = request {
+                if self.hosted
+                    && let Some(link) = &mut self.dev_link
+                    && link.pending_code_reload.is_none()
+                {
+                    link.pending_code_reload = Some(dev::PendingCodeReload { id, library });
+                    continue;
+                }
+                let error = Error::invalid(
+                    "code reload",
+                    "in-place code reload requires a running native host with no other reload in flight",
+                );
+                let response = json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()});
+                self.dev_link
+                    .as_mut()
+                    .expect("attached tool")
+                    .send(&response);
+                continue;
+            }
             let response = match self.dev_request(id, request) {
                 Ok(Reply::Now(result)) => {
                     json!({"id": id, "tick": self.runtime.tick(), "result": result})
@@ -519,6 +538,16 @@ impl TestGame {
                 any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
             ))]
             Request::TraceCommit => self.commit_trace().map(Reply::Now),
+            Request::TakeReloadHandoff => {
+                let handoff = self.take_reload_handoff()?;
+                let value = serde_json::to_value(&handoff)
+                    .map_err(|error| Error::invalid("code reload", error.to_string()))?;
+                Ok(Reply::Now(json!({ "handoff": value })))
+            }
+            Request::CodeReload { .. } => Err(Error::invalid(
+                "code reload",
+                "in-place code reload requires a running native host",
+            )),
             Request::Status => Ok(Reply::Now(self.dev_status_value())),
             Request::Entities {
                 group,

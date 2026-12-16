@@ -67,10 +67,17 @@ fn offer(
     let invalid = StateDecodeError::Invalid;
     let id: OfferId = read_data(reader)?;
     let schema = u128::decode(reader)?;
-    let &(kind, _) = program
+    let &(kind, offer_type_name, _) = program
         .image_readers
         .get(&(ValueKind::Offer, schema))
-        .ok_or(invalid)?;
+        .ok_or_else(|| {
+            if let Some(old_type) = crate::data::lookup_old_offer_type(schema) {
+                crate::data::record_image_issue(format!(
+                    "open offer of type {old_type} is not registered in the rebuilt game"
+                ));
+            }
+            invalid
+        })?;
     let audience = match u8::decode(reader)? {
         0 => Audience::One(read_data(reader)?),
         1 => Audience::Each,
@@ -93,7 +100,12 @@ fn offer(
                 .deals(scene)
                 .iter()
                 .find(|&&(known, _)| known == name)
-                .ok_or(invalid)?
+                .ok_or_else(|| {
+                    crate::data::record_image_issue(format!(
+                        "open offer of type {offer_type_name} waits for deal function '{name}', which is gone"
+                    ));
+                    invalid
+                })?
                 .0,
         )
     };

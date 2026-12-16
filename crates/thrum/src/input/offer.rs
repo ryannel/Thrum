@@ -449,7 +449,6 @@ fn same_cards(cards: Option<&[ValueRef]>, other: Option<&[ValueRef]>) -> bool {
     }
 }
 
-#[cfg(feature = "multiplayer")]
 mod image;
 
 impl StateEncode for Book {
@@ -1098,11 +1097,11 @@ unsafe impl<T: Data> Param for Offers<'_, T> {
     type Item<'a> = Offers<'a, T>;
     fn describe(name: &str, list: &mut ParameterList) {
         list.writer::<Book>(name);
-        #[cfg(feature = "multiplayer")]
         list.0.2.push((
             crate::runtime::image::ValueKind::Offer,
             T::SCHEMA_ID,
             TypeId::of::<T>(),
+            T::SCHEMA,
             crate::runtime::image::read_value::<T>,
         ));
     }

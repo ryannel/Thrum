@@ -122,6 +122,7 @@ pub(super) struct Hosted {
     controls: Controls,
     settings_revision: u64,
     settings_count: usize,
+    seen_reload_generation: u64,
     #[cfg(feature = "dev")]
     tools_key: Option<(Key, bool)>,
     #[cfg(feature = "dev")]
@@ -259,6 +260,7 @@ impl Hosted {
             settings_revision: controls.revision(),
             controls,
             settings_count,
+            seen_reload_generation: 0,
             capture: false,
             queue_pointer: true,
             scene_entry: None,
@@ -499,6 +501,7 @@ impl Hosted {
             interface,
             assets,
             retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
+            reload_generation: 0,
         };
         #[cfg(target_os = "macos")]
         if let Some(mut file) = world.window_record.as_ref() {
@@ -897,6 +900,8 @@ impl Game for Hosted {
     fn apply(host: &mut FrameHost<World, Source>, edits: ScreenEdits) -> Result<(), GameError> {
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
         shaders::apply(host);
+        #[cfg(all(feature = "dev", target_os = "macos"))]
+        apply_pending_code_reload(host)?;
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
         source.begin_frame(prior);
@@ -919,6 +924,7 @@ impl Game for Hosted {
     fn readback(host: &FrameHost<World, Source>) -> Readback {
         let latest = host.last_submission();
         let source = host.source();
+        let reload_generation = source.reload_generation;
         let mut game = source.game.borrow_mut();
         #[cfg_attr(
             not(target_os = "macos"),
@@ -926,9 +932,10 @@ impl Game for Hosted {
         )]
         let submitted = source.commit_submission(&mut game, latest);
         let wants_pointer = game.wants_pointer();
-        let settings = game
-            .has_settings()
-            .then(|| game.settings_panel(true).map(|panel| panel.controls));
+        let settings = game.has_settings().then(|| {
+            game.settings_panel_clamping(true)
+                .map(|(panel, _)| panel.controls)
+        });
         drop(game);
         #[cfg(target_os = "macos")]
         if submitted && let Some(mut file) = host.world().window_record.as_ref() {
@@ -956,11 +963,29 @@ impl Game for Hosted {
         Readback {
             wants_pointer,
             settings: settings.and_then(crate::Result::ok),
+            reload_generation,
         }
     }
 
     fn observe(&mut self, readback: Readback) {
         self.capture = readback.wants_pointer;
+        if readback.reload_generation != self.seen_reload_generation {
+            self.seen_reload_generation = readback.reload_generation;
+            let profiler_on = self.controls.find("profiler.enabled").is_some_and(|id| {
+                matches!(self.controls.value(id), thrum_controls::Value::Flag(true))
+            });
+            let mut next = readback.settings.unwrap_or_default();
+            self.settings_count = next.specs().len();
+            if self.settings_count != 0 {
+                drop(thrum_app::profile::declare(&mut next));
+                if profiler_on && let Some(id) = next.find("profiler.enabled") {
+                    drop(next.edit_value(id, thrum_controls::Value::Flag(true)));
+                }
+            }
+            self.controls.replace_from(next);
+            self.settings_revision = self.controls.revision();
+            return;
+        }
         if let Some(settings) = readback.settings
             && !self
                 .controls
@@ -976,6 +1001,7 @@ impl Game for Hosted {
 pub(super) struct Readback {
     wants_pointer: bool,
     settings: Option<Controls>,
+    reload_generation: u64,
 }
 
 fn rejected(error: impl std::fmt::Display) -> GameError {
@@ -1638,6 +1664,7 @@ pub(super) struct Source {
     ticket_clipboard: TicketClipboard,
     assets: AssetReader,
     retained: RefCell<Retained>,
+    reload_generation: u64,
 }
 
 struct Picture {
@@ -2175,6 +2202,190 @@ fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
         Key::F12 => K::F12,
         _ => return None,
     })
+}
+
+#[cfg(all(feature = "dev", target_os = "macos"))]
+#[expect(
+    clippy::print_stderr,
+    reason = "report live code reload diagnostics and setting clamps to the tool output"
+)]
+fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), GameError> {
+    let pending = {
+        let mut game = host.source().game.borrow_mut();
+        game.dev_link
+            .as_mut()
+            .and_then(|link| link.pending_code_reload.take())
+    };
+    let Some(req) = pending else {
+        return Ok(());
+    };
+    let result = (|| -> crate::Result<(TestGame, Assets, crate::game::reload::ReloadOutcome)> {
+        let handoff = {
+            let game = host.source().game.borrow_mut();
+            game.take_reload_handoff()?
+        };
+        let new_game =
+            super::mac::host_dylib::load_game_library(std::path::Path::new(&req.library))?;
+        let rules_module = new_game.description.rules_module.ok_or_else(|| {
+            crate::Error::invalid("code reload", "rebuilt game has no rules module")
+        })?;
+        let assets = Assets::load(rules_module)?;
+        let (mut new_test_game, outcome) = new_game.start_for_reload(handoff)?;
+        assets.verify(&new_test_game)?;
+        new_test_game.hosted = true;
+        new_test_game.authority.events.clear();
+        #[cfg(feature = "sound")]
+        crate::sound::output::attach(
+            new_test_game.screen.speaker.get_mut(),
+            &assets.sounds,
+            &assets.tracks,
+            assets.store.as_deref(),
+            assets.sound_tap.clone(),
+        );
+        Ok((new_test_game, assets, outcome))
+    })();
+    match result {
+        Err(error) => {
+            let mut game = host.source().game.borrow_mut();
+            let tick = game.committed_tick();
+            if let Some(link) = &mut game.dev_link {
+                link.send(&serde_json::json!({
+                    "id": req.id,
+                    "tick": tick,
+                    "error": error.to_string(),
+                    "error_code": error.code(),
+                }));
+                link.flush();
+            }
+            Ok(())
+        }
+        Ok((mut new_test_game, new_assets, outcome)) => {
+            if let Some(diagnostic) = &outcome.diagnostic {
+                eprintln!("code reload: {diagnostic}");
+            }
+            if let Some(warning) = &outcome.restart_warning {
+                eprintln!("{warning}");
+            }
+            let clamp_lines: Vec<String> = outcome
+                .setting_clamps
+                .iter()
+                .map(crate::game::reload::SettingClamp::diagnostic)
+                .collect();
+            for line in &clamp_lines {
+                eprintln!("{line}");
+            }
+            let new_capacity =
+                u32::try_from(new_test_game.runtime.read().capacity()).unwrap_or(u32::MAX);
+            let new_rate = new_test_game.authority.program.rate();
+            let new_paused = new_test_game.authority.state.paused();
+            let new_tick = new_test_game.committed_tick();
+            let cooked = new_assets.store.clone().map(Into::into);
+            let sprite_capacity = if new_assets.frames.is_empty() {
+                0
+            } else {
+                new_capacity
+            };
+            let frame_capacity = new_capacity.saturating_add(2048);
+            let tile_capacity = if new_assets.tiles.values().any(|tiles| !tiles.is_empty()) {
+                frame_capacity
+            } else {
+                0
+            };
+            let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+            scene.sheets[0].centred_frames = vec![1, 2, 3];
+            scene.world_capacity = new_capacity
+                .checked_add(sprite_capacity)
+                .and_then(|total| total.checked_add(tile_capacity))
+                .ok_or_else(|| rejected("too many world sprite slots"))?;
+            let (reader, contribution) = AssetReader::prepare(new_assets, cooked, &mut scene)?;
+            #[cfg(feature = "ui")]
+            let new_has_interface = new_test_game
+                .frames
+                .iter()
+                .flatten()
+                .any(|frame| frame.uses_ui)
+                || new_test_game.has_touch_bindings();
+            #[cfg(feature = "ui")]
+            let new_interface_display = new_has_interface
+                .then(interface::Display::new)
+                .transpose()?
+                .map(SceneState::new);
+            #[cfg(feature = "ui")]
+            let new_interface_config = new_interface_display
+                .as_ref()
+                .map(|display| display.borrow_mut().config());
+            #[cfg(not(feature = "ui"))]
+            let new_interface_config = None;
+            {
+                let mut current = host.source().game.borrow_mut();
+                let _ended = current.finish_recording_at_reload();
+                let mut link = current.dev_link.take();
+                if let Some(link) = &mut link {
+                    link.send(&serde_json::json!({
+                        "id": req.id,
+                        "tick": new_tick,
+                        "result": {
+                            "kept_world": outcome.kept_world,
+                            "diagnostic": outcome.diagnostic,
+                            "restart_warning": outcome.restart_warning,
+                            "setting_clamps": clamp_lines,
+                            "tick": new_tick,
+                        },
+                    }));
+                    link.flush();
+                }
+                new_test_game.dev_link = link;
+                #[cfg(feature = "multiplayer")]
+                {
+                    *current = RunningGame::Solo(Box::new(new_test_game));
+                }
+                #[cfg(not(feature = "multiplayer"))]
+                {
+                    *current = new_test_game;
+                }
+            }
+            pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
+            if let Some(contribution) = contribution {
+                host.set_scene_contribution(Box::new(contribution))?;
+            }
+            {
+                let source = host.source_mut();
+                source.assets = reader;
+                source.retained =
+                    RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
+                source.rows = Vec::with_capacity(new_capacity as usize + 32);
+                source.changes.clear();
+                source.picture = None;
+                source.reload_generation = source.reload_generation.saturating_add(1);
+                #[cfg(feature = "ui")]
+                {
+                    source.interface = new_interface_display.clone();
+                }
+            }
+            {
+                let world = host.world_mut();
+                #[cfg(feature = "ui")]
+                {
+                    world.interface = new_interface_display;
+                }
+                let settings = ClockConfig {
+                    tick_hz: NonZeroU32::new(new_rate).expect("validated tick rate"),
+                    max_queued_ticks: NonZeroU32::new(32).expect("nonzero queue"),
+                    max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
+                };
+                if let Ok(mut clock) = TickClock::new(settings, Duration::ZERO) {
+                    if new_paused {
+                        clock.pause();
+                    }
+                    world.clock = clock;
+                }
+                if let Some(entry) = &mut world.scene_entry {
+                    entry.publish(&world.game.borrow_mut());
+                }
+            }
+            Ok(())
+        }
+    }
 }
 
 #[cfg(test)]
