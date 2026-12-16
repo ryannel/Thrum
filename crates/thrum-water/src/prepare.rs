@@ -1675,7 +1675,16 @@ fn surface_pipelines(
             !has_rivers,
             cut_gpu::FACES
         );
+        let plume = if plunging && foam.is_some() {
+            concat!(
+                include_str!("underwater/bubbles.wgsl"),
+                include_str!("underwater/aeration.wgsl")
+            )
+        } else {
+            "fn entrained_path(clear:vec3<f32>, _i:vec3<f32>, _ray:vec3<f32>, _d:f32, _eye:LensPoint, _b:f32)->vec3<f32>{return clear;}\n"
+        };
         ceiling
+            + plume
             + include_str!("underwater/cut_gpu.wgsl")
             + sheet
             + include_str!("underwater.wgsl")

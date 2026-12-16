@@ -1,3 +1,20 @@
+// Test the sea's ownership before either side of the interface is
+// shaded. A hollow has to reject depth even if a path returns no light.
+fn inside_hull(world: vec3<f32>) -> bool {
+    // Exact world-space bounds, independent of gather resolution and reflection reach.
+    var cavities = optics.trace_budget.w;
+    while cavities != 0u {
+        let slot = firstTrailingBit(cavities);
+        let bounds = optics.bodies[slot];
+        let q = bitcast<vec4<f32>>(optics.sources[slot]);
+        let v_local = world - bounds.low.xyz;
+        let inside = v_local + 2.0 * cross(q.xyz, cross(q.xyz, v_local) + q.w * v_local);
+        if all(abs(inside) <= bounds.high.xyz) { return true; }
+        cavities &= cavities - 1u;
+    }
+    return false;
+}
+
 fn sheet_extinction()->vec3<f32> {return optics.extinction_sight.xyz;}
 fn sheet_transmission(metres:f32) -> vec3<f32> {return exp(-optics.extinction_sight.xyz*metres);}
 const OPTICS_ENABLED: bool = true;

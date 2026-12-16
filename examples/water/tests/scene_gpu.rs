@@ -30,6 +30,8 @@ fn scene_ticks_and_declares_one_water_contribution() {
     let witness = fixture.witness();
     let water = witness.iter().filter(|p| p[0] > 0.1 && p[1] > 0.0).count();
     assert!(water > witness.len() / 4, "surface coverage {water}");
+    drop(fixture);
+    hold_floods_behind_the_sea(&test_gpu);
 }
 }
 
@@ -63,4 +65,43 @@ fn optics_sun_edits_keep_the_submitted_camera_independent() {
     fixture.parameters(r#"{"water.overlay":"height"}"#);
     crate::window_grow_gpu::grow(&mut fixture,0.31,false,true);
 }
+}
+
+// The second water contribution is below sea level. A valid volume
+// reading and a hole in the hull do not prove that the local water
+// passes the sea's depth test. Look for its aerated impact in the hold.
+#[cfg(target_os = "macos")]
+fn hold_floods_behind_the_sea(gpu: &thrum_test_support::Gpu) {
+    let (game, report) = water_scene::floating::dock::build(true).expect("boat");
+    let mut scene = support::Fixture::from_game(gpu, [320, 180], game, report);
+    scene.parameters(r#"{"dock.demo":false,"dock.inspect":1,"dock.angle":-19.48}"#);
+    let impact_pixels = |image: &[u8]| {
+        image
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(index, c)| {
+                (112..208).contains(&(index % 320))
+                    && (78..149).contains(&(index / 320))
+                    && c[..3].iter().all(|v| *v > 130)
+            })
+            .count()
+    };
+    for frame in 0..=6 {
+        scene.frame_without_timings(f64::from(frame) / 24.0);
+    }
+    let before = impact_pixels(&scene.image());
+    scene.parameters(r#"{"dock.middle":true}"#);
+    let mut after = 0;
+    for frame in 7..=30 {
+        scene.frame_without_timings(f64::from(frame) / 24.0);
+        if frame % 6 == 0 {
+            after += impact_pixels(&scene.image());
+        }
+    }
+    assert!(
+        after > 4 * before + 180,
+        "white impact on the hold floor: {before} intact, {after} across four flooded frames"
+    );
 }

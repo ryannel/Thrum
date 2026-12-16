@@ -14,7 +14,9 @@ struct LensPoint {
 fn trace_lens(uv: vec2<f32>) -> LensPoint {
     let point = lens_point(uv);
     let boundary = lens_boundary(point);
-    if boundary <= reflection_bed(point.xz) {
+    // The sea cannot immerse a camera in an open, dry compartment.
+    // Use the same oriented volume as the surface ownership test.
+    if boundary <= reflection_bed(point.xz) || inside_hull(point) {
         return LensPoint(point, point.y - 1.0, -1.0);
     }
     return LensPoint(point, boundary, boundary - point.y);
@@ -101,9 +103,11 @@ fn water_to_gather(eye: LensPoint, uv: vec2<f32>) -> vec3<f32> {
         body = hit_light(hit) * exp(-optics.downwelling_mirror.xyz * end_depth);
     }
     let surface = vec3(eye.point.x, eye.surface, eye.point.z);
-    let light = water_path(body, under_incident(surface), length_m, start_depth, end_depth);
+    let incident=under_incident(surface);
+    let light = water_path(body, incident, length_m, start_depth, end_depth);
     let shaft_light = shaft_scattering(uv, eye.surface, ray, length_m, start_depth, end_depth);
-    return combine_underwater_light(light, shaft_light, surface, length_m, start_depth, end_depth);
+    let clear=combine_underwater_light(light, shaft_light, surface, length_m, start_depth, end_depth);
+    return entrained_path(clear,incident,ray,length_m,eye,end_depth);
 }
 
 @fragment fn underwater_fragment(@builtin(position) clip: vec4<f32>) -> Output {
@@ -247,7 +251,8 @@ fn underside_light(world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, variance: f32,
     let start_depth = max(0.0, eye.surface - camera.y);
     let path_light = water_path(mix(light, ceiling, foam), incident, length_m, start_depth, 0.0);
     let shaft_light = shaft_scattering(screen_uv, eye.surface, -v, length_m, start_depth, 0.0);
-    return combine_underwater_light(path_light, shaft_light, world, length_m, start_depth, 0.0);
+    let clear=combine_underwater_light(path_light, shaft_light, world, length_m, start_depth, 0.0);
+    return entrained_path(clear,incident,-v,length_m,eye,0.0);
 }
 
 fn refracted_air_hit(background: vec3<f32>, hit: GatherHit, world: vec3<f32>) -> vec3<f32> {

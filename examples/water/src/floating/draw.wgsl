@@ -11,6 +11,7 @@ struct FloatingVertex {
     @location(9) previous2: vec4<f32>,
     @location(10) previous3: vec4<f32>,
     @location(11) valid: u32,
+    @location(12) hold_level: f32,
 }
 
 struct FloatingFragment {
@@ -35,7 +36,7 @@ struct FloatingFragment {
     out.current_clip = view.unjittered_view_proj * world;
     out.world = world.xyz;
     out.object_position = local.xyz;
-    out.wet_line = 0.0;
+    out.wet_line = input.hold_level;
     out.normal = normalize((model * vec4(input.normal, 0.0)).xyz);
     out.clip_delta = view.previous_view_proj * (previous * local) - out.current_clip;
     out.valid = input.valid;
@@ -57,6 +58,10 @@ struct FloatingFragment {
 struct ReceiverSun {
     factor: f32,
     depth: f32,
+}
+
+fn receiver_sun(point: vec3<f32>, normal: vec3<f32>, clip: vec4<f32>) -> ReceiverSun {
+    return receiver_at(point,normal,clip,-1.);
 }
 
 fn receiver_direct(base: vec3<f32>, metal: f32, roughness: f32, n: vec3<f32>,

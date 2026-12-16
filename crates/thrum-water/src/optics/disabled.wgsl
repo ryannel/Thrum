@@ -1,3 +1,4 @@
+fn inside_hull(_world: vec3<f32>) -> bool {return false;}
 const OPTICS_ENABLED: bool = false;
 struct OpticalPaths {
     reflected: vec3<f32>,

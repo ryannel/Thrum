@@ -34,7 +34,13 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
     let crease=(0.5+0.5*sin(grain_phase))*fine;
     let rough=(knot-0.5)*0.3+(fibres-0.5)*0.43+(flecks-0.5)*0.29-crease*0.18;
     let weather=grain_noise(q.xz*4.8+q.y*0.5);
-    let damp=1.0-smoothstep(-0.02,0.24+weather*0.18,p.y);
+    // A lower deck can be below the outside sea and still dry. Its
+    // own mean waterline displaces the sea until the hold is flooded.
+    let inside=input.wet_line>0. && all(abs(q.xz) <= vec2(1.53,0.73)) && q.y>=0.085;
+    let above=q.y-input.wet_line;
+    let hold_depth=select(-1.,max(0.,-above),inside);
+    let damp=select(1.0-smoothstep(-0.02,0.24+weather*0.18,p.y),
+        1.-smoothstep(-0.012,0.0,above),inside);
     var roughness=0.56;
     var metal=0.0;
     var occlusion=1.0;
@@ -63,7 +69,7 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
     }
     base *= 1.0-0.38*damp;
     roughness*=1.0-0.55*damp;
-    let path=receiver_sun(p,n,input.position);
+    let path=receiver_at(p,n,input.position,hold_depth);
     let sun=sun_irradiance(p)*path.factor;
     let direct=receiver_direct(base,metal,roughness,n,l,v,sun,p,path.depth);
     let indirect=indirect_radiance(base,metal,roughness,n,v,occlusion,p,input.position);

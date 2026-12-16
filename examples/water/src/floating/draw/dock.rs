@@ -1,6 +1,6 @@
 use super::dock_mesh::staves;
 use super::{Geometry, Instance, Vertex, opaque_pipeline, prepare_shadow};
-use crate::floating::dock::Dock;
+use crate::floating::dock::{Dock, FLOOR};
 use glam::{Mat4, Vec3};
 use std::sync::{Arc, Mutex};
 use thrum_render::contribution::{
@@ -175,12 +175,20 @@ impl SceneContribution for DockDraw {
             model: Mat4::IDENTITY.to_cols_array_2d(),
             previous: Mat4::IDENTITY.to_cols_array_2d(),
             valid: u32::from(prior.is_some()),
+            hold_level: 0.0,
         };
         let poses = [
             fixed,
             Instance {
                 model: pose.to_cols_array_2d(),
                 previous: prior.unwrap_or(pose).to_cols_array_2d(),
+                hold_level: if boat && !s.submerged() {
+                    #[expect(clippy::cast_possible_truncation, reason = "local metres in the hold")]
+                    let surface = (FLOOR + s.depth) as f32;
+                    surface
+                } else {
+                    0.0
+                },
                 ..fixed
             },
             Instance {

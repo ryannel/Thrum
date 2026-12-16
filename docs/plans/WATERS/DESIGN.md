@@ -91,6 +91,13 @@ overflow at the rail. Only the restoring calculation subtracts the vessel's indu
 That subtraction assumes one moored source inside the berth. General traffic needs a way to
 isolate the response of each body.
 
+The exterior tests the oriented hold before shading either face of the sea and when sampling
+the lens. An interior fragment must see neither exterior colour nor exterior depth. The floor
+and the inside of the hull take wetting and sunlight attenuation from the hold's own mean
+depth until the compartment opens to the sea. They omit the outside caustic field. The local
+liquid currently shades its top and jets, with no second immersed lens inside the hold.
+The device test looks for a wet impact in the submitted pixels after opening the middle plate.
+
 The game integrates heave, pitch and roll, with damping, moving water mass and its first moment.
 The reaction enters the wave solver through six stationary pressure patches, one per end and
 four under the hold. Their integrals reproduce the total force and both moments without sliding
@@ -176,6 +183,23 @@ the discharge from the collapsing cavity. These three sources share wind and gra
 parcel sizes, duration of breakup and drag are approximations. The treatment separates
 [jet impact and air release](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GL082831).
 
+The reef also reads the air still under the film. The simulated stock fixes column amount.
+One unit of collapse discharge corresponds to 12 cm of air. The depth distribution is an
+exponential closure using the stock lifetime and rise speed of a representative 2.5 mm bubble.
+[Observed void fractions and sizes](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2009JC005614)
+motivate a spread of air beneath the impact. This approximation neglects the size distribution
+and treats other births in this grid as equivalent columns. It does not convert an arbitrary
+surface foam texture to entrained air on other shores.
+
+The wet segment starts on the lens. Eight progressively longer steps cover the nearest
+eight scale heights. Each reads the existing two stock endpoints with the same hold and
+drift as surface foam. Area per volume times one minus the mean scattering cosine gives
+the transport coefficient. The device test integrates the spherical optical paths in double
+precision as a check on the shader constant. The incident diffuse field loses light with
+depth using a [diffusion approximation](https://www.spiedigitallibrary.org/journals/journal-of-biomedical-optics/volume-13/issue-4/041302/Tutorial-on-diffuse-light-transport/10.1117/1.2967535.pdf#page=2).
+Higher facet orders resolve individual bubbles close to the eye in the same air fraction,
+bounded to a short traversal. A proven dry lens bypasses this work.
+
 ### Interaction, light and cost
 
 The walk posts a pressure footprint for immersed volume and a separate impulse when an alternating
@@ -204,7 +228,7 @@ their fallbacks. Each optimisation has a separate correctness or comparison ques
 | Map and support | Share unchanged declarations and origins. Flood changed domains at the tick. Compare prepared sill ranks at display time. | Fresh connectivity on both sides of a sill, including a one-ulp clearance |
 | Interaction | Sum shared pressure sources per region. Prepare bounded strips of future window labels before a translation. Rebuild on a cold start or topology change. | Height trace vs direct summation, translated labels vs a fresh flood, delay and peak work |
 | Refraction | Preserve per-pixel opaque distance even at reduced colour resolution. Pick a valid deeper representative behind a silhouette. | Slow bank pan past a partly emergent rock, odd extents, high and reduced quality |
-| Reflections | Sample the visible wet surface to choose mirror heights, including sloping charts. Retain the screen and environment paths elsewhere. | Pan off screen, change gauge and resize while history is live |
+| Reflections | Sample the visible wet surface to choose mirror heights, including sloping charts. Retain the screen and environment paths elsewhere. Select fixed quadrature bounds per facet order and omit zero projected weights. | Pan off screen, change gauge and resize while history is live |
 | Lens and shafts | Bound possible water from waves, chart, wake and rain. Only a proven dry view can skip work. | Immersion and emergence, held rain and changing flow |
 | Caustics | Project and filter incident light at the depth rungs. Each horizontal filter texel stores four neighbouring columns for the vertical pass. Supported isolated flow charts can deposit integer flux into cells. Other cases retain sheets. Publish a neutral field in darkness. | Mean energy, focused contrast, shadows, first sunrise, frame cost with equal observers |
 

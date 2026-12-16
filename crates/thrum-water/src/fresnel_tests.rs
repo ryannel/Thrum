@@ -63,19 +63,24 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
     });
     let output = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Fresnel results"),
-        size: 32,
+        size: 64,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let source = format!(
-        "{}\n{}",
+        "{}\n{}\n{}",
         include_str!("fresnel.wgsl"),
+        include_str!("underwater/bubbles.wgsl"),
         r"
 @group(0) @binding(0) var<storage,read> inputs:array<vec4<f32>>;
-@group(0) @binding(1) var<storage,read_write> results:array<vec2<f32>>;
+@group(0) @binding(1) var<storage,read_write> results:array<vec4<f32>>;
 @compute @workgroup_size(4) fn probe(@builtin(global_invocation_id) id:vec3<u32>) {
     let p=inputs[id.x];let v=vec3(sqrt(1.0-p.x*p.x),p.x,0.0);
-    results[id.x]=vec2(water_fresnel(p.x),water_mean_fresnel(vec2(0.0),p.yzw,v));
+    let depth=f32(id.x)*0.25;
+    let column=select(0.,1.,id.x>0u);
+    let light=cloud_light(depth,column,vec3(0.18));
+    results[id.x]=vec4(water_fresnel(p.x),water_mean_fresnel(vec2(0.0),p.yzw,v),
+        bubble_transport(depth,column),light.x);
 }"
     );
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -113,13 +118,18 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
         pass.dispatch_workgroups(1, 1, 1);
     }
     let readback =
-        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..32);
+        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..64);
     let submission = queue.submit([encoder.finish()]);
     let mapped = readback.wait(&device, submission);
     let values: &[f32] = bytemuck::cast_slice(&mapped);
-    for (index, input) in inputs.into_iter().enumerate() {
-        let flat = f64::from(values[index * 2]);
-        let mean = f64::from(values[index * 2 + 1]);
+    check_bubbles(values);
+    for (index, (input, value)) in inputs
+        .into_iter()
+        .zip(values.as_chunks::<4>().0)
+        .enumerate()
+    {
+        let flat = f64::from(value[0]);
+        let mean = f64::from(value[1]);
         let expected = reference(input);
         assert!((0.0..=1.0).contains(&mean));
         if index == 0 {
@@ -131,5 +141,62 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
             );
             assert!((mean - expected).abs() < 0.5 * (flat - expected).abs());
         }
+    }
+}
+
+// Directions after zero or more internal reflections of a collimated
+// bundle. Equal annular area gives equal probability in sin²(incidence).
+fn mean_bubble_cosine() -> f64 {
+    let count = 16384;
+    let mut g = 0.0;
+    for i in 0..count {
+        let q = (f64::from(i) + 0.5) / f64::from(count);
+        let reflected = 2.0 * q - 1.0;
+        let sine = q.sqrt();
+        let into = 1.333 * sine;
+        if into >= 1.0 {
+            g += reflected;
+            continue;
+        }
+        let incidence = sine.asin();
+        let bent = into.asin();
+        let a = incidence.cos();
+        let b = bent.cos();
+        for (u, v) in [(1.333 * a, b), (a, 1.333 * b)] {
+            let fresnel = ((u - v) / (u + v)).powi(2);
+            let mut cosine = fresnel * reflected;
+            let mut exit = (1.0 - fresnel).powi(2);
+            let mut angle = 2.0 * (incidence - bent);
+            while exit > 1e-12 {
+                cosine += exit * angle.cos();
+                exit *= fresnel;
+                angle += std::f64::consts::PI - 2.0 * bent;
+            }
+            g += 0.5 * cosine;
+        }
+    }
+    g / f64::from(count)
+}
+
+fn check_bubbles(values: &[f32]) {
+    let radius = 0.00125;
+    let height = 2.4 * (9.81_f64 * radius + 0.0728 / (1000.0 * radius)).sqrt();
+    let column = 0.12 * 3.0 * (1.0 - mean_bubble_cosine()) / (4.0 * radius);
+    let samples = values.as_chunks::<4>().0;
+    assert_eq!(&samples[0][2..], &[0.0, 1.0]);
+    let mut expected_light = 1.0;
+    for (k, pair) in (0..3).zip(samples.windows(2)) {
+        let start = 0.25 * f64::from(k);
+        let extinction = |z: f64| column * (-z / height).exp() / height;
+        let expected = extinction(start + 0.25);
+        assert!((f64::from(pair[1][2]) - expected).abs() < 0.0001 * expected);
+        // Independent segment integration of the downward path.
+        for j in 0..512 {
+            let ds = 0.25 / 512.0;
+            let z = start + (f64::from(j) + 0.5) * ds;
+            expected_light *= (-ds * (0.18 + (3.0 * 0.18 * extinction(z)).sqrt())).exp();
+        }
+        assert!(pair[1][3] < pair[0][3]);
+        assert!((f64::from(pair[1][3]) - expected_light).abs() < 0.0001);
     }
 }

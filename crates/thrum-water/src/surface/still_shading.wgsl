@@ -1,4 +1,4 @@
-    if !row.owned { discard; }
+    if !row.owned || inside_hull(input.world) { discard; }
     let surf_normal = input.surf_normal_variance.xyz;
     let use_sheet_normal = false;
     var slope = wake_slope;

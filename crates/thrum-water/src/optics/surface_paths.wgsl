@@ -2,17 +2,6 @@ fn water_optical_paths(
     row: SurfaceRow, world: vec3<f32>, pixel: vec2<u32>, n: vec3<f32>, v: vec3<f32>,
     covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool, body_slot: u32,
 ) -> OpticalPaths {
-    // Exact world-space bounds, independent of gather resolution and reflection reach.
-    var cavities = optics.trace_budget.w;
-    while cavities != 0u {
-        let slot = firstTrailingBit(cavities);
-        let bounds = optics.bodies[slot];
-        let q = bitcast<vec4<f32>>(optics.sources[slot]);
-        let v_local = world - bounds.low.xyz;
-        let inside = v_local + 2.0 * cross(q.xyz, cross(q.xyz, v_local) + q.w * v_local);
-        if all(abs(inside) <= bounds.high.xyz) { discard; }
-        cavities &= cavities - 1u;
-    }
     let mask = optics_mask(pixel);
     let reach = optics.reach_slope_scene.x;
     let slope_limit = optics.reach_slope_scene.y;

@@ -22,7 +22,7 @@
         second_dx = dpdx(motion.second);
         second_dy = dpdy(motion.second);
     }
-    if !row.owned { discard; }
+    if !row.owned || inside_hull(input.world) { discard; }
     let surf_normal = input.surf_normal_variance.xyz;
     let use_sheet_normal = SURF_CACHE_ENABLED && input.surf_weight >= 0.999
         && dot(surf_normal,surf_normal) > 1e-8;

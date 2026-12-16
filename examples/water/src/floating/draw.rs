@@ -36,6 +36,7 @@ struct Instance {
     model: [[f32; 4]; 4],
     previous: [[f32; 4]; 4],
     valid: u32,
+    hold_level: f32,
 }
 
 type Matrix = [[f32; 4]; 4];
@@ -288,6 +289,7 @@ impl SceneContribution for Draw {
                     model,
                     previous: old.copied().unwrap_or(model),
                     valid: u32::from(old.is_some()),
+                    hold_level: 0.0,
                 }
             })
             .collect();
@@ -326,13 +328,13 @@ impl SceneContribution for Draw {
 
 fn sun_source(surface: &SceneSurface<'_>) -> &'static str {
     match (surface.sun_path.is_some(), surface.shadow.is_some()) {
-        (false,true) => "fn receiver_sun(point: vec3<f32>, n: vec3<f32>, clip: vec4<f32>) -> ReceiverSun {
+        (false,true) => "fn receiver_at(point: vec3<f32>, n: vec3<f32>, clip: vec4<f32>, hold_depth: f32) -> ReceiverSun {
             var input: VertexOutput;
             input.position=clip;
-            return ReceiverSun(sun_visibility(input,ShadowReceiver(point,dpdx(point),dpdy(point),n))*floating_cloud_factor(point),0.0);
+            return ReceiverSun(sun_visibility(input,ShadowReceiver(point,dpdx(point),dpdy(point),n))*floating_cloud_factor(point),max(0.,hold_depth));
         }",
         (false,false) => {
-            "fn receiver_sun(_point: vec3<f32>, _normal: vec3<f32>, _clip: vec4<f32>) -> ReceiverSun { return ReceiverSun(1.0,0.0); }"
+            "fn receiver_at(_point: vec3<f32>, _normal: vec3<f32>, _clip: vec4<f32>, hold_depth: f32) -> ReceiverSun { return ReceiverSun(1.0,max(0.,hold_depth)); }"
         }
         (true, false) => include_str!("sun_unshadowed.wgsl"),
         (true, true) => include_str!("sun_shadowed.wgsl"),
@@ -364,15 +366,15 @@ impl Geometry {
     fn vertex_layouts(self) -> [Option<wgpu::VertexBufferLayout<'static>>; 2] {
         const VERTEX: [wgpu::VertexAttribute; 3] =
             wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x3];
-        const INSTANCE: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
+        const INSTANCE: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
             3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
-            7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Uint32
+            7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Uint32, 12 => Float32
         ];
         const SHORE: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
             3 => Uint32x4, 4 => Uint32x4, 5 => Uint32x4, 6 => Uint32x4,
             7 => Uint32x4, 8 => Uint32x4, 9 => Uint32x4, 10 => Uint32x4, 11 => Uint32
         ];
-        let (stride, attributes) = match self {
+        let (stride, attributes): (usize, &[wgpu::VertexAttribute]) = match self {
             Self::Floating => (size_of::<Instance>(), &INSTANCE),
             Self::Landscape => (size_of::<landscape::BankPose>(), &SHORE),
         };

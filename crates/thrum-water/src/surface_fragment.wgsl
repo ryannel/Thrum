@@ -148,13 +148,12 @@ struct SkyPassage {
     water_light:vec3<f32>,
     attenuation:vec3<f32>,
 }
-fn reflected_sky(slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: mat3x3<f32>, passage: SkyPassage) -> vec4<f32> {
+fn sample_facet_rule(order:u32, slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: mat3x3<f32>, passage: SkyPassage) -> vec4<f32> {
     // Integrate visible unresolved facets, clamping each reflected direction
     // before the lent sky lookup. A prefiltered cube at the horizon would
     // already include its ground hemisphere even if its centre were clamped.
     // Tensor Gauss-Hermite rules for a standard normal. All three
     // preserve mean and variance along both axes of the slope ellipse.
-    let order = clamp(water.overlay.w, 2u, 4u);
     var nodes=vec4(-2.334414218,-0.741963784,0.741963784,2.334414218);
     var weights=vec4(0.045875855,0.454124145,0.454124145,0.045875855);
     if order == 2u {
@@ -171,10 +170,11 @@ fn reflected_sky(slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: m
     var result=vec4(0.0);var visible=0.0;
     for(var i=0u;i<order;i++){for(var j=0u;j<order;j++) {
         let s=slope+vec2(a*nodes[i],b*nodes[i]+c*nodes[j]);
+        let weight=weights[i]*weights[j]*max(0.0,v.y-dot(v.xz,s));
+        if weight==0.0 { continue; }
         let n=normalize(vec3(-s.x,1.0,-s.y));
         let ray=frame*reflect(-v,n);
         let f=water_fresnel(dot(n,v));
-        let weight=weights[i]*weights[j]*max(0.0,v.y-dot(v.xz,s));
         let across=PLUNGING_SURF && passage.width>0.0;
         let elevation=select(ray.y,abs(ray.y),across);
         let direction=normalize(vec3(ray.x,max(0.001,elevation),ray.z));
@@ -194,4 +194,13 @@ fn reflected_sky(slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: m
         result+=weight*vec4(sky*f,f);visible+=weight;
     }}
     return result/max(visible,0.0000001);
+}
+
+// Each view has one order. Give the compiler constant loop bounds
+// without asking for a second pipeline when the setting changes.
+fn reflected_sky(slope:vec2<f32>, covariance:vec3<f32>, v:vec3<f32>,
+                 frame:mat3x3<f32>, passage:SkyPassage)->vec4<f32>{
+    if water.overlay.w==4u {return sample_facet_rule(4u,slope,covariance,v,frame,passage);}
+    if water.overlay.w==3u {return sample_facet_rule(3u,slope,covariance,v,frame,passage);}
+    return sample_facet_rule(2u,slope,covariance,v,frame,passage);
 }

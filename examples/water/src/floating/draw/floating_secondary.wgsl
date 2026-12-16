@@ -1,5 +1,5 @@
-fn receiver_sun(_point: vec3<f32>, _normal: vec3<f32>, _clip: vec4<f32>) -> ReceiverSun {
-    return ReceiverSun(1.0,0.0);
+fn receiver_at(_point: vec3<f32>, _normal: vec3<f32>, _clip: vec4<f32>, hold_depth: f32) -> ReceiverSun {
+    return ReceiverSun(1.0,max(0.,hold_depth));
 }
 
 @fragment fn floating_mirror_fragment(input: FloatingFragment) -> SecondaryOpaqueOutput {
