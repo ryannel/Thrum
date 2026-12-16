@@ -173,7 +173,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
         });
         let output = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            size: 160,
+            size: 240,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
@@ -209,7 +209,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             pass.dispatch_workgroups(5, 1, 1);
         }
         let readback =
-            thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, ..160);
+            thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, ..240);
         let submission = queue.submit([encoder.finish()]);
         let mapped = readback.wait(&device, submission);
         let values: Vec<[f32; 4]> = mapped
@@ -226,6 +226,8 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             "depth probe adapter={:?}; samples={values:?}",
             adapter.get_info()
         );
+        let (values, highlights) = values.split_at(10);
+        check_highlights(highlights);
         assert!((values[0][2] - expected).abs() < 0.00002);
         assert_eq!(
             values
@@ -257,6 +259,29 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             );
         }
     });
+}
+
+fn check_highlights(samples: &[[f32; 4]]) {
+    let centre = [0.125_f32, 0.25, 0.5].map(f32::to_bits);
+    for sample in &samples[..2] {
+        assert!(
+            sample[3].abs() < f32::EPSILON,
+            "negative lobe must cancel red in the control"
+        );
+        assert_eq!(sample.map(f32::to_bits)[..3], centre, "keep the source hue");
+    }
+    assert!(
+        samples[2][0].abs() < f32::EPSILON,
+        "a real black channel belongs to the support"
+    );
+    assert!(samples[3][0] > 0.0 && samples[3][0] < 0.125);
+    for sample in &samples[2..] {
+        assert_eq!(
+            sample[0].to_bits(),
+            sample[3].to_bits(),
+            "keep supported spatial samples"
+        );
+    }
 }
 
 #[test]

@@ -26,6 +26,13 @@ fn reconstruction_filter(distance: f32) -> f32 {
     if x < 2.0 { return (((-7.0/3.0*x+12.0)*x-20.0)*x+32.0/3.0)/6.0; }
     return 0.0;
 }
+// Do not let a negative Mitchell lobe erase a channel next to a
+// bright reflection. Require positive support at every source tap.
+// Return the centre colour as a unit to keep the glint's hue.
+fn supported_colour(centre:vec3<f32>, spatial:vec3<f32>, lower:vec3<f32>)->vec3<f32> {
+    return select(spatial,centre,any((spatial<=vec3(0.)) & (lower>vec3(0.))));
+}
+
 fn history_filter(distance: f32) -> f32 {
     // Interpolating cubic Hermite (Catmull-Rom). Unlike bilinear reprojection,
     // repeated fractional translations retain resolved spatial detail.
@@ -481,9 +488,9 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             let z = textureLoad(depth,at,0);
             if z > front { front = z; nearest = at; }
             let sample = textureLoad(colour,at,0).rgb;
+            lower_rgb = min(lower_rgb,sample);
             if STATIONARY_COVERAGE != 0u {
                 if z < back { back = z; furthest = at; }
-                lower_rgb = min(lower_rgb,sample);
                 upper_rgb = max(upper_rgb,sample);
                 has_sky_tap = has_sky_tap || z == 0.0;
             }
@@ -540,7 +547,8 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // Negative spatial lobes around an unoccluded solar sample can cancel
     // the sky radiance entirely. Use the original sky sample when a
     // high-contrast highlight drives the interpolant below its support.
-    let bounded_spatial = select(edge_filtered, centre,
+    let supported = supported_colour(centre,edge_filtered,lower_rgb);
+    let bounded_spatial = select(supported, centre,
         sky && high.x > 32.0 * max(low.x, luminance_scale) && ycocg(filtered).x < low.x);
     let support = depth_confidence(old_depth,expected,sky);
     let nominal_history_weight = 0.97;
