@@ -82,7 +82,10 @@ fn main() {
         );
         return;
     }
-    let settings = settings();
+    launch(settings());
+}
+
+fn launch(settings: Settings) {
     water_scene::quality::set_launch(quality());
     #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
     if matches!(settings, Settings::OpenSea)
