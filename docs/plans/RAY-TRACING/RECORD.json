@@ -1194,7 +1194,38 @@
     },
     "WP9": {
       "definitions": "82dcf06fb240feafec8bcb963d9db00f3a2e49c3a3f968a9140c275286a65f1d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "7a7f1d4320d993bab51479f2e10d6e13181241e0",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP9-review.md",
+          "items": {
+            "WP9.1": "fail",
+            "WP9.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "Water::prepare_candidate mutates shared QueryMailbox via reset_readback before commit",
+              "item": "WP9.1",
+              "repeat": false
+            }
+          ],
+          "summary": "`WP9` fails review (`WP9.1`: `fail`, `WP9.2`: `pass`). Candidate admission, hull BLAS construction, `Draw::ray_instances` placement poses and motion, ordinary `rebuild` behaviour without ray demand, mirror-view resize, device replacement, and `PreparationFailed` image equivalence all work on Apple tile Metal (`WP9.2` passes). However, `Water::prepare_candidate` still mutates the shared `QueryMailbox` before commit via `Readback::new` \u2192 `QueryMailbox::reset_readback`, so preparing a candidate on any water scene with body queries enabled (including `FloatingScene`) increments `state.epoch` and clears `ready` and `held` query answers even when the candidate is dropped (`WP9.1` `ask` lines 1 and 3 fail).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 21314455,
+            "output": 107220,
+            "turns": 1
+          },
+          "at": "2026-12-16T21:49:38Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-revie",
