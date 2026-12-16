@@ -129,7 +129,7 @@ async function runCapture() {
   record.diagnostic_clouds = query.get('diagnostic-clouds') === 'on';
   if (clouds !== 'off') record.clouds = clouds;
   const forestFauna = Boolean(query.get('fauna-store'));
-  const cloudWeather = forestRain ? {forest_rain: true} : forestDay ? {forest_day: true} : forestFauna ? {forest_fauna: true} : view ? {
+  const cloudWeather = forestRain ? {forest_rain: true} : forestDay ? {forest_day: true} : forestFauna ? {forest_fauna: true} : view && !(scene === 'day' && clouds === 'off') ? {
     preset: view.preset, rate: view.weather_rate, wind: view.wind, initial_time: view.initial_time,
     placed_origin: query.get('cloud-store') ?? undefined, placement: view.placement,
   } : undefined;
@@ -737,6 +737,9 @@ async function captureCloudView(view, extent) {
     if (view.ridge_walk_time !== undefined) game.vegetation_ridge_walk(view.ridge_walk_time);
     if (view.ground_walk_time !== undefined) game.vegetation_ground_walk(view.ground_walk_time);
     if (control === 'off') game.enable_haze_timings();
+  } else if (control === 'off') {
+    // The front and its no-cloud control use the same camera cut before warmup.
+    game.move_cloud_capture_eye(...view.eye, true);
   } else game.set_cloud_capture_eye(...view.eye);
   const edits = JSON.parse(game.apply_parameters(JSON.stringify(view.params), 0));
   if (edits.problems.length || game.committed_tick() !== 0 || !game.paused()) fail(`invalid held cloud view: ${JSON.stringify(edits)}`);
@@ -856,7 +859,7 @@ async function captureCloudView(view, extent) {
     record.complete = true;
     return;
   }
-  const observing = control === 'off' && clouds === 'front';
+  const observing = control === 'off' && (clouds === 'front' || clouds === 'off');
   record.start_before_ms = performance.now();
   if (observing) {
     if (mode !== 'realtime' || view.pass_timings !== true) fail('front cost requires a timed realtime view');
@@ -997,7 +1000,10 @@ async function captureCloudView(view, extent) {
     record.end_ms = performance.now();
     record.final_report = JSON.parse(game.route_report(0));
     record.final_cloud_settings = JSON.parse(game.cloud_capture_settings() ?? 'null');
-    if (!record.final_cloud_settings || record.images.length || !record.exit_frames.length ||
+    const selected = clouds === 'front'
+      ? Number.isInteger(record.final_cloud_settings?.cloud_front_quality)
+      : record.final_cloud_settings === null && record.cloud_settings === null && record.cloud_resource_bytes === null;
+    if (!selected || record.images.length || !record.exit_frames.length ||
         record.final_report.presented <= record.initial_report.presented) fail('incomplete front timing run');
     record.complete = true;
     return;

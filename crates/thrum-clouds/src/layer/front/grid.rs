@@ -76,6 +76,8 @@ pub(super) struct Parameters {
     pub sun: [f32; 4],
     pub receiver: [f32; 4],
     pub detail: [f32; 4],
+    pub outflow: [f32; 4],
+    pub phases: [f32; 4],
 }
 
 /// Prefix offsets, a final sentinel, then parcel indices. Keep one allocation
@@ -84,6 +86,7 @@ pub(super) struct Bins {
     pub sources: Vec<SourceParcel>,
     pub indices: Vec<u32>,
     offsets: Vec<u32>,
+    pub phases: [f32; 4],
 }
 
 impl Bins {
@@ -96,6 +99,7 @@ impl Bins {
             sources: Vec::with_capacity(MAX_PARCELS),
             indices: Vec::with_capacity(COUNT + 1 + MAX_PARCELS * COUNT),
             offsets: vec![0; COUNT],
+            phases: [0.0; 4],
         }
     }
     #[expect(
@@ -106,6 +110,9 @@ impl Bins {
         self.indices.clear();
         self.indices.resize(COUNT + 1, 0);
         self.sources.clear();
+        // One sounding supplies a common condensation height and fall
+        // vector. Leave the ice path disabled above the entire domain.
+        self.phases = [0.0, 0.0, 0.0, grid.low[1] + grid.span[1]];
         for p in frame.map_or(&[][..], FrontFrame::parcels) {
             let mut composition = [0.0; 4];
             let slot = match p.phase {
@@ -136,6 +143,18 @@ impl Bins {
                     (1.0 / (-p.descent[1]).max(0.001)) as f32,
                 ],
             };
+            match p.phase {
+                Condensate::Cloud => {}
+                Condensate::Ice => {
+                    let bottom = parcel.centre[1] - radius[1] - grid.span[1] / SIZE[1] as f32;
+                    self.phases[3] = self.phases[3].min(bottom);
+                }
+                Condensate::Rain => {
+                    self.phases[0] = parcel.drift[0];
+                    self.phases[1] = parcel.drift[2];
+                    self.phases[2] = parcel.drift[3];
+                }
+            }
             grid.tiles(&parcel, |tile| self.indices[tile + 1] += 1);
             self.sources.push(parcel);
         }

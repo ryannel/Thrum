@@ -323,6 +323,13 @@ control. This changes only the offscreen opportunity clock. Check `requested_hz`
 runtime record and count submissions over elapsed time. The 60 Hz simulation tick,
 ordinary motion recordings and physical display cadence are separate.
 
+To time the same view with no cloud work, use `THRUM_CLOUDS=off` on Mac and
+`--clouds off --scene day --control off --mode realtime` on Chrome. Use only the camera,
+clock, extent, duration, motion and pass timings in the browser view. Omit weather controls
+and the front quality selection. Verify that neither the cloud resources nor any named
+cloud passes appear in the control. Record the system load and compare the GPU spans
+and submission intervals. Pass timers may overlap.
+
 Select `THRUM_CLOUDS=world-light` for the sky overlay in reflections and diffuse light,
 and for cloud-scaled aerial in-scatter in scenes without the view volume. The
 incident meter retains the actual lux at the camera. Its display gain adapts

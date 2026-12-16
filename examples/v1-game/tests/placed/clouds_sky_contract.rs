@@ -72,6 +72,81 @@ fn retire(gpu: &Opened, host: &mut Host) {
     while host.poll_completed().expect("frame report").is_some() {}
 }
 
+#[cfg(target_os = "macos")]
+fn solar_transmission(gpu: &Opened) {
+    // At this resolution the clear disc covers more than one sample.
+    // Two submissions bound the background term of sky composition.
+    let extent = [320, 180];
+    let drawable = output_texture(&gpu.device, extent);
+    let view = drawable.create_view(&wgpu::TextureViewDescriptor::default());
+    let output = SurfaceOutput {
+        view: &view,
+        extent,
+    };
+    // Same camera, Sun and field. At the early tick the line is still
+    // offshore. At the later tick it fills the view including the solar disc.
+    let contrast = |age| {
+        let mut host = prepare(
+            gpu,
+            GameSetup {
+                clouds: CloudSelection::Front,
+                cloud_initial_time: age,
+                cloud_weather: Parameters {
+                    wind: [0.0; 2],
+                    coverage: 0.9,
+                    kind: 1.0,
+                    time_scale: 1.0,
+                },
+                ..GameSetup::default()
+            },
+            extent,
+            &drawable,
+        );
+        host.set_scene_camera(
+            SceneCamera::perspective(
+                [0.0, 241.92517, 16.0],
+                [0.0, 241.92517, 15.0],
+                1.0,
+                0.1,
+                4000.0,
+            )
+            .expect("level view"),
+        )
+        .expect("camera");
+        host.set_camera_yaw((-52.0_f32).to_radians())
+            .expect("Sun bearing");
+        host.set_camera_pitch(33.0_f32.to_radians())
+            .expect("Sun elevation");
+        host.set_time_of_day(15.0 / 24.0).expect("afternoon");
+        host.enable_submitted_capture_from(1, CaptureLimits::default(), CaptureSource::SceneLinear)
+            .expect("pre-tone capture");
+        submit(&mut host, &output, 0);
+        let image = submitted_linear(&mut host, &gpu.device);
+        let mut bright = 0.0_f32;
+        let mut sum = 0.0;
+        // A disc-sized hot spot must stand out even against the surrounding
+        // bright clear sky. The same small region is diffuse under the core.
+        for y in 40..140 {
+            for x in 110..210 {
+                let v = composed_channel(&image, x, y, 1);
+                assert!(v.is_finite() && v >= 0.0);
+                bright = bright.max(v);
+                sum += v;
+            }
+        }
+        retire(gpu, &mut host);
+        assert!(sum > 0.0);
+        bright * 10_000.0 / sum
+    };
+    let clear = contrast(60.0);
+    let covered = contrast(1380.0);
+    assert!(clear > 15.0, "missing clear Sun, contrast {clear}");
+    assert!(
+        covered < 4.0,
+        "disc leaked through the core, contrast {covered}"
+    );
+}
+
 #[test]
 fn sky_and_ground_allocate_their_declared_stops() {
     let Some(gpu) = open("Sky and Ground layer storage") else {
@@ -213,7 +288,13 @@ fn inside_upper_cloud_compose_interpolates_only_sky_stops() {
                 assert!((invalid - t).abs() > 0.1, "fixture detects a surface tap");
             }
         }
+        retire(&gpu, &mut host);
     }
+    // Check the opposite end of the same transmission contract with
+    // the real sky behind the cloud. Half-float tolerances for a dim
+    // background would miss a leak over the solar disc.
+    #[cfg(target_os = "macos")]
+    solar_transmission(&gpu);
 }
 
 #[cfg(target_os = "macos")]

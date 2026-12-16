@@ -140,8 +140,9 @@ if (!['route','off'].includes(args.overlay)) throw new Error('Invalid overlay op
 if (!['off','on'].includes(args['diagnostic-clouds'])) throw new Error('Invalid diagnostic-clouds option');
 if (!['off','shade','sky','world-light','world-light-local-volumes','front','ground-clear','ground-half','ground','ground-fog','ground-fog-edge','ground-fog-outside','ground-mist-bank','ground-mist-far','dawn-mist','forest-ground','sea-fog','ground-low-deck','ground-bank-200','ground-bank-350','ground-bank-450','ground-bank-700'].includes(args.clouds) || (args.clouds !== 'off' && args['diagnostic-clouds'] === 'on')) throw new Error('Invalid cloud selection');
 const cloudObserver = args.control === 'off' && (args.scene === 'vegetation' ||
-  (args.clouds === 'front' && args.mode === 'realtime' && args.scene === 'day'));
-if (args['cloud-view'] && ((args.scene !== 'vegetation' && args.clouds === 'off') ||
+  (['front', 'off'].includes(args.clouds) && args.mode === 'realtime' && args.scene === 'day' &&
+   args['diagnostic-clouds'] === 'off'));
+if (args['cloud-view'] && ((args.clouds === 'off' && args.scene !== 'vegetation' && !cloudObserver) ||
     (args.control !== 'ordinary' && !cloudObserver) || args.source !== 'sdr')) {
   throw new Error('A cloud view requires an ordinary SDR cloud capture or a supported cost run');
 }
@@ -449,7 +450,8 @@ try {
       if (state.result.value === 'destroy-pending') { await destroyActualDevice(cdp, sessionId, undefined, () => {}); destroyed = true; }
     }
     if (frameCost !== 'off' || exitRecord !== 'off' || forest || args['forest-day'] !== 'off'
-        || (args.clouds === 'front' && args.mode === 'realtime')) {
+        || (args.clouds === 'front' && args.mode === 'realtime')
+        || (cloudView && cloudObserver && args.scene === 'day')) {
       // Long observer receipts can exceed a single DevTools message. Freeze
       // the completed page result and transfer it in bounded chunks.
       const size = await cdp.call('Runtime.evaluate', {

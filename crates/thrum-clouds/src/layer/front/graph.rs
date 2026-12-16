@@ -98,6 +98,7 @@ impl Gpu {
             vec![
                 params.clone(),
                 read(lit),
+                read(bank),
                 self.noise.read(noise),
                 access(cube, A::StorageWrite, 6),
             ],
@@ -109,6 +110,7 @@ impl Gpu {
                 params,
                 view.clone(),
                 read(lit),
+                read(bank),
                 self.noise.read(noise),
                 write(transport),
                 write(depth),

@@ -85,7 +85,7 @@ fn rain_is_carried_by_the_wind_while_the_cold_pool_advances() {
         .unwrap();
     let [dx, dy, dz] = p.descent;
     assert!(dy < 0.0 && dx.abs() < 1e-10 && dz < 0.0);
-    let at_release = source.frame(&state(t + dy / 7.0));
+    let at_release = source.frame(&state(t + dy / Front::RAIN_FALL_SPEED));
     assert!((frame.origin()[2] + dz - at_release.origin()[2]).abs() < 1e-8);
     let [x, _, z] = frame.origin();
     let ground = frame
@@ -311,6 +311,16 @@ fn the_formation_and_decay_of_the_bank_are_continuous_across_a_tick() {
         }
     }
     assert!(volume.iter().all(|v| *v > 0.0));
+}
+
+#[test]
+fn a_warm_inversion_can_stop_ascent_without_freezing_the_outflow() {
+    let shallow = Front::new(39, Sounding { cap: 1950.0, ..AIR }, POOL).unwrap();
+    let bank = shallow.frame(&state(850.0));
+    assert_ne!(bank.parcels(), []);
+    assert!(bank.parcels().iter().all(|p| p.phase == Condensate::Cloud));
+    let deep = Front::new(39, AIR, POOL).unwrap().frame(&state(850.0));
+    assert!(deep.parcels().iter().any(|p| p.phase == Condensate::Ice));
 }
 
 #[test]

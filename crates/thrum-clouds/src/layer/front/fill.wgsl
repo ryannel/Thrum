@@ -24,7 +24,7 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     // Deform the bulk density once so that the cast shadow and interior
     // lighting see the same broad shapes as the view. Keep the floor and
     // support of every constituent. Air without condensate stays clear.
-    if max(mixture.x,mixture.y)>0.0 {
+    if mixture.x>0.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/18400.0,0.0);
         let gust=textureSampleLevel(billows,periodic_filter,
@@ -32,7 +32,13 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         let curl=0.56*mass.r+0.44*gust.a;
         let support=smoothstep(0.0,0.23,mixture.x);
         mixture.x=clamp(mixture.x+support*(curl-0.50)*0.82,0.0,1.0);
-        mixture.y=clamp(mixture.y*(0.62+0.7*mass.r),0.0,1.0);
+    }
+    if mixture.y>0.0 {
+        let swept=ice_coordinates(point,storm);
+        let tuft=textureSampleLevel(billows,periodic_filter,swept/13300.0,0.0);
+        let fibres=textureSampleLevel(billows,periodic_filter,(swept+480.0*(tuft.agb-0.5))/6100.0,0.0);
+        let broken=0.63*tuft.r+0.37*fibres.r;
+        mixture.y=clamp(mixture.y+0.74*smoothstep(0.0,0.26,mixture.y)*(broken-0.55),0.0,1.0);
     }
     textureStore(coarse,id,vec4(mixture,0.0));
 }

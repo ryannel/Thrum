@@ -67,6 +67,7 @@ struct Cell {
     organisation: f64,
     descent: [f64; 3],
     trail: Vec<outflow::Fragment>,
+    frozen_cap: f64,
 }
 
 /// Coarse atmospheric constituents. Rain describes an airborne veil. Its optical
@@ -111,6 +112,8 @@ pub struct FrontFrame {
 }
 
 impl Front {
+    /// Mean terminal speed of the liquid shower in metres per weather second.
+    pub const RAIN_FALL_SPEED: f64 = 7.0;
     /// Maximum number of simultaneously active supports in this profile.
     pub const MAX_PARCELS: usize = CELLS * parcels::PER_CELL;
 
@@ -198,7 +201,7 @@ impl Front {
             // the front origin. In its moving frame only differential
             // advection and the propagation of the boundary remain.
             let fraction = 0.5 * ascent.base / air.cap;
-            let travel = ascent.base / parcels::FALL_SPEED;
+            let travel = ascent.base / Self::RAIN_FALL_SPEED;
             let descent = if ascent.time_at(ascent.base + 2700.0).is_some() {
                 [
                     shear[0] * fraction * travel,
@@ -224,6 +227,9 @@ impl Front {
                 descent,
                 phase: hash(7) * std::f64::consts::TAU,
                 trail: Vec::new(),
+                // A warm inversion can stop ascent without producing ice.
+                // Use a continuous mixed-phase range down to -38 C.
+                frozen_cap: smooth((air.lapse_rate * air.cap * 0.001 - air.temperature) / 38.0),
             };
             cell.trail = outflow::Fragment::from_cell(&cell, shear, speed);
             cell
@@ -242,6 +248,11 @@ impl Front {
     /// flow. The vertical component is the characteristic inflow speed.
     pub fn detail_velocity(&self) -> [f64; 3] {
         [self.shear[0], self.speed, self.shear[1]]
+    }
+
+    /// Velocity of spreading ice in local horizontal axes, metres per weather second.
+    pub fn outflow_velocity(&self) -> [f64; 2] {
+        self.cells[0].upper_wind(self.shear)
     }
 
     /// The geometry and concentrations implied by the committed weather.

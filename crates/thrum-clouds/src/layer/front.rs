@@ -358,8 +358,16 @@ impl Gpu {
             y + 580.0,
         ];
         let [along, lift, normal] = source.detail_velocity().map(|v| v as f32);
+        let [u, v] = source.outflow_velocity().map(|v| v as f32);
+        // Stretch the ice along its trajectory by the distance it
+        // travels over one spreading time, relative to a 2 km lobe.
+        let speed = u.hypot(v);
+        let stretch = 1.0 + speed * 540.0 / 2000.0;
+        let scale = (1.0 - 1.0 / stretch).sqrt() / speed.max(1e-6);
         let params = Parameters {
-            origin: [x, y, z, time * 7.0],
+            origin: [x, y, z, time * Front::RAIN_FALL_SPEED as f32],
+            outflow: [u * scale, v * scale, time * u, time * v],
+            phases: self.bins.phases,
             direction: [nx, nz, step, 340.0],
             minimum: [lx, ly, lz, f32::from(u8::from(active))],
             span: [dx, dy, dz, 90000.0],

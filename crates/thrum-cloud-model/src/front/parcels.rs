@@ -1,8 +1,6 @@
 use super::{Cell, Condensate, Parcel, smooth};
 use crate::Parameters;
 
-/// Mean terminal speed of the liquid shower in metres per second.
-pub(super) const FALL_SPEED: f64 = 7.0;
 /// Time from the onset of deep convection to falling precipitation.
 pub(super) const RAIN_DELAY: f64 = 200.0;
 /// Time after the supply ends for the last shower to evaporate.
@@ -29,6 +27,10 @@ struct Emission<'a> {
 }
 
 impl Cell {
+    pub(super) fn upper_wind(&self, shear: [f64; 2]) -> [f64; 2] {
+        [shear[0], shear[1] - self.inflow]
+    }
+
     pub(super) fn emit(
         &self,
         time: f64,
@@ -210,7 +212,8 @@ impl Emission<'_> {
             return;
         };
         let spreading = (self.age - arrival).max(0.0);
-        let amount = smooth(spreading / 290.0)
+        let amount = cell.frozen_cap
+            * smooth(spreading / 290.0)
             * smooth((cell.supply + 1050.0 - self.age) / 920.0)
             * self.fuel
             * smooth((self.convection - 0.78) / 0.22);
@@ -220,15 +223,16 @@ impl Emission<'_> {
         let cap = cell.ascent.cap;
         let [dx, dz] = self.drift(cap);
         let extent = 1.0 - (-spreading / 540.0).exp();
+        let [u, v] = cell.upper_wind(self.shear);
         for fraction in [0.0, 0.5, 1.0] {
             let drift = fraction * ICE_TRAVEL * extent;
             let r = cell.radius * (1.0 + (1.6 - fraction) * extent);
             self.add(
                 Condensate::Ice,
                 [
-                    cell.along + dx + self.shear[0] * drift,
+                    cell.along + dx + u * drift,
                     cap - cell.radius * 0.15,
-                    cell.offset - 1.24 * cell.radius + dz + (self.shear[1] - cell.inflow) * drift,
+                    cell.offset - 1.24 * cell.radius + dz + v * drift,
                 ],
                 [r, cell.radius * (0.47 - 0.28 * fraction), 0.85 * r],
                 cell.ascent.base,
@@ -257,7 +261,7 @@ impl Emission<'_> {
         else {
             return;
         };
-        let fall = (FALL_SPEED * (age - RAIN_DELAY - onset)).max(0.0);
+        let fall = (super::Front::RAIN_FALL_SPEED * (age - RAIN_DELAY - onset)).max(0.0);
         self.add(
             Condensate::Rain,
             [cell.along, base * 0.73, behind - 0.33 * radius],

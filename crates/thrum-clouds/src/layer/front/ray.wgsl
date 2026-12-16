@@ -6,6 +6,7 @@
 @group(2) @binding(3) var billows: texture_3d<f32>;
 @group(2) @binding(4) var periodic_filter: sampler;
 @group(2) @binding(5) var<uniform> cloud: CloudParams;
+@group(2) @binding(8) var phases: texture_3d<f32>;
 
 struct Passage {
     light: vec3<f32>,
@@ -63,9 +64,14 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let top_sun=sun_irradiance(datum+vec3(0.0,11300.0,0.0));
     let base_step=select(storm.direction.z,storm.direction.w,coarse);
     let step_limit=select(252u,88u,coarse);
+    // A residual useful for ordinary sky can still transmit a glaring
+    // solar disc. In its neighbourhood integrate down below half-float
+    // range, including the surrounding taps of the coarsest sky filter.
+    // Rays that exit sooner retain their measured Beer transmission.
+    let cutoff=select(0.001,1.0e-8,mu>0.996);
     var distance=bounds.x;
     var weight=0.0;
-    for (var i=0u;i<step_limit && distance<end && total.transmission>0.001;i++) {
+    for (var i=0u;i<step_limit && distance<end && total.transmission>cutoff;i++) {
         // A continuous step avoids visible layer boundaries as the
         // advancing cloud base crosses an integration interval.
         let stride=max(base_step, distance*select(0.0048,0.022,coarse));
@@ -83,14 +89,27 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let uvw=flow+380.0*(large.agb-0.5);
         let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,
                                       max(0.0,log2(max(1.0,at*0.0016)/24.0)));
-        let breakup=0.58*large.r+0.42*small.r;
+        var breakup=0.58*large.r+0.42*small.r;
+        var ice=0.0;
+        if p.y>storm.phases.w && field.r>0.0 {
+            // Liquid towers can protrude through the spreading ice.
+            // Only use the stretched texture in the exposed anvil.
+            let parts=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0);
+            ice=clamp((0.68*parts.g-parts.r)/field.r,0.0,1.0);
+            if ice>0.001 {
+                let strand=textureSampleLevel(billows,periodic_filter,ice_coordinates(p,storm)/3900.0,0.0);
+                breakup=mix(breakup,strand.r,ice);
+            }
+        }
         let erosion=storm.detail.w*(breakup-0.49)*smoothstep(0.0,0.26,field.r);
         let cloud_mass=smoothstep(0.066,0.74,field.r+erosion);
         var rain=field.a;
         if rain>0.001 {
-            // Columnar streaks travel with the storm rather than the eye.
+            // Follow the same sloping characteristic as the deposited
+            // shaft. At every height recover the point of release.
+            let release=p.xz-storm.phases.xy*clamp(1.0-p.y*storm.phases.z,0.0,1.0);
             let veil=textureSampleLevel(billows,periodic_filter,
-                vec3(p.x,p.y*0.18+storm.origin.w*0.18,p.z)/9500.0,0.0);
+                vec3(release.x,(p.y+storm.origin.w)*0.18,release.y)/6400.0,0.0);
             rain*=0.30+1.4*smoothstep(0.16,0.78,veil.r);
         }
         let sigma=0.009*cloud_mass+0.00067*rain;
@@ -103,7 +122,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         // gradient that a filtered light voxel does not retain.
         var relief=1.0;
         var skylight=sky_view;
-        if !coarse && cloud_mass>0.001 {
+        if !coarse && cloud_mass>0.001 && ice<0.999 {
             let neighbor=textureSampleLevel(billows,periodic_filter,(uvw+storm.sun.xyz*128.0)/3120.0,0.0);
             // Skylight illuminates a broad solid angle. Use the larger
             // shape here to avoid stippling the shadowed side of the bank.
@@ -112,7 +131,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let slope=0.58*(large.r-above.r)+0.42*(small.r-fine.r);
             let local=clamp(1.0+1.4*slope,0.50,1.55);
             relief=clamp(1.0+1.5*(small.r-neighbor.r),0.35,1.55);
-            skylight=min(1.0,sky_view*local);
+            relief=mix(relief,1.0,ice);
+            skylight=min(1.0,sky_view*mix(local,1.0,ice));
         }
         let beam=pow(direct,6.66667)*relief;
         let scattered=secondary*pow(direct,2.8)*relief+diffuse*direct+0.014*sqrt(direct);

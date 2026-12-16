@@ -260,6 +260,7 @@ impl Sky {
             shared_view(3),
             shared_filter(4),
             binding::uniform(5, Stage::COMPUTE, view.size()),
+            shared_view(8),
             texture_slot(6, View::D2Array, format),
             texture_slot(7, View::D2Array, format),
         ];
@@ -269,7 +270,7 @@ impl Sky {
         });
         let reflect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("front sky light"),
-            entries: &slots[..6],
+            entries: &slots[..7],
         });
         let targets = transport.each_ref().map(layer::stop_view);
         let entries = [
@@ -279,6 +280,7 @@ impl Sky {
             noise.bind(3),
             sampler(4, &noise.sampler),
             buf(5, &view),
+            tex(8, &mid),
             tex(6, &targets[0]),
             tex(7, &targets[1]),
         ];
@@ -312,7 +314,7 @@ impl Sky {
                 Some(&cube_layout),
                 Some(&reflect_layout),
             ],
-            &entries[..6],
+            &entries[..7],
         );
         let (compose, blend, _) = layer::prepare::compose(
             surface,

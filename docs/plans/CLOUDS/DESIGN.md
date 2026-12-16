@@ -242,7 +242,15 @@ its feeder. The inflow relative to the moving boundary is half its reduced-gravi
 The interval between heads scales with feeder radius divided by lift speed. A shallow lip
 leads a deeper roll over each cold pool, with lower torn fragments near falling rain. The
 [NWS shelf cloud description](https://www.weather.gov/ddc/glossary) guides that shape.
-The cool upper outflow spreads with shear only if ascent reaches the cap. Precipitation requires
+The cool upper outflow spreads with shear only if ascent reaches the cap. A warm cap
+produces no ice. Between 0 and −38 °C the upper source increases smoothly, an approximation
+of [mixed-phase conditions](https://ntrs.nasa.gov/api/citations/20200005088/downloads/20200005088.pdf#page=4).
+Stretch its texture in the direction of outflow, following the [WMO description of
+Cumulonimbus capillatus](https://cloudatlas.wmo.int/en/species-cumulonimbus-capillatus-cb-cap.html).
+The deposit and both ray paths share that wind and the sloping rain trajectories.
+The ray reads the original phase weights only above the lowest active ice. A liquid
+tower can protrude through the streaked anvil without inheriting that texture.
+Precipitation requires
 a deep column, a formation delay and time to fall below the base.
 Drops fall at 7 m/s relative to the air. The shaft tilts from the release point to the landing
 point using the layer mean of a linear wind profile, less the advance of the boundary. The
@@ -295,6 +303,11 @@ direction as the colour of the entire sky at sunset. Interpolate the atmosphere'
 irradiance between three heights. Successive orders broaden the phase and shorten
 the effective light path, following the [Frostbite scattering approximation](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf#page=41).
 The two detail scales modulate escape locally. This is approximate transport.
+
+The solar disc is much brighter than the sky. A residual transmission of 0.001 can
+leave a conspicuous pinpoint after tone mapping. Integrate to 1e−8 near the disc,
+including neighbouring filter taps. Keep the actual transmission wherever the ray
+leaves the cloud before this limit.
 A separate ground projection writes the existing Sun optical-depth product. The sky-light cube
 and the depth-limited player view read the same filtered field. Only the player view takes the
 camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.
