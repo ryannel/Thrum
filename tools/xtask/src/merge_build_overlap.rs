@@ -120,7 +120,12 @@ fn interval(phase: &str, begin: f64, end: f64) -> TaskResult {
     Ok(())
 }
 
-fn metadata_command(cargo_metadata: &Path, messages: &Path, replay: bool) -> TaskResultCommand {
+fn metadata_command(
+    cargo_metadata: &Path,
+    messages: &Path,
+    targets: &[String],
+    replay: bool,
+) -> TaskResultCommand {
     // Cargo sets CARGO again for subcommands. Invoke Nextest directly so the adapter
     // remains its chosen Cargo executable; the adapter itself uses the actual toolchain.
     let Some(path) = std::env::var_os("PATH")
@@ -133,12 +138,9 @@ fn metadata_command(cargo_metadata: &Path, messages: &Path, replay: bool) -> Tas
     };
     let mut command = crate::command(path);
     command
+        .args(["nextest", "list", "--locked", "--offline"])
+        .args(targets)
         .args([
-            "nextest",
-            "list",
-            "--locked",
-            "--offline",
-            "--workspace",
             "--list-type",
             "binaries-only",
             "--message-format",
@@ -322,6 +324,7 @@ fn reuse_args<'a>(
 struct Build<'a> {
     child: CargoChild,
     messages: &'a Path,
+    targets: &'a [String],
     begin: f64,
 }
 
@@ -356,7 +359,7 @@ impl Build<'_> {
             {
                 let prefix = directory.join("prefix.jsonl");
                 fs::write(&prefix, stream)?;
-                let output = metadata_command(metadata, &prefix, true)?.output()?;
+                let output = metadata_command(metadata, &prefix, self.targets, true)?.output()?;
                 if !output.status.success() {
                     return Err(format!(
                         "Nextest could not convert the Cargo prefix: {}",
@@ -486,8 +489,9 @@ pub(crate) fn run(
         return Err("Cargo metadata for the workspace build failed".into());
     }
     let eligible = early_packages(&read_json(&metadata)?, selection, cpu_cases);
+    let cpu = crate::scoped::cpu_build(inventory)?;
     let child = CargoChild(
-        metadata_command(&metadata, &messages, false)?
+        metadata_command(&metadata, &messages, &cpu.args, false)?
             .stdout(File::create(&full)?)
             .spawn()?,
     );
@@ -495,6 +499,7 @@ pub(crate) fn run(
     let mut build = Build {
         child,
         messages: &messages,
+        targets: &cpu.args,
         begin,
     };
     let filter_args = if cpu_cases.is_empty() {
@@ -527,7 +532,12 @@ pub(crate) fn run(
             Ok(())
         },
         || {
-            crate::harness::verify(inventory, "workspace", &reuse_args(&metadata, &full)?)?;
+            crate::harness::verify_scoped(
+                inventory,
+                "workspace",
+                &reuse_args(&metadata, &full)?,
+                cpu.listed.as_ref(),
+            )?;
             let mut document = read_json(&full)?;
             let binaries = test_binaries(&mut document)?;
             for (id, dispatched) in early {

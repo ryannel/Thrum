@@ -1456,12 +1456,7 @@ fn run_check_step(
             if !all && merge_build_overlap::enabled() {
                 merge_build_overlap::run(record, store, &chosen.rust, cpu_cases, inventory)?;
             } else {
-                let args = if all {
-                    scoped::list_workspace_cpu(inventory)?
-                } else {
-                    harness::verify(inventory, "workspace", &["--workspace"])?;
-                    vec!["--workspace".to_owned()]
-                };
+                let args = scoped::list_workspace_cpu(inventory)?;
                 workspace_cpu_tests(record, store, cpu_cases, all, args)?;
             }
             scoped::verify_run(

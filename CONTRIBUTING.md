@@ -183,6 +183,10 @@ For registered SDK games the merge profile guard checks the macro expansion and 
 declaration without default features. It still checks all six isolated profiles and the digest.
 The hourly check runs the normal game with its defaults. The headless guard cannot issue a play receipt.
 
+Wasm, native and feature lints precede the 2D and SDK probes. Both SDK guards use the CLI's
+rustdoc wrapper to request JSON only in the rustdoc child. Their Cargo dependencies can stay
+in the normal build directory.
+
 The hourly jobs share Cargo's workspace feature graph. They select test targets by name before
 linking. `gpu-tests` lists and checks target names with device cases and `workspace-tests` covers
 all remaining names, plus shared CPU targets and new or empty targets. Each compares the discovered
@@ -190,7 +194,8 @@ names and ignored flags to the same inventory. `./dev long-tests` lists every fe
 a device case and checks the exact device results. The hourly CPU job lists every other feature
 build and all builds with additional CPU cases. The default of eight compiler jobs for scheduled
 checks can split into five for release soaks and three for debug feature discovery. The device
-tests wait for all release soaks and listings.
+tests wait for all release soaks and listings. A merge that needs all packages uses the same
+CPU target names as the hourly listing. This includes a control on a checkout equal to main.
 
 [The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
 test names. When adding, renaming or moving a test or changing where it runs, update its inventory row.

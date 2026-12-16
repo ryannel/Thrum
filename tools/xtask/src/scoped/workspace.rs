@@ -1,4 +1,4 @@
-//! Split link work between hourly checks without changing the unified workspace
+//! Split link work between CPU and device checks without changing the unified workspace
 //! feature graph. Cargo applies each target name to *all* workspace members.
 //! GPU lists every device name. CPU lists every other name plus shared names,
 //! including new, empty and ignored-only targets. Both compare what they find.
@@ -20,7 +20,22 @@ pub(crate) fn list_workspace_gpu(inventory: &Inventory, cases: &[TestCase]) -> A
     Ok(args)
 }
 
+/// The same Cargo selectors must reach a normal listing, the live overlap
+/// build and each replay of a partial Cargo stream. None retains the full
+/// inventory check if the metadata cannot establish a safe partition.
+pub(crate) struct CpuBuild {
+    pub(crate) args: Vec<String>,
+    pub(crate) listed: Option<BTreeSet<String>>,
+}
+
 pub(crate) fn list_workspace_cpu(inventory: &Inventory) -> Arguments {
+    let build = cpu_build(inventory)?;
+    let refs: Vec<_> = build.args.iter().map(String::as_str).collect();
+    harness::verify_scoped(inventory, "workspace", &refs, build.listed.as_ref())?;
+    Ok(build.args)
+}
+
+pub(crate) fn cpu_build(inventory: &Inventory) -> Result<CpuBuild, Box<dyn Error>> {
     let output = cargo_command()
         .args([
             "metadata",
@@ -50,9 +65,7 @@ pub(crate) fn list_workspace_cpu(inventory: &Inventory) -> Arguments {
         )?;
         None
     };
-    let refs: Vec<_> = args.iter().map(String::as_str).collect();
-    harness::verify_scoped(inventory, "workspace", &refs, listed.as_ref())?;
-    Ok(args)
+    Ok(CpuBuild { args, listed })
 }
 
 /// Never drop a new target just because the checked-in inventory does not

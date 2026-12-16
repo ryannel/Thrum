@@ -1,9 +1,9 @@
 //! Build the packages that own changed inputs and their declared readers.
 //! The full reverse dependency closure still drives lint and GPU selection.
-//! Hourly workspace-tests checks the complete unified graph and every feature line.
+//! Hourly workspace-tests checks the unified graph and all additional CPU cases.
 
 mod workspace;
-pub(super) use workspace::{list_workspace_cpu, list_workspace_gpu};
+pub(super) use workspace::{cpu_build, list_workspace_cpu, list_workspace_gpu};
 
 use std::{collections::BTreeSet, io::Write, path::Path};
 
