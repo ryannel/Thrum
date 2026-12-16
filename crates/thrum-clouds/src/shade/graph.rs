@@ -587,7 +587,7 @@ pub(super) fn insert_weather_volume(
 
 // The weather volume's textures are three-dimensional: one layer, whose
 // depth may exceed the array-layer limit.
-fn volume_texture(texture: &wgpu::Texture) -> D {
+pub(crate) fn volume_texture(texture: &wgpu::Texture) -> D {
     D::Texture {
         dimension: thrum_render::graph::TextureKind::D3 {
             depth: texture.depth_or_array_layers(),

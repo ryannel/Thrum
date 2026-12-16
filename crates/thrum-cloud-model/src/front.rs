@@ -99,6 +99,31 @@ pub struct FrontFrame {
 }
 
 impl Front {
+    /// Maximum number of simultaneously active supports in this profile.
+    pub const MAX_PARCELS: usize = CELLS * parcels::PER_CELL;
+
+    /// Conservative, time-independent local bounds (minimum then maximum,
+    /// metres). Reserve a fixed volume in this box even when most cells are
+    /// dry. Include lateral outflow at the cap and the last pulse of a cell.
+    pub fn bounds(&self) -> [[f64; 3]; 2] {
+        let mut lo = [f64::INFINITY, -350.0, f64::INFINITY];
+        let mut hi = [f64::NEG_INFINITY, 0.0, f64::NEG_INFINITY];
+        for cell in &self.cells {
+            let r = cell.radius;
+            let drift = 0.4 * cell.ascent.duration().min(cell.supply + 1050.0) + 720.0;
+            let [dx, dz] = self.shear.map(|v| v * drift);
+            lo[0] = lo[0].min(cell.along - 2.65 * r + dx.min(0.0));
+            hi[0] = hi[0].max(cell.along + 2.65 * r + dx.max(0.0));
+            lo[2] = lo[2].min(cell.offset - 3.45 * r + dz.min(0.0));
+            hi[2] = hi[2].max(cell.offset + 1.6 * r + dz.max(0.0));
+            let base = cell.ascent.base.min(cell.ascent.cap);
+            hi[1] = hi[1]
+                .max(cell.ascent.cap + 0.4 * r)
+                .max(2.23 * base + 550.0);
+        }
+        [lo, hi]
+    }
+
     /// Prepare a cold pool and the ascent of each column along its leading edge.
     ///
     /// # Errors
@@ -148,6 +173,13 @@ impl Front {
             shear,
             cells,
         })
+    }
+
+    /// Transport of small eddies within the moving boundary, in local axes.
+    /// Horizontal motion follows the upper wind as it separates from surface
+    /// flow. The vertical component is the characteristic inflow speed.
+    pub fn detail_velocity(&self) -> [f64; 3] {
+        [self.shear[0], self.speed, self.shear[1]]
     }
 
     /// The geometry and concentrations implied by the committed weather.

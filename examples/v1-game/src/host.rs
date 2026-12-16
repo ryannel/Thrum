@@ -540,6 +540,7 @@ impl GameSetup {
             }
             crate::CloudSelection::Sky
             | crate::CloudSelection::WorldLight
+            | crate::CloudSelection::Front
             | crate::CloudSelection::WorldLightLocalVolumes
             | crate::CloudSelection::Ground(_) => {
                 return Err(FrameError::InvalidState("2D scene refuses cloud sky"));
@@ -813,7 +814,9 @@ impl GameSetup {
         }
         if let Some(shade) = shade {
             let contribution: Box<dyn thrum_render::contribution::SceneContribution> =
-                if let Some(shapes) = shapes {
+                if setup.clouds == crate::CloudSelection::Front {
+                    crate::clouds::front_sky(shade, shapes.as_ref()).map_err(FrameError::Scene)?
+                } else if let Some(shapes) = shapes {
                     let (assets, shade) = shapes.shade(shade).map_err(FrameError::Scene)?;
                     Box::new(thrum_render::contribution::SceneContributions::new(vec![
                         Box::new(assets),

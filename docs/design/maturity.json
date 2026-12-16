@@ -3637,10 +3637,10 @@
       "experienced_quality": "not_reviewed",
       "platform_performance": "not_run",
       "front_evidence": {
-        "implementation": "A prescribed cold pool and sounding drive the convective line in thrum-cloud-model. FrontFrame is a derived query at the world's committed weather time. Airborne precipitation has no mass delivery in this profile.",
-        "correctness": "The front tests cover dry and stable air, no lift, moist convection, the lag and passage of rain, decay, shear, rotated wind transport, repeat queries and invalid input.",
-        "visuals": "Unqualified. Support heights and point queries do not measure rendered form.",
-        "device": "CPU tests only. No storm GPU timing or presentation claim."
+        "implementation": "A prescribed cold pool and sounding drive a convective line at the committed weather tick. The valley front profile builds its moving cloud and rain field, Sun depth, sky light and visible layer from that sample. Airborne precipitation has no mass delivery in this profile.",
+        "correctness": "The front tests cover dry and stable air, no lift, moist convection, the lag and passage of rain, decay, shear, rotated wind transport, repeat queries and invalid input. CPU tests check the swept bounds, tile membership, shader validation and storage record sizes.",
+        "visuals": "Development views of the first storm on Metal and Chrome show the two towers. A Metal time lapse shows the moving shadow. Inspect the underside, trailing rain and sustained breakup before qualification.",
+        "device": "Apple M3 Max development captures only. No cost, cadence or route qualification claim."
       },
       "puff_form_evidence": {
         "implementation": "CLOUDS WP23 lets a CPU field opt in to clusters of puffs. It fits the whole cluster within the cell radius and depth and uses the deck's own thickness for broken-bank erosion.",

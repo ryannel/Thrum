@@ -33,7 +33,7 @@ const heldSetup = witness !== 'off' || atmosphere !== 'off' || chartProof;
 const atmosphereMotion = atmosphere === 'scrub' || atmosphere === 'ground-pan';
 const clouds = query.get('clouds') ?? 'off';
 const cloudView = query.has('cloud-view');
-const cloudSpool = cloudView && control === 'ordinary' && (clouds === 'world-light-local-volumes' || scene === 'vegetation') && mode === 'realtime';
+const cloudSpool = cloudView && control === 'ordinary' && (clouds === 'world-light-local-volumes' || clouds === 'front' || scene === 'vegetation') && mode === 'realtime';
 const forestSpool = forest && mode === 'realtime' && control === 'ordinary' && source === 'sdr';
 const exitSpool = query.has('exit-spool');
 const routeSpool = cloudSpool || forestSpool || exitSpool;
@@ -741,6 +741,12 @@ async function captureCloudView(view, extent) {
   const edits = JSON.parse(game.apply_parameters(JSON.stringify(view.params), 0));
   if (edits.problems.length || game.committed_tick() !== 0 || !game.paused()) fail(`invalid held cloud view: ${JSON.stringify(edits)}`);
   if (view.motion?.kind !== "day") game.hold_cloud_capture_sun();
+  if (view.front_quality !== undefined) {
+    if (!Number.isInteger(view.front_quality) || view.front_quality < 0 || view.front_quality > 2) {
+      fail('front quality must be 0, 1 or 2');
+    }
+    game.cloud_capture_front_quality(view.front_quality);
+  }
   if (query.has('cloud-store')) {
     await ready(() => {
       const placed = JSON.parse(game.placed_cloud_report() ?? 'null');
@@ -850,8 +856,13 @@ async function captureCloudView(view, extent) {
     record.complete = true;
     return;
   }
+  const observing = control === 'off' && clouds === 'front';
   record.start_before_ms = performance.now();
-  if (mode === 'fixed') game.begin_fixed_submission(1);
+  if (observing) {
+    if (mode !== 'realtime' || view.pass_timings !== true) fail('front cost requires a timed realtime view');
+    game.drain_exit_frame_timings();
+    record.observer_only = true;
+  } else if (mode === 'fixed') game.begin_fixed_submission(1);
   else game.begin_submitted_capture(1);
   record.start_after_ms = performance.now();
   record.mode = mode;
@@ -979,6 +990,17 @@ async function captureCloudView(view, extent) {
       drain();
       opportunity.drain_finished_ms = performance.now();
     }
+  }
+  // Keep the identical weather, edits, frame scheduling and timing path
+  // with no readback slots, exported images or asynchronous encoding.
+  if (observing) {
+    record.end_ms = performance.now();
+    record.final_report = JSON.parse(game.route_report(0));
+    record.final_cloud_settings = JSON.parse(game.cloud_capture_settings() ?? 'null');
+    if (!record.final_cloud_settings || record.images.length || !record.exit_frames.length ||
+        record.final_report.presented <= record.initial_report.presented) fail('incomplete front timing run');
+    record.complete = true;
+    return;
   }
   await ready(() => {
     drain();

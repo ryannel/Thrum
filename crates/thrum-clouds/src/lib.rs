@@ -11,6 +11,7 @@ mod weather;
 mod weather_volume;
 
 pub use ground::{GroundConfig, GroundField, GroundProducts};
+pub use layer::front::FrontReport;
 pub use layer::light_cache::{LightRecord, LocalLight};
 pub use layer::{SkyProducts, SkyProfile};
 #[cfg(target_arch = "wasm32")]
@@ -53,6 +54,7 @@ pub fn form_digest() -> &'static str {
             include_str!("layer/resolve.wgsl"),
             include_str!("layer/compose.wgsl"),
             include_str!("layer/stop_pixels.wgsl"),
+            include_str!("layer/cube.wgsl"),
             include_str!("layer/overlay.wgsl"),
             include_str!("sun_path.wgsl"),
         ];

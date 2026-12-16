@@ -297,6 +297,21 @@ Use these same options at 1× to settle the initial controls of a Ground sweep f
 Use `--cloud-store PATH`
 with a cooked cloud library to include placed clouds in a fixed cloud view.
 
+For the approaching storm, choose `THRUM_CLOUDS=front` on the cooked valley with
+`THRUM_PARAMS=examples/v1-game/params/clouds-front.params.json`. On the proving page use
+`?clouds=front&params=clouds-front.params.json` with that valley. This starts a 60× weather
+inspection at solar hour 15. Use the time-lapse control at 1× to walk underneath it in real time.
+At zero surface wind the front advances along +Z from Z = −21 km relative to the valley centre. Face -Z, then turn around after the passage to see the trailing rain and ice.
+For a held view set `THRUM_CLOUD_INITIAL_TIME` in weather seconds or `initial_time` in the
+Chrome cloud view. Ages 500, 1144 and 1550 sample the approach, shelf and retreat.
+
+On Mac set `THRUM_CLOUD_FRONT_QUALITY` to 0, 1 or 2. In Chrome captures select
+`--clouds front` and set `front_quality` in the view. Inspect the submitted trace extent,
+profile, parcel count and upload bytes in `runtime.json`. For capture-off timings, repeat
+the moving inspection with `--observer-only` on Mac or `--control off` and
+`"pass_timings": true` in the Chrome view. Keep the render scale, weather start, camera,
+extent, governor and take fixed within a comparison.
+
 Select `THRUM_CLOUDS=world-light` for the sky overlay in reflections and diffuse light,
 and for cloud-scaled aerial in-scatter in scenes without the view volume. The
 incident meter retains the actual lux at the camera. Its display gain adapts

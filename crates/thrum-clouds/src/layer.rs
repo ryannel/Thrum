@@ -14,6 +14,7 @@ use thrum_render::{
 
 #[cfg(test)]
 pub(crate) mod diagnostic;
+pub(crate) mod front;
 pub(crate) mod light;
 pub(crate) mod light_cache;
 mod overlay;

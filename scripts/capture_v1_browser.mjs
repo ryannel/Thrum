@@ -138,8 +138,13 @@ if (spriteField && (args.mode !== 'realtime' || args.control !== 'ordinary' || a
 }
 if (!['route','off'].includes(args.overlay)) throw new Error('Invalid overlay option');
 if (!['off','on'].includes(args['diagnostic-clouds'])) throw new Error('Invalid diagnostic-clouds option');
-if (!['off','shade','sky','world-light','world-light-local-volumes','ground-clear','ground-half','ground','ground-fog','ground-fog-edge','ground-fog-outside','ground-mist-bank','ground-mist-far','dawn-mist','forest-ground','sea-fog','ground-low-deck','ground-bank-200','ground-bank-350','ground-bank-450','ground-bank-700'].includes(args.clouds) || (args.clouds !== 'off' && args['diagnostic-clouds'] === 'on')) throw new Error('Invalid cloud selection');
-if (args['cloud-view'] && ((args.scene !== 'vegetation' && args.clouds === 'off') || (args.control !== 'ordinary' && !(args.scene === 'vegetation' && args.control === 'off')) || args.source !== 'sdr')) throw new Error('A cloud view requires an ordinary SDR cloud capture');
+if (!['off','shade','sky','world-light','world-light-local-volumes','front','ground-clear','ground-half','ground','ground-fog','ground-fog-edge','ground-fog-outside','ground-mist-bank','ground-mist-far','dawn-mist','forest-ground','sea-fog','ground-low-deck','ground-bank-200','ground-bank-350','ground-bank-450','ground-bank-700'].includes(args.clouds) || (args.clouds !== 'off' && args['diagnostic-clouds'] === 'on')) throw new Error('Invalid cloud selection');
+const cloudObserver = args.control === 'off' && (args.scene === 'vegetation' ||
+  (args.clouds === 'front' && args.mode === 'realtime' && args.scene === 'day'));
+if (args['cloud-view'] && ((args.scene !== 'vegetation' && args.clouds === 'off') ||
+    (args.control !== 'ordinary' && !cloudObserver) || args.source !== 'sdr')) {
+  throw new Error('A cloud view requires an ordinary SDR cloud capture or a supported cost run');
+}
 if ((args.scene === 'vegetation') !== Boolean(args['vegetation-store']) ||
     (args.scene === 'vegetation' && (!args['cloud-view'] || !args['route-file']))) {
   throw new Error('Vegetation capture requires --vegetation-store, --cloud-view and --route-file');
@@ -189,7 +194,7 @@ if (args['route-file']) {
 }
 const cloudView = args['cloud-view'] ? await fs.readFile(path.resolve(args['cloud-view'])) : undefined;
 const cloudMotion = cloudView && args.mode === 'realtime';
-const cloudSpool = cloudMotion && args.control === 'ordinary' && (args.clouds === 'world-light-local-volumes' || args.scene === 'vegetation');
+const cloudSpool = cloudMotion && args.control === 'ordinary' && (args.clouds === 'world-light-local-volumes' || args.clouds === 'front' || args.scene === 'vegetation');
 const forestSpool = forest && args.mode === 'realtime' && args.control === 'ordinary' && args.source === 'sdr';
 const routeSpool = cloudSpool || forestSpool;
 async function admitFile(collection, url, file, type = 'application/octet-stream') {

@@ -494,6 +494,7 @@ const OVERLAY_SHADER: &str = concat!(
     include_str!("billow.wgsl"),
     include_str!("trace_library.wgsl"),
     "fn cloud_placed(point: vec3<f32>, footprint: f32) -> vec4<f32> { return cloud_coarse_placed(point, footprint); }",
+    include_str!("cube.wgsl"),
     include_str!("overlay.wgsl"),
 );
 
@@ -767,7 +768,7 @@ fn field_bindings(
     (layout, groups)
 }
 
-fn compose(
+pub(super) fn compose(
     surface: &SceneSurface<'_>,
     params: &wgpu::Buffer,
     textures: &[wgpu::Texture; 2],

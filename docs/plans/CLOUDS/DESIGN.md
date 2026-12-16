@@ -247,9 +247,25 @@ Use a bounded parcel model and a fixed working set in the moving air frame. Eval
 macrostructure once for a committed state. The view and light paths must share those data, including
 when the camera turns. Full fluid grids covering tens of kilometres at metre resolution would spend the
 budget on empty air. Instead bin the parcels spatially, amortise their density and lighting over rays,
-and reserve small-scale, filtered erosion for occupied samples. Budget for an initial 192 × 96 × 64
-volume (4.5 MiB at four bytes per voxel), one filtered light product of like size, and at most one
-cloud ray per 2 × 2 render pixels before temporal reuse. Measure fill, lighting, trace, compose,
+and reserve small-scale, filtered erosion for occupied samples.
+
+`Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
+and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
+replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
+including shear and the full fall to the datum. The CPU bins up to 209 supports into 8³ tiles in
+two linear passes. The portable compute path deposits into RGBA8 and builds another RGBA8
+light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
+so direct light reaching the ground and the light seen in a billow encounter the same bank.
+Weight the two interpolated light paths by local condensate to avoid bright seams against clear air.
+A separate ground projection writes the existing Sun optical-depth product. The sky-light cube
+and the depth-limited player view read the same filtered field. Only the player view takes the
+camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.
+The ordinary cloud compositor supplies the weather displacement to scene reconstruction.
+
+The three `cloud front quality` settings take 30%, 40% or 50% of each internal render dimension
+and minimum occupied steps of 187, 113 or 67 m. All keep the lighting, shadows, rain and fine
+structure. The shared compute path runs on the registry-selected Metal or portable recipe.
+A promoted specialisation needs its own measured win. Measure fill, lighting, trace, compose,
 memory and whole-frame tails, including a fast-moving front, camera cuts and closed sky. Aim for
 8.33 ms total and investigate any row over 33.3 ms. No front allocations or passes on existing scenes.
 Quality changes may adjust spatial and angular sampling independently of weather time.

@@ -1,0 +1,10 @@
+{
+  "world.paused": false,
+  "sky.solar_time": 15,
+  "camera.yaw": 0,
+  "camera.pitch": 16,
+  "clouds.coverage": 90,
+  "clouds.type": 1,
+  "clouds.wind_speed": 0,
+  "clouds.time_lapse": 60
+}

@@ -66,6 +66,10 @@ impl Ascent {
         Some(start + (end - start) * (elevation - base) / (top - base))
     }
 
+    pub(super) fn duration(&self) -> f64 {
+        self.path.last().map_or(0.0, |&(time, _)| time)
+    }
+
     pub(super) fn cap_time(&self) -> Option<f64> {
         self.path
             .last()

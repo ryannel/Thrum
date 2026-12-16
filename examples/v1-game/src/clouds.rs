@@ -161,12 +161,14 @@ pub enum CloudSelection {
     WorldLight,
     /// WorldLight with local density volumes for distant heaped clouds.
     WorldLightLocalVolumes,
+    /// A finite, wind-driven convective line crossing the valley.
+    Front,
     /// Ground condensate with the valley surface, visible sky and world light.
     Ground(GroundWeather),
 }
 
 impl CloudSelection {
-    pub(crate) const NAMES: &str = "off, shade, sky, world-light, world-light-local-volumes, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, forest-ground, sea-fog, ground-low-deck or ground-bank-<metres>";
+    pub(crate) const NAMES: &str = "off, shade, sky, world-light, world-light-local-volumes, front, ground-clear, ground-half, ground, ground-fog, ground-fog-edge, ground-fog-outside, ground-mist-bank, ground-mist-far, dawn-mist, forest-ground, sea-fog, ground-low-deck or ground-bank-<metres>";
 
     pub(crate) fn named(name: &str) -> Option<Self> {
         Some(match name {
@@ -174,6 +176,7 @@ impl CloudSelection {
             "shade" => Self::Shade,
             "sky" => Self::Sky,
             "world-light" => Self::WorldLight,
+            "front" => Self::Front,
             "world-light-local-volumes" => Self::WorldLightLocalVolumes,
             "ground-clear" => Self::Ground(GroundWeather::Clear),
             "ground-half" => Self::Ground(GroundWeather::HalfMist),
@@ -198,6 +201,9 @@ impl CloudSelection {
     pub(crate) fn profile(self, shapes: Option<&PlacedSky>) -> ShadeConfig {
         let authored = shapes.and_then(PlacedSky::profile);
         let mut config = authored.cloned().unwrap_or_else(shade_config);
+        if self == Self::Front {
+            config.sun.ground_size = 256;
+        }
         if self.local_volumes() {
             config.volume.size = 192;
             // Distant banks read coarse levels out to the horizon, finer in
@@ -283,6 +289,12 @@ impl CloudSelection {
 
     pub(crate) fn default_weather(self) -> Parameters {
         match self {
+            Self::Front => Parameters {
+                coverage: 0.9,
+                kind: 1.0,
+                wind: [0.0; 2],
+                time_scale: 1.0,
+            },
             Self::Ground(GroundWeather::DawnMist | GroundWeather::ForestMist) => Parameters {
                 wind: [0.0; 2],
                 ..WeatherPreset::Clear.parameters()
@@ -310,7 +322,7 @@ impl CloudSelection {
     pub(crate) fn world_light(self) -> bool {
         matches!(
             self,
-            Self::WorldLight | Self::WorldLightLocalVolumes | Self::Ground(_)
+            Self::WorldLight | Self::WorldLightLocalVolumes | Self::Front | Self::Ground(_)
         )
     }
 
@@ -486,6 +498,34 @@ pub(crate) fn prepare_shade(
     })
 }
 
+pub(crate) fn front_sky(
+    shade: thrum_clouds::Shade,
+    shapes: Option<&PlacedSky>,
+) -> Result<Box<dyn thrum_render::contribution::SceneContribution>, String> {
+    if shapes.is_some() {
+        return Err("placed clouds and a convective line require separate skies".into());
+    }
+    let front = thrum_cloud_model::Front::new(
+        39,
+        thrum_cloud_model::Sounding {
+            temperature: 25.0,
+            dew_point: 19.0,
+            lapse_rate: 7.6,
+            cap: 10200.0,
+            shear: [13.0, -4.0],
+        },
+        thrum_cloud_model::ColdPool {
+            origin: [0.0, 0.0, -21000.0],
+            direction: [0.0, 1.0],
+            depth: 1200.0,
+            deficit: 7.0,
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    let sky = shade.into_front(front).map_err(|e| e.to_string())?;
+    Ok(Box::new(sky))
+}
+
 pub(crate) fn with_shade(
     contribution: Box<dyn thrum_render::contribution::SceneContribution>,
     input: Option<&thrum_clouds::WeatherInput>,
@@ -500,7 +540,9 @@ pub(crate) fn with_shade(
     let shade = prepare_shade(selection, sky, shapes, ground)
         .map_err(|error| error.to_string())?
         .with_input(input.clone());
-    let members = if let Some(shapes) = shapes {
+    let members = if selection == CloudSelection::Front {
+        vec![contribution, front_sky(shade, shapes)?]
+    } else if let Some(shapes) = shapes {
         let (assets, shade) = shapes.shade(shade)?;
         vec![contribution, Box::new(assets), Box::new(shade)]
     } else {

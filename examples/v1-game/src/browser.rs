@@ -793,8 +793,9 @@ pub async fn create_route_game(
         .transpose()
         .map_err(js_error)?
         .unwrap_or_default();
+    let selection = cloud_selection(clouds.as_deref(), diagnostic_clouds.unwrap_or(false))?;
     #[cfg(feature = "proving")]
-    let cloud_weather = weather.parameters()?;
+    let cloud_weather = weather.parameters(selection)?;
     #[cfg(feature = "proving")]
     let shapes = if let Some(origin) = &weather.placed_origin {
         let sky = load_placed_clouds(origin, false).await?;
@@ -841,7 +842,7 @@ pub async fn create_route_game(
             route_overlay: overlay,
             #[cfg(feature = "proving")]
             diagnostic_clouds: diagnostic_clouds.unwrap_or(false),
-            clouds: cloud_selection(clouds.as_deref(), diagnostic_clouds.unwrap_or(false))?,
+            clouds: selection,
             forest_fauna_day: weather.forest_fauna,
             #[cfg(feature = "proving")]
             cloud_weather,
@@ -889,14 +890,17 @@ struct CaptureWeather {
 
 #[cfg(feature = "proving")]
 impl CaptureWeather {
-    fn parameters(&self) -> Result<thrum_cloud_model::Parameters, JsValue> {
-        let preset = match self.preset.as_deref() {
-            None => crate::clouds::WeatherPreset::Fair,
-            Some(name) => crate::clouds::WeatherPreset::named(name).ok_or_else(|| {
-                js_error("weather preset must be clear, fair, broken or overcast")
-            })?,
+    fn parameters(
+        &self,
+        selection: crate::CloudSelection,
+    ) -> Result<thrum_cloud_model::Parameters, JsValue> {
+        let mut parameters = match self.preset.as_deref() {
+            None if selection == crate::CloudSelection::Front => selection.default_weather(),
+            None => crate::clouds::WeatherPreset::Fair.parameters(),
+            Some(name) => crate::clouds::WeatherPreset::named(name)
+                .ok_or_else(|| js_error("weather preset must be clear, fair, broken or overcast"))?
+                .parameters(),
         };
-        let mut parameters = preset.parameters();
         parameters.time_scale = self.rate.unwrap_or(parameters.time_scale);
         if let Some(wind) = self.wind {
             parameters.wind = [wind, 0.0];
@@ -1890,6 +1894,21 @@ impl BrowserGame {
             .map_err(js_error)
     }
 
+    /// Stage the front profile for a moving or held cloud capture.
+    /// # Errors
+    /// Refuses a scene without a front or a setting above two.
+    #[cfg(feature = "proving")]
+    pub fn cloud_capture_front_quality(&mut self, value: u32) -> Result<(), JsValue> {
+        let shell = &mut self.page.shell;
+        let knob = shell
+            .host()
+            .quality_knobs()
+            .into_iter()
+            .find(|knob| knob.name.ends_with("cloud front quality"))
+            .ok_or_else(|| js_error("cloud front quality is unavailable"))?;
+        shell.set_quality_knob(&knob.name, value).map_err(js_error)
+    }
+
     /// Stage the local light selection for the cloud inspection: 0 the cache,
     /// 1 the taps, 2 alternating.
     /// # Errors
@@ -1917,6 +1936,18 @@ impl BrowserGame {
     #[cfg(feature = "proving")]
     pub fn cloud_capture_settings(&self) -> Option<String> {
         let input = game::cloud_input(&self.page.shell)?;
+        if let Some(report) = input.front_report() {
+            return Some(
+                serde_json::json!({
+                    "cloud_front_quality": report.quality,
+                    "cloud_layer_extent": report.extent,
+                    "cloud_front_parcels": report.parcels,
+                    "cloud_front_upload_bytes": report.upload_bytes,
+                    "world_light": game::cloud_selection(&self.page.shell).world_light(),
+                })
+                .to_string(),
+            );
+        }
         let layer = input.sky_products()?;
         let heaped = crate::clouds::heaped_report(input);
         let form =
@@ -1948,11 +1979,11 @@ impl BrowserGame {
     /// Queue bytes uploaded by the cloud effect for the latest submission.
     #[cfg(feature = "proving")]
     pub fn cloud_capture_upload_bytes(&self) -> Option<u64> {
-        Some(
-            game::cloud_input(&self.page.shell)?
-                .sky_products()?
-                .upload_bytes,
-        )
+        let input = game::cloud_input(&self.page.shell)?;
+        if let Some(report) = input.front_report() {
+            return Some(report.upload_bytes);
+        }
+        Some(input.sky_products()?.upload_bytes)
     }
 
     /// Trace stride actually used by the latest submitted cloud layer.

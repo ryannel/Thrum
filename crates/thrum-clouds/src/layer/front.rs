@@ -1,0 +1,430 @@
+//! A finite convective line selected instead of the fair-weather lattice.
+//! A model sample supplies all views, lighting and ground optical depth.
+mod graph;
+mod grid;
+mod prepare;
+
+use super::{EnvironmentProducts, Uniform};
+use crate::{WeatherInput, noise::Noise};
+use bytemuck::Zeroable as _;
+use grid::{Bins, Grid, Parameters};
+use thrum_cloud_model::{Front, FrontFrame, State};
+use thrum_render::{
+    atmosphere::GpuSunMapping,
+    contribution::{
+        ContributionFrame, ContributionPasses, EffectGraph, QualityError, QualityInvalidation,
+        QualityKnob, QualitySettings, SceneContribution, SceneSurface,
+    },
+    runtime::FrameError,
+};
+
+const FILL: &str = "cloud front density";
+const LIGHT: &str = "cloud front lighting";
+const SHADOW: &str = "cloud front shadow";
+const OVERLAY: &str = "cloud sky overlay";
+
+/// Statistics from the latest submitted convective sky. These are counts,
+/// independent of timestamp availability or the presentation cadence.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FrontReport {
+    /// Actual selected quality level, including any governor change.
+    pub quality: u32,
+    /// Trace rectangle in texels, before reconstruction.
+    pub extent: [u32; 2],
+    /// Number of contributing parcels at this weather tick.
+    pub parcels: usize,
+    /// Bytes written to GPU buffers during this submission.
+    pub upload_bytes: u64,
+}
+
+pub(crate) struct Sky {
+    source: Front,
+    seed: u32,
+    input: WeatherInput,
+    extent: [u32; 2],
+    quality: QualitySettings,
+    gpu: Option<Box<Gpu>>,
+}
+
+struct Kernel {
+    pipeline: wgpu::ComputePipeline,
+    group: wgpu::BindGroup,
+}
+
+struct Gpu {
+    queue: wgpu::Queue,
+    generation: u64,
+    environment: EnvironmentProducts,
+    params: wgpu::Buffer,
+    view: wgpu::Buffer,
+    parcels: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    transport: [wgpu::Texture; 2],
+    noise: Noise,
+    ground: wgpu::Texture,
+    mapping: wgpu::Buffer,
+    overlay: wgpu::Texture,
+    density: wgpu::Texture,
+    lighting: wgpu::Texture,
+    fill: Kernel,
+    light: Kernel,
+    shadow: Kernel,
+    trace: Kernel,
+    faces: wgpu::BindGroup,
+    reflect: Kernel,
+    compose: wgpu::RenderPipeline,
+    blend: wgpu::BindGroup,
+    grid: Grid,
+    bins: Bins,
+    capacity: [u32; 2],
+    active: [u32; 2],
+    field: Option<FrontFrame>,
+    previous: Option<[f32; 3]>,
+    pending: Option<[f32; 3]>,
+    report: FrontReport,
+}
+
+impl Sky {
+    fn install(&mut self, gpu: Gpu) {
+        self.input.begin_front(gpu.resources());
+        self.gpu = Some(Box::new(gpu));
+    }
+    pub(crate) fn new(
+        source: Front,
+        seed: u32,
+        extent: [u32; 2],
+        input: WeatherInput,
+    ) -> Result<Self, crate::Error> {
+        let quality=QualitySettings::new(vec![QualityKnob{
+            name:"cloud front quality".into(),
+            effect:"Cloud layer sample spacing and resolution, from economy through balanced to fine",
+            value:2,
+            range:0..=2,
+            invalidation:QualityInvalidation::EffectHistory,
+            governor_steps:Some([2,1,0]),
+        }]).map_err(|_|crate::Error::Unsupported("front quality declaration"))?;
+        Ok(Self {
+            source,
+            seed,
+            extent,
+            input,
+            quality,
+            gpu: None,
+        })
+    }
+}
+
+impl SceneContribution for Sky {
+    fn passes(&self) -> ContributionPasses {
+        ContributionPasses {
+            upload: true,
+            compute: false,
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn supports_candidate_preparation(&self) -> bool {
+        true
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn prepare_candidate(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<thrum_render::contribution::ContributionCandidate, FrameError> {
+        let (gpu, init) = self.prepare(surface)?;
+        let graph = gpu.graph();
+        Ok(thrum_render::contribution::ContributionCandidate::new(
+            self.passes(),
+            graph,
+            move |sky: &mut Self| sky.install(gpu),
+        )
+        .with_initialization(vec![init]))
+    }
+
+    fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
+        let (gpu, init) = self.prepare(surface)?;
+        surface.queue.submit([init]);
+        self.install(gpu);
+        Ok(())
+    }
+
+    fn needs_render_capacity(&self, extent: [u32; 2]) -> bool {
+        self.gpu
+            .as_ref()
+            .is_some_and(|gpu| (0..2).any(|axis| extent[axis] > gpu.capacity[axis]))
+    }
+
+    fn quality_knobs(&self) -> Vec<QualityKnob> {
+        self.quality.knobs().to_vec()
+    }
+
+    fn set_quality_knob(&mut self, name: &str, value: u32) -> Result<(), QualityError> {
+        self.quality.set(name, value)
+    }
+
+    fn commit_quality_knobs(&mut self) -> QualityInvalidation {
+        let change = self.quality.commit();
+        if change != QualityInvalidation::None
+            && let Some(gpu) = &mut self.gpu
+        {
+            gpu.previous = None;
+        }
+        change
+    }
+
+    fn effect_graph(&self) -> EffectGraph {
+        self.gpu
+            .as_deref()
+            .map_or_else(EffectGraph::default, Gpu::graph)
+    }
+
+    fn encode_upload(&mut self, _encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
+        let Some(gpu) = &mut self.gpu else { return };
+        let state = self
+            .input
+            .front_state()
+            .filter(|s| s.tick() == frame.time.tick);
+        gpu.upload(
+            frame,
+            &self.source,
+            state.as_deref(),
+            self.quality.knobs()[0].value,
+        );
+    }
+
+    fn encode_effect(
+        &mut self,
+        index: usize,
+        pass: &mut wgpu::ComputePass<'_>,
+        frame: &ContributionFrame,
+    ) {
+        let Some(gpu) = &self.gpu else { return };
+        let [w, h, d] = grid::SIZE;
+        let (kernel, groups) = match index {
+            0 => (&gpu.fill, [w / 8, h / 4, d / 4]),
+            1 => (&gpu.light, [w / 8, h / 4, d / 4]),
+            2 => (
+                &gpu.shadow,
+                [
+                    gpu.ground.width().div_ceil(8),
+                    gpu.ground.height().div_ceil(8),
+                    1,
+                ],
+            ),
+            _ => {
+                pass.set_pipeline(&gpu.reflect.pipeline);
+                pass.set_bind_group(0, gpu.environment.group(frame.exposure_side), &[]);
+                pass.set_bind_group(1, &gpu.faces, &[]);
+                pass.set_bind_group(2, &gpu.reflect.group, &[]);
+                pass.dispatch_workgroups(
+                    gpu.overlay.width().div_ceil(8),
+                    gpu.overlay.height().div_ceil(8),
+                    6,
+                );
+                return;
+            }
+        };
+        pass.set_pipeline(&kernel.pipeline);
+        pass.set_bind_group(0, &kernel.group, &[]);
+        pass.dispatch_workgroups(groups[0], groups[1], groups[2]);
+    }
+
+    fn encode_after_opaque(
+        &mut self,
+        _index: usize,
+        pass: &mut wgpu::ComputePass<'_>,
+        frame: &ContributionFrame,
+    ) {
+        if let Some(gpu) = &self.gpu {
+            pass.set_pipeline(&gpu.trace.pipeline);
+            pass.set_bind_group(0, gpu.environment.group(frame.exposure_side), &[]);
+            pass.set_bind_group(2, &gpu.trace.group, &[]);
+            pass.dispatch_workgroups(gpu.active[0].div_ceil(8), gpu.active[1].div_ceil(8), 1);
+        }
+    }
+
+    fn draw_after_opaque(
+        &self,
+        _index: usize,
+        pass: &mut wgpu::RenderPass<'_>,
+        _frame: &ContributionFrame,
+    ) {
+        if let Some(gpu) = &self.gpu {
+            pass.set_pipeline(&gpu.compose);
+            pass.set_bind_group(2, &gpu.blend, &[]);
+            pass.draw(0..3, 0..1);
+        }
+    }
+
+    fn submitted(&mut self, history_advanced: bool) {
+        if let Some(gpu) = &mut self.gpu {
+            if history_advanced {
+                gpu.previous = gpu.pending.take();
+            }
+            self.input.submitted_front(gpu.report);
+        }
+    }
+}
+
+impl Gpu {
+    fn resources(&self) -> Vec<(String, u64)> {
+        let bytes = |t: &wgpu::Texture, stride| {
+            u64::from(t.width())
+                * u64::from(t.height())
+                * u64::from(t.depth_or_array_layers())
+                * stride
+        };
+        vec![
+            ("front condensate".into(), bytes(&self.density, 4)),
+            ("front lighting".into(), bytes(&self.lighting, 4)),
+            ("front noise".into(), self.noise.bytes()),
+            (
+                "front view transport and depth".into(),
+                self.transport.iter().map(|t| bytes(t, 8)).sum(),
+            ),
+            (
+                "front Sun path".into(),
+                bytes(&self.ground, 8) + self.mapping.size(),
+            ),
+            ("front sky light".into(), bytes(&self.overlay, 8)),
+            (
+                "front bins and parcels".into(),
+                self.indices.size() + self.parcels.size(),
+            ),
+            (
+                "front view and field parameters".into(),
+                self.params.size() + self.view.size(),
+            ),
+        ]
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded active front and wrapped noise offsets fit the GPU view"
+    )]
+    fn upload(
+        &mut self,
+        frame: &ContributionFrame,
+        source: &Front,
+        state: Option<&State>,
+        quality: u32,
+    ) {
+        let sample = state.map(|s| {
+            if let Some(field) = &mut self.field {
+                source.sample_into(s, field);
+            } else {
+                self.field = Some(source.frame(s));
+            }
+            self.field.as_ref().expect("sampled this state")
+        });
+        self.bins.fill(self.grid, sample);
+        let active = !self.bins.sources.is_empty();
+        if active {
+            self.queue
+                .write_buffer(&self.parcels, 0, bytemuck::cast_slice(&self.bins.sources));
+        }
+        self.queue
+            .write_buffer(&self.indices, 0, bytemuck::cast_slice(&self.bins.indices));
+        let [nx, nz] = sample
+            .map_or([0.0, 1.0], FrontFrame::normal)
+            .map(|v| v as f32);
+        let [x, y, z] = sample
+            .filter(|_| active)
+            .map_or([0.0; 3], FrontFrame::origin)
+            .map(|v| v as f32);
+        let time = state.filter(|_| active).map_or(0.0, State::time) as f32;
+        let [sx, sy, sz] = frame
+            .environment
+            .map_or([0.0, 1.0, 0.0], |env| env.true_sun.toward_sun);
+        let (scale, step) = match quality {
+            0 => (60, 187.0),
+            1 => (80, 113.0),
+            _ => (100, 67.0),
+        };
+        self.active = std::array::from_fn(|i| {
+            (frame.render_extent[i] * scale)
+                .div_ceil(200)
+                .min(self.capacity[i].div_ceil(2))
+        });
+        let [lx, ly, lz] = self.grid.low;
+        let [dx, dy, dz] = self.grid.span;
+        let width = 32000.0;
+        let texel = width / self.ground.width() as f32;
+        let snap = |v: f32| (v / texel).floor() * texel - width * 0.5;
+        let receiver = [
+            snap(frame.camera[0]),
+            snap(frame.camera[2]),
+            width,
+            y + 580.0,
+        ];
+        let [along, lift, normal] = source.detail_velocity().map(|v| v as f32);
+        let params = Parameters {
+            origin: [x, y, z, time * 7.0],
+            direction: [nx, nz, step, 340.0],
+            minimum: [lx, ly, lz, f32::from(u8::from(active))],
+            span: [dx, dy, dz, 90000.0],
+            sun: [
+                nz * sx - nx * sz,
+                sy,
+                nx * sx + nz * sz,
+                (sy * 25.0).clamp(0.0, 1.0),
+            ],
+            receiver,
+            detail: [
+                time * along * 0.4,
+                time * lift * 0.31,
+                time * normal * 0.4,
+                0.84,
+            ],
+        };
+        let mapping = GpuSunMapping {
+            region: [
+                receiver[0],
+                receiver[1],
+                receiver[0] + width,
+                receiver[1] + width,
+            ],
+            plane_drift: [
+                receiver[3],
+                0.0,
+                0.0,
+                f32::from(u8::from(active && sy > 0.0)),
+            ],
+            path_border: [sx, sy, sz, 2400.0],
+            ..GpuSunMapping::zeroed()
+        };
+        self.report = FrontReport {
+            quality,
+            extent: self.active,
+            parcels: self.bins.sources.len(),
+            upload_bytes: self.params.size()
+                + self.view.size()
+                + self.mapping.size()
+                + size_of_val(&self.bins.sources[..]) as u64
+                + size_of_val(&self.bins.indices[..]) as u64,
+        };
+        self.pending = active.then_some([x, y, z]);
+        let past = self.previous.unwrap_or([x, y, z]);
+        let view = Uniform {
+            drift: [0.0, 0.0, x - past[0], z - past[2]],
+            temporal: [
+                u32::from(!frame.history_reset && self.previous.is_some()),
+                0,
+                1,
+                0,
+            ],
+            render_extent: frame.render_extent,
+            active_extent: self.active,
+            inverse_raster: glam::Mat4::from_cols_array_2d(&frame.view_proj)
+                .inverse()
+                .to_cols_array_2d(),
+            ..Uniform::zeroed()
+        };
+        self.queue
+            .write_buffer(&self.params, 0, bytemuck::bytes_of(&params));
+        self.queue
+            .write_buffer(&self.mapping, 0, bytemuck::bytes_of(&mapping));
+        self.queue
+            .write_buffer(&self.view, 0, bytemuck::bytes_of(&view));
+    }
+}

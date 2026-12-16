@@ -1,0 +1,369 @@
+use super::super as layer;
+use super::grid::{Bins, Parameters, SIZE};
+use super::{FILL, Gpu, Kernel, LIGHT, OVERLAY, SHADOW, Sky, grid};
+use crate::noise::{Noise, SHAPE_SIZE};
+use thrum_render::{
+    binding,
+    contribution::{AfterOpaqueKind, SceneSurface},
+    runtime::{DeviceSite, FrameError},
+};
+use wgpu::{
+    BindGroupEntry as Entry, BindingResource as Resource, ShaderStages as Stage,
+    TextureViewDimension as View,
+};
+
+fn buffer(device: &DeviceSite, name: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some(name),
+        size,
+        usage: usage | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+fn volume(device: &DeviceSite, label: &str) -> wgpu::Texture {
+    let [width, height, depth_or_array_layers] = SIZE;
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers,
+        },
+        dimension: wgpu::TextureDimension::D3,
+        mip_level_count: 1,
+        sample_count: 1,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::STORAGE_BINDING
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    })
+}
+
+fn tex(binding: u32, view: &wgpu::TextureView) -> Entry<'_> {
+    Entry {
+        binding,
+        resource: Resource::TextureView(view),
+    }
+}
+
+fn buf(binding: u32, b: &wgpu::Buffer) -> Entry<'_> {
+    Entry {
+        binding,
+        resource: b.as_entire_binding(),
+    }
+}
+
+fn sampler(binding: u32, s: &wgpu::Sampler) -> Entry<'_> {
+    Entry {
+        binding,
+        resource: Resource::Sampler(s),
+    }
+}
+
+fn kernel(
+    device: &DeviceSite,
+    label: &str,
+    entry: &str,
+    source: &str,
+    groups: &[Option<&wgpu::BindGroupLayout>],
+    entries: &[Entry<'_>],
+) -> Kernel {
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let layout = (!groups.is_empty()).then(|| {
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: groups,
+            immediate_size: 0,
+        })
+    });
+    let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
+        label: Some(label),
+        layout: layout.as_deref(),
+        module: &module,
+        entry_point: Some(entry),
+        compilation_options: wgpu::PipelineCompilationOptions::default(),
+        cache: None,
+    });
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout: &pipeline.get_bind_group_layout(if groups.is_empty() { 0 } else { 2 }),
+        entries,
+    });
+    Kernel { pipeline, group }
+}
+
+fn texture_slot(index: u32, dim: View, format: wgpu::TextureFormat) -> wgpu::BindGroupLayoutEntry {
+    binding::storage_texture(
+        index,
+        Stage::COMPUTE,
+        wgpu::StorageTextureAccess::WriteOnly,
+        format,
+        dim,
+    )
+}
+
+pub(super) fn view_source(environment: &str, overlay: bool) -> String {
+    let main = if overlay {
+        concat!(
+            include_str!("../cube.wgsl"),
+            "\n",
+            include_str!("overlay.wgsl")
+        )
+    } else {
+        include_str!("view.wgsl")
+    };
+    [
+        environment,
+        &grid::shader(),
+        include_str!("../params.wgsl"),
+        include_str!("ray.wgsl"),
+        main,
+    ]
+    .join("\n")
+}
+
+fn propagate(
+    device: &DeviceSite,
+    params: &wgpu::Buffer,
+    mid: &wgpu::TextureView,
+    lit: &wgpu::TextureView,
+    filter: &wgpu::Sampler,
+    ground: &wgpu::Texture,
+) -> (Kernel, Kernel) {
+    let light_source = grid::shader() + include_str!("light.wgsl");
+    let light = kernel(
+        device,
+        LIGHT,
+        "illuminate",
+        &light_source,
+        &[],
+        &[buf(0, params), tex(1, mid), sampler(2, filter), tex(3, lit)],
+    );
+    let shadow = kernel(
+        device,
+        SHADOW,
+        "shadow",
+        &light_source,
+        &[],
+        &[
+            buf(0, params),
+            tex(1, mid),
+            sampler(2, filter),
+            tex(
+                4,
+                &ground.create_view(&wgpu::TextureViewDescriptor::default()),
+            ),
+        ],
+    );
+
+    (light, shadow)
+}
+
+impl Sky {
+    pub(super) fn prepare(
+        &self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<(Gpu, wgpu::CommandBuffer), FrameError> {
+        let device = surface.device;
+        let environment = surface
+            .environment_products()
+            .ok_or(FrameError::InvalidState("front requires the atmosphere"))?;
+        let (ground, mapping) = surface
+            .sun_path_target()
+            .ok_or(FrameError::InvalidState("front requires a Sun path target"))?;
+        let overlay = surface
+            .sky_overlay_target()
+            .ok_or(FrameError::InvalidState(
+                "front requires a sky light target",
+            ))?;
+        let capacity = surface.render_capacity.unwrap_or(self.extent);
+        if capacity.contains(&0)
+            || surface.limits.max_texture_dimension_3d < SIZE[0]
+            || surface.limits.max_storage_buffer_binding_size < Bins::INDEX_BYTES
+        {
+            return Err(FrameError::ContributionDeviceLimit(
+                "front volume or tile storage".into(),
+            ));
+        }
+        let noise = Noise::new(device, SHAPE_SIZE, "front billows");
+        let init = noise.prepare(device, self.seed, "shape");
+        let grid = grid::Grid::new(&self.source);
+        let params = buffer(
+            device,
+            "front parameters",
+            size_of::<Parameters>() as u64,
+            wgpu::BufferUsages::UNIFORM,
+        );
+        let parcels = buffer(
+            device,
+            "front parcels",
+            Bins::SOURCE_BYTES,
+            wgpu::BufferUsages::STORAGE,
+        );
+        let indices = buffer(
+            device,
+            "front tiles",
+            Bins::INDEX_BYTES,
+            wgpu::BufferUsages::STORAGE,
+        );
+        let view = layer::parameter_buffer(device);
+        let transport = layer::prepare::transport_textures(device, capacity, false);
+        let density = volume(device, "frontal condensate");
+        let lighting = volume(device, "frontal lighting");
+        let mid = density.create_view(&wgpu::TextureViewDescriptor::default());
+        let lit = lighting.create_view(&wgpu::TextureViewDescriptor::default());
+        let filter = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("cloud field"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let fill = kernel(
+            device,
+            FILL,
+            "deposit",
+            &(grid::shader() + include_str!("fill.wgsl")),
+            &[],
+            &[
+                buf(0, &params),
+                buf(1, &parcels),
+                buf(2, &indices),
+                tex(3, &mid),
+                noise.bind(4),
+                sampler(5, &noise.sampler),
+            ],
+        );
+        let (light, shadow) = propagate(device, &params, &mid, &lit, &filter, &ground);
+        let input = layer::declaration(layer::TRACE, AfterOpaqueKind::Compute, Vec::new())
+            .input_layout(device);
+        let shared_view = |index| {
+            binding::texture(
+                index,
+                Stage::COMPUTE,
+                wgpu::TextureSampleType::Float { filterable: true },
+                View::D3,
+            )
+        };
+        let shared_filter =
+            |index| binding::sampler(index, Stage::COMPUTE, wgpu::SamplerBindingType::Filtering);
+        let profile_entry = binding::uniform(0, Stage::COMPUTE | Stage::FRAGMENT, view.size());
+        let format = wgpu::TextureFormat::Rgba16Float;
+        let slots = [
+            binding::uniform(0, Stage::COMPUTE, params.size()),
+            shared_view(1),
+            shared_filter(2),
+            shared_view(3),
+            shared_filter(4),
+            binding::uniform(5, Stage::COMPUTE, view.size()),
+            texture_slot(6, View::D2Array, format),
+            texture_slot(7, View::D2Array, format),
+        ];
+        let resources = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("front light and view"),
+            entries: &slots,
+        });
+        let reflect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("front sky light"),
+            entries: &slots[..6],
+        });
+        let targets = transport.each_ref().map(layer::stop_view);
+        let entries = [
+            buf(0, &params),
+            tex(1, &lit),
+            sampler(2, &filter),
+            noise.bind(3),
+            sampler(4, &noise.sampler),
+            buf(5, &view),
+            tex(6, &targets[0]),
+            tex(7, &targets[1]),
+        ];
+        let trace = kernel(
+            device,
+            layer::TRACE,
+            "weather_view",
+            &view_source(&environment.shader_source, false),
+            &[Some(&environment.layout), Some(&input), Some(&resources)],
+            &entries,
+        );
+        let cube_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some(OVERLAY),
+            entries: &[texture_slot(0, View::D2Array, format)],
+        });
+        let faces = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(OVERLAY),
+            layout: &cube_layout,
+            entries: &[tex(
+                0,
+                &overlay.create_view(&wgpu::TextureViewDescriptor::default()),
+            )],
+        });
+        let reflect = kernel(
+            device,
+            OVERLAY,
+            "weather_overlay",
+            &view_source(&environment.shader_source, true),
+            &[
+                Some(&environment.layout),
+                Some(&cube_layout),
+                Some(&reflect_layout),
+            ],
+            &entries[..6],
+        );
+        let (compose, blend, _) = layer::prepare::compose(
+            surface,
+            &view,
+            &transport,
+            profile_entry,
+            |i, _| {
+                binding::texture(
+                    i,
+                    Stage::FRAGMENT,
+                    wgpu::TextureSampleType::Float { filterable: false },
+                    View::D2Array,
+                )
+            },
+            &input,
+            false,
+        );
+        Ok((
+            Gpu {
+                queue: surface.queue.clone(),
+                generation: surface.generation,
+                environment,
+                params,
+                view,
+                parcels,
+                indices,
+                transport,
+                noise,
+                ground,
+                mapping,
+                overlay,
+                density,
+                lighting,
+                fill,
+                light,
+                shadow,
+                trace,
+                faces,
+                reflect,
+                compose,
+                blend,
+                grid,
+                bins: Bins::new(),
+                capacity,
+                active: [0; 2],
+                field: None,
+                previous: None,
+                pending: None,
+                report: super::FrontReport::default(),
+            },
+            init,
+        ))
+    }
+}

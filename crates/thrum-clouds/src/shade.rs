@@ -16,7 +16,7 @@ use thrum_render::{
 
 mod attribution;
 pub(crate) use attribution::{CostArm, MarchArm};
-mod graph;
+pub(crate) mod graph;
 #[cfg(target_arch = "wasm32")]
 mod observation;
 mod preparation;
@@ -141,6 +141,7 @@ struct Mailbox {
     resources: Vec<(String, u64)>,
     shape_resources: Vec<(String, u64)>,
     sky: Option<crate::SkyProducts>,
+    front: Option<crate::FrontReport>,
     shapes: Option<ShapesReport>,
     placed_map: Option<(wgpu::Texture, [f64; 2], Arc<State>)>,
     cost_work: Option<[(&'static str, u64); 7]>,
@@ -158,6 +159,29 @@ impl WeatherInput {
             .map_err(|_| Error::InputUnavailable)?
             .field_overlay = overlay;
         Ok(())
+    }
+
+    /// Resolved settings and cost inputs for the last submitted convective line.
+    pub fn front_report(&self) -> Option<crate::FrontReport> {
+        self.0.lock().ok()?.front
+    }
+
+    pub(crate) fn begin_front(&self, resources: Vec<(String, u64)>) {
+        if let Ok(mut mailbox) = self.0.lock() {
+            mailbox.resources = resources;
+            mailbox.front = None;
+            mailbox.sky = None;
+        }
+    }
+
+    pub(crate) fn submitted_front(&self, report: crate::FrontReport) {
+        if let Ok(mut mailbox) = self.0.lock() {
+            mailbox.front = Some(report);
+        }
+    }
+
+    pub(crate) fn front_state(&self) -> Option<Arc<State>> {
+        self.1.0.lock().ok()?.state.clone()
     }
 
     fn frame_input(&self) -> Option<(PublishedWeather, crate::FieldOverlay)> {
@@ -366,6 +390,22 @@ impl Shade {
         self.input = input;
         self
     }
+    /// Select a moving convective line for the visible sky, light and Sun path.
+    /// The caller sets up the scene with this shade's provider, input and sky overlay.
+    ///
+    /// # Errors
+    /// Requires a visible sky without a second source of condensate.
+    pub fn into_front(
+        self,
+        source: thrum_cloud_model::Front,
+    ) -> Result<impl SceneContribution, Error> {
+        let sky = self
+            .sky
+            .filter(|_| self.ground.is_none() && self.shapes.is_none())
+            .ok_or(Error::Unsupported("weather front requires a dedicated sky"))?;
+        crate::layer::front::Sky::new(source, self.config.seed, sky.extent, self.input)
+    }
+
     /// Declare the shared GPU field in the scene before preparing it.
     /// # Errors
     /// Rejects an empty target extent.

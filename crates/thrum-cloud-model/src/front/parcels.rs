@@ -66,7 +66,7 @@ impl Cell {
         // Each pulse starts at its own time and keeps a connected stem. The
         // rising heads lean with the integrated differential wind during ascent.
         let cap = self.ascent.cap;
-        let lifetime = self.ascent.cap_time().unwrap_or(age);
+        let lifetime = self.ascent.duration();
         for (lag, side) in [(0.0, 0.0), (125.0, -0.68), (285.0, 0.67)] {
             let stage = age - lag;
             let reach = (self.ascent.height(stage) - base) * convection;

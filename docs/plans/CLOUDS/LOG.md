@@ -1838,3 +1838,4 @@ Took the frame-rate suggestion. Each full-screen receipt records the game’s 12
 ## Convective weather
 
 - 2026-12-16. The owner asked for approaching fronts, towering storms, rolling clouds and clearing skies. Keep the existing fair-weather work and shared Sun products. The new [convective profile](DESIGN.md#a-storm-moving-across-the-valley) starts with a headless field and point queries. Test the same geography in motion next. No change to the forest rain receipts.
+- 2026-12-16. The [moving field](DESIGN.md#cost-and-ownership) uses one deposited bank for illumination, shadows, reflection and visible transport. In the first crossing the underside developed bright ledges where lit clear cells mixed with a dark base. Weighting the filtered light by local mass and keeping fine density inside cloud support removed those ledges in the same view. The camera still needs to see more relief underneath. The profile remains opt-in.

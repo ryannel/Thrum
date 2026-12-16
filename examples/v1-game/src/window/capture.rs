@@ -1823,6 +1823,16 @@ fn write_runtime_report(
         );
     }
     if setup.clouds != crate::CloudSelection::Off {
+        if let Some(report) = driver
+            .host()
+            .cloud_cost_input()
+            .and_then(thrum_clouds::WeatherInput::front_report)
+        {
+            result["cloud_layer_extent"] = json!(report.extent);
+            result["cloud_front_quality"] = json!(report.quality);
+            result["cloud_front_parcels"] = json!(report.parcels);
+            result["cloud_front_upload_bytes"] = json!(report.upload_bytes);
+        }
         result["cloud_selection"] = json!({
             "mode": format!("{:?}", setup.clouds),
             "coverage": setup.cloud_weather.coverage,

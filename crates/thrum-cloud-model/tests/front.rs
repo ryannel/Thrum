@@ -206,3 +206,71 @@ fn rejects_bad_inputs_and_clear_control_removes_all_constituents() {
     }
     assert_eq!(front.frame(&weather).parcels(), []);
 }
+
+#[test]
+fn the_fixed_domain_contains_every_active_support_including_shear_and_fallout() {
+    for (seed, air) in [
+        (39, AIR),
+        (
+            77,
+            Sounding {
+                dew_point: 25.0,
+                cap: 1000.0,
+                shear: [-60.0, 60.0],
+                ..AIR
+            },
+        ),
+        (
+            7,
+            Sounding {
+                dew_point: -15.0,
+                lapse_rate: 10.0,
+                cap: 16000.0,
+                shear: [60.0, -60.0],
+                ..AIR
+            },
+        ),
+        (
+            122,
+            Sounding {
+                lapse_rate: 4.5,
+                ..AIR
+            },
+        ),
+    ] {
+        let front = Front::new(
+            seed,
+            air,
+            ColdPool {
+                direction: [-1.0, 2.0],
+                ..POOL
+            },
+        )
+        .unwrap();
+        let [lo, hi] = front.bounds();
+        let mut frame = front.frame(&state(-500.0));
+        let mut occupied = false;
+        for t in (-500..4000).step_by(23) {
+            front.sample_into(&state(f64::from(t)), &mut frame);
+            occupied |= !frame.parcels().is_empty();
+            assert!(frame.parcels().len() <= Front::MAX_PARCELS);
+            for p in frame.parcels() {
+                for axis in 0..3 {
+                    let bottom = p.centre[axis] - p.radii[axis];
+                    let top = p.centre[axis] + p.radii[axis];
+                    assert!(
+                        p.radii[axis] > 0.0 && top <= hi[axis] + 1e-8,
+                        "{seed} {axis} {t} {hi:?} {p:?}"
+                    );
+                    let lower = if axis == 1 {
+                        bottom.max(p.floor)
+                    } else {
+                        bottom
+                    };
+                    assert!(lower >= lo[axis] - 1e-8, "{seed} {axis} {t} {lo:?} {p:?}");
+                }
+            }
+        }
+        assert!(occupied);
+    }
+}

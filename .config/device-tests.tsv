@@ -470,6 +470,7 @@ thrum-cloud-model::it	forest_phase::replay_matches_through_f1_pause_hold_and_jum
 thrum-cloud-model::it	front::rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rejects_bad_inputs_and_clear_control_removes_all_constituents	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::sampling_is_repeatable_and_transport_tracks_committed_wind	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::the_fixed_domain_contains_every_active_support_including_shear_and_fallout	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_same_lift_can_produce_clear_air_a_low_bank_or_deep_convection	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::upper_wind_deflects_anvil_and_keeps_surface_position	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	ground_absent::absent_and_zero_are_bit_identical_for_cells_deck_and_placed	cpu	workspace	crates/thrum-cloud-model/tests/ground_absent.rs
@@ -518,6 +519,8 @@ thrum-cloud-model::it	visibility::footprint_sum_survives_erosion_scale_rotation_
 thrum-cloud-model::it	visibility::ground_integrals_range_and_cell_quadrature	cpu	workspace	crates/thrum-cloud-model/tests/visibility.rs
 thrum-cloud-model::it	visibility::identical_footprints_do_not_make_identical_visibility	cpu	workspace	crates/thrum-cloud-model/tests/visibility.rs
 thrum-clouds	ground::tests::ground_density_records_match_the_shader	cpu	workspace	crates/thrum-clouds/src/ground.rs
+thrum-clouds	layer::front::grid::tests::tile_index_lists_every_intersecting_support_and_clears_on_reset	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
+thrum-clouds	layer::front::grid::tests::view_lighting_and_deposition_shaders_agree_on_the_gpu_records	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_storage_changes	device	workspace	crates/thrum-clouds/src/layer/tests/history.rs
 thrum-clouds	layer::tests::refresh_cycle_equal_cycle_change_over_different_tick_counts_decides_alike	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::refresh_cycle_keeps_stride_two_and_history_through_5s_ramp_at_60_and_120_hz	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs

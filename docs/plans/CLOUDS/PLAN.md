@@ -9,16 +9,10 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Weather-front delivery
 
-The [16 December front](DESIGN.md#a-storm-moving-across-the-valley) is owner-directed work alongside
-the numbered fair-weather plan. Keep the existing cost and gameplay checks and their downstream
-dependencies. Qualify the frontal profile independently in this order.
+Qualify the [moving front](DESIGN.md#a-storm-moving-across-the-valley) independently of the
+fair-weather packages below. Compare approaching rain, rolling motion, shadow, reflection and
+breakup on Metal and Chrome, then measure each setting with capture off.
 
-1. Reproduce the same storm from committed time and inputs. Compare dry, stable and moist unstable
-   columns. Check wind transport, shear, precipitation lag and decay without a GPU.
-2. Follow the front over a fixed landmark. Inspect the cloud volume, the moving ground shadow and
-   the reflection together, including when a camera reverses direction.
-3. Inspect the arrival and breakup from ground level on Metal and Chrome. Record separate elapsed
-   motion and capture-off timing runs, cold and warm cost, quality settings and unresolved faults.
 
 ## Open for the human
 
