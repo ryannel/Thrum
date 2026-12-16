@@ -340,6 +340,16 @@ def validate_source(output, manifest, runtime):
     return validate_runtime(runtime, report['bytes'] if report is not None else None, frame_bytes)
 
 
+def cloud_observer_hz(args, observer_only, clouds_observer):
+    """Override only the offscreen opportunity clock in the cloud timing control."""
+    hz = getattr(args, 'cloud_observer_hz', None)
+    if hz is None:
+        return None
+    if not (clouds_observer and observer_only and args.mode == 'realtime' and hz in (60, 120)):
+        raise ValueError('--cloud-observer-hz requires a realtime clouds-inspect --observer-only take at 60 or 120 Hz')
+    return hz
+
+
 def run(args):
     output = args.output.resolve()
     if args.finalize:
@@ -361,6 +371,7 @@ def run(args):
     observer_only = getattr(args, "observer_only", False) or args.case == "sprites-field-cost"
     governed = os.environ.get("THRUM_GOVERNOR") == "on"
     clouds_observer = args.case == "clouds-inspect" and args.scene in ("valley", "vegetation")
+    requested_hz = cloud_observer_hz(args, observer_only, clouds_observer)
     if observer_only and (args.case not in ("exit-route", "forest-route", "exit-drift", "content-edits", "sprites-field-cost", "rain-cost")
                           and not (governed and args.case == "route") and not clouds_observer
                           or args.mode != "realtime"):
@@ -435,6 +446,10 @@ def run(args):
     manifest['screen_recording_preflight_error'] = manifest['permission_before']['error']
     environment = dict(background_launch.environment(), THRUM_CAPTURE_RUNTIME=str(output), THRUM_CAPTURE_CASE=args.case, THRUM_CAPTURE_MODE=args.mode, THRUM_CAPTURE_SOURCE=args.source, THRUM_CAPTURE_RUNTIME_PARAMS=str(args.params.resolve()))
     environment['THRUM_CAPTURE_ADMISSION'] = manifest['admission_policy']
+    environment.pop('THRUM_CAPTURE_CLOUD_HZ', None)
+    if requested_hz is not None:
+        manifest['cloud_observer_hz'] = requested_hz
+        environment['THRUM_CAPTURE_CLOUD_HZ'] = str(requested_hz)
     if observer_only:
         environment['THRUM_CAPTURE_OBSERVER_ONLY'] = '1'
     else:
@@ -530,6 +545,8 @@ def run(args):
         if returncode:
             raise ValueError(f"game failed: exit {returncode}; see stderr.txt")
         runtime = json.loads((output / "runtime.json").read_text())
+        if requested_hz is not None and runtime.get('requested_hz') != requested_hz:
+            raise ValueError('cloud observer clock differs from request')
         if runtime.get('observer_only', False) != observer_only:
             raise ValueError('capture observer arm differs from request')
         if runtime.get('admission_policy', 'omit') != manifest['admission_policy']:
@@ -652,6 +669,8 @@ if __name__ == "__main__":
     parser.add_argument("--finalize", action="store_true", help="decode/hash and finalize a previously recorded session")
     parser.add_argument("--verify-only", action="store_true", help="verify every original RGBA hash without PNG/movie duplicates")
     parser.add_argument("--profile", action="store_true", help="separate CPU sample arm; includes preparation/warmup")
+    parser.add_argument("--cloud-observer-hz", type=int, choices=(60, 120),
+                        help="clouds-inspect capture-off opportunity clock, leaving the world tick unchanged")
     parser.add_argument("--observer-only", action="store_true", help="leave the capture tap off during realtime exit motion")
     parser.add_argument("--mode", choices=["realtime", "fixed", "still"], default="realtime")
     parser.add_argument('--extent', type=int, nargs=2, default=[1920,1080], metavar=('WIDTH','HEIGHT'))

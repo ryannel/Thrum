@@ -1191,7 +1191,19 @@ async fn record(
     };
     // Match the 60 Hz world and Chrome motion take. The native window and
     // existing 120 Hz capture scenarios keep their own opportunity cadence.
-    let requested_hz = capture_hz(scenario, motion_capture);
+    let requested_hz = match crate::content::launch_value("THRUM_CAPTURE_CLOUD_HZ").as_deref() {
+        Err(std::env::VarError::NotPresent) => capture_hz(scenario, motion_capture),
+        Ok(hz) if scenario == "clouds-inspect" && observer_only && motion_capture => match hz {
+            "60" => 60,
+            "120" => 120,
+            _ => return Err("cloud observer supports 60 or 120 Hz".to_owned()),
+        },
+        _ => {
+            return Err(
+                "cloud observer clock requires an observer-only clouds-inspect take".to_owned(),
+            );
+        }
+    };
     let mut quality_trace = Vec::new();
     if governed
         && !driver

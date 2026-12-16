@@ -6,7 +6,7 @@
 
 fn coarse_sigma(sample: vec3<f32>) -> f32 {
     let amount = max(sample.r, sample.g*0.68);
-    return 0.009 * smoothstep(0.072,0.73,amount) + sample.b * 0.00049;
+    return 0.009 * smoothstep(0.072,0.73,amount) + sample.b * (1.0-amount) * 0.00067;
 }
 
 fn towards_light(uv: vec3<f32>, ray: vec3<f32>) -> f32 {
@@ -23,6 +23,35 @@ fn towards_light(uv: vec3<f32>, ray: vec3<f32>) -> f32 {
     return depth;
 }
 
+// A zenith column alone leaves every upward-facing obstruction at
+// the same brightness under a thick deck. Sample the space between
+// the rolls from four oblique directions as well. Diffuse transport
+// decays more slowly than the unscattered beam.
+fn open_sky(uv:vec3<f32>,direction:vec3<f32>)->f32 {
+    let vector=direction/storm.span.xyz;
+    var path=0.0;
+    var stride=235.0;
+    var distance=0.0;
+    var near=0.0;
+    for(var i=0u;i<7u && path<33.0;i++){
+        let at=uv+vector*(distance+0.5*stride);
+        path+=stride*coarse_sigma(textureSampleLevel(bank,linear_clamp,at,0.0).rgb);
+        if i==1u {near=path;}
+        distance+=stride;
+        stride*=1.53;
+    }
+    return 0.74/(1.0+0.21*path)+0.26/(1.0+0.67*near);
+}
+
+fn sky_access(uv:vec3<f32>)->f32 {
+    let up=open_sky(uv,vec3(0.0,1.0,0.0));
+    let sides=open_sky(uv,vec3( 0.94,0.341,0.0))
+             +open_sky(uv,vec3(-0.94,0.341,0.0))
+             +open_sky(uv,vec3(0.0,0.341, 0.94))
+             +open_sky(uv,vec3(0.0,0.341,-0.94));
+    return up*0.24+sides*0.19;
+}
+
 @compute @workgroup_size(8,4,4)
 fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=textureDimensions(light_field);
@@ -30,15 +59,18 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     let c=textureLoad(bank,id,0).rgb;
     let water=max(c.x,0.68*c.y);
     var beam=1.0;
-    var zenith=1.0;
-    let mass=water+c.z;
+    var access=1.0;
+    // The volumes can overlap at cloud base. Rain fills the remaining
+    // fraction, keeping the mass and both weighted paths in unorm range.
+    let rain=c.z*(1.0-water);
+    let mass=water+rain;
     if mass>0.0 {
         beam=exp(-0.15*towards_light(uv,storm.sun.xyz));
-        zenith=exp(-0.105*towards_light(uv,vec3(0.0,1.0,0.0)));
+        access=sky_access(uv);
     }
     // Filter the light weighted by the local mass. Clear neighbours must
     // not leak sunlight into a deeply shadowed base or a rain shaft.
-    textureStore(light_field,id,vec4(water,beam*mass,zenith*mass,c.z));
+    textureStore(light_field,id,vec4(water,beam*mass,access*mass,rain));
 }
 
 @compute @workgroup_size(8,8)

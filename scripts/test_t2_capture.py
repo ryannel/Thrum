@@ -9,11 +9,26 @@ import unittest
 from unittest.mock import patch
 
 from capture_v1_simulator import export_session
-from capture_v1_runtime import validate_runtime
+from capture_v1_runtime import cloud_observer_hz, validate_runtime
 from compare_v1_pixels import compare, load_pixels
 from cooked_draw_ios_sim import console_witness
 from cooked_draw_sim_launcher import validate_preflights
 from t2_writer_probe import FRAME_BYTES, package
+
+
+class CloudObserverClock(unittest.TestCase):
+    def test_only_a_realtime_cloud_timing_control_accepts_an_override(self):
+        from types import SimpleNamespace
+        self.assertIsNone(cloud_observer_hz(SimpleNamespace(), False, False))
+        for hz in (60, 120):
+            args = SimpleNamespace(mode='realtime', cloud_observer_hz=hz)
+            self.assertEqual(cloud_observer_hz(args, True, True), hz)
+        for hz, mode, observer, clouds in [(90, 'realtime', True, True),
+                                           (120, 'fixed', True, True),
+                                           (120, 'realtime', False, True),
+                                           (120, 'realtime', True, False)]:
+            with self.assertRaisesRegex(ValueError, 'cloud-observer-hz'):
+                cloud_observer_hz(SimpleNamespace(mode=mode, cloud_observer_hz=hz), observer, clouds)
 
 
 class SimulatorConsoleSetup(unittest.TestCase):

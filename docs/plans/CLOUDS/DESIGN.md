@@ -275,6 +275,15 @@ two linear passes. The portable compute path deposits into RGBA8 and builds anot
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.
 Weight the two interpolated light paths by local condensate to avoid bright seams against clear air.
+Direct light follows the Sun through the deposit. A zenith and four slant paths
+estimate how much diffuse light can reach the sides of each billow. Cache both with
+the local mass. Rain occupies the remaining fraction in a mixed cell. On a view ray
+use the sky lookup on two rings about the zenith, each with six azimuths relative
+to the Sun. Mirrored samples share a lookup. This avoids treating one bright horizon
+direction as the colour of the entire sky at sunset. Interpolate the atmosphere's Sun
+irradiance between three heights. Successive orders broaden the phase and shorten
+the effective light path, following the [Frostbite scattering approximation](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf#page=41).
+The two detail scales modulate escape locally. This is approximate transport.
 A separate ground projection writes the existing Sun optical-depth product. The sky-light cube
 and the depth-limited player view read the same filtered field. Only the player view takes the
 camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.

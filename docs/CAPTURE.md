@@ -317,7 +317,11 @@ On Mac set `THRUM_CLOUD_FRONT_QUALITY` to 0, 1 or 2. In Chrome captures select
 profile, parcel count and upload bytes in `runtime.json`. For capture-off timings, repeat
 the moving inspection with `--observer-only` on Mac or `--control off` and
 `"pass_timings": true` in the Chrome view. Keep the render scale, weather start, camera,
-extent, governor and take fixed within a comparison.
+extent, governor and take fixed within a comparison. For a Metal capture-off test at
+120 opportunities per second add `--cloud-observer-hz 120` to the realtime `clouds-inspect`
+control. This changes only the offscreen opportunity clock. Check `requested_hz` in the
+runtime record and count submissions over elapsed time. The 60 Hz simulation tick,
+ordinary motion recordings and physical display cadence are separate.
 
 Select `THRUM_CLOUDS=world-light` for the sky overlay in reflections and diffuse light,
 and for cloud-scaled aerial in-scatter in scenes without the view volume. The

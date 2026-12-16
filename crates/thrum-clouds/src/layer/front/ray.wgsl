@@ -22,6 +22,27 @@ fn phase_hg(g:f32, mu:f32) -> f32 {
     return 0.07957747*(1.0-g*g)*inverseSqrt(v*v*v);
 }
 
+// Integrate the upper hemisphere with two Gauss nodes in elevation
+// cosine and six midpoints around each ring. The clear sky LUT is
+// symmetric about the solar plane, so paired directions share a lookup.
+// Moving with the Sun avoids bright flashes as its aureole crosses a tap.
+fn sky_ring(axis:vec2<f32>, up:f32)->vec3<f32>{
+    let horizontal=axis*sqrt(1.0-up*up);
+    let tangent=vec2(-horizontal.y,horizontal.x);
+    let near=tangent*0.5+horizontal*0.8660254;
+    let far=tangent*0.5-horizontal*0.8660254;
+    return environment_clear_sky_radiance(vec3(near.x,up,near.y))
+          +environment_clear_sky_radiance(vec3(tangent.x,up,tangent.y))
+          +environment_clear_sky_radiance(vec3(far.x,up,far.y));
+}
+
+fn sky_incident()->vec3<f32>{
+    let sun=atmosphere.sun_lux.xz;
+    let radius=length(sun);
+    let axis=select(vec2(1.0,0.0),sun/max(radius,1e-6),radius>1e-6);
+    return (sky_ring(axis,0.21132486)+sky_ring(axis,0.78867513))*(1.0/6.0);
+}
+
 fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coarse:bool) -> Passage {
     let origin=frontal_position(camera,storm);
     let ray=frontal_direction(direction,storm);
@@ -29,15 +50,17 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let end=min(limit,bounds.y);
     var total=Passage(vec3(0.0),1.0,0.0);
     if end<=bounds.x || storm.minimum.w==0.0 {return total;}
-    let sun=atmosphere.sun_lux.xyz;
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
-    let phase=0.76*phase_hg(0.69,mu)+0.24*phase_hg(-0.3,mu);
-    let diffuse_phase=phase_hg(0.26,mu);
-    let top_sun=sun_irradiance(vec3(camera.x,storm.origin.y+9700.0,camera.z));
-    let low_sun=sun_irradiance(vec3(camera.x,storm.origin.y+1400.0,camera.z));
-    let sky=environment_clear_sky_radiance(normalize(vec3(-0.53*sun.x,1.0,-0.53*sun.z)));
-    let horizon=environment_clear_sky_radiance(normalize(vec3(0.15+sun.x,0.16,sun.z)));
-    let ambient=mix(sky,horizon,0.23);
+    // Scattering orders broaden and photons find shorter paths as
+    // directionality is lost. Evaluate each normalised phase once per ray.
+    let phase=0.84*phase_hg(0.74,mu)+0.16*phase_hg(-0.27,mu);
+    let secondary=0.61*phase_hg(0.47,mu);
+    let diffuse=0.34*phase_hg(0.22,mu);
+    let ambient=sky_incident();
+    let datum=vec3(camera.x,storm.origin.y,camera.z);
+    let low_sun=sun_irradiance(datum+vec3(0.0,550.0,0.0));
+    let mid_sun=sun_irradiance(datum+vec3(0.0,3700.0,0.0));
+    let top_sun=sun_irradiance(datum+vec3(0.0,11300.0,0.0));
     let base_step=select(storm.direction.z,storm.direction.w,coarse);
     let step_limit=select(252u,88u,coarse);
     var distance=bounds.x;
@@ -68,26 +91,35 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             // Columnar streaks travel with the storm rather than the eye.
             let veil=textureSampleLevel(billows,periodic_filter,
                 vec3(p.x,p.y*0.18+storm.origin.w*0.18,p.z)/9500.0,0.0);
-            rain*=0.65+0.72*veil.r;
+            rain*=0.30+1.4*smoothstep(0.16,0.78,veil.r);
         }
-        let sigma=0.009*cloud_mass+0.00049*rain;
+        let sigma=0.009*cloud_mass+0.00067*rain;
         if sigma<=0.0 { continue; }
-        let solar=mix(low_sun,top_sun,altitude);
+        let solar=mix(mix(low_sun,mid_sun,clamp((p.y-550.0)/3150.0,0.0,1.0)),
+                      top_sun,clamp((p.y-3700.0)/7600.0,0.0,1.0));
         let direct=min(1.0,field.g/support);
         let sky_view=min(1.0,field.b/support);
         // The large transport is cached. Near a billow, resolve the light
         // gradient that a filtered light voxel does not retain.
         var relief=1.0;
+        var skylight=sky_view;
         if !coarse && cloud_mass>0.001 {
             let neighbor=textureSampleLevel(billows,periodic_filter,(uvw+storm.sun.xyz*128.0)/3120.0,0.0);
-            relief=clamp(1.0+1.45*(small.r-neighbor.r),0.36,1.52);
+            // Skylight illuminates a broad solid angle. Use the larger
+            // shape here to avoid stippling the shadowed side of the bank.
+            let above=textureSampleLevel(billows,periodic_filter,(flow+vec3(0.0,340.0,0.0))/7600.0,0.0);
+            let fine=textureSampleLevel(billows,periodic_filter,(uvw+vec3(0.0,165.0,0.0))/3120.0,0.0);
+            let slope=0.58*(large.r-above.r)+0.42*(small.r-fine.r);
+            let local=clamp(1.0+1.4*slope,0.50,1.55);
+            relief=clamp(1.0+1.5*(small.r-neighbor.r),0.35,1.55);
+            skylight=min(1.0,sky_view*local);
         }
-        let beam=pow(direct,6.65)*relief;
-        let multiple=pow(direct,1.7)*0.073*relief+0.042*direct;
-        let lit_cloud=solar*(beam*phase+multiple*(0.62+diffuse_phase*4.8))
-                    + ambient*(0.17+0.62*sky_view+0.14*altitude);
-        let lit_rain=ambient*(0.28+0.38*sky_view)+solar*phase*direct*0.35;
-        let source=mix(lit_cloud,lit_rain,clamp(0.00049*rain/sigma,0.0,1.0));
+        let beam=pow(direct,6.66667)*relief;
+        let scattered=secondary*pow(direct,2.8)*relief+diffuse*direct+0.014*sqrt(direct);
+        let lit_cloud=solar*(beam*phase+scattered)
+                    +ambient*(0.038+0.77*skylight*sqrt(skylight)+0.035*altitude);
+        let lit_rain=ambient*(0.18+0.55*sky_view)+solar*phase*direct*0.42;
+        let source=mix(lit_cloud,lit_rain,clamp(0.00067*rain/sigma,0.0,1.0));
         let opacity=1.0-exp(-sigma*min(advance,end-distance+advance));
         let removed=total.transmission*opacity;
         total.light+=removed*source;
