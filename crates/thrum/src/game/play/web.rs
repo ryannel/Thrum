@@ -96,11 +96,11 @@ pub(super) fn launch(game: Game) -> Result {
                     "setting_clamps": outcome.setting_clamps.iter().map(super::super::reload::SettingClamp::diagnostic).collect::<Vec<_>>(),
                     "tick": game.committed_tick(),
                 });
-                let _ = Reflect::set(
+                drop(Reflect::set(
                     &window,
                     &"thrumReloadOutcome".into(),
                     &JsValue::from_str(&summary.to_string()),
-                );
+                ));
                 game
             } else if entry.is_some() {
                 let resume = Reflect::get(&window, &"thrumRestartRecord".into())
