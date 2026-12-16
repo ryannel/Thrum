@@ -55,7 +55,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.history_reset_pending = super::ViewDiscontinuity::CameraCut;
         self.upload_reset_pending = true;
         self.visual_owner = Arc::new(());
-        self.generation = self.generation.saturating_add(1);
         Ok(())
     }
 
