@@ -51,7 +51,7 @@ fn admit_lens_face(a: VertexOut, b: VertexOut, c: VertexOut) {
     let hi = max(a.world.xz, max(b.world.xz, c.world.xz));
     let pad = max(max(abs(lo), abs(hi)), vec2(1.0)) * 0.000001;
     if any(hi + pad < lens_work.bounds.xy) || any(lo - pad > lens_work.bounds.zw) { return; }
-    if SHAFTS_USE_LENS_CEILING &&
+    if USE_LENS_CEILING &&
         max(a.world.y, max(b.world.y, c.world.y)) >= lens_work.wet_floor {
         atomicOr(&lens_write.may_be_wet, 1u);
     }
@@ -74,7 +74,8 @@ fn lens_cross(a: vec2<f32>, b: vec2<f32>) -> f32 {
     return a.x * b.y - a.y * b.x;
 }
 
-fn lens_face_height(face: LensFace, point: vec2<f32>, current: f32) -> f32 {
+fn lens_face_cut(face: LensFace, eye: vec3<f32>, current: f32) -> f32 {
+    let point = eye.xz;
     let ab = face.b.xz - face.a.xz;
     let ac = face.c.xz - face.a.xz;
     let at = point - face.a.xz;
@@ -89,23 +90,35 @@ fn lens_face_height(face: LensFace, point: vec2<f32>, current: f32) -> f32 {
     let rest_b = vec2(face.b.w, face.rest_z.y);
     let rest_c = vec2(face.c.w, face.rest_z.z);
     let rest = rest_a + b * (rest_b-rest_a) + c * (rest_c-rest_a);
-    return lens_sheet_height(face, vec3(1.0 - b - c, b, c), point, rest, height, current);
+    let weights = vec3(1.0 - b - c, b, c);
+    if !LENS_PLUNGING {
+        return lens_sheet_height(face, weights, point, rest, height, current);
+    }
+    // The highest wet point is a useful support query, but a lens between
+    // trough and lip sees air. Orient the nearest crossing by the change
+    // of winding from rest to world. Ring diagonals have opposite windings.
+    // Shared edges may appear twice, so counting face hits modulo two fails.
+    let y = lens_sheet_height(face, weights, point, rest, height, -1e30);
+    let delta = y - eye.y;
+    if abs(delta) >= abs(current) { return current; }
+    let rest_det = lens_cross(rest_b - rest_a, rest_c - rest_a);
+    return select(delta, -delta, determinant * rest_det < 0.0);
 }
 
-fn highest_lens_face(point: vec2<f32>) -> f32 {
-    var highest = -1e30;
+fn lens_boundary(eye: vec3<f32>) -> f32 {
+    var cut = -1e30;
     if lens_faces.count <= arrayLength(&lens_faces.faces) {
         for (var i = 0u; i < lens_faces.count; i++) {
-            highest = lens_face_height(lens_faces.faces[i], point, highest);
+            cut = lens_face_cut(lens_faces.faces[i], eye, cut);
         }
     } else {
         // A densely folded footprint can exceed the compact face buffer.
         // Resolve that pixel from the same submitted vertices and topology.
         for (var cell = 0u; cell < lens_work.count.x; cell++) {
             let nodes = lens_vertices(cell);
-            highest = lens_face_height(lens_face(nodes[0], nodes[2], nodes[1]), point, highest);
-            highest = lens_face_height(lens_face(nodes[1], nodes[2], nodes[3]), point, highest);
+            cut = lens_face_cut(lens_face(nodes[0], nodes[2], nodes[1]), eye, cut);
+            cut = lens_face_cut(lens_face(nodes[1], nodes[2], nodes[3]), eye, cut);
         }
     }
-    return highest;
+    return select(cut, eye.y + cut, LENS_PLUNGING);
 }

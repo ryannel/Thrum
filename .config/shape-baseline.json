@@ -317,6 +317,7 @@
         "examples/water/tests/capabilities_gpu.rs": 3,
         "examples/water/tests/carriage_gpu.rs": 5,
         "examples/water/tests/caustic_field_gpu.rs": 2,
+        "examples/water/tests/caustic_night_gpu.rs": 1,
         "examples/water/tests/caustic_receivers_gpu.rs": 3,
         "examples/water/tests/channel_gpu.rs": 2,
         "examples/water/tests/cloud_shade_gpu.rs": 2,
@@ -336,6 +337,7 @@
         "examples/water/tests/held_frames_gpu.rs": 3,
         "examples/water/tests/inland_floating_gpu.rs": 2,
         "examples/water/tests/knobs_gpu.rs": 2,
+        "examples/water/tests/lens_admission_gpu.rs": 2,
         "examples/water/tests/lens_gpu.rs": 12,
         "examples/water/tests/lens_review/mod.rs": 9,
         "examples/water/tests/lens_review/optical_sources.rs": 7,
@@ -350,7 +352,7 @@
         "examples/water/tests/proof_gpu.rs": 1,
         "examples/water/tests/puddles_gpu.rs": 1,
         "examples/water/tests/rain_bands_gpu.rs": 5,
-        "examples/water/tests/rain_capabilities_gpu.rs": 6,
+        "examples/water/tests/rain_capabilities_gpu.rs": 2,
         "examples/water/tests/rain_controls_gpu.rs": 1,
         "examples/water/tests/rain_mirror_gpu.rs": 7,
         "examples/water/tests/rain_selection_gpu.rs": 1,
@@ -375,7 +377,8 @@
         "examples/water/tests/wake_scene_gpu.rs": 4,
         "examples/water/tests/wet_look_gpu.rs": 1,
         "examples/water/tests/wet_provider_gpu.rs": 2,
-        "examples/water/tests/wet_shore_gpu.rs": 2
+        "examples/water/tests/wet_shore_gpu.rs": 2,
+        "examples/water/tests/window_grow_gpu.rs": 1
       }
     },
     "evidence-path": {

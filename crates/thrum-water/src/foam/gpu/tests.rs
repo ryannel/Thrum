@@ -26,6 +26,7 @@ fn foam_settings_match_the_shader_layout() {
             components,
             window,
             hold,
+            strikes,release,
         )],
     );
 }

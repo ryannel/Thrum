@@ -82,10 +82,10 @@ var<workgroup> swash_lanes: array<SurfMoments, QUERY_WIDTH>;
 fn merge_moments(a: SurfMoments, b: SurfMoments) -> SurfMoments {
     return SurfMoments(a.field + b.field, a.rate + b.rate,
         a.re_vector + b.re_vector, a.im_vector + b.im_vector,
-        a.horizontal + b.horizontal, a.variance + b.variance);
+        a.horizontal + b.horizontal, a.variance + b.variance, a.pulse + b.pulse);
 }
 
-fn parallel_displacement(point: QueryPoint, rest: vec2<f32>, lane: u32, enabled: bool) -> vec3<f32> {
+fn parallel_displacement(point: QueryPoint, rest: vec2<f32>, lane: u32, enabled: bool, velocity: bool) -> vec3<f32> {
     let wave = lane % WAVE_LANES;
     let row = MapRow(point.level_current_bed.xyz, point.gains);
     let chop = settings.lengths_chop.w;
@@ -116,7 +116,8 @@ fn parallel_displacement(point: QueryPoint, rest: vec2<f32>, lane: u32, enabled:
     }
     var result = vec3(0.0);
     if wave == 0u && column.valid {
-        result = surf_column_result(column, rest, row, chop, wave_lanes[lane], swash_lanes[lane]).displacement;
+        let solution = surf_column_result(column, rest, row, chop, wave_lanes[lane], swash_lanes[lane]);
+        result = select(solution.displacement, solution.transport, velocity);
     }
     workgroupBarrier();
     return result;
@@ -135,7 +136,7 @@ fn sample_coarse_wide(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_in
     let coord = grid.xy + vec2(i32(index % width), i32(index / width));
     let rest = vec2<f32>(coord) * (surf.coarse.x * surf.controls.z);
     let valid = index < job.w && (mask & 2u) != 0u;
-    let displacement = parallel_displacement(point, rest, lane, valid);
+    let displacement = parallel_displacement(point, rest, lane, valid, false);
     if valid && lane % WAVE_LANES == 0u {
         coarse_lattice[at] = vec4(bitcast<vec3<u32>>(displacement), mask);
     }
@@ -276,7 +277,7 @@ fn sample_fine_wide(@builtin(workgroup_id) group: vec3<u32>, @builtin(num_workgr
         let coarse = sheet.coarse_grid.xy + vec2(i32(index % width), i32(index / width));
         let coord = coarse * i32(step) + vec2(i32(i % side), i32(i / side));
         let rest = vec2<f32>(coord) * surf.controls.z;
-        let displacement = parallel_displacement(sheet, rest, lane, i < side * side);
+        let displacement = parallel_displacement(sheet, rest, lane, i < side * side, false);
         if i < side * side && lane % WAVE_LANES == 0u {
             coarse_lattice[fine_record(sheet, index) + i] = vec4(bitcast<vec3<u32>>(displacement), 0u);
         }
@@ -464,6 +465,14 @@ fn refine_step(hit: CutHit, previous: Refinement, iteration: u32,
     if state.finished {
         state.slope = vec2(x.y * z.z - z.y * x.z, z.y * x.x - x.y * z.x)
             / select(det, select(-1e-6, 1e-6, det >= 0.0), abs(det) < 1e-6);
+        // The extra derivative lane returns particle speed. See
+        // SurfSheet::derivatives for the matching projection.
+        if surf.coarse.w>0.0 && samples[7].z>0.0 {
+            let flow = vec3(samples[7].x*surf.transect.z,samples[7].y,samples[7].x*surf.transect.w);
+            let normal = vec3(-state.slope.x,1.0,-state.slope.y);
+            let slip = flow-state.velocity;
+            state.velocity += samples[7].z*(slip-normal*dot(slip,normal)/dot(normal,normal));
+        }
         state.resolved = true;
         return state;
     }
@@ -500,8 +509,10 @@ fn surf_query(point: QueryPoint, cut: CutResult) -> QueryWave {
         var count = select(1u, 7u, state.finished);
         for (var j = 0u; j < count; j++) {
             let offset = offsets[j];
-            samples[j] = cut_node(point, point.position + (state.rest + offset.xy),
-                point.dt + offset.z).displacement;
+            let solution = cut_node(point, point.position + (state.rest + offset.xy),
+                point.dt + offset.z);
+            samples[j] = solution.displacement;
+            if j == 0u {samples[7] = solution.transport;}
             if j == 0u && hit.valid && !state.finished &&
                 length(state.rest + samples[0].xz) > surf.controls.w {
                 count = 5u;
@@ -609,12 +620,12 @@ fn refine_query(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocati
     var state = workgroupUniformLoad(&refinement);
     let index = lane / WAVE_LANES;
     for (var iteration = 0u; iteration <= 256u && !state.resolved; iteration++) {
-        let count = select(select(1u, 5u, hit.valid), 7u, state.finished);
+        let count = select(select(1u, 5u, hit.valid), select(7u,8u,surf.coarse.w>0.0), state.finished);
         let offset = refine_offsets(refine_spacing(state.finished))[index];
         var sample_point = point;
         sample_point.dt += offset.z;
         let sample = parallel_displacement(sample_point, point.position + (state.rest + offset.xy),
-            lane, index < count);
+            lane, index < count, index==7u);
         if lane % WAVE_LANES == 0u { stencil[index] = sample; }
         workgroupBarrier();
         if lane == 0u { refinement = refine_step(hit, state, iteration, stencil); }

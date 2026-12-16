@@ -11,6 +11,7 @@ pub use live_wind::prepare_water_forcing;
 pub mod quality;
 pub mod river;
 pub mod settings;
+pub mod shore;
 use std::{
     error::Error,
     sync::{Arc, Mutex},
@@ -130,12 +131,15 @@ fn open_water_with_spectrum(
     };
     profile.optics = optics.then(thrum_water::Optics::default);
     let water = if whitewater {
-        let mut water =
-            Water::mapped(Arc::clone(&map), spectrum, profile)?.with_quality(quality::launch());
+        let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?
+            .with_quality(quality::launch())
+            .with_caustic_projection(quality::projection());
         water.enable_foam([0.0; 2])?;
         water
     } else {
-        Water::new(Arc::clone(&map), 0, spectrum, profile)?.with_quality(quality::launch())
+        Water::new(Arc::clone(&map), 0, spectrum, profile)?
+            .with_quality(quality::launch())
+            .with_caustic_projection(quality::projection())
     };
     Ok((water, map))
 }

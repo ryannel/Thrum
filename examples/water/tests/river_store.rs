@@ -102,3 +102,54 @@ fn river_selection_and_native_keyed_store() {
         );
     }
 }
+
+/// The source law is solved once. Every subsequent change must go through the public
+/// gauge used by the river's row, support, current, foam and surface queries.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn routed_inflow_lifts_the_prepared_spring_and_recedes() {
+    use thrum_water_model::RiverRouting;
+    use water_scene::{island::Wind, river};
+    let scratch = thrum_test_support::Scratch::new("spring-routing");
+    let forcing = water_scene::channel::forcing(Wind::Calm);
+    let (mut map, files) = river::map(&forcing, Some(scratch.path())).expect("island rivers");
+    let rating =
+        RiverRouting::prepare(&map, 0, &[5.0, 7.5, 10.0]).expect("solved discharge rating");
+    assert!(RiverRouting::prepare(&map, 1, &[5.0, 7.5, 10.0]).is_err());
+    let [low, high] = files[0].gauge_range();
+    let station = [180.0, -42.5];
+    map.set_gauge(0, low).expect("lowest stage");
+    let depth = map.sample(station).expect("wet").depth;
+    let initial = rating.route(low, 1.0, 5.0).expect("steady");
+    let mut stored = initial.volume_m3;
+    let mut gauge = low;
+    let mut delivered = 0.0;
+    let mut admitted = 0.0;
+    for _ in 0..180 {
+        let next = rating
+            .route(gauge, 1.0 / 60.0, 50.0 / 60.0)
+            .expect("rising");
+        assert!(next.gauge_m >= gauge && next.gauge_m <= high);
+        gauge = next.gauge_m;
+        delivered += next.delivered_m3;
+        admitted += next.admitted_m3;
+        stored = next.volume_m3;
+    }
+    assert!((initial.volume_m3 + admitted - delivered - stored).abs() < 1e-8);
+    map.set_gauge(0, gauge).expect("rise");
+    let raised = map.sample(station).expect("raised").depth;
+    eprintln!(
+        "gauge {low}..{high}, after 3s at 50 m³/s {gauge}, depth {depth} -> {raised}, added {} m³",
+        stored - initial.volume_m3
+    );
+    assert!(raised > depth);
+    let receding = rating.route(map.gauge(0), 3.0, 0.0).expect("recession");
+    assert!((stored - receding.volume_m3 - receding.delivered_m3).abs() < 1e-8);
+    map.set_gauge(0, receding.gauge_m).expect("draining");
+    assert!(map.sample(station).expect("receded").depth < raised);
+    let drained = rating
+        .route(map.gauge(0), 10_000.0, 0.0)
+        .expect("residual pool");
+    assert!((drained.gauge_m - low).abs() < 1e-10);
+    assert!((drained.volume_m3 - initial.volume_m3).abs() < 1e-8);
+}

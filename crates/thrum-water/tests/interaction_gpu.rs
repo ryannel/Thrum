@@ -1,5 +1,6 @@
 //! Submitted Metal interaction endpoints and the public body query.
 mod interaction_fixture;
+mod source_sum;
 
 use interaction_fixture::{Fixture, TERRAIN_WIDTH, current, shore, terrain};
 use thrum_water::{
@@ -115,6 +116,8 @@ fn moving_pressure_answers_from_its_submitted_endpoints() {
             .copied()
             .all(on_rest)
     );
+    // Reuse the cleared windows and query ring for a new waterplane.
+    waterplane_radiates_changes(&mut fixture, 242);
 }
 
 #[test]
@@ -402,7 +405,7 @@ fn a_hitch_puts_pressure_along_the_path() {
 }
 
 #[test]
-fn a_uniform_current_advects_the_ring() {
+fn a_uniform_current_advects_the_ring_and_source_sum_matches_the_beach() {
     let mut centroids = [0.0; 2];
     for (speed, centroid) in [0.0, 1.25].into_iter().zip(&mut centroids) {
         let Some(mut fixture) = Fixture::new(current(speed), Limits::default()) else {
@@ -434,6 +437,7 @@ fn a_uniform_current_advects_the_ring() {
     let travelled = centroids[1] - centroids[0];
     eprintln!("Metal ring advanced {travelled:.4} m with uniform 1.25 m/s current in 1.6 s");
     assert!((travelled - 2.0).abs() < 0.12);
+    source_sum::crossing();
 }
 
 #[test]
@@ -492,4 +496,92 @@ fn a_half_dry_window_absorbs_an_incoming_packet() {
         arriving > 0.03 && ratio < 0.1,
         "returning shore energy {ratio:.4}"
     );
+}
+
+fn waterplane_radiates_changes(fixture: &mut Fixture, base: u64) {
+    use thrum_water::interaction::Waterplane;
+
+    let post = |f: &Fixture, tick, force| {
+        f.mailbox().post_loads(
+            base + tick,
+            Some(3),
+            Vec::new(),
+            &[Waterplane {
+                id: 3,
+                place: [0.0, 0.0],
+                heading: 0.31,
+                half_extent: [1.5, 0.7],
+                spread: 0.25,
+                force,
+            }],
+        );
+    };
+    let probes = [[0.0, 0.0], [0.2, 0.6], [0.6, -0.8], [1.5, 0.3], [2.25, 0.0]];
+    post(fixture, 0, 18000.0);
+    fixture.draw(base);
+    // Launching onto empty water is itself a pressure change.
+    assert!(fixture.read().height([0.0, 0.0]).abs() > 0.001);
+    // A settled initial condition starts with the same load on both
+    // endpoints. It must not continue to throw waves from a mooring.
+    fixture.timeline(3);
+    fixture.draw(base);
+    for tick in 1..=16 {
+        post(fixture, tick, 18000.0);
+        if tick == 8 || tick == 16 {
+            fixture.draw(base + tick);
+            let field = fixture.read();
+            for p in probes {
+                assert!(
+                    field.height(p).abs() < 2e-5,
+                    "a moored hull should not radiate"
+                );
+            }
+        }
+    }
+    // Same first and last force. Dropping the intervening ticks would
+    // erase the entire pulse. All readers must see the radiated field.
+    for tick in 17..=24 {
+        post(
+            fixture,
+            tick,
+            if (19..=22).contains(&tick) {
+                32000.0
+            } else {
+                18000.0
+            },
+        );
+    }
+    fixture.draw(base + 24);
+    let query = |id| BodyQuery {
+        id,
+        generation: 0,
+        points: probes
+            .map(|position| QueryPoint {
+                position,
+                radius: 0.0,
+                use_tick: base + 24,
+            })
+            .to_vec(),
+    };
+    fixture
+        .query()
+        .post(fixture.endpoint(base + 23), vec![query(3), query(90)]);
+    fixture.ask_query();
+    let witness = fixture.read();
+    let answers = fixture
+        .query()
+        .drain(fixture.endpoint(base + 24), Fixture::STEP);
+    assert_eq!(answers.len(), 2);
+    let mut peak = 0.0_f32;
+    for answer in answers {
+        for (point, p) in answer.points.iter().zip(probes) {
+            let h = witness.height(p);
+            peak = peak.max(h.abs());
+            assert!(
+                (point.surface.sample.height - f64::from(h)).abs() < 2e-5,
+                "double correction at {p:?}"
+            );
+        }
+    }
+    assert!(peak > 0.001, "pulse height {peak}");
 }

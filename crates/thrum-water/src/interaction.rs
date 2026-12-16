@@ -60,10 +60,29 @@ pub struct BodyPressure {
     pub force: f64,
 }
 
+/// A uniformly loaded rectangular bottom. Each edge is spread by a
+/// unit-area triangular filter, retaining the reaction at every width.
+#[derive(Clone, Copy, Debug)]
+pub struct Waterplane {
+    /// Stable query body ID.
+    pub id: u32,
+    /// Centre on the sea in world x/z metres.
+    pub place: [f64; 2],
+    /// Angle from world x toward world z, radians.
+    pub heading: f64,
+    /// Loaded half length and half beam, metres.
+    pub half_extent: [f64; 2],
+    /// Radius of the edge transition on each axis, metres. Must be positive.
+    pub spread: f64,
+    /// Total vertical reaction, newtons.
+    pub force: f64,
+}
+
 #[derive(Default)]
 struct Page {
     follow: Option<u32>,
     bodies: Vec<BodyPressure>,
+    planes: BTreeMap<u32, f64>,
     refused_bodies: u64,
 }
 
@@ -119,13 +138,46 @@ impl Mailbox {
     /// Post the reactions for this tick and optionally name the body the windows follow.
     /// # Panics
     /// Panics if another thread poisoned the mailbox.
-    pub fn post_bodies(&self, tick: u64, follow: Option<u32>, mut bodies: Vec<BodyPressure>) {
-        bodies.retain(|body| {
+    pub fn post_bodies(&self, tick: u64, follow: Option<u32>, bodies: Vec<BodyPressure>) {
+        self.post_loads(tick, follow, bodies, &[]);
+    }
+
+    /// Post all reactions together, mixing rounded loads and rectangular
+    /// waterplanes. IDs and limits are shared. The first valid load wins.
+    /// # Panics
+    /// Panics if another thread poisoned the mailbox.
+    pub fn post_loads(
+        &self,
+        tick: u64,
+        follow: Option<u32>,
+        mut bodies: Vec<BodyPressure>,
+        planes: &[Waterplane],
+    ) {
+        let mut edges = BTreeMap::new();
+        let valid = |body: &BodyPressure| {
             body.place.iter().all(|v| v.is_finite())
                 && body.heading.is_finite()
                 && body.force.is_finite()
                 && body.footprint.iter().all(|v| v.is_finite() && *v > 0.0)
-        });
+        };
+        bodies.retain(valid);
+        for &plane in planes {
+            let body = BodyPressure {
+                id: plane.id,
+                place: plane.place,
+                heading: plane.heading,
+                footprint: plane.half_extent,
+                force: plane.force,
+            };
+            if plane.spread.is_finite()
+                && plane.spread > 0.0
+                && valid(&body)
+                && !bodies.iter().any(|b| b.id == body.id)
+            {
+                edges.insert(body.id, plane.spread);
+                bodies.push(body);
+            }
+        }
         bodies.sort_by_key(|body| body.id);
         bodies.dedup_by_key(|body| body.id);
         let mut pages = self.pages.lock().expect("water interaction mailbox");
@@ -133,6 +185,7 @@ impl Mailbox {
         page.follow = follow;
         page.refused_bodies = bodies.len().saturating_sub(self.limits.bodies as usize) as u64;
         bodies.truncate(self.limits.bodies as usize);
+        page.planes = edges;
         page.bodies = bodies;
         while pages.bodies.len() > 32 {
             pages.bodies.pop_first();
@@ -203,6 +256,10 @@ pub struct Report {
     pub regions: [u32; 2],
     /// Number of active depth and carriage solves in each window at the latest step.
     pub solves: [u32; 2],
+    /// Nonempty regional pressure sums for near, far and fine at this step.
+    pub source_sums: [u32; 3],
+    /// Subsequent depth or current solves that read those same sums.
+    pub source_reuses: [u32; 3],
     /// Latest carriage ladder work in the near and far windows.
     pub carriage: [CarriageReport; 2],
     /// Latest CPU time spent sampling and labelling the windows, milliseconds.

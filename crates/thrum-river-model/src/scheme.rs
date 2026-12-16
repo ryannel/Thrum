@@ -120,7 +120,7 @@ pub struct Stepper {
     zf: Vec<Flux>,
     speed: Vec<f64>,
     rate: Vec<f64>,
-    pool: Arc<rayon::ThreadPool>,
+    pool: Option<Arc<rayon::ThreadPool>>,
 }
 
 impl Stepper {
@@ -149,10 +149,15 @@ impl Stepper {
                 "Courant number outside (0, 0.5]",
             ));
         }
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .map_err(|_| RiverError::invalid("profile", "thread pool"))?;
+        let pool = if threads == 1 {
+            None
+        } else {
+            let workers = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|_| RiverError::invalid("profile", "thread pool"))?;
+            (workers.current_num_threads() > 1).then(|| Arc::new(workers))
+        };
         let [nx, nz] = grid.size();
         Ok(Self {
             nx,
@@ -178,7 +183,7 @@ impl Stepper {
             zf: vec![[0.0; 4]; nx * (nz + 1)],
             speed: vec![0.0; n],
             rate: vec![0.0; n],
-            pool: Arc::new(pool),
+            pool,
         })
     }
 
@@ -377,8 +382,9 @@ impl Stepper {
         };
         // Small work runs on the calling thread; handing it to workers would cost more.
         let active: usize = spans.iter().map(|s| s[1].saturating_sub(s[0])).sum();
-        let (stats, live) = if active >= PARALLEL_CELLS && self.pool.current_num_threads() > 1 {
-            let pool = Arc::clone(&self.pool);
+        let (stats, live) = if active >= PARALLEL_CELLS
+            && let Some(pool) = self.pool.as_ref().map(Arc::clone)
+        {
             pool.install(|| self.step_spans(state, &spans, true))
         } else {
             self.step_spans(state, &spans, false)

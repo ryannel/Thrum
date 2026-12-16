@@ -253,7 +253,7 @@ impl LiveForcing {
 }
 
 pub(crate) struct ResolvedForcing {
-    pub(crate) map: Map,
+    pub(crate) map: Arc<Map>,
     pub(crate) long: LongWaves,
     pub(crate) energies: [f64; 4],
     pub(crate) revision: u64,
@@ -356,10 +356,78 @@ impl ForcingWitness {
     }
 }
 
+// The publication changes the waves continuously, but its map only
+// moves with a level or a shelter gain. Keep exactly one resolved map.
+// Sharing the source Arc protects a cache key from revision reuse on restore.
+#[derive(Default)]
+struct DisplayCache(Option<CachedDisplay>);
+
+struct CachedDisplay {
+    source: Arc<Map>,
+    shelter: Option<Arc<ShelterResponse>>,
+    resolved: Arc<Map>,
+}
+impl CachedDisplay {
+    fn same_response(&self, data: &DisplayMap) -> bool {
+        match (&self.shelter, &data.shelter) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
+impl DisplayCache {
+    fn sample(&mut self, data: DisplayMap) -> Option<Arc<Map>> {
+        if data.prior.is_some() {
+            return data.sample();
+        }
+        let current = Arc::clone(&data.current);
+        if let Some(cached) = &self.0
+            && Arc::ptr_eq(&cached.source, &current)
+            && cached.same_response(&data)
+            && data.matches_gains(&cached.resolved)
+        {
+            return Some(Arc::clone(&cached.resolved));
+        }
+        let shelter = data.shelter.clone();
+        let sample = data.sample()?;
+        self.0 = Some(CachedDisplay {
+            source: current,
+            shelter,
+            resolved: Arc::clone(&sample),
+        });
+        Some(sample)
+    }
+}
+
 impl DisplayMap {
-    fn sample(self) -> Option<Map> {
+    fn gains(&self, body: usize, energy: ShelterEnergies) -> Option<[f64; 4]> {
+        let mut gains = energy.gains();
+        if self.authored_attenuation {
+            for (gain, attenuation) in gains.iter_mut().zip(self.current.body(body)?.gains) {
+                *gain *= attenuation;
+            }
+        }
+        Some(gains)
+    }
+
+    fn matches_gains(&self, sample: &Arc<Map>) -> bool {
+        let Some(response) = &self.shelter else {
+            return Arc::ptr_eq(sample, &self.current);
+        };
+        response.at(self.weight).all(|(id, energy)| {
+            self.gains(id, energy).is_some_and(|gains| {
+                sample
+                    .body(id)
+                    .is_some_and(|b| b.gains.map(f64::to_bits) == gains.map(f64::to_bits))
+            })
+        })
+    }
+
+    fn sample(self) -> Option<Arc<Map>> {
         let map = self.current.as_ref();
-        let mut sample = if let Some(prior) = self.prior {
+        let mut sample = if let Some(prior) = &self.prior {
             let stages: Vec<_> = (0..)
                 .map_while(|id| match (prior.body(id), map.body(id)) {
                     (Some(a), Some(b)) => {
@@ -368,19 +436,29 @@ impl DisplayMap {
                     _ => None,
                 })
                 .collect();
-            map.sample_stages(&stages).ok()?
+            let gauges: Vec<_> = (0..)
+                .map_while(|id| {
+                    let river = map.river(id)?;
+                    Some(
+                        matches!(river.gauge, thrum_water_model::Gauge::Stage(_)).then(|| {
+                            let from = prior.gauge(id);
+                            (map.gauge(id) - from).mul_add(self.alpha, from)
+                        }),
+                    )
+                })
+                .collect();
+            Arc::new(map.display_stages(&stages, &gauges).ok()?)
         } else {
-            map.clone()
+            Arc::clone(&self.current)
         };
-        if let Some(response) = self.shelter {
+        if let Some(response) = &self.shelter {
             for (body, energy) in response.at(self.weight) {
-                let mut gains = energy.gains();
-                if self.authored_attenuation {
-                    for (gain, attenuation) in gains.iter_mut().zip(sample.body(body)?.gains) {
-                        *gain *= attenuation;
-                    }
+                let gains = self.gains(body, energy)?;
+                if sample.body(body)?.gains.map(f64::to_bits) != gains.map(f64::to_bits) {
+                    Arc::make_mut(&mut sample)
+                        .set_wave_gains(body, gains)
+                        .ok()?;
                 }
-                sample.set_wave_gains(body, gains).ok()?;
             }
         }
         Some(sample)
@@ -390,6 +468,7 @@ impl DisplayMap {
 pub(super) struct LiveWaves {
     field: Arc<Mutex<Option<LiveForcing>>>,
     cached: Option<Revision>,
+    display: DisplayCache,
 }
 
 struct Revision {
@@ -412,7 +491,7 @@ pub(super) struct Sample {
     pub(super) full_covariance: [f32; 3],
     pub(super) displacement: [f32; 2],
     pub(super) mirror_roughness: MirrorRoughness,
-    pub(super) map: Option<Map>,
+    pub(super) map: Option<Arc<Map>>,
     pub(super) witness: ForcingWitness,
 }
 
@@ -421,6 +500,7 @@ impl LiveWaves {
         Self {
             field,
             cached: None,
+            display: DisplayCache(None),
         }
     }
 
@@ -468,7 +548,7 @@ impl LiveWaves {
         let full_covariance = records::long_covariance(&long, 0.0);
         let [start, end] = cached.jacobian_variances;
         let shelter = map.as_ref().and_then(|data| data.shelter.clone());
-        let map = map.and_then(DisplayMap::sample);
+        let map = map.and_then(|data| self.display.sample(data));
         let witness = ForcingWitness {
             publication: Arc::clone(&publication),
             shelter,
@@ -562,4 +642,173 @@ fn component_maxima(transition: &Transition) -> ([f64; 2], f64) {
         (amplitude + maximum, deformation + maximum * x.hypot(z))
     });
     ([long, amplitude], deformation)
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+    use thrum_water_model::{Bed, Body, BodyKind, Profile, Stage};
+
+    fn chart() -> Arc<Map> {
+        let bed = Bed::new([0.0; 2], 1.0, [9, 9], vec![-2.0; 81]).expect("bed");
+        let body = Body {
+            name: "open".into(),
+            kind: BodyKind::Sea,
+            level: 0.0,
+            stage: Stage {
+                min: -1.0,
+                max: 1.0,
+                value: 0.0,
+            },
+            fetch: 100.0,
+            gains: [1.0; 4],
+        };
+        Arc::new(
+            Map::prepare(
+                bed,
+                vec![body],
+                Profile {
+                    margin_height: 1.0,
+                    swash_ratio: 0.5,
+                },
+            )
+            .expect("map"),
+        )
+    }
+
+    #[test]
+    fn tick_support_tracks_the_lake_once_and_preserves_every_display_level() {
+        let lake = Body {
+            kind: BodyKind::Basin { seed: [4.0, 4.0] },
+            level: 0.0,
+            ..chart().body(0).unwrap().clone()
+        };
+        let heights = (0..81)
+            .map(|i| (f64::from(i % 9) - 4.0).hypot(f64::from(i / 9) - 4.0) - 2.5)
+            .collect();
+        let lake = Map::prepare(
+            Bed::new([0.0; 2], 1.0, [9, 9], heights).unwrap(),
+            vec![lake],
+            chart().profile(),
+        )
+        .unwrap();
+        for cadence in [2_u8, 4] {
+            let mut current = Arc::new(lake.clone());
+            let mut cache = DisplayCache::default();
+            for tick in 1..=30_u32 {
+                let prior = Arc::clone(&current);
+                let from = prior.body(0).unwrap().stage.value;
+                let to = f64::from(tick) / 30.0;
+                Arc::make_mut(&mut current).set_stage(0, to).unwrap();
+                assert!(!std::ptr::eq(
+                    current.support_origins(0),
+                    prior.support_origins(0)
+                ));
+                let data = |alpha, prior| DisplayMap {
+                    current: Arc::clone(&current),
+                    prior,
+                    alpha,
+                    weight: 0.0,
+                    shelter: None,
+                    authored_attenuation: true,
+                };
+                for step in 0..cadence {
+                    let alpha = f32::from(step) / f32::from(cadence);
+                    let sample = cache
+                        .sample(data(f64::from(alpha), Some(Arc::clone(&prior))))
+                        .unwrap();
+                    assert!(std::ptr::eq(
+                        sample.support_origins(0),
+                        current.support_origins(0)
+                    ));
+                    assert_eq!(
+                        sample.body(0).unwrap().stage.value.to_bits(),
+                        (to - from).mul_add(f64::from(alpha), from).to_bits()
+                    );
+                    super::super::map_gpu::tests::live_upload_map(
+                        &sample,
+                        EffectTime {
+                            epoch: 1,
+                            timeline: 0,
+                            tick: u64::from(tick),
+                            tick_duration: Duration::from_secs_f64(1.0 / 60.0),
+                            alpha,
+                            display_phase: alpha,
+                            capture: false,
+                        },
+                    );
+                }
+                if tick == 30 {
+                    assert!(Arc::ptr_eq(
+                        &cache.sample(data(0.0, None)).unwrap(),
+                        &current
+                    ));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn display_map_sample_shares_twenty_views_and_preserves_support_after_a_shelter_edit() {
+        let current = chart();
+        let mut cache = DisplayCache::default();
+        let energies = |v| {
+            vec![(
+                0,
+                ShelterEnergies::from_variances([[v; 4], [1.0; 4]]).expect("energies"),
+            )]
+        };
+        let shelter = Arc::new(ShelterResponse {
+            revision: 0,
+            tick: 0,
+            start: energies(0.25),
+            target: energies(1.0),
+        });
+        let data = |alpha, weight| DisplayMap {
+            current: Arc::clone(&current),
+            prior: None,
+            alpha,
+            weight,
+            authored_attenuation: false,
+            shelter: Some(Arc::clone(&shelter)),
+        };
+        let first = cache.sample(data(0.0, 0.0)).unwrap();
+        assert_eq!(first.body(0).unwrap().gains, [0.5; 4]);
+        for i in 1..20 {
+            let next = cache.sample(data(f64::from(i) / 20.0, 0.0)).unwrap();
+            assert!(Arc::ptr_eq(&first, &next));
+        }
+        let clear = cache
+            .sample(DisplayMap {
+                shelter: Some(Arc::new(ShelterResponse {
+                    revision: 1,
+                    tick: 1,
+                    start: vec![],
+                    target: vec![],
+                })),
+                ..data(0.0, 0.0)
+            })
+            .unwrap();
+        assert!(
+            Arc::ptr_eq(&clear, &current),
+            "a dropped basin must recover its authored gains"
+        );
+        let changed = cache.sample(data(0.0, 1.0)).unwrap();
+        assert_eq!(changed.body(0).unwrap().gains, [1.0; 4]);
+        assert!(std::ptr::eq(
+            first.support_origins(0),
+            changed.support_origins(0)
+        ));
+        assert!(Arc::ptr_eq(&changed, &current));
+        let other = cache
+            .sample(DisplayMap {
+                current: chart(),
+                ..data(0.0, 1.0)
+            })
+            .unwrap();
+        assert!(
+            !Arc::ptr_eq(&other, &changed),
+            "a new timeline can reuse a revision"
+        );
+    }
 }

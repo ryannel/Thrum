@@ -146,10 +146,24 @@ fn surf_spectrum(wind: Wind, forcing: &Forcing) -> Result<Spectrum, SeaError> {
     // Every beach target reserves the same three travelling swell identities.
     // Their powers are authored for Trade. Other presets use the regular basis
     // and hold the reserved modes at zero power.
-    let authored = Wind::Trade.surf_forcing();
-    let swell = authored.swells[0];
+    travelling_swell(
+        forcing,
+        Wind::Trade.surf_forcing().swells[0],
+        wind == Wind::Trade,
+        [-173.0, 0.0],
+    )
+}
+
+/// Reserve the travelling swell in the shared wave field so shoaling, queries
+/// and the surface use the same phase at the selected point on the beach.
+pub(crate) fn travelling_swell(
+    forcing: &Forcing,
+    swell: thrum_sea_model::Swell,
+    active: bool,
+    anchor: [f64; 2],
+) -> Result<Spectrum, SeaError> {
     let mut basis_forcing = forcing.clone();
-    if wind == Wind::Trade {
+    if active {
         basis_forcing.swells.clear();
     }
     let mut spectrum = Spectrum::build(&basis_forcing)?;
@@ -160,7 +174,7 @@ fn surf_spectrum(wind: Wind, forcing: &Forcing) -> Result<Spectrum, SeaError> {
         .map(|(_, weight, _)| weight.powi(2))
         .sum::<f64>()
         .sqrt();
-    let amplitude = if wind == Wind::Trade {
+    let amplitude = if active {
         swell.significant_height / (2.0 * 2.0_f64.sqrt() * norm)
     } else {
         0.0
@@ -174,7 +188,7 @@ fn surf_spectrum(wind: Wind, forcing: &Forcing) -> Result<Spectrum, SeaError> {
             amplitude: amplitude * weight,
             phase: 0.0,
         };
-        component.phase = phase - component.anchored_phase([-173.0, 0.0], 4.0);
+        component.phase = phase - component.anchored_phase(anchor, 4.0);
         *slot = component;
     }
     Ok(spectrum)
@@ -666,6 +680,25 @@ fn build_yard(
     draw_water: bool,
     route: YardRoute,
 ) -> Result<RainYardScene, Box<dyn Error>> {
+    yard_selection(wind, draw_water, route, None)
+}
+
+/// The ordinary rain selection with access to the submitted lens coverage.
+/// # Errors
+/// Propagates rain and island preparation errors.
+pub fn observe_rain(
+    wind: Wind,
+    tap: thrum_water::LensTap,
+) -> Result<RainYardScene, Box<dyn Error>> {
+    yard_selection(wind, true, YardRoute::Game, Some(tap))
+}
+
+fn yard_selection(
+    wind: Wind,
+    draw_water: bool,
+    route: YardRoute,
+    lens: Option<thrum_water::LensTap>,
+) -> Result<RainYardScene, Box<dyn Error>> {
     let mut profile = thrum_rain_model::Profile::default();
     if matches!(
         route,
@@ -717,7 +750,11 @@ fn build_yard(
         },
         Some(rain),
         None,
-        |_| {},
+        move |water| {
+            if let Some(tap) = lens {
+                water.observe_lens(tap);
+            }
+        },
     )?;
     Ok((game, report, map, replies))
 }
@@ -888,6 +925,8 @@ fn build_island(
     profile.scene_mirror =
         optics == IslandOptics::Mirror || rain_mirrors || optics == IslandOptics::ForestRiver;
     profile.caustics = optics == IslandOptics::ForestRiver;
+    profile.underwater =
+        rain.as_ref().is_some_and(|yard| yard.draw_rings) && profile.optics.is_some();
     if let Some(points) = query_points(foam, draw_water, rain.as_ref()) {
         profile.query = Some(thrum_water::query::QueryLimits { points, max_age: 8 });
     }
@@ -916,8 +955,9 @@ fn build_island(
             )
         })
         .transpose()?;
-    let mut water =
-        Water::mapped(Arc::clone(&map), spectrum, profile)?.with_quality(crate::quality::launch());
+    let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?
+        .with_quality(crate::quality::launch())
+        .with_caustic_projection(crate::quality::projection());
     configure(&mut water);
     let probes = if foam {
         water.enable_foam(wind.velocity())?;

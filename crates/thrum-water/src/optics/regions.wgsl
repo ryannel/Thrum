@@ -9,10 +9,12 @@ struct OpticsInputs {
     dispatch: vec4<u32>,
     film_sources: vec4<u32>,
     shaft_extent: vec4<u32>,
-    // Scene trace steps, gather divisor, and 1 where the trace stands in for an undrawn mirror.
+    // Scene trace steps, gather divisor, and 1 where the trace stands in for an undrawn mirror. W holds the cavity mask.
     trace_budget: vec4<u32>,
     inverse_raster_view_proj: mat4x4<f32>,
     mask: array<vec4<u32>, 144>,
+    // For a cavity bit, low is the world centre, high the half dimensions
+    // and the unneeded screen rectangle holds the inverse rotation.
     bodies: array<OpticsBody, 16>,
     sources: array<vec4<u32>, 16>,
 }
@@ -29,11 +31,6 @@ fn optics_extent() -> vec2<u32> {
 
 fn gather_texel(pixel: vec2<u32>) -> vec2<u32> {
     return pixel / optics.trace_budget.y;
-}
-
-fn gather_source_pixel(texel: vec2<u32>) -> vec2<u32> {
-    let stride = optics.trace_budget.y;
-    return min(texel * stride + stride / 2u, optics_extent() - 1u);
 }
 
 fn optics_mask(pixel: vec2<u32>) -> u32 {

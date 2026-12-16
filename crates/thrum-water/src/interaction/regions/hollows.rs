@@ -12,6 +12,19 @@ pub(in crate::interaction) struct WetHollows {
 }
 
 impl WetHollows {
+    pub(in crate::interaction) fn refresh(latest: &mut std::sync::Arc<Self>, map: &Map) {
+        if latest.revision == Some(map.query_revision()) {
+            return;
+        }
+        if let Some(writable) = std::sync::Arc::get_mut(latest) {
+            writable.update(map);
+        } else {
+            let mut next = Self::default();
+            next.update(map);
+            *latest = std::sync::Arc::new(next);
+        }
+    }
+
     pub(in crate::interaction) fn update(&mut self, map: &Map) {
         let revision = map.query_revision();
         if self.revision == Some(revision) {

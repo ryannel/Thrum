@@ -105,6 +105,12 @@ fn parse_quality(value: Option<String>) -> Result<thrum_water::quality::Selectio
     )
 }
 
+/// The optional caustic projection requested on this page.
+#[must_use]
+pub fn projection(query: &str) -> Option<String> {
+    query_value(query, "projection")
+}
+
 pub(crate) fn query_value(query: &str, key: &str) -> Option<String> {
     query
         .trim_start_matches('?')
@@ -116,6 +122,18 @@ pub(crate) fn query_value(query: &str, key: &str) -> Option<String> {
 /// The scene the settings choose.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Settings {
+    /// An eye-height crossing of a flowing reach, a sheltered lake or a beach.
+    Walk {
+        /// The shoreline and its water.
+        site: crate::shore::Site,
+        /// Use temporal reconstruction on this walk.
+        temporal: bool,
+    },
+    /// Dockside barrel or flooded workboat.
+    Dock {
+        /// Select the workboat in place of the barrel.
+        boat: bool,
+    },
     /// The open trade sea, chosen when no other setting names a scene.
     OpenSea,
     /// The open sea with optics and selectable winds.
@@ -222,6 +240,22 @@ impl Settings {
     }
 
     fn parse(get: impl Fn((&str, &str)) -> Option<String>) -> Self {
+        if let Some(site) = get(("walk", "THRUM_WATER_WALK"))
+            .as_deref()
+            .and_then(crate::shore::Site::named)
+        {
+            return Self::Walk {
+                site,
+                temporal: get(("sampling", "THRUM_WATER_SAMPLING")).as_deref() != Some("spatial"),
+            };
+        }
+        if let Some(scene) = get(("dock", "THRUM_WATER_DOCK"))
+            && matches!(scene.as_str(), "barrel" | "boat")
+        {
+            return Self::Dock {
+                boat: scene == "boat",
+            };
+        }
         if let Some(wind) = get(("dive", "THRUM_WATER_DIVE"))
             .as_deref()
             .and_then(Wind::named)

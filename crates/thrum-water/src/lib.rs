@@ -6,10 +6,13 @@ mod crest;
 mod falls;
 pub use falls::FallsProfile;
 mod flow;
+mod surveyed_flow;
+pub use surveyed_flow::{BandSupport, SurveyedFlow};
 pub mod foam;
 #[cfg(test)]
 mod fresnel_tests;
 pub mod interaction;
+pub mod liquid;
 mod live_waves;
 pub mod map_gpu;
 mod optics;
@@ -23,15 +26,16 @@ mod records;
 mod sampling_tests;
 mod surf;
 mod underwater;
+pub use underwater::history::LensTap;
 mod wave_history;
 mod wave_quality;
 pub mod wet_ground;
 
 mod caustics;
 
-pub use caustics::{CausticTap, shafts::ShaftTap};
+pub use caustics::{CausticProjection, CausticTap, shafts::ShaftTap};
 pub use live_waves::{ForcingWitness, LiveForcing};
-pub use optics::{BodyBounds, GatherTap, Optics, OpticsBodies, OpticsPaths};
+pub use optics::{BodyBounds, Cavity, GatherTap, Optics, OpticsBodies, OpticsPaths};
 pub use overlay::{FieldOverlay, OverlaySelection};
 use std::sync::{Arc, Mutex};
 pub use surf::cache::{SurfTap, SurfWitness};
@@ -55,7 +59,10 @@ pub const MIRROR_PROJECTION_WGSL: &str = include_str!("optics/mirror/projection.
 
 /// Production flat mirror sampling shared by the device proofs.
 #[doc(hidden)]
-pub const MIRROR_SHARP_WGSL: &str = include_str!("optics/mirror/sharp.wgsl");
+pub const MIRROR_SHARP_WGSL: &str = concat!(
+    include_str!("optics/mirror/depth.wgsl"),
+    include_str!("optics/mirror/sharp.wgsl")
+);
 const VIEW_RECORDS: &str = include_str!("view.wgsl");
 
 /// Physical and mesh settings. Named sea states belong to the game.
@@ -170,6 +177,8 @@ pub struct MirrorViewDraw {
 pub struct WaterReport {
     /// The quality selection asked for and the one that runs, at the last preparation.
     pub quality: Option<quality::Resolved>,
+    /// Allocated ray projection after checking device limits. Absent when caustics are off.
+    pub caustic_projection: Option<CausticProjection>,
     /// Resolved water and wave kernel path. No value before successful preparation.
     pub kernel_path: Option<&'static str>,
     /// Prepared vertices, including the horizon skirt.
@@ -191,6 +200,9 @@ pub struct WaterReport {
     pub interaction: Option<interaction::Report>,
     /// Whether the last submitted lens admitted underwater composition, when enabled.
     pub underwater_admitted: Option<bool>,
+    /// Whether the last submitted lens had an accepted predecessor at
+    /// the current capacity, independent of dry or wet admission.
+    pub lens_history_valid: Option<bool>,
     /// Last submitted foam counters, when enabled.
     pub foam: Option<foam::Report>,
     /// Serial of the pattern last used by a history-advancing submission.
@@ -201,6 +213,12 @@ pub struct WaterReport {
     pub rain_drops: Option<[usize; 2]>,
     /// Whether the most recently submitted view evaluated the flow bands.
     pub flow_bands_ran: Option<bool>,
+    /// Display time, in water seconds, at the most recently accepted submission.
+    pub water_seconds: Option<f64>,
+    /// Display time at the preceding accepted submission, including a held view.
+    pub prior_water_seconds: Option<f64>,
+    /// Depth policy on the most recent view with a prepared river field.
+    pub river_depth: Option<quality::RiverDepth>,
     /// Tick submissions that evaluated the flow field for posted query points.
     pub flow_query_evaluations: u64,
     /// Ambient bands evaluated by the last history-advancing view, coarse to fine.
@@ -222,11 +240,12 @@ pub struct WaterReport {
     pub submitted_mirror_visibility: bool,
 }
 
-// Only open-water whitewater has the crest particle tail. Surf and flow
-// supply their own births and transport instead.
+// Open wind crests and plunging sheets supply different spray sources.
+// Plain surf and flow do not need the particle tail.
 enum FoamSource {
     OpenWater,
     Surf,
+    Plunging,
     Flow,
 }
 
@@ -256,11 +275,13 @@ pub struct Water {
     foam_source: FoamSource,
     surf_cache_bounds: Option<[f32; 3]>,
     lens_horizontal: f64,
+    surf_reach: f32,
     /// What the effective profile is resolved from: the scene's own profile.
     requested: Profile,
     /// The scene's profile with the presentation capabilities the quality selection leaves off.
     profile: Profile,
     quality: quality::Resolved,
+    projection: CausticProjection,
     quality_support: quality::Support,
     quality_request: quality::Control,
     carried: Option<Box<prepare::Carried>>,
@@ -272,6 +293,7 @@ pub struct Water {
     falls: Option<falls::Falls>,
     surf_tap: Option<SurfTap>,
     caustic_tap: Option<CausticTap>,
+    lens_tap: Option<LensTap>,
     shaft_tap: Option<ShaftTap>,
     gather_tap: Option<GatherTap>,
     foam_pattern: thrum_asset_gpu::ProductLease,
@@ -404,13 +426,21 @@ impl Water {
     /// If a previous holder of the water's quality request panicked.
     #[must_use]
     pub fn with_quality(mut self, selection: impl Into<quality::Selection>) -> Self {
-        *self
-            .quality_request
+        self.quality_request
             .0
             .lock()
-            .expect("water quality request") = None;
+            .expect("water quality request")
+            .selection = None;
         self.quality.asked = selection.into();
         self.apply_quality();
+        self
+    }
+
+    /// Select how refracted rays deliver light to the bed. The surface,
+    /// receiver, depth planes and subsequent optical filtering stay shared.
+    #[must_use]
+    pub fn with_caustic_projection(mut self, projection: CausticProjection) -> Self {
+        self.projection = projection;
         self
     }
 
@@ -437,9 +467,15 @@ impl Water {
             caustics: self.requested.caustics,
             shafts: self.requested.shafts,
             foam: self.foam.is_some(),
-            thrown_water: matches!(self.foam_source, FoamSource::OpenWater)
-                && self.foam.is_some()
-                && (self.crest_wind.is_some() || self.live_waves.is_some()),
+            thrown_water: self.foam.is_some()
+                && (self.requested.interaction.is_some()
+                    || match self.foam_source {
+                        FoamSource::Plunging => true,
+                        FoamSource::OpenWater => {
+                            self.crest_wind.is_some() || self.live_waves.is_some()
+                        }
+                        FoamSource::Surf | FoamSource::Flow => false,
+                    }),
         }
     }
 
@@ -556,6 +592,16 @@ impl Water {
             .map_or(f64::from(lens_ambient), |surf| {
                 surf_horizontal(surf, &spectrum, lens_ambient, profile.waves.choppiness)
             });
+        // The lens filters short waves. Raster visibility needs the full
+        // ambient bound, plus shoaling, throw and any overturning sheet.
+        let surf_reach = guard.surf_profile().map_or(0.0, |surf| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "round outward to GPU metres"
+            )]
+            let reach = surf_horizontal(surf, &spectrum, 0.0, profile.waves.choppiness) as f32;
+            reach.next_up()
+        });
         let surf_cache_bounds = if profile.interaction.is_none() {
             surf_cache_bounds(
                 &guard,
@@ -571,8 +617,15 @@ impl Water {
             .then(|| flow::Flow::new(&guard));
         let foam_source = if flow.is_some() {
             FoamSource::Flow
-        } else if mapped && !profile.omit_waves && guard.surf_profile().is_some() {
-            FoamSource::Surf
+        } else if mapped
+            && !profile.omit_waves
+            && let Some(surf) = guard.surf_profile()
+        {
+            if surf.section.breaker().is_some() {
+                FoamSource::Plunging
+            } else {
+                FoamSource::Surf
+            }
         } else {
             FoamSource::OpenWater
         };
@@ -658,6 +711,7 @@ impl Water {
             foam_source,
             surf_cache_bounds,
             lens_horizontal,
+            surf_reach,
             underwater,
             spectrum,
             requested: profile,
@@ -665,6 +719,7 @@ impl Water {
             quality: quality::Resolved::default(),
             quality_support: quality::Support::default(),
             quality_request: quality::Control::default(),
+            projection: CausticProjection::default(),
             carried: None,
             query,
             interaction: profile
@@ -676,6 +731,7 @@ impl Water {
             falls: None,
             surf_tap: None,
             caustic_tap: None,
+            lens_tap: None,
             shaft_tap: None,
             gather_tap: None,
             foam_pattern: thrum_asset_gpu::ProductLease::default(),
@@ -805,6 +861,12 @@ impl Water {
     /// Attach before preparation of a scene with falls and optics enabled.
     pub fn tap_fall_gather(&mut self) -> GatherTap {
         self.gather_tap.get_or_insert_with(Default::default).clone()
+    }
+
+    /// Observe the submitted coverage layer without another render. Install
+    /// before preparation on a profile with underwater rendering enabled.
+    pub fn observe_lens(&mut self, tap: LensTap) {
+        self.lens_tap = Some(tap);
     }
 
     /// Request access to the drawn caustic ladder for a submitted-output proof.
@@ -980,7 +1042,11 @@ fn surf_horizontal(
 ) -> f64 {
     // The phase vector is normalised for chop and throw. Every blend and
     // depth limiter is bounded by one. Include the ambient cascade reach.
-    ((chop + surf.section.maximum_throw()) * surf_amplitude(surf, spectrum) * 1.05
+    (((chop + surf.section.maximum_throw()) * surf_amplitude(surf, spectrum)).max(
+        surf.section
+            .breaker()
+            .map_or(0.0, thrum_water_model::BreakerRun::reach),
+    ) * 1.05
         + f64::from(ambient)
         + 0.05)
         .next_up()
@@ -1055,6 +1121,21 @@ impl SceneContribution for Water {
             .and_then(prepare::Prepared::mirror_resize_job))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    fn extent_resize_job(
+        &self,
+        extent: [u32; 2],
+        resize_secondary: bool,
+    ) -> Result<
+        Option<thrum_render::contribution::ExtentResizeJob>,
+        thrum_render::runtime::FrameError,
+    > {
+        Ok(self
+            .prepared
+            .as_ref()
+            .and_then(|p| p.resize_job(Some(extent), resize_secondary)))
+    }
+
     fn passes(&self) -> ContributionPasses {
         ContributionPasses {
             upload: true,
@@ -1096,7 +1177,7 @@ impl SceneContribution for Water {
         self.prepared = Some(
             prepare::new(
                 surface,
-                self.profile,
+                (self.profile, self.projection),
                 &map,
                 self.mapped,
                 self.spectrum.long.len(),
@@ -1108,7 +1189,10 @@ impl SceneContribution for Water {
                 self.foam
                     .clone()
                     .map(|whitewater| (whitewater, foam.unwrap_or_default())),
-                self.surf_tap.as_ref().is_some_and(|tap| tap.1),
+                (
+                    self.surf_tap.as_ref().is_some_and(|tap| tap.1),
+                    self.lens_tap.as_ref(),
+                ),
                 (self.falls.as_ref(), self.gather_tap.as_ref()),
                 (self.spray(), carried),
             )
@@ -1117,6 +1201,11 @@ impl SceneContribution for Water {
         *self.report.lock().expect("water report") = WaterReport {
             quality: Some(self.quality.clone()),
             kernel_path: Some("portable-wgsl"),
+            caustic_projection: self
+                .prepared
+                .as_ref()
+                .and_then(|p| p.caustics.as_ref())
+                .map(caustics::Caustics::projection),
             vertices: self.vertices(),
             hollow_surface_vertices: 0,
             bodies: self.prepared.as_ref().expect("prepared").bodies.clone(),
@@ -1131,11 +1220,15 @@ impl SceneContribution for Water {
                 .and_then(|p| p.environment.reads_ground_band()),
             interaction,
             underwater_admitted: None,
+            lens_history_valid: None,
             foam,
             foam_pattern: None,
             foam_pattern_invalidations,
             rain_drops: None,
             flow_bands_ran: None,
+            water_seconds: None,
+            prior_water_seconds: None,
+            river_depth: None,
             flow_query_evaluations: 0,
             submitted_wind_bands: None,
             submitted_long_cache: None,
@@ -1183,6 +1276,7 @@ impl SceneContribution for Water {
             .0
             .lock()
             .expect("water quality request")
+            .selection
             .take();
         if let Some(selection) = selection {
             self.quality.asked = selection;
@@ -1216,7 +1310,7 @@ impl SceneContribution for Water {
         {
             return falls.quality.set(name, value);
         }
-        if name == flow::CADENCE
+        if matches!(name, flow::CADENCE | flow::DEPTH)
             && let Some(flow) = &mut self.flow
         {
             return flow.quality.set(name, value);
@@ -1242,6 +1336,13 @@ impl SceneContribution for Water {
             .set(name, value)
     }
     fn commit_quality_knobs(&mut self) -> QualityInvalidation {
+        if let Some(flow) = self.flow.as_mut()
+            && let Some(depth) = self.quality_request.take_depth()
+        {
+            flow.quality
+                .set(flow::DEPTH, u32::from(depth == quality::RiverDepth::Full))
+                .expect("declared river depth knob");
+        }
         let invalidation = self
             .rain_quality
             .as_mut()
@@ -1391,7 +1492,7 @@ impl SceneContribution for Water {
         let rivers_enabled = map.rivers_enabled();
         let flow_bands_enabled = rivers_enabled && map.flow_bands_enabled();
         self.rivers_enabled = rivers_enabled;
-        let live_map = live.as_ref().and_then(|sample| sample.map.as_ref());
+        let live_map = live.as_ref().and_then(|sample| sample.map.as_deref());
         let surface_map = live_map.unwrap_or(&map);
         let row = reference_row(surface_map, self.body);
         let film = p.film_reader();
@@ -1489,8 +1590,14 @@ impl SceneContribution for Water {
         if let Some(interaction) = &mut p.interaction {
             interaction.record(&p.queue, encoder, frame, &map, p.plunges.as_ref());
         }
+        let flow_age = self.flow.as_mut().map_or(0.0, |flow| {
+            flow.record(frame, now, self.invalid, flow_bands_enabled)
+        });
         if let Some(gather) = &mut p.gather {
             gather.mirror_stand_in = self.requested.scene_mirror && !self.profile.scene_mirror;
+            if let Some(mesh) = &mut p.rest_mesh {
+                mesh.set_surf_density(mesh_density == 1);
+            }
             let underwater_admitted = self
                 .underwater
                 .as_mut()
@@ -1517,7 +1624,14 @@ impl SceneContribution for Water {
                             live_ceiling: expanded_crest
                                 .then(|| f64::from(self.offshore_displacement[1])),
                             wake: p.interaction.as_ref(),
-                            rain: p.rain.as_ref().is_some_and(rain::Rain::active),
+                            wind_current: cache_age == 0.0
+                                && (cascade_age == 0.0 || !self.display_only.contains(&true)),
+                            rain: p.rain.as_ref().map_or(0.0, rain::Rain::height_bound),
+                            flow: self
+                                .flow
+                                .as_ref()
+                                .filter(|_| flow_bands_enabled)
+                                .map_or([0.; 2], |flow| flow.height_bound(flow_age)),
                             domain: if self.mapped {
                                 underwater::ShortWaveDomain::Mapped
                             } else {
@@ -1570,6 +1684,7 @@ impl SceneContribution for Water {
                 (
                     self.surf_cache_bounds,
                     self.recorded_overlay == FieldOverlay::Breaking as u32,
+                    mesh_density == 1,
                 ),
                 [now, now - previous, self.profile.waves.choppiness],
             );
@@ -1595,6 +1710,9 @@ impl SceneContribution for Water {
                 long,
                 choppiness,
                 now,
+                p.interaction
+                    .as_ref()
+                    .map_or(&[], interaction::Interaction::impacts),
                 foam::Budget::read(self.foam_quality.as_ref().expect("foam quality settings")),
             );
         }
@@ -1633,6 +1751,14 @@ impl SceneContribution for Water {
             records::carriage(now, self.profile.carriage_period),
         );
         parameters.overlay[0] = self.recorded_overlay;
+        // The last lane travels with every surface view, including configurations
+        // without the overlay. Keep slope statistics identical at every quality.
+        parameters.overlay[3] = 2 + u32::from(
+            self.quality
+                .runs
+                .level(quality::Setting::SurfaceDetail)
+                .min(2),
+        );
         if matches!(self.recorded_overlay, value if value == FieldOverlay::ShoreLag as u32
             || value == FieldOverlay::ShoreExposure as u32)
             && let Some(incident) = overlay::shore_component(&self.spectrum.long)
@@ -1661,14 +1787,23 @@ impl SceneContribution for Water {
             self.display_only
                 .map(|visual| if visual { cascade_age } else { 0.0 }),
         );
+        // The solved cross-shore direction uses w on unused covariance rows.
+        if let Some(surf) = &p.surf {
+            parameters.long_covariance[2][3] = surf.section_axis[0];
+            parameters.long_covariance[3][3] = surf.section_axis[1];
+            parameters.long_covariance[4][3] = f32::from(mesh_density == 1);
+        }
         if let Some(flow) = &mut self.flow {
-            let age = flow.record(frame, now, self.invalid, flow_bands_enabled);
             #[expect(
                 clippy::cast_possible_truncation,
                 reason = "display age is in GPU seconds"
             )]
             {
-                parameters.cache[0][3] = age as f32;
+                parameters.cache[0][3] = flow_age as f32;
+                // The long-wave covariance occupies xyz. w on row 0 is
+                // the swell age, w on row 1 is the river refinement mode.
+                parameters.long_covariance[1][3] =
+                    f32::from(flow.depth() == quality::RiverDepth::Play);
             }
             if flow.runs()
                 && let Some(ambient) = &mut p.ambient
@@ -1881,9 +2016,9 @@ impl SceneContribution for Water {
                 return;
             }
             if p.spray_index() == Some(index) {
-                if self.recorded_crest.active() {
-                    p.draw_spray(pass, frame);
-                }
+                let crest = self.recorded_crest.active()
+                    || matches!(self.foam_source, FoamSource::Plunging);
+                p.draw_spray(pass, frame, crest);
                 return;
             }
             if p.rain_streaks_index() == Some(index) {
@@ -1959,6 +2094,8 @@ impl SceneContribution for Water {
                 && p.gather.as_ref().is_some_and(|gather| gather.under)
             {
                 pass.set_pipeline(&under.through_lens);
+                let header = p.lens_cut.as_ref().expect("prepared lens").output();
+                pass.set_vertex_buffer(0, header.slice(..8));
                 pass.draw(0..3, 0..1);
                 pass.set_pipeline(surface);
             }
@@ -1967,6 +2104,10 @@ impl SceneContribution for Water {
             if let Some(indices) = &p.indices {
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
                 let reduced = self.cache_quality.knobs()[3].value == 1;
+                let view = prepare::support::View::new(
+                    frame,
+                    (self.offshore_displacement[0] + self.surf_reach).next_up(),
+                );
                 for draw in &p.draws {
                     if draw.is_river_body && !self.rivers_enabled {
                         continue;
@@ -1985,7 +2126,14 @@ impl SceneContribution for Water {
                             pass.set_pipeline(pipeline);
                             river_active = draw.river;
                         }
-                        pass.draw_indexed(triangles, 0, 0..1);
+                        draw.draw_supported(
+                            triangles,
+                            p.map.as_ref().filter(|_| self.surf_reach == 0.0),
+                            &view,
+                            |range| {
+                                pass.draw_indexed(range, 0, 0..1);
+                            },
+                        );
                     }
                 }
             }
@@ -2142,9 +2290,15 @@ impl SceneContribution for Water {
         {
             caustics.submitted();
         }
-        if let Some(flow) = &mut self.flow {
-            flow.submit(history_advanced);
-            self.report.lock().expect("water report").flow_bands_ran = Some(flow.runs());
+        if let Some((now, _, _)) = self.recorded {
+            let mut report = self.report.lock().expect("water report");
+            report.prior_water_seconds = report.water_seconds;
+            report.water_seconds = Some(now);
+            if let Some(flow) = &mut self.flow {
+                flow.submit(history_advanced);
+                report.flow_bands_ran = Some(flow.runs());
+                report.river_depth = Some(flow.depth());
+            }
         }
         if self.underwater.is_some() {
             self.report
@@ -2170,6 +2324,10 @@ impl SceneContribution for Water {
                 self.submitted_mesh_density = self.cache_quality.knobs()[3].value;
                 let (pattern, changed) = p.submit_pattern();
                 let mut report = self.report.lock().expect("water report");
+                report.lens_history_valid = p
+                    .lens_history
+                    .as_ref()
+                    .map(underwater::history::History::history_valid);
                 report.submitted_wind_bands = p.ambient.as_ref().map(|_| {
                     self.display_only
                         .map(|visual| !visual || self.cascade_cadence.evaluates())

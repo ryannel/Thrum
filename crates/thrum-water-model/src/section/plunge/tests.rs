@@ -1,0 +1,138 @@
+use super::{BreakerSection, G, Node, potential::Tank};
+use crate::Bed;
+use std::f64::consts::TAU;
+use thrum_sea_model::Component;
+
+fn reef() -> (Bed, Component) {
+    let floor = (0..=120)
+        .map(|i| ((f64::from(i) - 106.0) * 0.22).clamp(-9.0, -1.3))
+        .collect::<Vec<_>>();
+    let bed = Bed::new([0.0, 0.0], 1.0, [121, 2], floor.repeat(2)).unwrap();
+    let wave = Component {
+        wave_vector: [0.05444, 0.0],
+        phase: 0.0,
+        amplitude: 2.08,
+    };
+    (bed, wave)
+}
+
+fn section(bed: &Bed, wave: Component) -> BreakerSection {
+    BreakerSection::from_swell(bed, 0., [0., 0.], [120., 0.], wave).expect("a wet transect")
+}
+
+#[test]
+fn the_bed_and_incident_swell_determine_overturning() {
+    let (bed, wave) = reef();
+    let full = section(&bed, wave);
+    let run = full.breaker().unwrap();
+    let event = run.strike().expect("overturning at the ledge");
+    assert!(event[0] > 4.0 && event[0] < 7.5 && event[4] > 1.0);
+    assert!(run.rows().flatten().flatten().all(|v| v.is_finite()));
+    let mut vent = run.venting();
+    let interval = TAU / wave.frequency() / (vent.len() - 1) as f64;
+    let first = vent.position(|q| q[0] > 0.).expect("cavity collapse");
+    assert!((first as f64 * interval - event[0]).abs() < interval);
+    let released = run.venting().map(|v| v[0] * interval).sum::<f64>();
+    assert!(released > 0.1 && released < 2. * event[5] * wave.amplitude);
+    let flat = Bed::new([0.0, 0.0], 1.0, [121, 2], vec![-9.0; 242]).unwrap();
+    assert!(section(&flat, wave).breaker().unwrap().strike().is_none());
+    let small = Component {
+        amplitude: 0.3,
+        ..wave
+    };
+    assert!(section(&bed, small).breaker().unwrap().strike().is_none());
+}
+
+#[test]
+fn a_replayed_train_closes_without_resetting_the_trough() {
+    let (bed, wave) = reef();
+    let first = section(&bed, wave);
+    let again = section(&bed, wave);
+    let run = first.breaker().unwrap();
+    let period = TAU / wave.frequency();
+    let dt = period / super::STEPS as f64;
+    let start = run.rows().next().unwrap();
+    let last = run.rows().last().unwrap();
+    let bits = |q: &[f64; 4]| q.map(f64::to_bits);
+    assert!(start.iter().map(bits).eq(last.iter().map(bits)));
+    assert!(
+        run.rows()
+            .flatten()
+            .map(bits)
+            .eq(again.breaker().unwrap().rows().flatten().map(bits))
+    );
+    let point = [85.0, 0.0];
+    let station = [run.grid().0, 0.0];
+    let begin = wave.anchored_phase(station, 0.) / wave.frequency();
+    let query = |t| run.sample(point, t, wave);
+    let (at, weight) = query(begin);
+    assert!(weight > 0.999);
+    let (before, _) = query(begin - 0.01 * dt);
+    let (after, _) = query(begin + 0.01 * dt);
+    assert!((before[1] - after[1]).abs() < 0.01);
+    let (next, _) = query(begin + period);
+    for (a, b) in at.into_iter().zip(next) {
+        assert!((a - b).abs() < 1e-10);
+    }
+    let mut previous = f64::NEG_INFINITY;
+    for t in [1.5, 2.1, 2.7, 3.3, 3.9] {
+        let crest = (57..97)
+            .max_by(|a, b| {
+                let level = |i: &i32| run.sample([f64::from(*i), 0.], begin + t, wave).0[1];
+                level(a).total_cmp(&level(b))
+            })
+            .unwrap();
+        assert!(f64::from(crest) > previous, "crest did not advance at {t}s");
+        previous = f64::from(crest);
+    }
+}
+
+#[test]
+fn airys_solution_gives_the_normal_speed_of_a_flat_free_boundary() {
+    // Potential cos(kx) cosh(k(z+h)) / (k cosh(kh)) satisfies no flux
+    // through all rigid walls. Its vertical derivative is known at z=0.
+    let length = 40.;
+    let k = 2. * TAU / length;
+    let n = 320_u32;
+    let station = |i| length * f64::from(i) / f64::from(n);
+    let top = (0..=n)
+        .map(|i| {
+            let x = station(i);
+            Node::new(x, 0., (k * x).cos() / k)
+        })
+        .collect::<Vec<_>>();
+    for (depth, wall) in [(2., 16), (6., 48), (12., 96)] {
+        let bed = (0..=n)
+            .step_by(2)
+            .map(|i| Node::new(station(i), -depth, 0.))
+            .collect();
+
+        let mut tank = Tank::new(bed, wall);
+        let velocity = tank.solve(&top);
+        for (p, v) in top.iter().zip(velocity) {
+            if (1.0..=length - 1.).contains(&p.x) {
+                let expected = (k * depth).tanh() * (k * p.x).cos();
+                assert!(
+                    (v.y - expected).abs() < 0.008,
+                    "at x={} depth={depth} got {} expected {expected}",
+                    p.x,
+                    v.y
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn dispersion_matches_gravity_and_bad_transects_are_rejected() {
+    let (bed, wave) = reef();
+    let w = wave.frequency();
+    for depth in [2., 9., 120.] {
+        let k = super::step::wavenumber(w, depth);
+        assert!((k * (k * depth).tanh() * G - w * w).abs() < 1e-12);
+    }
+    for p in [[0., 0.], [121., 0.], [f64::NAN, 0.], [10., 0.]] {
+        assert!(BreakerSection::from_swell(&bed, 0., [0., 0.], p, wave).is_err());
+    }
+    assert!(BreakerSection::from_swell(&bed, 0., [120., 0.], [0., 0.], wave).is_err());
+}

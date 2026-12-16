@@ -1,6 +1,46 @@
 //! Draw each refracted sheet into its own caustic depth rung.
 
 mod filter;
+mod flux;
+
+/// How the shared refracted rays land on each depth plane.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CausticProjection {
+    /// Use the measured projection for this surface and device.
+    #[default]
+    Automatic,
+    /// Add the inverse area ratio of every overlapping refracted triangle.
+    Sheets,
+    /// Deposit fixed quanta of incident energy into adjacent cells.
+    /// Falls back to sheets if the storage binding cannot fit on this device.
+    Cells,
+}
+
+impl CausticProjection {
+    /// A single current-bearing reach can focus many overlapping triangles
+    /// into a few pixels. Only that case won on both measured paths. Either
+    /// method uses the same WGSL resources on both frame recipes.
+    pub(super) fn resolve(self, isolated_flow: bool, cells_available: bool) -> Self {
+        let cells = match self {
+            Self::Automatic => isolated_flow,
+            Self::Sheets => false,
+            Self::Cells => true,
+        };
+        if cells && cells_available {
+            Self::Cells
+        } else {
+            Self::Sheets
+        }
+    }
+}
+
+enum Projection {
+    Sheets {
+        pipeline: wgpu::RenderPipeline,
+        grids: [wgpu::Buffer; 3],
+    },
+    Cells(Box<flux::Flux>),
+}
 mod mean;
 pub(crate) mod quality;
 mod rays;
@@ -78,14 +118,17 @@ pub(super) struct Caustics {
     columns: Option<Columns>,
     targets: Vec<EffectDrawTarget>,
     names: Vec<String>,
-    pipeline: wgpu::RenderPipeline,
+    projection: Projection,
     uniform: wgpu::Buffer,
     frame: wgpu::BindGroup,
     view: wgpu::BindGroup,
-    grids: [wgpu::Buffer; 3],
     rays: rays::Rays,
     beam_difference: f32,
     current: Option<quality::Values>,
+    // Published only by an ordinary submission. A rejected upload may
+    // have written the mapping, so the next attempt must restore it.
+    published: Option<(quality::Values, bool)>,
+    daylight: bool,
     submitted: u64,
     pending: bool,
 }
@@ -100,8 +143,8 @@ impl Caustics {
             &[wgpu::BindGroupEntry<'_>],
         ),
         first: usize,
-        mapped: bool,
-        optics: Option<super::Optics>,
+        (mapped, isolated_flow): (bool, bool),
+        (optics, projection): (Option<super::Optics>, CausticProjection),
     ) -> Result<Self, String> {
         let device = surface.device;
         let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -200,6 +243,7 @@ impl Caustics {
                 include_str!("caustics/frame.wgsl"),
                 include_str!("caustics/rungs.wgsl"),
                 include_str!("caustics/refraction.wgsl"),
+                include_str!("caustics/grid.wgsl"),
                 include_str!("caustics/rays.wgsl"),
                 include_str!("caustics/draw.wgsl"),
             ),
@@ -221,45 +265,52 @@ impl Caustics {
             &rays_layout,
             (entries, bindings),
         )?;
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("water caustic refraction"),
-            bind_group_layouts: &[
-                Some(&view_layout),
-                Some(&layout),
-                Some(&rays_layout),
-                Some(field),
-            ],
-            immediate_size: 0,
-        });
-        let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
-            label: Some("water caustic refraction"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("caustic_vertex"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("caustic_fragment"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: FORMAT,
-                    blend: Some(wgpu::BlendState {
-                        color: additive(),
-                        alpha: additive(),
-                    }),
-                    write_mask: wgpu::ColorWrites::RED,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-        let grids = [512, 256, 128].map(|side| grid(device, side + 2 * BORDER_CELLS));
+        let projection = if projection.resolve(isolated_flow, flux::Flux::supported(surface))
+            == CausticProjection::Cells
+        {
+            Projection::Cells(Box::new(flux::Flux::new(device, &layout, &rays.buffer)))
+        } else {
+            let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("water caustic refraction"),
+                bind_group_layouts: &[
+                    Some(&view_layout),
+                    Some(&layout),
+                    Some(&rays_layout),
+                    Some(field),
+                ],
+                immediate_size: 0,
+            });
+            let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
+                label: Some("water caustic refraction"),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("caustic_vertex"),
+                    buffers: &[],
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("caustic_fragment"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: FORMAT,
+                        blend: Some(wgpu::BlendState {
+                            color: additive(),
+                            alpha: additive(),
+                        }),
+                        write_mask: wgpu::ColorWrites::RED,
+                    })],
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            });
+            let grids = [512, 256, 128].map(|side| grid(device, side + 2 * BORDER_CELLS));
+            Projection::Sheets { pipeline, grids }
+        };
         let filter = filter::Filter::new(
             device,
             &texture,
@@ -273,11 +324,10 @@ impl Caustics {
             columns,
             targets,
             names,
-            pipeline,
+            projection,
             uniform,
             frame,
             view,
-            grids,
             rays,
             beam_difference: {
                 let optics = optics.unwrap_or_default();
@@ -286,6 +336,8 @@ impl Caustics {
                     .max(0.0)
             },
             current: None,
+            published: None,
+            daylight: false,
             submitted: 0,
             pending: false,
         })
@@ -306,9 +358,13 @@ impl Caustics {
             },
         ));
         let rays = self.rays.declare(graph, wave_reads);
+        let incident = match &self.projection {
+            Projection::Sheets { .. } => rays,
+            Projection::Cells(flux) => flux.declare(graph, rays),
+        };
         for (rung, name) in (0..RUNGS).zip(&self.names) {
             let accesses = vec![
-                rays.clone(),
+                incident.clone(),
                 EffectAccess {
                     resource,
                     range: u64::from(rung)..u64::from(rung + 1),
@@ -345,17 +401,23 @@ impl Caustics {
         tail_variance: f64,
         quality: quality::Values,
     ) {
+        let sun = frame
+            .environment
+            .map_or([0.0, 1.0, 0.0], |light| light.true_sun.toward_sun);
+        self.daylight = sun[1] > 0.0;
+        // The first dark frame publishes a disabled window and unit field.
+        // Every reader checks this bit, including both shaft and bed paths.
+        // Dawn always refreshes before either can sample, even off cadence.
+        let retry = self.pending;
         self.pending = !frame.time.capture
-            && (self.current != Some(quality)
+            && (retry
+                || self.published != Some((quality, self.daylight))
                 || frame.history_reset
-                || self.submitted.is_multiple_of(u64::from(quality.cadence)));
+                || (self.daylight && self.submitted.is_multiple_of(u64::from(quality.cadence))));
         if !self.pending {
             return;
         }
         self.current = Some(quality);
-        let sun = frame
-            .environment
-            .map_or([0.0, 1.0, 0.0], |light| light.true_sun.toward_sun);
         let span = f64::from(quality.window) as f32;
         let eye_xz = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
         let level = map
@@ -382,7 +444,7 @@ impl Caustics {
                 origin[0],
                 origin[1],
                 span,
-                f32::from(u8::from(sun[1] > 0.0)),
+                f32::from(u8::from(self.daylight)),
             ],
             sun: [sun[0], sun[1], sun[2], tail_variance.sqrt() as f32],
             quality: [
@@ -402,22 +464,40 @@ impl Caustics {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&mapping));
     }
 
+    pub(super) fn projection(&self) -> CausticProjection {
+        match self.projection {
+            Projection::Cells(_) => CausticProjection::Cells,
+            Projection::Sheets { .. } => CausticProjection::Sheets,
+        }
+    }
+
+    fn first_rung(&self) -> usize {
+        self.first + 1 + usize::from(matches!(self.projection, Projection::Cells(_)))
+    }
+
     pub(super) fn runs(&self, index: usize) -> bool {
-        let pass = index - self.first;
-        self.pending
-            && (pass == 0
-                || pass > RUNGS as usize
-                || self
-                    .current
-                    .is_some_and(|values| pass <= values.rungs as usize))
+        if !self.pending {
+            return false;
+        }
+        let Some(rung) = index.checked_sub(self.first_rung()) else {
+            return true;
+        };
+        rung >= RUNGS as usize
+            || self
+                .current
+                .is_some_and(|values| rung < values.rungs as usize)
     }
 
     pub(super) fn submitted(&mut self) {
+        if self.pending {
+            self.published = Some((self.current.expect("caustic values"), self.daylight));
+            self.pending = false;
+        }
         self.submitted = self.submitted.wrapping_add(1);
     }
 
     pub(super) fn target(&self, index: usize) -> Option<&EffectDrawTarget> {
-        let pass = index.checked_sub(self.first + 1)?;
+        let pass = index.checked_sub(self.first_rung())?;
         if pass == (RUNGS + filter::PASSES) as usize {
             return self.columns.as_ref().map(|columns| &columns.target);
         }
@@ -425,8 +505,10 @@ impl Caustics {
     }
 
     pub(super) fn contains(&self, index: usize) -> bool {
-        let count = 1 + (RUNGS + filter::PASSES) as usize + usize::from(self.columns.is_some());
-        (self.first..self.first + count).contains(&index)
+        let end = self.first_rung()
+            + (RUNGS + filter::PASSES) as usize
+            + usize::from(self.columns.is_some());
+        (self.first..end).contains(&index)
     }
 
     pub(super) fn encode(
@@ -447,8 +529,14 @@ impl Caustics {
             );
             return;
         }
-        let mip =
-            u32::try_from(index - self.first - 1 - RUNGS as usize).expect("caustic filter index");
+        if let Projection::Cells(flux) = &self.projection
+            && index == self.first + 1
+        {
+            flux.encode(pass, &self.frame, values);
+            return;
+        }
+        let mip = u32::try_from(index - self.first_rung() - RUNGS as usize)
+            .expect("caustic filter index");
         self.filter.encode(mip, pass, &self.frame, values.rungs);
     }
 
@@ -459,7 +547,7 @@ impl Caustics {
         frame: &ContributionFrame,
         field: &wgpu::BindGroup,
     ) {
-        let rung = u32::try_from(index - self.first - 1).expect("caustic draw index");
+        let rung = u32::try_from(index - self.first_rung()).expect("caustic draw index");
         if rung == RUNGS + filter::PASSES {
             if let Some(columns) = &self.columns {
                 pass.set_pipeline(&columns.pipeline);
@@ -469,11 +557,15 @@ impl Caustics {
             }
             return;
         }
+        let (grids, pipeline) = match &self.projection {
+            Projection::Cells(flux) => return flux.draw(pass, rung),
+            Projection::Sheets { grids, pipeline } => (grids, pipeline),
+        };
         let cell_scale = self.current.expect("caustic values").cell_scale;
         // Retain the fine grid through the shallow rungs. Coarser grids start
         // where the projected blur is wider than a fine cell.
-        let grid = &self.grids[grid_scale(rung, cell_scale) as usize];
-        pass.set_pipeline(&self.pipeline);
+        let grid = &grids[grid_scale(rung, cell_scale) as usize];
+        pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &self.view, &[frame.view_uniform_offset]);
         pass.set_bind_group(1, &self.frame, &[]);
         pass.set_bind_group(2, self.rays.render(), &[]);
@@ -495,7 +587,12 @@ impl Caustics {
                 .columns
                 .as_ref()
                 .map_or(0, |_| u64::from(SIDE).pow(2) * 16)
-            + self.grids.iter().map(wgpu::Buffer::size).sum::<u64>()
+            + match &self.projection {
+                Projection::Sheets { grids, .. } => {
+                    grids.iter().map(wgpu::Buffer::size).sum::<u64>()
+                }
+                Projection::Cells(flux) => flux.bytes(),
+            }
     }
 
     pub(super) fn texture(&self) -> &wgpu::Texture {
@@ -640,5 +737,21 @@ impl Columns {
             view: Some(wgpu::TextureViewDimension::D2),
             ..access
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CausticProjection;
+    #[test]
+    fn caustic_projection_requires_support_even_for_an_explicit_request() {
+        use CausticProjection::{Automatic, Cells, Sheets};
+        for request in [Automatic, Sheets, Cells] {
+            assert_eq!(request.resolve(true, false), Sheets);
+        }
+        assert_eq!(Automatic.resolve(true, true), Cells);
+        assert_eq!(Automatic.resolve(false, true), Sheets);
+        assert_eq!(Cells.resolve(false, true), Cells);
+        assert_eq!(Sheets.resolve(true, true), Sheets);
     }
 }

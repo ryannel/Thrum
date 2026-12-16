@@ -26,13 +26,10 @@ enum Control {
 impl Control {
     fn stage(self, map: &mut Map) -> &mut Stage {
         match self {
-            Self::Stage(body) => &mut map.bodies[body].stage,
-            Self::Gauge(river) => {
-                let Gauge::Stage(stage) = &mut map.rivers[river].gauge else {
-                    unreachable!("a spring gauge owns its stage")
-                };
-                stage
-            }
+            Self::Stage(body) => &mut std::sync::Arc::make_mut(&mut map.bodies[body]).stage,
+            Self::Gauge(river) => map.spring_stages[river]
+                .as_mut()
+                .expect("a spring owns its stage"),
         }
     }
 }

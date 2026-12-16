@@ -13,6 +13,7 @@ struct Step {
     depth: f32,
     seconds: f32,
     ticks: f32,
+    forcing: vec4<u32>, // direct / produce / consume, waterplane age mask
 }
 struct Cell { region: u32, low: u32, high: u32, blend: f32, shore_loss: f32 }
 struct Patch {
@@ -20,11 +21,17 @@ struct Patch {
     axis: vec2<f32>,
     footprint: vec2<f32>,
     impulse: f32,
-    padding: f32,
+    spread: f32,
+    age:f32,
+    padding:f32,
 }
 @group(0) @binding(0) var<uniform> step: Step;
 @group(0) @binding(1) var<storage, read_write> endpoints: array<vec2<f32>>;
-@group(0) @binding(2) var<storage, read_write> work: array<vec4<f32>>;
+struct Workspace {
+    fft: array<vec4<f32>, 3u * AREA>,
+    projected: array<vec2<f32>>,
+}
+@group(0) @binding(2) var<storage, read_write> work: Workspace;
 @group(0) @binding(3) var<storage, read> cells: array<Cell>;
 @group(0) @binding(4) var<storage, read> patches: array<Patch>;
 
@@ -59,7 +66,7 @@ fn transform(lane: u32, source: u32, destination: u32, line: u32, inverse: bool,
             }
             row[i] = vec4(state.x, 0.0, state.y, 0.0);
         } else {
-            row[i] = work[source + index];
+            row[i] = work.fft[source + index];
         }
     }
     workgroupBarrier();
@@ -79,7 +86,7 @@ fn transform(lane: u32, source: u32, destination: u32, line: u32, inverse: bool,
     }
     let scale = select(1.0, 1.0 / f32(WAKE_SIDE), inverse);
     for (var i = lane; i < WAKE_SIDE; i += 64u) {
-        work[destination + i * WAKE_SIDE + line] = scale * row[i];
+        work.fft[destination + i * WAKE_SIDE + line] = scale * row[i];
     }
 }
 
@@ -99,14 +106,3 @@ fn inverse_row(@builtin(local_invocation_index) lane: u32, @builtin(workgroup_id
 fn inverse_column(@builtin(local_invocation_index) lane: u32, @builtin(workgroup_id) group: vec3<u32>) {
     transform(lane, 2u * AREA, 0u, group.x, true, false);
 }
-
-@compute @workgroup_size(64)
-fn advance(@builtin(global_invocation_id) invocation: vec3<u32>) {
-    let index = invocation.x;
-    let bin = vec2<i32>(i32(index % WAKE_SIDE), i32(index / WAKE_SIDE));
-    let signed = select(bin, bin - vec2(i32(WAKE_SIDE)), bin >= vec2(i32(WAKE_SIDE / 2u)));
-    let grid_k = vec2<f32>(signed) * (TAU / f32(WAKE_SIDE));
-    let k = grid_k / step.metres;
-    let magnitude = length(k);
-    let divider = TAU / WAKE_DIVIDER_METRES;
-    let short = smoothstep(0.8 * divider, 1.2 * divider, magnitude);

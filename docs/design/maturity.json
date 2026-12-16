@@ -4,6 +4,14 @@
   "as_of": "2026-11-06",
   "contract_revision": "C4",
   "scope_note": "6 Nov 11:15 owner policy: foundation by best practice, regression/visible tripwires, later performance tuning. Numeric targets are retired; correctness, lifecycle, oracle tolerance and visuals remain. Historical device facts are unchanged.",
+  "water_in_play": {
+    "scope": "WATERS and RIVERS, 16 December 2026. Vented containers, routed spring, wading, pressure wakes, a prepared plunging breaker and shoreline optics in examples/water.",
+    "implementation": "Engine and scene paths present. Fixed-tick ledgers drive height and vessel loading. Prepared fields feed water queries, transport and presentation. The sea and receiving pool are external reservoirs. Scope excludes arbitrary three-dimensional free-surface flow, capsize and travelling flood fronts.",
+    "correctness": "Focused CPU comparisons include aperture quadrature, volume accounting, direct integration of bed columns, serial vs parallel preparation, free-surface response and replay. Targeted Metal readbacks cover the wake, supporting surface and wet thresholds. These checks do not certify every route on both devices.",
+    "visuals": "Motion inspected in Thrum-owned Metal and Chrome scenes. The tube, spray, whitewater, light and silhouette are under iteration. High-end game parity remains unqualified.",
+    "device": "M3 Max diagnostics under contention, including short 960x540 offscreen runs. No sustained 120 Hz, universal 30 fps floor, panel presentation or full-quality promotion claim.",
+    "evidence": "../plans/WATERS/LOG.md"
+  },
   "terrain_bare_valley": {
     "scope": "TERRAIN WP1 bounded bare valley and its two saved sunset approaches",
     "implementation": "One cooked publication binds fine world-space terrain, three preloaded draw levels per tile, a shared slope-aligned rock-relief shading normal, world-space procedural surface detail and routes. The levels keep shared full edge samples and exact bank triangles. Selection follows projected error and advances only on a successful submission.",
@@ -3878,7 +3886,7 @@
       "id": "E1.rivers",
       "name": "Rivers and falls",
       "design": "../plans/RIVERS/DESIGN.md",
-      "current_design_sha256": "7530543443c5660610bbaa82b188bc714617da93e09245dc464ca9880d1c0c15",
+      "current_design_sha256": "75dccf7f1fe8b4ea36c13b0323cb7b6b3f03a2b3d63447ff191d01958a7938e7",
       "parent": "E1",
       "contracts": [
         "C08",

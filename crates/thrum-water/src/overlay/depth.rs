@@ -16,27 +16,14 @@ pub(crate) struct Depth {
     view: wgpu::TextureView,
     pipeline: wgpu::ComputePipeline,
     destination: wgpu::BindGroup,
+    #[cfg(not(target_arch = "wasm32"))]
+    destination_layout: wgpu::BindGroupLayout,
 }
 
 impl Depth {
     pub(crate) fn new(surface: &SceneSurface<'_>) -> Option<Self> {
-        let [width, height] = surface.render_capacity?;
+        let extent = surface.render_capacity?;
         let device = surface.device;
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some(PASS),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: FORMAT,
-            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let destination_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some(PASS),
@@ -48,14 +35,6 @@ impl Depth {
                     wgpu::TextureViewDimension::D2,
                 )],
             });
-        let destination = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some(PASS),
-            layout: &destination_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(&view),
-            }],
-        });
         let inputs = Self::declaration().input_layout(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(PASS),
@@ -78,12 +57,70 @@ impl Depth {
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
-        Some(Self {
+        Some(Self::target(
+            device,
+            extent,
+            pipeline,
+            &destination_layout.into_raw(),
+        ))
+    }
+
+    fn target(
+        device: &thrum_render::runtime::DeviceSite,
+        [width, height]: [u32; 2],
+        pipeline: wgpu::ComputePipeline,
+        destination_layout: &wgpu::BindGroupLayout,
+    ) -> Self {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(PASS),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let destination = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(PASS),
+            layout: destination_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        Self {
             texture,
             view,
             pipeline,
             destination,
-        })
+            #[cfg(not(target_arch = "wasm32"))]
+            destination_layout: destination_layout.clone(),
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn resize(
+        &self,
+        [width, height]: [u32; 2],
+    ) -> impl FnOnce(&thrum_render::runtime::DeviceSite) -> Self + use<> {
+        let extent = [
+            width.max(self.texture.width()),
+            height.max(self.texture.height()),
+        ];
+        let pipeline = self.pipeline.clone();
+        let layout = self.destination_layout.clone();
+        move |device| Self::target(device, extent, pipeline, &layout)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn descriptor(&self) -> ResourceDescriptor {
+        ResourceDescriptor::of_texture(&self.texture)
     }
 
     pub(crate) fn layout() -> wgpu::BindGroupLayoutEntry {

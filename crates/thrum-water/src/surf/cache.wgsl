@@ -22,7 +22,7 @@ struct CacheSettings {
 struct CacheSample {
     current: vec4<f32>,
     previous: vec4<f32>,
-    short_weights: vec2<f32>,
+    film: vec2<u32>,
     unresolved_throw: vec2<u32>,
 }
 @group(0) @binding(0) var<uniform> cache_settings: CacheSettings;
@@ -59,11 +59,38 @@ fn cache_row(point: vec2<f32>, body: u32, previous: bool) -> MapRow {
 struct CachePair {
     now: SurfPoint,
     before: SurfPoint,
+    roof: vec4<f32>,
+    horizon: vec2<f32>,
+}
+
+// Decode the compact distance and left/right horizon before filtering.
+// Length of the blended normal measures support at a departing edge.
+struct Aperture {
+    plane: vec4<f32>,
+    horizon: vec2<f32>,
+}
+fn exit_plane(point:vec2<f32>,phase:f32) -> Aperture {
+    let s = dot(point-surf.transect.xy,surf.transect.zw);
+    if s < 0.0 || s >= surf.reach.z*surf.reach.w {return Aperture(vec4(0.0),vec2(0.0));}
+    let uv=vec2(s/surf.reach.z,(phase-1.0)*surf.coarse.w);
+    let at = vec2<i32>(floor(uv)) + vec2(0,i32(surf.jet.w+surf.coarse.w)+1);
+    let f = fract(uv);
+    let a=textureLoad(breaker_section,at,0);
+    let b=textureLoad(breaker_section,at+vec2(1,0),0);
+    let c=textureLoad(breaker_section,at+vec2(0,1),0);
+    let d=textureLoad(breaker_section,at+vec2(1,1),0);
+    let values=mat4x4(unpack4x8unorm(u32(a.w)),unpack4x8unorm(u32(b.w)),
+        unpack4x8unorm(u32(c.w)),unpack4x8unorm(u32(d.w)));
+    let wx=vec2(1.0-f.x,f.x);
+    let w=vec4(wx*(1.0-f.y),wx*f.y);
+    let data=values*w;
+    let plane=vec4(mix(mix(a.xyz,b.xyz,f.x),mix(c.xyz,d.xyz,f.x),f.y),data.x);
+    return Aperture(plane,data.yz);
 }
 
 fn cache_evaluate(column: SurfColumn, point: vec2<f32>, row: MapRow,
     dt: f32, current: bool, both: bool, footprint: u32) -> CachePair {
-    if !column.valid { return CachePair(column.empty, column.empty); }
+    if !column.valid { return CachePair(column.empty, column.empty, vec4(0.0),vec2(0.0)); }
     // A separated previous stage still uses the same sum, at its own time.
     let ordinary = cache_moments(column, point, row, dt, current, both, true, footprint);
     var swash: CacheMoments;
@@ -73,6 +100,11 @@ fn cache_evaluate(column: SurfColumn, point: vec2<f32>, row: MapRow,
     let chop = cache_settings.chop_dt.x;
     var result: CachePair;
     result.now = surf_column_result(column, point, row, chop, ordinary.now, swash.now);
+    if current && ordinary.now.pulse >= 1.0 && result.now.transport.z > 0.0 && footprint != CACHE_LATTICE {
+        let opening = exit_plane(point,ordinary.now.pulse);
+        result.roof = opening.plane * result.now.transport.z;
+        result.horizon = opening.horizon * result.now.transport.z;
+    }
     if both {
         result.before = surf_column_result(column, point, row, chop, ordinary.before, swash.before);
     }
@@ -102,6 +134,7 @@ fn cache_sample(point: vec2<f32>, body: u32, previous: bool, footprint: u32) -> 
 }
 
 fn rendered_breaking_face(sample: SurfPoint) -> f32 {
+    if surf.coarse.w > 0.0 { return plunging_lip(sample); }
     let phase = sample.phase;
     let wraps_lip = smoothstep(-0.86, -0.42, phase);
     let falling_face = 1.0 - smoothstep(0.51, 1.31, phase);
@@ -188,8 +221,11 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
     var result: CacheSample;
     let local = vertex.xy / vertex.z;
     let spacing = select(0.0, vertex.z, sea);
-    let inner = sea_inner_radius(vertex.z);
-    if sea && max(abs(local.x), abs(local.y)) < inner - 1.0 {
+    let reduced=cache_settings.shore_features.z!=0u;
+    let inner = sea_inner_radius(vertex.z,reduced);
+    let outer = ring_edge(vertex.z,reduced);
+    let radius = max(abs(local.x),abs(local.y));
+    if sea && (radius < inner - 1.0 || radius > outer) {
         cache[i] = result;
         return;
     }
@@ -203,7 +239,7 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
         var face: f32;
         var throw_now: vec2<f32>;
         var throw_before: vec2<f32>;
-        if sea && max(abs(local.x), abs(local.y)) >= f32(sea_grid_radius(vertex.z)) {
+        if sea && radius >= outer {
             let coarse = local * 0.5;
             let coarse_spacing = 2.0 * vertex.z;
             let a = anchor + floor(coarse) * coarse_spacing;
@@ -219,6 +255,8 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
                 pair.now.displacement = mix(pair.now.displacement, after.now.displacement, blend);
                 pair.now.variance = mix(pair.now.variance, after.now.variance, blend);
                 face = mix(face, rendered_breaking_face(after.now), blend);
+                pair.roof = mix(pair.roof, after.roof, blend);
+                pair.horizon = mix(pair.horizon,after.horizon,blend);
                 throw_now = mix(throw_now, unresolved_throw(after.now, coarse_spacing), blend);
                 pair.now.short_weight = mix(pair.now.short_weight, after.now.short_weight, blend);
                 pair.before.displacement = mix(pair.before.displacement, after.before.displacement, blend);
@@ -231,8 +269,15 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
             throw_now = unresolved_throw(pair.now, spacing);
             throw_before = unresolved_throw(pair.before, spacing);
         }
+        // Preserve the ordinary field bit-for-bit. The transect uses a
+        // byte each for the two [0,1] gains and horizons, keeping 48 B.
+        let weights = vec2(pair.now.short_weight, pair.before.short_weight);
+        var film = bitcast<vec2<u32>>(weights);
+        if surf.coarse.w > 0.0 {
+            film = vec2(pack4x8unorm(vec4(weights,pair.horizon)), pack4x8snorm(pair.roof));
+        }
         result = CacheSample(vec4(pair.now.displacement, 1.0 + face), vec4(pair.before.displacement, pair.now.variance),
-            vec2(pair.now.short_weight, pair.before.short_weight),
+            film,
             vec2(pack2x16float(throw_now), pack2x16float(throw_before)));
     }
     cache[i] = result;

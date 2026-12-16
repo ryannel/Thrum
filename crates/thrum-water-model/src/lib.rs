@@ -1,6 +1,7 @@
 //! CPU water map and f64 surface oracle. Coordinates are metres in x/z order.
 //! Preparation owns connectivity; queries share rows with the surface and conformance harness.
 mod bed;
+mod compartment;
 mod conformance;
 mod cut;
 mod fall;
@@ -12,6 +13,7 @@ mod meter;
 mod pyramid;
 mod rain;
 mod river;
+mod routing;
 mod samples;
 mod section;
 mod shore;
@@ -19,6 +21,8 @@ mod surf;
 mod waves;
 
 pub use bed::Bed;
+pub use compartment::slosh::{RectangularSlosh, SurfaceTransfer};
+pub use compartment::{Compartment, Exchange, Opening};
 pub use conformance::{Conformance, Provider, compare};
 pub use cut::{Column, CutConfig, Sheet, SheetPoint, WholeCut, cut, highest_triangle};
 pub use fall::{
@@ -38,8 +42,9 @@ pub use river::{
     EndKind, FallSamples, RIVER_FORMAT, RIVER_MAGIC, ReachSample, RiverEnd, RiverFile, RiverReach,
     UpperSample,
 };
+pub use routing::{RiverRouting, RiverStep};
 pub use samples::{ChartSamples, FlowSample, Gauge, River, mix_fall};
-pub use section::{BreakerSection, SectionPoint};
+pub use section::{BreakerRun, BreakerSection, SectionPoint};
 pub use shore::{Lag, ShoreConfig, ShoreTransform, Source, dispersion, shoaling};
 pub use surf::{SurfProfile, SurfSheet, ThrowReach, shore_sector};
 pub use waves::{Field, Limited, ShelterEnergies, Surface, limit, shelter};

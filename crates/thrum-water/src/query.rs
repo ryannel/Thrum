@@ -137,7 +137,7 @@ pub struct QueryAnswer {
     pub sources: [Option<f64>; 5],
     /// Whether each layer is supported at the requested use tick.
     pub supported: [bool; 5],
-    /// Height contributed by the interaction waves.
+    /// Height contributed by the interaction waves, carried to the delivery tick.
     pub wake_height: f32,
     /// Heights contributed by the long waves and each cascade.
     pub wave_heights: [f32; 4],
@@ -678,7 +678,7 @@ impl QueryMailbox {
                 2 => state.stats.age_two += 1,
                 _ => state.stats.age_older += 1,
             }
-            state.stats.late += carry_heights(&mut taken, tick, step);
+            state.stats.late += carry_heights(&mut taken, &body, tick, step);
             state.held.insert(
                 id,
                 HeldBody {
@@ -714,7 +714,7 @@ impl QueryMailbox {
             };
             taken.held = true;
             body.last_taken = tick;
-            carry_heights(&mut taken, tick, step);
+            carry_heights(&mut taken, &body.ready, tick, step);
             stats.held_points += taken.points.len() as u64;
             answers.push(taken);
         }
@@ -768,13 +768,26 @@ impl QueryMailbox {
     }
 }
 
-fn carry_heights(body: &mut BodyAnswers, tick: u64, step: Duration) -> u64 {
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "return interaction displacement in query precision"
+)]
+fn carry_heights(body: &mut BodyAnswers, source: &ReadyBody, tick: u64, step: Duration) -> u64 {
     let mut carried = 0;
     for answer in &mut body.points {
         let dt = seconds_between(tick, answer.point.use_tick, step);
         if dt != 0.0 {
             let sample = &mut answer.surface.sample;
             sample.height = sample.height_dt.mul_add(dt, sample.height);
+            // Keep the displacement attributable to the interaction at
+            // the same instant as the total. Mixing delivery and use times
+            // feeds a hull its own apparent velocity as a new head.
+            if answer.sources[4].is_some() {
+                answer.wake_height = source
+                    .wake_rate(answer.index)
+                    .mul_add(dt, f64::from(answer.wake_height))
+                    as f32;
+            }
             answer.surface.wet = answer.surface.body.is_some()
                 && answer.bed.is_none_or(|bed| sample.height > f64::from(bed));
             carried += 1;

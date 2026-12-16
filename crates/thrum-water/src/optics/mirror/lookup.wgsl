@@ -1,7 +1,6 @@
 @group(3) @binding(42) var mirror_colour: texture_2d_array<f32>;
-@group(3) @binding(43) var mirror_depth: texture_2d_array<f32>;
 @group(3) @binding(44) var mirror_sampler: sampler;
-@group(3) @binding(45) var<storage, read> mirrors: WaterMirrors;
+@group(3) @binding(45) var<storage, read> mirrors: MirrorStorage;
 
 const MIRROR_LEVEL_REACH: f32 = 1.0;
 
@@ -9,8 +8,8 @@ fn mirror_slot(level: f32, hollows: bool) -> i32 {
     var best = -1;
     var difference = 2.0;
     for (var slot = 0u; slot < 2u; slot++) {
-        if mirrors.levels[slot + 2u] == 0.0 || (mirrors.hollows[slot] != 0u) != hollows { continue; }
-        let offset = level - mirrors.levels[slot];
+        if mirrors.state.levels[slot + 2u] == 0.0 || (mirrors.state.hollows[slot] != 0u) != hollows { continue; }
+        let offset = level - mirrors.state.levels[slot];
         let accepts = select(abs(offset) <= MIRROR_LEVEL_REACH, offset >= -0.001 && offset <= 0.05, hollows);
         if accepts && abs(offset) < difference {
             best = i32(slot);
@@ -21,14 +20,14 @@ fn mirror_slot(level: f32, hollows: bool) -> i32 {
 }
 
 fn mirror_band_weight(slot: i32, level: f32) -> f32 {
-    return 1.0 - smoothstep(0.04, 0.05, level - mirrors.levels[u32(slot)]);
+    return 1.0 - smoothstep(0.04, 0.05, level - mirrors.state.levels[u32(slot)]);
 }
 
 // On a graded sheet the candidate mirror can drop out between adjacent
 // samples. Fade to the local reflection paths before that happens.
 fn mirror_surface_weight(slot: i32, level: f32, hollows: bool) -> f32 {
     if hollows { return mirror_band_weight(slot, level); }
-    let departure = abs(level - mirrors.levels[u32(slot)]);
+    let departure = abs(level - mirrors.state.levels[u32(slot)]);
     return 1.0 - smoothstep(0.10, MIRROR_LEVEL_REACH, departure);
 }
 
@@ -36,11 +35,11 @@ fn mirror_surface_weight(slot: i32, level: f32, hollows: bool) -> f32 {
 // invalidates correspondence where either of its last two poses can be seen.
 fn mirror_reactivity(slot: i32, pixel: vec2<f32>, height: f32, slope: f32, foam: f32, fallback: f32) -> f32 {
     let layer = u32(slot);
-    if mirrors.history[layer].state.y == 0u { return fallback; }
-    let departure = max(smoothstep(0.001, 0.035, slope), smoothstep(0.001, 0.015, abs(height - mirrors.levels[layer])));
+    if mirrors.state.history[layer].state.y == 0u { return fallback; }
+    let departure = max(smoothstep(0.001, 0.035, slope), smoothstep(0.001, 0.015, abs(height - mirrors.state.levels[layer])));
     if departure == 1.0 { return fallback; }
-    for (var index = 0u; index < mirrors.history[layer].state.x; index++) {
-        let hull = mirrors.history[layer].hulls[index];
+    for (var index = 0u; index < mirrors.state.history[layer].state.x; index++) {
+        let hull = mirrors.state.history[layer].hulls[index];
         if all(pixel >= hull.xy) && all(pixel < hull.zw) { return 1.0; }
     }
     // Preserve history on both sides of the reflected silhouette so the
@@ -52,12 +51,12 @@ fn mirror_inside(uv: vec2<f32>) -> bool {
     return all(uv >= vec2(0.0)) && all(uv < vec2(1.0));
 }
 
-fn mirror_light(
+fn mirror_light_from(mirror_depth: texture_2d_array<f32>,
     slot: i32, surface: vec3<f32>, surface_normal: vec3<f32>, moments: vec3<f32>, depth: f32,
     minimum_band_lod: f32,
 ) -> vec4<f32> {
-    let record = mirrors.records[u32(slot)];
-    let level = mirrors.levels[u32(slot)];
+    let record = mirrors.state.records[u32(slot)];
+    let level = mirrors.state.levels[u32(slot)];
     let flat = vec3(surface.x, level, surface.z);
     let rms = sqrt(max(0.0, moments.x + moments.z));
     // At the onset of a ripple, a full ray correction can cross the entire
@@ -70,7 +69,7 @@ fn mirror_light(
     // close to the level reflection. Keep the resolved ray in the breeze.
     let broad = smoothstep(0.045, 0.18, slope);
     let n = normalize(mix(vec3(0.0, 1.0, 0.0), surface_normal, ripple * (1.0 - 0.92 * broad)));
-    let band = mirrors.hollows[u32(slot)] != 0u;
+    let band = mirrors.state.hollows[u32(slot)] != 0u;
     let world = select(mix(flat, surface, ripple * (1.0 - 0.86 * broad)), surface, band);
     let incident = normalize(world - view.camera_xyz_time.xyz);
     let ray = reflect(incident, n);
@@ -81,7 +80,7 @@ fn mirror_light(
     if abs(world.y - level) > 0.0001 || dot(n.xz, n.xz) > 0.00000001 {
         for (var i = 0u; i < 2u; i++) {
             let pixel = mirror_texel(uv, record.extent.xy);
-            let z = textureLoad(mirror_depth, pixel, slot, 0).x;
+            let z = mirror_load_depth(mirror_depth, pixel, slot);
             if z == 0.0 { break; }
             let center = (vec2<f32>(pixel) + 0.5) / record.extent.xy;
             let clip = vec4(center * vec2(2.0, -2.0) + vec2(-1.0, 1.0), z, 1.0);

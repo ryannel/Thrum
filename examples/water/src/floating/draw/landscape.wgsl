@@ -1,0 +1,178 @@
+// 64 signed millimetre readings at metre intervals along the reach.
+// The static mesh needs no per-vertex updates or previous transform.
+struct ShoreVertex {
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) colour: vec3<f32>,
+    @location(3) a: vec4<u32>,
+    @location(4) b: vec4<u32>,
+    @location(5) c: vec4<u32>,
+    @location(6) d: vec4<u32>,
+    @location(7) e: vec4<u32>,
+    @location(8) f: vec4<u32>,
+    @location(9) g: vec4<u32>,
+    @location(10) h: vec4<u32>,
+    @location(11) valid: u32,
+}
+
+fn bank_level(table: array<vec4<u32>,8>, i: u32) -> f32 {
+    let pair=table[i>>3u][(i>>1u)&3u];
+    let bits=extractBits(bitcast<i32>(pair), (i&1u)*16u,16u);
+    return 0.001*f32(bits);
+}
+
+@vertex fn shore_vertex(input: ShoreVertex) -> FloatingFragment {
+    let world=vec4(input.position,1.0);
+    var out: FloatingFragment;
+    out.position=view.view_proj*world;
+    out.current_clip=view.unjittered_view_proj*world;
+    out.clip_delta=view.previous_view_proj*world - out.current_clip;
+    out.world=world.xyz;
+    out.object_position=world.xyz;
+    out.normal=input.normal;
+    out.valid=input.valid;
+    out.colour=input.colour;
+    let levels=array<vec4<u32>,8>(input.a,input.b,input.c,input.d,input.e,input.f,input.g,input.h);
+    let at=clamp(input.position.z+41.0,0.0,63.0);
+    let k=min(u32(at),62u);
+    out.wet_line=mix(bank_level(levels,k),bank_level(levels,k+1u),at-f32(k));
+    return out;
+}
+
+// Material flags use the signs of the three albedo components. Every triangle
+// belongs to one class. Main and secondary views read the same bank film.
+fn shore_seed(p: vec2<f32>) -> vec3<f32> {
+    var a = fract(p.xyx * vec3(0.1031,0.1030,0.0973));
+    a += dot(a, a.yxz + 33.33);
+    return fract((a.xxy + a.yxx)*a.zyx);
+}
+
+fn shore_noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let r = fract(p);
+    let k = r*r*(3.0-2.0*r);
+    return mix(mix(shore_seed(i).x,shore_seed(i+vec2(1.0,0.0)).x,k.x),
+        mix(shore_seed(i+vec2(0.0,1.0)).x,shore_seed(i+1.0).x,k.x),k.y);
+}
+
+// Return cap height, gravel colour and ambient visibility. A smaller exposed
+// cap leaves dark fine sand visible in the gap between adjacent stones.
+fn gravel(p:vec2<f32>) -> vec3<f32> {
+    let i=floor(p);
+    let f=fract(p);
+    var d=8.0;
+    var runner=8.0;
+    var c=vec3(0.0);
+    for(var x= -1;x<=1;x++){
+        for(var y= -1;y<=1;y++){
+            let cell=vec2<f32>(f32(x),f32(y));
+            let jitter=shore_seed(i+cell);
+            let delta=cell+0.12+jitter.xy*0.76-f;
+            let seed=fract(jitter.yzx*vec3(31.7,47.2,17.1));
+            let axis=seed.xy-0.5;
+            let u=dot(axis,delta);
+            let r=0.16+0.41*seed.z;
+            let size=(dot(delta,delta)+u*u*5.8)/(r*r);
+            if size<d{runner=d;d=size;c=jitter;}else{runner=min(size,runner);}
+        }
+    }
+    // Weighted cells separate overlapping caps. The rim fades into fines.
+    let gap=smoothstep(0.0,0.42,runner-d);
+    let h=1.0-d;
+    return vec3(max(0.0,h)*(0.55+0.45*gap),c.z,smoothstep(-0.2,0.21,h)*gap);
+}
+
+fn floating_colour(input:FloatingFragment)->vec3<f32>{
+    let p=input.world;
+    let v=normalize(view.camera_xyz_time.xyz-p);
+    let l=light.direction_to_light.xyz;
+    let n0=normalize(input.normal);
+    var n=select(-n0,n0,dot(n0,v)>=0.0);
+    let flag=input.colour;
+    let ground=flag.g<0.0;
+    let stone=flag.r<0.0;
+    let leaf=flag.b<0.0;
+    var base=abs(flag);
+    var roughness=0.76;
+    var occlusion=0.91;
+    let dx=dpdx(p);
+    let dy=dpdy(p);
+    let footprint=max(length(dx),length(dy));
+    let coord=p.xz+vec2(0.38,0.72)*p.y;
+    let stratum=shore_noise(coord*0.46);
+    let low=shore_noise(coord*2.7+stratum*1.72);
+    let pebble=shore_noise(coord*17.6+low);
+    var grain=0.5;
+    var sand=0.5;
+    if (ground || stone) && footprint<0.08 {
+        grain=shore_noise(coord*85.0);
+        if footprint<0.033 {sand=shore_noise(coord*224.0);}
+    }
+    let fine=1.0-smoothstep(0.002,0.012,footprint);
+    let coarse=1.0-smoothstep(0.012,0.061,footprint);
+    var height=0.0;
+    var wet=0.0;
+    if ground || stone{
+        let stain=input.wet_line;
+        wet=1.0-smoothstep(0.025,0.19,p.y-stain-0.13*(low-0.4));
+        let shelf=0.5+0.26*(stratum-0.5)+0.21*(low-0.5);
+        let mineral=mix(vec3(0.76,0.86,1.02),vec3(1.21,1.04,0.79),shelf);
+        let mottle=0.85+(low-0.5)*0.43+(pebble-0.5)*0.48+(grain-0.5)*0.57*coarse+(sand-0.5)*0.35*fine;
+        base*=mineral*mottle;
+        if ground{
+            let beach=smoothstep(0.28,0.4,flag.r);
+            let cover=smoothstep(0.03,0.28,base.g/base.r-0.91);
+            let distortion=vec2(low,pebble)*0.47+stratum+vec2(grain,sand)*0.092;
+            var field=vec3(0.0,0.5,0.0);
+            if coarse>0.0 && cover<1.0 && beach<1.0 {
+                field=gravel(coord*16.8+distortion);
+            }
+            let amount=smoothstep(0.24,0.81,0.61*stratum+0.46*low+0.32*pebble-0.1)*(1.0-cover)*(1.0-beach);
+            let cobble=amount*coarse*field.z;
+            let quartz=mix(vec3(0.29,0.35,0.39),vec3(1.68,1.54,1.45),field.y);
+            base*=mix(vec3(1.0),quartz,cobble);
+            height=0.0068*field.x*amount*coarse+0.0036*pebble*coarse+0.0019*grain*coarse+0.00063*sand*fine;
+            occlusion*=mix(1.0,0.52+0.48*field.x,amount*coarse)*(1.0-0.25*cover);
+            let ripple=sin((p.z+0.72*sin(p.x*0.61)+low*0.051)*63.0);
+            height+=0.00084*ripple*coarse*beach;
+        }else{
+            let strata=coord*vec2(3.0,9.0)+vec2(0.0,3.8*p.y)+pebble*0.37;
+            let fissure=1.0-smoothstep(0.0,0.058,abs(shore_noise(strata)-0.44));
+            let moss=smoothstep(0.48,0.82,low*0.61+0.27*pebble+0.32*grain)*max(n.y,0.0)*(1.0-wet);
+            base=mix(base,vec3(0.096,0.131,0.043)*mottle,moss);
+            base*=1.0-0.34*coarse*fissure;
+            height=(0.0071*pebble-0.0021*fissure+0.0018*grain)*coarse;
+        }
+        roughness=mix(0.81,0.29+0.16*grain,wet);
+        base*=1.0-0.37*wet;
+    }
+    // Surface-gradient bump in world metres. Keep it continuous across the
+    // horizon and below one-pixel grain widths.
+    let u=cross(dy,n);
+    let w=cross(n,dx);
+    let det=dot(dx,u);
+    let bump=(u*dpdx(height)+w*dpdy(height))*sign(det)/max(1.0e-9,abs(det));
+    n=normalize(n-clamp(bump,vec3(-0.57),vec3(0.57)));
+    if leaf{
+        n=normalize(n+vec3(0.0,0.55,0.0));
+        let growth=0.66*stratum+0.34*pebble;
+        base*=0.46+1.04*growth;
+        occlusion=0.64+0.29*growth;
+    }
+    if !leaf && !stone && !ground && dot(p.xz,p.xz)>3500.0 {
+        let fissures=shore_noise(coord*vec2(0.28,0.034)+0.91*stratum);
+        let shelves=0.37*stratum+0.52*fissures+0.11*low;
+        let snow=smoothstep(69.0,87.0,p.y+22.0*(shelves-0.5))*smoothstep(0.45,0.63,n.y+shelves*0.26);
+        base=mix(base*(0.31+1.36*shelves),vec3(0.73,0.79,0.84),snow);
+    }
+    // A height perturbation cannot turn the visible face inside out.
+    n=normalize(n+v*max(0.055-dot(n,v),0.0));
+    let path=receiver_sun(p,n,input.position);
+    let sun=sun_irradiance(p)*path.factor;
+    // Submerged stone has no separate air/water film on top of it.
+    if path.depth>0.0 && (ground || stone) { roughness=0.81; }
+    let direct=receiver_direct(base,0.0,roughness,n,l,v,sun,p,path.depth);
+    let indirect=indirect_radiance(base,0.0,roughness,n,v,occlusion,p,input.position);
+    let back=select(vec3(0.0),base*sun*0.15*max(0.0,dot(-n,l)),leaf);
+    return aerial_colour(direct+indirect+back,p,input.position)*scene_storage_scale();
+}

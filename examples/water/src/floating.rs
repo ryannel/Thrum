@@ -1,6 +1,9 @@
 //! Game-owned buoyancy, drag, propulsion and rigid-body integration.
+pub mod dock;
 mod draw;
+pub(crate) use draw::{Clearance, Landscape};
 mod scene;
+mod stone;
 pub(crate) use scene::{
     YardFloat, install_channel_float, install_mirror_craft, install_moored_craft,
     install_river_floats,

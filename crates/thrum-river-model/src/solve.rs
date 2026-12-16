@@ -144,7 +144,18 @@ pub fn solve(
     declaration: &Declaration,
     profile: &Profile,
 ) -> Result<Solution, RiverError> {
-    validate(grid, declaration, profile)?;
+    solve_sample(grid, declaration, profile, false)
+}
+
+// At the closed end of a spring rating the same priority flood supplies
+// the hydrostatic pools. There is no through-flow or momentum to march.
+pub(crate) fn solve_sample(
+    grid: &Grid,
+    declaration: &Declaration,
+    profile: &Profile,
+    closed: bool,
+) -> Result<Solution, RiverError> {
+    validate(grid, declaration, profile, closed)?;
     let setup = setup(grid, declaration)?;
     let mut stepper = Stepper::new(grid, &declaration.manning, profile.courant, profile.threads)?;
     // The water leaves freely over every brink whose lip is not a body's, except where a body's
@@ -211,6 +222,9 @@ pub fn solve(
     let mut steps = 0;
     let mut updates = 0;
     let (level_rate, imbalance, discharge) = loop {
+        if closed {
+            break (0.0, 0.0, 0.0);
+        }
         let mut rate = 0.0_f64;
         // The last batch stops at the budget, so no step is ever taken beyond it.
         let batch = profile.check_every.min(profile.step_budget - steps);
@@ -316,7 +330,7 @@ pub fn solve(
     Ok(solution)
 }
 
-fn validate(grid: &Grid, d: &Declaration, p: &Profile) -> Result<(), RiverError> {
+fn validate(grid: &Grid, d: &Declaration, p: &Profile, closed: bool) -> Result<(), RiverError> {
     let bad = |v: f64| !v.is_finite();
     if d.name.is_empty() {
         return Err(RiverError::invalid("river", "empty name"));
@@ -330,7 +344,11 @@ fn validate(grid: &Grid, d: &Declaration, p: &Profile) -> Result<(), RiverError>
     for s in &d.springs {
         if s.name.is_empty()
             || bad(s.discharge)
-            || s.discharge <= 0.0
+            || if closed {
+                s.discharge != 0.0
+            } else {
+                s.discharge <= 0.0
+            }
             || bad(s.radius)
             || s.radius < 0.0
         {

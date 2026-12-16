@@ -3,8 +3,11 @@ use thrum_render::contribution::ContributionFrame;
 use thrum_sea_model::{LongWaves, Spectrum};
 use thrum_water_model::{BodyKind, Map};
 
+mod charts;
 pub(crate) mod cut_gpu;
 pub(crate) mod history;
+#[cfg(test)]
+mod lens_admission;
 mod rest;
 mod short;
 pub(super) use rest::{RestMesh, Vertices};
@@ -26,7 +29,9 @@ pub(super) struct Admission<'a> {
     pub(super) transformed_ceiling: Option<f64>,
     pub(super) live_ceiling: Option<f64>,
     pub(super) wake: Option<&'a super::interaction::Interaction>,
-    pub(super) rain: bool,
+    pub(super) rain: f64,
+    pub(super) flow: [f64; 2],
+    pub(super) wind_current: bool,
     pub(super) domain: ShortWaveDomain,
     pub(super) level: f64,
 }
@@ -59,15 +64,29 @@ impl Underwater {
         seconds: f64,
         admission: &Admission<'_>,
     ) -> bool {
-        let plane = Plane::new(frame);
+        self.admitted_where(frame, map, seconds, admission, |rest| {
+            admission
+                .wake
+                .is_some_and(|wake| wake.live_wake_intersects(rest))
+        })
+    }
+
+    fn admitted_where(
+        &mut self,
+        frame: &ContributionFrame,
+        map: &Map,
+        seconds: f64,
+        admission: &Admission<'_>,
+        wake: impl FnOnce([[f64; 2]; 2]) -> bool,
+    ) -> bool {
+        let mut plane = Plane::new(frame);
+        // Every rain contribution is vertical, including held ring fields.
+        // Shift the test plane, keeping the same horizontal footprint.
+        plane.lowest -= admission.rain;
         let rest = plane.rest_box(admission.mesh, frame.camera, admission.horizontal);
         rest.is_some_and(|rest| {
-            // The displayed rain field can retain ring height between evaluations.
-            admission.rain
-                || (map.flow_bands().is_some() && intersects_river(map, rest))
-                || admission
-                    .wake
-                    .is_some_and(|wake| wake.live_wake_intersects(rest))
+            !plane.lowest.is_finite()
+                || wake(rest)
                 || !self.proves_dry(&plane, map, frame.camera, rest, seconds, admission)
         })
     }
@@ -86,6 +105,17 @@ impl Underwater {
         }
         let centre = std::array::from_fn(|i| lo[i].midpoint(hi[i]));
         let radius = std::array::from_fn(|i| (hi[i] - lo[i]) * 0.5);
+        if matches!(admission.domain, ShortWaveDomain::Mapped) && charts::present(map) {
+            if map.surf_profile().is_some()
+                || admission.live_ceiling.is_some()
+                || !admission.wind_current
+            {
+                return false;
+            }
+            return self
+                .chart_ceiling(map, centre, radius, admission.flow)
+                .is_some_and(|roof| roof < plane.lowest);
+        }
         if let Some(ceiling) = admission.live_ceiling {
             let (level, _) = admission
                 .domain
@@ -186,38 +216,48 @@ impl Underwater {
             self.short[1].amplitude * self.short[1].geometry_weight(0.25),
             self.short[2].amplitude * self.short[2].geometry_weight(0.25),
         ];
-        (0..).map_while(|index| map.body(index)).all(|body| {
-            if !matches!(body.kind, BodyKind::Sea | BodyKind::Basin { .. }) {
-                return false;
-            }
-            let level = f64::from(body.level as f32 + body.stage.value as f32);
-            let gains = bed
-                .and_then(|bounds| short::row_gains(body, bounds, heights, map))
-                .map_or_else(
-                    || body.gains.map(|gain| f64::from(gain as f32)),
-                    |ranges| ranges.map(|[_, upper]| upper),
-                );
-            let amplitude = gains
-                .into_iter()
-                .zip(envelopes)
-                .map(|(gain, envelope)| gain * envelope)
-                .sum::<f64>();
-            let roof = 1.001_f64.mul_add(amplitude, level);
-            let rounding = f64::from(f32::EPSILON) * 16.0 * roof.abs().max(lowest.abs()).max(1.0);
-            roof + rounding < lowest
-        })
-    }
-}
-
-// Near a flowing chart the cut must read the submitted crest. The
-// wind-only roof cannot bound a further independently phased field.
-fn intersects_river(map: &Map, [lo, hi]: [[f64; 2]; 2]) -> bool {
-    (0..super::map_gpu::BODY_LIMIT).any(|id| {
-        map.river_of(id).is_some()
-            && map.surface_bounds(id).is_some_and(|[bottom, top]| {
-                (0..2).all(|axis| bottom[axis] <= hi[axis] && top[axis] >= lo[axis])
+        (0..)
+            .map_while(|index| map.body(index).map(|body| (index, body)))
+            .all(|(index, body)| {
+                // The rest footprint already includes the full horizontal wave
+                // reach. A high lake behind the observer cannot wet a remote
+                // sea lens. Keep any touching raster cell, even a dry bank.
+                if matches!(body.kind, BodyKind::Basin { .. })
+                    && map
+                        .surface_bounds(index)
+                        .is_some_and(|bounds| short::disjoint(bounds, centre, radius))
+                {
+                    return true;
+                }
+                if let BodyKind::Hollows(h) = &body.kind {
+                    let peak = charts::hollow_level(h, centre, radius);
+                    if peak == f64::NEG_INFINITY {
+                        return true;
+                    }
+                    let margin = 32. * f64::from(f32::EPSILON) * peak.abs().max(1.);
+                    return peak + margin < lowest;
+                }
+                if !matches!(body.kind, BodyKind::Sea | BodyKind::Basin { .. }) {
+                    return false;
+                }
+                let level = f64::from(body.level as f32 + body.stage.value as f32);
+                let gains = bed
+                    .and_then(|bounds| short::row_gains(body, bounds, heights, map))
+                    .map_or_else(
+                        || body.gains.map(|gain| f64::from(gain as f32)),
+                        |ranges| ranges.map(|[_, upper]| upper),
+                    );
+                let amplitude = gains
+                    .into_iter()
+                    .zip(envelopes)
+                    .map(|(gain, envelope)| gain * envelope)
+                    .sum::<f64>();
+                let roof = 1.001_f64.mul_add(amplitude, level);
+                let rounding =
+                    f64::from(f32::EPSILON) * 16.0 * roof.abs().max(lowest.abs()).max(1.0);
+                roof + rounding < lowest
             })
-    })
+    }
 }
 
 fn scaled_upper(value: f64, [lo, hi]: [f64; 2]) -> f64 {

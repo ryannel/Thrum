@@ -66,12 +66,23 @@ impl ChartTile {
                 continue;
             };
             let mut own = RowBounds::EMPTY;
+            // The declaration holds the first survey only. Both columns of
+            // the active gauge interval bound the mix, including the dry-to-
+            // wet interpolation through bed height. Never cull at the datum.
+            let surveyed = map.river_of(body_id).map(|(river, reach)| {
+                let at = map.gauge_interval(river).0;
+                let rows = &map.river(river).expect("registered river").charts[reach].samples;
+                (&rows[at].levels, &rows[(at + 1).min(rows.len() - 1)].levels)
+            });
             for i in indices() {
-                let level = chart.levels[i] + body.stage.value;
+                let level = surveyed.map_or_else(
+                    || [chart.levels[i] + body.stage.value; 2],
+                    |(a, b)| [a[i].min(b[i]), a[i].max(b[i])],
+                );
                 // Level and bed are bilinear on the same lattice.
                 own.include(RowBounds {
-                    level: [level; 2],
-                    depth: level - bed.heights()[i],
+                    level,
+                    depth: level[0] - bed.heights()[i],
                     gain,
                 });
             }
@@ -89,7 +100,7 @@ impl ChartTile {
             if let Some(origin) = support[i].filter(|&origin| origin != i) {
                 // The bank continuation interpolates rows stored at the
                 // wet origins, including origins outside this tile.
-                let source = map.row(id, bed.point(origin));
+                let source = map.origin_row(id, origin);
                 row.include(RowBounds {
                     level: [source.level; 2],
                     depth: source.level - bed_max,

@@ -42,8 +42,12 @@ pub struct SurfWitness {
     pub nodes: wgpu::Buffer,
     /// Displacement xyz and 1 plus breaking-face weight (0 outside the bed), then previous
     /// displacement xyz and long-wave variance before the depth limit, then
-    /// the current and previous short-wave geometry weights and two packed pairs
-    /// of horizontal throw removed by the renderer at coarse spacing.
+    /// two words for the short-wave geometry and two packed pairs of
+    /// horizontal throw removed by the renderer at coarse spacing. The two
+    /// words normally hold current and previous weights as f32. On a
+    /// solved plunging section the first packs both weights and left/right
+    /// horizon angles divided by π as four unsigned normalized bytes.
+    /// The second packs the exit plane as four signed normalized bytes.
     /// Only the prefix with one sample per rest node is part of the mesh witness.
     pub samples: wgpu::Buffer,
     /// World x/z used to place the camera-relative sea nodes.
@@ -76,7 +80,7 @@ pub(super) struct CacheSettings {
 struct CacheSample {
     current: [f32; 4],
     previous: [f32; 4],
-    short_weights: [f32; 2],
+    film: [u32; 2],
     unresolved_throw: [u32; 2],
 }
 
@@ -263,7 +267,7 @@ impl Cache {
         spectrum: &Spectrum,
         heights: [f32; 4],
         frame: &ContributionFrame,
-        (bounds, show_breaking_index): (Option<[f32; 3]>, bool),
+        (bounds, show_breaking_index, reduced): (Option<[f32; 3]>, bool, bool),
         [time, dt, chop]: [f64; 3],
     ) {
         let anchor = [frame.camera[0], frame.camera[2]];
@@ -312,7 +316,7 @@ impl Cache {
                 shore_features: [
                     u32::from(self.distant_foam),
                     u32::from(show_breaking_index),
-                    0,
+                    u32::from(reduced),
                     0,
                 ],
             }),
@@ -358,6 +362,7 @@ impl Cache {
         let radius = crate::prepare::SEA_RING_HALF_WIDTH;
         let fine_radius = crate::prepare::SURF_FINE_RING_HALF_WIDTH;
         let half_metre_radius = crate::prepare::SURF_HALF_METRE_RING_HALF_WIDTH;
+        let reduced_radius = crate::prepare::REDUCED_SURF_HALF_WIDTH;
         let metre_radius = crate::prepare::SURF_METRE_RING_HALF_WIDTH;
         let two_metre_radius = crate::prepare::SURF_TWO_METRE_RING_HALF_WIDTH;
         let four_metre_radius = crate::prepare::SURF_FOUR_METRE_RING_HALF_WIDTH;
@@ -381,9 +386,13 @@ impl Cache {
                  }}
                  return SURF_GRID_RADIUS;
              }}\n\
-             fn sea_inner_radius(spacing: f32) -> f32 {{
+             fn ring_edge(spacing: f32, reduced: bool) -> f32 {{
+                 if SURF_CACHE_ENABLED && reduced && spacing == 0.5 {{ return {reduced_radius}.0; }}
+                 return f32(sea_grid_radius(spacing));
+             }}
+             fn sea_inner_radius(spacing: f32, reduced: bool) -> f32 {{
                  if spacing <= 0.25 {{ return 0.0; }}
-                 return f32(sea_grid_radius(spacing * 0.5) / 2u);
+                 return 0.5 * ring_edge(spacing * 0.5,reduced);
              }}\n"
         )
     }
@@ -398,7 +407,9 @@ impl Cache {
             } else {
                 "fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_previous(_index: u32) -> vec4<f32> { return vec4(0.0); }
-                 fn surf_short_weights(_index: u32) -> vec2<f32> { return vec2(1.0); }
+                 fn surf_short_weights(_index: u32, _plunge: bool) -> vec2<f32> { return vec2(1.0); }
+                 fn surf_horizons(_index: u32) -> vec2<f32> { return vec2(0.0); }
+                 fn surf_exit_plane(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_shore_face(_point: vec2<f32>) -> f32 { return 0.0; }
                  fn surf_breaking_index(_point: vec2<f32>) -> f32 { return 0.0; }"
             }

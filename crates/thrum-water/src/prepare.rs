@@ -1,10 +1,12 @@
 mod carried;
 pub(crate) mod hollow_tiles;
+mod mesh;
+pub(super) mod support;
 pub(super) use carried::Carried;
 #[cfg(not(target_arch = "wasm32"))]
 mod mirror_bindings;
 #[cfg(not(target_arch = "wasm32"))]
-use mirror_bindings::MirrorBindings;
+use mirror_bindings::Bindings;
 
 use super::{
     Profile, RAIN_STREAKS_PASS, SURFACE_PASS,
@@ -30,7 +32,6 @@ use thrum_render::{
     contribution::{AfterOpaqueKind, AfterOpaquePass, EffectCadence, EffectGraph, SceneSurface},
     runtime::DeviceSite,
 };
-use wgpu::util::DeviceExt;
 
 const WET_GROUND_BINDING: u32 = 26;
 
@@ -41,6 +42,9 @@ pub(crate) const SEA_RING_HALF_WIDTH: i32 = 32;
 pub(crate) const TIDAL_RING_HALF_WIDTHS: [i32; 4] = [184, 104, 64, 40];
 pub(crate) const SURF_FINE_RING_HALF_WIDTH: i32 = 64;
 pub(crate) const SURF_HALF_METRE_RING_HALF_WIDTH: i32 = 240;
+// Low retains the full quarter-metre mesh within 16 m. Its half-metre ring
+// meets the metre grid at 40 m, reusing the centre of the same allocation.
+pub(crate) const REDUCED_SURF_HALF_WIDTH: i32 = 80;
 pub(crate) const SURF_METRE_RING_HALF_WIDTH: i32 = 128;
 pub(crate) const SURF_TWO_METRE_RING_HALF_WIDTH: i32 = 72;
 pub(crate) const SURF_FOUR_METRE_RING_HALF_WIDTH: i32 = 40;
@@ -63,9 +67,11 @@ pub(super) struct Prepared {
     pub(super) mirrors: Option<Mirrors>,
     pub(super) mirror_visibility: Option<optics::mirror::visibility::Visibility>,
     #[cfg(not(target_arch = "wasm32"))]
-    mirror_bindings: Option<MirrorBindings>,
+    surface_bindings: Option<Bindings>,
     #[cfg(not(target_arch = "wasm32"))]
-    film_mirror_bindings: Option<MirrorBindings>,
+    overlay_bindings: Option<Bindings>,
+    #[cfg(not(target_arch = "wasm32"))]
+    film_mirror_bindings: Option<Bindings>,
     pub(super) pipeline: wgpu::RenderPipeline,
     pub(super) river_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) film: Option<wgpu::RenderPipeline>,
@@ -238,7 +244,12 @@ impl Prepared {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         frame: &thrum_render::contribution::ContributionFrame,
+        crest: bool,
     ) {
+        let foam = self.foam.as_ref().expect("prepared spray");
+        if !crest && !foam.contact_visible() {
+            return;
+        }
         let pipeline = self.spray.as_ref().expect("prepared spray pass");
         pass.set_pipeline(pipeline);
         pass.set_bind_group(
@@ -249,7 +260,11 @@ impl Prepared {
             &[],
         );
         pass.set_bind_group(3, self.render_group(), &[]);
-        pass.draw(0..6, 0..Foam::SPRAY_COUNT);
+        if crest {
+            let (vertices, instances) = foam.spray_draw();
+            pass.draw(0..vertices, 0..instances);
+        }
+        foam.draw_contact(pass);
     }
 
     pub(super) fn draw_rain_streaks(
@@ -592,7 +607,7 @@ impl Prepared {
 )]
 pub(super) fn new(
     surface: &SceneSurface<'_>,
-    profile: Profile,
+    (profile, caustic_projection): (Profile, super::CausticProjection),
     map: &thrum_water_model::Map,
     mapped: bool,
     long_components: usize,
@@ -602,7 +617,7 @@ pub(super) fn new(
     interaction: Option<interaction::Mailbox>,
     previous_interaction: Option<interaction::Report>,
     whitewater: Option<(foam::Whitewater, foam::Report)>,
-    measure_surf_work: bool,
+    (measure_surf_work, lens_tap): (bool, Option<&super::LensTap>),
     (falls, gather_tap): (Option<&falls::Falls>, Option<&optics::GatherTap>),
     (thrown_water, carried): (bool, Option<Carried>),
 ) -> Result<Prepared, String> {
@@ -613,6 +628,8 @@ pub(super) fn new(
     let tidal_grid = mapped && map.surf_profile().is_none() && has_tidal_join(map);
     let overlay_depth = field_overlay.and_then(|_| Depth::new(surface));
     let overlay_surf = surf.as_ref().filter(|_| field_overlay.is_some());
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut overlay_bindings = None;
     let overlay_inputs = (overlay_surf.is_some() || overlay_depth.is_some()).then(|| {
         let mut bindings = Vec::new();
         let mut entries = Vec::new();
@@ -633,14 +650,19 @@ pub(super) fn new(
             layout: &layout,
             entries: &entries,
         });
+        #[cfg(not(target_arch = "wasm32"))]
+        if overlay_depth.is_some() {
+            overlay_bindings = Some(Bindings::new(device, &layout, &entries));
+        }
         (layout, group)
     });
-    let geometry = surface_mesh(
+    let mut geometry = surface_mesh(
         mapped.then_some(map),
         tidal_grid,
         surf.is_some(),
         profile.underwater,
     );
+    geometry.prepare_spans();
     let count = u32::try_from(geometry.vertices.len()).map_err(|e| e.to_string())?;
     let (mesh, indices) = geometry.upload(device, surf.is_some() || profile.underwater)?;
     let surf_cache = surf
@@ -874,7 +896,7 @@ pub(super) fn new(
     let fallback = foam.as_ref().map(|_| fallback_pattern(device));
     if let (Some(foam), Some(fallback)) = (&foam, &fallback) {
         entries.extend(Foam::sample_layout().map(|mut entry| {
-            if live_waves || static_crests {
+            if live_waves || static_crests || spray {
                 entry.visibility |= wgpu::ShaderStages::VERTEX;
             }
             entry
@@ -915,7 +937,9 @@ pub(super) fn new(
         entries.extend(cut_gpu::Buffers::render_bindings());
         bindings.extend(buffers.render_entries(&mesh));
     }
-    let lens_history = lens_buffers.as_ref().map(|_| History::new(surface));
+    let lens_history = lens_buffers
+        .as_ref()
+        .map(|_| History::new(surface, lens_tap));
     if let Some(history) = &lens_history {
         entries.extend(History::layout());
         bindings.extend(history.entries());
@@ -941,22 +965,56 @@ pub(super) fn new(
         entries.extend(super::wave_history::WaveHistory::layout());
         bindings.extend(history.entries());
     }
-    let mirrors = profile
-        .scene_mirror
-        .then(|| Mirrors::new(surface))
-        .transpose()?;
-    if let Some(mirrors) = &mirrors {
+    if profile.scene_mirror {
         entries.extend(Mirrors::layout());
-        bindings.extend(mirrors.entries());
     }
     // The surface reads the Ground band unless its own bindings with the band's exceed a
     // per-stage limit, as the mapped surface's do on WebGPU's portable limits.
     let environment = surface
         .environment_products_for_receiver(&[&[&declaration(gathers).input_entries(), &entries]])
         .ok_or("water needs the scene's physical environment")?;
+    // A mapped river with local disturbances, caustics and both mirror planes can
+    // use one more sampled texture than WebGPU provides. Store the same f32 depth
+    // samples after the existing mirror records. The colour array gives the layer stride.
+    let mirrors = if profile.scene_mirror {
+        let inputs = declaration(gathers).input_entries();
+        let counts = binding::StageBindings::count(
+            [
+                surface.view_entries,
+                environment.layout_entries(),
+                &inputs,
+                &entries,
+            ],
+            wgpu::ShaderStages::FRAGMENT,
+        );
+        let buffered =
+            counts.sampled_textures > surface.limits.max_sampled_textures_per_shader_stage;
+        if buffered {
+            Mirrors::pack_depth(&mut entries);
+            if !binding::StageBindings::fit_every_stage(
+                &[
+                    surface.view_entries,
+                    environment.layout_entries(),
+                    &inputs,
+                    &entries,
+                ],
+                &surface.limits,
+            ) {
+                return Err(
+                    "water mirror exceeds the device's binding budget after packing depth".into(),
+                );
+            }
+        }
+        Some(Mirrors::new(surface, buffered)?)
+    } else {
+        None
+    };
+    if let Some(mirrors) = &mirrors {
+        bindings.extend(mirrors.entries());
+    }
     let query_markers = marker_capacity
         .map(|count| super::overlay::QueryMarkers::new(surface, &environment, count));
-    let library = environment.shader_source.replace("@group(0)", "@group(2)");
+    let library = receiver_environment(&environment);
     let gather = gathers.then(|| {
         Gather::new(
             surface,
@@ -1044,6 +1102,8 @@ pub(super) fn new(
         foam.as_ref(),
         gather.as_ref(),
         surf_cache.as_ref(),
+        map.surf_profile()
+            .is_some_and(|s| s.section.breaker().is_some()),
         has_shore(map),
         tidal_grid,
         match (ambient.is_some(), rain.is_some()) {
@@ -1059,7 +1119,7 @@ pub(super) fn new(
             film_resources.as_ref().map(|(layout, _)| layout),
         ),
         first_caustic,
-        (profile.optics, shaft_image.is_some()),
+        (profile.optics, shaft_image.is_some(), caustic_projection),
         (
             field_overlay.is_some(),
             overlay_inputs.as_ref().map(|(layout, _)| &**layout),
@@ -1100,13 +1160,12 @@ pub(super) fn new(
             )
         });
     #[cfg(not(target_arch = "wasm32"))]
-    let mirror_bindings = mirrors
-        .as_ref()
-        .map(|_| MirrorBindings::new(device, &layout, &bindings));
+    let surface_bindings = (mirrors.is_some() || lens_history.is_some())
+        .then(|| Bindings::new(device, &layout, &bindings));
     #[cfg(not(target_arch = "wasm32"))]
     let film_mirror_bindings = film_resources
         .as_ref()
-        .map(|(layout, entries)| MirrorBindings::new(device, layout, entries));
+        .map(|(layout, entries)| Bindings::new(device, layout, entries));
     let pattern = foam.as_ref().map(|_| Pattern {
         device: device.clone(),
         layout: layout.into_raw(),
@@ -1142,7 +1201,9 @@ pub(super) fn new(
             .map(|_| optics::mirror::visibility::Visibility::new(surface)),
         mirrors,
         #[cfg(not(target_arch = "wasm32"))]
-        mirror_bindings,
+        surface_bindings,
+        #[cfg(not(target_arch = "wasm32"))]
+        overlay_bindings,
         #[cfg(not(target_arch = "wasm32"))]
         film_mirror_bindings,
         film_group,
@@ -1297,6 +1358,7 @@ fn pattern_entry(view: &wgpu::TextureView) -> wgpu::BindGroupEntry<'_> {
 }
 
 const UNUSED_UNDERSIDE: &str = "
+    fn river_submerged(_pixel: vec2<i32>) -> bool {return false;}
     fn water_underside(input: VertexOut, n: vec3<f32>, v: vec3<f32>, variance: f32, foam: f32) -> vec4<f32> { return vec4(0.0); }
     fn previous_lens_clip(world: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
     fn switched_lens_medium(pixel: vec2<u32>, before: vec3<f32>) -> bool { return false; }
@@ -1343,6 +1405,7 @@ fn surface_pipelines(
     foam: Option<&Foam>,
     gather: Option<&Gather>,
     cache: Option<&Cache>,
+    plunging: bool,
     shore: bool,
     tidal_grid: bool,
     waves: SurfaceWaves,
@@ -1354,7 +1417,7 @@ fn surface_pipelines(
         Option<&wgpu::BindGroupLayout>,
     ),
     first_caustic: Option<usize>,
-    (caustic_optics, shafts): (Option<optics::Optics>, bool),
+    (caustic_optics, shafts, projection): (Option<optics::Optics>, bool, super::CausticProjection),
     (field_overlay, overlay_inputs, overlay_shore, overlay_depth, spray, rain_streaks_layout): (
         bool,
         Option<&wgpu::BindGroupLayout>,
@@ -1372,7 +1435,9 @@ fn surface_pipelines(
         .iter()
         .any(|entry| entry.binding == optics::mirror::FIRST_BINDING);
     let assemble = |optics, track_history| {
-        let mut source = format!("const HOLLOW_MIRROR_ENABLED: bool = {mirror};\n");
+        let mut source = format!(
+            "const PLUNGING_SURF: bool = {plunging};\nconst HOLLOW_MIRROR_ENABLED: bool = {mirror};\n"
+        );
         source.push_str(&shader_source(
             surface,
             library,
@@ -1385,7 +1450,7 @@ fn surface_pipelines(
             falls,
         ));
         if mirror {
-            Mirrors::shader(source)
+            Mirrors::shader(source, Mirrors::buffered(entries))
         } else {
             source
                 + "\nfn mirror_slot(_level: f32, _hollows: bool) -> i32 { return -1; }\n\
@@ -1459,11 +1524,13 @@ fn surface_pipelines(
         ShaderOptics::Disabled
     };
     // A folded wind sheet on Metal can get a different neighbour's fragment
-    // values in its derivative quad. Only select the local projected footprint
-    // where the vertex field below describes the ordinary, untransformed sheet.
-    let projected_footprint = surface.device.adapter_info().backend == wgpu::Backend::Metal
-        && !matches!(waves, SurfaceWaves::Still)
-        && cache.is_none();
+    // values in its derivative quad. A plunging sheet supplies its own
+    // oriented material tangents. Use those on both backends so adjacent
+    // triangles do not give foam and capillary waves different footprints.
+    let projected_footprint = plunging
+        || (surface.device.adapter_info().backend == wgpu::Backend::Metal
+            && !matches!(waves, SurfaceWaves::Still)
+            && cache.is_none());
     writeln!(
         &mut suffix,
         "\nconst PROJECTED_WATER_FOOTPRINT: bool = {projected_footprint};"
@@ -1505,8 +1572,8 @@ fn surface_pipelines(
                 &ordinary_source,
                 (layout, entries, bindings),
                 index,
-                map.is_some(),
-                caustic_optics,
+                (map.is_some(), map.and_then(MapGpu::isolated_flow).is_some()),
+                (caustic_optics, projection),
             )
         })
         .transpose()?;
@@ -1535,7 +1602,17 @@ fn surface_pipelines(
             },
         )
     });
-    let spray = spray.then(|| diagnostic(include_str!("crest_spray.wgsl"), SurfaceDraw::Spray));
+    let spray = spray.then(|| {
+        let medium = if under {
+            include_str!("underwater/lens_input.wgsl")
+        } else {
+            "fn water_at_lens(_pixel: vec2<i32>) -> bool {return false;}"
+        };
+        diagnostic(
+            &(medium.to_owned() + include_str!("crest_spray.wgsl")),
+            SurfaceDraw::Spray,
+        )
+    });
     let rain_streaks = rain_streaks_layout.map(|streak_layout| {
         let shader = module(source.clone() + UNUSED_UNDERSIDE + include_str!("rain_streaks.wgsl"));
         create_pipeline(
@@ -1594,13 +1671,15 @@ fn surface_pipelines(
         // A raster triangle's maximum is at a vertex. An analytic river
         // refinement can raise the cut between vertices.
         let ceiling = format!(
-            "const SHAFTS_USE_LENS_CEILING: bool = {};\n",
-            shafts && !has_rivers
+            "const LENS_PLUNGING = {plunging};\nconst USE_LENS_CEILING: bool = {};\nconst FACE_LIMIT: u32 = {}u;\n",
+            !has_rivers,
+            cut_gpu::FACES
         );
         ceiling
             + include_str!("underwater/cut_gpu.wgsl")
             + sheet
             + include_str!("underwater.wgsl")
+            + include_str!("underwater/lens_input.wgsl")
             + include_str!("underwater/history.wgsl")
             + lens
     };
@@ -1857,6 +1936,8 @@ fn shader_source(
                     source.push_str(include_str!("map_gpu/hollows_surface.wgsl"));
                     source.push_str(motion);
                     source.push_str(include_str!("map_gpu/hollows_surface_pixel.wgsl"));
+                } else if let Some(kind)=map.isolated_flow().filter(|_|flow){
+                    source.push_str(&kind.pixel());
                 } else {
                     source.push_str(include_str!("mapped_surface_pixel.wgsl"));
                 }
@@ -2080,7 +2161,7 @@ fn create_pipeline(
         ),
         SurfaceDraw::Lens => (
             declaration(true),
-            "underwater_vertex",
+            "lens_image_vertex",
             "underwater_fragment",
         ),
         SurfaceDraw::LensMedium => (
@@ -2166,7 +2247,19 @@ fn create_pipeline(
             module: shader,
             entry_point: Some(vertex),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: if film || underwater || spray || lens_medium {
+            buffers: if underwater {
+                // One instance, the two counters already published by the
+                // lens displacement pass. No vertex-stage storage slot.
+                &[Some(wgpu::VertexBufferLayout {
+                    array_stride: 8,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &[wgpu::VertexAttribute {
+                        format: wgpu::VertexFormat::Uint32x2,
+                        offset: 0,
+                        shader_location: 0,
+                    }],
+                })]
+            } else if film || spray || lens_medium {
                 &[]
             } else {
                 &[Some(wgpu::VertexBufferLayout {
@@ -2210,6 +2303,8 @@ fn create_pipeline(
 }
 
 pub(super) struct WaterDraw {
+    slot: u32,
+    spans: [Vec<support::Span>; 2],
     indices: Range<u32>,
     reduced_indices: Option<Range<u32>>,
     pub(super) river: bool,
@@ -2297,6 +2392,19 @@ fn has_tidal_join(map: &thrum_water_model::Map) -> bool {
         })
 }
 
+/// The raster and the lens must use the same rounded outermost vertices.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "mesh indices and GPU metres"
+)]
+pub(super) fn inland_grid([min, max]: [[f64; 2]; 2]) -> ([i32; 2], [i32; 2], f32) {
+    let span = (max[0] - min[0]).max(max[1] - min[1]);
+    let spacing = 0.5_f32.max((span / 1024.0) as f32);
+    let start = min.map(|x| (x / f64::from(spacing)).floor() as i32);
+    let end = max.map(|x| (x / f64::from(spacing)).ceil() as i32);
+    (start, end, spacing)
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "GPU vertices and at most 16 body slots"
@@ -2382,13 +2490,12 @@ fn surface_mesh(
         } else if let Some([min, max]) = map.surface_bounds(body) {
             // Tile fine enough for geometry in the near view; shading filters
             // the unresolved part of each layer separately.
-            let span = (max[0] - min[0]).max(max[1] - min[1]);
-            let spacing = 0.5_f32.max((span / 1024.0) as f32);
-            let start = min.map(|x| (x / f64::from(spacing)).floor() as i32);
-            let end = max.map(|x| (x / f64::from(spacing)).ceil() as i32);
+            let (start, end, spacing) = inland_grid([min, max]);
             let first_index = geometry.indices.len() as u32;
             geometry.grid(start, end, spacing, (body + 1) as f32, 0, surf);
             geometry.draws.push(WaterDraw {
+                slot: body as u32 + 1,
+                spans: Default::default(),
                 indices: first_index..geometry.indices.len() as u32,
                 reduced_indices: None,
                 river: map_gpu::sampled_river(map, body) || receiver,
@@ -2405,193 +2512,8 @@ fn surface_mesh(
     geometry
 }
 
-impl Geometry {
-    fn sea_ring(
-        &mut self,
-        level: i32,
-        half_width: i32,
-        inner_half_width: i32,
-        surf: bool,
-        river: bool,
-        offshore: Option<OffshoreRing>,
-    ) {
-        let spacing = 0.25 * 2.0_f32.powi(level);
-        let first = u32::try_from(self.indices.len()).expect("bounded sea indices");
-        let base = u32::try_from(self.vertices.len()).expect("bounded sea vertices");
-        self.grid(
-            [-half_width; 2],
-            [half_width; 2],
-            spacing,
-            0.0,
-            inner_half_width,
-            surf,
-        );
-        let end = u32::try_from(self.indices.len()).expect("bounded sea indices");
-        // Only the outer rings use the reduced mesh. The lens and near shore
-        // keep the prepared surface triangles, including the shore cache's folds.
-        let reduced_indices =
-            (spacing >= 8.0).then(|| self.reduce_ring(base, half_width, inner_half_width));
-        self.draws.push(WaterDraw {
-            indices: first..end,
-            reduced_indices,
-            river,
-            is_river_body: false,
-            offshore,
-        });
-    }
-
-    fn reduce_ring(&mut self, base: u32, half: i32, inner: i32) -> Range<u32> {
-        const PATCH: i32 = 4;
-        assert_eq!(
-            half % PATCH,
-            0,
-            "outer ring perimeter aligns with patch edges"
-        );
-        assert_eq!(inner % PATCH, 0, "inner ring seam aligns with patch edges");
-        let width = u32::try_from(2 * half + 1).expect("bounded grid");
-        let index = |x, z| {
-            base + u32::try_from(z + half).expect("grid row") * width
-                + u32::try_from(x + half).expect("grid column")
-        };
-        let perimeter = (0..PATCH)
-            .map(|i| [0, i])
-            .chain((0..PATCH).map(|i| [i, PATCH]))
-            .chain((0..PATCH).map(|i| [PATCH, PATCH - i]))
-            .chain((0..PATCH).map(|i| [PATCH - i, 0]))
-            .collect::<Vec<_>>();
-        let start = u32::try_from(self.reduced_indices.len()).expect("bounded sea indices");
-        for z in (-half..half).step_by(PATCH as usize) {
-            for x in (-half..half).step_by(PATCH as usize) {
-                if (-inner..inner).contains(&x) && (-inner..inner).contains(&z) {
-                    continue;
-                }
-                // Keep every boundary vertex. Adjacent patches and rings share
-                // the same deformed edges, including their original midpoints.
-                let centre = index(x + PATCH / 2, z + PATCH / 2);
-                let edge = perimeter.iter().map(|&[dx, dz]| index(x + dx, z + dz));
-                for (a, b) in edge.clone().zip(edge.cycle().skip(1)) {
-                    self.reduced_indices.extend([centre, a, b]);
-                }
-            }
-        }
-        start..u32::try_from(self.reduced_indices.len()).expect("bounded sea indices")
-    }
-
-    fn join_indices(&mut self) {
-        let offset = u32::try_from(self.indices.len()).expect("bounded sea indices");
-        for range in self
-            .draws
-            .iter_mut()
-            .filter_map(|draw| draw.reduced_indices.as_mut())
-        {
-            *range = offset + range.start..offset + range.end;
-        }
-        self.indices.append(&mut self.reduced_indices);
-    }
-
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "bounded mesh using GPU metres"
-    )]
-    fn hollows(&mut self, hollows: &thrum_water_model::Hollows, slot: f32) {
-        let ([x, z], cell, [width, height]) = hollows.lattice();
-        if let Some(rest) = &mut self.rest_mesh {
-            rest.hollows(
-                [x, z],
-                cell,
-                [width, height],
-                u32::try_from(self.vertices.len()).expect("bounded mesh"),
-            );
-        }
-        for row in 0..height {
-            for column in 0..width {
-                for (corner, [dx, dz]) in [[0, 0], [1, 0], [0, 1], [1, 1]].into_iter().enumerate() {
-                    self.vertices.push([
-                        ((column + dx) as f64).mul_add(cell, x) as f32,
-                        ((row + dz) as f64).mul_add(cell, z) as f32,
-                        -(corner as f32 + 1.0),
-                        slot,
-                    ]);
-                }
-            }
-        }
-    }
-
-    fn upload(
-        &self,
-        device: &wgpu::Device,
-        surf: bool,
-    ) -> Result<(wgpu::Buffer, Option<wgpu::Buffer>), String> {
-        let vertices = bytemuck::cast_slice(&self.vertices);
-        let indices = bytemuck::cast_slice(&self.indices);
-        if vertices.len().max(indices.len()) as u64 > device.limits().max_buffer_size {
-            return Err("water mesh exceeds the maximum buffer size".into());
-        }
-        let buffer = |label, contents, usage| {
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents,
-                usage,
-            })
-        };
-        let mut vertex_usage = wgpu::BufferUsages::VERTEX;
-        if surf {
-            vertex_usage |= wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
-        }
-        Ok((
-            buffer("water surface vertices", vertices, vertex_usage),
-            (!indices.is_empty()).then(|| {
-                buffer(
-                    "water surface triangle indices",
-                    indices,
-                    wgpu::BufferUsages::INDEX,
-                )
-            }),
-        ))
-    }
-
-    fn grid(
-        &mut self,
-        start: [i32; 2],
-        end: [i32; 2],
-        spacing: f32,
-        body: f32,
-        inner_half_width: i32,
-        surf: bool,
-    ) {
-        let base = u32::try_from(self.vertices.len()).expect("bounded mesh");
-        if let Some(rest) = &mut self.rest_mesh {
-            rest.grid(
-                start,
-                end,
-                spacing,
-                inner_half_width,
-                body == 0.0,
-                super::underwater::Vertices::Indexed {
-                    first: base,
-                    surf_diagonal: surf,
-                },
-            );
-        }
-        let width = u32::try_from(end[0] - start[0] + 1).expect("grid width");
-        for (row, z) in (0..).zip(start[1]..=end[1]) {
-            for (column, x) in (0..).zip(start[0]..=end[0]) {
-                self.vertices
-                    .push([x as f32 * spacing, z as f32 * spacing, spacing, body]);
-                let inner = -inner_half_width..inner_half_width;
-                let centre = inner.contains(&x) && inner.contains(&z);
-                if x < end[0] && z < end[1] && !centre {
-                    let a = base + row * width + column;
-                    if surf {
-                        // Match the diagonal used by the highest-surface cut.
-                        let d = a + width + 1;
-                        self.indices.extend([a, a + width, d, a, d, a + 1]);
-                    } else {
-                        self.indices
-                            .extend([a, a + width, a + 1, a + 1, a + width, a + width + 1]);
-                    }
-                }
-            }
-        }
-    }
+// Water receivers share the view at 0, pass inputs at 1 and the bound
+// atmosphere products at 2.
+pub(super) fn receiver_environment(environment: &EnvironmentProducts) -> String {
+    environment.shader_source.replace("@group(0)", "@group(2)")
 }

@@ -1,0 +1,544 @@
+//! An eye-height path through three shore types. The camera, contact and rendered
+//! terrain all use the same metre grid as the water map.
+pub(crate) mod bed;
+mod stride;
+
+use std::{
+    error::Error,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+use thrum_water_model::{Bed, SurfProfile};
+
+/// Shoreline to explore.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Site {
+    /// A graded reach with a variable upstream discharge.
+    River,
+    /// A sheltered basin.
+    Lake,
+    /// An exposed strand with a shoaling swell.
+    Sea,
+    /// An offshore take-off point over a sloping reef.
+    Reef,
+}
+
+impl Site {
+    pub(crate) fn named(s: &str) -> Option<Self> {
+        match s {
+            "river" => Some(Self::River),
+            "lake" => Some(Self::Lake),
+            "sea" => Some(Self::Sea),
+            "reef" => Some(Self::Reef),
+            _ => None,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::River => "Alder",
+            Self::Lake => "Tarn",
+            Self::Sea => "Strand",
+            Self::Reef => "Point",
+        }
+    }
+
+    pub(crate) fn ocean(self) -> bool {
+        matches!(self, Self::Reef | Self::Sea)
+    }
+    pub(crate) fn bank(self, z: f64) -> f64 {
+        match self {
+            Self::River => bed::centre(z) - bed::radius(z),
+            Self::Lake => bed::lake_edge(z),
+            Self::Sea | Self::Reef => bed::sea_edge(z),
+        }
+    }
+}
+
+mod film;
+pub(crate) use film::BankFilm;
+
+#[derive(Clone, Copy)]
+enum Traverse {
+    Along,
+    Across,
+    Ride { exit: bool },
+}
+
+#[derive(Clone, Copy)]
+struct Walk {
+    play: bool,
+    contact: bool,
+    route: Traverse,
+    progress: f64,
+    eye: f64,
+    pan: f32,
+    tilt: f32,
+    flood: bool,
+    supply: f64,
+    seconds: f64,
+}
+
+impl Walk {
+    fn inflow(self) -> f64 {
+        if !self.flood {
+            self.supply
+        } else if self.seconds < 2.0 {
+            4.0
+        } else if self.seconds < 6.0 {
+            116.0
+        } else {
+            0.0
+        }
+    }
+
+    fn new() -> Self {
+        Self {
+            play: true,
+            contact: true,
+            route: Traverse::Along,
+            progress: 0.0,
+            eye: 1.52,
+            pan: 0.0,
+            tilt: 0.0,
+            flood: true,
+            supply: 4.0,
+            seconds: 0.0,
+        }
+    }
+
+    fn point(self, site: Site) -> [f64; 2] {
+        let p = if self.play {
+            (self.seconds / 18.0).clamp(0.0, 1.0)
+        } else {
+            self.progress
+        };
+        if matches!(self.route, Traverse::Across) {
+            let z = 5.0 - 6.0 * p;
+            let length = if site == Site::River {
+                2.0 * bed::radius(z) + 4.0
+            } else {
+                10.5
+            };
+            return [site.bank(z) - 2.0 + p * length, z];
+        }
+        let z = 14.0 - 26.0 * p;
+        let x = 0.25 * site.bank(z - 2.0) + 0.5 * site.bank(z) + 0.25 * site.bank(z + 2.0);
+        [x - 0.44 + 0.73 * (0.39 * z).sin(), z]
+    }
+
+    #[expect(clippy::cast_possible_truncation, reason = "metre-scale camera inputs")]
+    fn reef_camera(self) -> Camera {
+        let time = if self.play {
+            self.seconds.min(12.0)
+        } else {
+            self.progress * 12.0
+        };
+        let ramp = |a: f64, b: f64| {
+            let t = ((time - a) / (b - a)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let height = self.eye - 1.52;
+        if let Traverse::Ride { exit } = self.route {
+            // Observation from the trough, travelling with the break.
+            let dt = time - 5.485;
+            let edge = dt.clamp(-0.88, 0.88);
+            let lead = edge + 1.49 * ((dt - edge) / 1.49).tanh();
+            let z = -19.85 * lead
+                - 5.2
+                - 15.1 * (1.0 - ramp(3.75, 5.25))
+                - 10.54 * f64::from(exit) * ramp(5.45, 6.84);
+            let exit = f64::from(exit);
+            let x = 28.12
+                - 0.32 * lead
+                - 13.75 * (1.0 - ramp(1.48, 4.7))
+                - 7.6 * exit * ramp(6.14, 6.95)
+                - 7.6 * ramp(7.7, 11.0);
+            let y = height + 0.26 + 3.1 * (1.0 - ramp(0.0, 4.1)) + 3.0 * ramp(6.32, 8.52);
+            let aim: f64 =
+                6.2 - 8.35 * ramp(1.2, 5.08) + 2.85 * ramp(5.72, 7.8) - 6.25 * ramp(8.82, 11.0);
+            let tilt = -1.60 + 2.3 * ramp(1.18, 5.0) - 1.25 * ramp(6.6, 8.2);
+            let angle = aim.atan2(9.0);
+            let pitch = tilt / aim.hypot(9.0);
+            Camera::look_at(
+                [x, y, z].map(|v| v as f32),
+                [x + angle.sin(), y + pitch, z + angle.cos()].map(|v| v as f32),
+                58.0,
+            )
+        } else {
+            let drift = ramp(0.0, 5.64);
+            let exit = ramp(5.57, 8.24);
+            let x = 12.4 + 11.70 * drift - 5.6 * exit;
+            let z = -24.5 + 6.7 * drift + 5.42 * exit;
+            let y = height + 0.78 + 4.4 * (1.0 - drift) + 3.6 * exit;
+            let aim = 29.0 - 28.6 * drift - 4.45 * exit;
+            Camera::look_at(
+                [x, y, z].map(|v| v as f32),
+                [(x + aim) as f32, 1.07, (z + 21.0) as f32],
+                46.0,
+            )
+        }
+    }
+
+    #[expect(clippy::cast_possible_truncation, reason = "metre-scale camera inputs")]
+    fn camera(self, site: Site, bed: &Bed, clearance: &crate::floating::Clearance) -> Camera {
+        if site == Site::Reef {
+            let mut eye = self.reef_camera();
+            crate::island::pan_camera(&mut eye, self.pan, self.tilt);
+            return eye;
+        }
+        let [x, z] = self.point(site);
+        let y = |x, z| bed.height([x, z]).expect("walk inside terrain");
+        let ground = 0.45 * y(x, z)
+            + 0.15 * y(x, z - 0.66)
+            + 0.15 * y(x, z + 0.66)
+            + 0.125 * y(x - 0.55, z)
+            + 0.125 * y(x + 0.55, z);
+        let bob = if self.play {
+            0.021 * (self.seconds.min(18.0) * 10.8).sin()
+        } else {
+            0.0
+        };
+        let eye = clearance.eye(
+            x as f32,
+            z as f32,
+            (ground + self.eye + bob).max(y(x, z) + 0.23) as f32,
+        );
+        let (dx, dz) = if matches!(self.route, Traverse::Across) {
+            (0.9, -0.5)
+        } else {
+            let turn = if site == Site::River {
+                0.09 * (z * 0.23).sin()
+            } else {
+                0.23
+            };
+            (0.46 + turn as f32, -1.0)
+        };
+        let mut camera = Camera::look_at(
+            [x as f32, eye, z as f32],
+            [x as f32 + dx, eye - 0.204, z as f32 + dz],
+            59.0,
+        );
+        crate::island::pan_camera(&mut camera, self.pan, self.tilt);
+        camera
+    }
+}
+
+fn incoming(
+    forcing: &thrum_sea_model::Forcing,
+) -> Result<thrum_sea_model::Spectrum, thrum_sea_model::SeaError> {
+    // Resolve the swell as one incident component with the same variance.
+    // The local wind spectrum remains independent of the incoming packet.
+    let mut wind = forcing.clone();
+    wind.swells.clear();
+    let mut spectrum = thrum_sea_model::Spectrum::build(&wind)?;
+    let swell = forcing.swells[0];
+    let (z, x) = swell.direction.sin_cos();
+    let k = std::f64::consts::TAU / swell.wavelength;
+    let wave_vector = [k * x, k * z];
+    debug_assert!(spectrum.long[0].amplitude < f64::EPSILON);
+    spectrum.long[0] = thrum_sea_model::Component {
+        wave_vector,
+        amplitude: swell.significant_height / 8.0_f64.sqrt(),
+        phase: -82.0 * wave_vector[0],
+    };
+    Ok(spectrum)
+}
+
+fn reef_section(
+    bed: &Bed,
+    spectrum: &thrum_sea_model::Spectrum,
+) -> Result<thrum_water_model::BreakerSection, Box<dyn Error>> {
+    thrum_water_model::BreakerSection::from_swell(
+        bed,
+        0.0,
+        [128.0, 0.0],
+        [8.0, 0.0],
+        spectrum.long[0],
+    )
+    .map_err(|e| format!("{e:?}").into())
+}
+
+fn water_profile(site: Site, spectrum: &thrum_sea_model::Spectrum) -> thrum_water::Profile {
+    let mut profile = if site.ocean() {
+        crate::island::surf_water_profile(spectrum)
+    } else {
+        crate::profile(spectrum)
+    };
+    let (extinction, scatter) = match site {
+        Site::River => ([0.63, 0.30, 0.35], [0.012, 0.052, 0.043]),
+        Site::Lake => ([0.53, 0.18, 0.20], [0.005, 0.042, 0.048]),
+        Site::Reef => ([0.36, 0.085, 0.043], [0.003, 0.062, 0.083]),
+        Site::Sea => ([0.38, 0.11, 0.068], [0.003, 0.036, 0.057]),
+    };
+    profile.deep_scatter = scatter;
+    profile.optics = Some(thrum_water::Optics {
+        extinction,
+        reflection_reach: if site == Site::River { 192.0 } else { 145.0 },
+        ..Default::default()
+    });
+    profile.scene_mirror = true;
+    profile.caustics = true;
+    if site != Site::Reef {
+        profile.query = Some(thrum_water::query::QueryLimits {
+            points: 2,
+            max_age: 3,
+        });
+    }
+    profile.underwater = true;
+    profile.interaction = Some(thrum_water::interaction::Limits::default());
+    profile
+}
+
+/// Walk along a waterline or wade out across it.
+///
+/// # Errors
+/// Returns invalid survey, spectrum or presentation settings.
+///
+/// # Panics
+/// The running scene expects unpoisoned shared state and a validated gauge range.
+pub fn build(
+    site: Site,
+    temporal: bool,
+    store: Option<&std::path::Path>,
+) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error>> {
+    let scene = shore(site, temporal, None, store)?;
+    Ok((scene.game, scene.report))
+}
+
+/// Water and the matching survey for on-demand point inspection.
+pub struct SurveyScene {
+    /// Playable walk on the surveyed bed.
+    pub game: SkyGame,
+    /// Receipt of submitted field evaluations.
+    pub report: crate::SharedReport,
+    /// The chart passed to the renderer.
+    pub map: Arc<Mutex<thrum_water_model::Map>>,
+    /// Four wind height variances in square metres.
+    pub wind: [f64; 4],
+}
+
+/// Run the same surveyed current with or without river registration.
+/// # Errors
+/// Returns survey, controls, wave or contribution preparation failures.
+/// # Panics
+/// The running scene expects unpoisoned shared state.
+pub fn surveyed(registered: bool) -> Result<SurveyScene, Box<dyn Error>> {
+    shore(Site::River, true, Some(registered), None)
+}
+
+fn shore(
+    site: Site,
+    temporal: bool,
+    fixed: Option<bool>,
+    store: Option<&std::path::Path>,
+) -> Result<SurveyScene, Box<dyn Error>> {
+    let (map, rating) = match fixed {
+        None => bed::prepare(site, store),
+        Some(_) => bed::prepare_reach(site, fixed, None),
+    }
+    .map_err(|e| format!("{e:?}"))?;
+    from_map(site, temporal, map, rating)
+}
+
+fn from_map(
+    site: Site,
+    temporal: bool,
+    mut map: thrum_water_model::Map,
+    rating: Option<thrum_water_model::RiverRouting>,
+) -> Result<SurveyScene, Box<dyn Error>> {
+    let forcing = bed::forcing(site);
+    let spectrum = if site == Site::Reef {
+        incoming(&forcing)?
+    } else if site.ocean() {
+        crate::island::travelling_swell(&forcing, forcing.swells[0], true, [9.0, 6.0])?
+    } else {
+        thrum_sea_model::Spectrum::build(&forcing)?
+    };
+    if site.ocean() {
+        map.enable_surf(SurfProfile {
+            section: if site == Site::Reef {
+                reef_section(map.bed(), &spectrum)?
+            } else {
+                crate::island::island_breaker_section()?
+            },
+            ..Default::default()
+        })
+        .map_err(|e| format!("{e:?}"))?;
+    }
+    let start_stage = rating.as_ref().map_or(0.0, |_| map.gauge(0));
+    let bed = map.bed().clone();
+    let banks = film::Banks::new(&map);
+    let initial_film = banks.at(&map);
+    let film = Arc::new(Mutex::new(initial_film));
+    let (landscape, clearance) =
+        crate::floating::Landscape::new(site, bed.clone(), Arc::clone(&film));
+    let map = Arc::new(Mutex::new(map));
+    let profile = water_profile(site, &spectrum);
+    let field = crate::floating::fallback(&spectrum, profile.waves.choppiness)?;
+    let wind = field.variances();
+    let survey_map = Arc::clone(&map);
+    let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?
+        .with_quality(crate::quality::launch())
+        .with_caustic_projection(crate::quality::projection());
+    let waves = water
+        .interaction_mailbox()
+        .ok_or("missing interaction waves")?;
+    let air = glam::DVec2::from_angle(forcing.wind_direction) * forcing.wind_speed;
+    let foam = water.enable_foam(air.as_vec2().to_array())?;
+    let mut wader = water
+        .query_mailbox()
+        .map(|feet| stride::Wader::new(site, feet, waves, foam, field));
+    let report = water.report();
+    let mut panel = Controls::new();
+    let depth = (site == Site::River)
+        .then(|| crate::quality::RiverControl::new(&mut panel, water.quality_control()))
+        .transpose()?;
+    let auto = panel.toggle("walk.auto", "Walk", true)?;
+    let progress = panel
+        .slider("walk.progress", "Position", 0.0..=1.0)
+        .default(0.0)
+        .add()?;
+    let across = panel.toggle(
+        "walk.across",
+        if site == Site::Reef {
+            "Ride the barrel"
+        } else {
+            "Wade across"
+        },
+        false,
+    )?;
+    let exit = (site == Site::Reef)
+        .then(|| panel.toggle("walk.exit", "Ride out of the tube", true))
+        .transpose()?;
+    let contact = (site != Site::Reef)
+        .then(|| panel.toggle("walk.contact", "Foot contact", true))
+        .transpose()?;
+    let height = panel
+        .slider("walk.height", "Eye height (m)", 0.24..=2.2)
+        .default(1.52)
+        .add()?;
+    let pan = panel
+        .slider("walk.pan", "Turn", -180.0..=180.0)
+        .default(0.0)
+        .add()?;
+    let tilt = panel
+        .slider("walk.tilt", "Tilt", -70.0..=70.0)
+        .default(0.0)
+        .add()?;
+    let flood = (site == Site::River)
+        .then(|| panel.toggle("walk.flood", "Flood pulse", true))
+        .transpose()?;
+    let inflow = (site == Site::River)
+        .then(|| {
+            panel
+                .slider("walk.inflow", "Inflow (m³/s)", 0.0..=140.0)
+                .default(4.0)
+                .add()
+        })
+        .transpose()?;
+    let sun = panel
+        .slider("sun.elevation", "Sun elevation", -12.0..=88.0)
+        .default(if site == Site::Reef { 27.0 } else { 29.0 })
+        .add()?;
+    let azimuth = panel
+        .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
+        .default(match site {
+            Site::River => 332.0,
+            Site::Lake => 83.0,
+            Site::Sea => 357.0,
+            Site::Reef => 201.0,
+        })
+        .add()?;
+    let solar = crate::settings::solar_time(&mut panel)?;
+    let state = Arc::new(Mutex::new(Walk::new()));
+    let edit = Arc::clone(&state);
+    let path = Arc::clone(&state);
+    let initial = Walk::new().camera(site, &bed, &clearance);
+    let game = SkyGame::new(panel, initial, move |c, sky| {
+        if let Some(control) = &depth {
+            control.apply(c);
+        }
+        let mut walk = edit.lock().expect("walk");
+        walk.play = c.is_on(auto);
+        walk.contact = contact.is_some_and(|id| c.is_on(id));
+        walk.progress = f64::from(c.get(progress));
+        walk.route = if !c.is_on(across) {
+            Traverse::Along
+        } else if let Some(id) = exit {
+            Traverse::Ride { exit: c.is_on(id) }
+        } else {
+            Traverse::Across
+        };
+        walk.eye = f64::from(c.get(height));
+        walk.pan = c.get(pan);
+        walk.tilt = c.get(tilt);
+        walk.flood = flood.is_some_and(|id| c.is_on(id));
+        walk.supply = inflow.map_or(0.0, |id| f64::from(c.get(id)));
+        sky.sun_elevation_degrees = c.get(sun);
+        sky.sun_azimuth_degrees = c.get(azimuth);
+        solar(c, sky);
+        sky.temporal_inputs = true;
+        if site == Site::Reef {
+            sky.exposure_compensation_ev = 1.25;
+        }
+    })
+    .with_presentation_camera(move |alpha| {
+        let mut walk = *path.lock().expect("walk");
+        walk.seconds = (walk.seconds - (1.0 - f64::from(alpha)) / 60.0).max(0.0);
+        walk.camera(site, &bed, &clearance)
+    })
+    .with_ground(None)
+    .with_temporal_sampling(temporal)
+    .with_tick_duration(Duration::from_nanos(16_666_667))?
+    .with_fixed_update_endpoint(move |endpoint, step| {
+        let tick = endpoint.tick;
+        let dt = step.as_secs_f64();
+        let mut walking = state.lock().expect("walk");
+        if tick == 0 {
+            if let Some(wader) = &mut wader {
+                wader.reset(endpoint);
+            }
+            walking.seconds = 0.0;
+            *film.lock().expect("bank film") = initial_film;
+            if rating.is_some() {
+                map.lock()
+                    .expect("shore")
+                    .set_gauge(0, start_stage)
+                    .expect("initial stage");
+            }
+            return;
+        }
+        walking.seconds += dt;
+        let walk = *walking;
+        drop(walking);
+        let mut map_guard = map.lock().expect("shore");
+        if let Some(rating) = &rating {
+            let supply = walk.inflow();
+            let next = rating
+                .route(map_guard.gauge(0), dt, supply * dt)
+                .expect("bounded reach");
+            map_guard.set_gauge(0, next.gauge_m).expect("bounded gauge");
+            film.lock()
+                .expect("bank film")
+                .wet(banks.at(&map_guard), dt);
+        }
+        drop(map_guard);
+        if let Some(wader) = &mut wader {
+            wader.advance(&map, endpoint, step, walk);
+        }
+    })
+    .with_sun_path(water.sun_path_provider())
+    .with_contribution(Box::new(landscape), || ContentStatus::Drawn(1))
+    .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
+    Ok(SurveyScene {
+        game,
+        report,
+        map: survey_map,
+        wind,
+    })
+}
+
+#[cfg(test)]
+mod tests;

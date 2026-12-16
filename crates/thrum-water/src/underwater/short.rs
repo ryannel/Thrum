@@ -164,7 +164,11 @@ pub(super) fn row_gains(
     clippy::cast_sign_loss,
     reason = "GPU lattice coordinates are clipped before conversion to indices"
 )]
-pub(super) fn bed_bounds(bed: &Bed, centre: [f64; 2], radius: [f64; 2]) -> Option<[f64; 2]> {
+pub(super) fn bed_taps(
+    bed: &Bed,
+    centre: [f64; 2],
+    radius: [f64; 2],
+) -> Option<impl Iterator<Item = usize>> {
     let (origin, spacing, size) = bed.lattice();
     let spacing = f64::from(spacing as f32);
     let axis = |i: usize| {
@@ -190,16 +194,23 @@ pub(super) fn bed_bounds(bed: &Bed, centre: [f64; 2], radius: [f64; 2]) -> Optio
     if width.checked_mul(height)? > MAX_BED_TAPS {
         return None;
     }
+    Some(z.flat_map(move |row| x.clone().map(move |column| row * size[0] + column)))
+}
+
+pub(super) fn bed_bounds(bed: &Bed, centre: [f64; 2], radius: [f64; 2]) -> Option<[f64; 2]> {
     let mut low = f64::INFINITY;
     let mut high = f64::NEG_INFINITY;
-    for row in z {
-        for column in x.clone() {
-            let height = f64::from(bed.heights()[row * size[0] + column] as f32);
-            low = low.min(height);
-            high = high.max(height);
-        }
+    for index in bed_taps(bed, centre, radius)? {
+        let v = rounded(bed.heights()[index]);
+        low = low.min(v);
+        high = high.max(v);
     }
     Some([low, high])
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "bed height in GPU metres")]
+fn rounded(value: f64) -> f64 {
+    f64::from(value as f32)
 }
 
 pub(super) struct ShortBand {
@@ -456,6 +467,18 @@ fn tap_coefficients(modes: &[Mode], count: usize, key: [usize; 2]) -> Box<[[f64;
         sum[1] += im * cos + re * sin;
     }
     coefficients.into_boxed_slice()
+}
+
+/// Disjoint from a finite, independent surface after raster rounding.
+pub(super) fn disjoint(bounds: [[f64; 2]; 2], centre: [f64; 2], radius: [f64; 2]) -> bool {
+    let (a, b, spacing) = crate::prepare::inland_grid(bounds);
+    (0..2).any(|axis| {
+        let lo = f64::from(a[axis] as f32 * spacing);
+        let hi = f64::from(b[axis] as f32 * spacing);
+        let pad =
+            32. * f64::from(f32::EPSILON) * lo.abs().max(hi.abs()).max(centre[axis].abs()).max(1.);
+        centre[axis] + radius[axis] + pad < lo || centre[axis] - radius[axis] - pad > hi
+    })
 }
 
 #[cfg(test)]

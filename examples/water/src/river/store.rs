@@ -66,11 +66,7 @@ pub(super) fn load(
         }],
         manning: Manning::Uniform(0.045),
     };
-    let stream_flows = if fall {
-        &[0.0, 0.02, 3.0, 10.0][..]
-    } else {
-        &[5.0, 7.5, 10.0]
-    };
+    let stream_flows = super::stream_flows(fall);
     let stream_samples = stream_flows
         .iter()
         .map(|&flow| vec![flow])
@@ -92,6 +88,7 @@ pub(super) fn load(
             &spring,
             &stream_profile,
             &stream_samples,
+            fall,
         )?,
         load_one(
             directory,
@@ -103,6 +100,7 @@ pub(super) fn load(
                 ..profile
             },
             &[],
+            false,
         )?,
     ])
 }
@@ -117,6 +115,7 @@ fn load_one(
     declaration: &Declaration,
     profile: &Profile,
     springs: &[Vec<f64>],
+    perched: bool,
 ) -> Result<RiverFile, Box<dyn Error>> {
     let key = thrum_river_model::key_for_samples(grid, declaration, profile, springs);
     let key_hex: String = super::key_hex(&key);
@@ -130,7 +129,7 @@ fn load_one(
         Err(error) => return Err(error.into()),
     }
     let start = Instant::now();
-    let closed_spring = springs.first().is_some_and(|sample| sample == &[0.0]);
+    let closed_spring = perched && springs.first().is_some_and(|sample| sample == &[0.0]);
     let running = if closed_spring {
         &springs[1..]
     } else {
@@ -225,4 +224,41 @@ fn add_closed_spring_sample(file: &mut RiverFile, grid: &Grid) -> Result<(), Box
         },
     );
     Ok(())
+}
+
+pub(super) fn alder(bed: &Bed, directory: &Path) -> Result<RiverFile, Box<dyn Error>> {
+    use crate::shore::bed::{POOL, POOL_START, RATES, centre};
+    let grid = grid(bed, [30, 2], [57, 161])?;
+    let declaration = Declaration {
+        name: "Alder".into(),
+        springs: vec![Spring {
+            name: "Headwaters".into(),
+            point: [centre(-41.0), -41.0],
+            discharge: RATES[1],
+            radius: 2.5,
+        }],
+        sources: vec![],
+        receivers: vec![Receiver {
+            name: "Pool".into(),
+            seed: [centre(27.0), 27.0],
+            extent: [[-14.0, POOL_START], [14.0, 32.0]],
+            level: POOL,
+        }],
+        manning: Manning::Uniform(0.042),
+    };
+    let profile = Profile {
+        // Four independent running discharges. Each solves serially.
+        threads: 4,
+        join_length: 3.0,
+        // The rough faces at this spacing are submerged boulders.
+        // Reserve a detached fall for a ledge higher than those faces.
+        steepest_slope: 3.0,
+        least_fall: 2.2,
+        level_rate: 1e-4,
+        imbalance: 0.003,
+        step_budget: 25_000,
+        ..Profile::default()
+    };
+    let springs = RATES.map(|flow| vec![flow]);
+    load_one(directory, &grid, &declaration, &profile, &springs, false)
 }

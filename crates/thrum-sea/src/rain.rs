@@ -68,6 +68,7 @@ pub struct Bands {
     tile_lists: Vec<Vec<u32>>,
     tile_records: Vec<u32>,
     counts: [usize; 2],
+    peak: [usize; 2],
 }
 
 impl Bands {
@@ -346,6 +347,7 @@ impl Bands {
             tile_lists: vec![Vec::new(); HEADS - 1],
             tile_records: Vec::new(),
             counts: [0; 2],
+            peak: [0; 2],
         })
     }
 
@@ -401,7 +403,10 @@ impl Bands {
         }
         self.tile_records.clear();
         self.tile_records.resize(HEADS, 0);
+        self.peak = [0; 2];
         for (tile, list) in self.tile_lists.iter().enumerate() {
+            let band = tile / TILES_PER_PATCH;
+            self.peak[band] = self.peak[band].max(list.len());
             self.tile_records[tile] =
                 u32::try_from(self.tile_records.len()).expect("bounded tile list");
             self.tile_records.extend(list);
@@ -417,6 +422,13 @@ impl Bands {
     /// Number of drops supplied to each band at the recorded time.
     pub fn drop_counts(&self) -> [usize; 2] {
         self.counts
+    }
+
+    /// Largest number of drops contributing to one tile in each recorded band.
+    /// This includes periodic images at patch boundaries. A sample or a mip
+    /// average can never see more than this many unit ring responses.
+    pub fn peak_tile_drops(&self) -> [usize; 2] {
+        self.peak
     }
 
     /// The four sample layers (height/slope/rate and moments per patch).

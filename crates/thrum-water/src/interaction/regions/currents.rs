@@ -96,55 +96,73 @@ impl Carriage {
         clippy::cast_possible_truncation,
         reason = "weights are in [0, 1] for WGSL"
     )]
-    pub(super) fn label(&mut self, cells: &[Cell], wet: &[Option<Wet>], count: usize) {
+    pub(super) async fn label(
+        &mut self,
+        cells: &[Cell],
+        wet: &[Option<Wet>],
+        count: usize,
+        budget: &mut super::Budget,
+    ) {
+        use super::SIDE;
         let mut ranges = vec![Range::default(); count];
-        let samples = || {
-            cells
-                .iter()
-                .zip(wet)
-                .filter(|(cell, _)| cell.region != DRY)
-                .map(|(cell, wet)| {
-                    (
-                        cell.region as usize,
-                        DVec2::from_array(wet.expect("labelled cell is wet").current),
-                    )
-                })
-        };
-        for (region, value) in samples() {
-            ranges[region].include(value);
+        for (i, (cell, sample)) in cells.iter().zip(wet).enumerate() {
+            if i.is_multiple_of(SIDE) {
+                budget.row().await;
+            }
+            if cell.region != DRY {
+                ranges[cell.region as usize].include(DVec2::from_array(
+                    sample.expect("labelled cell is wet").current,
+                ));
+            }
         }
         for range in &mut ranges {
             range.axis = range.axis.try_normalize().unwrap_or(DVec2::X);
             range.low = DVec2::splat(f64::INFINITY);
             range.high = DVec2::splat(f64::NEG_INFINITY);
         }
-        for (region, value) in samples() {
-            ranges[region].bounds(value);
+        for (i, (cell, sample)) in cells.iter().zip(wet).enumerate() {
+            if i.is_multiple_of(SIDE) {
+                budget.row().await;
+            }
+            if cell.region != DRY {
+                ranges[cell.region as usize].bounds(DVec2::from_array(
+                    sample.expect("labelled cell is wet").current,
+                ));
+            }
         }
         self.regions.clear();
         self.regions.extend(ranges.into_iter().map(Range::ladder));
         self.rows.clear();
-        self.rows.extend(cells.iter().zip(wet).map(|(cell, wet)| {
-            let mut row = CellCarriage::default();
-            if cell.region == DRY {
-                return row;
-            }
-            let region = &mut self.regions[cell.region as usize];
-            let value = DVec2::from_array(wet.expect("labelled cell is wet").current);
-            for count in 1..=region.count {
-                let points = &region.currents[count - 1][..count];
-                let (distance, weights) = if region.linear && count > 2 {
-                    interpolate_line(value, points)
-                } else {
-                    interpolate(value, points)
-                };
-                region.error[count - 1] = region.error[count - 1].max(distance.sqrt());
-                if count > 1 {
-                    row.weights[count - 2] = weights.map(|weight| weight as f32);
+        self.rows.reserve(cells.len());
+        for (line, values) in cells
+            .as_chunks::<SIDE>()
+            .0
+            .iter()
+            .zip(wet.as_chunks::<SIDE>().0)
+        {
+            budget.row().await;
+            self.rows.extend(line.iter().zip(values).map(|(cell, wet)| {
+                let mut row = CellCarriage::default();
+                if cell.region == DRY {
+                    return row;
                 }
-            }
-            row
-        }));
+                let region = &mut self.regions[cell.region as usize];
+                let value = DVec2::from_array(wet.expect("labelled cell is wet").current);
+                for count in 1..=region.count {
+                    let points = &region.currents[count - 1][..count];
+                    let (distance, weights) = if region.linear && count > 2 {
+                        interpolate_line(value, points)
+                    } else {
+                        interpolate(value, points)
+                    };
+                    region.error[count - 1] = region.error[count - 1].max(distance.sqrt());
+                    if count > 1 {
+                        row.weights[count - 2] = weights.map(|weight| weight as f32);
+                    }
+                }
+                row
+            }));
+        }
     }
 }
 

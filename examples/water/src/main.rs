@@ -38,6 +38,18 @@ fn main() {
         );
         return;
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--prepare-alder")
+    {
+        let path = std::env::args_os().nth(2).expect("Alder output directory");
+        prepare_river_files(
+            water_scene::river::prepare_alder_file(std::path::Path::new(&path))
+                .map(|key| vec![key]),
+        );
+        return;
+    }
     #[cfg(target_arch = "wasm32")]
     if let Some(amount) = page_query()
         .trim_start_matches('?')
@@ -87,6 +99,12 @@ fn main() {
 
 fn launch(settings: Settings) {
     water_scene::quality::set_launch(quality());
+    #[cfg(not(target_arch = "wasm32"))]
+    water_scene::quality::set_projection(std::env::var("THRUM_WATER_PROJECTION").ok().as_deref());
+    #[cfg(target_arch = "wasm32")]
+    water_scene::quality::set_projection(
+        water_scene::settings::projection(&page_query()).as_deref(),
+    );
     #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
     if matches!(settings, Settings::OpenSea)
         && page_query()
@@ -110,7 +128,24 @@ fn launch(settings: Settings) {
                     .map(|scene| presentation(scene.game))
                     .map_err(thrum_app::sky::SkyBuildError::Scene);
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            let directory = water_scene::river::store_directory(
+                std::env::var_os("THRUM_WATER_RIVER_STORE").map(std::path::PathBuf::from),
+                std::env::var_os(thrum_app::sky::STORE_VARIABLE)
+                    .as_deref()
+                    .map(std::path::Path::new),
+            );
+            #[cfg(not(target_arch = "wasm32"))]
+            let directory = Some(directory.as_path());
+            #[cfg(target_arch = "wasm32")]
+            let directory = None;
             let built = match settings {
+                Settings::Walk { site, temporal } => {
+                    water_scene::shore::build(site, temporal, directory).map(|(game, _)| game)
+                }
+                Settings::Dock { boat } => {
+                    water_scene::floating::dock::build(boat).map(|(game, _)| game)
+                }
                 Settings::Island { wind, foam } => {
                     water_scene::island::build_foam(wind, true, foam).map(|(game, _, _, _)| game)
                 }
@@ -134,17 +169,6 @@ fn launch(settings: Settings) {
                     water_scene::island::build_wet_shore(wind, true).map(|(game, _, _, _)| game)
                 }
                 Settings::River(wind) | Settings::Fall(wind) => {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let directory = water_scene::river::store_directory(
-                        std::env::var_os("THRUM_WATER_RIVER_STORE").map(std::path::PathBuf::from),
-                        std::env::var_os(thrum_app::sky::STORE_VARIABLE)
-                            .as_deref()
-                            .map(std::path::Path::new),
-                    );
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let directory = Some(directory.as_path());
-                    #[cfg(target_arch = "wasm32")]
-                    let directory = None;
                     let build = if matches!(settings, Settings::Fall(_)) {
                         water_scene::river::build_fall
                     } else {

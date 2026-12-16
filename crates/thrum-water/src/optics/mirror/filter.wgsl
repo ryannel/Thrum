@@ -2,8 +2,7 @@
 @group(2) @binding(1) var source_depth: texture_depth_2d;
 @group(2) @binding(2) var<uniform> source_view: SecondaryViewRecord;
 @group(2) @binding(3) var base_colour: texture_storage_2d<rgba16float, write>;
-@group(2) @binding(4) var base_depth: texture_storage_2d<r32float, write>;
-@group(2) @binding(7) var<storage, read_write> mirror_output: WaterMirrors;
+@group(2) @binding(7) var<storage, read_write> mirror_output: MirrorStorage;
 @group(2) @binding(8) var<uniform> output_layer: vec4<u32>;
 @group(2) @binding(5) var mip_source: texture_2d<f32>;
 @group(2) @binding(6) var mip_output: texture_storage_2d<rgba16float, write>;
@@ -11,7 +10,7 @@
 @compute @workgroup_size(8, 8)
 fn copy_mirror(@builtin(global_invocation_id) id: vec3<u32>) {
     if any(id.xy >= textureDimensions(base_colour)) { return; }
-    if all(id.xy == vec2(0u)) { mirror_output.records[output_layer.x] = source_view; }
+    if all(id.xy == vec2(0u)) { mirror_output.state.records[output_layer.x] = source_view; }
     var colour = vec4(0.0);
     var depth = 0.0;
     if all(id.xy < vec2<u32>(source_view.extent.xy)) {
@@ -20,7 +19,7 @@ fn copy_mirror(@builtin(global_invocation_id) id: vec3<u32>) {
         depth = textureLoad(source_depth, id.xy, 0);
     }
     textureStore(base_colour, id.xy, colour);
-    textureStore(base_depth, id.xy, vec4(depth));
+    mirror_store_depth(id.xy, depth);
 }
 
 @compute @workgroup_size(8, 8)

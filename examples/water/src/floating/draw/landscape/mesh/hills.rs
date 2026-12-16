@@ -1,0 +1,75 @@
+//! Distant horizon, beyond the playable bed. The strait leaves the sea horizon open.
+use super::{Mesh, Site, Vec3, direction};
+const WIDTH: u32 = 437;
+const DEPTH: u32 = 18;
+
+fn ridge(x: f32, z: f32) -> f32 {
+    let mut total = 0.0;
+    for (freq, amp) in [
+        (1.0, 0.34),
+        (2.0, 0.23),
+        (5.0, 0.18),
+        (9.0, 0.1),
+        (16.0, 0.09),
+        (28.0, 0.06),
+    ] {
+        let signal = ((x + 0.74 * z) * freq).sin() + 0.63 * ((z - x * 0.49) * freq).cos();
+        total += amp * (1.0 - signal.abs() * 0.61);
+    }
+    total
+}
+
+fn peak(site: Site, tier: usize, i: u32, j: u32) -> Vec3 {
+    let size = [87.0, 212.0, 487.0][tier];
+    let theta = std::f32::consts::TAU * i as f32 / WIDTH as f32;
+    let dir = direction(theta);
+    let far = j as f32 / DEPTH as f32;
+    let a = dir * (0.68 + far * 0.54);
+    let shelf = if site == Site::Reef {
+        ((-dir.x - 0.13) * 2.1).clamp(0.0, 1.0)
+    } else if site.ocean() {
+        1.0 - ((dir.x + 0.08) * 4.6).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let k = [0.6, 4.7, 9.3][tier];
+    let warp = ridge(a.z * 4.9 - k, a.x * 3.2);
+    let crest = ridge(a.x * 6.6 + k + warp * 0.4, a.z * 6.1 + warp * 0.32);
+    let y = (crest * 0.67 + warp * 0.57) * [0.165, 0.252, 0.319][tier];
+    let summit = 0.52 + 0.21 * warp;
+    let spur = ridge(a.z * 31.4 - k, a.x * 36.7 + warp);
+    let shoulder = (1.0 - ((far - summit) * 2.1).abs()).max(0.0) * (0.88 + 0.23 * spur);
+    let rise = (y * shoulder - 0.035) * shelf;
+    a * size + Vec3::Y * (size * rise - 3.0)
+}
+
+impl Mesh {
+    pub(super) fn horizon(&mut self, site: Site) {
+        for tier in 0..3 {
+            let s = self.vertices.len() as u32;
+            let grid: Vec<_> = (0..=DEPTH)
+                .flat_map(|z| (0..WIDTH).map(move |x| peak(site, tier, x, z)))
+                .collect();
+            let at = |x, z| grid[(z * WIDTH + x) as usize];
+            for j in 0..=DEPTH {
+                for i in 0..WIDTH {
+                    let right = (i + 1) % WIDTH;
+                    let p = at(i, j);
+                    let dx = at(right, j) - at((i + WIDTH - 1) % WIDTH, j);
+                    let dz = at(i, (j + 1).min(DEPTH)) - at(i, j.saturating_sub(1));
+                    let n = dx.cross(dz).normalize();
+                    let rock = (0.74 - n.y + 0.014 * p.y).clamp(0.0, 1.0);
+                    let snow = ((p.y - 76.0) * 0.073).clamp(0.0, 1.0) * n.y.powi(2);
+                    let c = Vec3::new(0.035, 0.055, 0.049)
+                        .lerp(Vec3::new(0.128, 0.14, 0.154), rock)
+                        .lerp(Vec3::new(0.74, 0.79, 0.83), snow);
+                    let q = self.point(p, n, c);
+                    if j > 0 {
+                        let a = s + j * WIDTH + right;
+                        self.quad(q - WIDTH, a - WIDTH, a, q);
+                    }
+                }
+            }
+        }
+    }
+}

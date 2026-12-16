@@ -1,5 +1,6 @@
 //! Immutable surf data, lent to the field cache, column query and whitewater.
 pub(crate) mod cache;
+mod sheet;
 mod shoaling;
 #[cfg(test)]
 mod tests;
@@ -35,6 +36,11 @@ struct SurfRecord {
     controls: [f32; 4],
     bounds: [f32; 4],
     coarse: [f32; 4],
+    transect: [f32; 4],
+    carrier: [f32; 4],
+    reach: [f32; 4],
+    strike: [f32; 4],
+    jet: [f32; 4],
     bodies: [ShoreBody; BODY_LIMIT],
     shoaling: [[f32; 4]; shoaling::ROWS],
 }
@@ -47,6 +53,8 @@ pub(crate) struct SurfGpu {
     settings: wgpu::Buffer,
     bytes: [u64; 4],
     joins: bool,
+    overturning: bool,
+    pub(super) section_axis: [f32; 2],
 }
 
 impl SurfGpu {
@@ -106,9 +114,15 @@ impl SurfGpu {
             .expect("validated section")
             .1
             .len();
+        let run = profile.section.breaker();
+        let base_rows = section_rows.len();
+        let solved = run.map_or([0, 0], |r| {
+            [r.rows().next().map_or(0, <[[_; 4]]>::len), r.rows().len()]
+        });
+        let width_used = phase_count.max(solved[0] + 4);
         let section = texture(
             "breaker section",
-            [phase_count, section_rows.len(), 1],
+            [width_used, base_rows + 2 * solved[1], 1],
             wgpu::TextureFormat::Rgba32Float,
         )?;
         let levels = map.surf_bed_pyramid().expect("prepared surf").levels();
@@ -156,7 +170,7 @@ impl SurfGpu {
         }
         let mut onset = f64::INFINITY;
         let mut previous = 0.0;
-        let mut table = Vec::with_capacity(phase_count * section_rows.len());
+        let mut table = Vec::with_capacity(width_used * (base_rows + 2 * solved[1]));
         for (index, row) in section_rows {
             if row.iter().any(|point| point.throw > 0.0) {
                 onset = onset.min(previous);
@@ -165,13 +179,49 @@ impl SurfGpu {
                 row.iter()
                     .map(|point| [point.height as f32, point.throw as f32, index as f32, 0.0]),
             );
+            table.resize(table.len() + width_used - phase_count, [0.0; 4]);
             previous = index;
+        }
+        let mut transect = [0.0; 4];
+        let mut carrier = [0.0; 4];
+        let mut reach = [0.0; 4];
+        let mut strike = [0.0; 4];
+        let mut jet = [0.0, 0.0, phase_count as f32, base_rows as f32];
+        if let Some(run) = run {
+            let (origin, axis) = run.transect();
+            let (wave, level) = run.incident();
+            let (entry, cell) = run.grid();
+            let [t, x, y, u, fall, span] = run.strike().unwrap_or([0.0; 6]);
+            transect = [origin[0], origin[1], axis[0], axis[1]].map(|v| v as f32);
+            carrier = [
+                wave.wave_vector[0],
+                wave.wave_vector[1],
+                wave.amplitude,
+                wave.frequency(),
+            ]
+            .map(|v| v as f32);
+            reach = [
+                level as f32,
+                entry as f32,
+                cell as f32,
+                (solved[0] - 1) as f32,
+            ];
+            strike = [t, x, y, u].map(|v| v as f32);
+            jet[0] = fall as f32;
+            jet[1] = span as f32;
+            for (samples, vent) in run.rows().zip(run.venting()) {
+                table.extend(samples.iter().map(|q| q.map(|x| x as f32)));
+                table.push(vent.map(|x| x as f32));
+                table.push(sheet::rim(samples, cell));
+                table.resize(table.len() + width_used - solved[0] - 2, [0.0; 4]);
+            }
+            sheet::append_run(&mut table, run, width_used);
         }
         write(
             queue,
             &section,
             [0; 3],
-            [phase_count, section.height() as usize],
+            [width_used, section.height() as usize],
             &table,
         );
         let mut y = 0;
@@ -213,8 +263,13 @@ impl SurfGpu {
                 profile.cut.coarse_cells as f32,
                 profile.cut.margin_floor as f32,
                 profile.cut.bend_factor as f32,
-                0.0,
+                solved[1].saturating_sub(1) as f32,
             ],
+            transect,
+            carrier,
+            reach,
+            strike,
+            jet,
             bodies,
             shoaling: shoaling::table(),
         };
@@ -224,24 +279,24 @@ impl SurfGpu {
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let bytes = [&lag, &exposure, &section, &pyramid].map(texture_bytes);
-        let view = |texture: wgpu::Texture, dimension| {
-            texture.create_view(&wgpu::TextureViewDescriptor {
-                dimension: Some(dimension),
-                ..Default::default()
-            })
-        };
         Ok(Self {
-            lag: view(lag, D2Array),
-            exposure: view(exposure, D2Array),
-            section: view(section, D2),
-            pyramid: view(pyramid, D2),
+            lag: view(&lag, D2Array),
+            exposure: view(&exposure, D2Array),
+            section: view(&section, D2),
+            pyramid: view(&pyramid, D2),
             settings,
             bytes,
+            section_axis: [transect[2], transect[3]],
+            overturning: run.is_some_and(|r| r.strike().is_some()),
             joins: (0..BODY_LIMIT).filter_map(|id| map.body(id)).any(|body| {
                 matches!(&body.kind, thrum_water_model::BodyKind::Chart(chart)
                     if chart.ends.iter().any(|end| !end.is_brink()))
             }),
         })
+    }
+
+    pub(crate) fn overturning(&self) -> bool {
+        self.overturning
     }
 
     pub(crate) fn has_joins(&self) -> bool {
@@ -353,6 +408,13 @@ fn product(
         usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
         view_formats: &[],
     }))
+}
+
+fn view(texture: &wgpu::Texture, dimension: wgpu::TextureViewDimension) -> TextureView {
+    texture.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(dimension),
+        ..Default::default()
+    })
 }
 
 fn texture_bytes(texture: &wgpu::Texture) -> u64 {

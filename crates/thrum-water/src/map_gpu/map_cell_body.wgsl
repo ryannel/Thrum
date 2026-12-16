@@ -2,7 +2,12 @@
     cell.weights = vec4((1.0-uv.x)*(1.0-uv.y), uv.x*(1.0-uv.y), (1.0-uv.x)*uv.y, uv.x*uv.y);
     for (var k = 0u; k < 4u; k++) {
         cell.corners[k] = first + CORNERS[k];
-        cell.heights[k] = textureLoad(bed_map, cell.corners[k], 0, 0).x;
+        let centre = textureLoad(bed_map, cell.corners[k], 0, 0);
+        cell.heights[k] = centre.x;
+        if MAP_CANDIDATES {
+            cell.candidates |= select(0xffffu,u32(centre.y),centre.w>0.0);
+            cell.required_rows |= select(0xffffu,u32(centre.z),centre.w>0.0);
+        }
     }
     cell.bed = dot(cell.heights, cell.weights);
     return cell;

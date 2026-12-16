@@ -13,70 +13,95 @@ pub(crate) fn probe(
 ) -> Vec<[[f32; 4]; 3]> {
     let thrum_test_support::Opened { device, queue, .. } = gpu;
     let map = map_gpu::MapGpu::new(device, queue, map).expect("map products");
-    let view = map.view();
-    let input = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("water map probe points"),
-        contents: bytemuck::cast_slice(inputs),
-        usage: wgpu::BufferUsages::STORAGE,
-    });
-    let size = (size_of::<[f32; 12]>() * inputs.len()) as u64;
-    let buffer = |label, usage| {
-        device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some(label),
-            size,
-            usage,
-            mapped_at_creation: false,
-        })
-    };
-    let output = buffer(
-        "water map probe answers",
-        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-    );
-    let source = map_gpu::declarations_at(0) + include_str!("map_probe.wgsl");
-    let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("water map proof"),
-        source: wgpu::ShaderSource::Wgsl(source.into()),
-    });
-    let site = thrum_render::runtime::DeviceSite::untracked(device.clone());
-    let pipeline = site.compute(&wgpu::ComputePipelineDescriptor {
-        label: Some("water map proof"),
-        layout: None,
-        module: &shader,
-        entry_point: Some("probe"),
-        compilation_options: wgpu::PipelineCompilationOptions::default(),
-        cache: None,
-    });
-    let mut entries = vec![
-        wgpu::BindGroupEntry {
-            binding: 0,
-            resource: input.as_entire_binding(),
-        },
-        wgpu::BindGroupEntry {
-            binding: 1,
-            resource: output.as_entire_binding(),
-        },
-    ];
-    entries.extend(map.entries(&view));
-    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("water map probe bindings"),
-        layout: &pipeline.get_bind_group_layout(0),
-        entries: &entries,
-    });
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    {
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
-        pass.set_pipeline(&pipeline);
-        pass.set_bind_group(0, &group, &[]);
-        pass.dispatch_workgroups(
-            u32::try_from(inputs.len().div_ceil(64)).expect("points"),
-            1,
-            1,
+    Probe::new(device, &map, inputs).read(gpu)
+}
+
+pub(crate) struct Probe {
+    output: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    pipeline: wgpu::ComputePipeline,
+    workgroups: u32,
+}
+
+impl Probe {
+    pub(crate) fn new(device: &wgpu::Device, map: &map_gpu::MapGpu, inputs: &[[f32; 8]]) -> Self {
+        let view = map.view();
+        let input = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("water map probe points"),
+            contents: bytemuck::cast_slice(inputs),
+            usage: wgpu::BufferUsages::STORAGE,
+        });
+        let size = (size_of::<[f32; 12]>() * inputs.len()) as u64;
+        let buffer = |label, usage| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage,
+                mapped_at_creation: false,
+            })
+        };
+        let output = buffer(
+            "water map probe answers",
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         );
+        let source = map_gpu::declarations_at(0) + include_str!("map_probe.wgsl");
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("water map proof"),
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        });
+        let site = thrum_render::runtime::DeviceSite::untracked(device.clone());
+        let pipeline = site.compute(&wgpu::ComputePipelineDescriptor {
+            label: Some("water map proof"),
+            layout: None,
+            module: &shader,
+            entry_point: Some("probe"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            cache: None,
+        });
+        let mut entries = vec![
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: input.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: output.as_entire_binding(),
+            },
+        ];
+        entries.extend(map.entries(&view));
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("water map probe bindings"),
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &entries,
+        });
+        Self {
+            output,
+            group,
+            pipeline,
+            workgroups: u32::try_from(inputs.len().div_ceil(64)).expect("points"),
+        }
     }
-    let readback =
-        thrum_test_support::readback::Readback::buffer(device, &mut encoder, &output, 0..size);
-    let submission = queue.submit([encoder.finish()]);
-    bytemuck::cast_slice(&readback.wait(device, submission)).to_vec()
+    pub(crate) fn read(&self, gpu: &thrum_test_support::Opened) -> Vec<[[f32; 4]; 3]> {
+        let thrum_test_support::Opened { device, queue, .. } = gpu;
+        let Self {
+            output,
+            pipeline,
+            group,
+            workgroups,
+        } = self;
+        let size = output.size();
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, group, &[]);
+            pass.dispatch_workgroups(*workgroups, 1, 1);
+        }
+        let readback =
+            thrum_test_support::readback::Readback::buffer(device, &mut encoder, output, 0..size);
+        let submission = queue.submit([encoder.finish()]);
+        bytemuck::cast_slice(&readback.wait(device, submission)).to_vec()
+    }
 }
 
 pub(crate) fn body(name: &str, kind: BodyKind, level: f64, fetch: f64) -> Body {

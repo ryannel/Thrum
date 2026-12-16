@@ -2969,3 +2969,15 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   `2b00c04c0`. The post-merge check deferred to WP36 because of their order, even though
   the tool has no preset review prerequisite. This keeps the consumer dependency and
   check names, the existing verdicts and the builder holds unchanged.
+
+- 16 December 2026. The engine dock now couples vented storage, pressure-driven ports, hull
+  heave, pitch and roll, overflow and moving liquid. The walk adds contact with the same
+  queried water, procedural banks, lighting through the surface and a fixed-bed breaker
+  solved from the incident component. See [Water in play](DESIGN.md#water-in-play-16-december-2026).
+  Reviewed fixed-time and elapsed-time motion on the M3 Max through both Metal and Chrome.
+  These were development runs under load. The early elapsed river and sea captures fell
+  below 30 fps. Keep the preset, cadence and visual verdicts open.
+- Focused comparisons include the 192-reading Metal wake trace, a 600-tick moving window
+  against fresh labels, rising and falling sill support, resize, first light after dark and
+  delayed water queries. Captures and run records are local. A later scene revision needs
+  new motion and device measurements against its own source.

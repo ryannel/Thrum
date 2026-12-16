@@ -33,7 +33,7 @@ fn store_dry_shaft(pixel: vec2<u32>) {
 fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
     let extent = shaft_extent(textureDimensions(shaft_output));
     if any(slot.xy >= extent) { return; }
-    if SHAFTS_USE_LENS_CEILING && lens_faces.may_be_wet == 0u &&
+    if USE_LENS_CEILING && lens_faces.may_be_wet == 0u &&
         lens_faces.count <= arrayLength(&lens_faces.faces) {
         store_dry_shaft(slot.xy);
         return;

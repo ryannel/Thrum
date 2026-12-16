@@ -9,7 +9,19 @@ fn pattern_patch(point: vec2<f32>, tile: vec2<f32>, footprint: f32) -> f32 {
 }
 fn pattern_rank(point: vec2<f32>, footprint: f32) -> f32 {
     if textureDimensions(foam_pattern).x <= 1u {
-        return 0.68 * foam_noise(point * 2.4) + 0.32 * foam_noise(point * 8.7);
+        // The procedural path has the same metre scale as the ranked
+        // photograph. Ridges split into filaments and grains close to the eye.
+        let coarse=foam_noise(point*2.7);
+        let fine=1.0-smoothstep(0.018,0.15,footprint);
+        let q=point*vec2(8.7,10.5)+vec2(1.2*coarse,0.37*coarse);
+        let holes=foam_noise(q);
+        var rank=mix(coarse,holes,0.43);
+        if fine>0.0 {
+            let fibre=abs(foam_noise(2.4*q+vec2(1.4*holes,3.8*coarse))-0.5);
+            let broken=foam_noise(q*4.1+vec2(holes,coarse));
+            rank+=fine*(0.70*(fibre-0.16)+0.34*(broken-0.5));
+        }
+        return clamp(0.5+(rank-0.5)*1.54,0.0,1.0);
     }
     let tile = floor(point / 3.2);
     let f = fract(point / 3.2);
@@ -73,7 +85,12 @@ fn ranked_cover(stocks: vec4<f32>, point: vec2<f32>, footprint: f32) -> f32 {
     let fresh_share = clamp(stocks.y / max(cover, 0.002), 0.0, 1.0);
     let strip = mix(0.09 + 0.91 * streak, cap_gaps, fresh_share);
     let density = mix(1.0, strip, storm);
-    let near = density * max(feather, core) * mix(1.0, churned, smoothstep(0.35, 0.85, cover));
+    // A dense cap still transmits through the clear areas between bubbles.
+    // Rank is advected by the same two clocks as the edge of the film.
+    let windows=1.0-smoothstep(0.018,0.31,footprint);
+    let holes=smoothstep(0.41,0.88,rank + 0.05*(1.0-fresh_share));
+    let pockets=1.0-windows*(0.09+0.63*holes);
+    let near = density * max(feather, core) * mix(1.0, churned, smoothstep(0.35, 0.85, cover))*pockets;
     let filtered = mix(density, 1.0, smoothstep(1.0, 5.0, footprint)) * max(cover, core) *
         mix(mix(1.0, churned, smoothstep(0.35, 0.85, cover)), 1.0,
         smoothstep(0.5, 4.0, footprint));

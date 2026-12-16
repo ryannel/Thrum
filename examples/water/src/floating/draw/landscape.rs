@@ -1,0 +1,241 @@
+//! Static shore geometry. Uploaded at rebuild, shared by colour, sun and mirror.
+mod groups;
+mod mesh;
+use super::Matrix;
+use super::{Geometry, opaque_pipeline, prepare_shadow};
+use crate::shore::{BankFilm, Site};
+use glam::Vec3;
+use std::sync::{Arc, Mutex};
+use thrum_render::contribution::{SecondaryShadowCascade, SecondaryViewFrame};
+
+#[derive(Clone)]
+struct Obstacle {
+    min: Vec3,
+    max: Vec3,
+}
+
+/// Static camera clearance derived from the same stone vertices as the draw.
+pub(crate) struct Clearance(Vec<Obstacle>);
+impl Clearance {
+    pub(crate) fn eye(&self, x: f32, z: f32, desired: f32) -> f32 {
+        self.0.iter().fold(desired, |height, b| {
+            let dx = (b.min.x - x).max(x - b.max.x).max(0.0);
+            let dz = (b.min.z - z).max(z - b.max.z).max(0.0);
+            height.max(b.max.y + 0.20 - 0.64 * (dx * dx + dz * dz))
+        })
+    }
+}
+use thrum_render::contribution::{SceneContribution, SceneSurface, ShadowBounds};
+use thrum_water_model::Bed;
+use wgpu::util::DeviceExt;
+
+#[derive(Clone, Copy, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
+#[repr(C)]
+pub(super) struct BankPose {
+    heights: [u32; 32],
+    valid: u32,
+}
+
+struct Prepared {
+    pipeline: wgpu::RenderPipeline,
+    shadow: Option<wgpu::RenderPipeline>,
+    secondary: Vec<wgpu::RenderPipeline>,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    poses: wgpu::Buffer,
+    queue: wgpu::Queue,
+    pose: BankPose,
+    groups: Vec<groups::Group>,
+    main: Option<Matrix>,
+    mirrors: Vec<Option<Matrix>>,
+}
+
+pub(crate) struct Landscape {
+    site: Site,
+    bed: Bed,
+    film: Arc<Mutex<BankFilm>>,
+    stones: mesh::Mesh,
+    prepared: Option<Prepared>,
+}
+
+impl Landscape {
+    pub(crate) fn new(site: Site, bed: Bed, film: Arc<Mutex<BankFilm>>) -> (Self, Clearance) {
+        let (stones, clearance) = mesh::Mesh::prepare_stones(site, &bed);
+        (
+            Self {
+                site,
+                bed,
+                film,
+                stones,
+                prepared: None,
+            },
+            clearance,
+        )
+    }
+
+    fn solid(
+        p: &Prepared,
+        pass: &mut wgpu::RenderPass<'_>,
+        visible: impl Fn(&groups::Group) -> bool,
+    ) {
+        pass.set_vertex_buffer(0, p.vertices.slice(..));
+        pass.set_vertex_buffer(1, p.poses.slice(..));
+        pass.set_index_buffer(p.indices.slice(..), wgpu::IndexFormat::Uint32);
+        groups::draw(&p.groups, pass, visible);
+    }
+}
+
+impl SceneContribution for Landscape {
+    fn passes(&self) -> thrum_render::contribution::ContributionPasses {
+        thrum_render::contribution::ContributionPasses {
+            upload: true,
+            compute: false,
+        }
+    }
+    fn encode_upload(
+        &mut self,
+        _: &mut wgpu::CommandEncoder,
+        frame: &thrum_render::contribution::ContributionFrame,
+    ) {
+        if let Some(p) = &mut self.prepared {
+            p.main = Some(frame.view_proj);
+            let pose = BankPose {
+                heights: self.film.lock().expect("bank film").words(),
+                valid: u32::from(!frame.history_reset),
+            };
+            if p.pose != pose {
+                p.pose = pose;
+                p.queue
+                    .write_buffer(&p.poses, 0, bytemuck::bytes_of(&p.pose));
+            }
+            for g in &mut p.groups {
+                g.caster = frame
+                    .sun_casters
+                    .is_none_or(|volume| volume.overlaps(g.bounds));
+            }
+        }
+    }
+    fn encode_secondary_upload(
+        &mut self,
+        _: &mut wgpu::CommandEncoder,
+        _: &thrum_render::contribution::ContributionFrame,
+        views: &[SecondaryViewFrame],
+    ) {
+        if let Some(p) = &mut self.prepared {
+            p.mirrors.fill(None);
+            for view in views {
+                if let Some(slot) = p.mirrors.get_mut(view.index) {
+                    *slot = Some(view.record.view_proj);
+                }
+            }
+        }
+    }
+    fn secondary_views_enabled(&self) -> bool {
+        true
+    }
+    fn draw_secondary(&self, index: usize, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(p) = &self.prepared
+            && let Some(pipeline) = p.secondary.get(index)
+        {
+            pass.set_pipeline(pipeline);
+            Self::solid(p, pass, |g| {
+                p.mirrors[index].is_none_or(|m| g.bounds.overlaps_clip(m))
+            });
+        }
+    }
+
+    fn rebuild(
+        &mut self,
+        surface: &SceneSurface<'_>,
+    ) -> Result<(), thrum_render::runtime::FrameError> {
+        let device = surface.device;
+        let (vertices, mut indices) = self.stones.clone().build(self.site, &self.bed);
+        let groups = groups::groups(&vertices, &mut indices);
+        let pose = BankPose {
+            heights: self.film.lock().expect("bank film").words(),
+            valid: 1,
+        };
+        let upload = |label, contents, usage| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents,
+                usage,
+            })
+        };
+        self.prepared = Some(Prepared {
+            pipeline: opaque_pipeline(surface, include_str!("landscape.wgsl"), Geometry::Landscape),
+            secondary: surface
+                .secondary_surfaces
+                .iter()
+                .map(|view| {
+                    super::secondary::prepare(
+                        surface.device,
+                        view,
+                        Geometry::Landscape,
+                        include_str!("landscape.wgsl"),
+                    )
+                })
+                .collect(),
+            shadow: surface
+                .shadow
+                .map(|shadow| prepare_shadow(device, shadow, Geometry::Landscape)),
+            vertices: upload(
+                "Shore vertices",
+                bytemuck::cast_slice(&vertices),
+                wgpu::BufferUsages::VERTEX,
+            ),
+            indices: upload(
+                "Shore triangles",
+                bytemuck::cast_slice(&indices),
+                wgpu::BufferUsages::INDEX,
+            ),
+            poses: upload(
+                "Shore transform",
+                bytemuck::bytes_of(&pose),
+                wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            ),
+            pose,
+            queue: surface.queue.clone(),
+            groups,
+            main: None,
+            mirrors: vec![None; surface.secondary_surfaces.len()],
+        });
+        Ok(())
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(p) = &self.prepared {
+            pass.set_pipeline(&p.pipeline);
+            Self::solid(p, pass, |g| {
+                p.main.is_none_or(|m| g.bounds.overlaps_clip(m))
+            });
+        }
+    }
+
+    fn shadow_bounds(&self) -> Option<ShadowBounds> {
+        self.prepared
+            .as_ref()?
+            .groups
+            .iter()
+            .filter(|g| g.caster)
+            .map(|g| g.bounds)
+            .reduce(ShadowBounds::union)
+    }
+
+    fn draw_main_shadow(&self, layer: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(p) = &self.prepared
+            && let Some(shadow) = &p.shadow
+        {
+            pass.set_pipeline(shadow);
+            Self::solid(p, pass, |g| g.caster && layer.overlaps(g.bounds));
+        }
+    }
+    fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if let Some(p) = &self.prepared
+            && let Some(shadow) = &p.shadow
+        {
+            pass.set_pipeline(shadow);
+            Self::solid(p, pass, |g| g.caster);
+        }
+    }
+}

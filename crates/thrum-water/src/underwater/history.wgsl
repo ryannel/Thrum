@@ -1,24 +1,14 @@
-struct LensHullHistory {
-    low: vec4<f32>,
-    high: vec4<f32>,
-    before_from_world: mat4x4<f32>,
-}
-struct LensHistory {
-    before_projection: mat4x4<f32>,
-    before_extent: vec2<u32>,
-    extent: vec2<u32>,
-    state: vec4<u32>,
-    hull_count: vec4<u32>,
-    hulls: array<LensHullHistory, 16>,
-}
-@group(3) @binding(36) var<storage, read> lens_history: LensHistory;
-@group(3) @binding(37) var lens_coverage_image: texture_2d_array<f32>;
 @group(2) @binding(26) var lens_coverage_output: texture_storage_2d_array<r32float, write>;
 @group(1) @binding(0) var lens_opaque_depth: texture_depth_2d;
 
 @compute @workgroup_size(8, 8)
 fn resolve_lens_coverage(@builtin(global_invocation_id) pixel: vec3<u32>) {
     if any(pixel.xy >= lens_history.extent) { return; }
+    if USE_LENS_CEILING && lens_faces.may_be_wet == 0u && lens_faces.count <= arrayLength(&lens_faces.faces) {
+        textureStore(lens_coverage_output, vec2<i32>(pixel.xy), i32(lens_history.state.x),
+            vec4(-1.0, 0.0, 0.0, 0.0));
+        return;
+    }
     let lens = trace_lens(optics_uv(pixel.xy));
     textureStore(lens_coverage_output, vec2<i32>(pixel.xy), i32(lens_history.state.x),
         vec4(lens.signed_depth, 0.0, 0.0, 0.0));
@@ -40,10 +30,7 @@ fn switched_lens_medium(pixel: vec2<u32>, before: vec3<f32>) -> bool {
     if lens_history.state.w == 0u || before.z <= 0.0 { return false; }
     let uv = before.xy / before.z * vec2(0.5, -0.5) + 0.5;
     if any(uv < vec2(0.0)) || any(uv >= vec2(1.0)) { return false; }
-    var wet = false;
-    if lens_history.state.y != 0u {
-        wet = textureLoad(lens_coverage_image, vec2<i32>(pixel), i32(lens_history.state.x), 0).x > 0.0;
-    }
+    let wet = water_at_lens(vec2<i32>(pixel));
     var was_wet = false;
     if lens_history.state.z != 0u {
         let old_pixel = vec2<i32>(uv * vec2<f32>(lens_history.before_extent));
@@ -72,4 +59,10 @@ fn switched_lens_medium(pixel: vec2<u32>, before: vec3<f32>) -> bool {
     }
     if !switched_lens_medium(pixel, before.xyw) { discard; }
     return Output(vec4(0.0), vec2(0.0), 1.0);
+}
+
+// An admitted lens can be entirely dry or straddle the water. Use the
+// submitted near-plane cut for the actual ray, including live wakes.
+fn river_submerged(pixel:vec2<i32>)->bool {
+    return water_at_lens(pixel);
 }

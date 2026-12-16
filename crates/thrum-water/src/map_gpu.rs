@@ -8,12 +8,15 @@ use thrum_water_model::{BodyKind, Gauge, Map};
 use wgpu::util::DeviceExt;
 
 mod bounded_track;
+mod candidates;
 mod current_track;
 mod hollows;
 mod rivers;
+mod sills;
 use bounded_track::{BoundedTrack, uniform_current};
 use current_track::CurrentTrack;
 use hollows::HollowsGpu;
+use sills::SillOrder;
 
 struct SharedTrack {
     layer: u32,
@@ -368,6 +371,41 @@ struct MapRecord {
     bodies: [BodyRecord; BODY_LIMIT],
 }
 
+/// Only immutable declarations authorize the short lookup. The live gauge,
+/// river switch, wetting and support still come from the displayed map.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum IsolatedFlow {
+    Single,
+    Gauged,
+}
+impl IsolatedFlow {
+    fn prepare(map: &Map) -> Option<Self> {
+        if map.body(1).is_some() || map.flow_bands().is_none() {
+            return None;
+        }
+        let BodyKind::Chart(chart) = &map.body(0)?.kind else {
+            return None;
+        };
+        if !chart.ends.is_empty() || !map.brink_banks(0).is_empty() {
+            return None;
+        }
+        let (river, _) = map.river_of(0)?;
+        Some(if map.river(river)?.gauges.len() == 1 {
+            Self::Single
+        } else {
+            Self::Gauged
+        })
+    }
+
+    pub(super) fn pixel(self) -> String {
+        let field = match self {
+            Self::Single => include_str!("map_gpu/single_stage.wgsl"),
+            Self::Gauged => include_str!("map_gpu/gauged_stage.wgsl"),
+        };
+        field.to_owned() + include_str!("map_gpu/isolated_pixel.wgsl")
+    }
+}
+
 /// Bed lattice and body records belonging to one device.
 pub struct MapGpu {
     pub(crate) texture: wgpu::Texture,
@@ -375,18 +413,25 @@ pub struct MapGpu {
     revision: Option<u64>,
     uploaded_stages: Stages,
     sampled_map: Option<Map>,
+    // Retaining the last immutable support arrays makes pointer identity
+    // safe across rollbacks, even when two maps share a revision number.
+    uploaded_support: Option<Arc<Map>>,
+    submitted_support: Option<Arc<Map>>,
     recorded: Option<StageEndpoints>,
     submitted: Option<StageEndpoints>,
     previous_levels: Option<[f32; BODY_LIMIT]>,
     record: MapRecord,
     tracks: Arc<WaveTracks>,
     support: Vec<[f32; 4]>,
+    sills: [Option<SillOrder>; BODY_LIMIT],
+    candidates: Option<candidates::Candidates>,
     hollows: Option<HollowsGpu>,
     rivers: [Option<rivers::ChartLayers>; BODY_LIMIT],
     flow: bool,
     flow_layers: [[u32; 4]; BODY_LIMIT],
     brink_banks: bool,
     sea_receives_river: bool,
+    isolated_flow: Option<IsolatedFlow>,
 }
 
 #[derive(Clone, Copy)]
@@ -425,7 +470,7 @@ impl StageEndpoints {
 
     fn stages(&self) -> Stages {
         let alpha = f64::from(self.time.alpha);
-        if alpha >= 1.0 {
+        if alpha >= 1.0 || self.from.same(&self.to) {
             return self.to;
         }
         Stages {
@@ -459,9 +504,50 @@ fn stages(map: &Map) -> Stages {
     Stages {
         bodies: std::array::from_fn(|id| map.body(id).map_or(0.0, |body| body.stage.value)),
         gauges: std::array::from_fn(|id| match map.river(id)?.gauge {
-            Gauge::Stage(stage) => Some(stage.value),
+            Gauge::Stage(_) => Some(map.gauge(id)),
             _ => None,
         }),
+    }
+}
+
+/// A live map is already sampled. Otherwise hold the two submitted tick
+/// endpoints during resampling, even across a discarded preparation.
+struct FrameStages {
+    recorded: StageEndpoints,
+    displayed: Stages,
+    sample: Option<Map>,
+}
+
+impl FrameStages {
+    fn resolve(
+        map: &Map,
+        time: EffectTime,
+        live: bool,
+        previous: Option<&StageEndpoints>,
+        submitted: Option<&Map>,
+    ) -> Self {
+        let authored = stages(map);
+        let recorded = StageEndpoints::record(time, &authored, if live { None } else { previous });
+        let displayed = recorded.stages();
+        let held = !recorded.to.same(&authored);
+        let sample = (held || !authored.same(&displayed)).then(|| {
+            let source = if held { submitted.unwrap_or(map) } else { map };
+            let count = (0..BODY_LIMIT)
+                .take_while(|&id| source.body(id).is_some())
+                .count();
+            source
+                .display_stages(&displayed.bodies[..count], &displayed.gauges)
+                .expect("bounded tick stages")
+        });
+        Self {
+            recorded,
+            displayed,
+            sample,
+        }
+    }
+
+    fn map<'a>(&'a self, map: &'a Map) -> &'a Map {
+        self.sample.as_ref().unwrap_or(map)
     }
 }
 
@@ -543,7 +629,7 @@ fn map_source(group: u32, hollows: bool, rivers: bool, flow: bool, bank: BankSou
         ""
     };
     let source = format!(
-        "const BODY_LIMIT = {BODY_LIMIT}u;\nconst WATER_MAP_GROUP = {group}u;\n{}{cell_coordinates}{}            let raw = {chart_cell};\n{before}{chart_join}{after}\n{contains}\n{}{sample_hollows}{}{skip_disabled_river}{sample_chart}{map_head}{wave_reference}{map_tail}\n{}{river_source}",
+        "const BODY_LIMIT = {BODY_LIMIT}u;\nconst MAP_CANDIDATES = {rivers};\nconst WATER_MAP_GROUP = {group}u;\n{}{cell_coordinates}{}            let raw = {chart_cell};\n{before}{chart_join}{after}\n{contains}\n{}{sample_hollows}{}{skip_disabled_river}{sample_chart}{map_head}{wave_reference}{map_tail}\n{}{river_source}",
         include_str!("map_gpu/body_record.wgsl").to_owned()
             + if flow {
                 include_str!("map_gpu/flow_record.wgsl")
@@ -754,17 +840,7 @@ impl MapGpu {
         for shared in tracks.bounded.iter().flatten() {
             write_layer(queue, &texture, shared.layer, shared.track.cells());
         }
-        let mut info_bytes = bytemuck::bytes_of(&record).to_vec();
-        if flow {
-            flow_layers[0][1] = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
-            flow_layers[0][2] = u32::from(map.rivers_enabled());
-            info_bytes.extend_from_slice(bytemuck::bytes_of(&flow_layers));
-        }
-        let info = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("water map records"),
-            contents: &info_bytes,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let info = map_buffer(device, map, &record, flow.then_some(&mut flow_layers));
         tracks.records = record.bodies.map(|body| body.track);
         let mut gpu = Self {
             texture,
@@ -772,30 +848,40 @@ impl MapGpu {
             revision: None,
             uploaded_stages: Stages::default(),
             sampled_map: None,
+            uploaded_support: None,
+            submitted_support: None,
             recorded: None,
             submitted: None,
             previous_levels: None,
             record,
             tracks: Arc::new(tracks),
             support,
+            sills: std::array::from_fn(|id| map.basin_sills(id).map(SillOrder::new)),
+            candidates: (flow || rivers.iter().any(Option::is_some))
+                .then(|| candidates::Candidates::new(map)),
             hollows,
             rivers,
             flow,
             flow_layers,
             brink_banks: (0..record.size_count_sea[2] as usize)
                 .any(|id| !map.brink_banks(id).is_empty()),
+            isolated_flow: IsolatedFlow::prepare(map),
             sea_receives_river: river_receivers(map)
                 .get(record.size_count_sea[3] as usize)
                 .copied()
                 .unwrap_or(false),
         };
         let authored = stages(map);
-        gpu.upload(queue, map, &authored, &authored);
+        gpu.upload(queue, map, &authored);
         if let Some(hollows) = &mut gpu.hollows {
             hollows.record(queue, map, None);
             hollows.commit();
         }
         Ok(gpu)
+    }
+
+    pub(super) fn isolated_flow(&self) -> Option<IsolatedFlow> {
+        self.isolated_flow
     }
 
     /// Map shader declarations specialized to the products that were prepared.
@@ -817,6 +903,22 @@ impl MapGpu {
         } else {
             source
         }
+    }
+
+    pub(super) fn may_cover(&self, slot: u32, lo: [f32; 2], hi: [f32; 2]) -> bool {
+        let Some(candidates) = &self.candidates else {
+            return true;
+        };
+        let sea = slot == 0;
+        let id = if sea {
+            self.record.size_count_sea[3]
+        } else {
+            slot - 1
+        };
+        if id >= self.record.size_count_sea[2] {
+            return true;
+        }
+        candidates.coverage.overlaps(id, lo, hi, sea)
     }
 
     pub(crate) fn has_rivers(&self) -> bool {
@@ -958,18 +1060,19 @@ impl MapGpu {
         time: EffectTime,
         stages_sampled: bool,
     ) -> (&'a Map, &'a [[u32; 2]]) {
-        let authored = stages(map);
-        let previous = if stages_sampled {
-            None
-        } else {
-            self.submitted.as_ref()
-        };
-        let recorded = StageEndpoints::record(time, &authored, previous);
-        self.upload(queue, map, &authored, &recorded.stages());
+        let frame = FrameStages::resolve(
+            map,
+            time,
+            stages_sampled,
+            self.submitted.as_ref(),
+            self.submitted_support.as_deref(),
+        );
+        self.upload(queue, frame.map(map), &frame.displayed);
+        self.sampled_map = frame.sample;
         if let Some(hollows) = &mut self.hollows {
             hollows.record(queue, map, Some(time));
         }
-        self.recorded = Some(recorded);
+        self.recorded = Some(frame.recorded);
         (
             self.sampled_map.as_ref().unwrap_or(map),
             self.hollow_levels(),
@@ -981,7 +1084,14 @@ impl MapGpu {
         let displayed = frame
             .submitted
             .map_or(authored, |endpoint| endpoint.stages());
-        self.upload(queue, map, &authored, &displayed);
+        // The committed query has its own exact tick map. It never uses
+        // a presentation approximation of the banks.
+        let sample = (!authored.same(&displayed)).then(|| {
+            let count = self.record.size_count_sea[2] as usize;
+            map.sample_stages_and_gauges(&displayed.bodies[..count], &displayed.gauges)
+                .expect("bounded committed stages")
+        });
+        self.upload(queue, sample.as_ref().unwrap_or(map), &displayed);
         if let (Some(hollows), Some(from)) = (&mut self.hollows, &frame.hollows) {
             hollows.copy_display(queue, from);
         }
@@ -989,17 +1099,39 @@ impl MapGpu {
 
     pub(crate) fn commit(&mut self) {
         self.submitted = self.recorded;
+        self.submitted_support.clone_from(&self.uploaded_support);
         self.previous_levels = Some(self.record.bodies.map(|b| b.level[0] + b.level[1]));
         if let Some(hollows) = &mut self.hollows {
             hollows.commit();
         }
     }
 
+    /// Update the continuous map bound to a custom sampler. The map must
+    /// be the same prepared bed and topology as in [Self::new]. Returns a
+    /// bit for each body whose support layers were written. A moving level
+    /// can update the small record alone between ticks.
+    ///
+    /// # Errors
+    /// Rejects a different bed, number of bodies or river registration.
+    pub fn write_display(&mut self, queue: &wgpu::Queue, map: &Map) -> Result<u16, WaterError> {
+        let count = self.record.size_count_sea[2] as usize;
+        if self.uploaded_support.as_ref().is_none_or(|old| {
+            !std::ptr::eq(old.bed(), map.bed())
+                || map.body(count).is_some()
+                || (0..count).any(|i| map.body(i).is_none() || map.river_of(i) != old.river_of(i))
+        }) {
+            return Err(WaterError::UnsupportedMap(
+                "map display requires the prepared topology",
+            ));
+        }
+        Ok(self.upload(queue, map, &stages(map)))
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "prepared water rows are read in GPU metres"
     )]
-    fn upload(&mut self, queue: &wgpu::Queue, map: &Map, authored: &Stages, displayed: &Stages) {
+    fn upload(&mut self, queue: &wgpu::Queue, map: &Map, displayed: &Stages) -> u16 {
         let revision = map.spatial_revision();
         let gains_changed = (0..self.record.size_count_sea[2] as usize).any(|id| {
             let record = &self.record.bodies[id];
@@ -1008,17 +1140,21 @@ impl MapGpu {
                     body.gains.map(|gain| (gain as f32).to_bits()) != record.gains.map(f32::to_bits)
                 })
         });
-        let changed = gains_changed
+        let mut dirty = 0u16;
+        for id in 0..self.record.size_count_sea[2] as usize {
+            if self
+                .uploaded_support
+                .as_ref()
+                .is_none_or(|last| !std::ptr::eq(last.support_origins(id), map.support_origins(id)))
+            {
+                dirty |= 1 << id;
+            }
+        }
+        let changed = dirty != 0
+            || gains_changed
             || self.revision != Some(revision)
             || !self.uploaded_stages.same(displayed);
-        if changed {
-            self.sampled_map = (!authored.same(displayed)).then(|| {
-                let count = self.record.size_count_sea[2] as usize;
-                map.sample_stages_and_gauges(&displayed.bodies[..count], &displayed.gauges)
-                    .expect("bounded tick stages")
-            });
-        }
-        let map = self.sampled_map.as_ref().unwrap_or(map);
+        let mut layers = 0;
         let mut write = changed;
         for id in 0..self.record.size_count_sea[2] as usize {
             let body = map.body(id).expect("prepared body");
@@ -1028,13 +1164,13 @@ impl MapGpu {
             }
             let chart = record.layers[0] == 2;
             let level = [body.level as f32, body.stage.value as f32];
-            let spatial = self.revision.is_none()
-                || self.uploaded_stages.bodies[id].to_bits() != displayed.bodies[id].to_bits()
-                || record.level[0].to_bits() != level[0].to_bits()
-                || chart && changed;
+            let spatial = dirty & (1 << id) != 0 || chart && gains_changed;
             if changed {
                 record.level[..2].copy_from_slice(&level);
                 record.gains = body.gains.map(|g| g as f32);
+                if let Some(order) = &self.sills[id] {
+                    record.level[3] = order.cut(body.level + body.stage.value);
+                }
                 if let Some(samples) = &self.rivers[id] {
                     let (layer, weight) = samples.interval(map);
                     record.level[3] = samples.first() as f32;
@@ -1043,11 +1179,24 @@ impl MapGpu {
                 }
             }
             if spatial {
+                layers |= 1 << id;
                 let origins = map.support_origins(id);
-                for (pixel, origin) in self.support.iter_mut().zip(origins) {
+                let sills = map.basin_sills(id);
+                for (index, (pixel, origin)) in self.support.iter_mut().zip(origins).enumerate() {
+                    if let (Some(sills), Some(order)) = (sills, &self.sills[id]) {
+                        // A strict comparison of ranks keeps connectivity at a
+                        // distant sill even when two heights round to one f32.
+                        *pixel = [
+                            order.cut(sills[index]),
+                            1.0,
+                            0.0,
+                            f32::from(u8::from(origin.is_some())),
+                        ];
+                        continue;
+                    }
                     *pixel = origin.map_or([0.0; 4], |i| {
                         if chart {
-                            let row = map.row(id, map.bed().point(i));
+                            let row = map.origin_row(id, i);
                             [
                                 row.level as f32,
                                 row.current[0] as f32,
@@ -1061,9 +1210,16 @@ impl MapGpu {
                 }
                 write_layer(queue, &self.texture, record.layers[1], &self.support);
                 if chart {
+                    // Body gains vary along joined ends only. In an
+                    // isolated reach, do not mix the whole chart twice.
+                    let uniform = matches!(&body.kind,BodyKind::Chart(c) if c.ends.iter().all(thrum_water_model::End::is_brink));
                     for (pixel, origin) in self.support.iter_mut().zip(origins) {
                         *pixel = origin.map_or([0.0; 4], |i| {
-                            map.row(id, map.bed().point(i)).gains.map(|g| g as f32)
+                            if uniform {
+                                record.gains
+                            } else {
+                                map.origin_row(id, i).gains.map(|g| g as f32)
+                            }
                         });
                     }
                     write_layer(queue, &self.texture, record.layers[2] + 1, &self.support);
@@ -1074,6 +1230,12 @@ impl MapGpu {
                 .map_or(record.level[0] + record.level[1], |p| p[id]);
             write |= record.level[2].to_bits() != old.to_bits();
             record.level[2] = old;
+        }
+        if dirty != 0
+            && let Some(candidates) = &mut self.candidates
+            && candidates.update(map)
+        {
+            write_layer(queue, &self.texture, 0, candidates.bed());
         }
         if write {
             queue.write_buffer(&self.info, 0, bytemuck::bytes_of(&self.record));
@@ -1093,6 +1255,10 @@ impl MapGpu {
         }
         self.revision = Some(revision);
         self.uploaded_stages = *displayed;
+        if dirty != 0 || gains_changed {
+            self.uploaded_support = Some(Arc::new(map.clone()));
+        }
+        layers
     }
 }
 
@@ -1118,4 +1284,33 @@ fn write_layer(queue: &wgpu::Queue, texture: &wgpu::Texture, layer: u32, data: &
         },
         size,
     );
+}
+
+fn map_buffer(
+    device: &wgpu::Device,
+    map: &Map,
+    record: &MapRecord,
+    flow: Option<&mut [[u32; 4]; BODY_LIMIT]>,
+) -> wgpu::Buffer {
+    let mut info_bytes = bytemuck::bytes_of(record).to_vec();
+    if let Some(flow_layers) = flow {
+        flow_layers[0][1] = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
+        flow_layers[0][2] = u32::from(map.rivers_enabled());
+        info_bytes.extend_from_slice(bytemuck::bytes_of(flow_layers));
+    }
+    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("water map records"),
+        contents: &info_bytes,
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+    })
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::{EffectTime, FrameStages, Map, stages};
+    pub(crate) fn live_upload_map(map: &Map, time: EffectTime) {
+        let frame = FrameStages::resolve(map, time, true, None, None);
+        assert!(std::ptr::eq(frame.map(map), map));
+        assert!(frame.displayed.same(&stages(map)));
+    }
 }

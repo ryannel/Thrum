@@ -2,7 +2,8 @@ use super::{
     BodyPressure, CELL_METRES, CELLS, DENSITY, FAR, FINE, FINE_TICKS, FineEndpoint, FineReport,
     GRAVITY, GRID_CELLS, GRID_WIDTH, MAX_TICKS, Mailbox, NEAR, Report, SIDE, Witness,
     regions::{
-        CARRIAGE_COUNTS, Cell, CellCarriage, DEPTHS, DRY, REST, RegionActivity, WetHollows, Window,
+        CARRIAGE_COUNTS, Cell, CellCarriage, DEPTHS, DRY, REST, RegionActivity, Schedule,
+        WetHollows, Window,
     },
     static_dent,
 };
@@ -48,6 +49,7 @@ struct Step {
     depth: f32,
     seconds: f32,
     ticks: f32,
+    forcing: [u32; 4],
 }
 
 #[repr(C)]
@@ -57,6 +59,8 @@ struct Patch {
     axis: [f32; 2],
     footprint: [f32; 2],
     impulse: f32,
+    spread: f32,
+    age: f32,
     padding: f32,
 }
 
@@ -122,16 +126,23 @@ struct Dispatch {
     load: bool,
 }
 
+enum Cause {
+    Pressure(usize),
+    Impact(thrum_water_model::Impulse),
+    Plunge,
+}
+
 struct Source {
     patch: Patch,
     region: u32,
     tick: u64,
-    body: Option<usize>,
+    cause: Cause,
 }
 
 struct Pressure {
     tick: u64,
     body: BodyPressure,
+    spread: f64,
     levels: u32,
 }
 
@@ -153,8 +164,9 @@ pub(crate) struct Interaction {
     initial_report: Report,
     committed: Option<Frame>,
     recorded: Option<Frame>,
-    windows: [Window; 3],
-    wet_hollows: WetHollows,
+    transform_bytes: u64,
+    windows: [Schedule; 3],
+    wet_hollows: std::sync::Arc<WetHollows>,
     committed_activity: [RegionActivity; 3],
     recorded_activity: [RegionActivity; 3],
     dispatches: Vec<Dispatch>,
@@ -165,6 +177,7 @@ pub(crate) struct Interaction {
     admitted: Vec<usize>,
     committed_pressures: [Vec<Pressure>; 2],
     recorded_pressures: Vec<Pressure>,
+    impacts: Vec<thrum_water_model::Impulse>,
 }
 
 fn buffer(device: &DeviceSite, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
@@ -185,7 +198,7 @@ pub(crate) fn shader_constants() -> String {
 }
 
 fn step_source(varying_current: bool) -> String {
-    const COMMON: &str = include_str!("step.wgsl");
+    const COMMON: &str = concat!(include_str!("step.wgsl"), include_str!("forcing.wgsl"));
     const EVOLUTION: &str = include_str!("step_evolution.wgsl");
     const WRITE: &str = include_str!("step_write.wgsl");
     let constants = shader_constants();
@@ -356,7 +369,10 @@ impl Interaction {
     pub(crate) fn resource_bytes(&self) -> impl Iterator<Item = (String, u64)> + '_ {
         [
             ("interaction wave endpoints".into(), self.endpoints.size()),
-            ("interaction transform workspace".into(), 6 * PLANE_BYTES),
+            (
+                "interaction transform workspace".into(),
+                self.transform_bytes,
+            ),
             ("interaction window cells".into(), self.cells.size()),
             ("interaction pressure patches".into(), self.patches.size()),
             ("interaction step settings".into(), self.steps.size()),
@@ -412,10 +428,22 @@ impl Interaction {
             size_of::<SampleSettings>() as u64,
             Usage::UNIFORM | Usage::COPY_DST,
         );
+        // A shared workspace is overwritten on each region load. One
+        // complex plane holds the summed impulse, one per age the actual
+        // pressure of a moving waterplane. No per-level multiplication.
+        let forcing_bytes = if mailbox.limits.solves == 1 {
+            // The shader's runtime tail must bind at least one complex
+            // value and round up to Workspace's vec4 alignment. This
+            // direct path never reads the tail.
+            size_of::<[f32; 4]>() as u64
+        } else {
+            PLANE_BYTES * (1 + u64::from(mailbox.limits.bodies > 0) * (MAX_TICKS + 1))
+        };
+        let transform_bytes = 6 * PLANE_BYTES + forcing_bytes;
         let work = buffer(
             device,
             "interaction transform workspace",
-            6 * PLANE_BYTES,
+            transform_bytes,
             Usage::STORAGE,
         );
         let sample = buffer(
@@ -442,7 +470,9 @@ impl Interaction {
             device,
             "interaction pressure patches",
             (u64::from(mailbox.limits.bodies + mailbox.limits.impulses)
-                * (MAX_TICKS * u64::from(BASE_LEVELS) + if mailbox.fine { FINE_TICKS } else { 0 }))
+                * (MAX_TICKS * u64::from(BASE_LEVELS) + if mailbox.fine { FINE_TICKS } else { 0 })
+                // A waterplane integral also needs its left endpoint.
+                +u64::from(mailbox.limits.bodies)*(u64::from(BASE_LEVELS)+if mailbox.fine{FINE_TICKS}else{0}))
             .max(1)
                 * size_of::<Patch>() as u64,
             Usage::STORAGE | Usage::COPY_DST,
@@ -559,8 +589,9 @@ impl Interaction {
             initial_report,
             committed: None,
             recorded: None,
-            windows: std::array::from_fn(|_| Window::new(varying_current)),
-            wet_hollows: WetHollows::default(),
+            transform_bytes,
+            windows: std::array::from_fn(|_| Schedule::new(varying_current)),
+            wet_hollows: std::sync::Arc::default(),
             committed_activity: Default::default(),
             recorded_activity: Default::default(),
             dispatches: Vec::new(),
@@ -571,6 +602,7 @@ impl Interaction {
             admitted: Vec::new(),
             committed_pressures: Default::default(),
             recorded_pressures: Vec::new(),
+            impacts: Vec::new(),
         }
     }
 
@@ -593,6 +625,7 @@ impl Interaction {
         self.recorded = None;
         self.dispatches.clear();
         self.recorded_pressures.clear();
+        self.impacts.clear();
         self.recorded_sample = SampleSettings::zeroed();
         if let Some(accepted) = &self.accepted_sample {
             queue.write_buffer(&self.history_sample, 0, bytemuck::bytes_of(accepted));
@@ -661,7 +694,7 @@ impl Interaction {
             origin = impulse.place;
             direction = [0.0; 2];
         }
-        let origins = CELL_METRES.map(|metres| {
+        let mut origins = CELL_METRES.map(|metres| {
             std::array::from_fn(|axis| {
                 let anchor = (origin[axis] / f64::from(metres)).clamp(-1.0e8, 1.0e8);
                 (anchor - direction[axis] * (SIDE as f64 / 8.0)).floor() as i32
@@ -669,6 +702,8 @@ impl Interaction {
             })
         });
         let mut report = self.committed.map_or(self.initial_report, |old| old.report);
+        report.source_sums = [0; 3];
+        report.source_reuses = [0; 3];
         let mut next = Endpoint {
             origins,
             tick: time.tick,
@@ -737,11 +772,12 @@ impl Interaction {
             }
             self.step_bytes.clear();
             self.patch_rows.clear();
-            for (&tick, page) in pages.bodies.range(first..=time.tick) {
+            for (&tick, page) in pages.bodies.range((first - 1)..=time.tick) {
                 self.recorded_pressures
                     .extend(page.bodies.iter().map(|&body| Pressure {
                         tick,
                         body,
+                        spread: page.planes.get(&body.id).copied().unwrap_or(0.0),
                         levels: 0,
                     }));
             }
@@ -756,7 +792,7 @@ impl Interaction {
             // Both fine substeps use this frame's published wet support and window.
             // At a hitch, the most recent two source ticks survive, as on the other levels.
             let start = Instant::now();
-            self.wet_hollows.update(map);
+            WetHollows::refresh(&mut self.wet_hollows, map);
             // On the fine profile, a yard window overlaps the ambient bodies
             // as well as several small puddles. Never transform an untouched
             // region's zero state merely because it is inside that window.
@@ -775,19 +811,31 @@ impl Interaction {
                 let second = fine && fine_ticks == 2 && last == time.tick;
                 let to_scratch = fine && fine_ticks == 2 && !second;
                 let start = Instant::now();
-                let window = &mut self.windows[level];
-                let relabelled = window.label(
-                    map,
-                    &self.wet_hollows,
-                    origins[level],
-                    CELL_METRES[level],
-                    level,
-                );
+                let labels = &mut self.windows[level];
+                let relabelled = if second {
+                    false
+                } else {
+                    let motion = if named.is_some() {
+                        self.committed.map_or([0; 2], |old| {
+                            std::array::from_fn(|axis| {
+                                ((origin[axis] - old.follow[axis]) / f64::from(CELL_METRES[level]))
+                                    .clamp(-64.0, 64.0)
+                                    .round() as i32
+                            })
+                        })
+                    } else {
+                        [0; 2]
+                    };
+                    labels.select(map, &self.wet_hollows, level, origins[level], motion)
+                };
+                origins[level] = labels.origin();
+                next.origins[level] = origins[level];
+                let window = &labels.active;
                 if track_activity && !second {
                     activity.inherit(&self.committed_activity[level], window);
                 }
+                report.labelling_ms += start.elapsed().as_secs_f64() * 1000.0;
                 if relabelled {
-                    report.labelling_ms += start.elapsed().as_secs_f64() * 1000.0;
                     queue.write_buffer(
                         &self.cells,
                         (level * CELLS * size_of::<Cell>()) as u64,
@@ -809,18 +857,23 @@ impl Interaction {
                 };
                 let dt = time.tick_duration.as_secs_f32();
                 self.candidates.clear();
-                let pressure_start = self.recorded_pressures.partition_point(|p| p.tick < first);
+                let pressure_start = self
+                    .recorded_pressures
+                    .partition_point(|p| p.tick < first - 1);
                 let mut pressures = self
                     .recorded_pressures
                     .iter()
                     .enumerate()
                     .skip(pressure_start)
                     .peekable();
-                for tick in first..=last {
+                for tick in (first - 1)..=last {
                     while let Some((index, pressure)) =
                         pressures.next_if(|(_, pressure)| pressure.tick == tick)
                     {
                         let body = pressure.body;
+                        if tick < first && pressure.spread == 0.0 {
+                            continue;
+                        }
                         if track_activity && body.force == 0.0 {
                             continue;
                         }
@@ -831,13 +884,22 @@ impl Interaction {
                                 place,
                                 axis: [cos as f32, sin as f32],
                                 footprint: body.footprint.map(|v| v as f32),
-                                impulse: body.force as f32 * dt,
+                                impulse: if pressure.spread > 0.0 {
+                                    body.force as f32
+                                } else {
+                                    body.force as f32 * dt
+                                },
+                                spread: pressure.spread as f32,
+                                age: (last - tick) as f32,
                                 padding: 0.0,
                             },
                             region: window.source_region(place, body.place, &self.wet_hollows),
                             tick,
-                            body: Some(index),
+                            cause: Cause::Pressure(index),
                         });
+                    }
+                    if tick < first {
+                        continue;
                     }
                     let game = pages
                         .impulses
@@ -852,7 +914,7 @@ impl Interaction {
                         .into_iter()
                         .flat_map(|impacts| impacts.impulses(tick))
                         .take((mailbox.limits.impulses as usize).saturating_sub(game_count));
-                    for impulse in game.copied().chain(fall) {
+                    for (i, impulse) in game.copied().chain(fall).enumerate() {
                         let place = local(impulse.place);
                         self.candidates.push(Source {
                             patch: Patch {
@@ -860,11 +922,17 @@ impl Interaction {
                                 axis: [1.0, 0.0],
                                 footprint: [impulse.radius as f32; 2],
                                 impulse: impulse.vertical as f32,
+                                spread: 0.0,
+                                age: 0.0,
                                 padding: 0.0,
                             },
                             region: window.source_region(place, impulse.place, &self.wet_hollows),
                             tick,
-                            body: None,
+                            cause: if i < game_count {
+                                Cause::Impact(impulse)
+                            } else {
+                                Cause::Plunge
+                            },
                         });
                     }
                 }
@@ -920,18 +988,35 @@ impl Interaction {
                         activity.latest[region as usize] = Some(latest);
                     }
                     let source_first = self.patch_rows.len() as u32;
+                    let mut plane_ages = 0u32;
                     for source in self
                         .candidates
                         .iter()
                         .filter(|source| source.region == region)
                     {
                         self.patch_rows.push(source.patch);
+                        if source.patch.spread > 0.0 {
+                            plane_ages |= 1 << (last - source.tick);
+                        }
                         next.live[level] |= depths != 0 && source.patch.impulse != 0.0;
-                        if let Some(body) = source.body {
-                            self.recorded_pressures[body].levels |= 1 << level;
+                        match source.cause {
+                            Cause::Pressure(body) => {
+                                self.recorded_pressures[body].levels |= 1 << level;
+                            }
+                            // Only the admitted near solve owns a game's
+                            // impact. Neither the long split nor a fine
+                            // substep may generate a second burst.
+                            Cause::Impact(hit)
+                                if level == NEAR && depths != 0 && hit.vertical > 0.0 =>
+                            {
+                                self.impacts.push(hit);
+                            }
+                            Cause::Impact(_) | Cause::Plunge => {}
                         }
                     }
                     let mut load = true;
+                    let reuse = currents > 1 || depths.count_ones() > 1;
+                    let source_count = self.patch_rows.len() as u32 - source_first;
                     for (index, depth) in DEPTHS[level].iter().copied().enumerate() {
                         if depths & (1 << index) == 0 {
                             continue;
@@ -958,7 +1043,8 @@ impl Interaction {
                             cell_base: (level * CELLS) as u32,
                             region,
                             source_first,
-                            source_count: self.patch_rows.len() as u32 - source_first,
+                            source_count,
+                            forcing: [0, plane_ages, 0, 0],
                             depth_index: index as u32,
                             level: level as u32 | if mailbox.fine { FINE_SPLIT } else { 0 },
                             metres,
@@ -981,6 +1067,20 @@ impl Interaction {
                                 step.level &= 255;
                                 step.level |= ((currents - 1) as u32) << 8 | (current as u32) << 16;
                             }
+                            if source_count > 0 {
+                                if load {
+                                    report.source_sums[level] += 1;
+                                } else {
+                                    report.source_reuses[level] += 1;
+                                }
+                            }
+                            step.forcing[0] = if !reuse {
+                                0
+                            } else if load {
+                                1
+                            } else {
+                                2
+                            };
                             let offset = self.step_bytes.len();
                             self.step_bytes.resize(offset + self.stride, 0);
                             self.step_bytes[offset..offset + size_of::<Step>()]
@@ -1040,6 +1140,10 @@ impl Interaction {
         self.write_sample(queue, &recorded, time);
     }
 
+    pub(crate) fn impacts(&self) -> &[thrum_water_model::Impulse] {
+        &self.impacts
+    }
+
     pub(crate) fn pending(&self) -> bool {
         !self.dispatches.is_empty()
     }
@@ -1077,12 +1181,25 @@ impl Interaction {
         } else {
             current
         };
+        // The hull itself excludes the static waterplane. These modes
+        // store just the radiated wave at every reader, including the hull.
+        if pressure.spread > 0.0 {
+            return [0.0; 4];
+        }
+        let prior = tick.checked_sub(1).and_then(|old_tick| {
+            let at = pressures
+                .binary_search_by_key(&(old_tick, body), |p| (p.tick, p.body.id))
+                .ok()?;
+            let old = &pressures[at];
+            (old.spread == 0.0).then_some((old.body, frame.time.tick_duration.as_secs_f64()))
+        });
         static_dent::at(
             pressure.body,
             pressure.levels,
             point.map(f64::from),
             endpoint.origins,
             self.mailbox.fine,
+            prior,
         )
     }
 
@@ -1104,7 +1221,7 @@ impl Interaction {
 
     pub(crate) fn submit(&mut self) -> Option<Report> {
         self.accepted_sample = Some(self.recorded_sample);
-        if let Some(new) = self.recorded.take() {
+        if let Some(mut new) = self.recorded.take() {
             let reseek = self.committed.is_some_and(|old| {
                 old.time.epoch != new.time.epoch
                     || old.time.timeline != new.time.timeline
@@ -1124,6 +1241,16 @@ impl Interaction {
                     pressures.clear();
                 }
             }
+            drop(pages);
+            let start = Instant::now();
+            for window in &mut self.windows {
+                if new.endpoint[0].tick == new.endpoint[1].tick {
+                    window.reset();
+                } else {
+                    window.submit();
+                }
+            }
+            new.report.labelling_ms += start.elapsed().as_secs_f64() * 1000.0;
             std::mem::swap(
                 &mut self.recorded_pressures,
                 &mut self.committed_pressures[new.endpoint[1].bank as usize],

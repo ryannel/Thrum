@@ -8,14 +8,15 @@
     @location(11) before_lens:vec3<f32>,
     @location(12) rest_tangent_x:vec3<f32>,
     @location(13) rest_tangent_z:vec3<f32>,
+    @location(14) exit_plane:vec4<f32>,
 }
 
-fn sea_surf_normal(index:u32, local:vec2<f32>, spacing:f32)->vec3<f32> {
+fn sea_surf_frame(index:u32, local:vec2<f32>, spacing:f32)->mat3x3<f32> {
     // Neighbours stay inside this ring's full grid. Its inner hole skips
     // indices only, so the cache also holds the nodes either side of the seam.
     let grid_radius = sea_grid_radius(spacing);
     let row = 2u*grid_radius+1u;
-    let radius = f32(grid_radius);
+    let radius = ring_edge(spacing,water.long_covariance[4].w>0.0);
     let left = select(1u, 0u, local.x <= -radius);
     let right = select(1u, 0u, local.x >= radius);
     let below = select(1u, 0u, local.y <= -radius);
@@ -24,11 +25,11 @@ fn sea_surf_normal(index:u32, local:vec2<f32>, spacing:f32)->vec3<f32> {
     let x1 = surf_current(index+right);
     let z0 = surf_current(index-row*below);
     let z1 = surf_current(index+row*above);
-    if min(min(x0.w, x1.w), min(z0.w, z1.w)) < 0.5 { return vec3(0.0); }
+    if min(min(x0.w, x1.w), min(z0.w, z1.w)) < 0.5 { return mat3x3<f32>(); }
     let u = x1.xyz-x0.xyz+vec3(spacing*f32(left+right), 0.0, 0.0);
     let v = z1.xyz-z0.xyz+vec3(0.0, 0.0, spacing*f32(below+above));
     let normal = cross(v, u);
-    return normal/max(length(normal), 1e-20);
+    return mat3x3(u/(spacing*f32(left+right)), normal/max(length(normal), 1e-20), v/(spacing*f32(below+above)));
 }
 
 fn displaced_water_vertex(vertex: vec4<f32>, index: u32, track_history: bool) -> VertexOut {

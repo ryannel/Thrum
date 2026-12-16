@@ -516,6 +516,11 @@ impl SurfSheet<'_> {
     }
 
     fn evaluate(&self, rest: [f64; 2], time: f64) -> SheetPoint {
+        self.kinematics(rest, time).0
+    }
+
+    fn kinematics(&self, rest: [f64; 2], time: f64) -> (SheetPoint, [f64; 3]) {
+        let mut transport = [0.0; 3];
         // Horizontal displacement may carry a rest place across a chart seam.
         // Both sides must evaluate that place from the map's one owning row,
         // rather than continuing two different bodies through the same column.
@@ -535,10 +540,13 @@ impl SurfSheet<'_> {
         let swash = limited.swash_depth;
         let cap = 0.6 * (depth + swash).max(0.0);
         if cap == 0.0 || row.gains[0] == 0.0 {
-            return SheetPoint {
-                world: rest,
-                height: 0.0,
-            };
+            return (
+                SheetPoint {
+                    world: rest,
+                    height: 0.0,
+                },
+                transport,
+            );
         }
         let contour = self.surf.contour(self.map, body, rest, depth, swash);
         let draw = SWASH_C * swash / (1.0 - SWASH_C);
@@ -547,6 +555,8 @@ impl SurfSheet<'_> {
         } else {
             f64::from(depth > 0.0)
         };
+        let run = self.surf.profile.section.breaker();
+        let mut driver = None;
         let mut re = 0.0;
         let mut im = 0.0;
         let mut gx = [0.0; 2];
@@ -580,6 +590,9 @@ impl SurfSheet<'_> {
         for component in self.field.layers[0].components() {
             if component.amplitude == 0.0 {
                 continue;
+            }
+            if run.is_some_and(|r| r.matches(*component)) {
+                driver = Some(*component);
             }
             let k0 = component.wave_vector[0].hypot(component.wave_vector[1]);
             let wavelength = TAU / k0;
@@ -653,10 +666,25 @@ impl SurfSheet<'_> {
                 displacement[axis] += section.throw * envelope * scale * fade * vector[axis] / norm;
             }
         }
+        if let (Some(run), Some(wave)) = (run, driver)
+            && (row.level - run.incident().1).abs() < 0.0001
+            && depth > 0.0
+        {
+            let (q, weight) = run.sample(rest, time, wave);
+            let weight = weight * smooth(depth / run.grid().1) * row.gains[0].clamp(0.0, 1.0);
+            height += (q[1] - height) * weight;
+            let axis = run.transect().1;
+            transport = [q[2], q[3], weight];
+            for k in 0..2 {
+                displacement[k] += (axis[k] * q[0] - displacement[k]) * weight;
+            }
+        }
         if let Some((reference, coverage)) = contour {
             let support = smooth(coverage);
             let ordinary = smooth((depth / swash - 0.35) / (0.85 - 0.35));
-            let inner = support * (1.0 - ordinary);
+            // The resolved section already includes bed pressure and run-up.
+            let inner = support * (1.0 - ordinary) * (1.0 - transport[2]);
+            transport[2] *= 1.0 - inner;
             for distance in &mut displacement {
                 *distance *= 1.0 - inner;
             }
@@ -671,14 +699,17 @@ impl SurfSheet<'_> {
                     .height(std::array::from_fn(|axis| rest[axis] + displacement[axis]))
             {
                 let thickness = row.level - bed + height;
-                let merge = support * smooth((depth / swash - 0.35) / 0.1);
+                let merge = support * smooth((depth / swash - 0.35) / 0.1) * (1.0 - transport[2]);
                 height += merge * (wet_floor(thickness, swash) - thickness);
             }
         }
-        SheetPoint {
-            world: std::array::from_fn(|a| rest[a] + displacement[a]),
-            height,
-        }
+        (
+            SheetPoint {
+                world: std::array::from_fn(|a| rest[a] + displacement[a]),
+                height,
+            },
+            transport,
+        )
     }
 
     fn contour_phase(&self, body: usize, point: [f64; 2], gain: f64, time: f64, swash: f64) -> f64 {
@@ -735,7 +766,7 @@ impl SurfSheet<'_> {
         });
         let a = self.evaluate(rest, self.time - h);
         let b = self.evaluate(rest, self.time + h);
-        let velocity = [
+        let mut velocity = [
             (b.world[0] - a.world[0]) / (2.0 * h),
             (b.height - a.height) / (2.0 * h),
             (b.world[1] - a.world[1]) / (2.0 * h),
@@ -745,8 +776,26 @@ impl SurfSheet<'_> {
             (jac[0][2] * jac[1][1] - jac[1][2] * jac[0][1]) / det,
             (jac[1][2] * jac[0][0] - jac[0][2] * jac[1][0]) / det,
         ];
+        let (position, [along, up, weight]) = self.kinematics(rest, self.time);
+        if weight > 0.0
+            && let Some(run) = self.surf.profile.section.breaker()
+        {
+            // The panel labels redistribute by arclength. Their tangential
+            // motion is not a current. Keep the kinematic normal speed of
+            // the interpolated interface and take its tangential speed
+            // from the pressure solution (or the bore flux after contact).
+            let [x, z] = run.transect().1;
+            let flow = [along * x, up, along * z];
+            let normal = [-slope[0], 1.0, -slope[1]];
+            let slip = std::array::from_fn::<_, 3, _>(|i| flow[i] - velocity[i]);
+            let vn = (normal[0] * slip[0] + slip[1] + normal[2] * slip[2])
+                / (1.0 + slope[0] * slope[0] + slope[1] * slope[1]);
+            for i in 0..3 {
+                velocity[i] += weight * (slip[i] - vn * normal[i]);
+            }
+        }
         Sample {
-            height: self.evaluate(rest, self.time).height,
+            height: position.height,
             slope,
             velocity,
             height_dt: velocity[1] - slope[0] * velocity[0] - slope[1] * velocity[2],
@@ -950,6 +999,10 @@ impl ThrowReach<'_> {
                 }
             }
             reach = reach.max(self.chop.mul_add(limited, departure));
+        }
+        if let Some(run) = self.surf.profile.section.breaker() {
+            reach = reach.max(run.reach());
+            throws = true;
         }
         (reach, throws)
     }

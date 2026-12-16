@@ -32,6 +32,141 @@ govern. [The water decision](../../design/decisions/E1-GPU-WATER.md), [the port 
 and the older water designs under [docs/design/modules](../../design/modules/WATER.md) are evidence this design
 judged, and it replaces them as the authority for how Thrum's water works.
 
+## Water in play, 16 December 2026
+
+This section describes the running system and supersedes the original exclusions of vessels,
+changing river storage and a ride inside a breaker. Historical design alternatives and qualification
+criteria below are retained to explain existing controls and consumers. A running scene establishes
+implementation. It does not settle motion quality, sustained frame rate or independent review.
+
+Start with the [engine walks and the dock](../../../examples/water/README.md#walks-and-the-dock).
+All use Thrum lighting, scene depth, the same committed simulation clock and submitted-frame capture.
+The useful comparison is a moving view with real gaps between frames. A fixed sequence is a second
+experiment to isolate one change. Inspect approach, overhead passage, exit, reset, a stopped observer
+and a change of sun angle. In particular a good silhouette at the instant a wave folds cannot
+establish that a trough leads into it, or that its lip lands in water that continues to move.
+
+### What changes each tick
+
+| Owner | State and transfer | Reader |
+|---|---|---|
+| Game | Controls, punctures, hull pose and mass, prescribed spring discharge and accepted compartment volume | Fixed update, contact requests, local liquid renderer |
+| Water map | Bed, body membership, stage and gauge, solved discharge samples and dry thresholds | Query, transport, lens, reflection selection and surface |
+| Sea and interaction passes | Wave realizations and response to submitted impulses and pressure loads | Batched query, shading, foam and spray |
+| Water optics | Camera-dependent light, visibility, lens coverage and temporal history | Submitted image and optional observation taps |
+
+The [C4 water contract](../../design/CONTRACTS.md) applies to each boundary. An externally held sea
+or downstream pool can receive water without changing level. A port has one signed volume per tick.
+A spray parcel, a ripple and a rendered jet carry evidence of that transfer. None debits a second
+volume. Physical samples of mapped water come through the GPU query mailbox. A late or absent
+reading has a counted, reduced analytic fallback without short waves or the wake. A dry reading
+is a valid answer. These demonstrations do not implement save, network or multi-domain exchange
+protocols. Sharing a seed does not guarantee bit-identical GPU outputs on different devices.
+
+### At the dock
+
+`thrum-water-model::Compartment` represents a vented upright container with constant horizontal
+area. It holds a bounded volume in cubic metres. A supply is accepted up to the available space.
+Each opening sees the same start-of-tick inside level. Clamp each outside and inside head to the
+sill, take their difference Δh and use the signed speed √(2g|Δh|) through the effective area.
+`slot` integrates the submerged and free portions of a vertical opening. Long steps that would
+cross equilibrium scale only the dominant transfer direction. The result reports the accepted
+supply, volume and speed of each stream. A dry exterior drains to the lowest active sill. Filling
+or sealing an opening is a gameplay action independent of graphics quality.
+
+The moored workboat has three independently opened ports and eight rail readings. Four load
+stations sample the hold and six sample each sealed end. The same sections define the raked
+decks and their displaced volume. The barrel uses sixteen readings along the path of its jet.
+Requests target two ticks ahead and expire after three. Exterior water drives inflow, including
+overflow at the rail. Only the restoring calculation subtracts the vessel's induced displacement.
+That subtraction assumes one moored source inside the berth. General traffic needs a way to
+isolate the response of each body.
+
+The game integrates heave, pitch and roll, with damping, moving water mass and its first moment.
+The reaction enters the wave solver through six stationary pressure patches, one per end and
+four under the hold. Their integrals reproduce the total force and both moments without sliding
+the pressure footprint as trim changes. The oriented interior excludes the exterior sheet
+until the submerged hold fills. This is a near-upright, vented, moored test hull. Capsize, trapped
+air and compartment partitions would require a different volume and stability model.
+
+`RectangularSlosh` stores the nonconstant modes of a rectangular hold, with gravity frequency
+ω² = g k tanh(kh), material damping, incident volume and momentum, tilt and freeboard limits.
+The mean depth always comes from the compartment. The [modal model](https://www.mdpi.com/2077-1312/9/10/1110)
+and the [free-surface correction](https://publications.gc.ca/collections/collection_2011/tc/T29-81-2010-eng.pdf#page=83)
+motivate the elevation and moment checks. A small surface grid transports froth from arriving
+streams with the recovered velocity. The `Liquid` contribution draws the hold, barrel, falling
+streams and droplets in scene light against the captured colour and depth. Its triangle limit is
+explicit and overflow is reported. Recent transfers determine stream length, cross section and
+flight. A falling packet posts one disturbance on first crossing the exterior.
+
+### A breaker prepared from swell and bed
+
+A single-valued elevation loses the inside of a tube. `BreakerSection::from_swell` instead prepares
+an ordered free boundary on a wet cross-shore transect. Inputs are the measured bed and still
+level, section endpoints and one incident spectral component. The component supplies period,
+phase, direction and variance. Camera position, observer speed, route duration and art-directed
+lip coordinates are absent. An invalid or unresolved transect fails preparation.
+
+1. Solve the periodic incident train at finite depth by Fourier collocation in the moving frame,
+   with zero mean transport and the specified variance. See
+   [Fenton's steady-wave formulation](https://johndfenton.com/Papers/Fenton88-The-numerical-solution-of-steady-water-wave-problems.pdf).
+2. Propagate a packet under gravity. Given the tangential derivative of velocity potential at
+   the surface and zero normal speed on the solid bed, solve for the missing boundary velocities
+   with the interior Cauchy relation. Move the free boundary, redistribute samples by arclength
+   and correct signed area. Extend the downstream reach to attenuate returning waves.
+   [Nonlinear free-surface computation](https://digitalcommons.uri.edu/oce_facpubs/207/)
+   supplies the physical basis. [Measured plunging profiles](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/plunging-breakers-part-1-analysis-of-an-ensemble-of-wave-profiles/9DA630A5718361A3579618BB022B8F35)
+   are a useful check on overturn and first contact.
+3. Detect contact on the descending underside. Integrate the signed column and volume flux,
+   subtracting the air gap. Continue the resulting surge with a conservative depth-integrated
+   finite-volume step. The short-lived cavity is a vented approximation. There is no compressible
+   air, full 3D turbulence or resolved droplet mechanics at impact.
+4. Overlap consecutive responses in their travelling troughs. Sample by the incoming phase at
+   each alongshore station. Oblique incidence makes the break travel along the crest. The
+   response replaces the incident component in the section. Independent short waves, capillary
+   detail, sky reflection and light through the sheet remain visible.
+
+The current section has 384 intervals and 256 phase steps. Expensive boundary interactions run
+at preparation. The renderer samples two periodic four-channel tables with four neighbours per
+lookup. Positions and velocities occupy one. A second stores the opposite interface, the distance
+to it and the angular limits of clear sky on each side. The two tables occupy about 3 MiB in total.
+Auxiliary columns provide volume release, surface position above escaping air and motion of
+the falling rim. Near the lip, refraction through the measured thickness can return to air. The
+section also occludes the sun and the sky seen in reflection. This treatment approximates the
+outgoing light on the far side of the sheet and cannot see unrelated waves beyond the section.
+The physical query chooses the highest supporting branch, while the lens uses oriented intersections.
+Drawing and contact therefore admit an overhead lip, air underneath and a wet lower surface in the
+same horizontal column. A fixed transect represents locally parallel depth contours. A moving
+sandbar, a changing sea level, multiple oblique swells or a laterally varying reef need a new
+response or a more general solver. The ordinary coast retains its cheaper shore transform.
+
+### Interaction, light and cost
+
+The walk posts a pressure footprint for immersed volume and a separate impulse when an alternating
+sole crosses the surface. Relative motion sets drag work. A seek clears the stride instead of
+accelerating a body across the map. A real hit, moving hull and breaking lip seed different spray
+trajectories. The bounded water pass supplies contact spray until the shared particle renderer is
+available. The outstanding `PARTICLES` dependencies of WP38 and WP40 still apply.
+
+Water quality uses the existing recipe and settings boundaries. The production paths keep
+their fallbacks. Each optimisation has a separate correctness or comparison question.
+
+| Work | Mechanism | Required comparison |
+|---|---|---|
+| Map and support | Share unchanged declarations and origins. Flood changed domains at the tick. Compare prepared sill ranks at display time. | Fresh connectivity on both sides of a sill, including a one-ulp clearance |
+| Interaction | Sum shared pressure sources per region. Prepare bounded strips of future window labels before a translation. Rebuild on a cold start or topology change. | Height trace vs direct summation, translated labels vs a fresh flood, delay and peak work |
+| Refraction | Preserve per-pixel opaque distance even at reduced colour resolution. Pick a valid deeper representative behind a silhouette. | Slow bank pan past a partly emergent rock, odd extents, high and reduced quality |
+| Reflections | Sample the visible wet surface to choose mirror heights, including sloping charts. Retain the screen and environment paths elsewhere. | Pan off screen, change gauge and resize while history is live |
+| Lens and shafts | Bound possible water from waves, chart, wake and rain. Only a proven dry view can skip work. | Immersion and emergence, held rain and changing flow |
+| Caustics | Project and filter incident light at the depth rungs. Supported isolated flow charts can deposit integer flux into cells. Other cases retain sheets. Publish a neutral field in darkness. | Mean energy, focused contrast, shadows, first sunrise, frame cost with equal observers |
+
+For a timing comparison use the same extent, quality, recipe, sun, controls, path, warm-up, sample
+clock and observation mode. Record contention and frame-time tails. Counts of passes, median time
+under contention, nominal capture rate and display cadence are different measurements. Preserve
+the [WP41 tripwire](#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
+and its consumer names. See the [river ownership and routing](../RIVERS/DESIGN.md#the-routed-reach)
+for level, flow and wet-bank support.
+
 ## The request
 
 The owner, 14 November 2026, about the `SEA` module:
@@ -146,7 +281,7 @@ material it carries, and one optics. A kind of water is a row of data for those 
 ponds and pools. Cues S1 to S7 of the sea brief and W1 to W12 below, on `mac-metal` and `chrome-webgpu`, lit only by
 `ATMOSPHERE`'s products. The wave field is `SEA`'s, built by its WP1 and WP2 and unchanged by this design.
 
-**Planned as later modules**, from [their briefs](../ARCHITECTURE.md#rivers-and-puddles): `RIVERS` (rivers,
+**Companion modules**, from [their briefs](../ARCHITECTURE.md#rivers-and-puddles): `RIVERS` (rivers,
 streams and waterfalls) and `PUDDLES` (rain, puddles and wet ground).
 
 **Added on 12 December 2026**, by the owner's decisions of that day: [quality settings and presets](#quality-settings-and-presets-wp36)
@@ -157,28 +292,24 @@ shaded by [`RAY-TRACING`](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8), as
 [track 11 of the module list](../ARCHITECTURE.md#track-11-water-to-the-bar-of-grand-theft-auto-vi) settles.
 Thrown water is two work packages: WP38 for hulls and impacts, and WP40 for breaking waves.
 
-**Not built by any planned module**, with the reason:
+**Limits of the current scenes**
 
-- A barrel a camera can ride inside and the currents surf drives (set-up of the mean level, longshore drift and
-  rips). The beach breaker is one sheet that pitches forward and may overhang. Spray and splash from it are
-  [thrown water](#thrown-water-spray-and-splashes-wp38).
-- Bulk water that moves while the game runs: a flood, a dam break, a level change that travels downstream. Flow is
-  prepared once. A live solver would write the same map, so it can come later without changing a reader.
-- Drops on a lens that has surfaced, and bubbles drifting in the water: later consumers of the particle owner
-  that thrown water needs, and not planned with it. Light the surface throws up onto a hull's side or the
-  underside of a bridge. Water above water in one column (a pool on a bridge over a river), and water in a
-  vessel.
-- Two of the three sea cues the 10 November spikes left open (the attached sheet at the hull, a rising gas
-  cloud), planing trim from tow-tank data, fleets, multiplayer water, Kelvin packets for far bodies, a second
-  set of interaction windows, and saving water state.
-- Ice and snow, which are not this system's.
+- The reef supports an inside view and overturn. Mean set-up, longshore drift, rips and evolving
+  bottom contours remain outside this transect calculation.
+- Spring storage changes during play. Propagating flood fronts and dam breaks need a spatial
+  unsteady solver with conservative edges.
+- The dock has local liquid inside a vessel. Overlapping mapped bodies at arbitrary heights,
+  drops left on the lens, suspended bubble clouds and upward focused light need further work.
+- The fleet exercises pressure interaction and flotation. Validated planing trim, the attached
+  sheet on a hull, multiple independent interaction windows, distant Kelvin packets, persistence
+  and multiplayer qualification remain open. Ice and snow belong elsewhere.
 
 The seams the water decision asks for are kept: causes are plain records with stable IDs, forces never depend on
 the camera, and no water state would cross a network.
 
-**What exists.** `thrum-sea-model`, the CPU wave model, is built by `SEA` WP1. Thrum has no water on the GPU.
-Broadsides has a sea whose surface pass takes 21 ms at 1440p, and lake and coast code that was never accepted:
-its kernels are a resource, and its frame is not.
+**Current ownership.** `thrum-sea-model` and `thrum-sea` provide the spectrum and GPU
+fields. `thrum-water-model` holds the map and physical models. `thrum-water` supplies
+the runtime passes and query boundary. `thrum-river-model` prepares the chart products.
 
 ## Cues
 

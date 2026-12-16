@@ -13,7 +13,9 @@ struct FoamSettings {
     hulls: array<FoamHull, HULL_LIMIT>,
     components: array<Component, COMPONENT_LIMIT>,
     window: vec4<u32>,
-    hold: vec4<f32>, // elapsed hold, presentation seconds, open crest foam, unused
+    hold: vec4<f32>, // elapsed hold, presentation seconds, open crest foam, impact count
+    strikes:array<vec4<f32>,IMPACT_LIMIT>, // XZ, radius, downward impulse
+    release:array<vec4<f32>,IMPACT_LIMIT>, // time, salt, slot, unused
 }
 struct SprayParcel {
     origin_time: vec4<f32>,
@@ -27,5 +29,13 @@ struct FoamEndpoints {
 @group(3) @binding(9) var<storage, read> foam_stocks: FoamEndpoints;
 @group(3) @binding(10) var<uniform> foam_settings: FoamSettings;
 
-fn spray_life(seed: f32) -> f32 { return mix(0.65, 1.10, seed); }
+fn spray_life(seed: f32) -> f32 {
+    if seed >= 256.0 {return 0.18;}
+    if seed >= 192.0 {return 1.08;}
+    if seed >= 128.0 {return clamp(2.0*(floor(seed)-128.0)*0.25/9.81,0.12,1.08);}
+    if seed >= 64.0 {return clamp(2.0*(floor(seed)-64.0)*0.25/9.81,0.18,0.91);}
+    if seed >= 4.0 { return mix(0.52, 1.10, fract(seed)); }
+    if seed >= 2.0 { return mix(0.28, 0.63, fract(seed)); }
+    return mix(0.65, 1.10, seed);
+}
 

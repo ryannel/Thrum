@@ -10,3 +10,7 @@
     let model = mat4x4(model0, model1, model2, model3);
     return caster_view * model * vec4(position, 1.0);
 }
+
+@vertex fn shore_shadow_vertex(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
+    return caster_view * vec4(position, 1.0);
+}

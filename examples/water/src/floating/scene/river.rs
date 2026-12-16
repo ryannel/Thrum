@@ -37,6 +37,7 @@ pub(crate) fn install_river_floats(
         current: initial.to_vec(),
         craft_present: false,
         tick: 0,
+        stone: None,
         observe: None,
         #[cfg(target_arch = "wasm32")]
         reply_ages: std::collections::VecDeque::new(),
@@ -47,7 +48,7 @@ pub(crate) fn install_river_floats(
     let world = Arc::clone(&fleet);
     #[cfg(target_arch = "wasm32")]
     let status_map = Arc::clone(&map);
-    let game = game.with_fixed_update_endpoint(move |endpoint, step| {
+    let game = game.and_fixed_update_endpoint(move |endpoint, step| {
         if let Some((place, mailbox)) = &plunge {
             const POOL: u32 = 2;
             mailbox.post_bodies(

@@ -2,6 +2,17 @@ fn water_optical_paths(
     row: SurfaceRow, world: vec3<f32>, pixel: vec2<u32>, n: vec3<f32>, v: vec3<f32>,
     covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool, body_slot: u32,
 ) -> OpticalPaths {
+    // Exact world-space bounds, independent of gather resolution and reflection reach.
+    var cavities = optics.trace_budget.w;
+    while cavities != 0u {
+        let slot = firstTrailingBit(cavities);
+        let bounds = optics.bodies[slot];
+        let q = bitcast<vec4<f32>>(optics.sources[slot]);
+        let v_local = world - bounds.low.xyz;
+        let inside = v_local + 2.0 * cross(q.xyz, cross(q.xyz, v_local) + q.w * v_local);
+        if all(abs(inside) <= bounds.high.xyz) { discard; }
+        cavities &= cavities - 1u;
+    }
     let mask = optics_mask(pixel);
     let reach = optics.reach_slope_scene.x;
     let slope_limit = optics.reach_slope_scene.y;
@@ -12,6 +23,10 @@ fn water_optical_paths(
     var mirror_weight = 0.0;
     if mirror >= 0 {
         mirror_weight = mirror_surface_weight(mirror, row.level, hollow_surface);
+        if PLUNGING_SURF {
+            // A level reflection plane has no valid projection on a hanging lip.
+            mirror_weight *= smoothstep(0.52, 0.94, n.y) * smoothstep(0.0, 0.10, reflected_ray.y);
+        }
     }
     let depth = max(0.0, world.y - row.bed);
     let variance = max(0.0, covariance.x + covariance.z);
@@ -45,6 +60,7 @@ fn water_optical_paths(
         if needs_local { reflected = trace_bodies(world, reflected_ray, reach, mask, 0.0); }
         through = trace_bodies(world, refracted_ray, optics.extinction_sight.w, mask, 0.0);
     }
+    if PLUNGING_SURF && !hollow_surface { still *= smoothstep(0.25,0.91,n.y); }
     if hollow_surface {
         // A steep ripple can send the single scenery ray along the bed,
         // where it jumps between lit banks and empty depth. Fade the
@@ -95,16 +111,16 @@ fn water_optical_paths(
     var straight = empty_hit();
     if SEE_THROUGH_WATER && (mask & (GATHER_SHALLOW | GATHER_BODY_MASK)) != 0u {
         let sample = gather_at(optics_uv(pixel));
-        // Registered objects contribute through their traced optical path.
-        // The shallow scenery approximation must not pick them up again.
-        if sample.distance > surface_distance && sample.point.y <= world.y + 0.005
-            && !registered_source(sample) {
-            straight = sample;
-            // The opaque sample is on the view ray, not under this point.
-            // At grazing incidence a sloped bed can be metres away with
-            // nearly the same world Y. Only a short visible path can
-            // feather the sheet into that background pixel.
-            edge_depth = min(edge_depth, sample.distance - surface_distance);
+        // Contact is measured on the incident pixel, including a hull.
+        // A thin film can end before the first refracted trace interval.
+        // Treating that miss as deep water paints an opaque border round
+        // a wet deck. Only the traced path carries registered body colour.
+        if sample.distance > 0.0 && sample.point.y <= world.y + 0.005 {
+            let path = sample.distance - surface_distance;
+            if path >= -0.0001 {
+                edge_depth = min(edge_depth, max(0.0, path));
+                if path > 0.0 && !registered_source(sample) { straight = sample; }
+            }
         }
     }
     var thickness = depth / max(0.08, -refracted_ray.y);
@@ -141,5 +157,16 @@ fn water_optical_paths(
             thickness = mix(thickness, length(moved.point - world), weight);
         }
     }
-    return OpticalPaths(outgoing, behind, exp(-optics.extinction_sight.xyz * thickness), edge_depth, mirror_coverage, mirror);
+    var transmission = exp(-optics.extinction_sight.xyz * thickness);
+    if PLUNGING_SURF && !body_hit {
+        // The shallow gather represents the bed along the incident view.
+        // On a steep face the transmitted ray can run horizontally through
+        // the crest, or return to air. A missing or unrelated bed sample
+        // cannot attenuate the deep-water in-scatter as a near black object.
+        let downward = smoothstep(0.03,0.50,-refracted_ray.y);
+        let valid = select(0.0,through.edge,through.distance>0.0);
+        let footprint = smoothstep(0.12,0.82,n.y) * downward;
+        transmission *= footprint * valid;
+    }
+    return OpticalPaths(outgoing, behind, transmission, edge_depth, mirror_coverage, mirror);
 }

@@ -1,3 +1,4 @@
+use super::stone::Stone;
 use super::{Body, BodyStep, Hull, advance_fleet, draw::Draw, fallback};
 use crate::island::Wind;
 use glam::DVec3;
@@ -16,9 +17,10 @@ use thrum_water::{
     interaction::{BodyPressure, Limits},
     query::{QueryLimits, QueryMailbox},
 };
-use thrum_water_model::{Bed, BodyKind, Impulse, Map, Stage};
+use thrum_water_model::{Bed, BodyKind, Map, Stage};
 
 pub(super) struct Fleet {
+    pub(super) stone: Option<Stone>,
     pub(super) previous: Vec<Body>,
     pub(super) current: Vec<Body>,
     pub(super) craft_present: bool,
@@ -129,7 +131,7 @@ impl FloatingScene {
     }
 }
 
-fn sea(wind: Wind) -> Result<Map, Box<dyn Error>> {
+pub(super) fn sea(wind: Wind) -> Result<Map, Box<dyn Error>> {
     Map::prepare(
         Bed::new([-1.0; 2], 2.0, [2, 2], vec![-1000.0; 4]).map_err(|e| format!("{e:?}"))?,
         vec![thrum_water_model::Body {
@@ -292,7 +294,8 @@ fn build_scene(
         Water::new(Arc::clone(&map), 0, spectrum, profile)?
     }
     .with_crest_wind(wind.velocity())
-    .with_quality(crate::quality::launch());
+    .with_quality(crate::quality::launch())
+    .with_caustic_projection(crate::quality::projection());
     let foam_input = whitewater
         .then(|| water.enable_foam(wind.velocity()))
         .transpose()?;
@@ -363,6 +366,7 @@ fn build_scene(
         current: bodies,
         craft_present: true,
         tick: 0,
+        stone: demo.filter(|d| d.stone).map(|_| Stone::new(level)),
         observe: None,
         #[cfg(target_arch = "wasm32")]
         reply_ages: std::collections::VecDeque::new(),
@@ -390,6 +394,12 @@ fn build_scene(
         .slider("craft.speed", "Craft speed", 0.0..=15.0)
         .default(speed)
         .add()?;
+    let release_stone = Arc::new(AtomicBool::new(false));
+    let release = Arc::clone(&release_stone);
+    let stone_control = demo
+        .filter(|d| d.stone)
+        .map(|_| controls.toggle("stone.drop", "Drop another stone", false))
+        .transpose()?;
     let heading_control = demo
         .map(|_| {
             controls
@@ -475,6 +485,10 @@ fn build_scene(
         *current_speed.lock().expect("speed control") = (
             controls.get(speed_control),
             heading_control.map_or(0.0, |turn| controls.get(turn)),
+        );
+        release.store(
+            stone_control.is_some_and(|id| controls.is_on(id)),
+            Ordering::Relaxed,
         );
         view_control.store(controls.get(chase_control) > 0.5, Ordering::Relaxed);
         visible.store(
@@ -579,23 +593,39 @@ fn build_scene(
                 .collect();
             let follow = (fleet.craft_present && !demo.is_some_and(|demo| demo.stone)).then_some(0);
             interaction.post_bodies(number, follow, reactions);
-            if number == 60 && lake && demo.is_some_and(|demo| demo.stone) {
-                interaction.post_impulse(Impulse {
-                    id: 1,
-                    place: [184.0, 28.0],
-                    vertical: 1250.0,
-                    radius: 0.58,
-                    tick: number,
-                });
-            }
         }
-        world_mailbox.post(
-            endpoint,
-            active
-                .iter()
-                .map(|body| body.request(number, step))
-                .collect(),
-        );
+        let mut requests = active
+            .iter()
+            .map(|body| body.request(number, step))
+            .collect::<Vec<_>>();
+        if let Some(stone) = &mut fleet.stone {
+            let dt = step.as_secs_f64();
+            let impact = stone.step(
+                number,
+                dt,
+                release_stone.load(Ordering::Relaxed),
+                &answers,
+                |p| {
+                    if number > 0 {
+                        world_mailbox.report_unavailable();
+                    }
+                    let water = map.lock().expect("water");
+                    (
+                        water
+                            .surface(&fallback, p, number as f64 * dt)
+                            .unwrap_or_default(),
+                        water.bed().height(p),
+                    )
+                },
+            );
+            if let Some(hit) = impact
+                && let Some(input) = &interaction
+            {
+                input.post_impulse(hit);
+            }
+            requests.push(stone.request(number));
+        }
+        world_mailbox.post(endpoint, requests);
         #[cfg(not(target_arch = "wasm32"))]
         drop(answers);
         #[cfg(target_arch = "wasm32")]
@@ -921,6 +951,7 @@ pub(crate) fn install_moored_craft(
         current: vec![initial],
         craft_present: true,
         tick: 0,
+        stone: None,
         observe: None,
         #[cfg(target_arch = "wasm32")]
         reply_ages: std::collections::VecDeque::new(),
@@ -940,6 +971,7 @@ pub(crate) fn install_mirror_craft(game: SkyGame, water: &Water) -> SkyGame {
         current: vec![initial],
         craft_present: true,
         tick: 0,
+        stone: None,
         observe: None,
         #[cfg(target_arch = "wasm32")]
         reply_ages: std::collections::VecDeque::new(),
@@ -993,6 +1025,7 @@ pub(crate) fn install_channel_float(
         current: vec![initial],
         craft_present: false,
         tick: 0,
+        stone: None,
         observe: None,
         #[cfg(target_arch = "wasm32")]
         reply_ages: std::collections::VecDeque::new(),
@@ -1093,6 +1126,7 @@ impl YardFloat {
             current: vec![initial],
             craft_present: false,
             tick: 0,
+            stone: None,
             observe: None,
             #[cfg(target_arch = "wasm32")]
             reply_ages: std::collections::VecDeque::new(),

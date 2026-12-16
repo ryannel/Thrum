@@ -51,6 +51,7 @@ fn river_sheet_height(
         var previous_height = 0.0;
         var previous_residual = 0.0;
         var best_error = 1e30;
+        var best_step = 0u;
         var bracketed = false;
         var opposite_height = 0.0;
         var opposite_residual = 0.0;

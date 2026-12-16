@@ -9,10 +9,13 @@
         }
         return best;
     }
+    if MAP_CANDIDATES && cell.candidates==0u {return best;}
     var rows: array<MapRow, BODY_LIMIT>;
     var rank = 0u;
     for (var id = 0u; id < map.size_count_sea.z; id++) {
+        if MAP_CANDIDATES && (cell.required_rows & (1u<<id))==0u {continue;}
         let body = map.bodies[id];
         let kind = body.layers.x;
         var row = map_body(point, cell, body, &rows);
         rows[id] = row; // Joins read the underlying row, before bank continuation.
+        if MAP_CANDIDATES && (cell.candidates & (1u<<id))==0u {continue;}

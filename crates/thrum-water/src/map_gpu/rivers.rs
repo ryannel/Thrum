@@ -76,11 +76,7 @@ impl ChartLayers {
     }
 
     pub(super) fn interval(&self, map: &Map) -> (u32, f32) {
-        let gauges = &map.river(self.river).expect("prepared river").gauges;
-        let last = gauges.len() - 1;
-        let gauge = map.gauge(self.river).clamp(gauges[0], gauges[last]);
-        let lower = gauges[..last].partition_point(|&sample| sample <= gauge) - 1;
-        let weight = (gauge - gauges[lower]) / (gauges[lower + 1] - gauges[lower]);
+        let (lower, weight) = map.gauge_interval(self.river);
         (self.first + lower as u32, weight as f32)
     }
 
@@ -101,6 +97,10 @@ pub(super) fn write_flow(
     first: u32,
     pixels: &mut [[f32; 4]],
 ) {
+    let thrum_water_model::BodyKind::Chart(geometry) = &map.body(body).expect("chart body").kind
+    else {
+        unreachable!("only prepared charts have flow layers")
+    };
     let (river, chart) = map.river_of(body).expect("river flow layers");
     let chart = &map.river(river).expect("prepared river").charts[chart];
     for (index, sample) in chart.samples.iter().enumerate() {
@@ -109,7 +109,9 @@ pub(super) fn write_flow(
                 sample.gains[i][0] as f32,
                 sample.gains[i][1] as f32,
                 sample.loss[i] as f32,
-                0.0,
+                // The same footprint as the base chart. When the shader
+                // already has this sample it need not fetch a fifth layer.
+                f32::from(geometry.footprint[i]),
             ];
         }
         write_layer(queue, texture, first + index as u32, pixels);

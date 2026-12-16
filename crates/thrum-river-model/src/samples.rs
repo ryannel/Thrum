@@ -47,11 +47,13 @@ pub fn sample_levels(range: [f64; 2], spacing: f64) -> Vec<f64> {
 /// Solve a river at each of its flow samples. A river with one source body is solved at levels
 /// across that body's range no more than the profile's sample spacing apart, and `springs` is
 /// empty. A river fed by springs alone is solved once for each entry of `springs`, which gives
-/// every spring's discharge for that sample.
+/// every spring's discharge for that sample. An optional first all-zero
+/// sample retains the still pools on the springs' paths to the receivers,
+/// filled to their spill levels. All running samples have positive discharges.
 /// # Errors
 /// As [`solve`] for any sample, and refuses a river with several source bodies, both a source
 /// body and spring samples, spring samples of the wrong length or with a discharge that is not
-/// positive, and gauge levels that do not rise from sample to sample.
+/// positive outside the closed limit, and gauge levels that do not rise from sample to sample.
 pub fn solve_samples(
     grid: &Grid,
     declaration: &Declaration,
@@ -80,20 +82,8 @@ pub fn solve_samples(
             let Some(cell) = grid.cell(first.point) else {
                 return bad("spring is off the grid");
             };
-            for flows in springs {
-                if flows.len() != declaration.springs.len()
-                    || flows.iter().any(|q| !q.is_finite() || *q <= 0.0)
-                {
-                    return bad("invalid spring samples");
-                }
-                let mut d = declaration.clone();
-                for (s, &q) in d.springs.iter_mut().zip(flows) {
-                    s.discharge = q;
-                }
-                let s = solve(grid, &d, profile)?;
-                gauges.push(s.level(cell));
-                solutions.push(s);
-            }
+            solutions = spring_samples(grid, declaration, profile, springs)?;
+            gauges.extend(solutions.iter().map(|s| s.level(cell)));
         }
         _ => return bad("a river is sampled by one source body's levels or its springs' flows"),
     }
@@ -101,6 +91,58 @@ pub fn solve_samples(
         return bad("gauge levels do not rise from sample to sample");
     }
     Ok(Samples { solutions, gauges })
+}
+
+/// Independent discharge samples need no barriers between pseudo-time steps.
+/// An explicit worker budget can be spent across samples instead of within
+/// each step. Preserve input order for both output and error selection.
+fn spring_samples(
+    grid: &Grid,
+    declaration: &Declaration,
+    profile: &Profile,
+    springs: &[Vec<f64>],
+) -> Result<Vec<Solution>, RiverError> {
+    use rayon::prelude::*;
+    let run = |(i, flows): (usize, &Vec<f64>), profile: &Profile| {
+        let closed = i == 0 && springs.len() > 1 && flows.iter().all(|&q| q == 0.0);
+        if flows.len() != declaration.springs.len()
+            || (!closed && flows.iter().any(|q| !q.is_finite() || *q <= 0.0))
+        {
+            return Err(RiverError::invalid(
+                &declaration.name,
+                "invalid spring samples",
+            ));
+        }
+        let mut sample = declaration.clone();
+        for (s, &q) in sample.springs.iter_mut().zip(flows) {
+            s.discharge = q;
+        }
+        solve::solve_sample(grid, &sample, profile, closed)
+    };
+    let width = profile.threads.min(springs.len());
+    if width <= 1 {
+        return springs
+            .iter()
+            .enumerate()
+            .map(|entry| run(entry, profile))
+            .collect();
+    }
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(width)
+        .build()
+        .map_err(|_| RiverError::invalid("profile", "thread pool"))?;
+    let serial = Profile {
+        threads: 1,
+        ..profile.clone()
+    };
+    let ordered = pool.install(|| {
+        springs
+            .par_iter()
+            .enumerate()
+            .map(|entry| run(entry, &serial))
+            .collect::<Vec<_>>()
+    });
+    ordered.into_iter().collect()
 }
 
 /// What every sample shares: the cells any of them wets, the brinks any runs, the reaches cut

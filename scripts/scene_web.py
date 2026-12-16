@@ -40,7 +40,11 @@ def main(folder):
         fall_key = subprocess.check_output(
             [str(target / 'release' / binary), '--prepare-fall-river', str(rivers)], text=True,
         ).strip()
-        wasm_env.update(THRUM_WATER_STREAM_FILE=stream, THRUM_WATER_OUTLET_FILE=outlet,
+        alder_key = subprocess.check_output(
+            [str(target / 'release' / binary), '--prepare-alder', str(rivers)], text=True,
+        ).strip()
+        wasm_env.update(THRUM_WATER_ALDER_FILE=str(rivers / (alder_key + '.river')),
+                        THRUM_WATER_STREAM_FILE=stream, THRUM_WATER_OUTLET_FILE=outlet,
                         THRUM_WATER_FALL_FILE=str(rivers / (fall_key + '.river')))
     subprocess.run(cargo + ['build', '--locked', '--offline', '--release', '-p', package,
                            '--bin', binary, '--target', 'wasm32-unknown-unknown',

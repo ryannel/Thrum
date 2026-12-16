@@ -7,6 +7,7 @@ struct Grid {
     last: [i32; 2],
     spacing: f64,
     inner: i32,
+    radius: i32,
     camera_relative: bool,
     vertices: Vertices,
 }
@@ -52,6 +53,7 @@ impl RestMesh {
             last,
             spacing: f64::from(spacing),
             inner,
+            radius: i32::MAX,
             camera_relative,
             vertices,
         });
@@ -64,9 +66,38 @@ impl RestMesh {
             last: size.map(|size| i32::try_from(size).expect("bounded hollows")),
             spacing,
             inner: 0,
+            radius: i32::MAX,
             camera_relative: false,
             vertices: Vertices::Hollows { first },
         });
+    }
+
+    /// The small and full mesh use the same vertex allocation. Clip cell
+    /// ownership at the active seam, retaining the original row stride.
+    pub(crate) fn set_surf_density(&mut self, reduced: bool) {
+        use crate::prepare::{REDUCED_SURF_HALF_WIDTH, SURF_HALF_METRE_RING_HALF_WIDTH};
+        let edge = if reduced {
+            REDUCED_SURF_HALF_WIDTH
+        } else {
+            SURF_HALF_METRE_RING_HALF_WIDTH
+        };
+        for grid in &mut self.0 {
+            if grid.camera_relative
+                && matches!(
+                    grid.vertices,
+                    Vertices::Indexed {
+                        surf_diagonal: true,
+                        ..
+                    }
+                )
+            {
+                match grid.spacing {
+                    0.5 => grid.radius = edge,
+                    1.0 => grid.inner = edge / 2,
+                    _ => {}
+                }
+            }
+        }
     }
 
     pub(super) fn bounds(
@@ -174,8 +205,8 @@ impl Grid {
                     .max(1.0);
             let lo = (low[axis] - rounding - origin[axis]) / self.spacing;
             let hi = (high[axis] + rounding - origin[axis]) / self.spacing;
-            let limit_lo = f64::from(self.first[axis]);
-            let limit_hi = f64::from(self.last[axis]);
+            let limit_lo = f64::from(self.first[axis].max(-self.radius));
+            let limit_hi = f64::from(self.last[axis].min(self.radius));
             if lo > limit_hi || hi < limit_lo {
                 return None;
             }
@@ -218,6 +249,48 @@ impl Grid {
 #[cfg(test)]
 mod tests {
     use super::{RestMesh, Vertices};
+
+    #[test]
+    fn lens_cells_change_ring_with_the_raster_and_keep_the_row_stride() {
+        use crate::prepare::{
+            REDUCED_SURF_HALF_WIDTH, SURF_HALF_METRE_RING_HALF_WIDTH, SURF_METRE_RING_HALF_WIDTH,
+        };
+        let half = SURF_HALF_METRE_RING_HALF_WIDTH;
+        let metre = SURF_METRE_RING_HALF_WIDTH;
+        let stride = u32::try_from(2 * half + 1).unwrap();
+        let boundary = stride * stride;
+        let mut mesh = RestMesh::default();
+        let indexed = |first| Vertices::Indexed {
+            first,
+            surf_diagonal: true,
+        };
+        mesh.grid([-half; 2], [half; 2], 0.5, 32, true, indexed(0));
+        mesh.grid(
+            [-metre; 2],
+            [metre; 2],
+            1.0,
+            half / 2,
+            true,
+            indexed(boundary),
+        );
+        for (reduced, seam) in [
+            (false, half),
+            (true, REDUCED_SURF_HALF_WIDTH),
+            (false, half),
+        ] {
+            mesh.set_surf_density(reduced);
+            let at = |x| mesh.cells([[x, 0.2]; 2], [0.; 2], None).collect::<Vec<_>>();
+            let x = f64::from(seam) * 0.5;
+            let near = at(x - 0.1);
+            let far = at(x + 0.1);
+            assert_eq!(near.len(), 1);
+            assert_eq!(far.len(), 1);
+            assert_eq!(at(x).len(), 2);
+            assert!(near[0][0] < boundary && far[0][0] >= boundary);
+            assert_eq!(near[0][2] - near[0][0], stride);
+            assert_eq!(near[0][0] % stride, u32::try_from(half + seam).unwrap());
+        }
+    }
 
     #[test]
     fn bounds_use_the_reachable_cells_and_skip_the_larger_rings_hole() {

@@ -4,7 +4,12 @@
         for (var k = 0u; k < 4u && !supported; k++) {
             if cell.weights[k] <= 0.0 { continue; }
             let source = textureLoad(bed_map, cell.corners[k], i32(body.layers.y), 0);
-            if source.w == 0.0 { continue; }
+            var admitted = source.w != 0.0;
+            if cell.heights[k] < level {
+                if kind == 0u { admitted = true; }
+                if kind == 1u && source.y > 0.0 { admitted = source.x < body.level.w; }
+            }
+            if !admitted { continue; }
             let source_level = select(level, source.x, kind == 2u);
             supported = map_reaches(cell, k, source_level, kind == 1u && cell.bed < level);
         }

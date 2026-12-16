@@ -10,6 +10,23 @@ use thrum_render::{
     graph::{AccessKind, ResourceDescriptor, ResourceScope},
 };
 
+/// Optional view of the same coverage image that the submitted water read.
+/// Request before preparation. This neither schedules a transfer nor waits.
+#[derive(Clone, Default)]
+pub struct LensTap(std::sync::Arc<std::sync::Mutex<Option<(wgpu::Texture, u32)>>>);
+
+impl LensTap {
+    /// Texture and array layer of the last accepted coverage pass. The
+    /// active view occupies the top-left rectangle of the texture. A
+    /// positive sample is under water. When the cut slept there is no image.
+    /// # Panics
+    /// If a prior observer panicked while holding the tap.
+    #[must_use]
+    pub fn latest(&self) -> Option<(wgpu::Texture, u32)> {
+        self.0.lock().expect("water lens tap").clone()
+    }
+}
+
 const COVERAGE: u32 = 37;
 pub(super) const OUTPUT: u32 = 26;
 const HULLS: usize = 16;
@@ -50,13 +67,42 @@ pub(crate) struct History {
     recorded: Option<Sample>,
     side: u32,
     compare: bool,
+    valid: bool,
+    tap: Option<LensTap>,
 }
 
 impl History {
     pub(super) const PARAMETERS: u32 = 36;
-    pub(crate) fn new(surface: &SceneSurface<'_>) -> Self {
-        let capacity = surface.render_capacity.unwrap_or([1; 2]);
+    pub(crate) fn new(surface: &SceneSurface<'_>, tap: Option<&LensTap>) -> Self {
+        if let Some(tap) = tap {
+            *tap.0.lock().expect("water lens tap") = None;
+        }
         let device = surface.device;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("water lens history inputs"),
+            size: size_of::<Parameters>() as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        Self::target(
+            device,
+            surface.render_capacity.unwrap_or([1; 2]),
+            buffer,
+            tap.cloned(),
+        )
+    }
+
+    fn target(
+        device: &thrum_render::runtime::DeviceSite,
+        capacity: [u32; 2],
+        buffer: wgpu::Buffer,
+        tap: Option<LensTap>,
+    ) -> Self {
+        let observation = if tap.is_some() {
+            wgpu::TextureUsages::COPY_SRC
+        } else {
+            wgpu::TextureUsages::empty()
+        };
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("water lens coverage history"),
             size: wgpu::Extent3d {
@@ -68,16 +114,12 @@ impl History {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::R32Float,
-            usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+            usage: observation
+                | wgpu::TextureUsages::STORAGE_BINDING
+                | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
         let image = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("water lens history inputs"),
-            size: size_of::<Parameters>() as u64,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
         Self {
             texture,
             image,
@@ -87,7 +129,29 @@ impl History {
             recorded: None,
             side: 0,
             compare: false,
+            tap,
+            valid: false,
         }
+    }
+
+    pub(crate) fn history_valid(&self) -> bool {
+        self.valid
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn resize(
+        &self,
+        extent: [u32; 2],
+    ) -> impl FnOnce(&thrum_render::runtime::DeviceSite) -> Self + use<> {
+        let capacity = std::array::from_fn(|i| self.capacity[i].max(extent[i]));
+        let tap = self.tap.clone();
+        let buffer = self.buffer.clone();
+        move |device| Self::target(device, capacity, buffer, tap)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn descriptor(&self) -> ResourceDescriptor {
+        ResourceDescriptor::of_texture(&self.texture)
     }
 
     pub(crate) fn needs_capacity(&self, extent: [u32; 2]) -> bool {
@@ -214,6 +278,7 @@ impl History {
             admitted,
         };
         let before = self.accepted.filter(|_| !view_reset);
+        self.valid = before.is_some();
         self.compare = before.is_some_and(|before| before.admitted || current.admitted);
         let mut inputs = Parameters::zeroed();
         inputs.extent = frame.render_extent;
@@ -243,6 +308,12 @@ impl History {
         if history_advanced {
             self.accepted = self.recorded.take();
             self.side = 1 - self.side;
+            if let Some(tap) = &self.tap {
+                *tap.0.lock().expect("water lens tap") = self
+                    .accepted
+                    .filter(|frame| frame.admitted)
+                    .map(|_| (self.texture.clone(), self.side));
+            }
         }
     }
 }

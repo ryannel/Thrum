@@ -1,0 +1,100 @@
+use super::{Site, bed, build};
+use thrum_water_model::{Sheet, SurfProfile, SurfSheet, highest_triangle};
+
+#[test]
+fn each_walk_builds_with_the_shipping_water_profile() {
+    // The full river walk is built in the discharge and storage test so its
+    // first run cooks the reach just once.
+    for site in [Site::Lake, Site::Sea, Site::Reef] {
+        let _scene = build(site, true, None).expect("shore");
+    }
+}
+
+// Exhaust a strip of the constant cross-shore transect in material order.
+// Supplied field samples have no captured or authored frame dependency.
+fn crossings(sheet: &SurfSheet<'_>, point: [f64; 2]) -> Vec<f64> {
+    let mut hits = Vec::new();
+    let slice = |i: i32| {
+        (0..=8)
+            .map(|j| {
+                sheet.forward([
+                    point[0] + f64::from(i) * 0.25,
+                    point[1] + f64::from(j - 4) * 0.25,
+                ])
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut last = slice(-40);
+    for i in -39..=40 {
+        let line = slice(i);
+        for (pair, next) in last.windows(2).zip(line.windows(2)) {
+            for triangle in [[pair[0], pair[1], next[1]], [pair[0], next[1], next[0]]] {
+                if let Some(y) = highest_triangle(point, [triangle]) {
+                    hits.push(y);
+                }
+            }
+        }
+        last = line;
+    }
+    hits.sort_by(f64::total_cmp);
+    hits.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    hits
+}
+
+#[test]
+fn shoaling_opens_an_air_column_and_support_stays_on_the_roof() {
+    let site = Site::Reef;
+    let (mut map, _) = bed::prepare(site, None).unwrap();
+    let spectrum = super::incoming(&bed::forcing(site)).unwrap();
+    let section = super::reef_section(map.bed(), &spectrum).unwrap();
+    let run = section.breaker().unwrap();
+    let (wave, _) = run.incident();
+    let (offshore, axis) = run.transect();
+    let entry = offshore[0] + axis[0] * run.grid().0;
+    let [hit, x, _, _, _, span] = run.strike().unwrap();
+    let z = 0.038;
+    let time = hit
+        + (wave.phase + wave.wave_vector[0] * entry + wave.wave_vector[1] * z) / wave.frequency();
+    let column = [offshore[0] + axis[0] * (x - 0.8 * span), z];
+    map.enable_surf(SurfProfile {
+        section,
+        ..Default::default()
+    })
+    .unwrap();
+    let profile = crate::island::surf_water_profile(&spectrum);
+    let field = crate::floating::fallback(&spectrum, profile.waves.choppiness).unwrap();
+    let sheet = map.surf_sheet(&field, 0, time - 0.11).expect("surf");
+    let hits = crossings(&sheet, column);
+    assert_eq!(hits.len(), 3, "{time} {column:?} {hits:?}");
+    assert!(
+        hits[1] - hits[0] > 0.75 && hits[2] > hits[1] + 0.1,
+        "{hits:?}"
+    );
+    let answer = sheet
+        .surface_on_row(column, map.sample(column).expect("sea"))
+        .expect("column");
+    assert!(
+        (answer.sample.height - hits[2]).abs() < 0.11,
+        "{answer:?} {hits:?}"
+    );
+    // The following crest reaches an alongshore station later by the
+    // incident phase delay, regardless of which observation path is used.
+    let advance = 19.0;
+    let down = [column[0], column[1] + advance];
+    let earlier = crossings(&sheet, down);
+    assert_eq!(earlier.len(), 1, "{earlier:?}");
+    let later = map
+        .surf_sheet(
+            &field,
+            0,
+            time - 0.11 + wave.wave_vector[1] * advance / wave.frequency(),
+        )
+        .unwrap();
+    let over = crossings(&later, down);
+    assert_eq!(over.len(), 3, "{over:?}");
+    for (a, b) in hits.iter().zip(over) {
+        assert!((a - b).abs() < 0.12, "{a} {b}");
+    }
+    let spent = map.surf_sheet(&field, 0, time + 0.38).unwrap();
+    assert_eq!(crossings(&spent, column).len(), 1);
+}

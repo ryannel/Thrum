@@ -8,6 +8,75 @@ C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all
 [what `WATERS` leaves to this module](../WATERS/DESIGN.md#what-the-later-modules-build-on) are where this design
 started. Where it differs from either, [the rulings](../ARCHITECTURE.md#seam-rulings-for-rivers) hold.
 
+## The routed reach
+
+At the dock and on the banks, the [current water design](../WATERS/DESIGN.md#water-in-play-16-december-2026)
+defines the shared fields and frame contract. This section supersedes the earlier assumption that
+only a manually selected flow or an imposed source level can change a spring-fed reach. The
+discharge samples still come from the steady solver. The game can now supply a volume every tick.
+
+### From the bed to the flow
+
+The Alder walk uses the same bed for ground geometry, water support and a 57 by 161 cell solve at
+0.5 m spacing. Its spring feeds a rough reach flowing around rocks into an imposed receiving pool.
+The existing hydrostatic finite-volume solve with Manning friction prepares samples at 4, 9, 15
+and 23 m³/s. It produces surface levels, vector currents, power lost and gains for the short waves.
+The zero-discharge endpoint comes from hydrostatic spill levels. It retains trapped pools and has
+no current, breaking power or falling jet. Only a sampled spring may use an all-zero first sample.
+The [shallow-water equations](https://www.hec.usace.army.mil/confluence/rasdocs/hecras/latest/technical-reference/hydraulic-equations/shallow-water-equations)
+are the physical basis of the steady solve.
+
+With an explicit worker budget, independent spring discharges can solve on separate workers.
+Each step within a sample then runs serially. The collected results and errors remain in input
+order and the file key excludes worker count. Preparation uses the existing keyed river store.
+The browser reads a prepared product. There is no per-frame iteration to steady state.
+
+### Storage, inflow and recession
+
+`RiverRouting::prepare` accepts an independent stage with discharges over its complete gauge
+range. Downstream flow Q is linear in gauge between supplied samples. For storage V, integrate
+positive water depths at bed centres within each chart's footprint, excluding visual blending
+into the receiver. A column rising from dry contributes only after its prepared wetting gauge.
+A receding column stops at the bed. Sort the changes in slope once and accumulate them across
+each interval. Reject a discontinuous storage jump or a rating with falling discharge or
+non-increasing storage. A dependent lake gauge is not an independent routing control.
+
+`RiverRouting::route` solves V(g₁) + Δt Q(g₁) = V(g₀) + supply for the new gauge. Two binary
+searches suffice. At the top of the range leave excess upstream. At the bottom limit outflow
+to the available volume above the residual pool. The returned receipt accounts for storage,
+admitted volume and delivered volume in cubic metres. The game publishes the gauge once via
+`Map::set_gauge`. The table contains no mutable current level. The receiver is an external
+reservoir under [C4](../../design/CONTRACTS.md). The walk changes the whole reach together.
+It cannot model front travel time, backwater from another changing domain or a breached dam.
+
+The walk starts at 4 m³/s, adds a four-second pulse starting after two seconds, then shuts the
+source. Manual inflow is available with the pulse off. The island example retains manual stage
+selection and can instead route its spring. During recession, 64 metre-spaced readings control
+a fading wet mark on the bank in both primary and reflected images. The mark is appearance
+history only. It never supplies water, alters traction or decides whether a query is wet.
+
+### Current, reflection and light
+
+The map owns the gauge bracket, cell wetting and current. A surveyed current without flow-band
+registration still flows. `WaterReport::surveyed_flow` distinguishes it from a registered reach,
+a dry station, zero or depth-limited gain and a disabled evaluation. The surveyed-flow proof
+submits the two configurations over the same ground and checks the physical readings separately
+from execution of the bands.
+
+A sloping chart competes for mirror slots using the wet heights actually visible in the camera.
+A footprint covering mostly dry ground does not stamp a distant dry bank into the mirror.
+The surface reads short waves and carried film from the local current. Loss feeds the fresh,
+ageing and entrained stocks. Two staggered material readings renew the smaller pores and threads
+without resetting the whole trail. Keep screen-space water depth, wet support, the chosen
+reflection and the bed's own sunlight path separate. In particular submerged rock sees a
+refracted incident ray and a water-to-mineral interface. Only the exposed wet rock has an
+air-to-water film.
+
+Judge flood behaviour with a fixed observer and a moving walk at equal inflow. Check the
+volume sum at intermediate gauges against the bed and compare the two banks, rough chute and
+still pool. Then observe the same path with wading contact enabled and disabled. A change to
+an observer, grain size, quality preset or clock rate must not alter the routed volume.
+
 ## The request
 
 The owner, 14 November 2026:
@@ -49,17 +118,17 @@ without the waterfall.
   through the atmosphere's view volume. The fall itself draws short-lived spray where it strikes water.
   A fall record publishes the power a later weather effect could read. [Owner decision 24](../ARCHITECTURE.md#owner-decisions)
 
-- **Bulk water that moves while the game runs:** a flood wave, a dam break, a rise that travels downstream. A
-  river answers its source at once along its whole length ([below](#a-river-answers-its-source)).
+- **Travelling flood fronts and dam breaks.** Stored water now changes over time.
+  The reach still has one common gauge ([routing](#the-routed-reach)).
 - **Rain as a source, and runoff.** Sources are declared springs and bodies.
 - **Standing waves that overturn, wave trains that stand below a drop, eddies that shed and wander.** The flow is
   steady. What stands still on a river here is what the solve resolves in its level.
-- **A float that grounds on the bed, and the sound of water.** The engine has no physics owner and no audio.
-- **Water above water in one column**, as in `WATERS`: a fall's sheet is not a body and answers no query.
+- **Grounding, audio and vertically stacked river charts.** The routed walk does not
+  implement these. The dock uses a separate local liquid contribution inside its vessel.
 
-**What exists.** `WATERS` WP1 builds the map and its chart; its WP9 draws a hand-made chart, carries detail and foam
-along it and joins it to a lake and the sea. Thrum has no solver. Broadsides' inland code was never accepted and
-is not used.
+**Current ownership.** `thrum-river-model` prepares the solve and chart files.
+`thrum-water-model` owns the map, gauge and volume rating. `thrum-water` consumes that
+map for the surface, contact, queries, flow detail and submerged light.
 
 ## Cues
 

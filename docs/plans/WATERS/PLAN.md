@@ -3,10 +3,37 @@
 [Items](DONE.json), [log](LOG.md). First read [handoff](DESIGN.md#proof-and-builder-handoff),
 [baselines](../ARCHITECTURE.md#exact-baselines).
 
+## Current delivery and remaining work
+
+Use [Water in play](DESIGN.md#water-in-play-16-december-2026) for the system under test and
+[the engine scenes](../../../examples/water/README.md#walks-and-the-dock) to run it.
+Retain existing review IDs and dependencies. A builder result, a comparison under load and
+a signed-off work package mean different things.
+
+1. WP41 stays first. Preserve the command line and record identity for Content Loop, Game SDK,
+   Terrain, Vegetation and Platform Runtime Web. The merged tool requires a written disposition
+   for each finding. Its separate review remains outstanding.
+2. Check the vented barrel at several sill heights and the launch through puncture, asymmetric
+   flooding, overtopping and full immersion. Compare volume receipts, hull motion, jet contact
+   and visible cut-outs together on both devices. Keep these cases beside the WP36 preset
+   comparisons and the WP38 impact and hull work.
+3. Check all three banks and the reef in approach, at contact and on exit. WP53 covers the
+   partly submerged silhouette. WP49 covers off-screen scenery on a grade. WP20's old beach
+   evidence cannot qualify the new transect solver. Inspect a full incident cycle, first contact,
+   hollow, spray and the post-break surge, with a second view facing along the crest. Change
+   one physical input at a time and verify that no camera edit changes the break.
+4. Qualify the cost and continuity work in WP42–WP48, WP50 and WP51 against the same
+   controls and device recipes. WP37 needs the measured settings matrix, tail intervals,
+   real-time recordings and cost dispositions. Attribute any run below the 30 fps floor and
+   preserve more expensive settings. A 960×540 diagnostic alone cannot close WP37 or WP11.
+5. The shared-particle handoff in WP38 and WP40, hardware rays in WP39 and attended panel
+   qualification in WP11 retain their declared dependencies. The existing bounded spray path
+   stays available while those dependencies are outstanding.
+
 ## Open for the human
 
 - Assumption: a fast test aims for about 2 s alone on a quiet Mac.
-- Assumption: WATERS reads prepared river flow. Floods, dam breaks and travelling levels are outside scope. [Water map](DESIGN.md#the-water-map)
+- Assumption: WATERS reads prepared river flow at a live gauge. Dam breaks and travelling fronts are outside scope. [Water map](DESIGN.md#the-water-map)
 - Assumption: the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
 - Assumption: water quality is four presets, Low to Ultra, over seven settings. High is today's water and the default; this Mac's default is the owner's choice from WP37's record. [Quality settings](DESIGN.md#quality-settings-and-presets-wp36)
 - Assumption: spray and splashes are drawn by a new module, `PARTICLES`. Spray off breaking waves (WP40) replaces the present crest spray only if it looks at least as good. [Thrown water](DESIGN.md#thrown-water-spray-and-splashes-wp38)

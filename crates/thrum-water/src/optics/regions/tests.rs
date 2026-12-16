@@ -705,3 +705,43 @@ fn film_admission_preserves_ordinary_readers_when_dry_or_out_of_view() {
         "film has its own reader"
     );
 }
+
+#[test]
+fn tilted_hold_clips_only_the_local_cavity_and_retains_the_budget() {
+    use crate::{Cavity, OpticsBodies};
+    let q = glam::Quat::from_rotation_x(0.13) * glam::Quat::from_rotation_z(-0.09);
+    let pivot = Vec3::new(0.24, 0.12, 2.4);
+    let half = Vec3::new(1.53, 0.82, 0.73);
+    let hold = Cavity::new(pivot.to_array(), half.to_array(), q).expect("oriented interior");
+    let mut inputs = Inputs::zeroed();
+    let i = BODY_CAPACITY - 1;
+    hold.pack(&mut inputs, i);
+    assert_eq!(inputs.trace_budget[3], 1 << i);
+    assert_eq!(inputs.reach_slope_scene[3].to_bits(), 0);
+    let bounds = inputs.bodies[i];
+    let [x, y, z, w] = inputs.sources[i].map(f32::from_bits);
+    let u = Vec3::new(x, y, z);
+    for extent in [Vec3::X, Vec3::Y, Vec3::Z, -Vec3::X, -Vec3::Y, -Vec3::Z] {
+        for (f, inside) in [(0.999, true), (1.001, false)] {
+            let vertex = pivot + q * (extent * half * f);
+            let d = vertex - Vec4::from_array(bounds.min).truncate();
+            let local = d + 2.0 * u.cross(u.cross(d) + w * d);
+            assert_eq!(
+                local
+                    .abs()
+                    .cmple(Vec4::from_array(bounds.max).truncate())
+                    .all(),
+                inside
+            );
+        }
+    }
+    let bodies = OpticsBodies::default();
+    let wall = BodyBounds::new([0.0; 3], [1.0; 3]).expect("hull");
+    assert!(bodies.publish_hulls(&[(wall, None)], &[hold]));
+    assert!(!bodies.publish_hulls(&[(wall, None); BODY_CAPACITY], &[hold]));
+    assert_eq!(bodies.0.lock().expect("lock").cavities.len(), 1);
+    assert!(bodies.publish(&[wall]));
+    assert!(bodies.0.lock().expect("lock").cavities.is_empty());
+    assert!(Cavity::new(pivot.to_array(), [0.0; 3], q).is_none());
+    assert!(Cavity::new(pivot.to_array(), half.to_array(), glam::Quat::NAN).is_none());
+}

@@ -6,6 +6,24 @@ Streams, rivers and waterfalls in the one water system. [Design](DESIGN.md) · [
 Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff),
 [the rulings](../ARCHITECTURE.md#seam-rulings-for-rivers) and [Exact baselines](../ARCHITECTURE.md#exact-baselines).
 
+## Current delivery and remaining work
+
+[The routed reach](DESIGN.md#the-routed-reach) and the [engine walks](../../../examples/water/README.md#walks-and-the-dock)
+extend the island checks. The two sources of evidence are independent of any outside showcase.
+
+- WP16 needs the surveyed-current comparison with registration off and on and per-station
+  receipts from the same clock, including dry, limited and disabled bands.
+- WP17 needs an eye-height inspection of the moving stock, reflected banks, bed light and
+  partly immersed rocks both stationary and through a pan. Inspect a full flood and recession
+  from the Alder bank. Compare the surface integral of the columns with admitted and delivered
+  volume at intermediate gauges. Follow a wading crossing with and without contact.
+- WP18 and WP19 still need the paired cost and motion runs with matched controls and a real
+  mist contribution where the plan calls for one. Report the lowest rolling-second completion
+  count and longest gap as well as mean cadence. Keep the existing island coverage, the two
+  terrain owners and WATERS' dependencies. The new reach isolates current and bank cost.
+- The parked waterfall work remains separate. River routing does not supply a tested waterfall
+  renderer or a travelling flood front.
+
 ## Open for the human
 
 - Assumption: WP19 reports the 30 fps floor as the lowest count of completed frames in a rolling second of each walk. Report whole-walk cadence and consecutive misses separately.

@@ -1,3 +1,4 @@
+fn sheet_transmission(metres:f32) -> vec3<f32> {return exp(-optics.extinction_sight.xyz*metres);}
 const OPTICS_ENABLED: bool = true;
 @group(1) @binding(3) var gathered_radiance: texture_2d<f32>;
 @group(1) @binding(4) var gathered_distance: texture_2d<f32>;
@@ -23,14 +24,12 @@ fn empty_hit() -> GatherHit {
 }
 
 fn gather_depth(pixel: vec2<u32>) -> f32 {
-    let texel = gather_texel(pixel);
-    if !optics_source(gather_source_pixel(texel)) { return 0.0; }
-    return textureLoad(gathered_distance, texel, 0).x;
+    if !optics_source(pixel) { return 0.0; }
+    return textureLoad(gathered_distance, pixel, 0).x;
 }
 
 fn gather_point(pixel: vec2<u32>, distance: f32) -> vec3<f32> {
-    let source = gather_source_pixel(gather_texel(pixel));
-    let near_point = optics_unproject(optics_uv(source), 1.0);
+    let near_point = optics_unproject(optics_uv(pixel), 1.0);
     let camera = view.camera_xyz_time.xyz;
     let direction = normalize(near_point.xyz - camera * near_point.w);
     return camera + direction * distance;
@@ -43,7 +42,7 @@ fn gather_at(uv: vec2<f32>) -> GatherHit {
     if distance <= 0.0 { return empty_hit(); }
     let sides = min(uv, 1.0 - uv);
     let edge = smoothstep(0.0, 0.05, min(sides.x, sides.y));
-    return GatherHit(gather_point(pixel, distance), distance, gather_source_pixel(gather_texel(pixel)), edge);
+    return GatherHit(gather_point(pixel, distance), distance, pixel, edge);
 }
 
 fn hit_light(hit: GatherHit) -> vec3<f32> {

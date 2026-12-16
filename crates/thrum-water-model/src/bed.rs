@@ -10,6 +10,7 @@ pub struct Bed {
     /// Sample counts in x/z; each at least two.
     pub(crate) size: [usize; 2],
     pub(crate) heights: Vec<f64>,
+    pub(crate) exact_centres: bool,
 }
 
 impl Bed {
@@ -41,11 +42,22 @@ impl Bed {
         {
             return Err(WaterError::new("bed", "invalid grid"));
         }
+        // Only bypass the world's bilinear lookup where conversion
+        // through world metres recovers every lattice coordinate exactly.
+        #[expect(clippy::cast_precision_loss, reason = "match point and weights")]
+        let exact_centres = (0..2).all(|axis| {
+            (0..size[axis]).all(|i| {
+                let x = i as f64;
+                let world = origin[axis] + x * spacing;
+                ((world - origin[axis]) / spacing).to_bits() == x.to_bits()
+            })
+        });
         Ok(Self {
             origin,
             spacing,
             size,
             heights,
+            exact_centres,
         })
     }
 
@@ -187,12 +199,17 @@ impl Bed {
         weights: [(usize, f64); 4],
         level: f64,
     ) -> bool {
+        self.wet_threshold(corner, weights) < level
+    }
+
+    pub(crate) fn wet_threshold(&self, corner: usize, weights: [(usize, f64); 4]) -> f64 {
         let end: f64 = weights.iter().map(|&(i, w)| self.heights[i] * w).sum();
-        if self.heights[corner] >= level || end >= level {
-            return false;
-        }
         let [a, b, c, d] = self.path_coefficients(corner, weights);
-        !(b > 0.0 && c > 0.0 && b + d < 0.0 && c + d < 0.0 && a - b * c / d >= level)
+        let mut threshold = a.max(end);
+        if b > 0.0 && c > 0.0 && b + d < 0.0 && c + d < 0.0 {
+            threshold = threshold.max(a - b * c / d);
+        }
+        threshold
     }
 
     fn path_coefficients(&self, corner: usize, weights: [(usize, f64); 4]) -> [f64; 4] {
@@ -216,6 +233,12 @@ impl Bed {
     /// All neighbouring centres sharing a bilinear cell, with weights for the
     /// neighbour in that cell. Diagonal edges still need the wet/reach predicate.
     pub(crate) fn connections(&self, i: usize) -> impl Iterator<Item = (usize, [(usize, f64); 4])> {
+        self.adjacent(i).map(move |j| (j, self.connection(i, j)))
+    }
+
+    /// The same queue order as connections, without forming a bilinear
+    /// test before we know the destination still needs one.
+    pub(crate) fn adjacent(&self, i: usize) -> impl Iterator<Item = usize> {
         let [w, h] = self.size;
         let (x, z) = (i % w, i / w);
         let diagonals = [
@@ -224,16 +247,16 @@ impl Bed {
             (x > 0 && z + 1 < h).then(|| i + w - 1),
             (x + 1 < w && z + 1 < h).then(|| i + w + 1),
         ];
-        self.neighbours(i)
-            .chain(diagonals.into_iter().flatten())
-            .map(move |j| {
-                let cx = x.min(j % w).min(w - 2);
-                let cz = z.min(j / w).min(h - 2);
-                let first = cz * w + cx;
-                let weights = [first, first + 1, first + w, first + w + 1]
-                    .map(|k| (k, if k == j { 1.0 } else { 0.0 }));
-                (j, weights)
-            })
+        self.neighbours(i).chain(diagonals.into_iter().flatten())
+    }
+
+    pub(crate) fn connection(&self, i: usize, j: usize) -> [(usize, f64); 4] {
+        let [w, h] = self.size;
+        let (x, z) = (i % w, i / w);
+        let cx = x.min(j % w).min(w - 2);
+        let cz = z.min(j / w).min(h - 2);
+        let first = cz * w + cx;
+        [first, first + 1, first + w, first + w + 1].map(|k| (k, if k == j { 1.0 } else { 0.0 }))
     }
 
     pub(crate) fn neighbours(&self, i: usize) -> impl Iterator<Item = usize> {

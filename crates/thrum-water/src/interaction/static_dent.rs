@@ -26,6 +26,7 @@ pub(super) fn at(
     point: [f64; 2],
     origins: [[i32; 2]; 3],
     fine: bool,
+    previous: Option<(BodyPressure, f64)>,
 ) -> [f32; 4] {
     if admitted == 0 || source.force == 0.0 {
         return [0.0; 4];
@@ -35,7 +36,18 @@ pub(super) fn at(
     } else {
         legacy_dent(source, admitted, point, origins)
     };
-    [dent[0] as f32, dent[1] as f32, dent[2] as f32, 0.0]
+    // Transport the asking body's hydrostatic correction with its hull.
+    // The footprint and load are held at this endpoint. For a rigidly
+    // advected patch, h_t = -u.grad(h). Without this term a station moving
+    // with its own patch sees a fictitious encounter rate at both ends.
+    let rate = previous.map_or(0.0, |(old, step)| {
+        let turn = source.heading - old.heading;
+        let omega = turn.sin().atan2(turn.cos()) / step;
+        let vx = (source.place[0] - old.place[0]) / step - omega * (point[1] - source.place[1]);
+        let vz = (source.place[1] - old.place[1]) / step + omega * (point[0] - source.place[0]);
+        -(vx * dent[1] + vz * dent[2])
+    });
+    [dent[0] as f32, dent[1] as f32, dent[2] as f32, rate as f32]
 }
 
 fn legacy_dent(
@@ -197,4 +209,55 @@ fn long_band(
     }
     let scale = source.force / (f64::from(DENSITY * GRAVITY) * span * span);
     Some(sum.map(|v| v * scale))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn travelling_dent_has_zero_encounter_rate_on_its_own_hull() {
+        let dt = 1.0 / 60.0;
+        let centre = [18.3, -20.1];
+        let axis = 0.36_f64;
+        let body = BodyPressure {
+            id: 8,
+            place: centre,
+            heading: axis,
+            footprint: [1.45, 0.58],
+            force: 3600.0 * 9.80665,
+        };
+        let [vx, vz] = [10.0, -0.5];
+        let omega = 0.61;
+        let old = BodyPressure {
+            place: [centre[0] - vx * dt, centre[1] - vz * dt],
+            heading: axis - omega * dt + TAU,
+            ..body
+        };
+        for x in [-2.0, 0.0, 2.0] {
+            for z in [-0.5, 0.5] {
+                let p = [centre[0] + x, centre[1] + z];
+                let speed = [vx - omega * z, vz + omega * x];
+                let levels = NEAR_BIT | FAR_BIT;
+                let [_, sx, sz, rate] = at(body, levels, p, [[0; 2]; 3], false, Some((old, dt)));
+                let encounter =
+                    f64::from(rate) + speed[0] * f64::from(sx) + speed[1] * f64::from(sz);
+                assert!(
+                    encounter.abs() < 1e-6,
+                    "station {p:?}, encounter {encounter}"
+                );
+                let h = |t: f64| {
+                    gaussian(
+                        BodyPressure {
+                            place: [centre[0] + t * vx, centre[1] + t * vz],
+                            heading: axis + t * omega,
+                            ..body
+                        },
+                        p,
+                    )[0]
+                };
+                assert!(((h(1e-6) - h(-1e-6)) * 5e5 - f64::from(rate)).abs() < 1e-6);
+                assert_eq!(at(body, levels, p, [[0; 2]; 3], false, None)[3], 0.0);
+            }
+        }
+    }
 }

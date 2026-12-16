@@ -29,6 +29,15 @@ pub(crate) const COUNT: usize = 2;
 const VIEW_MARGIN: f32 = 1.25;
 const RECORD_BYTES: u64 = size_of::<thrum_render::contribution::SecondaryViewRecord>() as u64;
 const STATE_BYTES: u64 = size_of::<MirrorInputs>() as u64 + COUNT as u64 * RECORD_BYTES;
+fn surface_records(buffered: bool) -> String {
+    let base = records();
+    if buffered {
+        base + "\nstruct MirrorStorage { state: WaterMirrors, depth: array<f32> }\n"
+    } else {
+        base + "\nstruct MirrorStorage { state: WaterMirrors }\n"
+    }
+}
+
 fn records() -> String {
     format!("const MIRROR_HULL_CAPACITY: u32 = {BODY_CAPACITY}u;\n")
         + include_str!("mirror/records.wgsl")
@@ -131,19 +140,14 @@ pub(crate) struct Mirrors {
 }
 
 impl Mirrors {
-    pub(crate) fn new(surface: &SceneSurface<'_>) -> Result<Self, String> {
+    pub(crate) fn new(surface: &SceneSurface<'_>, buffered: bool) -> Result<Self, String> {
         let slots: [SecondaryView; COUNT] = surface
             .secondary_views
             .to_vec()
             .try_into()
             .map_err(|_| "missing water mirror slots")?;
-        let filter = texture::Filter::new(surface);
-        let state = surface.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("water mirror levels"),
-            size: STATE_BYTES,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let filter = texture::Filter::new(surface, buffered);
+        let state = filter.state(&slots)?;
         let images = texture::Images::new(&filter, &slots, &state);
         Ok(Self {
             slots,
@@ -185,19 +189,21 @@ impl Mirrors {
     }
 
     pub(crate) fn entries(&self) -> impl Iterator<Item = wgpu::BindGroupEntry<'_>> {
-        let [colour, depth] = self.images.views();
+        let (colour, depth) = self.images.views();
         [
-            wgpu::BindingResource::TextureView(colour),
-            wgpu::BindingResource::TextureView(depth),
-            wgpu::BindingResource::Sampler(self.filter.sampler()),
-            self.state.as_entire_binding(),
+            Some(wgpu::BindingResource::TextureView(colour)),
+            depth.map(wgpu::BindingResource::TextureView),
+            Some(wgpu::BindingResource::Sampler(self.filter.sampler())),
+            Some(self.state.as_entire_binding()),
         ]
         .into_iter()
         .zip(FIRST_BINDING..)
-        .map(|(resource, binding)| wgpu::BindGroupEntry { binding, resource })
+        .filter_map(|(resource, binding)| {
+            resource.map(|resource| wgpu::BindGroupEntry { binding, resource })
+        })
     }
 
-    pub(crate) fn declare(&self, graph: &mut EffectGraph) -> [EffectAccess; 3] {
+    pub(crate) fn declare(&self, graph: &mut EffectGraph) -> Vec<EffectAccess> {
         self.images.declare(graph, &self.state)
     }
 
@@ -293,7 +299,7 @@ impl Mirrors {
         [
             ("water mirror radiance and coverage".into(), colour),
             ("water mirror depth".into(), depth),
-            ("water mirror levels".into(), self.state.size()),
+            ("water mirror levels".into(), STATE_BYTES),
         ]
     }
 
@@ -311,7 +317,6 @@ impl Mirrors {
     ) -> impl FnOnce(&[SecondaryView]) -> Result<Self, thrum_render::runtime::FrameError> + use<>
     {
         let filter = self.filter.clone();
-        let state = self.state.clone();
         let selected = self.selected;
         let eye = self.eye;
         let accepted_draws = self.accepted_draws;
@@ -321,6 +326,9 @@ impl Mirrors {
                     "missing replacement water mirror slots",
                 )
             })?;
+            let state = filter
+                .state(&slots)
+                .map_err(thrum_render::runtime::FrameError::InvalidState)?;
             let images = texture::Images::new(&filter, &slots, &state);
             Ok(Self {
                 slots,
@@ -342,16 +350,38 @@ impl Mirrors {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn resize_graph(&self, graph: &mut EffectGraph, index: usize) {
-        self.images.resize_graph(graph, index);
+        self.images.resize_graph(graph, index, &self.state);
     }
 
-    pub(crate) fn shader(source: String) -> String {
-        source
+    pub(crate) fn pack_depth(entries: &mut Vec<wgpu::BindGroupLayoutEntry>) {
+        entries.retain(|entry| entry.binding != FIRST_BINDING + 1);
+        let state = entries
+            .iter_mut()
+            .find(|entry| entry.binding == FIRST_BINDING + 3)
+            .expect("mirror records");
+        *state = binding::storage(state.binding, wgpu::ShaderStages::FRAGMENT, true, 0);
+    }
+
+    pub(crate) fn buffered(entries: &[wgpu::BindGroupLayoutEntry]) -> bool {
+        !entries
+            .iter()
+            .any(|entry| entry.binding == FIRST_BINDING + 1)
+    }
+
+    pub(crate) fn shader(source: String, buffered: bool) -> String {
+        let source = source
             + "\n"
             + SecondaryView::record_wgsl()
-            + &records()
-            + crate::MIRROR_PROJECTION_WGSL
-            + crate::MIRROR_SHARP_WGSL
-            + include_str!("mirror/lookup.wgsl")
+            + &surface_records(buffered)
+            + crate::MIRROR_PROJECTION_WGSL;
+        let lookup = include_str!("mirror/lookup.wgsl");
+        if buffered {
+            source
+                + include_str!("mirror/buffer_depth.wgsl")
+                + include_str!("mirror/sharp.wgsl")
+                + lookup
+        } else {
+            source + include_str!("mirror/texture_depth.wgsl") + crate::MIRROR_SHARP_WGSL + lookup
+        }
     }
 }

@@ -449,3 +449,74 @@ fn quality_preset_surf_and_flow_exclude_open_crest_spray() {
         }
     }
 }
+
+#[test]
+fn plunging_crest_spray_follows_thrown_water_independently_of_wind() {
+    let mut sea = map();
+    sea.enable_surf(thrum_water_model::SurfProfile {
+        section: thrum_water_model::BreakerSection::from_swell(
+            sea.bed(),
+            0.0,
+            [-64.0, 0.0],
+            [64.0, 0.0],
+            thrum_sea_model::Component {
+                wave_vector: [0.084, 0.0],
+                amplitude: 1.0,
+                phase: 0.0,
+            },
+        )
+        .expect("incoming wave"),
+        ..Default::default()
+    })
+    .expect("surf");
+    let mut water =
+        Water::mapped(Arc::new(Mutex::new(sea)), spectrum(), Profile::default()).expect("water");
+    assert!(!water.spray());
+    water.enable_foam([2.0, 0.0]).expect("foam");
+    for level in [1, 0, 1] {
+        water
+            .quality_control()
+            .request(Selection::default().with(Setting::ThrownWater, level));
+        water.stage_reprepare(None);
+        assert!(!water.quality().absent.contains(&Setting::ThrownWater));
+        assert_eq!(water.spray(), level > 0);
+    }
+}
+
+#[test]
+fn river_depth_switches_only_the_presentation_intersection() {
+    use crate::{flow, quality::RiverDepth};
+    use thrum_render::contribution::QualityInvalidation;
+    let mut river = map();
+    river.set_flow_bands(Some(
+        thrum_water_model::FlowBands::new(thrum_water_model::FlowBandsProfile::default())
+            .expect("flow bands"),
+    ));
+    let shared = Arc::new(Mutex::new(river));
+    let mut water =
+        Water::mapped(Arc::clone(&shared), spectrum(), Profile::default()).expect("river");
+    let ctl = water.quality_control();
+    let depth = |water: &Water| water.flow.as_ref().expect("flow").depth();
+    assert_eq!(depth(&water), RiverDepth::Full);
+    let unchanged = shared.lock().expect("map").query_revision();
+    for asked in [RiverDepth::Play, RiverDepth::Full] {
+        ctl.request_river_depth(asked);
+        assert!(ctl.pending().is_none());
+        assert_ne!(depth(&water), asked);
+        assert_eq!(
+            water.commit_quality_knobs(),
+            QualityInvalidation::ViewHistory
+        );
+        assert_eq!(depth(&water), asked);
+        assert_eq!(water.commit_quality_knobs(), QualityInvalidation::None);
+        assert_eq!(unchanged, shared.lock().expect("map").query_revision());
+    }
+    assert!(water.set_quality_knob(flow::DEPTH, 2).is_err());
+    water.set_quality_knob(flow::DEPTH, 0).expect("play");
+    water.commit_quality_knobs();
+    assert_eq!(depth(&water), RiverDepth::Play);
+    assert_eq!(
+        water.flow.as_ref().expect("flow").quality.knobs()[0].value,
+        1
+    );
+}

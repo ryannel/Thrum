@@ -8,7 +8,7 @@ use thrum_render::{
 };
 
 const COVER: u32 = 64;
-const FACES: u64 = 32_768;
+pub(crate) const FACES: u64 = 32_768;
 const CELL_BYTES: u64 = 16;
 const FACE_BYTES: u64 = 80;
 pub(crate) const OUTPUT: u32 = 22;
@@ -27,11 +27,11 @@ impl Buffers {
         rest: &RestMesh,
         vertex_bytes: u64,
     ) -> Result<Self, String> {
-        let create = |label, size| {
+        let create = |label, size, usage| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
                 size,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | usage,
                 mapped_at_creation: false,
             })
         };
@@ -43,8 +43,12 @@ impl Buffers {
             return Err("the lens mesh exceeds the device's storage binding size".into());
         }
         Ok(Self {
-            input: create("lens rest cells", input_bytes),
-            output: create("lens displaced faces", output_bytes),
+            input: create("lens rest cells", input_bytes, wgpu::BufferUsages::empty()),
+            output: create(
+                "lens displaced faces",
+                output_bytes,
+                wgpu::BufferUsages::VERTEX,
+            ),
         })
     }
 
@@ -80,6 +84,8 @@ pub(crate) struct Cut {
     resolve: wgpu::ComputePipeline,
     resolve_field: wgpu::BindGroup,
     resolve_output: wgpu::BindGroup,
+    #[cfg(not(target_arch = "wasm32"))]
+    output_layout: wgpu::BindGroupLayout,
     cells: Vec<[u32; 4]>,
 }
 
@@ -213,6 +219,8 @@ impl Cut {
             resolve,
             resolve_field,
             resolve_output,
+            #[cfg(not(target_arch = "wasm32"))]
+            output_layout: output_layout.into_raw(),
             cells: Vec::new(),
         }
     }
@@ -280,6 +288,25 @@ impl Cut {
             );
             queue.write_buffer(&self.buffers.input, 32, bytemuck::cast_slice(&self.cells));
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn resize_writer(
+        &self,
+    ) -> impl FnOnce(&DeviceSite, &History) -> wgpu::BindGroup + use<> {
+        let layout = self.output_layout.clone();
+        move |device, history| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("lens coverage output"),
+                layout: &layout,
+                entries: &[history.output_entry()],
+            })
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn install_writer(&mut self, group: wgpu::BindGroup) {
+        self.resolve_output = group;
     }
 
     pub(crate) fn runs(&self) -> bool {

@@ -254,7 +254,7 @@ impl Map {
             .bodies
             .get_mut(body)
             .ok_or_else(|| WaterError::new("levels", "unknown body"))?;
-        let BodyKind::Hollows(h) = &mut b.kind else {
+        let BodyKind::Hollows(h) = &b.kind else {
             return Err(WaterError::new(
                 &b.name,
                 "levels set on a body that is not hollows",
@@ -270,6 +270,9 @@ impl Map {
             self.held_level_tables += 1;
             return Ok(false);
         }
+        let BodyKind::Hollows(h) = &mut Arc::make_mut(b).kind else {
+            unreachable!("validated hollows")
+        };
         h.levels.copy_from_slice(levels);
         self.hollow_revision = self.hollow_revision.wrapping_add(1);
         Ok(true)

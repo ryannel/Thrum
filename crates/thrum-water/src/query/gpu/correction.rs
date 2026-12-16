@@ -44,6 +44,14 @@ pub(in crate::query) struct ReadyBody {
     pub(super) step: Duration,
 }
 
+impl ReadyBody {
+    pub(in crate::query) fn wake_rate(&self, index: usize) -> f64 {
+        self.predictions
+            .get(index)
+            .map_or(0.0, |p| f64::from(p.wake[3]))
+    }
+}
+
 pub(super) type FlowPrediction = ([[f32; 4]; 2], [[f32; 4]; 2]);
 
 #[derive(Clone)]

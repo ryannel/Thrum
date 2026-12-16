@@ -60,5 +60,7 @@ fn optics_sun_edits_keep_the_submitted_camera_independent() {
     assert_ne!(direction(before), direction(after));
     let pitched = inspect(r#"{ "camera.pitch": -33 }"#, 0.3);
     assert_ne!(fixed_view, pitched.view.view_proj_columns());
+    fixture.parameters(r#"{"water.overlay":"height"}"#);
+    crate::window_grow_gpu::grow(&mut fixture,0.31,false,true);
 }
 }

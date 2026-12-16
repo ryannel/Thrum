@@ -3,12 +3,15 @@
     var before = vec3(0.0);
     let has_history = track_history && water.level_dt_reset.z == 0.0;
     var surf_weight = 0.0;
+    var tangent_x = vec3(1.0, 0.0, 0.0);
+    var tangent_z = vec3(0.0, 0.0, 1.0);
     var surf_normal = vec3(0.0);
     var surf_variance = 0.0;
+    var sheet_plane = vec4(0.0);
     let transformed = surf_current(index);
     let local=vertex.xy/vertex.z;
     let use_surf = SURF_CACHE_ENABLED && transformed.w > 0.0;
-    if sea && max(abs(local.x),abs(local.y))>=f32(sea_grid_radius(vertex.z)) {
+    if sea && max(abs(local.x),abs(local.y))>=ring_edge(vertex.z,water.long_covariance[4].w>0.0) {
         let transition = 2.0;
         let coarse = local / transition;
         let spacing = vertex.z * transition;
@@ -32,13 +35,21 @@
     }
     if use_surf {
         surf_weight = 1.0;
-        let short = surf_short_weights(index);
+        let short = surf_short_weights(index, PLUNGING_SURF);
         f.displacement = short.x * f.displacement + vec4(transformed.xyz, 0.0);
         f.velocity *= short.x;
         let previous_sample = surf_previous(index);
         before = short.y * before + previous_sample.xyz;
         surf_variance = previous_sample.w;
-        if sea { surf_normal = sea_surf_normal(index, local, vertex.z); }
+        if sea {
+            let frame = sea_surf_frame(index, local, vertex.z);
+            surf_normal = frame[1];
+            if PLUNGING_SURF {
+                sheet_plane = surf_exit_plane(index);
+                tangent_x = frame[0];
+                tangent_z = frame[2];
+            }
+        }
     }
     let wake=wake_at(rest,0.0);
     f.displacement.y+=wake.x;
@@ -55,7 +66,12 @@
         old_world = vec3(world.x, row.previous_level, world.z);
     }
     var crest_map = vec3(1.0,0.0,1.0);
+    // Crest shifts and the section cache are mutually exclusive. Lend
+    // this pair to the two horizon angles inside an overturning section.
     var crest_slope = vec2(0.0);
+    if PLUNGING_SURF && use_surf && sea && dot(surf_normal,surf_normal)>1e-8 {
+        crest_slope = surf_horizons(index);
+    }
     let basin = is_basin(body);
     if !SURF_CACHE_ENABLED && water.crest_now.anchor_gain.w > 0.0 {
         let near = crest_contact(world.xz, water.crest_now);
@@ -88,9 +104,7 @@
     // A coarsely drawn crest still carries its breaking-face cue over the
     // foam-window blend. Fade it once the mesh also loses the crest itself.
     let resolved_face = 1.0 - smoothstep(2.0, 16.0, vertex.z);
-    var tangent_x = vec3(1.0, 0.0, 0.0);
-    var tangent_z = vec3(0.0, 0.0, 1.0);
-    if PROJECTED_WATER_FOOTPRINT && !horizon {
+    if PROJECTED_WATER_FOOTPRINT && !horizon && !(PLUNGING_SURF && dot(surf_normal,surf_normal)>1e-8) {
         // The current field, wake and crest provide a local tangent of the
         // displaced sheet without changing the vertex or its history.
         let map_xz = mat2x2(crest_map.xy, crest_map.yz);

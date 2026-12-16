@@ -36,6 +36,11 @@
     let wake_xz=wake_dx.x*wake_dx.y+wake_dy.x*wake_dy.y;
     let wake_zz=dot(vec2(wake_dx.y,wake_dy.y),vec2(wake_dx.y,wake_dy.y));
     var covariance=vec3(tail,0.0,tail)+vec3(wake_xx,wake_xz,wake_zz)/12.0;
+    if PLUNGING_SURF && use_sheet_normal {
+        let fine=fine_slopes(motion.departure,departure_dx,departure_dy,tail);
+        slope+=fine.slope;
+        covariance-=fine.resolved;
+    }
     var differential=vec3(1.0,0.0,1.0);
     let fade=long_fade(input.rest);
     var long_mean=vec2(0.0);var long_second=vec3(0.0);var long_differential=vec3(0.0);

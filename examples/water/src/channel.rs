@@ -220,6 +220,7 @@ fn build_scene(
     let wind = glam::DVec2::new(x, z) * forcing.wind_speed;
     let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?
         .with_quality(crate::quality::launch())
+        .with_caustic_projection(crate::quality::projection())
         .with_crest_wind(wind.as_vec2().to_array());
     let hulls = water.enable_foam(wind.as_vec2().to_array())?;
     let report = water.report();

@@ -8,6 +8,128 @@ struct SprayVertex {
     @location(3) @interpolate(flat) seed: f32,
 }
 
+// A parcel carries a short fan of mist and droplets. Resolve their
+// ballistic paths at presentation time, with no particle readback.
+fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: SprayVertex) -> SprayVertex {
+    let code = parcel.drift_cover_seed.w;
+    let base = fract(code);
+    let fan = vertex / 6u;
+    let h = fract(vec3(11.9, 47.7, 27.1) * base + f32(fan) * vec3(0.319, 0.741, 0.215));
+    let rim=code>=256.0;
+    let contact=code>=128.0 && !rim;
+    let crown=code>=64.0;
+    // Six diameter classes (0.10, 0.20, 0.40, 0.80, 1.4 and 2.4 mm).
+    // Representative terminal speeds in air at 20 C from table 3-1,
+    // NASA 19790017494. A constant effective drag matches the fall speed
+    // of each class. It approximates the drag just after ejection.
+    let bin=min(fan,5u);
+    let drops=bin>=3u;
+    let terminal=array(0.256,0.710,1.60,3.25,5.17,7.27)[bin];
+    let radial = 2.0 * h.xy - 1.0;
+    let wind=foam_settings.time_wind.zw;
+    let relative=parcel.drift_cover_seed.xy-wind;
+    // The overturning edge has its own moving release points. Estimate
+    // initial velocity spread from the dynamic pressure of the passing
+    // air, then integrate with each diameter's own wind response.
+    let spread_speed=sqrt(1.225/1000.0)*length(relative);
+    let kick=select((floor(code)-select(select(4.0,64.0,crown),128.0,contact))*0.25,spread_speed,rim);
+    let lift=select(kick*(0.47+0.47*h.z),(floor(code)-320.0)*0.25+(2.0*h.z-1.0)*spread_speed,rim);
+    let velocity=parcel.drift_cover_seed.xy+select(0.25,1.0,rim)*kick*radial;
+    let seconds=age-select(0.04,0.0,rim)*h.y;
+    if seconds < 0.0 { return empty; }
+    let progress = seconds / life;
+    let envelope = smoothstep(0.0, 0.055, progress) * (1.0 - smoothstep(0.35, 1.0, progress));
+    let alpha = envelope * parcel.drift_cover_seed.z * select(1.0,0.74,contact && !drops);
+    if alpha < 0.014 { return empty; }
+    let tau=terminal/9.81;
+    let drag=exp(-seconds/tau);
+    let travel=tau*(1.0-drag);
+    let drift=wind*seconds+(velocity-wind)*travel+select(0.13,0.04,rim)*radial;
+    let rise=(lift+9.81*tau)*travel-9.81*tau*seconds;
+    let world=parcel.origin_time.xyz+vec3(drift.x,rise,drift.y);
+    var clip = view.view_proj * vec4(world, 1.0);
+    if clip.w <= 0.12 { return empty; }
+    let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
+        vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex % 6u];
+    let plane=wind+(velocity-wind)*drag;
+    let velocity3 = vec3(plane.x, (lift+9.81*tau)*drag-9.81*tau, plane.y);
+    // Each plume is a population. Propagate its spread by the
+    // derivative of the trajectory with respect to the drag time.
+    // Rain-sized drops instead sweep their path during the exposure.
+    let sensitivity=1.0-drag*(1.0+seconds/tau);
+    let dx=(velocity-wind)*sensitivity;
+    let dy=(lift+terminal)*sensitivity+9.81*(travel-seconds);
+    let spread=0.36*tau*vec3(dx.x,dy,dx.y);
+    let exposure=0.25*min(1.0/30.0,water.level_dt_reset.y);
+    let extent=select(spread,velocity3*exposure,drops);
+    let tip=view.view_proj*vec4(world+extent,1.0);
+    let projected=tip.xy/max(0.1,tip.w)-clip.xy/clip.w;
+    let m=view.view_proj;
+    let lens=length(vec3(m[0].y,m[1].y,m[2].y));
+    let aspect=length(vec3(m[0].x,m[1].x,m[2].x))/max(1e-6,lens);
+    let screen_extent=projected*vec2(1.0,aspect);
+    let axis=normalize(screen_extent+vec2(0.000001,0.0));
+    let normal=vec2(-axis.y,axis.x);
+    let expansion=0.19*kick*travel;
+    let plume=select(select(select(0.28,0.19,crown),0.105,contact),0.075,rim)+expansion;
+    let bundle=0.0045+0.006*h.x;
+    let radius=select(plume,bundle,drops)*lens/clip.w;
+    let major=min(0.32,radius+length(screen_extent)/aspect);
+    let minor=min(0.32,radius);
+    let ndc=(corner.x*major*axis+corner.y*minor*normal)*vec2(aspect,1.0);
+    clip=vec4(clip.xy+ndc*clip.w,clip.zw);
+    let kind=select(2.0,4.0,drops);
+    // A long streak has the same optical cross section as the bundle.
+    let density=select(1.0,minor/max(major,1e-6),drops);
+    return SprayVertex(clip, corner, density * alpha * smoothstep(0.19, 1.30, clip.w), world, kind + h.z);
+}
+
+// The earliest sheet of a vertical impact leaves the surface as an
+// expanding annulus. Its edge and detached drops follow the same launch.
+fn impact_sheet(parcel: SprayParcel, lane:u32,vertex:u32,age:f32,empty:SprayVertex)->SprayVertex{
+    let uv=array(vec2(0.0,0.0),vec2(1.0,0.0),vec2(0.0,1.0),
+                 vec2(0.0,1.0),vec2(1.0,0.0),vec2(1.0,1.0))[vertex];
+    let ring=f32(lane)+uv.x;
+    let a=6.2831853*ring/f32(FAN_COUNT);
+    let direction=vec2(cos(a),sin(a));
+    let radius=parcel.drift_cover_seed.x;
+    let u=parcel.drift_cover_seed.y;
+    let noise=fract(parcel.drift_cover_seed.w);
+    let phase=19.0*noise;
+    let edge=0.76+0.12*sin(7.0*a+phase)+0.08*cos(13.0*a-1.6*phase)+0.045*sin(27.0*a-2.0*phase);
+    let speed=u*edge;
+    let lift=age*(speed-4.905*age);
+    let t=age*u/max(0.01,radius);
+    let span=radius*(0.39+0.38*uv.y+0.29*log(1.0+t))+age*u*uv.y*0.19;
+    let y=mix(-0.2*radius,max(-0.1*radius,lift),uv.y);
+    let world=parcel.origin_time.xyz+vec3(span*direction.x,y,span*direction.y);
+    let clip=view.view_proj*vec4(world,1.0);
+    if clip.w<=0.05{return empty;}
+    let fading=smoothstep(0.0,0.12*radius,lift)*(1.0-smoothstep(0.85,3.8,t));
+    return SprayVertex(clip,vec2(a,uv.y),fading*parcel.drift_cover_seed.z,world,7.0+noise);
+}
+
+fn impact_vertex(parcel:SprayParcel,instance:u32,vertex:u32,age:f32,life:f32,empty:SprayVertex)->SprayVertex{
+    let lane=instance%FAN_COUNT;
+    if vertex<6u {return impact_sheet(parcel,lane,vertex,age,empty);}
+    let u=parcel.drift_cover_seed.y;
+    let r=parcel.drift_cover_seed.x;
+    let key=fract(parcel.drift_cover_seed.w);
+    let p=fract(vec3(0.618,0.324,0.143)*f32(lane)+key*vec3(3.21,6.17,0.4));
+    let theta=6.2831853*(f32(lane)+p.x)/f32(FAN_COUNT);
+    let radial=vec2(cos(theta),sin(theta));
+    let centre=vertex>=30u;
+    let lift=u*select(0.74+0.74*p.z,0.88+0.47*p.y,centre);
+    let start=select(0.0,sqrt(r/9.81),centre);
+    if age<start {return empty;}
+    let origin=parcel.origin_time.xyz+vec3(radial.x,0.0,radial.y)*r*select(0.54+0.32*p.y,0.08,centre);
+    let launch=radial*u*select(0.24+0.52*p.x,0.09,centre);
+    let density=select(0.21,0.91,vertex>=12u)*parcel.drift_cover_seed.z;
+    let kick=128.0+clamp(round(lift*4.0),1.0,40.0)+p.x;
+    let fan=SprayParcel(vec4(origin,0.0),vec4(launch,density,kick));
+    return spray_fan(fan,vertex+6u,age-start,min(life-start,2.0*lift/9.81),empty);
+}
+
 @vertex fn spray_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> SprayVertex {
     let blank = SprayVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0), 0.0);
     let parcel = foam_stocks.spray[instance];
@@ -15,6 +137,9 @@ struct SprayVertex {
     let life = spray_life(seed);
     let age = foam_settings.hold.y - parcel.origin_time.w;
     if age < 0.0 || age >= life || parcel.drift_cover_seed.z == 0.0 { return blank; }
+    if seed >= 256.0 {return spray_fan(parcel,vertex,age,life,blank);}
+    if seed >= 192.0 {return impact_vertex(parcel,instance,vertex,age,life,blank);}
+    if seed >= 2.0 { return spray_fan(parcel, vertex, age, life, blank); }
     let progress = age / life;
     let envelope = smoothstep(0.0, 0.12, progress) * (1.0 - smoothstep(0.55, 1.0, progress));
     let coverage = parcel.drift_cover_seed.z * envelope;
@@ -42,20 +167,60 @@ struct SprayVertex {
 @fragment fn spray_fragment(input: SprayVertex) -> Output {
     let dims = vec2<i32>(textureDimensions(spray_depth));
     let at = clamp(vec2<i32>(input.clip.xy), vec2(0), dims - 1);
-    if input.clip.z < textureLoad(spray_depth, at, 0) - 0.000001 { discard; }
+    if input.clip.z < textureLoad(spray_depth, at, 0) - 0.000001 || water_at_lens(at) { discard; }
     let along = 0.5 + 0.5 * input.local.x;
     let curl = 0.20 * sin(4.0 * along + input.seed * 6.28);
     let width = (0.24 + 0.51 * along) * (1.0 - smoothstep(0.80, 1.0, along));
     let silhouette = 1.0 - smoothstep(0.0, width + 0.01, abs(input.local.y - curl));
     let broken = mix(0.15, 1.0,
         foam_noise(input.local * vec2(4.5, 9.0) + 17.0 * input.seed));
-    let cover = 0.76 * input.coverage * broken * silhouette * smoothstep(0.0, 0.17, along);
+    var cover = 0.76 * input.coverage * broken * silhouette * smoothstep(0.0, 0.17, along);
+    if input.seed>=7.0 {
+        let arc=input.local;
+        let edge=foam_noise(arc*vec2(8.3,1.1)+fract(input.seed)*13.0);
+        let streak=foam_noise(arc*vec2(29.3,2.1)+fract(input.seed)*41.0);
+        let film=0.13+0.36*edge*edge+0.35*streak*streak;
+        let torn=smoothstep(0.19,0.49,0.7*edge+0.3*streak+0.33*(1.0-arc.y));
+        let rim=smoothstep(0.81,0.99,arc.y);
+        cover=input.coverage*torn*(film+0.29*rim);
+    }else if input.seed >= 2.0 {
+        let p = input.local;
+        let r = dot(p,p);
+        let seed = fract(input.seed);
+        if input.seed >= 4.0 {
+            cover = input.coverage * (1.0 - smoothstep(0.05, 0.93, r));
+        } else {
+            let contour = foam_noise(p * vec2(2.7, 3.7) + seed * 31.0);
+            let grain = foam_noise(p * vec2(14.5, 17.2) + seed * 59.0);
+            // A translucent plume with a diffuse root and sparse streaks
+            // farther from the release. Preserve the gaps between droplets.
+            let torn = smoothstep(0.21, 0.79, 0.45 * contour + 0.32 * grain + 0.23 * broken);
+            let veil = 1.0 - smoothstep(0.0, 0.53 + 0.47 * contour, r);
+            let flecks = smoothstep(0.69, 0.82, 0.77 * grain + 0.23 * broken);
+            let veil_cover = (0.058 + 0.70 * torn * torn) * veil;
+            cover = input.coverage * (veil_cover + 0.43 * flecks * veil);
+        }
+    }
     if cover < 0.006 { discard; }
-    let irradiance = environment_diffuse(vec3(0.0, 1.0, 0.0))
-        + water_sun(input.world) * max(0.0, environment_sun_direction().y);
-    let mist = vec3(0.81, 0.86, 0.90) * irradiance / 3.14159265;
+    let sun=environment_sun_direction();
+    let direct=water_sun(input.world);
+    let diffuse=environment_diffuse(vec3(0.0,1.0,0.0));
+    var irradiance=diffuse+direct*max(sun.y,0.0);
+    if input.seed>=2.0 && input.seed<7.0 {
+        // The small airborne scatterers see the solar disk even at a
+        // grazing elevation. Blend diffuse multiple scattering with a
+        // normalized forward lobe, strongest when viewed into the Sun.
+        let v=normalize(input.world-view.camera_xyz_time.xyz);
+        let g=0.68;
+        let t=max(0.01,1.0+g*g-2.0*g*dot(sun,v));
+        let phase=(1.0-g*g)/(t*sqrt(t));
+        irradiance=diffuse+direct*mix(0.75,phase*0.25,0.62);
+    }
+    let mist=vec3(0.89,0.93,0.96)*irradiance/3.14159265;
     let uv = input.clip.xy * view_aux.viewport_inv_viewport.zw;
     let air = environment_aerial(input.world, uv);
     let lit = (mist * air.transmission + air.scatter) * environment_storage_scale();
-    return Output(vec4(lit, cover), vec2(0.0), min(1.0, 2.0 * cover));
+    // The depth and velocity still belong to the opaque sheet visible
+    // through the parcel. Admit fresh spray via the reactive attachment.
+    return Output(vec4(lit, cover),vec2(0.0),min(1.0,3.0*sqrt(cover)));
 }

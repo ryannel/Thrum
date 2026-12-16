@@ -226,6 +226,7 @@ pub(super) struct Shallows {
 struct Revision {
     map: u64,
     stages: [u64; BODY_LIMIT],
+    gauges: [u64; BODY_LIMIT],
     profile: [u32; 4],
     roughness: MirrorRoughness,
 }
@@ -246,6 +247,10 @@ impl Shallows {
             // revision but can have different levels and backwater reach.
             stages: std::array::from_fn(|id| {
                 map.body(id).map_or(0, |body| body.stage.value.to_bits())
+            }),
+            gauges: std::array::from_fn(|id| {
+                map.river_of(id)
+                    .map_or(0, |(river, _)| map.gauge(river).to_bits())
             }),
             profile: [
                 displacement[0],

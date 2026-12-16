@@ -1,4 +1,6 @@
+mod clearance;
 mod swash;
+use clearance::Clearance;
 
 use crate::{Bed, Stage, WaterError};
 use std::collections::VecDeque;
@@ -98,7 +100,9 @@ impl Lag {
         }
         let direction = direction.map(|v| v / norm);
         let region = Region::new(bed, config, stage);
-        Ok(solve(bed, config, &region, wavelength, direction, stage))
+        let speed = slowness(bed, config, &region, wavelength);
+        let fixed = incoming(bed, config, &region, direction);
+        Ok(solve(bed, direction, &fixed, &speed))
     }
 
     /// Prepared node values, x fastest, in metres.
@@ -176,7 +180,9 @@ impl ShoreTransform {
             stages.push(stage);
         }
         let mut lags = Vec::new();
-        let mut exposures = Vec::new();
+        let mut exposures: Vec<Vec<f64>> = Vec::new();
+        let clearance = Clearance::new(&bed, config.level + config.stage.min);
+        let mut prior_edge = Vec::new();
         let mut contours = Vec::new();
         for &stage in &stages {
             let region = Region::new(&bed, config, stage);
@@ -187,6 +193,10 @@ impl ShoreTransform {
                 region.level,
                 config.margin,
             ));
+            let speeds = std::array::from_fn::<_, 6, _>(|rung| {
+                slowness(&bed, config, &region, 20.0 * f64::from(1_u32 << rung))
+            });
+            let previous = &exposures[exposures.len().saturating_sub(8)..];
             let prepare = |direction: u32| {
                 let angle = f64::from(direction) * FRAC_PI_4;
                 let dir = [angle.cos(), angle.sin()];
@@ -195,7 +205,13 @@ impl ShoreTransform {
                         if !region.open[i] || region.exposure_source[i].is_some_and(|j| j != i) {
                             return 0.0;
                         }
-                        exposure(&bed, config, &region, i, angle)
+                        // Edge-fed sectors cast at the maximum water level.
+                        // A margin site inherited from another node is never
+                        // eligible until it is genuinely connected itself.
+                        if region.edge[i] && prior_edge.get(i) == Some(&true) {
+                            return previous[direction as usize][i];
+                        }
+                        exposure(&bed, config, &region, i, angle, &clearance)
                     })
                     .collect();
                 for (i, source) in region.exposure_source.iter().copied().enumerate() {
@@ -203,16 +219,9 @@ impl ShoreTransform {
                         values[i] = values[source];
                     }
                 }
-                let planes = std::array::from_fn::<_, 6, _>(|rung| {
-                    solve(
-                        &bed,
-                        config,
-                        &region,
-                        20.0 * f64::from(1_u32 << rung),
-                        dir,
-                        stage,
-                    )
-                });
+                let fixed = incoming(&bed, config, &region, dir);
+                let planes =
+                    std::array::from_fn::<_, 6, _>(|rung| solve(&bed, dir, &fixed, &speeds[rung]));
                 (values, planes)
             };
             let sectors = if !cfg!(target_family = "wasm")
@@ -229,6 +238,7 @@ impl ShoreTransform {
             } else {
                 std::array::from_fn(|i| prepare(u32::try_from(i).expect("eight sectors")))
             };
+            prior_edge = region.edge;
             for (values, planes) in sectors {
                 exposures.push(values);
                 lags.extend(planes);
@@ -506,7 +516,14 @@ fn bed_border_weight(bed: &Bed, i: usize) -> f64 {
     weight * weight * (3.0 - 2.0 * weight)
 }
 
-fn exposure(bed: &Bed, c: ShoreConfig, region: &Region, i: usize, angle: f64) -> f64 {
+fn exposure(
+    bed: &Bed,
+    c: ShoreConfig,
+    region: &Region,
+    i: usize,
+    angle: f64,
+    clearance: &Clearance,
+) -> f64 {
     let sea = region.edge[i];
     let weight = if sea { bed_border_weight(bed, i) } else { 1.0 };
     if weight == 0.0 {
@@ -525,7 +542,7 @@ fn exposure(bed: &Bed, c: ShoreConfig, region: &Region, i: usize, angle: f64) ->
             } else {
                 region.level
             };
-            let (fetch, clear) = ray(bed, bed.point(i), a, ray_level, limit);
+            let (fetch, clear) = clearance.ray(bed, bed.point(i), a, ray_level, limit);
             if sea {
                 f64::from(clear)
             } else {
@@ -537,49 +554,61 @@ fn exposure(bed: &Bed, c: ShoreConfig, region: &Region, i: usize, angle: f64) ->
     (1.0 - weight) + weight * energy
 }
 
-fn solve(
-    bed: &Bed,
-    c: ShoreConfig,
-    region: &Region,
-    wavelength: f64,
-    dir: [f64; 2],
-    stage: f64,
-) -> Lag {
+// Direction changes the incoming boundary, wavelength changes slowness.
+// Keep them separate so that neither calculation is repeated for each
+// combination in the prepared texture array.
+fn slowness(bed: &Bed, c: ShoreConfig, region: &Region, wavelength: f64) -> Vec<f64> {
     let k0 = TAU / wavelength;
+    bed.heights
+        .iter()
+        .enumerate()
+        .map(|(i, &height)| {
+            if !region.open[i] {
+                return 0.0;
+            }
+            let depth = (region.level - height).max(c.floor);
+            let seen = if region.edge[i] {
+                depth + (wavelength.max(depth) - depth) * (1.0 - bed_border_weight(bed, i))
+            } else {
+                depth
+            };
+            dispersion(k0, seen) / k0
+        })
+        .collect()
+}
+
+fn incoming(bed: &Bed, c: ShoreConfig, region: &Region, dir: [f64; 2]) -> Vec<bool> {
+    let angle = dir[1].atan2(dir[0]);
+    (0..bed.heights.len())
+        .map(|i| {
+            region.open[i]
+                && ((bed.edge(i) && c.source != Source::Enclosed)
+                    || (!region.edge[i]
+                        && c.source != Source::EdgeOnly
+                        && bed.heights[i] < region.level
+                        && (0..9).all(|s| {
+                            ray(
+                                bed,
+                                bed.point(i),
+                                angle + FRAC_PI_4 * (f64::from(s) / 8.0 - 0.5),
+                                region.level,
+                                bed.spacing,
+                            )
+                            .0 < bed.spacing
+                        })))
+        })
+        .collect()
+}
+
+fn solve(bed: &Bed, dir: [f64; 2], fixed: &[bool], speed: &[f64]) -> Lag {
     let mut phase = vec![f64::INFINITY; bed.heights.len()];
-    let mut fixed = vec![false; phase.len()];
-    let mut speed = vec![0.0; phase.len()];
-    for i in 0..phase.len() {
-        if !region.open[i] {
-            continue;
-        }
-        let p = bed.point(i);
-        let depth = (c.level + stage - bed.heights[i]).max(c.floor);
-        let seen = if region.edge[i] {
-            depth + (wavelength.max(depth) - depth) * (1.0 - bed_border_weight(bed, i))
-        } else {
-            depth
-        };
-        speed[i] = dispersion(k0, seen) / k0;
-        let lake_source = !region.edge[i]
-            && c.source != Source::EdgeOnly
-            && bed.heights[i] < c.level + stage
-            && (0..9).all(|s| {
-                ray(
-                    bed,
-                    p,
-                    dir[1].atan2(dir[0]) + FRAC_PI_4 * (f64::from(s) / 8.0 - 0.5),
-                    c.level + stage,
-                    bed.spacing,
-                )
-                .0 < bed.spacing
-            });
-        if bed.edge(i) && c.source != Source::Enclosed || lake_source {
+    for (i, &seed) in fixed.iter().enumerate() {
+        if seed {
+            let p = bed.point(i);
             phase[i] = dir[0] * p[0] + dir[1] * p[1];
-            fixed[i] = true;
         }
     }
-    sweep(bed.size, bed.spacing, &mut phase, &speed, &fixed);
+    sweep(bed.size, bed.spacing, &mut phase, speed, fixed);
     Lag {
         values: phase
             .into_iter()

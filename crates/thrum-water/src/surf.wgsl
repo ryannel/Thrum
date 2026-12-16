@@ -11,7 +11,7 @@ fn surf_shoaling(k0: f32, depth: f32) -> f32 {
 }
 
 fn section_row(row: i32, phase: f32) -> vec3<f32> {
-    let size = i32(textureDimensions(breaker_section).x);
+    let size = i32(surf.jet.z);
     let sample = fract(phase / SURF_TAU) * f32(size);
     let i = i32(floor(sample)) % size;
     let a = textureLoad(breaker_section, vec2(i, row), 0).xy;
@@ -20,7 +20,7 @@ fn section_row(row: i32, phase: f32) -> vec3<f32> {
 }
 
 fn surf_section(phase: f32, index: f32) -> vec3<f32> {
-    let end = i32(textureDimensions(breaker_section).y) - 1;
+    let end = i32(surf.jet.w) - 1;
     var lo = 0;
     var hi = end;
     while hi - lo > 1 {
@@ -66,6 +66,7 @@ struct SurfMoments {
     im_vector: vec2<f32>,
     horizontal: vec2<f32>,
     variance: f32,
+    pulse: f32,
 }
 
 fn surf_moments_lanes(point: vec2<f32>, cell: Cell, column: SurfColumn,
@@ -96,7 +97,11 @@ fn surf_moments_lanes(point: vec2<f32>, cell: Cell, column: SurfColumn,
                 }
             }
         }
-        let phase = dot(wave.vector, point - anchor) + wave.phase - wave.omega * dt + lag;
+        let raw_phase = dot(wave.vector, point - anchor) + wave.phase - wave.omega * dt;
+        if surf.coarse.w > 0.0 && local {
+            result.pulse += incoming_pulse(wave,point,raw_phase);
+        }
+        let phase = raw_phase + lag;
         let moment = amplitude * vec2(cos(phase), sin(phase));
         result.field += moment;
         result.rate += vec2(moment.y, -moment.x) * wave.omega;
@@ -146,6 +151,77 @@ struct SurfPoint {
     swash_rates: vec4<f32>, // slope xz, upward velocity, height change per metre of depth
     section_throw: vec2<f32>,
     phase_step: f32,
+    jet: vec4<f32>,
+    transport: vec3<f32>,
+    incident_phase: f32,
+}
+
+// Match the incident component before any bathymetry-dependent phase lag.
+// The pressure solution already contains the travel across the measured
+// reach. Using the shoaled phase again would refract a second time.
+fn incoming_pulse(wave: Component, point: vec2<f32>, raw_phase: f32) -> f32 {
+    let mismatch = wave.vector - surf.carrier.xy;
+    if surf.coarse.w == 0.0 || dot(mismatch,mismatch) >= 1e-12 ||
+         abs(wave.amplitude-surf.carrier.z) >= 0.00001 {return 0.0;}
+    let s = dot(point-surf.transect.xy,surf.transect.zw);
+    let at_entry = raw_phase + (surf.reach.y-s)*dot(wave.vector,surf.transect.zw);
+    return 1.0 + fract(-at_entry / SURF_TAU);
+}
+
+struct Pulse {
+    field: vec4<f32>,
+    fold: f32,
+    shed: f32,
+    hit: f32,
+    weight: f32,
+}
+
+fn pulse_at(s: f32, phase: f32, depth: f32) -> Pulse {
+    let span = surf.reach.z * surf.reach.w;
+    let guard = 9.81 / (surf.carrier.w * surf.carrier.w);
+    let window = smoothstep(0.0, guard, s-surf.reach.y) * smoothstep(0.0, 0.5*guard, span-s);
+    var result: Pulse;
+    if window == 0.0 {return result;}
+    let uv = vec2(s/surf.reach.z,phase*surf.coarse.w);
+    let a = vec2<i32>(floor(uv)) + vec2(0,i32(surf.jet.w));
+    let f = fract(uv);
+    let left = mix(textureLoad(breaker_section,a,0), textureLoad(breaker_section,a+vec2(0,1),0), f.y);
+    let right = mix(textureLoad(breaker_section,a+vec2(1,0),0),textureLoad(breaker_section,a+vec2(1,1),0),f.y);
+    let field = mix(left,right,f.x);
+    let stretch = 1.0 + (right.x-left.x)/surf.reach.z;
+    result.field = field;
+    result.weight = window;
+    // The overturn and the first collision are observed by the solver.
+    // Carry white water along the surge for the time a gravity-driven jet
+    // of this speed can remain in flight.
+    let airborne = smoothstep(0.0, surf.carrier.z, field.y);
+    // A free crest can throw water before its leading edge has turned.
+    // Use excess kinetic head on the exposed, descending side for spray.
+    // A reversed tangent belongs to the inside of the breaking sheet.
+    let kinetic=field.z*max(0.0,field.z);
+    let excess=max(0.0,1.0-9.81*max(0.0,depth+field.y)/max(1e-6,kinetic));
+    let falling=smoothstep(0.0,0.5,(left.y-right.y)/surf.reach.z);
+    let outside = smoothstep(0.0,0.25,stretch);
+    result.fold = window * (1.0 - smoothstep(-0.15, 0.42, stretch)) * airborne;
+    result.shed = window * excess * falling * outside * airborne;
+    if surf.jet.x > 0.0 {
+        // The packet can spend several periods crossing the shoal.
+        // Match the newest impact, including the build-up across phase zero.
+        let period = SURF_TAU / surf.carrier.w;
+        let tap = surf.reach.z / surf.jet.x;
+        let age = fract(phase + (tap - surf.strike.x) / period) * period - tap;
+        let life = 2.0 * surf.jet.x / 9.81;
+        let speed = max(0.0,field.z);
+        let hit = s + field.x - surf.strike.y - age * speed;
+        let width = max(surf.jet.y, surf.reach.z);
+        let source = 1.0 - smoothstep(0.24 * width, width, abs(hit));
+        result.hit = source * window * smoothstep(0.0, tap, age) * (1.0-smoothstep(tap,life,age));
+    }
+    return result;
+}
+
+fn plunging_lip(sample: SurfPoint) -> f32 {
+    return max(0.48 * sample.jet.z, sample.jet.w);
 }
 
 fn breaking_strength(sample: SurfPoint) -> f32 {
@@ -153,6 +229,7 @@ fn breaking_strength(sample: SurfPoint) -> f32 {
 }
 
 fn breaking_face(sample: SurfPoint) -> f32 {
+    if surf.coarse.w>0.0 {return plunging_lip(sample);}
     return breaking_strength(sample) * smoothstep(-0.10, 0.30, sample.phase) *
         (1.0 - smoothstep(0.55, 0.90, sample.phase));
 }
@@ -279,7 +356,7 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     let ratio = column.ratio;
     let contour = column.contour;
     let support = column.support;
-    let inner = column.inner;
+    var inner = column.inner;
     let field = ordinary.field;
     let variance = ordinary.variance;
     var horizontal = ordinary.horizontal;
@@ -289,7 +366,7 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     let scale = min(1.0, 0.6 * max(0.0, depth + swash) / max(4.0 * sqrt(variance), 1.0e-30));
     let gradient = field.x * ordinary.re_vector + field.y * ordinary.im_vector;
     let gradient_length = length(gradient);
-    let direction = gradient / max(gradient_length, 1.0e-20);
+    var direction = gradient / max(gradient_length, 1.0e-20);
     let phase_step = gradient_length / max(dot(field, field), 1.0e-20);
     var height = field.x;
     var lip = 0.0;
@@ -313,6 +390,25 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     height *= scale;
     horizontal *= scale;
     section_throw *= scale;
+    var jet = vec4(0.0);
+    var transport = vec3(0.0);
+    var face_index = index;
+    if ordinary.pulse >= 1.0 && abs(row.water.x-surf.reach.x)<0.0001 && depth>0.0 {
+        let axis = surf.transect.zw;
+        let pulse = pulse_at(dot(point-surf.transect.xy,axis),ordinary.pulse-1.0, depth);
+        let w = pulse.weight * smoothstep(0.0,surf.reach.z,depth) * clamp(row.gains.x,0.0,1.0);
+        inner *= 1.0-w;
+        fade = mix(fade,1.0,w);
+        direction = mix(direction, axis, w);
+        height = mix(height,pulse.field.y,w);
+        horizontal = mix(horizontal,pulse.field.x*axis,w);
+        section_throw = mix(section_throw,pulse.field.x*axis,w);
+        height_dt = mix(height_dt,pulse.field.w,w);
+        lip = mix(lip,pulse.fold,w);
+        jet = vec4(pulse.field.zw,pulse.shed,pulse.hit);
+        transport = vec3(pulse.field.zw, w*(1.0-inner));
+        face_index = 1.0 + 0.35*pulse.fold + pulse.hit;
+    }
     var short_weight = 1.0;
     if support > 0.0 {
         horizontal *= 1.0 - inner;
@@ -332,7 +428,7 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
             let displaced = map_cell(point + horizontal);
             if displaced.inside {
                 thickness = row.water.x - displaced.bed + height;
-                let merge = support * smoothstep(0.35, 0.45, ratio);
+                let merge = support * smoothstep(0.35, 0.45, ratio)*(1.0-transport.z);
                 let lift = merge * (swash_wet_floor(thickness, swash) - thickness);
                 height += lift;
                 thickness += lift;
@@ -340,7 +436,7 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
         }
         short_weight = contour_short_weight(depth, swash, contour.z, thickness);
     }
-    return SurfPoint(vec3(horizontal.x, height, horizontal.y), index, phase,
+    return SurfPoint(vec3(horizontal.x, height, horizontal.y), face_index, phase,
         variance * (1.0 - scale * scale), variance, direction, fade, lip, short_weight,
-        vec4(slope, height_dt, height_per_depth), section_throw, phase_step);
+        vec4(slope, height_dt, height_per_depth), section_throw, phase_step,jet,transport,ordinary.pulse);
 }

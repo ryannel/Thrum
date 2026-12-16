@@ -41,6 +41,7 @@ pub(super) struct Rain {
     recorded_time: f64,
     pub(super) pending: bool,
     active: bool,
+    ceiling: RingCeiling,
     streak_intensity: f32,
     pub(super) recorded_drops: [usize; 2],
 }
@@ -48,8 +49,11 @@ pub(super) struct Rain {
 impl Rain {
     pub(super) const STREAK_COUNT: u32 = 3200;
 
-    pub(super) fn active(&self) -> bool {
-        self.active
+    pub(super) fn height_bound(&self) -> f64 {
+        // The schedule (including a held field) already knows whether the
+        // previous rain can still be present. The instantaneous flux does not.
+        self.ceiling
+            .height(self.active, self.bands.peak_tile_drops())
     }
 
     pub(super) fn streak_intensity(&self) -> f32 {
@@ -168,6 +172,7 @@ impl Rain {
             last_time: None,
             pending: false,
             active: false,
+            ceiling: RingCeiling::new(model),
             streak_intensity: 0.0,
             recorded_time: 0.0,
             recorded_drops: [0; 2],
@@ -319,5 +324,46 @@ mod tests {
                 streak
             )],
         );
+    }
+}
+
+/// Maximum contribution of one drop to a sampled height. The immutable
+/// table is normalized by its largest response across all classes before
+/// the half-float conversion. Bilinear filtering and mip averages are convex.
+pub(super) struct RingCeiling(f64);
+impl RingCeiling {
+    pub(super) fn new(model: &RainBands) -> Self {
+        let table = model.table();
+        let mut largest = 0.0_f64;
+        for value in table.classes.iter().flat_map(|class| &class.height) {
+            if !value.is_finite() {
+                return Self(f64::INFINITY);
+            }
+            largest = largest.max(value.abs());
+        }
+        let response = table
+            .depth_response
+            .iter()
+            .map(|row| row[1].abs())
+            .fold(1.0_f64, f64::max);
+        // Exposure and the soft birth threshold can only reduce the weight.
+        // Include unit response beyond the bed and rounding through the mips.
+        Self(1.025 * largest * response + 1.0e-6)
+    }
+
+    pub(super) fn height(&self, active: bool, counts: [usize; 2]) -> f64 {
+        if !active {
+            return 0.;
+        }
+        let Some(n) = counts[0]
+            .checked_add(counts[1])
+            .and_then(|n| u32::try_from(n).ok())
+        else {
+            return f64::INFINITY;
+        };
+        if !self.0.is_finite() {
+            return f64::INFINITY;
+        }
+        f64::from(n) * self.0 + 2.0e-6
     }
 }

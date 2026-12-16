@@ -1,17 +1,6 @@
 @group(2) @binding(40) var<storage, read> caustic_rays: array<vec4<f32>>;
 @group(2) @binding(41) var<storage, read_write> prepared_caustic_rays: array<vec4<f32>>;
 
-fn caustic_grid_scale(rung: u32) -> u32 {
-    let rung_scale = u32(rung >= HALF_RESOLUTION_START) + u32(rung >= QUARTER_RESOLUTION_START);
-    return max(rung_scale, caustic_draw.quality.x);
-}
-
-fn caustic_width(scale: u32) -> u32 {
-    return (512u >> scale) + 33u;
-}
-
-const CAUSTIC_RAY_OFFSETS = array(0u, 545u * 545u, 545u * 545u + 289u * 289u, 545u * 545u + 289u * 289u + 161u * 161u);
-
 fn caustic_rest(vertex: u32, scale: u32, spacing: f32) -> vec2<f32> {
     let width = caustic_width(scale);
     let node = vec2(vertex % width, vertex / width);

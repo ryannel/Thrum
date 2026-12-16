@@ -11,11 +11,40 @@ struct ShoreBirth {
 
 fn surf_component(index: u32) -> Component { return column_component(index); }
 
+// Discharge from the collapsing pocket in metres of gas per second.
+// Convolve its measured horizontal moments with the receiving cell.
+// Both levels sample the same world location, even when the lip is
+// metres ahead of its original material coordinate.
+fn vent_rate(row:i32, s:f32, spacing:f32) -> vec2<f32> {
+    let v=textureLoad(breaker_section,vec2(i32(surf.reach.w)+2,i32(surf.jet.w)+row),0);
+    if v.x<=0.0 {return vec2(0.0);}
+    let sigma=sqrt(v.z*v.z+spacing*spacing/12.0);
+    let r=(s-v.y)/sigma;
+    let rate=v.x*exp(-0.5*r*r)/(sqrt(SURF_TAU)*sigma);
+    return vec2(rate,rate*v.w);
+}
+
+fn cavity_discharge(sample:SurfPoint,point:vec2<f32>,spacing:f32) -> vec2<f32>{
+    if sample.incident_phase<1.0 || surf.jet.x<=0.0 || sample.transport.z<=0.0 {return vec2(0.0);}
+    let period=SURF_TAU/surf.carrier.w;
+    let phase=sample.incident_phase-1.0;
+    let age=fract(phase-surf.strike.x/period)*period;
+    if age>0.5*period {return vec2(0.0);}
+    let t=fract(phase-0.5/surf.coarse.w)*surf.coarse.w;
+    let j=i32(floor(t));
+    let s=dot(point-surf.transect.xy,surf.transect.zw);
+    let source=mix(vent_rate(j,s,spacing),vent_rate(j+1,s,spacing),fract(t));
+    return vec2(sample.transport.z*source.x,source.y/max(source.x,0.00001));
+}
+
 @compute @workgroup_size(8, 8)
 fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
     let level = id.z;
     let local = vec2<i32>(id.xy);
     if !foam_inside(local) { return; }
+    if SHORE_SPRAY && surf.jet.x>0.0 && level==0u && id.y<RIM_SAMPLES {
+        emit_rim(id.xy);
+    }
     let spacing = FOAM_SPACING[level];
     let point = (vec2<f32>(foam_settings.origins[level].xy + local) + 0.5) * spacing;
     let answer = map_sample(point);
@@ -59,13 +88,23 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
                 }
                 let short_loss = lost_wave_power(vec4(0.0, answer.row.gains.yzw),
                     vec4(0.0, gains.yzw), water.heights);
-                let distributed = 0.39 * (short_loss + sample.loss);
+                let aeration = select(1.0, mix(0.018, 0.40, smoothstep(1.56, 2.36, sample.index)),
+                    surf.coarse.w > 0.0);
+                let distributed = 0.39 * (short_loss + sample.loss * aeration);
                 // Phase increases shoreward. A falling face lies just ahead
                 // of its crest; restrict neighbours to that same face.
                 let direction = round(sample.direction * select(-1.0, 1.0, sample.phase < 0.55));
-                birth.rates = vec4(distributed, distributed * 0.22,
-                    sample.loss * 0.39 * breaking_strength(sample), breaking_face(sample));
+                let discharge=cavity_discharge(sample,point,spacing);
+                // Optical stock densities, not additional liquid mass.
+                // A column equivalent of 12 cm of escaping air renews
+                // one e-fold of entrained stock. Foam renews more slowly.
+                let entrained=discharge.x/0.12;
+                birth.rates = vec4(distributed+0.38*entrained, distributed * 0.22+entrained,
+                    sample.loss * 0.39 * aeration * breaking_strength(sample), breaking_face(sample));
                 birth.face = vec4(direction, sample.phase, sample.lip);
+                if SHORE_SPRAY {
+                    emit_shore_spray(level, local, point, sample, answer.row.water.x, current,discharge);
+                }
             }
         }
     }

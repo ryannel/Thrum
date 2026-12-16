@@ -7,6 +7,11 @@ struct SurfRecord {
     controls: vec4<f32>, // lag floor, ratio, cut cell, column tolerance
     bounds: vec4<f32>, // max throw, first throw index, minimum body level, first contour plane
     coarse: vec4<f32>, // fine cells per coarse cell, margin floor, bend factor
+    transect: vec4<f32>, // offshore point, cross-shore unit axis
+    carrier: vec4<f32>, // incident vector, amplitude, angular frequency
+    reach: vec4<f32>, // datum, entry, spacing, panels
+    strike: vec4<f32>, // first contact time, station, elevation, speed
+    jet: vec4<f32>, // fall speed, void span, spectral columns, spectral rows
     bodies: array<ShoreBody, BODY_LIMIT>,
     shoaling: array<vec4<f32>, SHOALING_ROWS>,
 }

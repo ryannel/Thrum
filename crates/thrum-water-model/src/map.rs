@@ -1,5 +1,6 @@
 use crate::{Bed, Gauge, Hollows, HollowsProfile, WaterError};
 use std::collections::VecDeque;
+mod sills;
 use std::sync::Arc;
 
 /// Bounded additive stage in metres.
@@ -144,11 +145,15 @@ pub struct MapSample {
 #[derive(Clone)]
 pub struct Map {
     pub(crate) bed: Arc<Bed>,
-    pub(crate) bodies: Vec<Body>,
+    pub(crate) bodies: Vec<Arc<Body>>,
     pub(crate) profile: Profile,
     pub(crate) surf: Option<Arc<crate::surf::Surf>>,
     // Each margin centre remembers the water centre whose row it carries.
     pub(crate) support: Vec<Arc<[Option<usize>]>>,
+    // The sea and a basin read the displayed level directly. Only chart
+    // bank continuations need the endpoint that supplied their origins.
+    bank_tick: Option<Arc<Self>>,
+    sills: Vec<Option<Arc<[f64]>>>,
     // Upper brink centres that bound each receiving chart on its uphill side.
     brink_banks: Vec<Arc<[usize]>>,
     brink_lips: Arc<[usize]>,
@@ -163,7 +168,10 @@ pub struct Map {
     pub(crate) flow: Option<crate::FlowBands>,
     pub(crate) flow_enabled: bool,
     pub(crate) rivers_enabled: bool,
-    pub(crate) rivers: Vec<crate::River>,
+    pub(crate) rivers: Vec<Arc<crate::River>>,
+    // A spring owns its live gauge here. Display interpolation can move it
+    // without copying the immutable velocity and wetting grids.
+    pub(crate) spring_stages: Vec<Option<Stage>>,
     // Each body's river and chart index, for a river's chart.
     pub(crate) sampled: Vec<Option<(usize, usize)>>,
     pub(crate) spatial_revision: u64,
@@ -192,6 +200,29 @@ impl Map {
         &self.support[body]
     }
 
+    /// Lowest connecting water level for each centre of a moving basin.
+    /// Strictly above the sill means wet. Centres inaccessible over the
+    /// declared range have infinite sills. Other bodies have no table.
+    #[must_use]
+    pub fn basin_sills(&self, body: usize) -> Option<&[f64]> {
+        self.sills.get(body)?.as_deref()
+    }
+
+    /// The row carried by one wet origin on the margin. A displayed chart
+    /// retains the rows and support of its tick as its interior interpolates.
+    ///
+    /// # Panics
+    /// The body and origin must name a prepared body and a valid bed centre.
+    #[must_use]
+    pub fn origin_row(&self, body: usize, origin: usize) -> Row {
+        let source = if matches!(self.bodies[body].kind, BodyKind::Chart(_)) {
+            self.bank_tick.as_deref().unwrap_or(self)
+        } else {
+            self
+        };
+        source.row(body, self.bed.point(origin))
+    }
+
     /// Upper brink centres next to this receiving chart, in bed index order.
     pub fn brink_banks(&self, body: usize) -> &[usize] {
         &self.brink_banks[body]
@@ -204,7 +235,7 @@ impl Map {
 
     /// Read a body's authored declaration and current stage without duplicating its authority.
     pub fn body(&self, index: usize) -> Option<&Body> {
-        self.bodies.get(index)
+        self.bodies.get(index).map(AsRef::as_ref)
     }
     /// Validate declarations over their stage ranges and prepare initial connectivity.
     /// # Errors
@@ -232,10 +263,12 @@ impl Map {
         }
         let mut map = Self {
             bed: Arc::new(bed),
-            bodies,
+            bodies: bodies.into_iter().map(Arc::new).collect(),
             profile,
             surf: None,
             support: Vec::new(),
+            bank_tick: None,
+            sills: Vec::new(),
             brink_banks: Vec::new(),
             brink_lips: Arc::new([]),
             clamped_stages: 0,
@@ -247,6 +280,7 @@ impl Map {
             flow_enabled: true,
             rivers_enabled: true,
             rivers: Vec::new(),
+            spring_stages: Vec::new(),
             sampled: Vec::new(),
             spatial_revision: 0,
             hollow_revision: 0,
@@ -256,15 +290,20 @@ impl Map {
         map.sampled = vec![None; map.bodies.len()];
         map.validate_inputs()?;
         map.prepare_brink_banks();
+        map.sills = map
+            .bodies
+            .iter()
+            .map(|body| sills::prepare(&map.bed, &map.bodies, body))
+            .collect();
         let stages: Vec<_> = map.bodies.iter().map(|b| b.stage.value).collect();
         for b in &mut map.bodies {
-            b.stage.value = b.stage.min;
+            Arc::make_mut(b).stage.value = b.stage.min;
         }
         let minimum_fills: Vec<_> = (0..map.bodies.len()).map(|id| map.flood(id)).collect();
         // At maximum stages all possible basin connectivity is included. Chart containment
         // is also tested at minima and maxima of each joined row, independently below.
         for b in &mut map.bodies {
-            b.stage.value = b.stage.max;
+            Arc::make_mut(b).stage.value = b.stage.max;
         }
         map.rebuild();
         map.validate_topology()?;
@@ -283,7 +322,7 @@ impl Map {
             })
             .collect();
         for (b, s) in map.bodies.iter_mut().zip(stages) {
-            b.stage.value = s;
+            Arc::make_mut(b).stage.value = s;
         }
         map.rebuild();
         Ok(map)
@@ -329,8 +368,8 @@ impl Map {
             self.clamped_stages += 1;
         }
         if b.stage.value.to_bits() != value.to_bits() {
-            b.stage.value = value;
-            self.rebuild();
+            Arc::make_mut(b).stage.value = value;
+            self.refresh_levels(|id| id == body);
         }
         Ok(())
     }
@@ -355,6 +394,30 @@ impl Map {
         stages: &[f64],
         gauges: &[Option<f64>],
     ) -> Result<Self, WaterError> {
+        self.sample_levels(stages, gauges, false)
+    }
+
+    /// Sample continuous levels over this tick's existing wet support.
+    /// Only the presentation step uses this. Simulation and arbitrary stage
+    /// edits use [Self::sample_stages_and_gauges] for full connectivity.
+    /// A basin's actual wet area still follows its connecting sills exactly.
+    ///
+    /// # Errors
+    /// As [Self::sample_stages_and_gauges].
+    pub fn display_stages(
+        &self,
+        stages: &[f64],
+        gauges: &[Option<f64>],
+    ) -> Result<Self, WaterError> {
+        self.sample_levels(stages, gauges, true)
+    }
+
+    fn sample_levels(
+        &self,
+        stages: &[f64],
+        gauges: &[Option<f64>],
+        display: bool,
+    ) -> Result<Self, WaterError> {
         if stages.len() != self.bodies.len() || stages.iter().any(|value| !value.is_finite()) {
             return Err(WaterError::new("stage sample", "invalid stage values"));
         }
@@ -363,34 +426,48 @@ impl Map {
         for (body, &stage) in sample.bodies.iter_mut().zip(stages) {
             if !matches!(body.kind, BodyKind::Hollows(_)) {
                 let stage = stage.clamp(body.stage.min, body.stage.max);
-                changed |= stage.to_bits() != body.stage.value.to_bits();
-                body.stage.value = stage;
+                if stage.to_bits() != body.stage.value.to_bits() {
+                    changed = true;
+                    Arc::make_mut(body).stage.value = stage;
+                }
             }
         }
         for (id, value) in gauges.iter().copied().enumerate() {
             let Some(value) = value else { continue };
-            let Some(river) = sample.rivers.get_mut(id).filter(|_| value.is_finite()) else {
+            let Some(river) = sample.rivers.get(id).filter(|_| value.is_finite()) else {
                 return Err(WaterError::new("stage sample", "invalid river gauge"));
             };
-            let Gauge::Stage(gauge) = &mut river.gauge else {
+            let Some(gauge) = &mut sample.spring_stages[id] else {
                 return Err(WaterError::new(
                     &river.name,
                     "gauge follows its source body",
                 ));
             };
             let bounded = value.clamp(gauge.min, gauge.max);
-            changed |= bounded.to_bits() != gauge.value.to_bits();
-            gauge.value = bounded;
-        }
-        if changed {
-            sample.spatial_revision = sample.spatial_revision.wrapping_add(1);
-            for (id, body) in sample.bodies.iter().enumerate() {
-                if body.stage.value.to_bits() != self.bodies[id].stage.value.to_bits()
-                    || matches!(body.kind, BodyKind::Chart(_))
-                {
-                    sample.support[id] = sample.build_support(id);
-                }
+            if bounded.to_bits() != gauge.value.to_bits() {
+                changed = true;
+                gauge.value = bounded;
             }
+        }
+        if display {
+            if changed && sample.bank_tick.is_none() {
+                sample.bank_tick = Some(Arc::new(self.clone()));
+            }
+        } else if sample.bank_tick.is_some() {
+            sample.rebuild();
+        } else if changed {
+            let changed: Vec<_> = sample
+                .bodies
+                .iter()
+                .enumerate()
+                .map(|(id, body)| {
+                    body.stage.value.to_bits() != self.bodies[id].stage.value.to_bits()
+                        || sample.river_of(id).is_some_and(|(river, _)| {
+                            sample.gauge(river).to_bits() != self.gauge(river).to_bits()
+                        })
+                })
+                .collect();
+            sample.refresh_levels(|id| changed[id]);
         }
         Ok(sample)
     }
@@ -426,8 +503,13 @@ impl Map {
             .zip(&gains)
             .any(|(body, gains)| body.gains.map(f64::to_bits) != gains.map(f64::to_bits))
         {
-            for (body, gains) in self.bodies.iter_mut().zip(gains) {
-                body.gains = gains;
+            for (id, (body, gains)) in self.bodies.iter_mut().zip(gains).enumerate() {
+                if body.gains.map(f64::to_bits) != gains.map(f64::to_bits) {
+                    Arc::make_mut(body).gains = gains;
+                    if let Some(bank) = &mut self.bank_tick {
+                        Arc::make_mut(bank).set_wave_gains(id, gains)?;
+                    }
+                }
             }
             self.spatial_revision = self.spatial_revision.wrapping_add(1);
         }
@@ -438,6 +520,7 @@ impl Map {
     /// # Errors
     /// Refuses unknown bodies or gains outside the finite unit interval.
     pub fn set_wave_gains(&mut self, body: usize, gains: [f64; 4]) -> Result<(), WaterError> {
+        let id = body;
         let body = self
             .bodies
             .get_mut(body)
@@ -449,7 +532,10 @@ impl Map {
             ));
         }
         if body.gains.map(f64::to_bits) != gains.map(f64::to_bits) {
-            body.gains = gains;
+            Arc::make_mut(body).gains = gains;
+            if let Some(bank) = &mut self.bank_tick {
+                Arc::make_mut(bank).set_wave_gains(id, gains)?;
+            }
             self.spatial_revision = self.spatial_revision.wrapping_add(1);
         }
         Ok(())
@@ -479,17 +565,27 @@ impl Map {
             let row = self.supported_row(id, point);
             let supported = weights.is_some_and(|w| {
                 w.iter().any(|&(i, a)| {
-                    a > 0.0
-                        && self.support[id][i].is_some_and(|origin| {
-                            let level = self.row(id, self.bed.point(origin)).level;
-                            if matches!(b.kind, BodyKind::Basin { .. })
-                                && bed.is_some_and(|height| height < row.level)
-                            {
-                                self.bed.wet_reaches(i, w, level)
-                            } else {
-                                self.bed.reaches(i, w, level)
-                            }
-                        })
+                    if a <= 0.0 {
+                        return false;
+                    }
+                    let mut origin = self.support[id][i];
+                    if self.bed.heights[i] < row.level {
+                        if let Some(sills) = self.basin_sills(id) {
+                            origin = (sills[i] < row.level).then_some(i);
+                        } else if matches!(b.kind, BodyKind::Sea) {
+                            origin = Some(i);
+                        }
+                    }
+                    origin.is_some_and(|origin| {
+                        let level = self.origin_row(id, origin).level;
+                        if matches!(b.kind, BodyKind::Basin { .. })
+                            && bed.is_some_and(|height| height < row.level)
+                        {
+                            self.bed.wet_reaches(i, w, level)
+                        } else {
+                            self.bed.reaches(i, w, level)
+                        }
+                    })
                 })
             });
             // A chart declares its water pointwise; it has no seeded component.
@@ -545,7 +641,7 @@ impl Map {
                     && w > 0.0
                 {
                     total += w;
-                    row = row.mix(self.row(id, self.bed.point(origin)), w / total);
+                    row = row.mix(self.origin_row(id, origin), w / total);
                 }
             }
         }
@@ -785,6 +881,11 @@ impl Map {
             return vec![false; n];
         }
         let level = b.level + stage;
+        if let Some(sills) = self.basin_sills(id)
+            && stage <= b.stage.max
+        {
+            return sills.iter().map(|&sill| sill < level).collect();
+        }
         let blocked = |i| {
             self.bodies
                 .iter()
@@ -817,7 +918,63 @@ impl Map {
         wet
     }
 
+    /// Rebuild the closure of a level change. A chart reads its gauge source
+    /// and all joined ends. A basin's chart exclusion uses the immutable
+    /// footprint, so its support cannot change when a chart's level moves.
+    pub(crate) fn refresh_levels(&mut self, changed: impl Fn(usize) -> bool) {
+        if self.bank_tick.is_some() {
+            self.rebuild();
+            return;
+        }
+        self.spatial_revision = self.spatial_revision.wrapping_add(1);
+        let mut dirty: Vec<_> = (0..self.bodies.len()).map(changed).collect();
+        loop {
+            let mut propagated = false;
+            for (id, body) in self.bodies.iter().enumerate() {
+                let BodyKind::Chart(chart) = &body.kind else {
+                    continue;
+                };
+                if dirty[id] {
+                    continue;
+                }
+                let upstream =
+                    self.river_of(id)
+                        .is_some_and(|(index, _)| match self.rivers[index].gauge {
+                            Gauge::Body(body) | Gauge::Chart { body, .. } => dirty[body],
+                            Gauge::Stage(_) => false,
+                        });
+                if upstream
+                    || chart
+                        .ends
+                        .iter()
+                        .any(|end| !end.is_brink() && dirty[end.body])
+                {
+                    dirty[id] = true;
+                    propagated = true;
+                }
+            }
+            if !propagated {
+                break;
+            }
+        }
+        for (id, changed) in dirty.into_iter().enumerate() {
+            if changed {
+                self.support[id] = self.build_support(id);
+            }
+        }
+    }
+
+    pub(crate) fn refresh_gauge(&mut self, river: usize) {
+        let charts: Vec<_> = self.rivers[river]
+            .charts
+            .iter()
+            .map(|chart| chart.body)
+            .collect();
+        self.refresh_levels(|id| charts.contains(&id));
+    }
+
     pub(crate) fn rebuild(&mut self) {
+        self.bank_tick = None;
         self.spatial_revision = self.spatial_revision.wrapping_add(1);
         self.support = (0..self.bodies.len())
             .map(|id| self.build_support(id))
@@ -825,35 +982,58 @@ impl Map {
     }
 
     fn build_support(&self, id: usize) -> Arc<[Option<usize>]> {
-        let wet = self.flood(id);
-        let mut origins: Vec<_> = wet
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| w.then_some(i))
-            .collect();
-        let mut q: VecDeque<_> = wet
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &w)| w.then_some(i))
-            .collect();
-        while let Some(i) = q.pop_front() {
-            for (j, weights) in self.bed.connections(i) {
+        let mut origins = vec![None; self.bed.heights.len()];
+        let body = &self.bodies[id];
+        // The level belongs to the wet origin, even across a long dry
+        // margin. Carry it with the frontier. Never query a row per edge.
+        let mut q = VecDeque::new();
+        let mixed = self.bracket_of(id);
+        if let BodyKind::Chart(chart) = &body.kind {
+            let direct = self.bed.exact_centres && chart.ends.iter().all(End::is_brink);
+            for (i, &inside) in chart.footprint.iter().enumerate() {
+                if !inside {
+                    continue;
+                }
+                let level = if direct {
+                    mixed.map_or_else(
+                        || body.stage.value + chart.levels[i],
+                        |(samples, gauges, at)| {
+                            samples.cell(gauges, at, i, self.bed.heights[i]).level
+                        },
+                    )
+                } else {
+                    self.row(id, self.bed.point(i)).level
+                };
+                if self.bed.heights[i] < level {
+                    origins[i] = Some(i);
+                    q.push_back((i, level));
+                }
+            }
+        } else if !matches!(body.kind, BodyKind::Hollows(_)) {
+            let level = body.level + body.stage.value;
+            let wet = self.still_fill(id, body.stage.value);
+            for (i, inside) in wet.into_iter().enumerate() {
+                if inside {
+                    origins[i] = Some(i);
+                    q.push_back((i, level));
+                }
+            }
+        }
+        while let Some((i, level)) = q.pop_front() {
+            for j in self.bed.adjacent(i) {
+                if origins[j].is_some() {
+                    continue;
+                }
                 let h = self.bed.heights[j];
-                let row = self.row(
-                    id,
-                    self.bed
-                        .point(origins[i].expect("queued centre has origin")),
-                );
-                if origins[j].is_none()
-                    && !self.waits(id, j)
+                if h >= level
+                    && h <= level + self.profile.margin_height
+                    && !mixed.is_some_and(|(chart, gauges, at)| chart.waits(gauges, at, j, h))
                     && (self.brink_lips.binary_search(&j).is_err()
                         || matches!(&self.bodies[id].kind, BodyKind::Chart(c) if c.footprint[j]))
-                    && h >= row.level
-                    && self.bed.reaches(i, weights, row.level)
-                    && h <= row.level + self.profile.margin_height
+                    && self.bed.reaches(i, self.bed.connection(i, j), level)
                 {
                     origins[j] = origins[i];
-                    q.push_back(j);
+                    q.push_back((j, level));
                 }
             }
         }
@@ -864,16 +1044,16 @@ impl Map {
     pub(crate) fn check_banks(&mut self) -> Result<(), WaterError> {
         let stages: Vec<_> = self.bodies.iter().map(|b| b.stage.value).collect();
         for b in &mut self.bodies {
-            b.stage.value = b.stage.min;
+            Arc::make_mut(b).stage.value = b.stage.min;
         }
         let minimum_fills: Vec<_> = (0..self.bodies.len()).map(|id| self.flood(id)).collect();
         for b in &mut self.bodies {
-            b.stage.value = b.stage.max;
+            Arc::make_mut(b).stage.value = b.stage.max;
         }
         self.rebuild();
         let held = self.validate_banks(&minimum_fills);
         for (b, s) in self.bodies.iter_mut().zip(stages) {
-            b.stage.value = s;
+            Arc::make_mut(b).stage.value = s;
         }
         self.rebuild();
         held

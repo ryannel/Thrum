@@ -119,6 +119,37 @@ mod held_answer {
     }
 
     #[test]
+    fn early_and_held_answers_carry_wake_and_surface_together() {
+        use bytemuck::Zeroable;
+        let mailbox = mailbox();
+        publish(&mailbox, 1, 0, 3.0);
+        let revision = mailbox.map.lock().expect("map").query_revision();
+        {
+            let mut state = mailbox.state.lock().expect("query");
+            let body = state.ready.get_mut(&(1, 1)).expect("posted");
+            let point = &mut body.answers.points[0];
+            point.point.use_tick = 3;
+            point.sources[4] = Some(1.0);
+            point.wake_height = 1.0;
+            body.predictions.push(super::super::MapPrediction::new(
+                revision,
+                None,
+                [false; 3],
+                [super::CascadeSample::zeroed(); 3],
+                [0.0; 3],
+                [1.0, 0.0, 0.0, -0.5],
+                None,
+            ));
+        }
+        for tick in 2..6 {
+            let answer = mailbox.drain(endpoint(tick), STEP);
+            let point = answer[0].points[0];
+            let incident = point.surface.sample.height - f64::from(point.wake_height);
+            assert!((incident - 2.0).abs() < 1e-8);
+        }
+    }
+
+    #[test]
     fn held_answer_allows_an_undelivered_result_on_a_repeated_drain() {
         for publish_before_first_drain in [false, true] {
             let mailbox = mailbox();

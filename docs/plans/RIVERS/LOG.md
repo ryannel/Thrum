@@ -758,3 +758,14 @@
 - 2026-12-14 Main `gpu-tests` diagnosis: `water-scene::flow_bands_gpu map_without_flow_keeps_the_pre_wp5_graph_and_storage` has failed on main since `0fa2a6818ebb` (`WATERS` WP36), which added `hulls: [[f32; 4]; 16]` (`512` bytes across `crest_now` and `crest_before`) to shared `Parameters` and `"accepted water parameters"` (`1248` vs `736` bytes) on all profiles with or without flow.
   Planned WP20 ahead of WP16 with empty `depends_on` so it starts immediately without waiting on round one, updating `opt_out` for the 512-byte shared crest hull arrays and asserting equal parameter buffer sizes with and without `flow_bands`, keeping `flow-opt-out-pre-wp5.json` and all looks unchanged ([design](DESIGN.md#hull-clearance-in-the-flow-opt-out-receipt-wp20)).
 - 2026-12-15 WP20: Updated `opt_out` in `examples/water/tests/flow_bands_gpu.rs` to account for the 512-byte (`2 * 16 * 16`) `Crests` hull-clearance arrays in `"water parameters"` and `"accepted water parameters"` and assert equal byte sizes for both buffers with and without `flow_bands`, leaving `flow-opt-out-pre-wp5.json`, all shaders, production code, and `water-scene`'s device test count unchanged. Verified all three `flow_bands_gpu` cases pass on Metal via `./dev gpu-tests` ([evidence](../../../.orchestrate/evidence/RIVERS/WP20/WP20.1.md)).
+
+- 16 December 2026. Added the [routed reach](DESIGN.md#the-routed-reach), retained manual
+  stage control and checked the same surveyed current with its band registration off and on.
+  The closed spring retains only spill pools. The cold Alder file from four independent
+  workers matched the serial file byte for byte. The two observed cold preparations took
+  3.19 and 15.90 seconds respectively on an M3 Max under varying load. This is preparation
+  time, outside the per-frame budget.
+- Checked the intermediate flood and recession volumes against integrated bed columns and
+  the island spring against its supply ledger. A Chrome comparison of the submerged rock
+  isolated an air-side sun glint on the bed. The receiver now uses the submerged light
+  direction and dielectric contrast. The bank-walk and performance verdicts remain open.

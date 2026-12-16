@@ -4,6 +4,7 @@ use crate::{
     surf::SurfGpu,
 };
 use bytemuck::{Pod, Zeroable};
+use std::fmt::Write;
 use thrum_render::binding;
 use thrum_render::{
     contribution::{
@@ -22,6 +23,10 @@ const SPACING: [f32; 2] = [0.25, 2.0];
 const MAX_TICKS: u64 = 8;
 const STOCK_RECORDS: u64 = 4 * CELLS + 2;
 const SPRAY_SIDE: u32 = 32;
+// Each moving body or impact owns one workgroup. These banks are
+// independent of the scrolling windows that carry the foam field.
+const IMPACT_LIMIT: usize = 16;
+const FAN_COUNT: u32 = 64;
 const SPRAY_RECORD_BYTES: u64 = 32;
 const PASS: &str = "whitewater";
 const SURF_FIRST: u32 = 12;
@@ -78,6 +83,8 @@ struct Settings {
     components: [Component; COMPONENT_LIMIT],
     window: [u32; 4],
     hold: [f32; 4],
+    strikes: [[f32; 4]; IMPACT_LIMIT],
+    release: [[f32; 4]; IMPACT_LIMIT],
 }
 
 #[derive(Clone, Copy)]
@@ -94,6 +101,14 @@ struct Frame {
     side: u32,
     endpoints: [Endpoint; 2],
     report: Report,
+    spray_until: f64,
+}
+
+#[derive(PartialEq, Eq)]
+enum ContactWork {
+    Idle,
+    Draw,
+    EmitAndDraw,
 }
 
 pub(crate) struct Foam {
@@ -107,6 +122,10 @@ pub(crate) struct Foam {
     pipelines: [wgpu::ComputePipeline; 4],
     prepare_shore_births: Option<wgpu::ComputePipeline>,
     emit_spray: Option<wgpu::ComputePipeline>,
+    contact: Option<wgpu::ComputePipeline>,
+    contact_work: ContactWork,
+    shore_spray: bool,
+    shore_slots: u32,
     stock_source: Option<wgpu::Buffer>,
     committed: Option<Frame>,
     recorded: Option<Frame>,
@@ -148,7 +167,31 @@ fn transport_source(river: bool, plunge: bool) -> String {
 }
 
 impl Foam {
-    pub(crate) const SPRAY_COUNT: u32 = SPRAY_SIDE * SPRAY_SIDE;
+    const SPRAY_COUNT: u32 = SPRAY_SIDE * SPRAY_SIDE;
+    // One writer per 4×4 block, with separate fine and coarse windows.
+    const RIM_SAMPLES: u32 = 8;
+    const SHORE_SPRAY_COUNT: u32 = 2 * (SIDE / 4) * (SIDE / 4);
+    pub(crate) fn spray_draw(&self) -> (u32, u32) {
+        if self.shore_spray {
+            (6 * 6, self.shore_slots)
+        } else {
+            (6, Self::SPRAY_COUNT)
+        }
+    }
+
+    pub(crate) fn contact_visible(&self) -> bool {
+        self.contact_work != ContactWork::Idle
+    }
+    pub(crate) fn draw_contact(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.contact_visible() {
+            let first = self.spray_draw().1;
+            pass.draw(0..36, first..first + Self::contact_count());
+        }
+    }
+
+    fn contact_count() -> u32 {
+        u32::try_from(HULL_LIMIT + IMPACT_LIMIT).expect("bounded emitter count") * FAN_COUNT
+    }
 
     fn sample_prefix(surf: bool) -> String {
         let [fine, coarse] = SPACING;
@@ -158,8 +201,31 @@ impl Foam {
              const FOAM_STOCK_RECORDS: u32 = {STOCK_RECORDS}u;\n\
              const FOAM_HANDOFF_CELLS: u32 = {handoff_cells}u;\nconst FOAM_HANDOFF: bool = {surf};\n\
              const HULL_LIMIT: u32 = {HULL_LIMIT}u;\nconst COMPONENT_LIMIT: u32 = {COMPONENT_LIMIT}u;\n\
-             const SPRAY_SIDE: u32 = {SPRAY_SIDE}u;\n"
+             const IMPACT_LIMIT:u32 = {IMPACT_LIMIT}u;\nconst FAN_COUNT:u32 = {FAN_COUNT}u;\nconst SPRAY_SIDE: u32 = {SPRAY_SIDE}u;\n"
         ) + include_str!("../column/records.wgsl")
+    }
+
+    fn shore_source(surf: Option<&SurfGpu>, shore_spray: bool) -> String {
+        if let Some(surf) = surf {
+            SurfGpu::source(0, SURF_FIRST, surf.has_joins())
+                + &format!("const SHORE_SPRAY = {shore_spray};\n")
+                + &format!(
+                    "const RIM_START={}u; const RIM_SAMPLES={}u;\n",
+                    Self::SHORE_SPRAY_COUNT,
+                    Self::RIM_SAMPLES
+                )
+                + include_str!("spray_rim.wgsl")
+                + include_str!("spray_shore.wgsl")
+                + include_str!("shore.wgsl")
+        } else {
+            "fn foam_wet(_level: u32, _local: vec2<i32>, plain: bool) -> bool { return plain; }
+             fn stranded_shore(_local: vec2<i32>) -> bool { return false; }
+             fn shore_uprush(_level: u32, _local: vec2<i32>, plain: vec2<f32>) -> vec2<f32> { return plain; }
+             fn shore_rates(_level: u32, _local: vec2<i32>, loss: f32) -> vec2<f32> {
+                 return vec2(loss, 0.22 * loss);
+             }"
+            .to_owned()
+        }
     }
 
     fn source(surf: bool, waves: bool) -> String {
@@ -200,6 +266,32 @@ impl Foam {
         ]
     }
 
+    fn shore_capacity(shore_spray: bool, surf: Option<&SurfGpu>) -> u32 {
+        if !shore_spray {
+            0
+        } else if surf.is_some_and(SurfGpu::overturning) {
+            Self::SHORE_SPRAY_COUNT + Self::RIM_SAMPLES * SIDE
+        } else {
+            Self::SHORE_SPRAY_COUNT
+        }
+    }
+
+    fn spray_bytes(shore_slots: u32, enabled: bool, contact: bool) -> u64 {
+        let base = if shore_slots > 0 {
+            shore_slots
+        } else if enabled {
+            Self::SPRAY_COUNT
+        } else {
+            1
+        };
+        let count = if contact {
+            base + Self::contact_count()
+        } else {
+            base
+        };
+        SPRAY_RECORD_BYTES * u64::from(count)
+    }
+
     pub(crate) fn new(
         device: &DeviceSite,
         whitewater: Whitewater,
@@ -217,12 +309,10 @@ impl Foam {
     ) -> Self {
         use wgpu::BufferUsages as Usage;
         use wgpu::ShaderStages as Stages;
-        let spray_bytes = SPRAY_RECORD_BYTES
-            * if spray {
-                u64::from(Self::SPRAY_COUNT)
-            } else {
-                1
-            };
+        let shore_spray = spray && surf.is_some();
+        let contact_enabled = wake && spray;
+        let shore_slots = Self::shore_capacity(shore_spray, surf);
+        let spray_bytes = Self::spray_bytes(shore_slots, spray, contact_enabled);
         let stocks = buffer(
             device,
             "foam endpoints",
@@ -322,17 +412,7 @@ impl Foam {
             bind_group_layouts: &[Some(&group_layout)],
             immediate_size: 0,
         });
-        let shore = if let Some(surf) = surf {
-            SurfGpu::source(0, SURF_FIRST, surf.has_joins()) + include_str!("shore.wgsl")
-        } else {
-            "fn foam_wet(_level: u32, _local: vec2<i32>, plain: bool) -> bool { return plain; }
-             fn stranded_shore(_local: vec2<i32>) -> bool { return false; }
-             fn shore_uprush(_level: u32, _local: vec2<i32>, plain: vec2<f32>) -> vec2<f32> { return plain; }
-             fn shore_rates(_level: u32, _local: vec2<i32>, loss: f32) -> vec2<f32> {
-                 return vec2(loss, 0.22 * loss);
-             }"
-            .to_owned()
-        };
+        let shore = Self::shore_source(surf, shore_spray);
         let mut source = (include_str!("../field.wgsl").to_owned()
             + &Self::source(surf.is_some(), waves))
             .replace("@group(3)", "@group(0)")
@@ -356,11 +436,19 @@ impl Foam {
             }
             + &transport_source(flow.is_some(), plunge_births.is_some())
             + include_str!("step.wgsl");
-        if spray {
+        if spray && !shore_spray {
             source.push_str(include_str!("spray.wgsl"));
         }
+        if contact_enabled {
+            let first = if shore_spray {
+                shore_slots
+            } else {
+                Self::SPRAY_COUNT
+            };
+            writeln!(source, "\nconst CONTACT_START:u32={first}u;").expect("write contact start");
+            source.push_str(include_str!("contact_spray.wgsl"));
+        }
         if let Some((profile, first)) = flow {
-            use std::fmt::Write;
             source.push_str(&crate::flow::constants(profile, first));
             source.push_str(include_str!("flow.wgsl"));
             let [onset, full] = super::CHART_LOSS_BREAKING;
@@ -391,7 +479,8 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         let pipelines =
             previous.map_or_else(|| ENTRY_POINTS.map(pipeline), |foam| foam.pipelines.clone());
         let prepare_shore_births = surf.map(|_| pipeline("prepare_shore_births"));
-        let emit_spray = spray.then(|| pipeline("emit_crest_spray"));
+        let contact = contact_enabled.then(|| pipeline("emit_contact_spray"));
+        let emit_spray = (spray && !shore_spray).then(|| pipeline("emit_crest_spray"));
         Self {
             whitewater,
             stocks,
@@ -403,6 +492,10 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             pipelines,
             prepare_shore_births,
             emit_spray,
+            contact,
+            contact_work: ContactWork::Idle,
+            shore_spray,
+            shore_slots,
             stock_source: None,
             committed: None,
             recorded: None,
@@ -523,6 +616,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         long: &[thrum_sea_model::Component],
         chop: f64,
         seconds: f64,
+        hits: &[thrum_water_model::Impulse],
         budget: Budget,
     ) -> bool {
         // Retry the copy on a cancelled frame, before any resampling or step.
@@ -604,6 +698,9 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 generation: frame.generation,
                 side,
                 endpoints,
+                spray_until: previous
+                    .filter(|_| !reset)
+                    .map_or(f64::NEG_INFINITY, |p| p.spray_until),
                 report,
             });
             Some(endpoints)
@@ -667,6 +764,37 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
                 *out = body.into();
             }
         }
+        let mut active_contact = false;
+        if self.work == Work::Step {
+            let mut used = 0;
+            for (i, hit) in hits.iter().take(IMPACT_LIMIT).enumerate() {
+                let [x, z] = hit.place.map(|v| v as f32);
+                settings.strikes[i] = [x, z, hit.radius as f32, hit.vertical as f32];
+                let age = time.tick.saturating_sub(hit.tick) as f32 * tick_seconds;
+                let salt = (hit.id & 65535) as f32;
+                let slot = (time.tick as usize + i) % IMPACT_LIMIT;
+                settings.release[i] = [seconds as f32 - age, salt, slot as f32, 0.0];
+                used += 1;
+            }
+            settings.hold[3] = used as f32;
+            active_contact = self.contact.is_some()
+                && (used > 0 || page.0 == time.tick && page.1.iter().any(|b| b.drag_power > 0.0));
+            if active_contact && let Some(f) = &mut self.recorded {
+                f.spray_until = seconds + 1.1;
+            }
+        }
+        self.contact_work = if active_contact {
+            ContactWork::EmitAndDraw
+        } else if self.contact.is_some()
+            && self
+                .recorded
+                .or(self.committed)
+                .is_some_and(|f| f.spray_until >= seconds)
+        {
+            ContactWork::Draw
+        } else {
+            ContactWork::Idle
+        };
         queue.write_buffer(&self.settings, 0, bytemuck::bytes_of(&settings));
         reset && !time.capture
     }
@@ -676,7 +804,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     }
 
     pub(crate) fn has_spray(&self) -> bool {
-        self.emit_spray.is_some()
+        self.shore_spray || self.emit_spray.is_some()
     }
 
     /// Spray records follow the two stock banks. When that tail changes size,
@@ -705,6 +833,14 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         }
         pass.set_pipeline(held);
         pass.dispatch_workgroups(1, 1, 1);
+        if let Some(pipeline) = self
+            .contact
+            .as_ref()
+            .filter(|_| self.contact_work == ContactWork::EmitAndDraw)
+        {
+            pass.set_pipeline(pipeline);
+            pass.dispatch_workgroups(Self::contact_count() / FAN_COUNT, 1, 1);
+        }
         if let Some(pipeline) = self.emit_spray.as_ref()
             && self.whitewater.wind[0].hypot(self.whitewater.wind[1]) > 12.0
         {

@@ -44,6 +44,7 @@ pub(super) fn carriage_source(flow: bool) -> std::borrow::Cow<'static, str> {
     .into()
 }
 
+pub(super) const DEPTH: &str = "river.depth_refinement";
 pub(super) const CADENCE: &str = "river.flow_band_cadence";
 
 #[derive(Clone, Copy)]
@@ -56,6 +57,7 @@ enum FieldWrite {
 pub(super) struct Flow {
     pub(super) quality: QualitySettings,
     bounds: Vec<[glam::Vec3; 2]>,
+    height: FlowCeiling,
     seen: bool,
     visible: bool,
     next: u64,
@@ -88,16 +90,27 @@ impl Flow {
             })
             .collect();
         Self {
-            quality: QualitySettings::new(vec![QualityKnob {
-                name: CADENCE.into(),
-                effect: "Submitted view frames between flow band evaluations",
-                value: 1,
-                range: 1..=4,
-                invalidation: QualityInvalidation::Age,
-                governor_steps: Some([1, 2, 4]),
-            }])
+            quality: QualitySettings::new(vec![
+                QualityKnob {
+                    name: CADENCE.into(),
+                    effect: "Submitted view frames between flow band evaluations",
+                    value: 1,
+                    range: 1..=4,
+                    invalidation: QualityInvalidation::Age,
+                    governor_steps: Some([1, 2, 4]),
+                },
+                QualityKnob {
+                    name: DEPTH.into(),
+                    effect: "River depth refinement (0 play, 1 full)",
+                    value: 1,
+                    range: 0..=1,
+                    invalidation: QualityInvalidation::ViewHistory,
+                    governor_steps: None,
+                },
+            ])
             .expect("river flow cadence"),
             bounds,
+            height: FlowCeiling::new(map),
             seen: false,
             visible: false,
             next: 0,
@@ -148,6 +161,18 @@ impl Flow {
         }
     }
 
+    pub(super) fn depth(&self) -> crate::quality::RiverDepth {
+        if self.quality.knobs()[1].value == 0 {
+            crate::quality::RiverDepth::Play
+        } else {
+            crate::quality::RiverDepth::Full
+        }
+    }
+
+    pub(super) fn height_bound(&self, age: f64) -> [f64; 2] {
+        self.height.at(age)
+    }
+
     pub(super) fn runs(&self) -> bool {
         !matches!(self.pending, FieldWrite::Held)
     }
@@ -188,4 +213,26 @@ pub(super) fn constants(profile: thrum_water_model::FlowBandsProfile, first: u32
     format!(
         "\nconst FLOW_FIRST: i32 = {first};\nconst FLOW_PATCHES = vec2<f32>({short:?}, {long:?});\nconst FLOW_HEIGHTS = vec2<f32>({short_height:?}, {long_height:?});\n"
     ) + include_str!("flow/gains.wgsl")
+}
+
+/// The value channel carried to presentation time is h + age * h_t.
+/// Currents move the sampling point. The two renewal weights sum to one.
+struct FlowCeiling([[f64; 2]; 2]);
+
+impl FlowCeiling {
+    fn new(map: &Map) -> Self {
+        let Some(bands) = map.flow_bands() else {
+            return Self([[0.; 2]; 2]);
+        };
+        Self(std::array::from_fn(|i| {
+            bands.components(i).fold([0.; 2], |[a, b], (wave, omega)| {
+                [a + wave.amplitude.abs(), b + (wave.amplitude * omega).abs()]
+            })
+        }))
+    }
+    fn at(&self, age: f64) -> [f64; 2] {
+        // Spectral packing, inverse transform and half-float mip rounding.
+        self.0
+            .map(|[h, rate]| 1.025 * (h + age.abs() * rate) + 1.0e-5 * (1.0 + age.abs()))
+    }
 }

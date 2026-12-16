@@ -336,7 +336,11 @@ impl Map {
             }
             self.sampled[c.body] = Some((id, k));
         }
-        self.rivers.push(river);
+        self.spring_stages.push(match river.gauge {
+            Gauge::Stage(stage) => Some(stage),
+            Gauge::Body(_) | Gauge::Chart { .. } => None,
+        });
+        self.rivers.push(std::sync::Arc::new(river));
         self.rebuild();
         Ok(id)
     }
@@ -344,7 +348,9 @@ impl Map {
     /// Set the declared levels of a river's charts to sample `k`'s.
     fn put_sample(&mut self, river: &River, k: usize) {
         for c in &river.charts {
-            if let BodyKind::Chart(chart) = &mut self.bodies[c.body].kind {
+            if let BodyKind::Chart(chart) =
+                &mut std::sync::Arc::make_mut(&mut self.bodies[c.body]).kind
+            {
                 chart.levels.clone_from(&c.samples[k].levels);
             }
         }
@@ -356,9 +362,9 @@ impl Map {
     pub fn set_gauge(&mut self, river: usize, value: f64) -> Result<(), WaterError> {
         let r = self
             .rivers
-            .get_mut(river)
+            .get(river)
             .ok_or_else(|| WaterError::new("gauge", "unknown river"))?;
-        let Gauge::Stage(s) = &mut r.gauge else {
+        let Some(s) = &mut self.spring_stages[river] else {
             return Err(WaterError::new(
                 &r.name,
                 "the gauge follows its source body's level",
@@ -367,12 +373,26 @@ impl Map {
         if !value.is_finite() {
             return Err(WaterError::new(&r.name, "nonfinite stage"));
         }
-        s.value = value.clamp(s.min, s.max);
+        let bounded = value.clamp(s.min, s.max);
         if value < s.min || value > s.max {
             self.clamped_stages += 1;
         }
-        self.rebuild();
+        if bounded.to_bits() != s.value.to_bits() {
+            s.value = bounded;
+            self.refresh_gauge(river);
+        }
         Ok(())
+    }
+
+    /// Index of the lower survey and the normalized fraction toward the
+    /// next one, clamped to the prepared range. A constant reach returns
+    /// (0, 0). Both the draw and footprint bounds use these same endpoints.
+    /// # Panics
+    /// If the river index was not returned by this map.
+    #[must_use]
+    pub fn gauge_interval(&self, river: usize) -> (usize, f64) {
+        let at = bracket(&self.rivers[river].gauges, self.gauge(river));
+        (at.lower, at.weight)
     }
 
     /// A river's gauge now.
@@ -383,7 +403,7 @@ impl Map {
         match r.gauge {
             Gauge::Body(id) => self.bodies[id].level + self.bodies[id].stage.value,
             Gauge::Chart { body, place } => self.own_level(body, place),
-            Gauge::Stage(s) => s.value,
+            Gauge::Stage(_) => self.spring_stages[river].expect("spring stage").value,
         }
     }
 
@@ -395,7 +415,10 @@ impl Map {
                 [b.level + b.stage.min, b.level + b.stage.max]
             }
             Gauge::Chart { body, place } => self.chart_level_range(body, place),
-            Gauge::Stage(s) => [s.min, s.max],
+            Gauge::Stage(_) => {
+                let s = self.spring_stages[river].expect("spring stage");
+                [s.min, s.max]
+            }
         }
     }
 
@@ -437,9 +460,10 @@ impl Map {
         range
     }
 
-    /// A river's declaration.
+    /// A river's immutable declaration, including the initial spring stage.
+    /// Use [`Map::gauge`] for the current reading, including sampled views.
     pub fn river(&self, river: usize) -> Option<&River> {
-        self.rivers.get(river)
+        self.rivers.get(river).map(AsRef::as_ref)
     }
 
     /// The river and the chart a body is, if it is a river's chart.
@@ -461,6 +485,11 @@ impl Map {
         let w = self.bed.weights(point)?;
         let mut out = Mixed::default();
         for (i, a) in w {
+            // At a bed centre only one chart sample contributes. This is
+            // the common case when refreshing support or publishing banks.
+            if a == 0.0 {
+                continue;
+            }
             let m = c.cell(gauges, at, i, self.bed.heights[i]);
             out.level += m.level * a;
             out.loss += m.loss * a;
@@ -470,12 +499,6 @@ impl Map {
             }
         }
         Some(out)
-    }
-
-    /// Whether a bed centre of a river chart waits for its wetting gauge.
-    pub(crate) fn waits(&self, body: usize, i: usize) -> bool {
-        self.bracket_of(body)
-            .is_some_and(|(c, gauges, at)| c.waits(gauges, at, i, self.bed.heights[i]))
     }
 
     /// A body's flow-band gains and loss at a point, joins included: a river chart's own mix

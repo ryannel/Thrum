@@ -1,3 +1,12 @@
+mod dock;
+mod landscape;
+pub(crate) use landscape::{Clearance, Landscape};
+mod dock_mesh;
+mod launch;
+mod streams;
+pub(super) use dock::DockDraw;
+use launch::craft;
+pub(in crate::floating) use streams::liquid_mesh;
 mod secondary;
 
 use super::{Body, Hull, scene::Fleet};
@@ -40,6 +49,7 @@ struct Prepared {
     queue: wgpu::Queue,
     craft: Range<u32>,
     float: Range<u32>,
+    stone: Range<u32>,
     bounds: [[Vec3; 2]; 2],
 }
 
@@ -87,6 +97,10 @@ impl Draw {
                 Hull::Float => &prepared.float,
             };
             pass.draw(vertices.clone(), index..index + 1);
+        }
+        if !prepared.stone.is_empty() {
+            let index = u32::try_from(fleet.current.len()).expect("bounded float count");
+            pass.draw(prepared.stone.clone(), index..index + 1);
         }
     }
 
@@ -150,70 +164,26 @@ impl SceneContribution for Draw {
                 "floating mesh exceeds the vertex index range",
             )
         })?;
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("floating craft and buoys"),
-            source: wgpu::ShaderSource::Wgsl(
-                [
-                    surface.shader_source,
-                    include_str!("draw.wgsl"),
-                    sun_source(surface),
-                    cloud_source(surface),
-                ]
-                .join("\n")
-                .into(),
-            ),
-        });
-        let targets: Vec<_> = surface
-            .color_formats
-            .iter()
-            .map(|format| {
-                Some(wgpu::ColorTargetState {
-                    format: *format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })
-            })
-            .collect();
-        let layouts = vertex_layouts();
-        let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
-            label: Some("floating craft and buoys"),
-            layout: Some(surface.pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("floating_vertex"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &layouts,
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: surface.depth_format,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("floating_fragment"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &targets,
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = opaque_pipeline(surface, include_str!("draw/hull.wgsl"), Geometry::Floating);
         let shadow = surface
-            .sun_path
-            .and(surface.shadow)
-            .map(|shadow| prepare_shadow(device, shadow, &layouts));
+            .shadow
+            .map(|shadow| prepare_shadow(device, shadow, Geometry::Floating));
         let (craft_vertices, float_vertices) = vertices.split_at(split as usize);
         let bounds = [local_bounds(craft_vertices), local_bounds(float_vertices)];
+        let (count, drop_enabled) = {
+            let fleet = self.fleet.lock().expect("fleet");
+            (fleet.current.len(), fleet.stone.is_some())
+        };
+        if drop_enabled {
+            stone_mesh(&mut vertices);
+        }
+        let total = u32::try_from(vertices.len()).expect("bounded solid mesh");
         let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("floating hull geometry"),
             contents: bytemuck::cast_slice(&vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
-        let count = self.fleet.lock().expect("floating fleet").current.len();
+        let count = count + usize::from(drop_enabled);
         let instances = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("floating hull poses"),
             size: (size_of::<Instance>() * count) as u64,
@@ -227,13 +197,21 @@ impl SceneContribution for Draw {
             secondary: surface
                 .secondary_surfaces
                 .iter()
-                .map(|view| secondary::prepare(surface.device, view, &layouts))
+                .map(|view| {
+                    secondary::prepare(
+                        surface.device,
+                        view,
+                        Geometry::Floating,
+                        include_str!("draw/hull.wgsl"),
+                    )
+                })
                 .collect(),
             vertices,
             instances,
             queue: surface.queue.clone(),
             craft: 0..split,
             float: split..end,
+            stone: end..total,
             bounds,
         });
         Ok(())
@@ -253,7 +231,7 @@ impl SceneContribution for Draw {
                 .zip(&fleet.current)
                 .map(|(old, new)| pose(old, new, alpha)),
         );
-        let placements = self
+        let mut placements = self
             .recorded
             .iter()
             .zip(&fleet.current)
@@ -271,6 +249,21 @@ impl SceneContribution for Draw {
                 (placed_bounds(model, bounds), motion)
             })
             .collect::<Vec<_>>();
+        if let Some(stone) = &fleet.stone {
+            let centre = stone.centre(alpha).as_vec3();
+            let radius = Vec3::splat(stone_radius());
+            let model = Mat4::from_translation(centre);
+            let motion = self
+                .previous
+                .get(self.recorded.len())
+                .filter(|_| !frame.history_reset)
+                .map(|before| Mat4::from_cols_array_2d(before) * model.inverse());
+            placements.push((
+                ((centre - radius).to_array(), (centre + radius).to_array()),
+                motion,
+            ));
+            self.recorded.push(model.to_cols_array_2d());
+        }
         let boxes = placements
             .iter()
             .filter_map(|&((lo, hi), motion)| {
@@ -333,8 +326,13 @@ impl SceneContribution for Draw {
 
 fn sun_source(surface: &SceneSurface<'_>) -> &'static str {
     match (surface.sun_path.is_some(), surface.shadow.is_some()) {
-        (false, _) => {
-            "fn floating_sun_factor(_point: vec3<f32>, _normal: vec3<f32>, _clip: vec4<f32>) -> f32 { return 1.0; }"
+        (false,true) => "fn receiver_sun(point: vec3<f32>, n: vec3<f32>, clip: vec4<f32>) -> ReceiverSun {
+            var input: VertexOutput;
+            input.position=clip;
+            return ReceiverSun(sun_visibility(input,ShadowReceiver(point,dpdx(point),dpdy(point),n))*floating_cloud_factor(point),0.0);
+        }",
+        (false,false) => {
+            "fn receiver_sun(_point: vec3<f32>, _normal: vec3<f32>, _clip: vec4<f32>) -> ReceiverSun { return ReceiverSun(1.0,0.0); }"
         }
         (true, false) => include_str!("sun_unshadowed.wgsl"),
         (true, true) => include_str!("sun_shadowed.wgsl"),
@@ -349,31 +347,54 @@ fn cloud_source(surface: &SceneSurface<'_>) -> &'static str {
     }
 }
 
-fn vertex_layouts() -> [Option<wgpu::VertexBufferLayout<'static>>; 2] {
-    const VERTEX: [wgpu::VertexAttribute; 3] =
-        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x3];
-    const INSTANCE: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
-        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
-        7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Uint32
-    ];
-    [
-        Some(wgpu::VertexBufferLayout {
-            array_stride: size_of::<Vertex>() as u64,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &VERTEX,
-        }),
-        Some(wgpu::VertexBufferLayout {
-            array_stride: size_of::<Instance>() as u64,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &INSTANCE,
-        }),
-    ]
+#[derive(Clone, Copy)]
+enum Geometry {
+    Floating,
+    Landscape,
+}
+
+impl Geometry {
+    fn entry(self) -> &'static str {
+        match self {
+            Self::Floating => "floating_vertex",
+            Self::Landscape => "shore_vertex",
+        }
+    }
+
+    fn vertex_layouts(self) -> [Option<wgpu::VertexBufferLayout<'static>>; 2] {
+        const VERTEX: [wgpu::VertexAttribute; 3] =
+            wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x3];
+        const INSTANCE: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
+            3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
+            7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Uint32
+        ];
+        const SHORE: [wgpu::VertexAttribute; 9] = wgpu::vertex_attr_array![
+            3 => Uint32x4, 4 => Uint32x4, 5 => Uint32x4, 6 => Uint32x4,
+            7 => Uint32x4, 8 => Uint32x4, 9 => Uint32x4, 10 => Uint32x4, 11 => Uint32
+        ];
+        let (stride, attributes) = match self {
+            Self::Floating => (size_of::<Instance>(), &INSTANCE),
+            Self::Landscape => (size_of::<landscape::BankPose>(), &SHORE),
+        };
+        [
+            Some(wgpu::VertexBufferLayout {
+                array_stride: size_of::<Vertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &VERTEX,
+            }),
+            Some(wgpu::VertexBufferLayout {
+                array_stride: stride as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes,
+            }),
+        ]
+    }
 }
 
 fn prepare_shadow(
     device: &thrum_render::runtime::DeviceSite,
     shadow: thrum_render::contribution::SceneShadowSurface<'_>,
-    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    geometry: Geometry,
 ) -> wgpu::RenderPipeline {
     const PASS: &str = "floating craft Sun casters";
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -390,8 +411,11 @@ fn prepare_shadow(
         layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some("floating_shadow_vertex"),
-            buffers,
+            entry_point: Some(match geometry {
+                Geometry::Floating => "floating_shadow_vertex",
+                Geometry::Landscape => "shore_shadow_vertex",
+            }),
+            buffers: &geometry.vertex_layouts(),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
         },
         fragment: None,
@@ -467,83 +491,28 @@ fn round_strip<const N: usize>(
     }
 }
 
-fn craft(vertices: &mut Vec<Vertex>, draft: f32) {
-    const DECK: f32 = 1.36;
-    let outline = [
-        [2.9, 0.0],
-        [1.72, 0.74],
-        [0.2, 0.89],
-        [-2.43, 0.76],
-        [-2.43, -0.76],
-        [0.2, -0.89],
-        [1.72, -0.74],
-    ];
-    let ring = |y, scale: f32| outline.map(|[x, z]| vec3(x, y + 0.06 * x.max(0.0), z * scale));
-    let keel = ring(-draft, 0.54);
-    let planking = [0.25, 0.18, 0.114];
-    strip(vertices, keel, ring(0.42, 0.90), planking);
-    let mut underside = keel;
-    underside.reverse();
-    cap(vertices, underside, planking);
-    strip(
-        vertices,
-        ring(0.42, 0.90),
-        ring(0.56, 0.94),
-        [0.67, 0.54, 0.31],
-    );
-    strip(
-        vertices,
-        ring(0.56, 0.94),
-        ring(DECK, 1.0),
-        [0.011, 0.13, 0.16],
-    );
-    cap(vertices, ring(DECK, 1.0), [0.30, 0.17, 0.085]);
-    strip(
-        vertices,
-        ring(DECK - 0.03, 1.012),
-        ring(DECK + 0.02, 1.012),
-        [0.13, 0.072, 0.042],
-    );
-    let cabin = |y, front, back, half| {
-        [
-            vec3(front, DECK + y, half),
-            vec3(back, DECK + y, half),
-            vec3(back, DECK + y, -half),
-            vec3(front, DECK + y, -half),
-        ]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "marker in local drawing precision"
+)]
+fn stone_radius() -> f32 {
+    super::stone::Stone::radius() as f32
+}
+
+fn stone_mesh(vertices: &mut Vec<Vertex>) {
+    let radius = stone_radius();
+    let ring = |j: u8| {
+        let (y, r) = ((f32::from(j) / 12.0 - 0.5) * std::f32::consts::PI).sin_cos();
+        std::array::from_fn::<_, 20, _>(|i| {
+            let a = f32::from(u8::try_from(i).expect("stone ring")) * std::f32::consts::TAU / 20.0;
+            let (s, c) = a.sin_cos();
+            let vein = (3.0 * a + 4.0 * y).sin() * (a * 5.0 - 1.6 * y).cos();
+            radius * vec3(r * c * (1.0 + 0.07 * vein), y, r * s * (0.89 + 0.11 * vein))
+        })
     };
-    strip(
-        vertices,
-        cabin(0.02, 0.68, -0.95, 0.59),
-        cabin(0.47, 0.65, -0.92, 0.56),
-        [0.61, 0.58, 0.46],
-    );
-    strip(
-        vertices,
-        cabin(0.47, 0.65, -0.92, 0.56),
-        cabin(0.94, 0.37, -0.84, 0.49),
-        [0.018, 0.047, 0.062],
-    );
-    strip(
-        vertices,
-        cabin(0.94, 0.50, -0.93, 0.54),
-        cabin(1.03, 0.50, -0.93, 0.54),
-        [0.63, 0.61, 0.52],
-    );
-    cap(vertices, cabin(1.03, 0.50, -0.93, 0.54), [0.63, 0.61, 0.52]);
-    for side in [-1.0, 1.0] {
-        let a = vec3(-0.24, DECK + 0.47, side * 0.568);
-        let b = vec3(-0.16, DECK + 0.47, side * 0.568);
-        let c = vec3(-0.25, DECK + 0.94, side * 0.498);
-        let d = vec3(-0.33, DECK + 0.94, side * 0.498);
-        let frame = [0.63, 0.61, 0.52];
-        if side > 0.0 {
-            triangle(vertices, [a, b, c], frame);
-            triangle(vertices, [a, c, d], frame);
-        } else {
-            triangle(vertices, [a, c, b], frame);
-            triangle(vertices, [a, d, c], frame);
-        }
+    for j in 0..12 {
+        let v = 0.082 + 0.037 * (2.0 * f32::from(j)).cos();
+        strip(vertices, ring(j), ring(j + 1), [v, v * 0.88, v * 0.76]);
     }
 }
 
@@ -581,6 +550,7 @@ fn float(vertices: &mut Vec<Vertex>) {
         [0.67, 0.12, 0.018],
     );
     cap(vertices, ring(0.85, 0.11), [0.49, 0.081, 0.015]);
+    launch::eye(vertices);
 }
 
 fn local_bounds(vertices: &[Vertex]) -> [Vec3; 2] {
@@ -601,4 +571,65 @@ fn placed_bounds(model: Mat4, [low, high]: [Vec3; 2]) -> ([f32; 3], [f32; 3]) {
         + model.z_axis.truncate().abs() * radius.z
         + Vec3::splat(0.02);
     ((centre - extent).to_array(), (centre + extent).to_array())
+}
+
+fn opaque_pipeline(
+    surface: &SceneSurface<'_>,
+    material: &str,
+    geometry: Geometry,
+) -> wgpu::RenderPipeline {
+    let device = surface.device;
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("floating craft and buoys"),
+        source: wgpu::ShaderSource::Wgsl(
+            [
+                surface.shader_source,
+                include_str!("draw.wgsl"),
+                material,
+                sun_source(surface),
+                cloud_source(surface),
+            ]
+            .join("\n")
+            .into(),
+        ),
+    });
+    let targets: Vec<_> = surface
+        .color_formats
+        .iter()
+        .map(|format| {
+            Some(wgpu::ColorTargetState {
+                format: *format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })
+        })
+        .collect();
+    let layouts = geometry.vertex_layouts();
+    device.render(&wgpu::RenderPipelineDescriptor {
+        label: Some("floating craft and buoys"),
+        layout: Some(surface.pipeline_layout),
+        vertex: wgpu::VertexState {
+            module: &module,
+            entry_point: Some(geometry.entry()),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers: &layouts,
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: surface.depth_format,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module: &module,
+            entry_point: Some("floating_fragment"),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            targets: &targets,
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
 }

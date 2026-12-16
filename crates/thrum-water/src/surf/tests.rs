@@ -19,7 +19,10 @@ fn surf_records_match_the_cache_and_query() {
         &source,
         &[
             record!(ShoreBody, stages, base, count),
-            record!(SurfRecord, controls, bounds, coarse, bodies, shoaling),
+            record!(
+                SurfRecord, controls, bounds, coarse, transect, carrier, reach, strike, jet,
+                bodies, shoaling
+            ),
         ],
     );
     let cache = super::cache::Cache::compute_source(false, map_gpu::declarations_at(0), false);

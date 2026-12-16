@@ -5,8 +5,14 @@ use thrum_water_model::Map;
 mod currents;
 mod hollows;
 mod joins;
+mod schedule;
 pub(super) use currents::{CARRIAGE_COUNTS, CellCarriage};
 pub(super) use hollows::WetHollows;
+use schedule::Budget;
+pub(super) use schedule::Schedule;
+use std::sync::Arc;
+
+type WaterSamples = Arc<[Option<Wet>]>;
 
 pub(super) const DRY: u32 = u32::MAX;
 pub(super) const REST: u32 = u32::MAX;
@@ -38,8 +44,7 @@ struct Wet {
 #[derive(Default)]
 pub(super) struct Window {
     key: Option<([i32; 2], [u64; 2])>,
-    wet: Vec<Option<Wet>>,
-    next_wet: Vec<Option<Wet>>,
+    wet: WaterSamples,
     stack: Vec<usize>,
     hollow_regions: Vec<(usize, u32)>,
     pub cells: Vec<Cell>,
@@ -116,35 +121,33 @@ impl Window {
         clippy::cast_sign_loss,
         reason = "window indices are checked against the fixed 256-cell dimensions; samples use GPU floats"
     )]
-    pub(super) fn label(
+    async fn label(
         &mut self,
         map: &Map,
         hollows: &WetHollows,
         origin: [i32; 2],
-        metres: f32,
         level: usize,
-    ) -> bool {
+        previous: Option<([i32; 2], WaterSamples)>,
+        budget: &mut Budget,
+    ) {
+        let metres = super::CELL_METRES[level];
         let revision = map.query_revision();
-        if self.key == Some((origin, revision)) {
-            return false;
-        }
-        let previous = self
-            .key
-            .filter(|(_, previous_revision)| *previous_revision == revision)
-            .map(|(old, _)| old);
         let joins = if self.carriage.is_some() {
             joins::Join::prepared(map)
         } else {
             Vec::new()
         };
-        self.next_wet.clear();
-        self.next_wet.extend((0..CELLS).map(|i| {
+        if self.wet.len() != CELLS {
+            self.wet = vec![None; CELLS].into();
+        }
+        let wet = Arc::make_mut(&mut self.wet);
+        let sample = |i: usize| {
             let x = origin[0] + (i % SIDE) as i32;
             let z = origin[1] + (i / SIDE) as i32;
-            if let Some([ox, oz]) = previous {
+            if let Some(([ox, oz], prior)) = &previous {
                 let (dx, dz) = (x - ox, z - oz);
                 if (0..SIDE as i32).contains(&dx) && (0..SIDE as i32).contains(&dz) {
-                    return self.wet[dz as usize * SIDE + dx as usize];
+                    return prior[dz as usize * SIDE + dx as usize];
                 }
             }
             let metres = f64::from(metres);
@@ -165,47 +168,63 @@ impl Window {
                 level: sample.row.level,
                 current: sample.row.current,
             })
-        }));
-        std::mem::swap(&mut self.wet, &mut self.next_wet);
+        };
+        for start in (0..CELLS).step_by(SIDE) {
+            budget.row().await;
+            for (i, dest) in wet[start..start + SIDE].iter_mut().enumerate() {
+                *dest = sample(start + i);
+            }
+        }
+        drop(previous);
         let ladder = DEPTHS[level];
         self.cells.clear();
         self.depths.clear();
         self.hollow_regions.clear();
         let mut current = [0.0; 2];
         let mut wet_count = 0;
-        self.cells.extend(self.wet.iter().map(|wet| {
-            let mut cell = Cell {
-                region: DRY,
-                low: REST,
-                high: REST,
-                blend: 0.0,
-                shore_loss: 0.0,
-            };
-            if let Some(wet) = wet {
-                for (sum, value) in current.iter_mut().zip(wet.current) {
-                    *sum += value;
+        let mut fine_shore = false;
+        self.cells.reserve(CELLS);
+        for row in self.wet.as_chunks::<SIDE>().0 {
+            budget.row().await;
+            self.cells.extend(row.iter().map(|wet| {
+                let mut cell = Cell {
+                    region: DRY,
+                    low: REST,
+                    high: REST,
+                    blend: 0.0,
+                    shore_loss: 0.0,
+                };
+                if let Some(wet) = wet {
+                    for (sum, value) in current.iter_mut().zip(wet.current) {
+                        *sum += value;
+                    }
+                    wet_count += 1;
+                    fine_shore |= level == 2 && wet.component.is_some();
+                    let index = ladder.partition_point(|depth| *depth < wet.depth);
+                    let hi = index.min(ladder.len() - 1);
+                    if index == ladder.len() || wet.depth.to_bits() == ladder[hi].to_bits() {
+                        cell.low = hi as u32;
+                        cell.high = hi as u32;
+                    } else if hi == 0 {
+                        cell.high = 0;
+                        cell.blend = wet.depth / ladder[0];
+                    } else {
+                        let low = ladder[hi - 1].sqrt();
+                        cell.low = (hi - 1) as u32;
+                        cell.high = hi as u32;
+                        cell.blend = (wet.depth.sqrt() - low) / (ladder[hi].sqrt() - low);
+                    }
                 }
-                wet_count += 1;
-                let index = ladder.partition_point(|depth| *depth < wet.depth);
-                let hi = index.min(ladder.len() - 1);
-                if index == ladder.len() || wet.depth.to_bits() == ladder[hi].to_bits() {
-                    cell.low = hi as u32;
-                    cell.high = hi as u32;
-                } else if hi == 0 {
-                    cell.high = 0;
-                    cell.blend = wet.depth / ladder[0];
-                } else {
-                    let low = ladder[hi - 1].sqrt();
-                    cell.low = (hi - 1) as u32;
-                    cell.high = hi as u32;
-                    cell.blend = (wet.depth.sqrt() - low) / (ladder[hi].sqrt() - low);
-                }
-            }
-            cell
-        }));
+                cell
+            }));
+        }
         self.current = current.map(|sum| (sum / f64::from(wet_count.max(1))) as f32);
 
+        let mut visited = 0usize;
         for i in 0..CELLS {
+            if i.is_multiple_of(SIDE) {
+                budget.row().await;
+            }
             let Some(wet) = self.wet[i] else { continue };
             if self.cells[i].region != DRY {
                 continue;
@@ -218,6 +237,10 @@ impl Window {
             self.stack.push(i);
             self.cells[i].region = region;
             while let Some(at) = self.stack.pop() {
+                if visited.is_multiple_of(SIDE) {
+                    budget.row().await;
+                }
+                visited += 1;
                 let cell = self.cells[at];
                 depths |= 1 << cell.high;
                 if cell.low != REST {
@@ -276,17 +299,17 @@ impl Window {
             self.depths.push(depths);
         }
         if let Some(carriage) = &mut self.carriage {
-            carriage.label(&self.cells, &self.wet, self.depths.len());
+            carriage
+                .label(&self.cells, &self.wet, self.depths.len(), budget)
+                .await;
         }
-        let fine_shore = level == 2 && self.wet.iter().flatten().any(|wet| wet.component.is_some());
         if fine_shore || level == 0 && !joins.is_empty() {
-            self.absorb_at_shore(fine_shore);
+            self.absorb_at_shore(fine_shore, budget).await;
         }
         self.key = Some((origin, revision));
-        true
     }
 
-    fn absorb_at_shore(&mut self, fine: bool) {
+    async fn absorb_at_shore(&mut self, fine: bool, budget: &mut Budget) {
         // Fade the fine wave into the bank over eight samples. A gradual
         // sponge absorbs energy before the support mask cuts the field.
         const WIDTH: f32 = 8.0;
@@ -298,6 +321,9 @@ impl Window {
             }
         };
         for i in 0..CELLS {
+            if i.is_multiple_of(SIDE) {
+                budget.row().await;
+            }
             let mut d = WIDTH;
             if i % SIDE > 0 {
                 d = d.min(distance(&self.cells, i, i - 1));
@@ -308,6 +334,9 @@ impl Window {
             self.cells[i].shore_loss = d;
         }
         for i in (0..CELLS).rev() {
+            if (i + 1).is_multiple_of(SIDE) {
+                budget.row().await;
+            }
             let mut d = self.cells[i].shore_loss;
             if i % SIDE + 1 < SIDE {
                 d = d.min(distance(&self.cells, i, i + 1));
@@ -317,7 +346,10 @@ impl Window {
             }
             self.cells[i].shore_loss = d;
         }
-        for (cell, wet) in self.cells.iter_mut().zip(&self.wet) {
+        for (i, (cell, wet)) in self.cells.iter_mut().zip(self.wet.iter()).enumerate() {
+            if i.is_multiple_of(SIDE) {
+                budget.row().await;
+            }
             let varying = !fine
                 && self
                     .carriage

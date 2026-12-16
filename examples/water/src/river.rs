@@ -9,6 +9,14 @@ use thrum_water_model::{Bed, Body, BodyKind, Gauge, Map, RiverFile, Stage};
 mod store;
 
 const DEFAULT_STORE: &str = "target/scenes/water-scene/rivers";
+fn stream_flows(fall: bool) -> &'static [f64] {
+    if fall {
+        &[0.0, 0.02, 3.0, 10.0]
+    } else {
+        &[5.0, 7.5, 10.0]
+    }
+}
+
 const NAMES: [&str; 2] = ["Spring stream", "Lake river"];
 const TERRAIN: &[u8] = include_bytes!("../assets/meshes/river-island.bin");
 
@@ -174,6 +182,28 @@ fn files(_: &Bed, _: Option<&Path>, fall: bool) -> Result<[RiverFile; 2], Box<dy
         .map_err(|_| "expected two packaged river files".into())
 }
 
+/// Solve the wooded reach on its own terrain for the browser package.
+/// # Errors
+/// Returns a refused solve or a file error.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn prepare_alder_file(directory: &Path) -> Result<String, Box<dyn Error>> {
+    let bed = crate::shore::bed::terrain(crate::shore::Site::River)
+        .map_err(|error| model_error(&error))?;
+    let file = store::alder(&bed, directory)?;
+    Ok(key_hex(&file.key))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn alder(bed: &Bed, directory: Option<&Path>) -> Result<RiverFile, Box<dyn Error>> {
+    store::alder(bed, directory.unwrap_or_else(|| Path::new(DEFAULT_STORE)))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn alder(_: &Bed, _: Option<&Path>) -> Result<RiverFile, Box<dyn Error>> {
+    let (key, bytes) = FILES[3].ok_or("Alder river missing from page package")?;
+    RiverFile::read(bytes, &key).map_err(|error| format!("Alder: {error:?}").into())
+}
+
 fn model_error(error: &thrum_water_model::WaterError) -> String {
     format!("{error:?}")
 }
@@ -299,7 +329,7 @@ pub fn build_with_flow(
     store: Option<&Path>,
     flow: bool,
 ) -> Result<Scene, Box<dyn Error>> {
-    build_selection(wind, draw_water, store, flow, false)
+    build_selection(wind, draw_water, store, flow, false, None)
 }
 
 /// Build the river selection at its waterfall, with interaction windows on its plunge pool.
@@ -310,7 +340,18 @@ pub fn build_fall(
     draw_water: bool,
     store: Option<&Path>,
 ) -> Result<Scene, Box<dyn Error>> {
-    build_selection(wind, draw_water, store, true, true)
+    build_selection(wind, draw_water, store, true, true, None)
+}
+
+/// The ordinary river selection with access to the submitted lens coverage.
+/// # Errors
+/// Propagates river preparation errors.
+pub fn observe_river(
+    wind: Wind,
+    store: Option<&Path>,
+    tap: thrum_water::LensTap,
+) -> Result<Scene, Box<dyn Error>> {
+    build_selection(wind, true, store, true, false, Some(tap))
 }
 
 fn build_selection(
@@ -319,6 +360,7 @@ fn build_selection(
     store: Option<&Path>,
     flow: bool,
     falls: bool,
+    lens: Option<thrum_water::LensTap>,
 ) -> Result<Scene, Box<dyn Error>> {
     let mut forcing = crate::channel::forcing(wind);
     // The exposed floats take the prevailing wind alongside the map's current.
@@ -350,6 +392,7 @@ fn build_selection(
     let spectrum = thrum_sea_model::Spectrum::build(&forcing)?;
     let mut profile = crate::profile(&spectrum);
     profile.optics = Some(thrum_water::Optics::default());
+    profile.scene_mirror = flow && !falls;
     profile.caustics = flow;
     profile.underwater = flow;
     profile.query = Some(thrum_water::query::QueryLimits {
@@ -364,7 +407,8 @@ fn build_selection(
     }
     let fallback = crate::floating::fallback(&spectrum, profile.waves.choppiness)?;
     let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?
-        .with_quality(crate::quality::launch());
+        .with_quality(crate::quality::launch())
+        .with_caustic_projection(crate::quality::projection());
     if falls {
         let records = files
             .iter()
@@ -389,6 +433,14 @@ fn build_selection(
             },
         )?;
     }
+    if let Some(tap) = lens {
+        water.observe_lens(tap);
+        // Keep the inspection overlay available to exercise a combined
+        // change of mirror, lens history and overlay dimensions.
+        let overlay = thrum_water::OverlaySelection::default();
+        overlay.set(thrum_water::FieldOverlay::Current);
+        water = water.with_field_overlay(overlay);
+    }
     let wake = falls.then(|| water.tap_interaction());
     let follow = fall
         .as_ref()
@@ -404,7 +456,7 @@ fn build_selection(
     };
     let query = water.query_mailbox().expect("river queries");
     let report = water.report();
-    let game = selection_game(&map, &files[0], fall, flow)?;
+    let game = selection_game(&map, &files[0], fall, flow, water.quality_control())?;
     let terrain = scenery(map.lock().expect("river map").bed());
     let material = crate::island::island_material(0.0);
     let (game, _) =
@@ -473,14 +525,15 @@ pub fn build_controls_world(store: Option<&Path>) -> Result<ControlsWorld, Box<d
         max_age: 8,
     });
     let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?
-        .with_quality(crate::quality::launch());
+        .with_quality(crate::quality::launch())
+        .with_caustic_projection(crate::quality::projection());
     let (z, x) = forcing.wind_direction.sin_cos();
     let wind = glam::DVec2::new(x, z) * forcing.wind_speed;
     let input = water.enable_foam(wind.as_vec2().to_array())?;
     let foam = (water.tap_foam(), input);
     let query = water.query_mailbox().expect("river queries");
     let report = water.report();
-    let game = selection_game(&map, &files[0], None, true)?
+    let game = selection_game(&map, &files[0], None, true, water.quality_control())?
         .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
     Ok(ControlsWorld {
         game,
@@ -498,11 +551,15 @@ fn selection_game(
     spring: &RiverFile,
     fall: Option<FallViews>,
     flow: bool,
+    quality: thrum_water::quality::Control,
 ) -> Result<SkyGame, Box<dyn Error>> {
     let falls = fall.is_some();
     let [low, high] = spring.gauge_range();
     let spring_samples = spring.gauges();
     let mut controls = Controls::new();
+    let depth = flow
+        .then(|| crate::quality::RiverControl::new(&mut controls, quality))
+        .transpose()?;
     let river_enabled = controls.toggle("river.enabled", "Rivers", true)?;
     let flow_bands = controls.toggle("river.flow_bands", "Flow bands", flow)?;
     let camera = controls
@@ -529,6 +586,20 @@ fn selection_game(
         .slider("spring.stage", "Spring stage", 0.0..=1.0)
         .default(0.5)
         .add()?;
+    let routing = thrum_water_model::RiverRouting::prepare(
+        &map.lock().expect("river map"),
+        0,
+        stream_flows(falls),
+    )
+    .map_err(|error| model_error(&error))?;
+    let automatic = controls.toggle("spring.route", "Route spring inflow", false)?;
+    let discharge = controls
+        .slider("spring.inflow", "Spring inflow (m³/s)", 0.0..=50.0)
+        .default(7.5)
+        .add()?;
+    let inflow = Arc::new(Mutex::new(None));
+    let inflow_control = Arc::clone(&inflow);
+    let routed_map = Arc::clone(map);
     let tide = controls
         .slider("sea.stage", "Tide (m)", -0.5..=0.5)
         .default(0.0)
@@ -547,6 +618,9 @@ fn selection_game(
     let previous = std::cell::Cell::new(None::<(usize, bool)>);
     let epoch = std::cell::Cell::new(0_u64);
     let game = SkyGame::new(controls, initial, move |values, sky| {
+        if let Some(control) = &depth {
+            control.apply(values);
+        }
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
@@ -580,6 +654,13 @@ fn selection_game(
             .expect("bounded lake stage");
         map.set_stage(0, f64::from(values.get(tide)))
             .expect("bounded tide");
+        let supply = values
+            .is_on(automatic)
+            .then(|| f64::from(values.get(discharge)));
+        *inflow_control.lock().expect("spring inflow") = supply;
+        if supply.is_some() {
+            return;
+        }
         let spring = f64::from(values.get(spring));
         let gauge = if falls {
             let a = spring_samples[1];
@@ -601,7 +682,19 @@ fn selection_game(
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_nanos(16_666_667))?;
-    Ok(game)
+    Ok(game.and_fixed_update(move |tick, step| {
+        let supply = *inflow.lock().expect("spring inflow");
+        if tick != 0
+            && let Some(rate) = supply
+        {
+            let mut map = routed_map.lock().expect("river map");
+            let dt = step.as_secs_f64();
+            let next = routing
+                .route(map.gauge(0), dt, rate * dt)
+                .expect("bounded spring inflow");
+            map.set_gauge(0, next.gauge_m).expect("routed spring stage");
+        }
+    }))
 }
 
 fn river_camera(fall: Option<&FallViews>, view: usize, pan: f32, walk: f32) -> Camera {

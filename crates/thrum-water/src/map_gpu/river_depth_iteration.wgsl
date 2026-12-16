@@ -1,7 +1,11 @@
             let screen = solve_horizontal(x.xz, y.xz, shift, mesh_det);
             let rest = input.rest + screen.x * rest_x + screen.y * rest_y;
             let column = input.world.xz + shift;
-            let sample = surface_pixel(river_ownership_point(column, rest, transformed), input.body);
+            let point = river_ownership_point(column, rest, transformed);
+            var sample = row;
+            if i != 0u || any(point != river_ownership_point(input.world.xz, input.rest, transformed)) {
+                sample = surface_pixel(point, input.body);
+            }
             if !sample.owned { break; }
             let raster = input.world.y + dot(mesh_gradient, screen);
             let datum = mesh_level + dot(mesh_gradient - retained_gradient, screen);
@@ -13,6 +17,7 @@
             // crease or runs out of steps on a grazing ray.
             if error < best_error {
                 best_error = error;
+                best_step = i;
                 surface.rest = rest;
                 surface.world = input.world + vec3(shift.x, height, shift.y);
                 row = sample;

@@ -1,14 +1,5 @@
     var light=paths.reflected;
     // Deep-water in-scatter, driven only by the shared hemispherical irradiance.
-    let l=environment_sun_direction();
-    var sun_visibility: f32;
-    if hollow_surface {
-        sun_visibility = point_sun_visibility_footprint(input.world);
-    } else {
-        sun_visibility = point_sun_visibility(input.world);
-    }
-    let sunlight=water_sun(input.world) * sun_visibility;
-    let incident=environment_diffuse(vec3(0.0,1.0,0.0))+sunlight*max(l.y,0.0);
     let low_sun = 1.0 - smoothstep(0.14, 0.46, l.y);
     if OPTICS_ENABLED {
         light+=(1.0-fresnel)*(incident*water.scatter.rgb/3.14159265*(1.0-paths.transmission)
@@ -32,6 +23,32 @@
     let forward = pow(max(dot(l, -v), 0.0), 8.0);
     light += (1.0-fresnel) * sunlight * vec3(0.024, 0.11, 0.088)
         * (crest * forward * low_sun);
+    if PLUNGING_SURF && OPTICS_ENABLED && use_sheet_normal {
+        // Continue the refracted sightline to the opposite face of a
+        // plunging jet. Its local exit plane was measured on the same
+        // retarded section as the drawn surface. A ray that misses the
+        // plane or reflects internally retains the deep-water path.
+        let support = length(input.exit_plane.xyz);
+        if support > 0.06 {
+            let exterior = input.exit_plane.xyz/support;
+            let ray = refract(-v,n,1.0/1.333);
+            let incidence = dot(exterior,ray);
+            let cosine2 = 1.0-1.333*1.333*(1.0-incidence*incidence);
+            if incidence > 0.0 && cosine2 > 0.0 {
+                let air = refract(ray,-exterior,1.333);
+                let separation = 2.0 * input.exit_plane.w / max(0.001,support-input.exit_plane.w);
+                let attenuation = sheet_transmission(separation/incidence);
+                let visible = smoothstep(0.06,0.93,support) * smoothstep(0.0,0.075,air.y);
+                let f2 = water_fresnel(sqrt(cosine2));
+                let sky = environment_sky_radiance(air);
+                // Replace the deep path over this column. The air-water-air
+                // radiance factors cancel. Only the two Fresnel losses remain.
+                let near_light = paths.reflected + (1.0-fresnel)*(
+                    mix(incident*water.scatter.rgb/3.14159265,sky,attenuation*(1.0-f2)));
+                light = mix(light,near_light,visible);
+            }
+        }
+    }
     let h=normalize(l+v);let nh=max(dot(n,h),0.0);let nl=max(dot(n,l),0.0);
     let a2=pow(roughness,4.0);let d=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));
     let gv=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv));
@@ -53,6 +70,9 @@
     light += sunlight * (glint / (1.0 + glint / peak));
     let uv=input.clip.xy*view_aux.viewport_inv_viewport.zw;
     if FOAM_ENABLED {
-        light+=incident*vec3(0.035,0.19,0.19)*whitewater.x*(1.0-fresnel);
+        // Air beneath the interface scatters the incident irradiance
+        // through a short water column, preserving the reflected sky.
+        let cloud=incident*vec3(0.18,0.41,0.44)/3.14159265;
+        light=mix(light,cloud,0.62*whitewater.x*(1.0-fresnel));
         light=mix(light,incident*vec3(0.86,0.90,0.89)/3.14159265,whitewater.y);
     }

@@ -51,6 +51,22 @@ fn hull_births(point: vec2<f32>, current: vec2<f32>, spacing: f32) -> vec4<f32> 
             rates.z = max(rates.z, 1.0 - smoothstep(1.55, 2.45, edge));
         }
     }
+    // A hit is already an integrated impulse. Deposit once over the
+    // step with a footprint broad enough for this level of the field.
+    for (var i=0u;i<u32(foam_settings.hold.w);i++){
+        let hit=foam_settings.strikes[i];
+        let r=max(0.02,hit.z);
+        let d=point-hit.xy;
+        let width=max(0.55*r,0.65*spacing);
+        let bound=0.74*r+2.7*width;
+        if dot(d,d)>bound*bound{continue;}
+        let u=hit.w/(2094.395*r*r*r);
+        let energy=min(2.0,u*u/(9.81*r));
+        let annulus=(length(d)-0.74*r)/width;
+        let dilution=min(1.0,0.55*r/width);
+        let source=energy*exp(-0.5*annulus*annulus)*dilution*dilution;
+        rates+=vec4(0.56,0.41,0.0,0.09)*source/max(0.0001,foam_settings.time_wind.x);
+    }
     return rates;
 }
 

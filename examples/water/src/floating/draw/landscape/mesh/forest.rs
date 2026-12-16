@@ -1,0 +1,177 @@
+//! A small site-specific stand and banks of sedge. All shadow casters are
+//! static, with coarse sprays of needles away from the footpath.
+use super::{Bed, Mesh, Seed, Site, Vec3, above, base, direction};
+
+impl Mesh {
+    fn bole(&mut self, base: Vec3, rise: Vec3, r: f32) {
+        let s = self.vertices.len() as u32;
+        for i in 0..6 {
+            let n = direction(std::f32::consts::TAU / 6.0 * i as f32);
+            let half = base + rise * 0.49;
+            let c = Vec3::new(0.085, 0.055, 0.031);
+            self.point(base + n * r, n, c * 0.63);
+            self.point(half + n * r * 0.67, n, c);
+            self.point(base + rise, n, c * 0.57);
+            let a = s + 3 * i;
+            let b = s + 3 * ((i + 1) % 6);
+            self.quad(a, b, b + 1, a + 1);
+            self.indices.extend([a + 1, b + 1, b + 2]);
+        }
+    }
+
+    // Swung fans along the bough, each tapering from a shaded fork to
+    // sunlit growth. Open gaps in the silhouette also break up its shadow
+    // and survive the coarser reflected and cascade views.
+    fn pine(&mut self, seed: &mut Seed, p: Vec3, h: f32, fine: bool) {
+        let axis = (Vec3::Y + seed.radial() * seed.between(0.005, 0.058)) * h;
+        let width = h * seed.between(0.135, 0.235);
+        let exposed = seed.between(0.15, 0.43);
+        let root = p - Vec3::Y * 0.19;
+        self.bole(root, axis, h * seed.between(0.011, 0.019));
+        let crown = Vec3::new(0.036, 0.104, -0.064)
+            .lerp(Vec3::new(0.108, 0.145, -0.041), seed.next().powi(3))
+            * seed.between(0.71, 1.15);
+        let count = if fine { 80 } else { 40 };
+        let phase = seed.angle();
+        let fans = if fine { 7 } else { 2 };
+        for j in 0..count {
+            let unit = (j as f32 + seed.next() * 0.8) / count as f32;
+            let pos = root + axis * (exposed + unit * (1.0 - exposed));
+            let out = direction(phase + 2.39996 * j as f32 + seed.between(-0.4, 0.4));
+            let side = Vec3::Y.cross(out);
+            let broad = (1.0 - unit.powf(1.38)).max(0.025);
+            let spread = width * broad * seed.between(0.6, 1.07);
+            let drop = seed.between(-0.39, 0.19) + unit * 0.54;
+            let tint = crown * seed.between(0.57, 1.07) * (0.71 + unit * 0.55);
+            let tip = pos + (out + Vec3::Y * drop) * spread;
+            let n = (out + Vec3::Y * 0.88).normalize();
+            let skirt = width * (0.14 + 0.86 * broad);
+            let fin = skirt * (if fine { 0.24 } else { 0.46 });
+            let mid = pos.lerp(tip, 0.46) - Vec3::Y * spread * 0.125;
+            let heel = pos + axis * (0.026 + 0.04 * broad);
+            self.triangle([heel, mid - side * fin, tip], n, tint);
+            self.triangle([pos, mid + side * fin, tip], n, tint * 0.82);
+            for k in 0..fans {
+                let t = 0.15 + 0.78 * (k as f32 + seed.next()) / fans as f32;
+                let origin = pos.lerp(tip, t);
+                let lateral = side * if k % 2 == 0 { 1.0 } else { -1.0 };
+                let delta = (lateral * seed.between(0.18, 0.44)
+                    + out * seed.between(0.1, 0.3)
+                    + Vec3::Y * seed.between(-0.55, 0.08))
+                    * (1.16 - 0.64 * t)
+                    * skirt;
+                let end = origin + delta;
+                let base = origin - out * (skirt * 0.23) - Vec3::Y * (0.12 * spread);
+                let top = origin + Vec3::Y * seed.between(0.13, 0.35) * skirt;
+                let leaf = tint * seed.between(0.78, 1.37);
+                let normal = (n + lateral * seed.between(0.46, 1.25)).normalize();
+                let a = self.point(base, n, leaf * 0.59);
+                self.point(top, normal, leaf);
+                self.point(end, normal, leaf * 1.52);
+                self.indices.extend([a, a + 1, a + 2]);
+                if fine && k % 2 == 1 {
+                    let fork = origin.lerp(end, 0.64);
+                    let twig = fork + (out * 0.19 + lateral * 0.13 - Vec3::Y * 0.28) * skirt;
+                    self.triangle([fork, origin, twig], normal, leaf * 1.12);
+                }
+            }
+        }
+    }
+
+    fn reed(&mut self, seed: &mut Seed, p: Vec3, size: f32) {
+        let c = Vec3::new(0.113, 0.186, -0.042)
+            .lerp(Vec3::new(0.31, 0.244, -0.092), seed.next().powi(3))
+            * seed.between(0.68, 1.14);
+        for _ in 0..10 {
+            let out = seed.radial();
+            let side = Vec3::Y.cross(out);
+            let base = p + out * size * seed.between(0.04, 0.47) - Vec3::Y * 0.043;
+            let h = size * seed.between(0.55, 1.45);
+            let tilt = seed.between(0.17, 0.91);
+            let tip = base + (Vec3::Y * (1.0 - tilt * tilt * 0.61) + out * tilt) * h;
+            let mid = base + (Vec3::Y * 0.47 + out * tilt * 0.31) * h;
+            let n = (Vec3::Y * 0.53 + out).normalize();
+            let blade = c * seed.between(0.73, 1.37);
+            let midwidth = side * seed.between(0.021, 0.067) * h;
+            let a = self.point(base - midwidth, n, blade * 0.31);
+            self.point(base + midwidth, n, blade * 0.31);
+            self.point(mid + midwidth, n, blade);
+            self.point(mid - midwidth, n, blade);
+            self.point(tip, n, blade * 1.6);
+            self.quad(a, a + 1, a + 2, a + 3);
+            self.indices.extend([a + 3, a + 2, a + 4]);
+        }
+    }
+
+    pub(super) fn woodland(&mut self, site: Site, bed: &Bed) {
+        let mut seed = Seed(9178);
+        let (origin, step, [w, h]) = bed.lattice();
+        let trees = match site {
+            Site::River => 372,
+            Site::Lake => 758,
+            Site::Sea | Site::Reef => 164,
+        };
+        for _ in 0..trees {
+            let x = (origin[0] as f32 + step as f32 * w as f32 * seed.next()).min(88.0);
+            let z = origin[1] as f32 + step as f32 * h as f32 * seed.next();
+            let Some(p) = base(bed, x, z) else {
+                continue;
+            };
+            let y = above(site, p);
+            if y < 0.44 || y > 14.1 || (site.ocean() && y < 1.6) {
+                continue;
+            }
+            let tall = seed.between(2.4, 10.8) * (0.92 + 0.21 * (x * 0.36 - z * 0.42).sin());
+            let mut growth = Seed(seed.0);
+            let fine = x.abs() < 17.0 && z.abs() < 22.0;
+            // Keep the entire crown, including its lean, clear of the
+            // walking corridor. On a meander the bank can be well west of
+            // the origin, and the crossing reaches both banks.
+            let clearance = 1.42 + 0.28 * tall;
+            if z.abs() < 19.0
+                && [-2.0_f32, 0.0, 2.0].iter().any(|offset| {
+                    let at = f64::from(z + offset);
+                    let shore = site.bank(at) as f32;
+                    (x - shore).abs() < clearance
+                        || (site == Site::River
+                            && (-4.0..8.0).contains(&z)
+                            && (x - shore - 2.0 * crate::shore::bed::radius(at) as f32).abs()
+                                < clearance)
+                })
+            {
+                continue;
+            }
+            self.pine(&mut growth, p, tall, fine);
+        }
+        for _ in 0..2650 {
+            let z = seed.between(-27.0, 19.0);
+            let left = site.bank(f64::from(z)) as f32;
+            let bank = if site == Site::River && seed.next() < 0.5 {
+                left + 2.0 * crate::shore::bed::radius(f64::from(z)) as f32
+            } else {
+                left
+            };
+            let x = bank + seed.between(-5.4, 4.7);
+            let Some(p) = base(bed, x, z) else {
+                continue;
+            };
+            let y = above(site, p);
+            if y < (if site.ocean() { 0.4 } else { -0.05 }) || y > 1.82 {
+                continue;
+            }
+            let patch = 0.46 * (0.75 * x + 1.6 * z).sin()
+                + 0.38 * (1.4 * x - z * 0.24).sin()
+                + 0.22 * (x * 4.6 + z * 2.08).sin();
+            if patch < -0.37 || (y < 0.16 && patch < 0.39) {
+                continue;
+            }
+            let r = seed.between(0.13, 0.35) * (1.0 + patch * 0.62);
+            for _ in 0..3 {
+                let q = p + seed.radial() * (0.31 * seed.next());
+                if let Some(q) = base(bed, q.x, q.z) {
+                    self.reed(&mut seed, q, r);
+                }
+            }
+        }
+    }
+}

@@ -1,5 +1,5 @@
 fn mirror_hit(record: SecondaryViewRecord, depth_image: texture_2d_array<f32>, slot: i32, texel: vec2<i32>) -> vec4<f32> {
-    let depth = textureLoad(depth_image, texel, slot, 0).x;
+    let depth = mirror_load_depth(depth_image, texel, slot);
     let ndc = ((vec2<f32>(texel) + 0.5) / record.extent.xy) * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
     let hit = record.inverse_view_proj * vec4(ndc, depth, 1.0);
     return vec4(hit.xyz / hit.w, depth);

@@ -240,6 +240,12 @@ fn cache_moments(column: SurfColumn, point: vec2<f32>, row: MapRow, dt: f32, cur
             }
             let phase = dot(wave.vector, relative) + wave.phase;
             let current_phase = select(phase + wave.omega * dt, phase, current);
+            if surf.coarse.w > 0.0 && local {
+                result.now.pulse += incoming_pulse(wave,point,current_phase);
+                if both && dt!=0.0 {
+                    result.before.pulse += incoming_pulse(wave,point,phase+wave.omega*dt);
+                }
+            }
             accumulate_cache_moment(&result.now, amplitude, current_phase + lag, wave.omega, vector, chop, local);
             if both && dt != 0.0 {
                 accumulate_cache_moment(&result.before, amplitude, phase + wave.omega * dt + lag,

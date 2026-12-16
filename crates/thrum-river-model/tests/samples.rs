@@ -85,3 +85,66 @@ fn a_spring_fed_stream_is_solved_at_its_declared_discharges_and_gauged_at_its_sp
     let (lake_grid, lake_declaration) = lake(0.5, HIGH, [3.1, 3.7]);
     assert!(solve_samples(&lake_grid, &lake_declaration, &Profile::default(), &flows).is_err());
 }
+
+#[test]
+fn closing_the_spring_leaves_water_on_both_sides_of_a_sill() {
+    let bed = [-0.20, -0.15, 0.20, 0.40, 0.16, -0.10, -0.20, -0.20];
+    let (grid, declaration) = support::section::section(&bed, 0.5, 0.75, -0.2, 0.25, 0.035);
+    let flows = [vec![0.0], vec![0.375]];
+    let profile = Profile::default();
+    let samples = solve_samples(&grid, &declaration, &profile, &flows).unwrap();
+    let serial = solve_samples(
+        &grid,
+        &declaration,
+        &Profile {
+            threads: 1,
+            ..profile.clone()
+        },
+        &flows,
+    )
+    .unwrap();
+    let split = solve_samples(
+        &grid,
+        &declaration,
+        &Profile {
+            threads: 2,
+            ..profile.clone()
+        },
+        &flows,
+    )
+    .unwrap();
+    let key = key_for_samples(&grid, &declaration, &profile, &flows);
+    assert_eq!(
+        write(&serial.file(key).unwrap()),
+        write(&split.file(key).unwrap())
+    );
+    let first = &samples.solutions[0];
+    assert!((samples.gauges[0] - 0.40).abs() < 1e-12);
+    assert_eq!(first.report.steps, 0);
+    assert!(
+        first
+            .x_flux
+            .iter()
+            .chain(&first.z_flux)
+            .chain(&first.loss)
+            .all(|&x| x == 0.0)
+    );
+    for (i, &height) in bed.iter().enumerate() {
+        let cell = grid.size()[0] + i + 1;
+        let level = if i < 4 { 0.40_f64 } else { 0.25_f64 };
+        assert!((first.level(cell) - level.max(height)).abs() < 1e-12);
+        assert_eq!(first.wet[cell], height < level);
+    }
+    let key = key_for_samples(&grid, &declaration, &profile, &flows);
+    let file = samples.file(key).unwrap();
+    let read = RiverFile::read(&write(&file), &key).unwrap();
+    assert_eq!(read.gauges(), samples.gauges);
+    assert!(read.reaches[0].upper[0].wetting.iter().any(Option::is_some));
+    for bad in [
+        &[vec![0.0]][..],
+        &[vec![0.375], vec![0.0]],
+        &[vec![-0.1], vec![0.375]],
+    ] {
+        assert!(solve_samples(&grid, &declaration, &profile, bad).is_err());
+    }
+}

@@ -3,9 +3,9 @@ use crate::probe_support;
 use probe_support as support;
 
 #[test]
-fn continuous_map_matches_the_cpu_at_scattered_points_and_shores() {
+fn continuous_map_matches_the_cpu_at_scattered_points_and_shores_and_stage_ramp() {
     let Some(test_gpu) = thrum_test_support::open(
-        "continuous_map_matches_the_cpu_at_scattered_points_and_shores",
+        "continuous_map_matches_the_cpu_at_scattered_points_and_shores_and_stage_ramp",
         Some(wgpu::Backend::Metal),
         thrum_test_support::Profile::Portable,
         &thrum_test_support::Restriction::default(),
@@ -91,4 +91,130 @@ fn continuous_map_matches_the_cpu_at_scattered_points_and_shores() {
         }
     }
     assert!(seen.iter().all(|&n| n > 100), "{seen:?}");
+    stage_ramp(&test_gpu);
+}
+
+fn connected_bed() -> thrum_water_model::Map {
+    use thrum_water_model::{Bed, BodyKind, Chart, End, Map, Profile, Stage};
+    let mut lake = support::body("lake", BodyKind::Basin { seed: [14.0, 12.0] }, 5.0, 100.0);
+    lake.stage = Stage {
+        min: -1.0,
+        max: 1.0,
+        value: -1.0,
+    };
+    let sea = support::body("sea", BodyKind::Sea, 0.0, 1e5);
+    let mut heights = vec![];
+    let mut levels = vec![];
+    let mut outlet = vec![];
+    let mut pool = vec![];
+    for z in 0..25 {
+        for x in 0..61 {
+            let channel = (20..=44).contains(&x) && (11..=13).contains(&z);
+            let isolated = (30..=35).contains(&x) && (3..=6).contains(&z);
+            let level = 4.0 - 0.25 * f64::from(x - 20);
+            levels.push(level);
+            outlet.push(channel);
+            pool.push(isolated);
+            heights.push(if channel {
+                level - 2.0
+            } else if isolated || x >= 45 {
+                -4.0
+            } else if (4..=19).contains(&x) && (6..=18).contains(&z) {
+                (7.5 - 0.4 * f64::from(x)).max(2.0)
+            } else {
+                10.0
+            });
+        }
+    }
+    let chart = |name, levels, footprint, ends| {
+        support::body(
+            name,
+            BodyKind::Chart(Chart {
+                footprint,
+                levels,
+                ends,
+                currents: vec![[0.1, 0.0]; 61 * 25],
+            }),
+            0.0,
+            40.0,
+        )
+    };
+    let exit = |body, x| End {
+        body,
+        segment: [[x, 11.0], [x, 13.0]],
+        length: 5.0,
+        mouth: body == 1,
+    };
+    Map::prepare(
+        Bed::new([0.0; 2], 1.0, [61, 25], heights).expect("graded bed"),
+        vec![
+            lake,
+            sea,
+            chart("outlet", levels, outlet, vec![exit(0, 20.0), exit(1, 44.0)]),
+            chart("pool", vec![0.0; 61 * 25], pool, vec![]),
+        ],
+        Profile {
+            margin_height: 1.5,
+            swash_ratio: 0.7,
+        },
+    )
+    .expect("four connected and isolated water bodies")
+}
+
+fn stage_ramp(gpu: &thrum_test_support::Opened) {
+    let mut map = connected_bed();
+    let mut products =
+        thrum_water::map_gpu::MapGpu::new(&gpu.device, &gpu.queue, &map).expect("GPU map");
+    let points: Vec<_> = (0..16_u8)
+        .map(|i| {
+            [
+                4.13 + 0.365 * f32::from(i),
+                11.84,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ]
+        })
+        .collect();
+    let probes = support::Probe::new(&gpu.device, &products, &points);
+    let mut wet = [0_u32; 16];
+    for tick in 1..=30 {
+        let before = map.body(0).expect("prepared lake").stage.value;
+        let target = f64::from(tick) / 15.0 - 1.0;
+        map.set_stage(0, target).expect("stage ramp");
+        for phase in 0..4 {
+            let level = (target - before).mul_add(f64::from(phase) / 4.0, before);
+            let display = map
+                .display_stages(&[level, 0.0, 0.0, 0.0], &[])
+                .expect("display interpolation");
+            let layers = products
+                .write_display(&gpu.queue, &display)
+                .expect("upload");
+            assert_eq!(
+                layers,
+                if phase == 0 { 0b0101 } else { 0 },
+                "tick {tick}:{phase}"
+            );
+            for (i, (p, [answer, _, _])) in points.iter().zip(probes.read(gpu)).enumerate() {
+                let expect = display.sample([p[0], p[1]].map(f64::from));
+                assert_eq!(
+                    answer[0],
+                    expect.map_or(-1.0, |r| r.body as f32),
+                    "{tick}:{phase} {i}"
+                );
+                if let Some(row) = expect {
+                    assert!((f64::from(answer[1]) - row.row.level).abs() < support::EPS_METRES);
+                    assert!((f64::from(answer[3]) - row.depth).abs() < support::EPS_METRES);
+                    wet[i] += u32::from(row.depth > 0.0);
+                }
+            }
+        }
+    }
+    assert!(
+        wet.iter().filter(|n| (1..120).contains(*n)).count() >= 10,
+        "{wet:?}"
+    );
 }

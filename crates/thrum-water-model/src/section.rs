@@ -1,4 +1,6 @@
+mod plunge;
 use crate::WaterError;
+pub use plunge::BreakerRun;
 use std::f64::consts::TAU;
 
 /// One table entry, in units of the limited long-wave envelope.
@@ -16,6 +18,7 @@ pub struct BreakerSection {
     indices: Vec<f64>,
     rows: Vec<Vec<SectionPoint>>,
     bore: f64,
+    run: Option<Box<BreakerRun>>,
 }
 
 impl BreakerSection {
@@ -101,6 +104,7 @@ impl BreakerSection {
             indices,
             rows,
             bore,
+            run: None,
         })
     }
 

@@ -10,7 +10,7 @@ const GROUP: u32 = 64;
 const MAX_GROUPS_PER_ROW: u32 = 1024;
 
 pub(super) struct Rays {
-    buffer: wgpu::Buffer,
+    pub(super) buffer: wgpu::Buffer,
     render: wgpu::BindGroup,
     compute: wgpu::BindGroup,
     field: wgpu::BindGroup,

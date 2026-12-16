@@ -1,4 +1,4 @@
-    var value = work[index].xz * weight;
+    var value = work.fft[index].xz * weight;
     if step.level >> 8u != 0u {
         value *= carriage_weight(index);
     }

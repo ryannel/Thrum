@@ -268,8 +268,17 @@ pub(super) fn select(
     for level in &mut *levels {
         level.pixels = 0;
     }
-    let competing = levels.len() > count;
-    let sample = sample.filter(|_| competing);
+    // Chart planes follow *visible* water, never the authored chart datum. Only
+    // permanent levels survive between frames. Keep the allocation for the next grid.
+    let permanent = levels.len();
+    let charts: [Option<[[f64; 2]; 2]>; BODY_LIMIT] = std::array::from_fn(|id| {
+        if open_sea.is_some() || !matches!(map.body(id)?.kind, BodyKind::Chart(_)) {
+            return None;
+        }
+        map.surface_bounds(id)
+    });
+    let has_chart = charts.iter().any(Option::is_some);
+    let sample = sample.filter(|_| permanent > count || has_chart);
     let world_from_clip = sample
         .map_or_else(
             || Mat4::from_cols_array_2d(&frame.view_proj),
@@ -285,29 +294,62 @@ pub(super) fn select(
             );
             let near = world_from_clip * Vec4::new(u, v, 1.0, 1.0);
             let ray = near.truncate() / near.w - eye;
-            if ray.y <= -f32::EPSILON
-                && let Some((first, hit)) = first_water(
-                    map,
-                    levels,
-                    &hollows,
-                    bounds,
-                    open_sea,
-                    film,
-                    eye.as_dvec3(),
-                    ray.as_dvec3(),
-                )
-                && !sample.is_some_and(|sample| sample.hides(x, y, eye, ray, hit))
-            {
-                levels[first].pixels += 1;
+            if ray.y > -f32::EPSILON {
+                continue;
+            }
+            let origin = eye.as_dvec3();
+            let direction = ray.as_dvec3();
+            let flat = first_water(
+                map,
+                &levels[..permanent],
+                &hollows,
+                bounds,
+                open_sea,
+                film,
+                origin,
+                direction,
+            );
+            let limit = flat.map_or(f64::INFINITY, |(_, t)| t);
+            let chart = if has_chart {
+                chart::hit(map, &charts, origin, direction, limit)
+            } else {
+                None
+            };
+            let (index, hit) = if let Some((id, t, height)) = chart {
+                if occluded(map, &hollows, bounds, origin, direction, t) {
+                    continue;
+                }
+                if sample.is_some_and(|sample| sample.hides(x, y, eye, ray, t)) {
+                    continue;
+                }
+                let index = chart::band(levels, id, height, origin.y);
+                let plane = &mut levels[index];
+                plane.pixels += 1;
+                // Keep the key stable for competition. Move a chart's mirror
+                // with the observed water, including changes below half a metre.
+                // A receiver sharing an open-water plane cannot move that plane.
+                if index >= permanent {
+                    plane.height += (height - plane.height) / f64::from(plane.pixels);
+                }
+                continue;
+            } else if let Some(hit) = flat {
+                hit
+            } else {
+                continue;
+            };
+            if !sample.is_some_and(|sample| sample.hides(x, y, eye, ray, hit)) {
+                levels[index].pixels += 1;
             }
         }
     }
+    let competing = levels.len() > count;
     let picks = choose(levels, previous, count).map(|level| {
         level.map(|level| Pick {
             key: level.key,
             height: level.height,
         })
     });
+    levels.truncate(permanent);
     (picks, competing)
 }
 
@@ -387,7 +429,7 @@ fn first_water(
                         && open_sea.is_none_or(|sea| sea == sample.body)
                         && !matches!(
                             map.body(sample.body).map(|body| &body.kind),
-                            Some(BodyKind::Hollows(_))
+                            Some(BodyKind::Hollows(_) | BodyKind::Chart(_))
                         )
                         && (sample.row.level - height).abs() <= PLANE_TOLERANCE
                 })
@@ -407,6 +449,17 @@ fn first_water(
         }
     }
     let index = first?;
+    (!occluded(map, hollows, bounds, eye, ray, closest)).then_some((index, closest))
+}
+
+fn occluded(
+    map: &Map,
+    hollows: &HollowReceivers<'_>,
+    bounds: &[HollowBounds; BODY_LIMIT],
+    eye: DVec3,
+    ray: DVec3,
+    closest: f64,
+) -> bool {
     // Occlusion belongs to the terrain along the ray, not the body at its
     // end. Inside a hollows rectangle only the fine bed exists. Any bed
     // blocking the closest water also blocks every later intersection.
@@ -419,16 +472,15 @@ fn first_water(
             })
         })
     };
-    if hollows.iter().zip(bounds).any(|(r, bounds)| {
+    hollows.iter().zip(bounds).any(|(r, bounds)| {
         r.as_ref()
             .is_some_and(|r| hollows_occlude(r.hollow, bounds.top, eye, ray, closest))
     }) || coarse_occludes(map.bed(), eye, ray, closest, replaced)
-    {
-        return None;
-    }
-    Some((index, closest))
 }
 
+mod chart;
+#[cfg(test)]
+mod graded;
 fn lattice_interval(
     origin: [f64; 2],
     end: [f64; 2],

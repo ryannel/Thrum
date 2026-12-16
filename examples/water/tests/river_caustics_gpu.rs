@@ -12,7 +12,7 @@ fn calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool() {
     use thrum_app::sky::StillWorld;
     use thrum_sea_model::{Cascade, Spectrum};
     use thrum_test_support::readback::{Mip, texture};
-    use thrum_water::{Profile, Water};
+    use thrum_water::{CausticProjection, Profile, Water};
     use thrum_water_model::{
         Bed, Body, BodyKind, Chart, ChartSamples, FlowBands, FlowBandsProfile, FlowSample, Gauge,
         Map, River, Stage,
@@ -118,6 +118,17 @@ fn calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool() {
 
     let read_rung = |rig: &Rig, ladder: &wgpu::Texture| -> Vec<f64> {
         let raw = texture(&rig.device, &rig.queue, ladder, Mip::level(0), ..);
+        let chunks = raw.as_chunks::<8>().0;
+        assert_eq!(chunks.len(), 13 * RUNG_PIXELS);
+        for (rung, samples) in chunks.as_chunks::<RUNG_PIXELS>().0.iter().enumerate() {
+            let sum = samples.iter().map(|value| {
+                let v=f64::from(support::half_value(u16::from_le_bytes([value[0],value[1]])));
+                assert!(v.is_finite() && v>=0.);
+                v
+            }).sum::<f64>();
+            let mean = sum / (RUNG_PIXELS as f64);
+            assert!((mean - 1.0).abs()<0.08, "unbalanced rung {rung} mean={mean}");
+        }
         let start = RUNG * RUNG_PIXELS;
         raw.as_chunks::<8>()
             .0[start..start + RUNG_PIXELS]
@@ -129,13 +140,16 @@ fn calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool() {
     let scale = (RUNG_PIXELS as f64).recip();
     let view = camera([0.0, 2.0, 0.0], [0.0, 0.0, 2.0], 0.8, 1.0);
 
+    for method in [CausticProjection::Sheets, CausticProjection::Cells] {
     // 1. Riffle (flow gains active): caustic net forms and moves over time.
     let mut riffle_rig = Rig::new(&gpu, &view, sun(1.0, 0.0), &[], None);
     *riffle_rig.host.world_mut() =
         StillWorld::with_tick_duration(Duration::from_millis(100)).expect("riffle clock");
-    let mut riffle_water = build_water([0.9, 0.3], [0.0, 1.1]);
+    let mut riffle_water = build_water([0.9, 0.3], [0.0, 1.1]).with_caustic_projection(method);
+    let report = riffle_water.report();
     let riffle_tap = riffle_water.tap_caustics();
     attach(&mut riffle_rig, riffle_water);
+    assert_eq!(report.lock().expect("water report").caustic_projection, Some(method));
     let riffle_ladder = riffle_tap.texture().expect("riffle caustic ladder");
     riffle_rig.frame_at(Duration::from_millis(200));
     let first = read_rung(&riffle_rig, &riffle_ladder);
@@ -160,7 +174,7 @@ fn calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool() {
 
     // 2. Pool (zero flow gains in calm): caustic field stays flat unity.
     let mut pool_rig = Rig::new(&gpu, &view, sun(1.0, 0.0), &[], None);
-    let mut pool_water = build_water([0.0, 0.0], [0.0, 0.05]);
+    let mut pool_water = build_water([0.0, 0.0], [0.0, 0.05]).with_caustic_projection(method);
     let pool_tap = pool_water.tap_caustics();
     attach(&mut pool_rig, pool_water);
     let pool_ladder = pool_tap.texture().expect("pool caustic ladder");
@@ -171,5 +185,6 @@ fn calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool() {
         pool_contrast < 1e-3,
         "pool in calm must have no caustic net: contrast={pool_contrast:.6}"
     );
+    }
 }
 }

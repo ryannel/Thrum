@@ -13,75 +13,28 @@ enum Omit {
     Film,
 }
 
+// Keep each ground receiver attached while the water contributions change.
+// A replacement must neither inherit optional passes nor leave them disabled
+// after the full profile is restored.
 thrum_test_support::macos_gpu_test! {
-fn omitting_hollows_removes_prepared_work() {
-    check_omission("omitting_hollows_removes_prepared_work", Omit::Hollows);
+fn a_wet_receiver_replaces_its_bands_fine_rings_and_film() {
+    check_replacement("rain on wet ground", &[Omit::None, Omit::Bands, Omit::Fine, Omit::Film, Omit::None]);
 }
 }
 
 thrum_test_support::macos_gpu_test! {
-fn omitting_rain_bands_removes_prepared_work() {
-    check_omission("omitting_rain_bands_removes_prepared_work", Omit::Bands);
-}
-}
-
-thrum_test_support::macos_gpu_test! {
-fn omitting_fine_rings_removes_the_fine_interaction_level() {
-    check_omission("omitting_fine_rings_removes_the_fine_interaction_level", Omit::Fine);
-}
-}
-
-thrum_test_support::macos_gpu_test! {
-fn complete_rain_profile_has_fine_interaction_endpoints() {
-    check_omission("complete_rain_profile_has_fine_interaction_endpoints", Omit::None);
-}
-}
-
-thrum_test_support::macos_gpu_test! {
-fn omitting_wet_ground_removes_prepared_work() {
-    check_omission("omitting_wet_ground_removes_prepared_work", Omit::Wetness);
-}
-}
-
-thrum_test_support::macos_gpu_test! {
-fn omitting_standing_film_removes_its_pass() {
-    check_omission("omitting_standing_film_removes_its_pass", Omit::Film);
+fn a_dry_receiver_restores_the_hollows_without_attaching_film() {
+    check_replacement("rain without a wet receiver", &[Omit::Wetness, Omit::Hollows, Omit::Wetness]);
 }
 }
 
 #[cfg(target_os = "macos")]
-fn check_omission(name: &str, omit: Omit) {
+fn check_replacement(name: &str, profiles: &[Omit]) {
+    use support::optics::{Panel, Rig, camera, sun};
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };
-    inspect_profile(&gpu, omit);
-}
-
-#[cfg(target_os = "macos")]
-fn inspect_profile(gpu: &thrum_test_support::Gpu, omit: Omit) {
-    use std::sync::Mutex;
-    use support::optics::{Panel, Rig, camera, sun};
-    use thrum_sea_model::Spectrum;
-    use thrum_water::{Optics, Water};
-
-    let (map, wet) = receiving_ground(omit);
-    let mut profile = water_scene::profile(&Spectrum::still());
-    profile.omit_waves = matches!(omit, Omit::Bands | Omit::Hollows);
-    profile.optics = Some(Optics::default());
-    profile.omit_standing_film = omit == Omit::Film;
-    profile.interaction = Some(thrum_water::interaction::Limits {
-        bodies: 1,
-        impulses: 1,
-        solves: 1,
-    });
-    profile.fine_interaction = omit != Omit::Fine;
-    let water = Water::mapped(
-        std::sync::Arc::new(Mutex::new(map)),
-        Spectrum::still(),
-        profile,
-    )
-    .expect("water capability test profile");
-    let report = water.report();
+    let (_, wet) = receiving_ground(profiles[0]);
     let panels = [
         Panel {
             centre: [-1.0, -0.17, 1.0],
@@ -108,6 +61,35 @@ fn inspect_profile(gpu: &thrum_test_support::Gpu, omit: Omit) {
                 .map(thrum_water::wet_ground::WetGround::provider);
         },
     );
+    for &omit in profiles {
+        inspect_profile(&mut rig, omit, wet.is_some());
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn inspect_profile(rig: &mut support::optics::Rig, omit: Omit, receiver: bool) {
+    use std::sync::Mutex;
+    use thrum_sea_model::Spectrum;
+    use thrum_water::{Optics, Water};
+    assert_eq!(receiver, !matches!(omit, Omit::Wetness | Omit::Hollows));
+    let (map, _) = receiving_ground(omit);
+    let mut profile = water_scene::profile(&Spectrum::still());
+    profile.omit_waves = matches!(omit, Omit::Bands | Omit::Hollows);
+    profile.optics = Some(Optics::default());
+    profile.omit_standing_film = omit == Omit::Film;
+    profile.interaction = Some(thrum_water::interaction::Limits {
+        bodies: 1,
+        impulses: 1,
+        solves: 1,
+    });
+    profile.fine_interaction = omit != Omit::Fine;
+    let water = Water::mapped(
+        std::sync::Arc::new(Mutex::new(map)),
+        Spectrum::still(),
+        profile,
+    )
+    .expect("water capability test profile");
+    let report = water.report();
     rig.host
         .set_scene_contribution(Box::new(water))
         .expect("fixture water");
@@ -137,15 +119,11 @@ fn inspect_profile(gpu: &thrum_test_support::Gpu, omit: Omit) {
     );
     assert_eq!(
         pass("shore film"),
-        wet.is_some() && omit != Omit::Film,
+        receiver && omit != Omit::Film,
         "{omit:?}"
     );
     let shader = rig.host.scene_shader_source().expect("forward shader");
-    assert_eq!(
-        shader.contains("fn ground_wetness("),
-        wet.is_some(),
-        "{omit:?}"
-    );
+    assert_eq!(shader.contains("fn ground_wetness("), receiver, "{omit:?}");
     let interaction_bytes = report
         .resources
         .iter()

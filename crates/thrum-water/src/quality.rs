@@ -16,7 +16,7 @@ use thrum_render::contribution::{QualityKnob, QualitySettings};
 /// One costly part of how water is presented.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Setting {
-    /// Mesh density, the long-wave cache's reach and the cadence of display-only cascades.
+    /// Mesh density, sky integration, long-wave reach and visual cascade cadence.
     SurfaceDetail,
     /// Which providers of the reflection slot run and how hard: the screen's trace and the
     /// mirror views.
@@ -521,9 +521,25 @@ pub(crate) fn shape(settings: &QualitySettings, selection: Selection) -> Quality
     QualitySettings::new(knobs).expect("shaped water quality declarations")
 }
 
+/// Precision policy for registered river intersections at presentation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RiverDepth {
+    /// Keep the original residual targets and trial limits everywhere.
+    #[default]
+    Full,
+    /// Also accept an owned crossing bounded in depth and projected area.
+    Play,
+}
+
+#[derive(Default)]
+pub(crate) struct Requests {
+    pub(crate) selection: Option<Selection>,
+    depth: Option<RiverDepth>,
+}
+
 /// Asks for another quality selection while the water runs. Clones share one request.
 #[derive(Clone, Default)]
-pub struct Control(pub(crate) std::sync::Arc<std::sync::Mutex<Option<Selection>>>);
+pub struct Control(pub(crate) std::sync::Arc<std::sync::Mutex<Requests>>);
 
 impl std::fmt::Debug for Control {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -537,7 +553,7 @@ impl Control {
     /// # Panics
     /// If another holder of the request panicked while holding it.
     pub fn request(&self, selection: impl Into<Selection>) {
-        *self.0.lock().expect("water quality request") = Some(selection.into());
+        self.0.lock().expect("water quality request").selection = Some(selection.into());
     }
 
     /// The selection asked for and not yet applied.
@@ -546,7 +562,19 @@ impl Control {
     /// If another holder of the request panicked while holding it.
     #[must_use]
     pub fn pending(&self) -> Option<Selection> {
-        *self.0.lock().expect("water quality request")
+        self.0.lock().expect("water quality request").selection
+    }
+
+    /// Set the river depth knob at the next view without reallocating water.
+    /// No effect on a view without a prepared flow field.
+    /// # Panics
+    /// If another holder of the request panicked while holding it.
+    pub fn request_river_depth(&self, depth: RiverDepth) {
+        self.0.lock().expect("water quality request").depth = Some(depth);
+    }
+
+    pub(crate) fn take_depth(&self) -> Option<RiverDepth> {
+        self.0.lock().expect("water quality request").depth.take()
     }
 }
 

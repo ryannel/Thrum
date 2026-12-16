@@ -240,6 +240,40 @@ impl BodyBounds {
     }
 }
 
+/// A dry interior that displaces the mapped surface. Its producer draws
+/// any liquid inside the walls. The bounds travel with the hull.
+#[derive(Clone, Copy, Debug)]
+pub struct Cavity {
+    centre: [f32; 3],
+    half: [f32; 3],
+    local: glam::Quat,
+}
+
+impl Cavity {
+    /// Centre in world metres, positive half dimensions in local metres,
+    /// and unit rotation from local axes to world axes.
+    #[must_use]
+    pub fn new(centre: [f32; 3], half: [f32; 3], rotation: glam::Quat) -> Option<Self> {
+        (centre.into_iter().all(f32::is_finite)
+            && half.into_iter().all(|h| h.is_finite() && h > 0.0)
+            && rotation.is_finite()
+            && rotation.is_normalized())
+        .then(|| Self {
+            centre,
+            half,
+            local: rotation.normalize().conjugate(),
+        })
+    }
+
+    fn pack(self, inputs: &mut Inputs, index: usize) {
+        let bounds = &mut inputs.bodies[index];
+        bounds.min[..3].copy_from_slice(&self.centre);
+        bounds.max[..3].copy_from_slice(&self.half);
+        inputs.sources[index] = self.local.to_array().map(f32::to_bits);
+        inputs.trace_budget[3] |= 1u32 << index;
+    }
+}
+
 /// A frame's opaque bounds, written by the producer of the corresponding geometry.
 #[derive(Clone, Default)]
 pub struct OpticsBodies(Arc<Mutex<PublishedBodies>>);
@@ -247,6 +281,7 @@ pub struct OpticsBodies(Arc<Mutex<PublishedBodies>>);
 #[derive(Default)]
 struct PublishedBodies {
     boxes: Vec<BodyBounds>,
+    cavities: Vec<Cavity>,
     motion: Vec<crate::underwater::history::HullHistory>,
 }
 
@@ -262,6 +297,7 @@ impl OpticsBodies {
         let mut published = self.0.lock().expect("water optics bodies");
         published.boxes.clear();
         published.boxes.extend_from_slice(boxes);
+        published.cavities.clear();
         published.motion.clear();
         true
     }
@@ -272,11 +308,25 @@ impl OpticsBodies {
     /// # Panics
     /// If the body lock was poisoned.
     pub fn publish_rigid(&self, boxes: &[(BodyBounds, Option<glam::Mat4>)]) -> bool {
-        if boxes.len() > BODY_CAPACITY {
+        self.publish_hulls(boxes, &[])
+    }
+
+    /// Publish the opaque rigid draws and their dry interiors atomically.
+    /// They share the fixed body budget. An overfull set is rejected intact.
+    /// # Panics
+    /// If the writer previously poisoned the body lock.
+    pub fn publish_hulls(
+        &self,
+        boxes: &[(BodyBounds, Option<glam::Mat4>)],
+        cavities: &[Cavity],
+    ) -> bool {
+        if boxes.len().saturating_add(cavities.len()) > BODY_CAPACITY {
             return false;
         }
         let mut published = self.0.lock().expect("water optics bodies");
         published.boxes.clear();
+        published.cavities.clear();
+        published.cavities.extend_from_slice(cavities);
         published.motion.clear();
         for &(bounds, before_from_world) in boxes {
             published.boxes.push(bounds);
@@ -424,20 +474,21 @@ impl Gather {
             ],
             immediate_size: 0,
         });
-        let (gather, entry_point) = if falls {
-            (include_str!("falls/gather.wgsl"), "gather_falls")
+        let mut source = library.to_owned()
+            + super::VIEW_RECORDS
+            + include_str!("optics/regions.wgsl")
+            + include_str!("optics/gather.wgsl");
+        let entry_point = if falls {
+            source.push_str(include_str!("falls/gather.wgsl"));
+            "gather_falls"
         } else {
-            (include_str!("optics/gather.wgsl"), "gather")
+            "gather"
         };
-        let mut source =
-            library.to_owned() + super::VIEW_RECORDS + include_str!("optics/regions.wgsl") + gather;
-        if falls {
-            source.push_str(if witness.is_some() {
-                include_str!("falls/gather_witness.wgsl")
-            } else {
-                "fn record_fall_gather(_pixel: vec2<u32>, _colour: vec4<f32>, _depth: f32) {}"
-            });
-        }
+        source.push_str(if falls && witness.is_some() {
+            include_str!("falls/gather_witness.wgsl")
+        } else {
+            "fn record_fall_gather(_pixel: vec2<u32>, _colour: vec4<f32>, _depth: f32) {}"
+        });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
             source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -488,7 +539,9 @@ impl Gather {
         } else {
             let count = boxes.len().min(BODY_CAPACITY);
             reflectors[..count].copy_from_slice(&boxes[..count]);
-            let added = falls.len().min(BODY_CAPACITY - count);
+            let added = falls
+                .len()
+                .min(BODY_CAPACITY - count - published.cavities.len());
             reflectors[count..count + added].copy_from_slice(&falls[..added]);
             &reflectors[..count + added]
         };
@@ -503,6 +556,11 @@ impl Gather {
             roughness,
             film,
         );
+        // The high slots carry interior transforms. They are never opaque
+        // sources and survive turning off body reflections.
+        for (i, cavity) in published.cavities.iter().enumerate() {
+            cavity.pack(&mut inputs, BODY_CAPACITY - 1 - i);
+        }
         inputs.shaft_extent[..2].copy_from_slice(&shaft_extent);
         inputs.trace_budget[2] = u32::from(self.mirror_stand_in);
         self.under = underwater_admitted;
@@ -514,8 +572,8 @@ impl Gather {
                 }
             }
         }
-        // The attachments reserve the full extent. Each frame writes only the
-        // active lattice, and all its readers use the same divisor and mask.
+        // Dispatch on the radiance lattice. Each active invocation also
+        // writes the distances of its full-resolution source pixels.
         let divisor = budget.gather_divisor;
         let [x, y, width, height] = inputs.dispatch;
         let low = [x / divisor, y / divisor];

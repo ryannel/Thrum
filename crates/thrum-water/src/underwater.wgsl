@@ -13,11 +13,11 @@ struct LensPoint {
 
 fn trace_lens(uv: vec2<f32>) -> LensPoint {
     let point = lens_point(uv);
-    let highest = highest_lens_face(point.xz);
-    if highest <= reflection_bed(point.xz) {
+    let boundary = lens_boundary(point);
+    if boundary <= reflection_bed(point.xz) {
         return LensPoint(point, point.y - 1.0, -1.0);
     }
-    return LensPoint(point, highest, highest - point.y);
+    return LensPoint(point, boundary, boundary - point.y);
 }
 
 // Evaluate the integral in a bounded form at either endpoint. Near c == K*m,
@@ -73,6 +73,16 @@ fn lens_grazing_light(ray: vec3<f32>) -> vec3<f32> {
 }
 
 @vertex fn underwater_vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+    let p = vec2<f32>(vec2(i & 1u, i >> 1u)) * 4.0 - 1.0;
+    return vec4(p, 0.0, 1.0);
+}
+
+// Do not test the medium-history pass here. A newly dry pixel
+// may have been wet last frame and still needs history rejection.
+@vertex fn lens_image_vertex(@builtin(vertex_index) i: u32, @location(0) cut: vec2<u32>) -> @builtin(position) vec4<f32> {
+    if USE_LENS_CEILING && cut.y == 0u && cut.x <= FACE_LIMIT {
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    }
     let p = vec2<f32>(vec2(i & 1u, i >> 1u)) * 4.0 - 1.0;
     return vec4(p, 0.0, 1.0);
 }

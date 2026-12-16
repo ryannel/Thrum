@@ -3,11 +3,13 @@ use thrum_render::{contribution::SecondarySceneSurface, runtime::DeviceSite};
 pub(super) fn prepare(
     device: &DeviceSite,
     view: &SecondarySceneSurface<'_>,
-    vertices: &[Option<wgpu::VertexBufferLayout<'_>>],
+    geometry: super::Geometry,
+    material: &str,
 ) -> wgpu::RenderPipeline {
     let source = view.shader_source.to_owned()
         + include_str!("floating_secondary.wgsl")
-        + include_str!("../draw.wgsl");
+        + include_str!("../draw.wgsl")
+        + material;
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("floating craft reflection"),
         source: wgpu::ShaderSource::Wgsl(source.into()),
@@ -22,9 +24,9 @@ pub(super) fn prepare(
         layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some("floating_vertex"),
+            entry_point: Some(geometry.entry()),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: vertices,
+            buffers: &geometry.vertex_layouts(),
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: Some(wgpu::DepthStencilState {

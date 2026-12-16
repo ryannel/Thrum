@@ -8,6 +8,28 @@ use std::sync::Mutex;
 use thrum_app::sky::{ControlId, Controls, Text};
 use thrum_water::quality::{Control, Preset, Resolved, Selection};
 
+static PROJECTION: Mutex<Option<thrum_water::CausticProjection>> = Mutex::new(None);
+
+/// Select the requested caustic projection before constructing the scene.
+///
+/// # Panics
+/// If another holder panicked, or the launch value is invalid.
+pub fn set_projection(value: Option<&str>) {
+    *PROJECTION.lock().expect("launch projection") = value.map(|name| match name {
+        "auto" => thrum_water::CausticProjection::Automatic,
+        "sheets" => thrum_water::CausticProjection::Sheets,
+        "cells" => thrum_water::CausticProjection::Cells,
+        _ => panic!("projection must be auto, sheets or cells"),
+    });
+}
+
+pub(crate) fn projection() -> thrum_water::CausticProjection {
+    PROJECTION
+        .lock()
+        .expect("launch projection")
+        .unwrap_or_default()
+}
+
 static LAUNCH: Mutex<Option<Selection>> = Mutex::new(None);
 
 /// Choices of the panel's quality control, from least to most.
@@ -100,4 +122,40 @@ pub fn rows(resolved: Option<&Resolved>) -> Vec<(String, String)> {
         ));
     }
     rows
+}
+
+/// River depth is a presentation knob. Only a choice change sends a
+/// request, so a client can also set the knob on the host.
+pub(crate) struct RiverControl {
+    choice: Text,
+    control: Control,
+    previous: std::cell::Cell<thrum_water::quality::RiverDepth>,
+}
+
+impl RiverControl {
+    pub(crate) fn new(
+        controls: &mut Controls,
+        control: Control,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        Ok(Self {
+            choice: controls.text_choices(
+                "river.depth",
+                "River depth",
+                "full",
+                &["full", "play"],
+            )?,
+            control,
+            previous: std::cell::Cell::default(),
+        })
+    }
+    pub(crate) fn apply(&self, c: &Controls) {
+        use thrum_water::quality::RiverDepth;
+        let depth = match c.text_of(self.choice) {
+            "play" => RiverDepth::Play,
+            _ => RiverDepth::Full,
+        };
+        if self.previous.replace(depth) != depth {
+            self.control.request_river_depth(depth);
+        }
+    }
 }

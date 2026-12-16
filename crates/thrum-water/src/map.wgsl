@@ -8,6 +8,8 @@ struct Cell {
     uv: vec2<f32>,
     bed: f32,
     inside: bool,
+    candidates: u32,
+    required_rows: u32,
 }
 struct MapRow {
     water: vec3<f32>, // level, current in x/z

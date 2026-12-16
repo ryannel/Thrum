@@ -99,7 +99,7 @@ fn strip(half_width: i32, half_length: i32, height: impl Fn(f64) -> f64, kind: B
     )
 }
 
-fn map(bed: Bed, kind: BodyKind) -> Map {
+pub(super) fn map(bed: Bed, kind: BodyKind) -> Map {
     Map::prepare(
         bed,
         vec![Body {
@@ -234,6 +234,10 @@ impl Fixture {
         let fine =
             std::env::var_os("THRUM_TEST_FINE_INTERACTION").is_some_and(|value| value == "1");
         Self::with_fields(map, Some(limits), None, fine)
+    }
+
+    pub(super) fn new_base(map: Map, limits: Limits) -> Option<Self> {
+        Self::with_fields(map, Some(limits), None, false)
     }
 
     pub(super) fn new_fine(map: Map) -> Option<Self> {

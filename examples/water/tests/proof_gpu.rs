@@ -10,6 +10,8 @@ mod mirror_cost;
 #[cfg(target_os = "macos")]
 mod optics_cost;
 #[cfg(target_os = "macos")]
+mod proof;
+#[cfg(target_os = "macos")]
 mod rain_cost;
 #[cfg(target_os = "macos")]
 mod rain_inspection;
@@ -27,6 +29,8 @@ mod surf_cost;
 mod surf_running;
 #[cfg(target_os = "macos")]
 mod surface_eye;
+#[cfg(target_os = "macos")]
+use proof::{surveyed_flow, walk};
 #[cfg(target_os = "macos")]
 mod temporal_cost;
 #[cfg(target_os = "macos")]
@@ -112,6 +116,8 @@ fn whitewater() -> bool {
         | Settings::RainYardScreen(_)
         | Settings::Channel(_)
         | Settings::River(_)
+        | Settings::Walk { .. }
+        | Settings::Dock { .. }
         | Settings::Fall(_) => false,
     }
 }
@@ -119,6 +125,11 @@ fn whitewater() -> bool {
 #[cfg(target_os = "macos")]
 fn proof_game(water: bool) -> (thrum_app::sky::SkyGame, water_scene::SharedReport) {
     match settings() {
+        Settings::Walk { site, temporal } => {
+            water_scene::shore::build(site, temporal, Some(&support::river_store()))
+                .expect("water walk")
+        }
+        Settings::Dock { boat } => water_scene::floating::dock::build(boat).expect("dock"),
         Settings::Floating(floating) => {
             let scene = floating_game(floating, water, water, whitewater());
             (scene.game, scene.report)
@@ -281,12 +292,21 @@ fn proof_driver() {
 #[cfg(target_os = "macos")]
 fn driver(gpu: &thrum_test_support::Gpu) {
     let mode = std::env::var("THRUM_WATER_PROOF").expect("mode");
+    water_scene::quality::set_projection(std::env::var("THRUM_WATER_PROJECTION").ok().as_deref());
     water_scene::quality::set_launch(
         water_scene::settings::quality_from_variables(|name| std::env::var(name).ok())
             .expect("THRUM_WATER_QUALITY names a preset or setting=level pairs"),
     );
     let directory = PathBuf::from(std::env::var("THRUM_WATER_OUTPUT").expect("output"));
     std::fs::create_dir_all(&directory).expect("output folder");
+    if mode == "surveyed-flow" {
+        surveyed_flow::run(gpu, &directory);
+        return;
+    }
+    if mode == "walk" {
+        walk::run(gpu, &directory);
+        return;
+    }
     if mode == "wp7-capture" {
         river_wp7_capture::run(gpu, &directory);
         return;

@@ -1,7 +1,7 @@
 struct SurfVertexSample {
     current: vec4<f32>,
     previous: vec4<f32>,
-    short_weights: vec2<f32>,
+    film: vec2<u32>,
     unresolved_throw: vec2<u32>,
 }
 @group(3) @binding(13) var<storage, read> surf_cache: array<SurfVertexSample>;
@@ -17,7 +17,19 @@ fn surf_previous(index: u32) -> vec4<f32> {
     let sample = surf_cache[index];
     return visible_surf_sample(sample.previous, sample.unresolved_throw.y);
 }
-fn surf_short_weights(index: u32) -> vec2<f32> { return surf_cache[index].short_weights; }
+fn surf_short_weights(index: u32, plunge: bool) -> vec2<f32> {
+    let film = surf_cache[index].film;
+    if plunge { return unpack4x8unorm(film.x).xy; }
+    return bitcast<vec2<f32>>(film);
+}
+
+fn surf_horizons(index: u32) -> vec2<f32> {
+    return unpack4x8unorm(surf_cache[index].film.x).zw * 3.14159265;
+}
+
+fn surf_exit_plane(index: u32) -> vec4<f32> {
+    return unpack4x8snorm(surf_cache[index].film.y);
+}
 
 fn surf_breaking_index(point: vec2<f32>) -> f32 {
     if !SURF_SHORE_GRID_ENABLED { return 0.0; }
