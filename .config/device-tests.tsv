@@ -2601,7 +2601,11 @@ v1-game::frame_alloc	late_surface_submit_reports_main_thread_allocation_cost	dev
 v1-game::game_alone	showcase_builds_its_authored_world	cpu	workspace	examples/v1-game/tests/game_alone.rs
 v1-game::ground_band_receivers_gpu	metal_selects_one_whole_sun_path_at_the_receivers_height	device	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/tests/view_volume/ground_band_receivers_gpu.rs
 v1-game::interface_status_gpu	snapped_paint_matches_nine_slice_fill_image_and_bar_at_each_scale	device	workspace	examples/v1-game/tests/interface_status_gpu.rs
+v1-game::interface_status_sweep	status_fits_double_density_grid	cpu	workspace	examples/v1-game/tests/interface_status_sweep.rs
 v1-game::interface_status_sweep	status_fits_point_grid_at_all_three_densities	cpu	workspace	examples/v1-game/tests/interface_status_sweep.rs
+v1-game::interface_status_sweep	status_fits_retina_grid_at_scale_one	cpu	workspace	examples/v1-game/tests/interface_status_sweep.rs
+v1-game::interface_status_sweep	status_fits_single_density_grid	cpu	workspace	examples/v1-game/tests/interface_status_sweep.rs
+v1-game::interface_status_sweep	status_fits_triple_density_grid	cpu	workspace	examples/v1-game/tests/interface_status_sweep.rs
 v1-game::interface_status_switch	font_art_and_scale_switch_only_with_their_fresh_status_layout	device	workspace	examples/v1-game/tests/interface_status_switch.rs
 v1-game::interface_text_gpu	metal::cooked_texels_match_at_all_scales_and_fractional_origins	device	workspace	examples/v1-game/tests/interface_text_gpu.rs
 v1-game::interface_text_gpu	metal::edits_switch_whole_on_submission_and_invalid_edits_keep_the_last_layout	device	workspace	examples/v1-game/tests/interface_text_gpu.rs

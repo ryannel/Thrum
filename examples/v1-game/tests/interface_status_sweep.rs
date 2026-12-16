@@ -82,8 +82,7 @@ fn check_extent(tree: &mut thrum_ui::Tree, inputs: PaintInputs<'_>, viewport: Vi
     }
 }
 
-#[test]
-fn status_fits_point_grid_at_all_three_densities() {
+fn with_status(expected: usize, sweep: impl FnOnce(&mut dyn FnMut(Viewport, f64))) {
     let scratch = Scratch::new("status-sweep");
     let products = store::cook(store::fixture(), scratch.join("store"));
     let (font, art) = status::proof::open(products.store());
@@ -113,8 +112,14 @@ fn status_fits_point_grid_at_all_three_densities() {
         check_extent(tree, inputs, viewport);
         cases += 1;
     };
-    // Cover matching scale and density, and scale one forced on Retina.
-    for (scale, density) in [(1, 1.0), (1, 2.0), (2, 2.0), (3, 3.0)] {
+    sweep(&mut check);
+    assert_eq!(cases, expected);
+}
+
+// Each scale and density has an independent grid. Keep the complete sweep
+// in the fast tier without putting every frame on one case's deadline.
+fn grid(scale: u32, density: f64) {
+    with_status(197 * 121, |check| {
         // All combinations of logical widths and heights in the range at 16-point
         // intervals, plus the upper endpoints. Maximum insets bound the fit.
         for width in points(320, 3456) {
@@ -129,38 +134,67 @@ fn status_fits_point_grid_at_all_three_densities() {
                 );
             }
         }
-        for [width, height] in [[320, 568], [568, 320], [390, 844], [844, 390]] {
-            for inset in 0..=64 {
-                let i = f64::from(inset);
-                for insets in [[i; 4], [i, 64.0 - i, 0.0, i]] {
-                    check(
-                        Viewport {
-                            extent: [width * scale, height * scale],
-                            insets,
-                            scale,
-                        },
-                        density,
-                    );
+    });
+}
+
+#[test]
+fn status_fits_single_density_grid() {
+    grid(1, 1.0);
+}
+
+#[test]
+fn status_fits_retina_grid_at_scale_one() {
+    grid(1, 2.0);
+}
+
+#[test]
+fn status_fits_double_density_grid() {
+    grid(2, 2.0);
+}
+
+#[test]
+fn status_fits_triple_density_grid() {
+    grid(3, 3.0);
+}
+
+#[test]
+fn status_fits_point_grid_at_all_three_densities() {
+    // All inset pairs and transition points still share the same trees.
+    with_status(4 * 4 * 65 * 2 + 7, |check| {
+        // Cover matching scale and density, and scale one forced on Retina.
+        for (scale, density) in [(1, 1.0), (1, 2.0), (2, 2.0), (3, 3.0)] {
+            for [width, height] in [[320, 568], [568, 320], [390, 844], [844, 390]] {
+                for inset in 0..=64 {
+                    let i = f64::from(inset);
+                    for insets in [[i; 4], [i, 64.0 - i, 0.0, i]] {
+                        check(
+                            Viewport {
+                                extent: [width * scale, height * scale],
+                                insets,
+                                scale,
+                            },
+                            density,
+                        );
+                    }
                 }
             }
         }
-    }
-    for (extent, insets, density, expected) in [
-        ([767, 392], [64.0; 4], 2.0, Standard),
-        ([768, 391], [64.0; 4], 2.0, Standard),
-        ([768, 392], [64.0; 4], 2.0, Large),
-        ([684, 320], [12.0, 48.0, 32.0, 8.0], 2.0, Large),
-        ([640, 320], [0.0; 4], 2.0, Large),
-        ([3456, 2234], [0.0; 4], 1.0, Standard),
-        ([3456, 2234], [0.0; 4], 2.0, Large),
-    ] {
-        let viewport = Viewport {
-            extent,
-            insets,
-            scale: 1,
-        };
-        assert_eq!(status::Appearance::for_output(viewport, density), expected);
-        check(viewport, density);
-    }
-    println!("{cases} extent, inset and scale combinations");
+        for (extent, insets, density, expected) in [
+            ([767, 392], [64.0; 4], 2.0, Standard),
+            ([768, 391], [64.0; 4], 2.0, Standard),
+            ([768, 392], [64.0; 4], 2.0, Large),
+            ([684, 320], [12.0, 48.0, 32.0, 8.0], 2.0, Large),
+            ([640, 320], [0.0; 4], 2.0, Large),
+            ([3456, 2234], [0.0; 4], 1.0, Standard),
+            ([3456, 2234], [0.0; 4], 2.0, Large),
+        ] {
+            let viewport = Viewport {
+                extent,
+                insets,
+                scale: 1,
+            };
+            assert_eq!(status::Appearance::for_output(viewport, density), expected);
+            check(viewport, density);
+        }
+    });
 }
