@@ -746,3 +746,10 @@
   4,047.6 s -> 2,392.2 s; `sim2d_profile.py` + `.config/long-tests.txt`: whole -> 7 packages, `2D profile guard` 721.1 s -> 190.3 s,
   `tests, side by side` 1,677.7 s -> 193.1 s, 2,868.7 s -> 1,103.5 s).
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md).
+
+- 2026-12-16 WP48 review fix round (`WP48.3`). Re-ran warm `BEFORE` Shape 1 on `9a6792d21` in a standalone scratch clone
+  under `tmp/` after a verified `warmup_exit: 0` (`before-warmup.log`): `exit_code: 0`, load `62.77 -> 46.06`,
+  `5,981.3 s` check total (`2D profile guard` `1,540.6 s`, `external game rules suite` `1,125.2 s`, `SDK guide examples`
+  `85.4 s`, `tests' summed time` `583.6 s` over `2,241` tests across `52` packages) vs warm `AFTER` `2,392.2 s`
+  (`0 s` in those three steps, `293.6 s` over `1,630` tests across `34` packages, load `46.92 -> 43.79`).
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs).
