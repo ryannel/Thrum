@@ -645,7 +645,7 @@
     {
       "id": "WP9",
       "name": "A random reachable point is drawn from the corrected draw, and the folded draw is gone",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "No trace of the defect is left to copy: one keyed draw, one two-word generator, and no caller that steps round either.",
       "items": [
