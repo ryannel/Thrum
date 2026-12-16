@@ -47,6 +47,7 @@ mod tests;
 pub(super) struct SpritePass {
     pub(super) key: PipelineKey,
     pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) hooks: Option<Box<super::hook::Pipelines>>,
     pub(super) rows: wgpu::Buffer,
     pub(super) order: wgpu::Buffer,
     pub(super) frames: wgpu::Buffer,
@@ -84,6 +85,7 @@ impl SpritePass {
         Self {
             key: self.key,
             pipeline: self.pipeline.clone(),
+            hooks: None,
             rows: self.rows.clone(),
             order: self.order.clone(),
             frames: self.frames.clone(),
@@ -226,10 +228,22 @@ impl SpritePass {
             u64::from(total) * 4,
             wgpu::BufferUsages::STORAGE,
         );
-        let pipeline = Self::pipeline(device, format, label);
+        let hooks = (!scene.shaders.is_empty()).then(|| {
+            Box::new(super::hook::Pipelines::prepare(
+                device,
+                format,
+                label,
+                &scene.shaders,
+            ))
+        });
+        let pipeline = hooks.as_ref().map_or_else(
+            || Self::pipeline(device, format, label),
+            |hooks| hooks.active().clone(),
+        );
         Ok(Self {
             key,
             pipeline,
+            hooks,
             rows,
             order,
             frames,
@@ -258,10 +272,23 @@ impl SpritePass {
         format: wgpu::TextureFormat,
         label: &str,
     ) -> wgpu::RenderPipeline {
-        let shader = crate::shaders::Shader::Sprite.compile(device, label);
+        Self::hook_pipeline(device, format, label, None, None)
+    }
+
+    pub(super) fn hook_pipeline(
+        device: &crate::runtime::DeviceSite,
+        format: wgpu::TextureFormat,
+        label: &str,
+        layout: Option<&wgpu::PipelineLayout>,
+        hook: Option<&super::SpriteShader>,
+    ) -> wgpu::RenderPipeline {
+        let shader = hook.map_or_else(
+            || crate::shaders::Shader::Sprite.compile(device, label),
+            |hook| crate::shaders::compile_sprite_hook(device, label, hook),
+        );
         device.render(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
-            layout: None,
+            layout,
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("vertex"),
@@ -276,7 +303,11 @@ impl SpritePass {
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("fragment"),
+                entry_point: Some(if hook.is_some() {
+                    "shade_world_sprite"
+                } else {
+                    "fragment"
+                }),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
                 targets: &[Some(wgpu::ColorTargetState {
                     format,

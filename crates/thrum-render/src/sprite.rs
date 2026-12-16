@@ -3,6 +3,8 @@
 use std::sync::Arc;
 
 mod cooked;
+mod hook;
+pub use hook::{SpriteShader, SpriteShaderError, SpriteShaderUpdate};
 pub(crate) mod graph;
 pub(crate) mod interface;
 mod pass;
@@ -79,6 +81,7 @@ pub struct SpriteScene {
     pub row_capacity: u32,
     /// World-space tolerance for exchanges between nearby world rows.
     pub order_band: f64,
+    shaders: Vec<SpriteShader>,
     cooked: Vec<CookedSpriteSheet>,
     lease: Option<Arc<dyn SpriteSheetSource>>,
 }
@@ -98,6 +101,7 @@ impl SpriteScene {
     pub fn empty(row_capacity: u32) -> Self {
         Self {
             sheets: Vec::new(),
+            shaders: Vec::new(),
             cooked: Vec::new(),
             lease: None,
             world_capacity: 0,

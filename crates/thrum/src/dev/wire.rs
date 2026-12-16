@@ -52,6 +52,10 @@ pub(crate) enum Group {
 pub(crate) enum Request {
     Status,
     Picture,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    ReloadShader {
+        shaders: BTreeMap<String, String>,
+    },
     #[cfg(feature = "dev")]
     TraceRecording {
         tick: u64,
@@ -162,6 +166,11 @@ pub(crate) struct Connection {
     input: Vec<u8>,
     output: VecDeque<u8>,
     pub(crate) picture: Option<u64>,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) pending_shader: Option<(u64, BTreeMap<String, String>)>,
+    pub(crate) adapter: Option<Value>,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) cooked: Option<std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>>,
     pub(crate) watches: BTreeMap<u64, EntityWatch>,
     pub(crate) profiles: BTreeSet<u64>,
     pub(crate) actions: Vec<super::LinkedAction>,
@@ -188,6 +197,11 @@ impl Connection {
             input: Vec::new(),
             output: VecDeque::new(),
             picture: None,
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            pending_shader: None,
+            adapter: None,
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            cooked: None,
             watches: BTreeMap::new(),
             profiles: BTreeSet::new(),
             actions: Vec::new(),

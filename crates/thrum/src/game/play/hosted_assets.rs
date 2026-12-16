@@ -8,6 +8,9 @@ use super::super::assets::{Assets, Frame};
 pub(super) struct AssetReader {
     pub(super) catalog: Assets,
     sheets: Vec<CookedSpriteSheet>,
+    pub(super) shader_names: Vec<String>,
+    #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) pending_shader: Option<Box<super::hosted::shaders::Promotion>>,
 }
 
 impl AssetReader {
@@ -34,7 +37,28 @@ impl AssetReader {
         } else {
             None
         };
-        Ok((Self { catalog, sheets }, assets))
+        let shader_names = catalog.shaders.keys().cloned().collect::<Vec<_>>();
+        if !shader_names.is_empty() {
+            let shaders = catalog
+                .shaders
+                .iter()
+                .map(|(name, text)| {
+                    thrum_render::sprite::SpriteShader::new(&format!("assets/{name}.wgsl"), text)
+                        .map_err(|error| thrum_app::GameError::Rejected(error.to_string()))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            scene.set_shaders(shaders);
+        }
+        Ok((
+            Self {
+                catalog,
+                sheets,
+                shader_names,
+                #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+                pending_shader: None,
+            },
+            assets,
+        ))
     }
 
     pub(super) fn frame(&self, frame: &Frame, position: [f64; 2]) -> Option<SpriteRow> {

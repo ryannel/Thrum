@@ -352,7 +352,9 @@ thrum-cli	rules::tests::rules_refusal_syntax_before_expansion	cpu	workspace	tool
 thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::arbitrary_root_expansion_is_checked_for_a_second_rules_module	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::check_refuses_invalid_shader_before_any_game_compile	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::graph_is_reused_across_game_saves_and_revalidated_on_cargo_inputs	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::shader_assets_use_the_sprite_sample_prelude_for_every_file_and_diagnose_source_locations	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::shared_tokens_preserve_the_d1_bytes_and_ignore_only_layout_for_passes	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	dev_changes::asset_handles_round_trip_through_plain_optional_and_bounded_list_edits	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::button_edges_follow_the_presser_screen_across_pause_and_resume	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs

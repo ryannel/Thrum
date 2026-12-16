@@ -82,6 +82,8 @@ mod extraction;
 pub(in crate::game) mod interface;
 #[cfg(feature = "dev")]
 mod pictures;
+#[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+pub(super) mod shaders;
 use extraction::Retained;
 
 #[cfg(all(feature = "ui", target_os = "macos"))]
@@ -380,6 +382,22 @@ impl Hosted {
             max_ticks_per_call: NonZeroU32::new(32).expect("nonzero callback limit"),
         };
         let game = SceneState::new(game);
+        #[cfg(feature = "dev")]
+        if let Some(link) = &mut game.borrow_mut().dev_link {
+            let adapter = gpu.capabilities.adapter();
+            #[cfg(target_os = "macos")]
+            let pid = Some(std::process::id());
+            #[cfg(not(target_os = "macos"))]
+            let pid = None::<u32>;
+            link.adapter = Some(serde_json::json!({
+                "name":adapter.name,
+                "backend":format!("{:?}",adapter.backend),
+                "device_type":format!("{:?}",adapter.device_type),
+                "fallback":adapter.device_type==wgpu::DeviceType::Cpu,
+                "generation":gpu.capabilities.generation(),
+                "pid":pid,
+            }));
+        }
         #[cfg(feature = "ui")]
         let interface = self
             .has_interface
@@ -444,6 +462,14 @@ impl Hosted {
             0
         };
         let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+        if !self.assets.shaders.is_empty() {
+            let game = game.borrow_mut();
+            self.assets.shaders.retain(|name, _| {
+                game.views
+                    .iter()
+                    .any(|view| view.shader.is_some_and(|asset| asset.0 == name))
+            });
+        }
         scene.sheets[0].centred_frames = vec![1, 2, 3];
         scene.world_capacity = capacity
             .checked_add(sprite_capacity)
@@ -454,6 +480,12 @@ impl Hosted {
             self.cooked.take(),
             &mut scene,
         )?;
+        #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+        if let Some(link) = &mut game.borrow_mut().dev_link {
+            link.cooked = contribution
+                .as_ref()
+                .map(thrum_asset_gpu::CookedAssets::stats);
+        }
         let source = Source {
             game,
             clock: Duration::ZERO,
@@ -863,6 +895,8 @@ impl Game for Hosted {
     }
 
     fn apply(host: &mut FrameHost<World, Source>, edits: ScreenEdits) -> Result<(), GameError> {
+        #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+        shaders::apply(host);
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
         source.begin_frame(prior);
@@ -1726,6 +1760,14 @@ impl SceneSource<Arc<PublicationPage>> for Source {
 
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, page: &Arc<PublicationPage>) {
         let game = self.game.borrow_mut();
+        if let Some(shader) = game.views[game.authority.state.scene].shader {
+            sink.shader(
+                self.assets
+                    .shader_names
+                    .binary_search_by(|name| name.as_str().cmp(shader.0))
+                    .ok(),
+            );
+        }
         self.retained
             .borrow_mut()
             .extract(sink, page, &game, &self.assets);

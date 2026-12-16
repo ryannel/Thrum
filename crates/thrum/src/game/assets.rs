@@ -26,6 +26,7 @@ pub(super) struct Assets {
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     pub(super) metrics: Vec<Option<FrameMetrics>>,
+    pub(super) shaders: BTreeMap<String, String>,
     pub(super) sheets: Vec<String>,
     pub(super) frames: BTreeMap<u128, Frame>,
     pub(super) clips: BTreeMap<u128, Clip>,
@@ -48,7 +49,14 @@ pub(super) struct Assets {
 enum Record {
     Sheet(SheetDescription),
     Sound { sound: String },
+    Shader(ShaderRecord),
     Music { music: String, layers: Vec<String> },
+}
+
+#[derive(Deserialize)]
+struct ShaderRecord {
+    shader: String,
+    wgsl: String,
 }
 
 #[derive(Deserialize)]
@@ -64,7 +72,9 @@ struct MusicRecord {
 
 impl Record {
     fn read(value: serde_json::Value) -> serde_json::Result<Self> {
-        if value.get("sound").is_some() {
+        if value.get("shader").is_some() {
+            serde_json::from_value(value).map(Self::Shader)
+        } else if value.get("sound").is_some() {
             let SoundRecord { sound } = serde_json::from_value(value)?;
             Ok(Self::Sound { sound })
         } else if value.get("music").is_some() {
@@ -169,6 +179,10 @@ impl Assets {
         for record in records {
             let description = match record {
                 Record::Sheet(description) => description,
+                Record::Shader(ShaderRecord { shader, wgsl }) => {
+                    assets.shaders.insert(shader, wgsl);
+                    continue;
+                }
                 Record::Sound { sound } => {
                     assets.sounds.push(sound);
                     continue;
@@ -227,7 +241,24 @@ impl Assets {
         Ok(assets)
     }
 
+    pub(super) fn verify_shaders(&self, game: &TestGame) -> Result {
+        for view in &game.views {
+            if let Some(shader) = view.shader
+                && !self.shaders.contains_key(shader.0)
+            {
+                return Err(Error::refused(
+                    "T0617",
+                    format!("assets/{}.wgsl", shader.0),
+                    "the scene's shader is missing from the asset catalog",
+                    "Restore the WGSL asset or change Scene::shader and run thrum run.",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn verify(&self, game: &TestGame) -> Result {
+        self.verify_shaders(game)?;
         for prefab in game.authority.program.prefabs.entries() {
             self.prefab(prefab)?;
         }

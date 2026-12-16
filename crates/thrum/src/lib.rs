@@ -78,7 +78,7 @@ pub use rule::query::{
     Disabled, Filter, Iter, IterMut, Query, QueryData, Single, With, WithDisabled, Without,
 };
 pub use rule::{ConfiguredRules, Rules};
-pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, Scenes};
+pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, Scenes, ShaderAsset};
 pub use settings::Settings;
 pub use sound::{
     Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound, PlayingMusic,
@@ -246,10 +246,10 @@ pub mod prelude {
         PhaseClock, PhaseMut, Placed, Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft,
         PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query,
         Random, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes,
-        Screen, Seconds, Settings, Shape2d, Shown, Side, Single, Sound, SoundAsset, Space2d, Spawn,
-        Sprite, SpriteAsset, Stick, Tally, Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
-        Tileset, Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids,
-        num, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Screen, Seconds, Settings, ShaderAsset, Shape2d, Shown, Side, Single, Sound, SoundAsset,
+        Space2d, Spawn, Sprite, SpriteAsset, Stick, Tally, Text, Tick, TickNumber, TileAsset,
+        Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With,
+        WithDisabled, Without, ids, num, prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Keep, Kept, Loaded, Restored, Save, SaveStatus, SaveType, Saves, Saving, Slot,

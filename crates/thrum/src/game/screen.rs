@@ -8,6 +8,7 @@ use crate::frame::ui::{Interface, TestActivation, TestTarget};
 
 #[derive(Clone, Copy)]
 pub(super) struct SceneView {
+    pub(super) shader: Option<crate::ShaderAsset>,
     pub(super) camera: crate::Camera2d,
     pub(super) music: Option<crate::MusicAsset>,
     pub(super) background: crate::Color,

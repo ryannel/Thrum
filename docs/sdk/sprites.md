@@ -33,4 +33,35 @@ Keep images and sheet descriptions under `assets/` and let the tool update
 `src/art.rs`. See [Cooked sprite sheets](../SPRITE-SHEETS.md) for grid, clip and
 tile options.
 
+## Shade the world sprites
+
+Save this function in `assets/tint.wgsl`. It swaps red and blue while keeping alpha and green.
+
+```wgsl
+fn shade_sprite(sample: SpriteSample) -> vec4<f32> {
+    return sample.color.bgra;
+}
+```
+
+Attach the generated `art::TINT` in the scene. The explicit form works too.
+
+```rust
+use thrum::prelude::*;
+
+fn play(scene: &mut Scene) {
+    scene.shader(ShaderAsset::new("tint"));
+}
+```
+
+`color` is the pass's premultiplied linear colour, including the sprite tint. Return a
+premultiplied linear `vec4<f32>`. The other inputs are `uv` in the frame, `tint` as a
+`vec4<f32>`, and `world_xy` at this fragment. The interface keeps its own paint.
+The hook can use helper functions and constants. It cannot add bindings, globals, overrides
+or entry points.
+
+`thrum check` checks every WGSL asset against this interface and the complete sprite
+shader. A refusal names the asset, line and column with `T0617`. A live replacement
+takes effect between frames on the same device. If validation fails, the last accepted
+shader keeps drawing.
+
 [Write your first rule](rules.md)

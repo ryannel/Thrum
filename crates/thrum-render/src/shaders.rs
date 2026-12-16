@@ -719,6 +719,14 @@ fn compile(
     })
 }
 
+pub(crate) fn compile_sprite_hook(
+    device: &impl ShaderDevice,
+    label: &str,
+    hook: &crate::sprite::SpriteShader,
+) -> PipelineInput<wgpu::ShaderModule> {
+    compile(device, label, hook.source().into())
+}
+
 pub(crate) fn compile_ray_reflection_view(
     device: &impl ShaderDevice,
     environment_source: &str,
@@ -817,6 +825,13 @@ fn secondary_visibility_source() -> String {
 #[doc(hidden)]
 pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
     let mut sources: Vec<_> = fixed_sources().collect();
+    sources.push((
+        "SpriteHook",
+        crate::sprite::SpriteShader::compose(
+            "fn shade_sprite(sample: SpriteSample) -> vec4<f32> { return sample.color; }",
+        )
+        .into(),
+    ));
     sources.push((
         "AtmosphereOverlayDiffuse",
         Shader::AtmosphereOverlayDiffuse(false, CloudVariant::Absent).source(),

@@ -426,6 +426,7 @@ impl Game {
         let views: Vec<_> = scenes
             .iter()
             .map(|scene| screen::SceneView {
+                shader: scene.shader,
                 camera: scene.camera.unwrap_or_default(),
                 music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),

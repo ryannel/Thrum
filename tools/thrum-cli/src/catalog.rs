@@ -100,7 +100,9 @@ impl Assets {
         let art = directory.join("src/art.rs");
         let previous = fs::read_to_string(&art).ok();
         let store = output.join("store");
-        let has_sheets = files(&root)?.iter().any(|path| {
+        let sources = files(&root)?;
+        let has_shader = sources.iter().any(|path| is_shader(path));
+        let has_sheets = sources.iter().any(|path| {
             path.file_name()
                 .and_then(OsStr::to_str)
                 .is_some_and(|name| {
@@ -113,6 +115,7 @@ impl Assets {
                 })
         });
         if !has_sheets
+            && !has_shader
             && previous
                 .as_deref()
                 .is_none_or(|text| !text.starts_with(GENERATED) && !text.starts_with(LEGACY))
@@ -128,7 +131,7 @@ impl Assets {
                 sound: false,
             });
         }
-        let inventory = if has_sheets {
+        let inventory = if has_sheets || has_shader {
             inventory(&root, json_mode)?
         } else {
             json!([])
@@ -140,7 +143,13 @@ impl Assets {
                     .strip_prefix(LEGACY)
                     .is_some_and(|body| expected.strip_prefix(GENERATED) == Some(body))
         });
-        if !current {
+        // A game may name a WGSL-only asset with its own ShaderAsset
+        // constant. Preserve hand-written art modules in those projects.
+        let manual = !has_sheets
+            && previous
+                .as_deref()
+                .is_some_and(|s| !s.starts_with(GENERATED) && !s.starts_with(LEGACY));
+        if !current && !manual {
             if check {
                 return Err(diagnostic(
                     &json!({
@@ -202,9 +211,10 @@ impl Assets {
 
     pub(crate) fn apply(&self, command: &mut std::process::Command) {
         if let Some(store) = &self.legacy_store {
-            command
-                .env("THRUM_SDK_STORE", store)
-                .env("THRUM_SDK_CATALOG_JSON", &self.inventory);
+            command.env("THRUM_SDK_STORE", store);
+        }
+        if self.inventory != "[]" {
+            command.env("THRUM_SDK_CATALOG_JSON", &self.inventory);
         }
     }
 
@@ -408,11 +418,41 @@ pub(crate) fn write_initial(game: &Path) -> crate::Result<()> {
 
 fn inventory(root: &Path, json_mode: bool) -> crate::Result<Value> {
     let (catalog, valid) = thrum_cook::sdk_catalog(root)?;
-    let document = serde_json::from_str(&catalog)?;
+    let mut document: Value = serde_json::from_str(&catalog)?;
     if !valid {
         return Err(diagnostic(&document, json_mode).into());
     }
+    let records = document
+        .as_array_mut()
+        .ok_or("asset inventory is not an array")?;
+    for (shader, wgsl) in shaders(root, json_mode)? {
+        records.push(json!({"shader":shader,"wgsl":wgsl}));
+    }
     Ok(document)
+}
+
+fn is_shader(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext == "wgsl")
+}
+
+pub(crate) fn shaders(root: &Path, json_mode: bool) -> crate::Result<BTreeMap<String, String>> {
+    let mut hooks = BTreeMap::new();
+    for file in files(root)?.into_iter().filter(|file| is_shader(file)) {
+        let name = file.strip_prefix(root)?.with_extension("");
+        let name = name
+            .to_str()
+            .ok_or("shader names need to be UTF-8")?
+            .split(std::path::MAIN_SEPARATOR)
+            .collect::<Vec<_>>()
+            .join("/");
+        let text = fs::read_to_string(&file)?;
+        if let Err(why) = thrum_render::sprite::SpriteShader::new(&file.to_string_lossy(), &text) {
+            return Err(diagnostic(&json!({"code":"T0617","file":why.file,"line":why.line,"column":why.column,
+                "message":why.message,"suggested_fix":"Define fn shade_sprite(sample: SpriteSample) -> vec4<f32>."}),json_mode).into());
+        }
+        hooks.insert(name, text);
+    }
+    Ok(hooks)
 }
 
 fn diagnostic(value: &Value, json_mode: bool) -> String {
@@ -457,6 +497,16 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
         .as_array()
         .ok_or("asset inventory is not an array")?
     {
+        if let Some(shader) = record["shader"].as_str() {
+            let (parent, name) = scope(&mut root, shader)?;
+            insert(
+                &mut parent.constants,
+                name,
+                "ShaderAsset",
+                format!("{shader:?}"),
+            )?;
+            continue;
+        }
         if let Some(sound) = record["sound"].as_str() {
             let (parent, name) = scope(&mut root, sound)?;
             insert(

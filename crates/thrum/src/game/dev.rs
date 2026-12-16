@@ -73,7 +73,10 @@ impl Default for MatchNetworkState {
 
 enum Reply {
     Now(Value),
-    #[cfg(feature = "multiplayer")]
+    #[cfg(any(
+        feature = "multiplayer",
+        all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+    ))]
     Defer,
 }
 
@@ -135,7 +138,10 @@ impl TestGame {
                 Ok(Reply::Now(result)) => {
                     json!({"id": id, "tick": self.runtime.tick(), "result": result})
                 }
-                #[cfg(feature = "multiplayer")]
+                #[cfg(any(
+                    feature = "multiplayer",
+                    all(feature = "play", any(target_os = "macos", target_arch = "wasm32"))
+                ))]
                 Ok(Reply::Defer) => continue,
                 Err(error) => {
                     json!({"id": id, "tick": self.runtime.tick(), "error": error.to_string(), "error_code": error.code()})
@@ -472,6 +478,21 @@ impl TestGame {
 
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
         match request {
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            Request::ReloadShader { shaders } => {
+                if self.hosted
+                    && let Some(link) = &mut self.dev_link
+                    && link.pending_shader.is_none()
+                {
+                    link.pending_shader = Some((id, shaders));
+                    Ok(Reply::Defer)
+                } else {
+                    Err(Error::invalid(
+                        "shader reload",
+                        "reload requires a running renderer with an available request slot",
+                    ))
+                }
+            }
             Request::Picture => Err(Error::invalid(
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
@@ -762,6 +783,19 @@ impl TestGame {
             "can_edit_world": can_edit_world,
             "seat": seat,
         });
+        if let Some(adapter) = self
+            .dev_link
+            .as_ref()
+            .and_then(|link| link.adapter.as_ref())
+        {
+            status["adapter"] = adapter.clone();
+        }
+        #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+        if let Some(stats) = self.dev_link.as_ref().and_then(|link| link.cooked.as_ref()) {
+            let stats = stats.lock().expect("cooked asset stats");
+            status["assets"] = json!({"generation":stats.drawn,"manifest":stats.drawn_manifest_hash.map(|hash|hash.to_string()),
+                "device_generation":stats.drawn_device_generation,"failures":stats.failures,"error":stats.errors.last()});
+        }
         if let Some(ticket) = ticket {
             status["ticket"] = Value::from(ticket);
         }

@@ -166,4 +166,54 @@ fn frame_rows_use_the_first_world_crossing_and_keep_input_ties() {
         cases.len(),
         "each ordering has a distinct overlap pixel"
     );
+    verify_hook(&device, &queue, &caps);
+}
+
+fn verify_hook(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    caps: &thrum_render::capabilities::DeviceCapabilities,
+) {
+    use thrum_render::sprite::{SpriteShader, SpriteShaderUpdate};
+    let hook = |channels: &str| {
+        SpriteShader::new(
+            "ship.wgsl",
+            &format!("fn shade_sprite(s:SpriteSample)->vec4f {{ return s.color.{channels}; }}"),
+        )
+        .expect("checked hook")
+    };
+    let mut config = SpriteScene::new(
+        fixture::sheet(
+            [1, 1],
+            &COLORS[0],
+            &[SpriteRect {
+                origin: [0, 0],
+                size: [1, 1],
+            }],
+        ),
+        2,
+    );
+    config.set_shaders(vec![hook("brga"), hook("gbra")]);
+    let scene = fixture::Scene::new(vec![row(0, 4.0, 0, 1.0)], 1);
+    let mut host = fixture::configured_host(caps, queue, EXTENT, scene, config);
+    let verify = |host: &mut fixture::Host, slot: Option<usize>, expected: [u8; 4]| {
+        host.continuous_source_mut().shader = slot;
+        let image = fixture::capture(host, device, EXTENT, CaptureSource::Sdr);
+        let at = (7 * 48 + 29) * 4;
+        assert_eq!(&image.rgba[at..at + 4], &expected);
+    };
+    verify(&mut host, None, COLORS[0]);
+    verify(&mut host, Some(0), [62, 233, 78, 255]);
+    verify(&mut host, Some(1), [78, 62, 233, 255]);
+    let mut wrong = SpriteShaderUpdate::new(vec![hook("bgra")]);
+    assert!(host.apply_sprite_shader(&mut wrong).is_err());
+    verify(&mut host, Some(1), [78, 62, 233, 255]);
+    let mut next = SpriteShaderUpdate::new(vec![hook("brga"), hook("bgra")]);
+    assert!(
+        host.apply_sprite_shader(&mut next)
+            .expect("Metal completes the error scope synchronously")
+    );
+    verify(&mut host, Some(1), [62, 78, 233, 255]);
+    verify(&mut host, Some(0), [62, 233, 78, 255]);
+    verify(&mut host, None, COLORS[0]);
 }

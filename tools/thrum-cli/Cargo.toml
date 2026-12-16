@@ -28,6 +28,8 @@ thrum-build-id = { version = "=0.1.0", path = "../../crates/thrum-build-id", fea
 thrum-asset = { version = "=0.1.0", path = "../../crates/thrum-asset", features = ["audio-products"] }
 thrum-cook = { version = "=0.1.0", path = "../../crates/thrum-cook" }
 
+thrum-render = { version = "=0.1.0", path = "../../crates/thrum-render" }
+
 [dev-dependencies]
 # The sound catalog's tests open a cooked store as a game's startup does.
 thrum = { package = "thrum-engine", version = "=0.1.0", path = "../../crates/thrum" }

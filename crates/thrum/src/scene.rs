@@ -99,6 +99,7 @@ pub(crate) struct Definition {
     pub(crate) frames: Vec<crate::frame::FrameCallback>,
     pub(crate) accepts: Vec<TypeId>,
     pub(crate) deals: Vec<crate::__derive::Deal>,
+    pub(crate) shader: Option<ShaderAsset>,
     pub(crate) camera: Option<crate::Camera2d>,
     pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
@@ -234,6 +235,26 @@ pub(crate) enum Landing {
     EnteringPhase,
 }
 
+/// A named 2D fragment hook in the game's asset catalog.
+///
+/// ```
+/// const TINT: thrum::ShaderAsset = thrum::ShaderAsset::new("tint");
+/// ```
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ShaderAsset(pub(crate) &'static str);
+
+impl ShaderAsset {
+    /// Resolve a path under `assets` without its `.wgsl` extension.
+    ///
+    /// ```
+    /// let tint = thrum::ShaderAsset::new("effects/tint");
+    /// ```
+    #[must_use]
+    pub const fn new(name: &'static str) -> Self {
+        Self(name)
+    }
+}
+
 #[doc = example!("Describe a scene with its own rules and phase blocks.", "fn play(scene: &mut Scene) { scene.rules(|| {}); }", "let _game = Game::new(\"Example\").scene(play);")]
 pub struct Scene<S: SceneType = ()> {
     definition: Definition,
@@ -295,6 +316,17 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn deals<M>(&mut self, deals: impl crate::__derive::Deals<M>) {
         deals.collect(&mut self.definition.deals);
+    }
+
+    /// Shade world sprites with the asset's `shade_sprite` fragment function.
+    /// The hook returns premultiplied linear colour. UI paint is unaffected.
+    ///
+    /// ```
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.shader(thrum::ShaderAsset::new("tint"));
+    /// ```
+    pub fn shader(&mut self, shader: ShaderAsset) {
+        self.definition.shader = Some(shader);
     }
 
     /// Choose the 2D camera this scene starts with.

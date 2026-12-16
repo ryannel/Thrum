@@ -118,7 +118,7 @@ impl Session<'_> {
             _ => return Ok(refusal("T0903", "Choose chrome-webgpu or offscreen.")),
         };
         let mut replay = Session::new(self.game, self.environment);
-        replay.start_game(
+        let started = replay.start_game(
             &json!({"target":target,"width":width,"height":height}),
             Some(&path),
         )?;
@@ -145,6 +145,9 @@ impl Session<'_> {
         }
         result["session"] = self.generation.into();
         result["result"]["target"] = target.into();
+        if let Some(adapter) = started["status"]["result"].get("adapter") {
+            result["result"]["adapter"] = adapter.clone();
+        }
         Ok(result)
     }
 

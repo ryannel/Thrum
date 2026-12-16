@@ -137,6 +137,7 @@ impl FrameWorld for World {
 #[derive(Clone)]
 pub(crate) struct Scene {
     pub(crate) rows: Vec<SpriteRow>,
+    pub(crate) shader: Option<usize>,
     pub(crate) world_rows: Vec<(u32, u64, u128, SpriteRow)>,
     pub(crate) published_poses: std::collections::BTreeMap<u32, Option<SpritePose>>,
     pub(crate) scale: f32,
@@ -148,6 +149,7 @@ impl Scene {
     pub(crate) fn new(rows: Vec<SpriteRow>, scale: u8) -> Self {
         Self {
             rows,
+            shader: None,
             world_rows: Vec::new(),
             published_poses: std::collections::BTreeMap::new(),
             scale: f32::from(scale),
@@ -177,6 +179,7 @@ impl SceneSource<SourceTick> for Scene {
         })
     }
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, _: &SourceTick) {
+        sink.shader(self.shader);
         for &(slot, generation, identity, row) in &self.world_rows {
             if let Some(&previous) = self.published_poses.get(&slot) {
                 sink.push_pair(slot, generation, identity, row, previous);

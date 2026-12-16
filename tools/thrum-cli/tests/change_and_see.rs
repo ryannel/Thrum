@@ -216,3 +216,79 @@ fn arbitrary_root_expansion_is_checked_for_a_second_rules_module() {
     );
     assert_eq!(agent.count("rustc"), 0);
 }
+
+#[test]
+fn shader_assets_use_the_sprite_sample_prelude_for_every_file_and_diagnose_source_locations() {
+    let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
+    let assets = game.0.join("assets");
+    let file = assets.join("effects/tint.wgsl");
+    fs::create_dir_all(file.parent().expect("asset folder")).expect("effects");
+    let valid = "fn shade_sprite(s: SpriteSample) -> vec4f { return vec4f(s.color.g,s.uv.y,s.world_xy.x,s.tint.a); }";
+    fs::write(&file, valid).expect("save");
+    let art = thrum_cli::asset_catalog(&assets).expect("catalog with a hook");
+    assert!(
+        art.contains(
+            r#"pub const TINT: ::thrum::ShaderAsset = ::thrum::ShaderAsset::new("effects/tint");"#
+        ),
+        "{art}"
+    );
+    let other = assets.join("bad.wgsl");
+    for (text, where_) in [
+        (
+            "fn shade_sprite(s: SpriteSample) -> vec4f {\n return s.;\n}",
+            "bad.wgsl:2:11:",
+        ),
+        (
+            "fn shade_sprite(s: SpriteSample) -> vec4f {\n return s.uv;\n}",
+            "bad.wgsl:1:1:",
+        ),
+        (
+            "fn shade_sprite(s: SpriteSample) -> vec2f { return s.uv; }",
+            "bad.wgsl:1:1:",
+        ),
+        (
+            "@group(0) @binding(0) var tex: texture_2d<f32>;\nfn shade_sprite(s:SpriteSample)->vec4f{return s.color;}",
+            "bad.wgsl:",
+        ),
+        (
+            "fn shade_sprite(s: SpriteSample) -> vec4f { return sprite_private(); }",
+            "bad.wgsl:",
+        ),
+        (
+            "fn paint(s: SpriteSample) -> vec4f {return s.color;}",
+            "bad.wgsl:",
+        ),
+    ] {
+        fs::write(&other, text).expect("save invalid hook");
+        let refused = thrum_cli::asset_catalog(&assets).expect_err("invalid hook refused");
+        assert!(
+            refused.contains(where_) && refused.contains("T0617"),
+            "{refused}"
+        );
+    }
+    fs::write(&other, valid).expect("save valid hook");
+    assert!(thrum_cli::asset_catalog(&assets).is_ok());
+}
+
+#[test]
+fn check_refuses_invalid_shader_before_any_game_compile() {
+    if cfg!(windows) {
+        return;
+    }
+    let mut agent = Agent::new();
+    fs::write(
+        agent.game.0.join("assets/night.wgsl"),
+        "fn shade_sprite(s: SpriteSample) -> vec4f {\n return s.;\n}",
+    )
+    .expect("save invalid hook");
+    let refused = agent.call("check", &json!({}));
+    assert_eq!(refused["reason"], "startup-refused", "{refused}");
+    assert_eq!(refused["line"], 2);
+    assert_eq!(refused["column"], 11);
+    assert!(
+        refused.to_string().contains("T0617") && refused.to_string().contains("night.wgsl"),
+        "{refused}"
+    );
+    assert_eq!(agent.count("rustc"), 0);
+    assert_eq!(agent.count("clippy"), 0);
+}

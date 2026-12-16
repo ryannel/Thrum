@@ -103,6 +103,7 @@ list of nested field names.
 |---|---|---|
 | `status` | — | `version`, `paused`, `game_tick`, `profile_work` |
 | `picture` | — | `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
 | `trace_recording` | `tick`, `offset` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. |
 | `trace_prepare` | `tick`, `input?`, `viewport` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |

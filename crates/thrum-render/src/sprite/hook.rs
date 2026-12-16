@@ -1,0 +1,349 @@
+//! Optional fragment hook on the world sprite pass. Paint lists and scenes
+//! that do not opt in continue to compile the original shader verbatim.
+use super::{SpriteScene, pass::SpritePass};
+use crate::{capabilities::DeviceCapabilities, shaders::Shader};
+use std::{
+    future::Future,
+    pin::Pin,
+    sync::Arc,
+    task::{Context, Poll, Waker},
+};
+
+const SAMPLE: &str = "struct SpriteSample { color: vec4<f32>, uv: vec2<f32>, tint: vec4<f32>, world_xy: vec2<f32>, }\n";
+
+// A second entry point leaves the built-in shader and its pipeline unchanged.
+// Reuse the pass's pixel-centre projection for the interpolated world point.
+const ENTRY: &str = r"
+@fragment fn shade_world_sprite(input: Vertex) -> @location(0) vec4<f32> {
+    let row = rows[input.row_index];
+    let frame = frames[row.frame];
+    let texel = source(row, frame, input);
+    let alpha = texel.a * row.tint.a;
+    let colour = mix(texel.rgb * row.tint.rgb * row.tint.a, row.flash.rgb * alpha, row.flash.a);
+    let pixel = projected_pixels(input.clip.xy) / view.pixels_per_unit;
+    let world_xy = (pixel + view.centre_low) + view.centre_high;
+    return shade_sprite(SpriteSample(vec4(colour, alpha * (1.0 - row.additive)),
+        input.texel / vec2<f32>(frame.size), row.tint, world_xy));
+}
+";
+
+/// A validation diagnostic located in the original WGSL asset.
+#[derive(Clone, Debug)]
+pub struct SpriteShaderError {
+    /// Path supplied when the hook was checked.
+    pub file: String,
+    /// One-based line number.
+    pub line: usize,
+    /// One-based column number.
+    pub column: usize,
+    /// Why the module was refused.
+    pub message: String,
+}
+impl std::fmt::Display for SpriteShaderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}:{}:{}: {}",
+            self.file, self.line, self.column, self.message
+        )
+    }
+}
+impl std::error::Error for SpriteShaderError {}
+
+/// A game-authored WGSL function taking a SpriteSample and returning a
+/// premultiplied, linear fragment color. The interface pass is unaffected.
+#[derive(Clone, Debug)]
+pub struct SpriteShader {
+    source: Arc<str>,
+}
+
+impl SpriteShader {
+    /// Build the exact module that will be submitted. The native checker
+    /// validates both the isolated hook and the composed shader. A browser
+    /// receives the checked source and uses the device's validation scope.
+    ///
+    /// # Errors
+    /// A declaration, signature or syntax error has a location in the asset.
+    pub fn new(name: &str, hook: &str) -> Result<Self, SpriteShaderError> {
+        if hook.trim().is_empty() {
+            return Err(SpriteShaderError {
+                file: name.into(),
+                line: 1,
+                column: 1,
+                message: "expected fn shade_sprite(sample: SpriteSample) -> vec4<f32>".into(),
+            });
+        }
+        let module = Self::compose(hook);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            validate(name, hook, &format!("{SAMPLE}{hook}\n"), true)?;
+            validate(name, hook, &module, false)?;
+        }
+        Ok(Self {
+            source: module.into(),
+        })
+    }
+
+    pub(crate) fn source(&self) -> &str {
+        &self.source
+    }
+    pub(crate) fn compose(hook: &str) -> String {
+        format!("{SAMPLE}{hook}\n{}\n{ENTRY}", Shader::Sprite.source())
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn validate(name: &str, hook: &str, code: &str, isolated: bool) -> Result<(), SpriteShaderError> {
+    use wgpu::naga::{
+        self,
+        valid::{Capabilities, ValidationFlags, Validator},
+    };
+    let diagnostic = |at: Option<naga::SourceLocation>, description: &str| {
+        let (line, column) = at
+            .filter(|p| p.line_number > 1 && (p.offset as usize) <= SAMPLE.len() + hook.len())
+            .map_or_else(
+                || {
+                    let before = hook.split_once("shade_sprite").map_or("", |pair| pair.0);
+                    (
+                        1 + before.matches('\n').count(),
+                        1 + before.rsplit('\n').next().unwrap_or("").chars().count(),
+                    )
+                },
+                |p| ((p.line_number - 1) as usize, p.line_position as usize),
+            );
+        SpriteShaderError {
+            file: name.into(),
+            line,
+            column,
+            message: description.into(),
+        }
+    };
+    let module = naga::front::wgsl::parse_str(code)
+        .map_err(|why| diagnostic(why.location(code), why.message()))?;
+    if isolated {
+        if !module.entry_points.is_empty()
+            || !module.global_variables.is_empty()
+            || !module.overrides.is_empty()
+        {
+            return Err(diagnostic(
+                None,
+                "a sprite hook cannot define entry points, globals or overrides",
+            ));
+        }
+        let signature = "expected fn shade_sprite(sample: SpriteSample) -> vec4<f32>";
+        let (id, func) = module
+            .functions
+            .iter()
+            .find(|(_, func)| func.name.as_deref() == Some("shade_sprite"))
+            .ok_or_else(|| diagnostic(None, signature))?;
+        let valid = matches!(func.arguments.as_slice(),[arg] if module.types[arg.ty].name.as_deref()==Some("SpriteSample"))
+            && func.result.as_ref().is_some_and(|r| {
+                matches!(
+                    module.types[r.ty].inner,
+                    naga::TypeInner::Vector {
+                        size: naga::VectorSize::Quad,
+                        scalar: naga::Scalar::F32
+                    }
+                )
+            });
+        if !valid {
+            return Err(diagnostic(
+                Some(module.functions.get_span(id).location(code)),
+                signature,
+            ));
+        }
+    }
+    Validator::new(ValidationFlags::all(), Capabilities::empty())
+        .validate(&module)
+        .map_err(|why| {
+            let mut message = why.to_string();
+            let mut error = std::error::Error::source(&why);
+            while let Some(cause) = error {
+                message.push_str(": ");
+                message.push_str(&cause.to_string());
+                error = cause.source();
+            }
+            diagnostic(why.location(code), &message)
+        })?;
+    Ok(())
+}
+
+impl SpriteScene {
+    /// Prepare a fixed set of optional world fragment hooks. The scene source
+    /// selects one slot per world publication. No hooks is the default.
+    pub fn set_shaders(&mut self, shaders: Vec<SpriteShader>) {
+        self.shaders = shaders;
+    }
+}
+
+type Layout = crate::runtime::PipelineInput<wgpu::PipelineLayout>;
+type Pipeline = wgpu::RenderPipeline;
+
+// Auto layouts bind inputs to one particular pipeline. Only scenes that
+// opt in need a common layout. Keep the resident textures and every frame
+// slot's bind group intact through changes and scene switches.
+fn shared_layout(device: &crate::runtime::DeviceSite) -> Layout {
+    use crate::{binding, records};
+    use wgpu::ShaderStages as Stage;
+    let entries = std::array::from_fn::<_, 13, _>(|i| {
+        let binding = u32::try_from(i).expect("sprite input slot");
+        match binding {
+            0 => binding::uniform(binding, Stage::VERTEX_FRAGMENT, super::pass::VIEW_BYTES),
+            1 => binding::storage(
+                binding,
+                Stage::VERTEX_FRAGMENT,
+                true,
+                size_of::<records::SpriteRow>() as u64,
+            ),
+            2 => binding::storage(
+                binding,
+                Stage::VERTEX_FRAGMENT,
+                true,
+                size_of::<records::SpriteFrameRecord>() as u64,
+            ),
+            3 => binding::storage(binding, Stage::VERTEX, true, 4),
+            12 => binding::sampler(
+                binding,
+                Stage::FRAGMENT,
+                wgpu::SamplerBindingType::Filtering,
+            ),
+            _ => binding::texture(
+                binding,
+                Stage::FRAGMENT,
+                wgpu::TextureSampleType::Float { filterable: true },
+                wgpu::TextureViewDimension::D2Array,
+            ),
+        }
+    });
+    let group = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("sprite hook inputs"),
+        entries: &entries,
+    });
+    device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("sprite hook"),
+        bind_group_layouts: &[Some(&group)],
+        immediate_size: 0,
+    })
+}
+
+pub(super) struct Pipelines {
+    builtin: Pipeline,
+    layout: Layout,
+    variants: Vec<Pipeline>,
+    selected: Option<usize>,
+}
+
+impl Pipelines {
+    pub(super) fn prepare(
+        device: &crate::runtime::DeviceSite,
+        format: wgpu::TextureFormat,
+        label: &str,
+        hooks: &[SpriteShader],
+    ) -> Self {
+        let layout = shared_layout(device);
+        let prepare = |hook| SpritePass::hook_pipeline(device, format, label, Some(&layout), hook);
+        let builtin = prepare(None);
+        let variants = hooks.iter().map(|shader| prepare(Some(shader))).collect();
+        Self {
+            builtin,
+            layout,
+            variants,
+            selected: None,
+        }
+    }
+
+    pub(super) fn select(&mut self, slot: Option<usize>, active: &mut Pipeline) {
+        if self.selected != slot {
+            self.selected = slot;
+            *active = self.active().clone();
+        }
+    }
+
+    pub(super) fn active(&self) -> &Pipeline {
+        self.selected
+            .and_then(|i| self.variants.get(i))
+            .unwrap_or(&self.builtin)
+    }
+}
+#[cfg(target_arch = "wasm32")]
+type Validation = Pin<Box<dyn Future<Output = Option<wgpu::Error>>>>;
+#[cfg(not(target_arch = "wasm32"))]
+type Validation = Pin<Box<dyn Future<Output = Option<wgpu::Error>> + Send>>;
+
+struct Candidate {
+    owner: Arc<()>,
+    variants: Vec<Pipeline>,
+    validation: Validation,
+}
+
+/// A replacement requested between submissions. Dropping it leaves the current pass in place.
+pub struct SpriteShaderUpdate {
+    shaders: Vec<SpriteShader>,
+    pending: Option<Candidate>,
+}
+
+impl SpriteShaderUpdate {
+    /// Replace the hooks in the same slot order as the prepared sprite scene.
+    #[must_use]
+    pub const fn new(shaders: Vec<SpriteShader>) -> Self {
+        Self {
+            shaders,
+            pending: None,
+        }
+    }
+
+    pub(super) fn poll(
+        &mut self,
+        capabilities: &DeviceCapabilities,
+        owner: &Arc<()>,
+        pass: &mut SpritePass,
+        scene: &mut SpriteScene,
+    ) -> Poll<Result<(), crate::runtime::FrameError>> {
+        use crate::runtime::FrameError;
+        let Some(hooks) = pass
+            .hooks
+            .as_mut()
+            .filter(|_| scene.shaders.len() == self.shaders.len())
+        else {
+            return Poll::Ready(Err(FrameError::InvalidState(
+                "a sprite hook update must keep the prepared slots",
+            )));
+        };
+        if self
+            .pending
+            .as_ref()
+            .is_none_or(|p| !Arc::ptr_eq(&p.owner, owner))
+        {
+            let device = capabilities.site();
+            let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
+            let mut variants = hooks.variants.clone();
+            for ((variant, old), new) in variants.iter_mut().zip(&scene.shaders).zip(&self.shaders)
+            {
+                if old.source != new.source {
+                    *variant = SpritePass::hook_pipeline(
+                        device,
+                        crate::render_config::SCENE_FORMAT,
+                        super::pass::PASS,
+                        Some(&hooks.layout),
+                        Some(new),
+                    );
+                }
+            }
+            self.pending = Some(Candidate {
+                owner: Arc::clone(owner),
+                variants,
+                validation: Box::pin(validation.pop()),
+            });
+        }
+        let pending = self.pending.as_mut().expect("prepared candidate");
+        let mut cx = Context::from_waker(Waker::noop());
+        if let Some(error) = std::task::ready!(pending.validation.as_mut().poll(&mut cx)) {
+            self.pending = None;
+            return Poll::Ready(Err(crate::error::RenderError::Gpu(error).into()));
+        }
+        hooks.variants = self.pending.take().expect("validated candidate").variants;
+        pass.pipeline = hooks.active().clone();
+        scene.shaders.clone_from(&self.shaders);
+        Poll::Ready(Ok(()))
+    }
+}

@@ -167,6 +167,25 @@ impl PreparedSprites {
         })
     }
 
+    pub(crate) fn apply_shader(
+        &mut self,
+        update: &mut super::SpriteShaderUpdate,
+        owner: &Arc<()>,
+    ) -> std::task::Poll<Result<(), crate::runtime::FrameError>> {
+        update.poll(
+            &self.capabilities,
+            owner,
+            &mut self.sprites,
+            &mut self.scene,
+        )
+    }
+
+    fn select_shader(&mut self) {
+        if let Some(hooks) = &mut self.sprites.hooks {
+            hooks.select(self.world.shader, &mut self.sprites.pipeline);
+        }
+    }
+
     pub(crate) fn world_order(&self) -> &[u32] {
         &self.world.order
     }
@@ -178,6 +197,7 @@ impl PreparedSprites {
 
     pub(crate) fn inherit_world(&mut self, previous: &mut Self) {
         std::mem::swap(&mut self.world, &mut previous.world);
+        self.select_shader();
     }
 
     pub(crate) fn extract(
@@ -191,6 +211,7 @@ impl PreparedSprites {
         let start = crate::runtime::Instant::now();
         self.world
             .extract(&self.scene, source, self.sprites.picture_extents(), visit);
+        self.select_shader();
         let extraction = start.elapsed();
         if self.scene.cooked.is_empty() {
             let order_start = crate::runtime::Instant::now();

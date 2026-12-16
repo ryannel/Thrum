@@ -189,6 +189,12 @@ enum PreviousPose {
 }
 
 impl SpriteSink<'_> {
+    /// Select the scene's optional fragment hook for this publication.
+    /// No slot or an unknown slot uses the built-in shader.
+    pub fn shader(&mut self, slot: Option<usize>) {
+        self.world.shader = slot.filter(|i| *i < self.scene.shaders.len());
+    }
+
     /// Begin a patch against the immediately preceding source. A patch must
     /// supply every changed pose pair, insertions, and removals. All other
     /// admitted rows and their picture allowances are retained.
@@ -345,6 +351,7 @@ impl SpriteSink<'_> {
 }
 
 pub(super) struct SpriteWorld {
+    pub(super) shader: Option<usize>,
     source: Option<SourceTick>,
     revision: u64,
     full_revision: u64,
@@ -363,6 +370,7 @@ impl SpriteWorld {
         let capacity = capacity as usize;
         Self {
             source: None,
+            shader: None,
             revision: 0,
             full_revision: 0,
             ordered_revision: 0,
@@ -383,6 +391,7 @@ impl SpriteWorld {
         picture_extents: [f64; 2],
         visit: impl FnOnce(&mut SpriteSink<'_>),
     ) {
+        self.shader = None;
         self.dropped = 0;
         self.patch = false;
         self.revision += 1;

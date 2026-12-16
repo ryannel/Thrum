@@ -60,6 +60,7 @@ mod native_provider;
 mod preparation;
 mod presentation;
 mod recording;
+mod sprite_shader;
 mod sprites;
 mod submitted_capture;
 mod surface_switch;
