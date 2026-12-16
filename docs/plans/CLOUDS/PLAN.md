@@ -142,31 +142,41 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 [Review](../../../.orchestrate/evidence/CLOUDS/WP47-review.md)
 
-## WP53 The plume cloud device checks compile only the pipelines they run, and the hourly GPU check stops timing out on them
+## WP53 The plume cloud device checks compile only the pipelines they run, and the hourly GPU check stops timing out on them: done
 
-Preserve rendered cloud output and gameplay pipeline closure. [Design](DESIGN.md#plume-shader-compilation-in-the-cloud-device-checks-wp53)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP53-review.md)
 
-## WP48 A cloud cost tripwire that trips is answered by what its builder found, and never by the script
+## WP48 A cloud cost tripwire that trips is answered by what its builder found, and never by the script: done
 
-[Rule](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp48)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP48-review.md)
 
-## WP49 Moving the camera no longer refills the Sun path under placed clouds
+## WP49 Moving the camera no longer refills the Sun path under placed clouds: done
 
-[Rule](DESIGN.md#a-changed-placed-map-ages-the-suns-path-and-never-refills-it-wp49)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP49-review.md)
 
-## WP50 A weather change keeps the sky's sparse refresh
+## WP50 A weather change keeps the sky's sparse refresh: done
 
-[Rule](DESIGN.md#a-global-change-is-judged-across-the-refresh-cycle-wp50-and-wp51)
+[Review](../../../.orchestrate/evidence/CLOUDS/WP50-review.md)
 
-## WP51 A moving Sun keeps the sky's sparse refresh
+## WP51 A moving Sun keeps the sky's sparse refresh: done
 
-## WP52 Thin wisps break up and thick clouds show layered relief
+[Review](../../../.orchestrate/evidence/CLOUDS/WP51-review.md)
 
-[Diagnosis and cost](DESIGN.md#cumulus-edges-and-interior-detail-wp52)
+## WP52 Thin wisps break up and thick clouds show layered relief: done
+
+[Review](../../../.orchestrate/evidence/CLOUDS/WP52-review.md)
+
+## WP54 The cloud march skips eroded-clear air, refines only cloud silhouettes and keeps the sky's detail
+
+[Handoff](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md) · [Design](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
+
+## WP55 Volume fills, light-cache sweeps and cloud compose touch only occupied cloud
+
+[Design](DESIGN.md#gameplay-cost-structure-wp43-wp44-and-wp29)
 
 ## WP29 The stable, detailed valley sky runs at gameplay cost
 
-Integrate WP43–53 and measure the running sky. If the repeated screen still misses 8.33 ms, end `BLOCKED` with the in-run attribution of what remains and build no further reduction here. Deliver its gameplay replay, the capture-off screen and the prepared binary for WP30–31. Take the screen with `gpu.alone` when the machine allows. [Repair and qualification](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Frame limit and cloud target](DESIGN.md#gameplay-cost-wp177)
+Integrate WP43–55 and measure the running sky (`gpu.alone` when available). If the repeated screen still misses 8.33 ms, end `BLOCKED` with in-run attribution and build no further reduction here. Deliver the replay, screen and prepared binary for WP30–31. [Design](DESIGN.md#fair-weather-renderer-repair-wp28-and-wp29) · [Limits](DESIGN.md#gameplay-cost-wp177)
 
 ## WP30 The fair sky’s window and full-screen brackets are recorded at 2 m
 
@@ -178,7 +188,7 @@ Use WP30’s binary and protocol.
 
 ## WP17 The valley clouds hold their form, low-Sun relief and motion at gameplay settings
 
-Export WP30–31’s timing-off traces, verify coverage and compare cadence with the off flanks before qualifying the fair renderer alongside its player views and seeded field. Retain WP17.10’s archived controls and refresh WP17.5’s fixture on the qualified digest.
+Export WP30–31’s timing-off traces, verify coverage and score cadence before qualifying the fair renderer alongside its player views and seeded field. Retain WP17.10’s controls and refresh WP17.5’s fixture on the qualified digest.
 
 ## WP32 A sunset candidate passes the valley inspections on Metal and Chrome
 
@@ -198,9 +208,9 @@ Remeasure full-screen fair only at heights where WP32 found the workload or sett
 
 ## WP27 The owner accepts a gorgeous sunset over the valley clouds
 
-Export WP33–35’s fresh timing-off traces, verify coverage and compare cadence with the off flanks. Match the qualified digest to WP32’s player clips and refresh WP17.5’s fixture before seeking owner acceptance and merging the trial. Prepare the accepted binary, cooked valley and wind recorder for WP36.
+Export WP33–35’s timing-off traces, verify coverage and score cadence. Match the qualified digest to WP32’s clips and refresh WP17.5’s fixture before owner acceptance and merge. Prepare the accepted binary, cooked valley and wind recorder for WP36.
 
-decides: human — Does the qualified sunset meet the forest showcase’s whole-look bar in motion? Recommend acceptance when the lit crowns, sheltered bodies, terrain light and stable motion hold together in ordinary play on both targets and the matched Mac release passes its existing cadence and GPU limits.
+decides: human — Does the qualified sunset meet the forest showcase’s whole-look bar in motion? Recommend acceptance when lit crowns, sheltered bodies, terrain light and motion hold together on both targets and the Mac release passes its cadence and GPU limits.
 
 ## WP36 The accepted renderer records one quiet wind series on the built-in display
 

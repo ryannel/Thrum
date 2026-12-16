@@ -2829,6 +2829,88 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP54",
+      "name": "The cloud march skips eroded-clear air, refines only cloud silhouettes and keeps the sky's detail",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
+      "items": [
+        {
+          "id": "WP54.1",
+          "statement": "A record taken inside one run of the 2 m release window at stride two reduces both the traversal-and-stepping share and the production march cost from WP29 session 5, while preserving Play-phase pipeline closure, portable WebGPU limits and every diagnostic selection.",
+          "ask": "Does the record, taken by switching march arms (`THRUM_CLOUD_COST_ATTRIBUTION=3`) inside one run of the release 2 m window at 67% and stride two with the local light cache and WP52\u2019s billow detail selected, report whole-frame and `cloud trace` medians for all six march arms before and after this work package, with machine load and effective settings? Are both the traversal-and-stepping delta (`NoDensityReads` minus `MarchSkipped`) and the `Production` `cloud trace` and whole-frame medians lower than before under matched in-run load? In the production shaders: (1) do fine and coarse occupancy marks exclude blocks whose peak heaped profile across trilinear reach and held keys cannot survive erosion under the active `cloud billow detail` mode, while remaining conservative where `PLUME_EDGE_FLOOR` is selected or a procedural deck, placed shape or Ground condensate may contribute; (2) do clear rays exit before per-ray lighting setup and do occupied rays select their bounding level and cross contiguous clear or occupied runs without a seven-level per-step scan or `1,600 m` forced return; (3) does the march refine to fine step spacing only on entering cloud from clear air (never discarding an interior probe to 3\u00d7-subdivide internal gradients) and lengthen steps progressively with distance and accumulated opacity inside thick bodies; and (4) does an occupied sample blend a second local light cache level only in the handover band, skip local-relief cache lookups once local light weight has faded out, gate `request_light` hashing on active `refresh_visible`, and sample `environment_aerial` only across intervals that can reach the `0.25` air-part bound and at part close? Do all bindings stay within portable WebGPU\u2019s 8-storage-buffer, 16-texture and 128 MiB limits, with zero Play-phase pipeline compilation, zero added device-requiring tests, and the `cloud heaped density reader`, `cloud local light`, `cloud billow detail` and `cloud cost attribution` knobs working? Where the 8.33 ms frame or 1.00 ms cloud tripwire trips, does the record name the largest remaining source and next reduction?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP54.2",
+          "statement": "On Metal at refresh stride two, the faster march preserves WP52\u2019s wispy edge breakup, layered billow relief, silhouette margins, opacity and motion across noon pans, a valley walk, a time-lapse, the low-Sun descent and a broken sky.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent, a one-minute walk along the valley floor and a 60\u00d7 lapse covering two minutes of play. Also capture matched fixed frames against pre-WP54 main (`afbaf8ab2`) at tick 0 of the 40 m fair noon pan, tick 0 of the 40 m broken pan, and the two WP52 poses (walk frame 87 and descent frame 152). 1. Seen whole, does the sky read as heaped banks with layered billowed crowns, shaded pockets and varied edge transparency? 2. Do thin wisps break up into patches of visible sky and thick bodies keep multi-scale interior relief, with no clipped fringe, missed wisp, box face, straight cut or stepping band where empty air was skipped or interior steps lengthened? 3. At sunset, does rim brightness stay on Sun-exposed edges without a uniform pale contour around shaded masses, while the underside stays warm and translucent? 4. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still break the lower outline and separate the adjacent sunlit lobes? 5. During the walk, pans and lapse, do margins move and evolve smoothly with no blink, pop or late arrival at skipped-span or level boundaries? 6. In the four matched frames, is every bank, wisp and lit recess of `afbaf8ab2` preserved? Retain the unmarked takes with form digest and effective settings.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP54.3",
+          "statement": "In portable Chrome WebGPU at refresh stride two, the faster march preserves WP52\u2019s wispy edges, layered relief, margins, opacity and motion, and matches Metal.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, the WP39 low-Sun descent, the WP47 floor walk and a 60\u00d7 lapse covering two minutes of play, in takes free of overload and timestamp clamps, plus fixed frames at the four WP54.2 matched ticks. 1. Seen whole, does the sky read as heaped banks with layered billowed crowns, shaded pockets and varied edge transparency? 2. Do thin wisps break up and thick bodies keep interior relief with no clipped fringe, box face, straight cut or stepping band? 3. At sunset, does brightness stay on Sun-exposed edges without a uniform pale outline while the underside stays warm and translucent? 4. In the 40 m fair noon pan, does the central bank\u2019s recessed lower right shoulder still separate the adjacent sunlit lobes? 5. Through the walk, pans and lapse, do edges move and evolve without blink, pop or shimmer? 6. At the four matched ticks, does Chrome match WP54.2\u2019s Metal sky and preserve `afbaf8ab2`? Retain the unmarked takes with form digest, residency bytes and effective settings.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP55",
+      "name": "Volume fills, light-cache sweeps and cloud compose touch only occupied cloud",
+      "status": "not_started",
+      "depends_on": [],
+      "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
+      "items": [
+        {
+          "id": "WP55.1",
+          "statement": "Column-batched brick fills with fused occupancy, occupied-only local light cache sweeps and tile-classified indirect cloud compose cut the non-march per-frame cloud cost while keeping the 30-tick presentation delay, 15-tick key spacing, exact voxel profiles and zero fallback samples after warm-up.",
+          "ask": "In paired before-and-after measurements and in-run attribution (`THRUM_CLOUD_COST_ATTRIBUTION=1` and `3`) of the release 2 m `1920\u00d71080` 67% Metal window at stride two under recorded load: (1) is `cloud weather volume`\u2019s active-submission and all-submission mean GPU time lower than before, while keeping the `30`-tick presentation delay, `15`-tick regular key spacing and exact heaped-profile voxel values via column-batched brick fills that fuse occupancy reduction into the fill without a separate global-memory re-read pass and fast-path empty fine-level bins; (2) does the local light cache restrict fine-level sweep jobs to columns reached by held formations (with trilinear apron) and skip zero-profile neighbourhood nodes in `fill_light_cache`, finishing each refresh with zero `fallback samples` after warm-up and dispatching zero steady jobs between key, Sun-direction or age triggers, lowering `MarchSkipped` `cloud trace` time; (3) does `cloud resolve` classify tiles carrying cloud transport or reactive coverage and drive `cloud compose` with an indirect instanced tile draw (`draw_indirect`) on both Metal and portable WebGPU so clear-sky and opaque-terrain tiles execute zero compose fragments, lowering the `Production` minus `NoCompose` and `MarchSkipped` minus `NoCloudPasses` whole-frame deltas, while `trace_surface` skips pure-sky tiles and on-phase lanes cheaply? Are Play-phase pipeline closure, portable WebGPU\u2019s 8-storage-buffer / 16-texture / 128 MiB limits, `Stops::Centre` frame-graph snapshots (`sprite_scene_3d_control`) and the device-test count ratchet all preserved? Where the 8.33 ms frame or 1.00 ms cloud tripwire trips, does the record name what dominates and the next reduction?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP55.2",
+          "statement": "On Metal at refresh stride two, occupied-only fills and tile-classified compose preserve cloud edges, ridge silhouettes, cuts, weather ramps, low-Sun lighting and 60\u00d7 evolution with no missing tiles, seams or stale light.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, WP38\u2019s translating ridge turn and opposite-bearing cut, the WP39 low-Sun descent, WP50\u2019s fair-to-overcast-to-fair ramp and a 60\u00d7 lapse covering two minutes of play. 1. Seen whole, does the sky read as heaped banks with billowed crowns, wispy margins and shaded pockets? 2. Are thin outer wisps, faint horizon fringes and cloud-in-front-of-ridge silhouettes intact with no clipped tile corner, rectangular tile seam, missing wisp or background halo? 3. Across the ridge turn and on the exact first frame after the opposite-bearing cut, does the ridge stay single and does the new sky appear cleanly with no remnant or uncomposed tile? 4. Through the low-Sun descent, the fair-to-overcast-to-fair ramp and the 60\u00d7 lapse, do lighting and density update smoothly with zero fallback samples after warm-up, no brick- or column-shaped pop, and no sweeping dark seam? Retain the unmarked takes, tile and light-cache counts, form digest and effective settings.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP55.3",
+          "statement": "In portable Chrome WebGPU at refresh stride two, occupied-only fills and tile-classified compose preserve cloud edges, ridge silhouettes, cuts, ramps, low-Sun lighting and 60\u00d7 evolution, matching Metal.",
+          "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the same build in portable Chrome WebGPU at sky refresh stride two in the 2 m and 40 m WP38 fair noon pans, the 40 m WP38 broken noon pan, WP38\u2019s translating ridge turn and opposite-bearing cut, the WP39 low-Sun descent, WP50\u2019s fair-to-overcast-to-fair ramp and a 60\u00d7 lapse covering two minutes of play, in takes free of overload and timestamp clamps. 1. Seen whole, does the sky read as heaped banks with billowed crowns, wispy margins and shaded pockets matching Metal? 2. Are thin outer wisps, faint horizon fringes and ridge silhouettes free of clipped tile corners, rectangular tile seams or missing patches? 3. Across the ridge turn and on the exact first frame after the opposite-bearing cut, is the ridge single and the new bearing clean on frame one? 4. Through the descent, weather ramp and 60\u00d7 lapse, do lighting and evolution run smoothly with zero fallback samples after warm-up and no tile, brick or column pop? Retain the unmarked takes, residency bytes, form digest and effective settings.",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP29",
       "name": "The stable, detailed valley sky runs at gameplay cost",
       "status": "blocked",
@@ -2838,7 +2920,7 @@
         {
           "id": "WP29.1",
           "statement": "The release that WP29.2 inspects holds the 8.33 ms frame with clouds on in the 2 m development screen, has its cloud cost on record, and is prepared for fair-weather qualification at both heights and extents.",
-          "ask": "For the release and effective settings that WP29.2 inspects, with the local light cache and WP47\u2019s march in production and no diagnostic selection or arm active: does the off/on/off capture-off 2 m screen at 67% in the 1920\u00d71080 Metal window, with WorldLight, ordinary TAAU, shadows and sky refresh stride two, give a clouds-on whole-frame median of at most 8.33 ms between fitting off flanks, with machine load recorded? Does it record the cloud cost as the rise of the on arm\u2019s whole-frame mean over the off flanks\u2019 mean across complete cycles, split between rays and other work, with peak updates, visited spans and bytes? Where the cost is over 1.00 ms, does it name what dominates and the next reduction? Do the receipts identify the executable, cooked content, form digest, launch commands and settings at both heights and extents for WP30\u201331? A fitting screen taken under load goes forward to the quiet WP30 bracket. A frame over 8.33 ms on a repeated screen is a miss.",
+          "ask": "For the release and effective settings that WP29.2 inspects, with the local light cache, WP52\u2019s billow detail and WP54\u201355\u2019s march, fill and tile-classified compose in production and no diagnostic selection or arm active: does the off/on/off capture-off 2 m screen at 67% in the 1920\u00d71080 Metal window, with WorldLight, ordinary TAAU, shadows and sky refresh stride two, give a clouds-on whole-frame median of at most 8.33 ms between fitting off flanks, with machine load recorded? Does it record the cloud cost as the rise of the on arm\u2019s whole-frame mean over the off flanks\u2019 mean across complete cycles, split between rays and other work, with peak updates, visited spans and bytes? Where the cost is over 1.00 ms, does it name what dominates and the next reduction? Do the receipts identify the executable, cooked content, form digest, launch commands and settings at both heights and extents for WP30\u201331? A fitting screen taken under load goes forward to the quiet WP30 bracket. A frame over 8.33 ms on a repeated screen is a miss.",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

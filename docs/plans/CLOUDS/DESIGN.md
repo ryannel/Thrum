@@ -1580,7 +1580,7 @@ window settings before timing. A diagnostic shader, an occluded arm, missing Wor
 updates or a mismatched extent makes a bracket unusable. The archived failing measurements
 must still give a miss under the same accounting.
 Compare production arms after each slice and retain the counts, memory and before/after costs
-that explain the saving. WP43, WP44, WP46 and WP47 build [the gameplay-cost structure](#gameplay-cost-structure-wp43-wp44-and-wp29).
+that explain the saving. WP43, WP44, WP46, WP47, WP54 and WP55 build [the gameplay-cost structure](#gameplay-cost-structure-wp43-wp44-and-wp29), with WP52's billow detail and wispy edge breakup retained.
 WP29 then screens the 2 m window against the frame limit under recorded load and records the cloud cost.
 On the optimized release, replay the WP37 hold, lapse and live-bank wind segment, the two WP38 noon pans
 and the WP39 held low Sun on Metal and portable Chrome. In each target’s 40 m noon pan, check that
@@ -1818,10 +1818,106 @@ reduces the largest source, toward this shape:
 If the attribution puts the largest source outside density, in fixed work for each ray or dispatch, WP47
 reduces that instead and records it.
 
-**Order.** WP43 and WP44 are on main. WP46 builds the local light cache and WP47 cuts the remaining cost
-of the march, each from main in its own run. WP29 integrates, screens and replays the result, and prepares
-the binary for WP30–31. WP29 keeps the 8.33 ms frame; WP46 and WP47 are each proved by an in-run saving
-and an unchanged look, and record the frame as a tripwire.
+**What the 16 December measurements show.** With WP43–53 integrated on main at `afbaf8ab2`, two repeated
+2 m capture-off Metal screens (`1920×1080`, 67% draw, `643×362` cloud layer, `apple-tile`, ordinary TAAU,
+`world-light-local-volumes`, fair noon, stride two, `wind = 0`, local light cache, WP47 march and WP52
+billow detail in production) under shared `gpu` load missed the 8.33 ms whole-frame median limit:
+`22.425 ms` on (`10.236` and `8.557 ms` off flanks; `+12.980 ms` cloud-cost mean) and `35.018 ms` on
+(`19.508` and `18.667 ms` off flanks; `+16.240 ms` cloud-cost mean). Scaled to the clean `6.31 ms` off
+flank, clouds still add about `8.1–8.5 ms` against the `~2.0 ms` headroom below `8.33 ms`. Switching arms
+inside one run (`THRUM_CLOUD_COST_ATTRIBUTION=3`) split the `11.091 ms` `cloud trace` median (`22.234 ms`
+frame median) into ray traversal and stepping (`6.348 ms`, 57.2%; page-table DDA `11.091 ms` vs
+`FormationBounds` `11.127 ms`), local light cache reads and lighting arithmetic (`2.131 ms`, 19.2%),
+weather-volume level and page-table density reads (`1.326 ms`, 12.0%), erosion reads (`0.838 ms`, 7.6%),
+and per-ray setup with `fill_light_cache` (`0.448 ms`, 4.0%). Switching the non-march arms
+(`THRUM_CLOUD_COST_ATTRIBUTION=1`) left `MarchSkipped` (`12.723 ms` frame median) `~2.06 ms` (`~1.25 ms`
+clean) above `NoCloudPasses` (`10.661 ms`), led by full-screen `cloud compose` (`NoCompose` `21.224 ms` vs
+`Production` `23.475 ms`) and fixed `fill_light_cache` / `trace_surface` dispatches, while
+`cloud weather volume` ran on 317/328 submissions (`0.985–1.427 ms` median, `1.120–1.619 ms` mean) even at
+`wind = 0` and fixed eye — compute work that overlaps a `22 ms` frame today and competes directly for GPU
+capacity once the frame approaches `8.33 ms`. [Session 5 handoff and receipts](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
+
+**Coarse ray bounds, eroded-threshold occupancy and silhouette-only stepping (WP54).** Three causes keep
+the sky march at `11.09 ms` under load (`~7 ms` clean):
+
+- **Traversal and uneroded occupancy.** Every sky ray (`~58,200` rays a phase) runs lighting setup and
+  enters a 64-step DDA (`weather_page_interval`) that scans all seven volume levels in `weather_page_level`
+  on every cell, has no fine-level occupancy (`±9.6 km`), breaks occupied runs every `1,600 m`, and marks
+  a coarse `2×2×2`-voxel block occupied for any nonzero uneroded heaped profile (`≥ 1/255`), marching weak
+  aprons that erode to zero density everywhere.
+- **Over-stepping and internal 3× subdivision.** Inside occupied spans the march clamps steps to
+  `max(42 m, 0.0018 · distance)` (up to `768` steps) and probes ahead, throwing away the probe to take
+  three `14 m` sub-steps (`4` full evaluations for one `42 m` interval, up to `72` extra steps) whenever
+  `abs(probe − previous_density) · step > 0.045` inside billow interiors, while continuing short steps deep
+  into opaque bodies down to `transmission = 0.001` and stalling `8×8` SIMD groups on grazing lanes.
+- **Per-sample cache and aerial reads.** Each lit sample software-filters 8–16 `light_cache` nodes (`24–48`
+  scattered `u32` loads), hashes visible-refresh requests even when `refresh_visible` is inactive, and
+  samples `environment_aerial` on every occupied step rather than across the `0.25`-optical-depth air-part
+  bound.
+
+WP54 reduces the march across all three without changing the accepted look:
+
+- **Eroded-threshold occupancy and coarse ray bounds.** Mark fine-level blocks or columns and coarse-brick
+  `2×2×2` blocks occupied only where the peak heaped profile across a block's trilinear reach and held keys
+  can survive erosion under the active `cloud billow detail` selection (above the coherence-damped erosion
+  floor when enabled, and `> 0` when disabled so `PLUME_EDGE_FLOOR` holds when selected), keeping
+  conservative coverage wherever a procedural deck, placed shape or Ground condensate may contribute. Keep
+  a compact hierarchical or per-tile/directional `[near, far]` cloud-envelope bound inside existing
+  weather-volume or layer buffers (adding no storage-buffer or sampled-texture binding beyond portable
+  WebGPU's 8-storage-buffer, 16-texture and 128 MiB limits). Clear rays exit before per-ray lighting setup
+  and write clear transport; rays that can meet cloud select their bounding level directly without a
+  seven-level per-step scan and cross contiguous clear or occupied runs without the `1,600 m` forced return.
+- **Coarse search, first-silhouette refinement and interior step growth.** Follow the *Nubis* coarse-to-fine
+  march: search occupied spans with a footprint-scaled step that checks uneroded profile before any
+  `shape_noise` read, refine to fine step spacing only on entering cloud from clear air (first silhouette
+  or gap entry, never discarding a valid interior sample to 3×-subdivide internal density gradients),
+  lengthen integration steps progressively with distance and accumulated opacity (`1 − transmittance`)
+  inside thick bodies, and stop non-solar-disc rays once residual transmission can no longer visibly alter
+  the sky (retaining `1e-8` across the solar disc).
+- **Lean occupied-sample reads.** Blend a second local light cache level only inside the narrow
+  level-handover band where both weights contribute, skip local-relief cache lookups deep inside opaque
+  interiors once local light weight has faded out (using the single Sun-path read directly), gate
+  `request_light` hashing on active `refresh_visible`, and evaluate `environment_aerial` only when
+  accumulated travel can reach the `0.25` air-part optical-depth bound and when closing a non-empty part.
+  Keep Play-phase pipeline closure and every diagnostic knob (`cloud heaped density reader`,
+  `cloud local light`, `cloud billow detail`, `cloud cost attribution`) intact.
+
+**Column-batched volume fills, occupied-only light-cache sweeps and tile-classified compose (WP55).**
+Outside the ray march, three per-frame costs must also fall so the whole frame fits `8.33 ms` once the
+march is cheap:
+
+- **Weather-volume brick and fine fills.** Preserve the `30`-tick presentation delay, `15`-tick regular key
+  spacing (`key_interval = 30`), and exact heaped-profile voxel values at every key tick. Today
+  `fill_bricks` dispatches 12 workgroups per `9×9×9` brick, repeating horizontal bin lookup and
+  `plume_column` transforms nine times per `(x, z)` column, then runs a second `occupy_bricks` pass that
+  re-reads 1,728 words per brick from global memory, while `fill_volume` runs full column work in
+  zero-formation bins. Restructure `fill_bricks` around a brick's `(x, z)` columns (culling the bin's
+  formations against the brick once in workgroup memory, evaluating horizontal `plume_column` bounds once
+  per overlapping formation across all nine heights in registers, and reducing the brick's occupancy mask
+  in workgroup memory in the same dispatch without a second global-memory re-read pass), fast-path
+  zero-formation bins in `fill_volume`, and skip CPU partition uploads when neither key tick nor brick
+  window changed.
+- **Occupied-only local light cache sweeps.** Keep filling entering bricks before any sample reads them,
+  and keep refreshing ready nodes on replaced weather keys, Sun-path direction moves past the bound, and
+  `cloud local light age`. Today every 15-tick key rotation (`0.25 s`) sweeps all `73,728` fine-level
+  columns (`~6.5 M` nodes, most in clear air outside every held formation) plus resident bricks, consuming
+  the 512-job `fill_light_cache` budget on every frame even in still fair weather. Restrict fine-level
+  sweep jobs to columns reached by a held formation's support (with trilinear apron) and skip nodes in
+  `fill_light_cache` whose neighbourhood holds zero cloud profile, so clear air evaluates zero local light
+  taps, sweeps finish with zero `fallback samples`, and `fill_light_cache` dispatches nothing between key,
+  Sun or age triggers.
+- **Tile-classified `cloud compose` and lean surface carry.** Have `cloud resolve` classify screen tiles
+  that carry any non-identity cloud transport or reactive coverage and drive `cloud compose` with an
+  indirect instanced tile draw (`draw_indirect` on both Metal and portable WebGPU, compiled up front at
+  `Layer::new` with Play-phase pipeline closure, portable binding limits and `Stops::Centre` frame-graph
+  snapshots preserved), so clear-sky and opaque-terrain tiles pay zero fragment execution and zero MRT
+  blend traffic; skip pure-sky tiles and on-phase lanes cheaply in `trace_surface`.
+
+**Order.** WP43–53 are on main. WP54 cuts the sky and land ray-march cost and WP55 cuts the weather-volume
+fill, light-cache sweep, surface-carry and compose cost, each proved by in-run attribution on Metal and an
+unchanged look on Metal and portable Chrome, recording the `8.33 ms` frame and `1.00 ms` cloud target as
+tripwires. WP29 integrates, screens and replays the result against the `8.33 ms` 2 m window limit, and
+prepares the binary for WP30–31.
 
 #### Cumulus edges and interior detail (WP52)
 
