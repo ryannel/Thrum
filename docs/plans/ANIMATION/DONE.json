@@ -574,7 +574,7 @@
     {
       "id": "WP4",
       "name": "Each device skins the way that measured fastest for it",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Nothing looks different: Red Dead Redemption 2's deer, as WP1 and WP3 left them, on either skinning path. The gain is the measured one.",
       "items": [
         {
