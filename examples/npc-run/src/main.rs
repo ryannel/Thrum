@@ -41,6 +41,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             npc_run::visit(straight, parallel) + "\n"
         }
+        Some("errand") => {
+            let (straight, parallel) = match arguments.next().as_deref() {
+                None => (false, false),
+                Some("straight") => (true, false),
+                Some("parallel") => (false, true),
+                Some(mode) => return Err(format!("unknown errand mode {mode}").into()),
+            };
+            npc_run::errand(straight, parallel) + "\n"
+        }
         Some("why") => {
             let character = arguments.next().map(|a| a.parse()).transpose()?;
             let tick = arguments.next().map(|a| a.parse()).transpose()?;
@@ -50,6 +59,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let character = arguments.next().map(|a| a.parse()).transpose()?;
             let tick = arguments.next().map(|a| a.parse()).transpose()?;
             npc_run::why_visit(character, tick)
+        }
+        Some("why-errand") => {
+            let character = arguments.next().map(|a| a.parse()).transpose()?;
+            let tick = arguments.next().map(|a| a.parse()).transpose()?;
+            npc_run::why_errand(character, tick)
         }
         Some(command) => return Err(format!("unknown runner command {command}").into()),
     };

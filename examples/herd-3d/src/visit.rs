@@ -114,6 +114,7 @@ pub fn visit_routine_names() -> RoutineNames<'static> {
         activities: VISIT_ACTIVITIES,
         fail_reasons: &[],
         spot: &label_spot,
+        entity: &thrum_npc::default_entity_label,
     }
 }
 
@@ -724,14 +725,15 @@ impl VisitScene {
                 world: &(),
                 entity_place: &entity_place,
             };
-            let mut act_state = ActState {
-                cursor: &mut job.cursor,
-                wants: &mut job.state.wants,
-                choice: Some(&mut job.state.choice),
-                char_data: &mut (),
-                outbox: &mut job.outbox,
-                doing: record.then_some(&mut job.doing),
-            };
+            let mut char_data = ();
+            let mut act_state = ActState::new(
+                &mut job.cursor,
+                &mut job.state.wants,
+                &mut char_data,
+                &mut job.outbox,
+            )
+            .with_choice(&mut job.state.choice)
+            .with_doing(record.then_some(&mut job.doing));
             act_character(routines, &input, &mut act_state);
         });
 
@@ -769,14 +771,11 @@ impl VisitScene {
                         world: &(),
                         entity_place: &entity_place,
                     };
-                    let mut act_state = ActState {
-                        cursor: &mut job.cursor,
-                        wants: &mut job.state.wants,
-                        choice: Some(&mut job.state.choice),
-                        char_data: &mut (),
-                        outbox: ob,
-                        doing: record.then_some(&mut job.doing),
-                    };
+                    let mut char_data = ();
+                    let mut act_state =
+                        ActState::new(&mut job.cursor, &mut job.state.wants, &mut char_data, ob)
+                            .with_choice(&mut job.state.choice)
+                            .with_doing(record.then_some(&mut job.doing));
                     finish_character_claim(routines, &input, &mut act_state);
                 }
             },

@@ -10,9 +10,10 @@ use thrum_core::{
     profile::{Number, StateEncode, Vector},
     sim::Executor,
 };
+use thrum_sim3d::Vector3;
 
 use crate::{
-    Neighbour, NeighbourPass, NpcError,
+    BodyMover, Neighbour, NeighbourPass, NpcError, SteeringOutput,
     edges::{Edge, EdgeKind, EdgeSource},
     n,
     plane::P,
@@ -720,11 +721,14 @@ pub struct AvoidCounts {
 struct Row {
     member: usize,
     request: AvoidRequest,
+    mover: BodyMover,
+    has_want: bool,
     neighbours: Vec<Avoider>,
     edges: Vec<Edge>,
     scratch: AvoidScratch,
     answer: Avoided,
     asked: bool,
+    intent_written: bool,
 }
 
 /// Reusable rows for one group's avoidance pass.
@@ -809,6 +813,113 @@ impl AvoidancePass {
             counts.steps += u64::from(row.answer.steps);
         }
         Ok(counts)
+    }
+
+    /// Solve every request using the single mover decision ([`BodyMover`]) for each member and
+    /// each neighbour.
+    ///
+    /// A body whose [`BodyMover::runs_steering`] is false (such as [`BodyMover::Game`],
+    /// [`crate::HoldMode::Still`], or [`crate::HoldMode::Carried`]) gets no intent written, asks
+    /// no edge source, and appears to its neighbours with `avoids = false` so they take the whole
+    /// responsibility.
+    ///
+    /// # Errors
+    /// Refuses mismatched lengths, or a speed or radius that is negative or not finite.
+    pub fn solve_with_movers(
+        &mut self,
+        requests: &[Option<AvoidRequest>],
+        movers: &[BodyMover],
+        lists: &NeighbourPass,
+        neighbour: impl Fn(Neighbour) -> (Avoider, BodyMover) + Sync,
+        source: &dyn EdgeSource,
+        settings: AvoidSettings,
+        executor: Executor,
+    ) -> Result<AvoidCounts, NpcError> {
+        if requests.len() != lists.len() || movers.len() != lists.len() {
+            return Err(NpcError::Avoidance);
+        }
+        let valid = |value: Number| value.is_finite() && value >= Number::ZERO;
+        for req in requests.iter().flatten() {
+            if !valid(req.speed) || !valid(req.me.radius) {
+                return Err(NpcError::Avoidance);
+            }
+        }
+        self.rows.truncate(requests.len());
+        self.rows.resize_with(requests.len(), Row::default);
+        for (member, ((row, req), &mover)) in
+            self.rows.iter_mut().zip(requests).zip(movers).enumerate()
+        {
+            row.member = member;
+            row.mover = mover;
+            if let Some(r) = *req {
+                row.has_want = true;
+                row.request = r;
+            } else {
+                row.has_want = false;
+                row.request = AvoidRequest::default();
+            }
+        }
+        let kind = source.kind();
+        executor.for_each_query_row(&mut self.rows, |row| {
+            row.asked = false;
+            row.intent_written = false;
+            row.neighbours.clear();
+            row.edges.clear();
+            row.answer = Avoided::default();
+            if !row.mover.runs_steering() || !row.has_want {
+                return;
+            }
+            let request = row.request;
+            row.intent_written = true;
+            if !request.me.avoids {
+                row.answer = Avoided {
+                    velocity: request.wanted,
+                    ..Avoided::default()
+                };
+                return;
+            }
+            row.neighbours
+                .extend(lists.list(row.member).iter().map(|&entry| {
+                    let (mut body, body_mover) = neighbour(entry);
+                    body.avoids = body.avoids && body_mover.avoids_neighbours();
+                    body
+                }));
+            source.edges_near(
+                request.me.position,
+                settings.edge_reach(request.speed, request.me.radius),
+                &mut row.edges,
+            );
+            row.asked = true;
+            row.answer = avoid(
+                request,
+                &row.neighbours,
+                (&row.edges, kind),
+                settings,
+                &mut row.scratch,
+            );
+        });
+        let mut counts = AvoidCounts::default();
+        for row in &self.rows {
+            counts.solved += u64::from(row.asked);
+            counts.sources_asked += u64::from(row.asked);
+            counts.neighbours += u64::from(row.answer.neighbours);
+            counts.edges += u64::from(row.answer.edges);
+            counts.steps += u64::from(row.answer.steps);
+        }
+        Ok(counts)
+    }
+
+    /// The [`SteeringOutput`] for `member` from the last [`Self::solve_with_movers`] call, mapping
+    /// the solved horizontal plane velocity `(x, z)` back to 3D `(x, 0, z)`.
+    ///
+    /// Returns [`SteeringOutput::None`] whenever no intent was written (e.g. moved by the game).
+    pub fn output_for_3d(&self, member: usize, previous_facing: Vector3) -> SteeringOutput {
+        let row = &self.rows[member];
+        if !row.intent_written {
+            return SteeringOutput::None;
+        }
+        let vel = Vector3::new(row.answer.velocity.x, Number::ZERO, row.answer.velocity.y);
+        SteeringOutput::for_mover(row.mover, vel, previous_facing)
     }
 
     /// The answer for the member at this position in the last solve.

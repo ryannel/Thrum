@@ -9,6 +9,8 @@ mod avoidance;
 mod choice;
 mod edges;
 mod error;
+mod holds;
+mod mover;
 mod neighbours;
 mod pass_order;
 mod plane;
@@ -25,20 +27,34 @@ pub use choice::{
 };
 pub use edges::{Edge, EdgeKind, EdgeList, EdgeSource, edge_distance};
 pub use error::NpcError;
+pub use holds::{
+    BodyReleased, CarryCommand, HoldEntry, HoldKind, HoldPhase, HoldRefused, HoldRequest,
+    HoldRequests, Holds,
+};
+pub use mover::{
+    BaseMover, BodyMover, HoldMode, HostMoverReport, MoverState, SteeringAnswer, SteeringOutput,
+    decide_mover, steer_body,
+};
 pub use neighbours::{GatherCounts, Group, Neighbour, NeighbourPass};
 pub use pass_order::{
-    Pass, PassEntry, PassNeed, PassOrderError, PassSpec, STANDARD_ORDER, check_pass_order,
+    Pass, PassEntry, PassNeed, PassOrderError, PassSpec, PassTieSide, RuleTie, STANDARD_ORDER,
+    ScheduleItem, build_pass_schedule, check_pass_order, check_pass_schedule,
 };
 pub use routine::{
-    ActInput, ActOutbox, ActState, ActiveRoutine, ActiveStepRecord, ActivityId, AfterExit, Arg,
-    CharacterWants, ClaimTarget, Cursor, CustomEndFn, CustomRunFn, CustomStepCtx, Doing, Empty,
-    EndStepCtx, EndedRecord, Ending, ExitActivity, ExitRecord, ExitState, FailReason, FrameState,
-    GestureId, GoTarget, LookTarget, MAX_RECENT, MAX_ROUTINE_DEPTH, OwnerRefuseFn, PendingStart,
-    QueryFilter, ReachTarget, Repeat, ResolvedArgs, RouteStatus, RouteWant, Routine, RoutineEnded,
-    RoutineError, RoutineFailure, RoutineId, RoutineNames, RoutineSet, RunningRecord, SideStack,
-    StanceId, StartRefused, Step, StepKind, StepOutcome, StepView, SupportId, WantSet,
-    act_character, despawn_character, finish_character_claim, settle_act_pass, start_routine,
-    think_with_routine, why_and_doing_lines,
+    ActInput, ActOutbox, ActState, ActiveCrossing, ActiveRoutine, ActiveStepRecord, ActivityId,
+    AfterExit, Arg, CharacterOverlay, CharacterWants, ClaimTarget, CrossingKind, Cursor,
+    CustomEndFn, CustomRunFn, CustomStepCtx, DefaultCrossingRequest, Doing, Empty, EndStepCtx,
+    EndedRecord, Ending, EntityTarget, ExitActivity, ExitRecord, ExitState, FailReason, FrameExtra,
+    FrameState, GestureId, GoTarget, LookTarget, MAX_RECENT, MAX_ROUTINE_DEPTH, NavGate, NavGateId,
+    NavGateKind, NavLink, NavLinkKind, NoiseRequest, OpenGateRequest, Overlay, OverlayWants,
+    OwnerRefuseFn, PendingStart, QueryFilter, ReachTarget, Repeat, ResolvedArgs, RouteStatus,
+    RouteWant, Routine, RoutineEnded, RoutineError, RoutineFailure, RoutineId, RoutineNames,
+    RoutineSet, RunningRecord, SideStack, StanceId, StartRefused, Step, StepKind, StepOutcome,
+    StepView, SupportId, WantSet, act_character, act_overlay, default_entity_label,
+    despawn_character, despawn_character_with_holds, finish_character_claim, finish_character_hold,
+    interrupt_held_body, settle_act_pass, settle_act_pass_with_holds, start_routine, think_overlay,
+    think_with_routine, think_with_routine_and_holds, why_and_doing_lines,
+    why_and_doing_with_overlay_lines,
 };
 pub use smart::{
     ClaimEnd, ClaimEnded, ClaimRequests, Entity, Find, Found, MAX_SPOTS, Owner, Pose, Spot,

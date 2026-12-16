@@ -322,6 +322,9 @@ pub enum Want {
         /// Braking in units per second per second.
         deceleration: Number,
     },
+    /// Moved by the game: no steering term and no avoidance runs for this body, no intent is
+    /// written for it, and passing neighbours take the whole avoidance responsibility.
+    MovedByGame,
 }
 
 impl Want {
@@ -329,7 +332,7 @@ impl Want {
     pub fn default_pace(self) -> Pace {
         match self {
             Self::Flee(_) | Self::Pursue { .. } | Self::Evade { .. } => Pace::RUN,
-            Self::Stop | Self::Seek(_) | Self::Arrive { .. } => Pace::WALK,
+            Self::Stop | Self::Seek(_) | Self::Arrive { .. } | Self::MovedByGame => Pace::WALK,
         }
     }
 }
@@ -369,7 +372,7 @@ impl SteeringWant {
         let limits = limits.at(self.pace());
         let speed = limits.speed();
         let velocity = match self.want {
-            Want::Stop => Vector3::ZERO,
+            Want::Stop | Want::MovedByGame => Vector3::ZERO,
             Want::Seek(target) => seek(me.position, target, speed),
             Want::Flee(threat) => flee(me.position, threat, speed),
             Want::Pursue { quarry, horizon } => pursue(me, quarry, speed, horizon),
@@ -449,11 +452,12 @@ impl StateEncode for Want {
                 words(target).encode(digest);
                 deceleration.encode(digest);
             }
+            Self::MovedByGame => 6_u8.encode(digest),
         }
     }
     fn is_finite(&self) -> bool {
         match *self {
-            Self::Stop => true,
+            Self::Stop | Self::MovedByGame => true,
             Self::Seek(v) | Self::Flee(v) => words(v).is_finite(),
             Self::Pursue { quarry, horizon } => quarry.is_finite() && horizon.is_finite(),
             Self::Evade { threat, horizon } => threat.is_finite() && horizon.is_finite(),
@@ -492,6 +496,7 @@ impl StateDecode for Want {
                     deceleration: Number::decode(reader)?,
                 }
             }
+            6 => Self::MovedByGame,
             _ => return Err(StateDecodeError::Invalid),
         })
     }

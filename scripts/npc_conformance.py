@@ -19,7 +19,7 @@ from sim2d_conformance import ROOT, command, device_command, identity, load_cost
 import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/npc"
-RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit")}
+RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit", "errand")}
 SIM2D_COSTS = ROOT / "tests/fixtures/sim-2d/costs-mac-metal.json"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
@@ -201,13 +201,62 @@ def validate_visit(report, mode, target):
         raise ValueError(f"{target} visit {mode}: " + "; ".join(problems))
 
 
-VALIDATE = {"herd": validate, "crowd": validate_crowd, "bank": validate_bank, "visit": validate_visit}
+def validate_errand(report, mode, target):
+    """The errand's witnesses (WP11.6): mover, crossings, gate, carry, despawn, kept spot, exit, overlay."""
+    problems = []
+    if report["porters"] < 6:
+        problems.append(f"only {report['porters']} porters")
+    for zero_field in (
+        "two_carrier_ticks",
+        "missing_load_ticks",
+        "intent_for_game_moved_ticks",
+        "porter1_held_after_interrupt_ticks",
+        "watchman_lost_spot_ticks",
+        "animal_moved_during_exit_ticks",
+        "main_ended_by_overlay",
+    ):
+        if report[zero_field]:
+            problems.append(f"{zero_field} = {report[zero_field]}")
+    for true_field in (
+        "porter1_interrupted_carrying",
+        "porter0_interrupted_on_crossing",
+        "porter0_finished_crossing_before_flee",
+        "despawned_porter_load_exists",
+        "watchman_held_across_two_routines",
+    ):
+        if not report[true_field]:
+            problems.append(f"{true_field} was false")
+    for pos_field in (
+        "animal_exit_ticks",
+        "overlay_glanced_while_main_ran",
+        "default_crossing_ticks",
+        "gate_opened_events",
+    ):
+        if report[pos_field] <= 0:
+            problems.append(f"{pos_field} = {report[pos_field]}")
+    rewound = mode != "straight"
+    if (report["changed_rewinds"] > 0) != rewound:
+        problems.append(f"changed rewinds {report['changed_rewinds']}")
+    native = target != "chrome-webgpu"
+    if (report["parallel_jobs"] > 0) != (mode == "parallel" and native):
+        problems.append(f"parallel jobs {report['parallel_jobs']}")
+    if problems:
+        raise ValueError(f"{target} errand {mode}: " + "; ".join(problems))
+
+
+VALIDATE = {
+    "herd": validate,
+    "crowd": validate_crowd,
+    "bank": validate_bank,
+    "visit": validate_visit,
+    "errand": validate_errand,
+}
 
 
 def why(trace, character, tick):
-    """The bank's or visit's record for one character at or before a tick, as lines of text."""
+    """The bank's, visit's or errand's record for one character at or before a tick, as lines of text."""
     artifact = build("mac-metal", "release")
-    subcommand = "why-visit" if trace == "visit" else "why"
+    subcommand = {"bank": "why", "visit": "why-visit", "errand": "why-errand"}[trace]
     arguments = [str(character if character is not None else 0)]
     if tick is not None:
         arguments.append(str(tick))
@@ -455,7 +504,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for scene, what in (("herd", "the recorded herd and flock"), ("crowd", "the recorded crowd"),
-                        ("bank", "the recorded bank"), ("visit", "the recorded visit")):
+                        ("bank", "the recorded bank"), ("visit", "the recorded visit"),
+                        ("errand", "the recorded errand")):
         run = commands.add_parser(scene, help=f"compare {what} with the retained digests")
         run.add_argument("--target", required=True, choices=TARGETS)
         run.add_argument("--reference", default=RETAINED[scene], type=Path)
@@ -464,7 +514,7 @@ def main():
     keep.add_argument("--scene", default="herd", choices=tuple(RETAINED))
     record = commands.add_parser("why", help="print why a character of a trace chose what it did: the first "
                                              "character at its last scoring when neither is named")
-    record.add_argument("--trace", required=True, choices=("bank", "visit"))
+    record.add_argument("--trace", required=True, choices=("bank", "visit", "errand"))
     record.add_argument("--character", type=int, help="the character's slot")
     record.add_argument("--tick", type=int, help="its last record at or before this tick")
     costs = commands.add_parser("costs", help="record two Mac release cost runs, or check a record")

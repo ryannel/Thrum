@@ -251,6 +251,81 @@ impl PassEntry {
     }
 }
 
+/// Which side of a pass a game's rule is tied to.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum PassTieSide {
+    /// Directly before the pass.
+    Before,
+    /// Directly after the pass.
+    After,
+}
+
+impl fmt::Display for PassTieSide {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Before => f.write_str("before"),
+            Self::After => f.write_str("after"),
+        }
+    }
+}
+
+/// A game's rule tied directly before or directly after one of the engine's passes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RuleTie {
+    /// The game's name for the rule.
+    pub rule: &'static str,
+    /// The engine pass it is tied to.
+    pub pass: Pass,
+    /// Directly before or directly after `pass`.
+    pub side: PassTieSide,
+}
+
+impl RuleTie {
+    /// Tie `rule` directly before `pass`.
+    pub const fn before(rule: &'static str, pass: Pass) -> Self {
+        Self {
+            rule,
+            pass,
+            side: PassTieSide::Before,
+        }
+    }
+
+    /// Tie `rule` directly after `pass`.
+    pub const fn after(rule: &'static str, pass: Pass) -> Self {
+        Self {
+            rule,
+            pass,
+            side: PassTieSide::After,
+        }
+    }
+}
+
+/// One item in a scene's full pass schedule: either an engine pass or a named game rule.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScheduleItem {
+    /// One of the engine's passes.
+    Pass(PassEntry),
+    /// A named rule of the game's.
+    Rule(&'static str),
+}
+
+impl ScheduleItem {
+    /// An engine pass placed normally.
+    pub const fn pass(pass: Pass) -> Self {
+        Self::Pass(PassEntry::new(pass))
+    }
+
+    /// An engine pass deliberately placed out of standard order.
+    pub const fn pass_on_purpose(pass: Pass) -> Self {
+        Self::Pass(PassEntry::on_purpose(pass))
+    }
+
+    /// A named game rule.
+    pub const fn rule(name: &'static str) -> Self {
+        Self::Rule(name)
+    }
+}
+
 /// Why a list of passes was refused against [`STANDARD_ORDER`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PassOrderError {
@@ -275,6 +350,27 @@ pub enum PassOrderError {
         /// One sentence saying what goes wrong.
         reason: &'static str,
     },
+    /// A rule is tied to a pass that is absent from the schedule.
+    TiedPassMissing {
+        /// The tied rule's name.
+        rule: &'static str,
+        /// The missing pass it was tied to.
+        pass: Pass,
+    },
+    /// A tied rule does not stand directly beside its pass on the declared side.
+    RuleNotBesidePass {
+        /// The tied rule's name.
+        rule: &'static str,
+        /// The pass it is tied to.
+        pass: Pass,
+        /// Which side of `pass` it was tied to.
+        side: PassTieSide,
+    },
+    /// A named rule was listed more than once.
+    DuplicateRule {
+        /// The repeated rule's name.
+        rule: &'static str,
+    },
 }
 
 impl fmt::Display for PassOrderError {
@@ -289,6 +385,19 @@ impl fmt::Display for PassOrderError {
                 later,
                 reason,
             } => write!(f, "\"{later}\" placed before \"{earlier}\": {reason}"),
+            Self::TiedPassMissing { rule, pass } => {
+                write!(
+                    f,
+                    "rule \"{rule}\" is tied to pass \"{pass}\", which is missing"
+                )
+            }
+            Self::RuleNotBesidePass { rule, pass, side } => {
+                write!(
+                    f,
+                    "rule \"{rule}\" must stand directly {side} pass \"{pass}\""
+                )
+            }
+            Self::DuplicateRule { rule } => write!(f, "rule \"{rule}\" is listed more than once"),
         }
     }
 }
@@ -339,5 +448,134 @@ pub fn check_pass_order(
             }
         }
     }
+    Ok(())
+}
+
+/// Build a schedule in [`STANDARD_ORDER`] for the given subset of passes with game rules tied
+/// directly before or after their target passes.
+///
+/// # Errors
+/// Refuses duplicate passes, duplicate rule names, or a rule tied to a pass not in `passes`.
+pub fn build_pass_schedule(
+    passes: &[Pass],
+    ties: &[RuleTie],
+) -> Result<Vec<ScheduleItem>, PassOrderError> {
+    let mut present = [false; 9];
+    for &pass in passes {
+        if present[pass.index()] {
+            return Err(PassOrderError::Duplicate { pass });
+        }
+        present[pass.index()] = true;
+    }
+    for (i, tie) in ties.iter().enumerate() {
+        if !present[tie.pass.index()] {
+            return Err(PassOrderError::TiedPassMissing {
+                rule: tie.rule,
+                pass: tie.pass,
+            });
+        }
+        if ties[..i].iter().any(|prev| prev.rule == tie.rule) {
+            return Err(PassOrderError::DuplicateRule { rule: tie.rule });
+        }
+    }
+    let mut out = Vec::with_capacity(passes.len() + ties.len());
+    for spec in STANDARD_ORDER {
+        if !present[spec.pass.index()] {
+            continue;
+        }
+        for tie in ties {
+            if tie.pass == spec.pass && tie.side == PassTieSide::Before {
+                out.push(ScheduleItem::Rule(tie.rule));
+            }
+        }
+        out.push(ScheduleItem::pass(spec.pass));
+        for tie in ties {
+            if tie.pass == spec.pass && tie.side == PassTieSide::After {
+                out.push(ScheduleItem::Rule(tie.rule));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Judge a schedule of engine passes and game rules against [`STANDARD_ORDER`], declared needs,
+/// and declared rule ties.
+///
+/// # Errors
+/// Refuses everything [`check_pass_order`] refuses, duplicate rule names, any rule tied to a pass
+/// absent from `items`, and any tied rule not standing directly beside its pass on the declared
+/// side.
+pub fn check_pass_schedule(
+    items: &[ScheduleItem],
+    declared: &[PassNeed],
+    ties: &[RuleTie],
+) -> Result<(), PassOrderError> {
+    let mut pass_entries = Vec::new();
+    let mut pass_pos: [Option<usize>; 9] = [None; 9];
+    let mut rule_positions: Vec<(&'static str, usize)> = Vec::new();
+
+    for (idx, item) in items.iter().enumerate() {
+        match *item {
+            ScheduleItem::Pass(entry) => {
+                if pass_pos[entry.pass.index()].is_some() {
+                    return Err(PassOrderError::Duplicate { pass: entry.pass });
+                }
+                pass_pos[entry.pass.index()] = Some(idx);
+                pass_entries.push(entry);
+            }
+            ScheduleItem::Rule(name) => {
+                if rule_positions.iter().any(|&(r, _)| r == name) {
+                    return Err(PassOrderError::DuplicateRule { rule: name });
+                }
+                rule_positions.push((name, idx));
+            }
+        }
+    }
+
+    check_pass_order(&pass_entries, declared)?;
+
+    for tie in ties {
+        let Some(p_idx) = pass_pos[tie.pass.index()] else {
+            return Err(PassOrderError::TiedPassMissing {
+                rule: tie.rule,
+                pass: tie.pass,
+            });
+        };
+        let Some(&(_, r_idx)) = rule_positions.iter().find(|&&(r, _)| r == tie.rule) else {
+            return Err(PassOrderError::RuleNotBesidePass {
+                rule: tie.rule,
+                pass: tie.pass,
+                side: tie.side,
+            });
+        };
+        let beside = match tie.side {
+            PassTieSide::Before => {
+                r_idx < p_idx
+                    && ((r_idx + 1)..p_idx).all(|mid| match items[mid] {
+                        ScheduleItem::Rule(other) => ties.iter().any(|t| {
+                            t.rule == other && t.pass == tie.pass && t.side == PassTieSide::Before
+                        }),
+                        ScheduleItem::Pass(_) => false,
+                    })
+            }
+            PassTieSide::After => {
+                r_idx > p_idx
+                    && ((p_idx + 1)..r_idx).all(|mid| match items[mid] {
+                        ScheduleItem::Rule(other) => ties.iter().any(|t| {
+                            t.rule == other && t.pass == tie.pass && t.side == PassTieSide::After
+                        }),
+                        ScheduleItem::Pass(_) => false,
+                    })
+            }
+        };
+        if !beside {
+            return Err(PassOrderError::RuleNotBesidePass {
+                rule: tie.rule,
+                pass: tie.pass,
+                side: tie.side,
+            });
+        }
+    }
+
     Ok(())
 }

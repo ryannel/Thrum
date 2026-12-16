@@ -7,11 +7,11 @@ use thrum_core::profile::{
 };
 use thrum_sim3d::Vector3;
 
-use crate::{About, Entity, OptionId, Owner, Pace, SpotRef, SpotTag, SteeringWant};
+use crate::{About, Entity, HoldMode, OptionId, Owner, Pace, SpotRef, SpotTag, SteeringWant, Want};
 
 use super::wants::{
-    ActivityId, GestureId, LookTarget, QueryFilter, ReachTarget, RouteWant, StanceId, SupportId,
-    WantSet,
+    ActivityId, GestureId, LookTarget, NavGate, NavGateKind, NavLink, NavLinkKind, QueryFilter,
+    ReachTarget, RouteWant, StanceId, SupportId, WantSet,
 };
 
 /// Maximum allowed nesting depth for a routine.
@@ -34,14 +34,18 @@ impl StateDecode for Empty {
     }
 }
 
-/// Identifies a declared routine: either attached to a scored choice option, or declared under
-/// a name of its own.
+/// Identifies a declared routine: either attached to a scored choice option, declared under
+/// a name of its own, or declared as a crossing for a kind of nav link or nav gate.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum RoutineId {
     /// Attached to an option of the scored choice.
     Option(OptionId),
     /// Declared under a standalone name, started by a rule.
     Named(u16),
+    /// Crossing routine for a kind of navigation link.
+    Crossing(NavLinkKind),
+    /// Crossing routine for a kind of navigation gate.
+    Gate(NavGateKind),
 }
 
 /// Why a step or routine failed.
@@ -59,6 +63,10 @@ pub enum FailReason {
     Lost,
     /// A game-defined failure reason, by its game-assigned number.
     Game(u16),
+    /// Another character already claimed or holds the thing or body.
+    Taken,
+    /// A crossing or gate routine inside the step timed out.
+    TimedOut,
 }
 
 impl FailReason {
@@ -74,6 +82,8 @@ impl FailReason {
                 .get(usize::from(id))
                 .copied()
                 .unwrap_or("failed"),
+            Self::Taken => "taken",
+            Self::TimedOut => "timed out",
         }
     }
 }
@@ -126,6 +136,22 @@ pub enum RoutineError {
         /// The routine's name.
         name: &'static str,
     },
+    /// A crossing or gate routine contained a step naming an exit activity.
+    ExitInCrossing {
+        /// The crossing or gate routine's name.
+        routine: &'static str,
+        /// The offending step's name.
+        step: &'static str,
+    },
+    /// An overlay routine contained a step kind or modifier not allowed in an overlay.
+    DisallowedInOverlay {
+        /// The overlay routine's name.
+        routine: &'static str,
+        /// The offending step's name.
+        step: &'static str,
+    },
+    /// A character already has an overlay attached; at most one is permitted.
+    SecondOverlay,
 }
 
 impl fmt::Display for RoutineError {
@@ -137,6 +163,15 @@ impl fmt::Display for RoutineError {
             ),
             Self::Duplicate { id } => write!(f, "routine {id:?} was declared more than once"),
             Self::Empty { name } => write!(f, "routine \"{name}\" has no steps"),
+            Self::ExitInCrossing { routine, step } => write!(
+                f,
+                "crossing routine \"{routine}\" step \"{step}\" cannot name an exit activity"
+            ),
+            Self::DisallowedInOverlay { routine, step } => write!(
+                f,
+                "overlay routine \"{routine}\" step \"{step}\" is not allowed in an overlay"
+            ),
+            Self::SecondOverlay => f.write_str("a character may have at most one overlay"),
         }
     }
 }
@@ -150,6 +185,11 @@ pub enum StartRefused {
     StepHoldsChoice,
     /// No routine with that ID exists in the routine set.
     UnknownRoutine,
+    /// Another character currently holds this character's body.
+    Held,
+    /// A control function moves this character, so a routine with a step that moves the body
+    /// cannot run on it.
+    ControlFunctionCannotMoveBody,
 }
 
 impl fmt::Display for StartRefused {
@@ -159,6 +199,11 @@ impl fmt::Display for StartRefused {
                 f.write_str("cannot start routine: the running step holds the choice")
             }
             Self::UnknownRoutine => f.write_str("cannot start routine: unknown routine"),
+            Self::Held => f.write_str("cannot start routine: the character's body is held"),
+            Self::ControlFunctionCannotMoveBody => f.write_str(
+                "cannot start routine: a character moved by a control function cannot run a step \
+                 that moves the body",
+            ),
         }
     }
 }
@@ -216,6 +261,14 @@ pub struct StepView<'a, Ctx, Val> {
     pub spot: Option<SpotRef>,
     /// The place of the held spot on this tick, if any.
     pub spot_place: Option<Vector3>,
+    /// The carried thing the routine currently holds, if any.
+    pub carried: Option<Entity>,
+    /// The body the routine currently holds, if any.
+    pub held_body: Option<Entity>,
+    /// Inside a link crossing, the nav link with its two ends.
+    pub link: Option<NavLink>,
+    /// Inside a gate routine, the nav gate with whether it is open.
+    pub gate: Option<NavGate>,
     /// The routine's shared value.
     pub value: &'a Val,
     /// Read-only world/fixture context provided by the host.
@@ -248,6 +301,10 @@ pub struct CustomStepCtx<'a, Ctx, Char, Val, Evt> {
     pub(crate) about_place: Option<Vector3>,
     pub(crate) spot: Option<SpotRef>,
     pub(crate) spot_place: Option<Vector3>,
+    pub(crate) carried: Option<Entity>,
+    pub(crate) held_body: Option<Entity>,
+    pub(crate) link: Option<NavLink>,
+    pub(crate) gate: Option<NavGate>,
     pub(crate) world: &'a Ctx,
     pub(crate) seed: u64,
     /// Mutable access to the character's own component(s).
@@ -271,6 +328,10 @@ impl<Ctx, Char, Val, Evt> CustomStepCtx<'_, Ctx, Char, Val, Evt> {
             about_place: self.about_place,
             spot: self.spot,
             spot_place: self.spot_place,
+            carried: self.carried,
+            held_body: self.held_body,
+            link: self.link,
+            gate: self.gate,
             value: self.routine_value,
             world: self.world,
             seed: self.seed,
@@ -333,6 +394,10 @@ pub struct EndStepCtx<'a, Ctx, Char, Val, Evt> {
     pub(crate) about_place: Option<Vector3>,
     pub(crate) spot: Option<SpotRef>,
     pub(crate) spot_place: Option<Vector3>,
+    pub(crate) carried: Option<Entity>,
+    pub(crate) held_body: Option<Entity>,
+    pub(crate) link: Option<NavLink>,
+    pub(crate) gate: Option<NavGate>,
     pub(crate) world: &'a Ctx,
     pub(crate) seed: u64,
     /// Mutable access to the character's own component(s).
@@ -355,6 +420,10 @@ impl<Ctx, Char, Val, Evt> EndStepCtx<'_, Ctx, Char, Val, Evt> {
             about_place: self.about_place,
             spot: self.spot,
             spot_place: self.spot_place,
+            carried: self.carried,
+            held_body: self.held_body,
+            link: self.link,
+            gate: self.gate,
             value: self.routine_value,
             world: self.world,
             seed: self.seed,
@@ -429,6 +498,16 @@ pub type CustomRunFn<Ctx, Char, State, Val, Evt> =
 /// Ending callback for a game-defined custom step.
 pub type CustomEndFn<Ctx, Char, State, Val, Evt> =
     fn(&mut EndStepCtx<'_, Ctx, Char, Val, Evt>, Ending, &State);
+
+/// Which entity a pick-up or hold-body step targets.
+pub enum EntityTarget<Ctx, Val> {
+    /// A fixed entity.
+    Entity(Entity),
+    /// The entity the routine is about (`About::Entity`).
+    About,
+    /// An entity asked once from a read-only function when the step begins.
+    Asked(fn(&StepView<'_, Ctx, Val>) -> Option<Entity>),
+}
 
 /// Which spot a claiming step claims.
 pub enum ClaimTarget<Ctx, Val> {
@@ -540,6 +619,65 @@ pub enum StepKind<Ctx = (), Char = (), State = (), Val = (), Evt = ()> {
         /// Optional length in ticks.
         duration: Option<Arg<u64, Ctx, Val>>,
     },
+    /// Pursue a moving target within `arrival` distance, crossing nav links and gates on the way.
+    Pursue {
+        /// Destination target (typically an entity or `About`).
+        target: GoTarget<Ctx, Val>,
+        /// Arrival distance threshold.
+        arrival: Number,
+        /// Look-ahead horizon in seconds.
+        horizon: Number,
+        /// Optional pace (defaults to run).
+        pace: Option<Arg<Pace, Ctx, Val>>,
+        /// Optional navigation query filter.
+        filter: Option<Arg<QueryFilter, Ctx, Val>>,
+        /// If true, a despawned target entity ends the step as `Succeeded` instead of `Failed(Gone)`.
+        succeed_when_gone: bool,
+    },
+    /// Claim a thing on the tick the step begins, walk to it, and ask the host to attach it on
+    /// arriving within `arrival` distance.
+    PickUp {
+        /// Thing entity to pick up.
+        target: EntityTarget<Ctx, Val>,
+        /// Arrival distance threshold.
+        arrival: Number,
+        /// Optional pace (defaults to walk).
+        pace: Option<Arg<Pace, Ctx, Val>>,
+        /// Optional navigation query filter.
+        filter: Option<Arg<QueryFilter, Ctx, Val>>,
+    },
+    /// Put down the carried thing the routine holds, at the carrier's place or the held spot's
+    /// place when `at_held_spot` is true.
+    PutDown {
+        /// If true and the routine holds a spot, put the thing down at the held spot's place.
+        at_held_spot: bool,
+    },
+    /// Claim another character's body on the tick the step begins and hold it until `LetGo` or the
+    /// routine ends.
+    HoldBody {
+        /// Target character entity to hold.
+        target: EntityTarget<Ctx, Val>,
+        /// How the holder moves the held body while held.
+        mode: HoldMode,
+    },
+    /// Release the body the routine holds. Succeeds if none is held.
+    LetGo,
+    /// Emit a noise request (allowed in overlays as well as main routines).
+    Noise {
+        /// Game-assigned noise kind.
+        kind: u16,
+        /// Hearing radius.
+        radius: Number,
+    },
+    /// Steer by a steering want until a condition holds.
+    Steer {
+        /// Steering want to apply.
+        want: Want,
+        /// Optional pace.
+        pace: Option<Arg<Pace, Ctx, Val>>,
+        /// Condition checked each tick; succeeds on the first tick it returns true.
+        until: fn(&StepView<'_, Ctx, Val>) -> bool,
+    },
     /// Send a game event made by a read-only function (sends nothing if it returns `None`).
     SendEvent {
         /// Event constructor asked once when the step runs.
@@ -586,6 +724,9 @@ pub struct Step<Ctx = (), Char = (), State = (), Val = (), Evt = ()> {
     pub time_limit: Option<u64>,
     /// Whether this step holds the character's scored choice until it ends.
     pub hold_choice: bool,
+    /// Whether this step moves the character's body directly (sets `Want::MovedByGame` while it
+    /// runs and gives the body back when it ends).
+    pub moves_body: bool,
     /// Optional exit activity played on any ending (or non-interrupt endings when `interrupt_exit`
     /// is also set).
     pub exit: Option<ExitActivity>,
@@ -602,6 +743,7 @@ impl<Ctx, Char, State, Val, Evt> Step<Ctx, Char, State, Val, Evt> {
             kind,
             time_limit: None,
             hold_choice: false,
+            moves_body: false,
             exit: None,
             interrupt_exit: None,
         }
@@ -618,6 +760,13 @@ impl<Ctx, Char, State, Val, Evt> Step<Ctx, Char, State, Val, Evt> {
     #[must_use]
     pub fn holding_choice(mut self) -> Self {
         self.hold_choice = true;
+        self
+    }
+
+    /// Mark this step as moving the character's body directly (`Want::MovedByGame` while running).
+    #[must_use]
+    pub fn moving_body(mut self) -> Self {
+        self.moves_body = true;
         self
     }
 
@@ -645,6 +794,107 @@ impl<Ctx, Char, State, Val, Evt> Step<Ctx, Char, State, Val, Evt> {
             }
             StepKind::Alongside { main, side } => 1 + main.depth().max(side.depth()),
             _ => 1,
+        }
+    }
+
+    /// Maximum depth of any route-following step (`GoTo`, `ClaimAndGo`, `Pursue`) inside this
+    /// step, or `0` if none is present.
+    pub(crate) fn max_route_step_depth(&self, at_depth: usize) -> usize {
+        match &self.kind {
+            StepKind::GoTo { .. } | StepKind::ClaimAndGo { .. } | StepKind::Pursue { .. } => {
+                at_depth
+            }
+            StepKind::SubRoutine { steps, .. } => steps
+                .iter()
+                .map(|s| s.max_route_step_depth(at_depth + 1))
+                .max()
+                .unwrap_or(0),
+            StepKind::FirstThatCan { alternatives } => alternatives
+                .iter()
+                .map(|s| s.max_route_step_depth(at_depth + 1))
+                .max()
+                .unwrap_or(0),
+            StepKind::Alongside { main, side } => main
+                .max_route_step_depth(at_depth + 1)
+                .max(side.max_route_step_depth(at_depth + 1)),
+            _ => 0,
+        }
+    }
+
+    /// First step naming an exit activity, if any.
+    pub(crate) fn first_exit_step(&self) -> Option<&'static str> {
+        if self.exit.is_some() || self.interrupt_exit.is_some() {
+            return Some(self.name);
+        }
+        match &self.kind {
+            StepKind::SubRoutine { steps, .. } => steps.iter().find_map(Self::first_exit_step),
+            StepKind::FirstThatCan { alternatives } => {
+                alternatives.iter().find_map(Self::first_exit_step)
+            }
+            StepKind::Alongside { main, side } => {
+                main.first_exit_step().or_else(|| side.first_exit_step())
+            }
+            _ => None,
+        }
+    }
+
+    /// First step disallowed in an overlay routine, if any.
+    pub(crate) fn first_disallowed_overlay_step(&self) -> Option<&'static str> {
+        if self.hold_choice
+            || self.moves_body
+            || self.exit.is_some()
+            || self.interrupt_exit.is_some()
+        {
+            return Some(self.name);
+        }
+        match &self.kind {
+            StepKind::Look { .. }
+            | StepKind::Gesture { .. }
+            | StepKind::Reach { .. }
+            | StepKind::Noise { .. }
+            | StepKind::SendEvent { .. }
+            | StepKind::Wait { .. }
+            | StepKind::Custom { .. } => None,
+            StepKind::SubRoutine { steps, .. } => {
+                steps.iter().find_map(Self::first_disallowed_overlay_step)
+            }
+            StepKind::FirstThatCan { alternatives } => alternatives
+                .iter()
+                .find_map(Self::first_disallowed_overlay_step),
+            StepKind::Alongside { main, side } => main
+                .first_disallowed_overlay_step()
+                .or_else(|| side.first_disallowed_overlay_step()),
+            StepKind::GoTo { .. }
+            | StepKind::ClaimAndGo { .. }
+            | StepKind::ClaimSpot { .. }
+            | StepKind::LeaveSpot
+            | StepKind::Pursue { .. }
+            | StepKind::PickUp { .. }
+            | StepKind::PutDown { .. }
+            | StepKind::HoldBody { .. }
+            | StepKind::LetGo
+            | StepKind::ActivityFor { .. }
+            | StepKind::ActivityUntil { .. }
+            | StepKind::Stance { .. }
+            | StepKind::Support { .. }
+            | StepKind::Steer { .. } => Some(self.name),
+        }
+    }
+
+    /// Whether this step (or any nested step inside it) is declared as moving the body.
+    pub(crate) fn contains_moving_body_step(&self) -> bool {
+        if self.moves_body {
+            return true;
+        }
+        match &self.kind {
+            StepKind::SubRoutine { steps, .. } => steps.iter().any(Self::contains_moving_body_step),
+            StepKind::FirstThatCan { alternatives } => {
+                alternatives.iter().any(Self::contains_moving_body_step)
+            }
+            StepKind::Alongside { main, side } => {
+                main.contains_moving_body_step() || side.contains_moving_body_step()
+            }
+            _ => false,
         }
     }
 
@@ -712,6 +962,34 @@ impl<Ctx, Char, State, Val, Evt> Routine<Ctx, Char, State, Val, Evt> {
         }
     }
 
+    /// Create a crossing routine for a kind of navigation link.
+    pub fn for_crossing(
+        kind: NavLinkKind,
+        name: &'static str,
+        steps: Vec<Step<Ctx, Char, State, Val, Evt>>,
+    ) -> Self {
+        Self {
+            id: RoutineId::Crossing(kind),
+            name,
+            steps,
+            time_limit: None,
+        }
+    }
+
+    /// Create a gate routine for a kind of navigation gate.
+    pub fn for_gate(
+        kind: NavGateKind,
+        name: &'static str,
+        steps: Vec<Step<Ctx, Char, State, Val, Evt>>,
+    ) -> Self {
+        Self {
+            id: RoutineId::Gate(kind),
+            name,
+            steps,
+            time_limit: None,
+        }
+    }
+
     /// Set a routine-wide time limit in ticks.
     #[must_use]
     pub fn with_time_limit(mut self, ticks: u64) -> Self {
@@ -722,6 +1000,20 @@ impl<Ctx, Char, State, Val, Evt> Routine<Ctx, Char, State, Val, Evt> {
     /// Compute the maximum nesting depth of this routine.
     pub fn depth(&self) -> usize {
         self.steps.iter().map(Step::depth).max().unwrap_or(0)
+    }
+
+    /// Maximum depth of any route-following step (`GoTo`, `ClaimAndGo`, `Pursue`) in this routine.
+    pub fn max_route_step_depth(&self) -> usize {
+        self.steps
+            .iter()
+            .map(|s| s.max_route_step_depth(1))
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Whether any step in this routine is declared as moving the body.
+    pub fn contains_moving_body_step(&self) -> bool {
+        self.steps.iter().any(Step::contains_moving_body_step)
     }
 }
 
@@ -750,7 +1042,9 @@ impl<Ctx, Char, State, Val, Evt> RoutineSet<Ctx, Char, State, Val, Evt> {
     /// Declare a routine in the set.
     ///
     /// # Errors
-    /// Refuses an empty routine, a duplicate ID, or nesting deeper than [`MAX_ROUTINE_DEPTH`].
+    /// Refuses an empty routine, a duplicate ID, nesting deeper than [`MAX_ROUTINE_DEPTH`]
+    /// (counting declared crossings toward the depth of route-following steps), or a crossing/gate
+    /// routine containing a step that names an exit activity.
     pub fn declare(
         &mut self,
         mut routine: Routine<Ctx, Char, State, Val, Evt>,
@@ -768,11 +1062,80 @@ impl<Ctx, Char, State, Val, Evt> RoutineSet<Ctx, Char, State, Val, Evt> {
                 depth,
             });
         }
+        let is_crossing = matches!(routine.id, RoutineId::Crossing(_) | RoutineId::Gate(_));
+        if is_crossing {
+            if let Some(step) = routine.steps.iter().find_map(Step::first_exit_step) {
+                return Err(RoutineError::ExitInCrossing {
+                    routine: routine.name,
+                    step,
+                });
+            }
+            for existing in &self.routines {
+                if !matches!(existing.id, RoutineId::Crossing(_) | RoutineId::Gate(_)) {
+                    let route_depth = existing.max_route_step_depth();
+                    if route_depth > 0 && route_depth + depth > MAX_ROUTINE_DEPTH {
+                        return Err(RoutineError::TooDeep {
+                            name: existing.name,
+                            depth: route_depth + depth,
+                        });
+                    }
+                }
+            }
+        } else {
+            let max_crossing_depth = self
+                .routines
+                .iter()
+                .filter(|r| matches!(r.id, RoutineId::Crossing(_) | RoutineId::Gate(_)))
+                .map(Routine::depth)
+                .max()
+                .unwrap_or(0);
+            if max_crossing_depth > 0 {
+                let route_depth = routine.max_route_step_depth();
+                if route_depth > 0 && route_depth + max_crossing_depth > MAX_ROUTINE_DEPTH {
+                    return Err(RoutineError::TooDeep {
+                        name: routine.name,
+                        depth: route_depth + max_crossing_depth,
+                    });
+                }
+            }
+        }
         for step in &mut routine.steps {
             step.assign_indices(&mut self.step_names);
         }
         self.routines.push(routine);
         Ok(())
+    }
+
+    /// Declare an overlay routine, refusing any step that moves, claims, carries, sets an activity
+    /// or stance, steers, or holds the choice.
+    ///
+    /// # Errors
+    /// [`RoutineError::DisallowedInOverlay`] or any error from [`Self::declare`].
+    pub fn declare_overlay(
+        &mut self,
+        routine: Routine<Ctx, Char, State, Val, Evt>,
+    ) -> Result<(), RoutineError> {
+        if let Some(step) = routine
+            .steps
+            .iter()
+            .find_map(Step::first_disallowed_overlay_step)
+        {
+            return Err(RoutineError::DisallowedInOverlay {
+                routine: routine.name,
+                step,
+            });
+        }
+        self.declare(routine)
+    }
+
+    /// Look up a declared crossing routine for `kind`.
+    pub fn crossing_for(&self, kind: NavLinkKind) -> Option<&Routine<Ctx, Char, State, Val, Evt>> {
+        self.get(RoutineId::Crossing(kind))
+    }
+
+    /// Look up a declared gate routine for `kind`.
+    pub fn gate_for(&self, kind: NavGateKind) -> Option<&Routine<Ctx, Char, State, Val, Evt>> {
+        self.get(RoutineId::Gate(kind))
     }
 
     /// Look up a declared routine by ID.
@@ -810,6 +1173,14 @@ impl StateEncode for RoutineId {
                 1_u8.encode(digest);
                 id.encode(digest);
             }
+            Self::Crossing(kind) => {
+                2_u8.encode(digest);
+                kind.encode(digest);
+            }
+            Self::Gate(kind) => {
+                3_u8.encode(digest);
+                kind.encode(digest);
+            }
         }
     }
     fn is_finite(&self) -> bool {
@@ -822,6 +1193,8 @@ impl StateDecode for RoutineId {
         Ok(match u8::decode(reader)? {
             0 => Self::Option(OptionId(u16::decode(reader)?)),
             1 => Self::Named(u16::decode(reader)?),
+            2 => Self::Crossing(NavLinkKind::decode(reader)?),
+            3 => Self::Gate(NavGateKind::decode(reader)?),
             _ => return Err(StateDecodeError::Invalid),
         })
     }
@@ -839,6 +1212,8 @@ impl StateEncode for FailReason {
                 5_u8.encode(digest);
                 id.encode(digest);
             }
+            Self::Taken => 6_u8.encode(digest),
+            Self::TimedOut => 7_u8.encode(digest),
         }
     }
     fn is_finite(&self) -> bool {
@@ -855,6 +1230,8 @@ impl StateDecode for FailReason {
             3 => Self::Gone,
             4 => Self::Lost,
             5 => Self::Game(u16::decode(reader)?),
+            6 => Self::Taken,
+            7 => Self::TimedOut,
             _ => return Err(StateDecodeError::Invalid),
         })
     }

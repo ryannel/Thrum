@@ -424,6 +424,10 @@ pub enum Reason {
     Held,
     /// A running routine step holds the choice until it ends: nothing was scored.
     HeldByStep,
+    /// A crossing inside a step holds the choice until it ends: nothing was scored.
+    HeldByCrossing,
+    /// Another character holds this character's body: nothing was scored.
+    HeldByHolder(Entity),
 }
 
 /// The record of one scoring of one character: every candidate, its considerations and score,
@@ -535,6 +539,21 @@ impl Why {
                     before.as_deref().unwrap_or("nothing")
                 );
             }
+            (Some(Reason::HeldByCrossing), _) => {
+                let _ = write!(
+                    head,
+                    "{} - held by crossing, nothing scored",
+                    before.as_deref().unwrap_or("nothing")
+                );
+            }
+            (Some(Reason::HeldByHolder(holder)), _) => {
+                let _ = write!(
+                    head,
+                    "{} - held by holder #{}, nothing scored",
+                    before.as_deref().unwrap_or("nothing"),
+                    holder.0
+                );
+            }
             (_, None) => head.push_str("no candidates - chooses nothing"),
             (Some(reason), Some(winner)) => {
                 let highest = self.highest.map_or_default(label);
@@ -553,7 +572,10 @@ impl Why {
                     ),
                     Reason::Event(event) => format!("event \"{event}\", then highest score"),
                     Reason::Done => "the last option was done, then highest score".to_owned(),
-                    Reason::Held | Reason::HeldByStep => unreachable!("handled above"),
+                    Reason::Held
+                    | Reason::HeldByStep
+                    | Reason::HeldByCrossing
+                    | Reason::HeldByHolder(_) => unreachable!("handled above"),
                 };
                 let change = match &before {
                     Some(before) if *before == *winner => "keeps".to_owned(),

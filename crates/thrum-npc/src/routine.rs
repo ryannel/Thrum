@@ -1,31 +1,40 @@
 //! Routines: multi-step behaviours over time with guaranteed clean-up, four nesting forms,
 //! digested cursor state, and human-readable records.
 
+mod crossing;
 mod cursor;
 mod exec;
+mod overlay;
 mod record;
 mod side;
+mod steps;
 mod types;
 mod wants;
 
+pub use crossing::{DefaultCrossingRequest, OpenGateRequest};
 pub use cursor::{
-    ActiveRoutine, AfterExit, Cursor, ExitState, FrameState, PendingStart, ResolvedArgs, SideStack,
+    ActiveCrossing, ActiveRoutine, AfterExit, CharacterOverlay, CrossingKind, Cursor, ExitState,
+    FrameExtra, FrameState, Overlay, PendingStart, ResolvedArgs, SideStack,
 };
 pub use exec::{
-    ActInput, ActOutbox, ActState, RoutineEnded, act_character, despawn_character,
-    finish_character_claim, settle_act_pass, start_routine, think_with_routine,
+    ActInput, ActOutbox, ActState, NoiseRequest, RoutineEnded, act_character, despawn_character,
+    despawn_character_with_holds, finish_character_claim, finish_character_hold,
+    interrupt_held_body, settle_act_pass, settle_act_pass_with_holds, start_routine,
+    think_with_routine, think_with_routine_and_holds,
 };
+pub use overlay::{act_overlay, think_overlay};
 pub use record::{
     ActiveStepRecord, Doing, EndedRecord, ExitRecord, MAX_RECENT, RoutineNames, RunningRecord,
-    why_and_doing_lines,
+    default_entity_label, why_and_doing_lines, why_and_doing_with_overlay_lines,
 };
 pub use types::{
     Arg, ClaimTarget, CustomEndFn, CustomRunFn, CustomStepCtx, Empty, EndStepCtx, Ending,
-    ExitActivity, FailReason, GoTarget, MAX_ROUTINE_DEPTH, OwnerRefuseFn, Repeat, Routine,
-    RoutineError, RoutineFailure, RoutineId, RoutineSet, StartRefused, Step, StepKind, StepOutcome,
-    StepView,
+    EntityTarget, ExitActivity, FailReason, GoTarget, MAX_ROUTINE_DEPTH, OwnerRefuseFn, Repeat,
+    Routine, RoutineError, RoutineFailure, RoutineId, RoutineSet, StartRefused, Step, StepKind,
+    StepOutcome, StepView,
 };
 pub use wants::{
-    ActivityId, CharacterWants, GestureId, LookTarget, QueryFilter, ReachTarget, RouteStatus,
-    RouteWant, StanceId, SupportId, WantSet,
+    ActivityId, CharacterWants, GestureId, LookTarget, NavGate, NavGateId, NavGateKind, NavLink,
+    NavLinkKind, OverlayWants, QueryFilter, ReachTarget, RouteStatus, RouteWant, StanceId,
+    SupportId, WantSet,
 };

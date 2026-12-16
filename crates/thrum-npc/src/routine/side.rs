@@ -56,6 +56,10 @@ fn side_ending_context<Ctx, State>(
         about_pos: ectx.about_pos,
         spot,
         spot_place: spot.and_then(|s| input.spots.pose(s).map(|(p, _)| p)),
+        carried: ectx.carried,
+        held_body: ectx.held_body,
+        link: ectx.link,
+        gate: ectx.gate,
     }
 }
 
@@ -121,7 +125,7 @@ pub(super) fn run_side_steps<Ctx, Char, State, Val, Evt>(
             Some(d) => side_effective_spot(&active.frames[..d], active.held_spot),
             None => None,
         };
-        let ectx = ending_context(active, input);
+        let ectx = ending_context(active, input, state.holds);
         let mut side_stack = active.frames[depth].side.take().expect("side");
         let mut tracked_spots = Vec::new();
         collect_active_tracked_spots(active, &mut tracked_spots);
@@ -418,6 +422,10 @@ fn run_side_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
         about_place: ectx.about_pos,
         spot: ectx.spot,
         spot_place: ectx.spot_place,
+        carried: ectx.carried,
+        held_body: ectx.held_body,
+        link: ectx.link,
+        gate: ectx.gate,
         value: ctx.value,
         world: ctx.input.world,
         seed: ctx.input.seed,
@@ -795,7 +803,7 @@ where
             Some(d) => side_effective_spot(&active.frames[..d], active.held_spot),
             None => None,
         };
-        let ectx = ending_context(active, input);
+        let ectx = ending_context(active, input, state.holds);
         let mut side_stack = active.frames[depth].side.take().expect("side");
         let mut tracked_spots = Vec::new();
         collect_active_tracked_spots(active, &mut tracked_spots);
@@ -974,6 +982,10 @@ fn run_simple_side_leaf<Ctx, Char, State, Val, Evt>(
         about_place: ectx.about_pos,
         spot: ectx.spot,
         spot_place: ectx.spot_place,
+        carried: ectx.carried,
+        held_body: ectx.held_body,
+        link: ectx.link,
+        gate: ectx.gate,
         value,
         world: input.world,
         seed: input.seed,
@@ -1089,6 +1101,10 @@ fn run_simple_side_leaf<Ctx, Char, State, Val, Evt>(
                 about_place: ectx.about_pos,
                 spot: ectx.spot,
                 spot_place: ectx.spot_place,
+                carried: ectx.carried,
+                held_body: ectx.held_body,
+                link: ectx.link,
+                gate: ectx.gate,
                 world: input.world,
                 seed: input.seed,
                 character_data: char_data,

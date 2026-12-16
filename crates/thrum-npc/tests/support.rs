@@ -105,6 +105,12 @@ pub(crate) fn no_entity(_: thrum_npc::Entity) -> Option<V> {
     None
 }
 
+pub(crate) fn encode_bytes<T: thrum_core::profile::StateEncode>(value: &T) -> Vec<u8> {
+    let mut bytes = thrum_core::profile::StateBytes::new(1 << 16);
+    bytes.record(|digest| value.encode(digest));
+    bytes.into_bytes().expect("within limit")
+}
+
 pub(crate) fn act_input<'a, Ctx>(
     character: thrum_npc::Entity,
     position: V,

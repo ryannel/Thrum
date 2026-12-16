@@ -8,12 +8,13 @@ use thrum_core::profile::{
 };
 use thrum_sim3d::Vector3;
 
-use crate::{About, Pace, SpotRef, SpotTag};
+use crate::{About, Choice, Entity, Pace, SpotRef, SpotTag};
 
 use super::{
-    types::{RoutineFailure, RoutineId},
+    types::{RoutineError, RoutineFailure, RoutineId},
     wants::{
-        ActivityId, GestureId, LookTarget, QueryFilter, ReachTarget, StanceId, SupportId, WantSet,
+        ActivityId, GestureId, LookTarget, NavGate, NavGateId, NavLink, QueryFilter, ReachTarget,
+        StanceId, SupportId, WantSet,
     },
 };
 
@@ -56,6 +57,72 @@ pub struct SideStack<State> {
     pub ended: bool,
 }
 
+/// What kind of crossing or gate handling is active inside a route-following step.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CrossingKind {
+    /// A declared crossing routine for a nav link.
+    Link(NavLink),
+    /// A declared gate routine for a nav gate.
+    Gate(NavGate),
+    /// The default straight-line crossing for a nav link with no declared routine.
+    DefaultLink(NavLink),
+    /// The default open-gate request for a shut nav gate with no declared routine.
+    DefaultGate(NavGateId),
+}
+
+/// Active crossing or gate state running inside a `GoTo`, `ClaimAndGo`, or `Pursue` step.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ActiveCrossing<State> {
+    /// Link or gate being crossed/opened.
+    pub kind: CrossingKind,
+    /// Declared crossing or gate routine ID (`None` for default crossing/gate).
+    pub routine_id: Option<RoutineId>,
+    /// Tick on which the crossing began.
+    pub started_tick: u64,
+    /// Step stack for a declared crossing or gate routine.
+    pub frames: Vec<FrameState<State>>,
+    /// For `DefaultGate`: whether the one-shot open request has already been emitted.
+    pub gate_open_asked: bool,
+}
+
+impl<State> ActiveCrossing<State> {
+    /// Merged wants of all active frames in this crossing.
+    pub fn merged_wants(&self) -> WantSet {
+        let mut w = WantSet::default();
+        for frame in &self.frames {
+            w = w.overlay(&frame.merged_wants());
+        }
+        w
+    }
+
+    /// Whether this crossing holds the character's scored choice.
+    pub const fn holds_choice(&self) -> bool {
+        matches!(
+            self.kind,
+            CrossingKind::Link(_) | CrossingKind::DefaultLink(_) | CrossingKind::Gate(_)
+        )
+    }
+}
+
+/// Extra per-frame state for WP11 steps (crossings, pick-up, hold-body), stored sparsely so
+/// frames without it encode byte-for-byte identically to WP10.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FrameExtra<State> {
+    /// Active crossing or gate handling inside a route-following step.
+    pub crossing: Option<Box<ActiveCrossing<State>>>,
+    /// Target entity resolved for a `PickUp` or `HoldBody` step.
+    pub target_entity: Option<Entity>,
+    /// Whether a `PickUp` or `HoldBody` step is awaiting Phase-2 hold settlement.
+    pub awaiting_hold: bool,
+}
+
+impl<State> FrameExtra<State> {
+    /// Whether all extra fields are empty/default.
+    pub const fn is_empty(&self) -> bool {
+        self.crossing.is_none() && self.target_entity.is_none() && !self.awaiting_hold
+    }
+}
+
 /// One active frame in the routine stack (depth 1..=4).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameState<State> {
@@ -83,10 +150,12 @@ pub struct FrameState<State> {
     pub step_state: State,
     /// Side step state for `StepKind::Alongside`.
     pub side: Option<Box<SideStack<State>>>,
+    /// Sparse WP11 frame state (active crossing/gate, pending carry/hold entity).
+    pub extra: Option<Box<FrameExtra<State>>>,
 }
 
 impl<State> FrameState<State> {
-    /// Collect the merged wants of this frame and its active side stack (if any).
+    /// Collect the merged wants of this frame, its active side stack, and any active crossing.
     pub fn merged_wants(&self) -> WantSet {
         let mut w = self.wants;
         if let Some(side) = &self.side
@@ -96,7 +165,35 @@ impl<State> FrameState<State> {
                 w = w.overlay(&sf.merged_wants());
             }
         }
+        if let Some(extra) = &self.extra
+            && let Some(crossing) = &extra.crossing
+        {
+            w = w.overlay(&crossing.merged_wants());
+        }
         w
+    }
+
+    /// Borrow active crossing if one is running inside this frame.
+    pub fn crossing(&self) -> Option<&ActiveCrossing<State>> {
+        self.extra.as_deref().and_then(|e| e.crossing.as_deref())
+    }
+
+    /// Mutably borrow (creating if needed) this frame's [`FrameExtra`].
+    pub fn extra_mut(&mut self) -> &mut FrameExtra<State> {
+        self.extra.get_or_insert_with(|| {
+            Box::new(FrameExtra {
+                crossing: None,
+                target_entity: None,
+                awaiting_hold: false,
+            })
+        })
+    }
+
+    /// Clean up `self.extra` if it is completely empty.
+    pub fn prune_extra(&mut self) {
+        if self.extra.as_deref().is_some_and(FrameExtra::is_empty) {
+            self.extra = None;
+        }
     }
 }
 
@@ -116,6 +213,7 @@ impl<State: Default> FrameState<State> {
             wants: WantSet::default(),
             step_state: State::default(),
             side: None,
+            extra: None,
         }
     }
 }
@@ -158,6 +256,13 @@ impl<State, Val> ActiveRoutine<State, Val> {
             }
         }
         self.held_spot
+    }
+
+    /// Whether any active frame currently has a crossing holding the choice.
+    pub fn crossing_holds_choice(&self) -> bool {
+        self.frames
+            .iter()
+            .any(|f| f.crossing().is_some_and(ActiveCrossing::holds_choice))
     }
 }
 
@@ -259,6 +364,64 @@ impl<State, Val> Cursor<State, Val> {
     /// The last failure or time-out waiting to be seen by the next scoring.
     pub fn last_failure(&self) -> Option<RoutineFailure> {
         self.last_failure
+    }
+}
+
+/// A character's overlay: a second, light scored choice and its own routine cursor. World state.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Overlay<State = (), Val = ()> {
+    /// Overlay scored choice (own cadence, bonus, minimum stay).
+    pub choice: Choice,
+    /// Overlay routine cursor (world state).
+    pub cursor: Cursor<State, Val>,
+}
+
+impl<State, Val> Overlay<State, Val> {
+    /// Construct a fresh idle overlay.
+    pub fn new() -> Self
+    where
+        State: Default,
+        Val: Default,
+    {
+        Self {
+            choice: Choice::default(),
+            cursor: Cursor::new(),
+        }
+    }
+}
+
+/// Slot holding at most one [`Overlay`] on a character; attaching a second is refused.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CharacterOverlay<State = (), Val = ()> {
+    overlay: Option<Overlay<State, Val>>,
+}
+
+impl<State, Val> CharacterOverlay<State, Val> {
+    /// An empty overlay slot.
+    pub fn new() -> Self {
+        Self { overlay: None }
+    }
+
+    /// Attach an overlay to this character.
+    ///
+    /// # Errors
+    /// [`RoutineError::SecondOverlay`] if an overlay is already attached.
+    pub fn attach(&mut self, overlay: Overlay<State, Val>) -> Result<(), RoutineError> {
+        if self.overlay.is_some() {
+            return Err(RoutineError::SecondOverlay);
+        }
+        self.overlay = Some(overlay);
+        Ok(())
+    }
+
+    /// Borrow the attached overlay, if any.
+    pub fn get(&self) -> Option<&Overlay<State, Val>> {
+        self.overlay.as_ref()
+    }
+
+    /// Mutably borrow the attached overlay, if any.
+    pub fn get_mut(&mut self) -> Option<&mut Overlay<State, Val>> {
+        self.overlay.as_mut()
     }
 }
 
@@ -395,6 +558,122 @@ impl<State: StateDecode> StateDecode for SideStack<State> {
     }
 }
 
+impl StateEncode for CrossingKind {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        match *self {
+            Self::Link(link) => {
+                0_u8.encode(digest);
+                link.encode(digest);
+            }
+            Self::Gate(gate) => {
+                1_u8.encode(digest);
+                gate.encode(digest);
+            }
+            Self::DefaultLink(link) => {
+                2_u8.encode(digest);
+                link.encode(digest);
+            }
+            Self::DefaultGate(id) => {
+                3_u8.encode(digest);
+                id.encode(digest);
+            }
+        }
+    }
+    fn is_finite(&self) -> bool {
+        match *self {
+            Self::Link(link) | Self::DefaultLink(link) => link.is_finite(),
+            Self::Gate(_) | Self::DefaultGate(_) => true,
+        }
+    }
+}
+
+impl StateDecode for CrossingKind {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(match u8::decode(reader)? {
+            0 => Self::Link(NavLink::decode(reader)?),
+            1 => Self::Gate(NavGate::decode(reader)?),
+            2 => Self::DefaultLink(NavLink::decode(reader)?),
+            3 => Self::DefaultGate(NavGateId::decode(reader)?),
+            _ => return Err(StateDecodeError::Invalid),
+        })
+    }
+}
+
+impl<State: StateEncode> StateEncode for ActiveCrossing<State> {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.kind.encode(digest);
+        encode_opt(self.routine_id.as_ref(), digest);
+        self.started_tick.encode(digest);
+        (self.frames.len() as u64).encode(digest);
+        for f in &self.frames {
+            f.encode(digest);
+        }
+        self.gate_open_asked.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        self.kind.is_finite() && self.frames.iter().all(StateEncode::is_finite)
+    }
+}
+
+impl<State: StateDecode> StateDecode for ActiveCrossing<State> {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let kind = CrossingKind::decode(reader)?;
+        let routine_id = decode_opt(reader)?;
+        let started_tick = u64::decode(reader)?;
+        let len = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
+        if len > super::types::MAX_ROUTINE_DEPTH {
+            return Err(StateDecodeError::Invalid);
+        }
+        reader.charge_allocation(len.saturating_mul(size_of::<FrameState<State>>()))?;
+        let mut frames = Vec::with_capacity(len);
+        for _ in 0..len {
+            frames.push(FrameState::decode(reader)?);
+        }
+        let gate_open_asked = bool::decode(reader)?;
+        Ok(Self {
+            kind,
+            routine_id,
+            started_tick,
+            frames,
+            gate_open_asked,
+        })
+    }
+}
+
+impl<State: StateEncode> StateEncode for FrameExtra<State> {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        encode_opt(self.crossing.as_deref(), digest);
+        match self.target_entity {
+            Some(Entity(slot)) => {
+                true.encode(digest);
+                slot.encode(digest);
+            }
+            None => false.encode(digest),
+        }
+        self.awaiting_hold.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        self.crossing.as_deref().is_none_or(StateEncode::is_finite)
+    }
+}
+
+impl<State: StateDecode> StateDecode for FrameExtra<State> {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let crossing = decode_opt::<ActiveCrossing<State>>(reader)?.map(Box::new);
+        let target_entity = if bool::decode(reader)? {
+            Some(Entity(u32::decode(reader)?))
+        } else {
+            None
+        };
+        let awaiting_hold = bool::decode(reader)?;
+        Ok(Self {
+            crossing,
+            target_entity,
+            awaiting_hold,
+        })
+    }
+}
+
 impl<State: StateEncode> StateEncode for FrameState<State> {
     fn encode(&self, digest: &mut Digest<'_>) {
         self.step_slot.encode(digest);
@@ -408,7 +687,24 @@ impl<State: StateEncode> StateEncode for FrameState<State> {
         self.resolved.encode(digest);
         self.wants.encode(digest);
         self.step_state.encode(digest);
-        encode_opt(self.side.as_deref(), digest);
+        let extra = self.extra.as_deref().filter(|e| !e.is_empty());
+        // Tags 0/1 match WP10 Option<SideStack> byte-for-byte when `extra` is empty.
+        match (self.side.as_deref(), extra) {
+            (None, None) => 0_u8.encode(digest),
+            (Some(side), None) => {
+                1_u8.encode(digest);
+                side.encode(digest);
+            }
+            (None, Some(ex)) => {
+                2_u8.encode(digest);
+                ex.encode(digest);
+            }
+            (Some(side), Some(ex)) => {
+                3_u8.encode(digest);
+                side.encode(digest);
+                ex.encode(digest);
+            }
+        }
     }
 
     fn is_finite(&self) -> bool {
@@ -416,24 +712,47 @@ impl<State: StateEncode> StateEncode for FrameState<State> {
             && self.wants.is_finite()
             && self.step_state.is_finite()
             && self.side.as_deref().is_none_or(StateEncode::is_finite)
+            && self.extra.as_deref().is_none_or(StateEncode::is_finite)
     }
 }
 
 impl<State: StateDecode> StateDecode for FrameState<State> {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let step_slot = u16::decode(reader)?;
+        let started_tick = u64::decode(reader)?;
+        let last_run_tick = decode_opt(reader)?;
+        let begun = bool::decode(reader)?;
+        let repeats_done = u32::decode(reader)?;
+        let waiting_think_after_fail = decode_opt(reader)?;
+        let held_spot = decode_opt(reader)?;
+        let pending_spot = decode_opt(reader)?;
+        let resolved = ResolvedArgs::decode(reader)?;
+        let wants = WantSet::decode(reader)?;
+        let step_state = State::decode(reader)?;
+        let (side, extra) = match u8::decode(reader)? {
+            0 => (None, None),
+            1 => (Some(Box::new(SideStack::decode(reader)?)), None),
+            2 => (None, Some(Box::new(FrameExtra::decode(reader)?))),
+            3 => (
+                Some(Box::new(SideStack::decode(reader)?)),
+                Some(Box::new(FrameExtra::decode(reader)?)),
+            ),
+            _ => return Err(StateDecodeError::Invalid),
+        };
         Ok(Self {
-            step_slot: u16::decode(reader)?,
-            started_tick: u64::decode(reader)?,
-            last_run_tick: decode_opt(reader)?,
-            begun: bool::decode(reader)?,
-            repeats_done: u32::decode(reader)?,
-            waiting_think_after_fail: decode_opt(reader)?,
-            held_spot: decode_opt(reader)?,
-            pending_spot: decode_opt(reader)?,
-            resolved: ResolvedArgs::decode(reader)?,
-            wants: WantSet::decode(reader)?,
-            step_state: State::decode(reader)?,
-            side: decode_opt::<SideStack<State>>(reader)?.map(Box::new),
+            step_slot,
+            started_tick,
+            last_run_tick,
+            begun,
+            repeats_done,
+            waiting_think_after_fail,
+            held_spot,
+            pending_spot,
+            resolved,
+            wants,
+            step_state,
+            side,
+            extra,
         })
     }
 }
@@ -584,6 +903,42 @@ impl<State: StateDecode, Val: StateDecode> StateDecode for Cursor<State, Val> {
             last_think_tick: u64::decode(reader)?,
             step_holding_choice: bool::decode(reader)?,
             pending_start: decode_opt(reader)?,
+        })
+    }
+}
+
+impl<State: StateEncode, Val: StateEncode> StateEncode for Overlay<State, Val> {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.choice.encode(digest);
+        self.cursor.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        self.choice.is_finite() && self.cursor.is_finite()
+    }
+}
+
+impl<State: StateDecode, Val: StateDecode> StateDecode for Overlay<State, Val> {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self {
+            choice: Choice::decode(reader)?,
+            cursor: Cursor::decode(reader)?,
+        })
+    }
+}
+
+impl<State: StateEncode, Val: StateEncode> StateEncode for CharacterOverlay<State, Val> {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        encode_opt(self.overlay.as_ref(), digest);
+    }
+    fn is_finite(&self) -> bool {
+        self.overlay.as_ref().is_none_or(StateEncode::is_finite)
+    }
+}
+
+impl<State: StateDecode, Val: StateDecode> StateDecode for CharacterOverlay<State, Val> {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self {
+            overlay: decode_opt(reader)?,
         })
     }
 }

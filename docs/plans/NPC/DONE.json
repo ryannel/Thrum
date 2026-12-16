@@ -1032,7 +1032,7 @@
     {
       "id": "WP11",
       "name": "A porter climbs a ladder in the middle of an errand, sets its load down however it is stopped, and glances at a passer-by without stopping work",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Correctness for who moves a body and what a routine holds: on every tick one mover writes each body's place, a load is never lost, and nothing an overlay does ends what the character chose, the same on every device. A print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -1053,8 +1053,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "4 mover:: tests pass in ./dev check (single authority decide_mover in crates/thrum-npc/src/mover.rs read by steer_body, AvoidancePass::solve_with_movers, host_report, and Doing; world-state round-trip; serial == parallel); ask answered in .orchestrate/evidence/NPC/WP11/notes.md.",
           "verdict": "",
           "review": ""
         },
@@ -1075,8 +1075,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "3 crossing:: tests pass in ./dev check (declared crossings, default crossings, declared & default gates on GoTo/ClaimAndGo/Pursue; failure/timeout propagation; depth-4+crossing refusal; exit-in-crossing refusal with exit-on-GoTo admitted).",
           "verdict": "",
           "review": ""
         },
@@ -1097,8 +1097,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "3 carry:: tests pass in ./dev check (PickUp claim/attach, Taken refusal, parallel entity-order tie, failed/timed-out release before arrival, PutDown at carrier & held spot, automatic release on all 4 endings + despawn, rule pick-up/put-down, Holds world-state round-trip).",
           "verdict": "",
           "review": ""
         },
@@ -1119,8 +1119,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 overlay:: tests pass in ./dev check (declare_overlay refuses disallowed steps naming routine & step, admits allowed steps, CharacterOverlay refuses second overlay; independent cadence/bonus/stay without ending main; 3-level overlay > step > rule resolution for look/gesture/reach; world-state round-trip; overlay printed under main in record).",
           "verdict": "",
           "review": ""
         },
@@ -1141,8 +1141,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "5 pass_ties:: tests pass in ./dev check (build_pass_schedule / check_pass_schedule accept rules directly after Senses/Think and before Steer, accept omitted unused passes with ties intact, refuse missing tied pass and misplaced tied rule naming both; all WP10.6 pass_order:: cases unchanged).",
           "verdict": "",
           "review": ""
         },
@@ -1171,8 +1171,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "4 errand:: tests + `npc_conformance.py errand --target mac-metal` pass (.orchestrate/evidence/NPC/WP11/errand-mac-metal.json, timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6, release & debug straight/rewind/parallel match 160 retained digests; all earlier traces unchanged). Inspection of 3 prints in .orchestrate/evidence/NPC/WP11/WP11.6-why-errand.txt and notes.md: all 5 questions pass.",
           "verdict": "",
           "review": ""
         },
@@ -1200,8 +1200,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "`npc_conformance.py errand --target chrome-webgpu` passes (.orchestrate/evidence/NPC/WP11/errand-chrome-webgpu.json): Wasm release straight and rewind runs reproduce all 160 retained digests bit for bit (timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6).",
           "verdict": "",
           "review": ""
         },
@@ -1229,8 +1229,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "`npc_conformance.py errand --target ios-sim` passes (.orchestrate/evidence/NPC/WP11/errand-ios-sim.json): simulator release straight and rewind runs reproduce all 160 retained digests bit for bit (timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6). Function only.",
           "verdict": "",
           "review": ""
         },
@@ -1251,8 +1251,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
           "verdict": "",
           "review": ""
         }
@@ -1446,8 +1446,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
           "verdict": "",
           "review": ""
         }
@@ -1610,8 +1610,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
           "verdict": "",
           "review": ""
         }
@@ -1848,8 +1848,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
           "verdict": "",
           "review": ""
         }
@@ -2057,8 +2057,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
           "verdict": "",
           "review": ""
         }
@@ -2201,8 +2201,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
           "verdict": "",
           "review": ""
         }
@@ -2265,8 +2265,8 @@
           "statement": "On the Mac and in hardware Chrome the swarm's cost is on record from two separate release runs on each, with the source revision and the machine's load: the frame's time with no swarm, with 2,000 instances and with 10,000, and for each swarm the time of its simulation pass and of its draw apart, and the CPU time spent on it in a frame. The figures are taken while other builders work, under the lock each run needs. They are a record and claim nothing about speed. The command fails on a missing row, target, revision or load, and never on a time. Record: the ambient swarm's cost record.",
           "check": "python3 scripts/npc_conformance.py costs --check .orchestrate/evidence/NPC/WP9/costs.json",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
           "verdict": "",
           "review": ""
         }

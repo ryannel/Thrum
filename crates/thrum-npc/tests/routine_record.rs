@@ -152,6 +152,7 @@ fn doing_record_holds_running_nested_steps_time_spot_and_last_four_endings() {
         activities: &["drinking"],
         fail_reasons: &[],
         spot: &|s| format!("drinking spot {}", s.index + 1),
+        entity: &thrum_npc::default_entity_label,
     };
     let choice_names = Names {
         options: &["Drink"],

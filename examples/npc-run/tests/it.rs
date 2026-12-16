@@ -1,6 +1,7 @@
-//! The retained herd, flock, crowd, bank and visit digests, and the witnesses the runs count.
+//! The retained herd, flock, crowd, bank, visit and errand digests, and the witnesses the runs count.
 
 mod bank;
 mod crowd;
+mod errand;
 mod herd;
 mod visit;

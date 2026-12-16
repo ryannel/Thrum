@@ -6,6 +6,8 @@ mod bank;
 mod bank_trace;
 mod crowd;
 mod crowd_trace;
+mod errand;
+mod errand_trace;
 mod level;
 mod rules;
 mod trace;
@@ -15,6 +17,11 @@ mod visit_trace;
 pub use bank::{BIRDS, CADENCE, DEER, EVENTS, FLOCK_OPTIONS, HERD_OPTIONS, STAY, names};
 pub use bank_trace::{BANK_TICKS, BankResult, run_bank};
 pub use crowd_trace::{CROWD_TICKS, CrowdResult, run_crowd};
+pub use errand::{
+    ANIMAL_SLOT, ERRAND_CHARACTERS, ERRAND_PORTERS, LOAD_BASE, WALKER_SLOT, WATCHMAN_SLOT,
+    format_errand_why,
+};
+pub use errand_trace::{ERRAND_TICKS, ErrandResult, run_errand};
 pub use trace::{FLOCK, HERD, SPREAD, TICKS, TraceResult, run};
 pub use visit::{
     GUARD_SLOT, VISIT_ACTIVITIES, VISIT_CHARACTERS, VISIT_DEER, VISIT_DEER_OPTIONS,

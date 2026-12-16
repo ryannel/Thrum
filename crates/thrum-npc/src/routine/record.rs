@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use thrum_core::profile::Number;
 
-use crate::{Entity, Names, SpotRef, Why, n};
+use crate::{Entity, HostMoverReport, Names, SpotRef, Why, n};
 
 use super::{
     types::{Ending, RoutineId},
@@ -43,6 +43,8 @@ pub struct ExitRecord {
     pub elapsed_ticks: u32,
     /// Total ticks of the exit activity.
     pub total_ticks: u32,
+    /// Name of the routine that will begin after the exit finishes, if known.
+    pub next_routine: Option<&'static str>,
 }
 
 /// Snapshot of a character's currently running routine.
@@ -56,8 +58,16 @@ pub struct RunningRecord {
     pub steps: Vec<ActiveStepRecord>,
     /// Active side step if an `Alongside` step is running.
     pub side: Option<ActiveStepRecord>,
+    /// Active crossing name if a crossing or gate routine is running inside the current step.
+    pub crossing_name: Option<&'static str>,
+    /// Whether the active crossing currently holds the choice.
+    pub crossing_holds_choice: bool,
     /// Spot held by the routine (or being walked to), if any.
     pub held_spot: Option<SpotRef>,
+    /// Carried thing held by the routine, if any.
+    pub carried: Option<Entity>,
+    /// Body held by the routine, if any.
+    pub held_body: Option<Entity>,
     /// Routine-wide time limit in seconds, if any.
     pub routine_elapsed_seconds: Number,
     /// Routine-wide time limit in seconds, if any.
@@ -84,6 +94,8 @@ pub struct Doing {
     pub character: Entity,
     /// Tick of the act pass.
     pub tick: u64,
+    /// Who moves this character's body on this tick, if reported.
+    pub mover: Option<HostMoverReport>,
     /// Currently running routine, if any.
     pub running: Option<RunningRecord>,
     /// Active exit activity, if any.
@@ -158,7 +170,20 @@ impl Doing {
             if let Some(spot) = run.held_spot {
                 let _ = write!(line, ", holding {}", (names.spot)(spot));
             }
+            if let Some(thing) = run.carried {
+                let _ = write!(line, ", carrying {}", (names.entity)(thing));
+            }
+            if let Some(body) = run.held_body {
+                let _ = write!(line, ", holding body {}", (names.entity)(body));
+            }
             out.push(line);
+            if let Some(cname) = run.crossing_name {
+                let mut cline = format!("  crossing: {cname}");
+                if run.crossing_holds_choice {
+                    cline.push_str(" (crossing holds choice)");
+                }
+                out.push(cline);
+            }
             if let Some(side) = &run.side {
                 let mut sline = format!(
                     "  alongside: {}, {} s",
@@ -171,14 +196,21 @@ impl Doing {
                 out.push(sline);
             }
         } else if let Some(exit) = &self.exit {
-            out.push(format!(
+            let mut line = format!(
                 "Routine: exiting {} ({} of {} ticks)",
                 names.activity(exit.activity),
                 exit.elapsed_ticks,
                 exit.total_ticks
-            ));
+            );
+            if let Some(next) = exit.next_routine {
+                let _ = write!(line, ", next: {next}");
+            }
+            out.push(line);
         } else {
             out.push("Routine: idle".to_owned());
+        }
+        if let Some(mover) = self.mover {
+            out.push(format!("Mover: {}", mover.label()));
         }
 
         if let Some(last) = self.recent_routines.last() {
@@ -208,6 +240,13 @@ pub struct RoutineNames<'a> {
     pub fail_reasons: &'a [&'static str],
     /// Labels a spot, e.g. `"drinking spot 1"`.
     pub spot: &'a dyn Fn(SpotRef) -> String,
+    /// Labels an entity (carried thing or held body), e.g. `"crate 1"`.
+    pub entity: &'a dyn Fn(Entity) -> String,
+}
+
+/// Default entity label used when a scene has no custom entity labels.
+pub fn default_entity_label(entity: Entity) -> String {
+    format!("entity {}", entity.0)
 }
 
 impl RoutineNames<'_> {
@@ -233,6 +272,30 @@ pub fn why_and_doing_lines(
     }
     if let Some(doing) = doing {
         lines.extend(doing.lines(routine_names));
+    }
+    lines
+}
+
+/// Format a character's main choice and routine record with its overlay's scores and routine
+/// printed underneath.
+pub fn why_and_doing_with_overlay_lines(
+    main: (Option<&Why>, Option<&Doing>, &Names<'_>, &RoutineNames<'_>),
+    overlay: (Option<&Why>, Option<&Doing>, &Names<'_>, &RoutineNames<'_>),
+) -> Vec<String> {
+    let mut lines = why_and_doing_lines(main.0, main.1, main.2, main.3);
+    let (ov_why, ov_doing, ov_names, ov_rnames) = overlay;
+    if ov_why.is_some() || ov_doing.is_some() {
+        lines.push("Overlay:".to_owned());
+        if let Some(w) = ov_why {
+            for line in w.lines(ov_names) {
+                lines.push(format!("  {line}"));
+            }
+        }
+        if let Some(d) = ov_doing {
+            for line in d.lines(ov_rnames) {
+                lines.push(format!("  {line}"));
+            }
+        }
     }
     lines
 }

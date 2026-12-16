@@ -28,6 +28,42 @@ pub struct SupportId(pub u16);
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct QueryFilter(pub u32);
 
+/// Kind of navigation link (e.g. ladder, leap, drop), by the game's number.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct NavLinkKind(pub u16);
+
+/// Kind of navigation gate (e.g. door, barred gate), by the game's number.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct NavGateKind(pub u16);
+
+/// Identifier for one navigation gate instance in the level.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct NavGateId(pub u32);
+
+/// A navigation link ahead on a character's route, with its kind and two ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NavLink {
+    /// Kind of link (selects a declared crossing routine or the default crossing).
+    pub kind: NavLinkKind,
+    /// Near end where the character enters the link.
+    pub start: Vector3,
+    /// Far end where the character leaves the link.
+    pub end: Vector3,
+}
+
+/// A navigation gate ahead on a character's route.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NavGate {
+    /// Which gate instance.
+    pub id: NavGateId,
+    /// Kind of gate (selects a declared gate routine or the default open request).
+    pub kind: NavGateKind,
+    /// Whether the gate is currently open.
+    pub open: bool,
+    /// Whether the character stands at the gate's stop.
+    pub at_stop: bool,
+}
+
 /// Where a character wants to look.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LookTarget {
@@ -72,6 +108,10 @@ pub enum RouteStatus {
     Arrived,
     /// The host reports there is no way to the goal.
     NoWay,
+    /// The host reports a navigation link ahead on the route.
+    LinkAhead(NavLink),
+    /// The host reports a navigation gate ahead on the route.
+    GateAhead(NavGate),
 }
 
 /// One layer of the eight wants a step or a rule may set on a character.
@@ -112,17 +152,38 @@ impl WantSet {
     }
 }
 
-/// A character's wants across two layers: what rules wrote (`rule`) and what the running step
-/// holds (`step`).
+/// Wants an overlay step may set on top of the main routine and rules: look, gesture, and reach.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct OverlayWants {
+    /// Overlay look target (outranks main step and rule).
+    pub look: Option<LookTarget>,
+    /// Overlay gesture (outranks main step and rule).
+    pub gesture: Option<GestureId>,
+    /// Overlay reach target (outranks main step and rule).
+    pub reach: Option<ReachTarget>,
+}
+
+impl OverlayWants {
+    /// Whether no overlay want is set.
+    pub const fn is_empty(&self) -> bool {
+        self.look.is_none() && self.gesture.is_none() && self.reach.is_none()
+    }
+}
+
+/// A character's wants across three layers: what rules wrote (`rule`), what the running main step
+/// holds (`step`), and what the running overlay step holds (`overlay`, for look, gesture, reach).
 ///
 /// While a step holds a want, a rule's write to the same want is kept underneath and shows as soon
-/// as the step ends. Every read returns the effective value (`step` over `rule`).
+/// as the step ends. For look, gesture, and reach, `overlay` outranks `step`, which outranks
+/// `rule`. Every read returns the effective value.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CharacterWants {
     /// The rule layer: what stood before any step, updated whenever a rule writes.
     pub rule: WantSet,
-    /// The step layer: what the running step (or exit activity) currently holds.
+    /// The step layer: what the running main step (or exit activity) currently holds.
     pub step: WantSet,
+    /// The overlay layer: what the running overlay step currently holds (look, gesture, reach).
+    pub overlay: OverlayWants,
 }
 
 impl CharacterWants {
@@ -146,19 +207,22 @@ impl CharacterWants {
         self.step.stance.or(self.rule.stance)
     }
 
-    /// Effective look target.
+    /// Effective look target (overlay over main step over rule).
     pub fn look(&self) -> Option<LookTarget> {
-        self.step.look.or(self.rule.look)
+        self.overlay.look.or(self.step.look).or(self.rule.look)
     }
 
-    /// Effective gesture.
+    /// Effective gesture (overlay over main step over rule).
     pub fn gesture(&self) -> Option<GestureId> {
-        self.step.gesture.or(self.rule.gesture)
+        self.overlay
+            .gesture
+            .or(self.step.gesture)
+            .or(self.rule.gesture)
     }
 
-    /// Effective reach target.
+    /// Effective reach target (overlay over main step over rule).
     pub fn reach(&self) -> Option<ReachTarget> {
-        self.step.reach.or(self.rule.reach)
+        self.overlay.reach.or(self.step.reach).or(self.rule.reach)
     }
 
     /// Effective held support.
@@ -429,21 +493,183 @@ impl StateDecode for WantSet {
     }
 }
 
+impl StateEncode for NavLinkKind {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.0.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        true
+    }
+}
+
+impl StateDecode for NavLinkKind {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self(u16::decode(reader)?))
+    }
+}
+
+impl StateEncode for NavGateKind {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.0.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        true
+    }
+}
+
+impl StateDecode for NavGateKind {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self(u16::decode(reader)?))
+    }
+}
+
+impl StateEncode for NavGateId {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.0.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        true
+    }
+}
+
+impl StateDecode for NavGateId {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self(u32::decode(reader)?))
+    }
+}
+
+impl StateEncode for NavLink {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.kind.encode(digest);
+        words(self.start).encode(digest);
+        words(self.end).encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        words(self.start).is_finite() && words(self.end).is_finite()
+    }
+}
+
+impl StateDecode for NavLink {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self {
+            kind: NavLinkKind::decode(reader)?,
+            start: decode_vec3(reader)?,
+            end: decode_vec3(reader)?,
+        })
+    }
+}
+
+impl StateEncode for NavGate {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.id.encode(digest);
+        self.kind.encode(digest);
+        self.open.encode(digest);
+        self.at_stop.encode(digest);
+    }
+    fn is_finite(&self) -> bool {
+        true
+    }
+}
+
+impl StateDecode for NavGate {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self {
+            id: NavGateId::decode(reader)?,
+            kind: NavGateKind::decode(reader)?,
+            open: bool::decode(reader)?,
+            at_stop: bool::decode(reader)?,
+        })
+    }
+}
+
+impl StateEncode for OverlayWants {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        encode_opt(self.look.as_ref(), digest);
+        encode_opt(self.gesture.as_ref(), digest);
+        encode_opt(self.reach.as_ref(), digest);
+    }
+    fn is_finite(&self) -> bool {
+        self.look.as_ref().is_none_or(StateEncode::is_finite)
+            && self.reach.as_ref().is_none_or(StateEncode::is_finite)
+    }
+}
+
+impl StateDecode for OverlayWants {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        Ok(Self {
+            look: decode_opt(reader)?,
+            gesture: decode_opt(reader)?,
+            reach: decode_opt(reader)?,
+        })
+    }
+}
+
 impl StateEncode for CharacterWants {
     fn encode(&self, digest: &mut Digest<'_>) {
         self.rule.encode(digest);
-        self.step.encode(digest);
+        encode_opt(self.step.route.as_ref(), digest);
+        encode_opt(self.step.steering.as_ref(), digest);
+        encode_opt(self.step.activity.as_ref(), digest);
+        encode_opt(self.step.stance.as_ref(), digest);
+        encode_opt(self.step.look.as_ref(), digest);
+        encode_opt(self.step.gesture.as_ref(), digest);
+        encode_opt(self.step.reach.as_ref(), digest);
+        // Preserve byte-for-byte encoding when overlay is empty (tags 0/1 match Option<SupportId>).
+        match (self.step.support, self.overlay.is_empty()) {
+            (None, true) => 0_u8.encode(digest),
+            (Some(s), true) => {
+                1_u8.encode(digest);
+                s.encode(digest);
+            }
+            (None, false) => {
+                2_u8.encode(digest);
+                self.overlay.encode(digest);
+            }
+            (Some(s), false) => {
+                3_u8.encode(digest);
+                s.encode(digest);
+                self.overlay.encode(digest);
+            }
+        }
     }
     fn is_finite(&self) -> bool {
-        self.rule.is_finite() && self.step.is_finite()
+        self.rule.is_finite() && self.step.is_finite() && self.overlay.is_finite()
     }
 }
 
 impl StateDecode for CharacterWants {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let rule = WantSet::decode(reader)?;
+        let route = decode_opt(reader)?;
+        let steering = decode_opt(reader)?;
+        let activity = decode_opt(reader)?;
+        let stance = decode_opt(reader)?;
+        let look = decode_opt(reader)?;
+        let gesture = decode_opt(reader)?;
+        let reach = decode_opt(reader)?;
+        let (support, overlay) = match u8::decode(reader)? {
+            0 => (None, OverlayWants::default()),
+            1 => (Some(SupportId::decode(reader)?), OverlayWants::default()),
+            2 => (None, OverlayWants::decode(reader)?),
+            3 => (
+                Some(SupportId::decode(reader)?),
+                OverlayWants::decode(reader)?,
+            ),
+            _ => return Err(StateDecodeError::Invalid),
+        };
         Ok(Self {
-            rule: WantSet::decode(reader)?,
-            step: WantSet::decode(reader)?,
+            rule,
+            step: WantSet {
+                route,
+                steering,
+                activity,
+                stance,
+                look,
+                gesture,
+                reach,
+                support,
+            },
+            overlay,
         })
     }
 }

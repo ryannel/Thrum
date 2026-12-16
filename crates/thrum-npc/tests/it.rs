@@ -3,13 +3,19 @@
 
 mod avoid;
 mod cadence;
+mod carry;
 mod choice;
+mod crossing;
 mod edges;
+mod held_body;
 mod layers;
 mod limits;
 mod minds;
+mod mover;
 mod neighbours;
+mod overlay;
 mod pass_order;
+mod pass_ties;
 mod record;
 mod routine;
 mod routine_choice;
