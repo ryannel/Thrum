@@ -174,9 +174,8 @@ filter = 'package(thrum-water) & (binary(=interaction_gpu) | binary(=fine_level_
 test-group = 'water-interaction'
 
 [[profile.default.overrides]]
-# Every river solve starts a pool as wide as the default pool: the machine's, or one thread in
-# `./dev check` (WP35), where `report::` asks for eight itself. WP35's quiet replay showed no gain from a
-# weight of one (4.5 s against 4.3 s), so the package keeps four.
+# Small numerical fixtures explicitly use one worker. The report still compares
+# results from one and eight workers. Keep the package's existing scheduling weight.
 filter = 'package(thrum-river-model)'
 threads-required = 4
 

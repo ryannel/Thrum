@@ -274,11 +274,17 @@ before. The two rules for how a test is written need nothing built: they bind a 
 - **Hourly CPU coverage.** `workspace-tests` runs the full workspace CPU suite, including every downstream
   consumer and the SDK setup groups in `.config/nextest.toml` (CLI dev and match rehearsals and the
   engine prediction sound case). It also runs doctests, every feature line's additional CPU cases,
-  every CPU script suite including `test_game_rules.py`, `test_exact_baselines.py` and `test_merge_verify.py`,
   and the refusal controls of `sim2d_profile.py` and `sdk_surface.py`. The guards themselves stay before merge.
+  The hourly job runs every eligible CPU script suite. It owns `test_game_rules.py`,
+  `test_exact_baselines.py`, `test_merge_verify.py`, `test_module_build_cache.py`,
+  `test_verification_admission.py` and `test_merge_window.py`. It also runs all of
+  `test_background_launch.py`. Merge checks the lease callers, policy and helper handoff.
   Both CPU commands compare discovered cases and ignored flags to the inventory in both directions for
   every selected build. They reconcile the exact CPU identities with the test report. Feature-line cases
-  already exercised in the workspace run once. Device cases on feature lines stay in `./dev long-tests`.
+  already exercised in the workspace run once. The hourly jobs both use workspace Cargo features.
+  `gpu-tests` lists and checks target names with runnable device cases. `workspace-tests` lists and
+  checks all other names plus those with runnable CPU cases, including new and empty targets.
+  Device cases on feature lines stay in `./dev long-tests`.
   The docs check rejects a feature-gated test without a line in `.config/long-tests.txt`.
 - **The risk the selection accepts.** A path assembled at run time, an undeclared guard or script input,
   a downstream behaviour change or another feature combination can escape a merge. The next hourly CPU

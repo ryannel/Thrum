@@ -147,8 +147,8 @@ is how to work with them.
 | --- | --- | --- | --- |
 | `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | CPU guards, applicable lints and script suites, fast CPU tests of changed packages and declared readers | Target about five minutes for a typical Rust change, p90 below ten minutes over a day |
 | `./dev check-all` | Hourly on main after merges (`workspace-tests`) | Every workspace and feature CPU case, every CPU script suite, refusal controls and doctests. A second stop under load with no other fault returns 75 (unjudged). | Check the scheduled attempts for the current load, including the first attempt |
-| `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | About four to fifteen minutes depending on build warmth and load |
-| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature-line device tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case; a case it stops runs once more alone after every line. A GPU is required. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a feature-line case stopped twice on a busy Mac or an unavailable device | The ignored binaries run one at a time. The renderer feature line took about 24 to 39 seconds per run during Mac qualification, excluding build time |
+| `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | Measure build, setup and execution separately. A cold build can exhaust the 30-minute schedule limit. |
+| `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature-line device tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case; a case it stops runs once more alone after every line. A GPU is required. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a feature-line case stopped twice on a busy Mac or an unavailable device | The ignored binaries run one at a time. Include build time and all attempts when comparing with the 90-minute schedule limit. |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most every four hours (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows (warnings allowed); and Clippy with warnings denied, each in its own Cargo invocation, for the iPhone (`thrum-app`, `thrum-engine`, `v1-game-ios` on `aarch64-apple-ios` and `aarch64-apple-ios-sim`), the game's shipped Mac feature set (`v1-game` and `thrum-app` libraries and binaries, so the renderer has neither `creation-counters` nor `test-support`) and `thrum-render` with `creation-counters` but not `pinned-metal`. `--list` names every configuration | About three and a half minutes warm and six from cold, on this Mac under builder load |
 
 **What `./dev check` runs.** After selection, the guards and selected CPU script suites can run alongside the
@@ -161,7 +161,7 @@ workspace build and lints. Each step runs when the change reaches what it reads 
 | Workspace, Wasm and feature Clippy and the scoped test build | Reaches a package or a shared input |
 | 2D profile guard and the game SDK surface and guide guards: the check itself | Reaches a package the guard reads (following normal and build dependencies within the Cargo features it enables, and registered `rule_package` entries with `default-features = false`), the guard's script or the files that script reaches, or its configuration |
 | The same guards' refusal controls (`sim2d_profile.py controls`, `sdk_surface.py controls`) | Main only (`./dev check-all` / `workspace-tests`), never in `./dev check`; `steps::select` still marks touched guard-control inputs |
-| A script suite | Touches its inputs |
+| A merge-tier script suite | Touches its inputs |
 
 When a change reaches no package, the check skips the Rust test build. Each guard's reads are declared in
 `tools/xtask/src/selection/steps.rs`. Add new reads there. `./dev` starts the check runner with its creator CLI
@@ -172,8 +172,15 @@ including ignored cases. The check compares exact names and ignored flags with t
 selected CPU cases with the run report. Missing, unexpected or duplicate results fail. Hourly
 `workspace-tests` includes the full downstream graph, CLI and prediction sound setup groups, doctests,
 additional CPU cases on all feature lines, the 2D and SDK refusal controls, and all CPU script suites including
-`test_game_rules.py`, `test_exact_baselines.py` and `test_merge_verify.py`. The exact-reference guard itself
-always runs before merge. Device cases run through `./dev gpu-tests` and `./dev long-tests`.
+`test_game_rules.py`, `test_exact_baselines.py`, `test_merge_verify.py`, `test_module_build_cache.py`,
+`test_merge_window.py` and `test_verification_admission.py`. It runs the whole synthetic display suite.
+Merge keeps its lease caller, policy and handoff cases. The exact-reference guard runs before every
+merge. Run `python3 scripts/device_tests.py sdk-fixtures` to see which CPU cases invoke SDK setup.
+
+The hourly jobs share Cargo's workspace feature graph. They select test targets by name before
+linking. `gpu-tests` lists and checks target names with device cases and `workspace-tests` covers
+all remaining names, plus shared CPU targets and new or empty targets. Each compares the discovered
+names and ignored flags to the same inventory. Feature device cases remain in `./dev long-tests`.
 
 [The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
 test names. When adding, renaming or moving a test or changing where it runs, update its inventory row.
@@ -222,14 +229,13 @@ inputs of guards and suites. Hourly `workspace-tests` covers the downstream pack
 files under `docs/` or the root `tests/fixtures/` select only the tests a declared edge names for them. If you
 add a Rust test reading `docs/`, `tests/fixtures/` or another package's files, add its edge to
 `tools/xtask/src/selection.rs` in the same landing; `./dev check` runs the undeclared-read guard in preflight
-and refuses any path literal that leaves its package with no declared edge or workspace dependency. Script
-suites run when their own files or any of their
+and refuses any path literal that leaves its package with no declared edge or workspace dependency. Merge-tier script suites run when their own files or any of their
 inputs change (walking suite package inputs over normal and build dependencies within their active Cargo
 features, and running `test_shape_rules.py` and `test_shape_ratchet.py` once through `test_repo_check.py`
 when `test_repo_check.py` is selected). The check derives inputs under `scripts/` from Python imports and spelled file names in the
 suite and the files it reaches. If you add a suite that reads outside `scripts/` or reaches a script another
 way, declare those inputs in `tools/xtask/src/selection/suites.rs` in the same landing.
-A suite with inputs that are not established runs on every merge.
+A merge-tier suite with unknown inputs runs on every merge.
 
 A shared input adds all merge guards, lints and script suites plus the runner's fast CPU tests. Shared
 inputs are the root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.toml`, `.cargo/`, `dev`, `dev.ps1`,
