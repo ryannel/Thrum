@@ -373,6 +373,9 @@ impl Layer {
                 environment,
                 lighting,
                 temporal,
+                refresh: retained.map_or_else(super::refresh::RefreshCycle::default, |layer| {
+                    layer.refresh.clone()
+                }),
                 committed: retained.and_then(|layer| layer.committed),
                 pending: None,
                 ordinal: accepted.map_or(0, |layer| layer.ordinal),

@@ -1190,7 +1190,17 @@ async fn record(
     let mut recovery =
         native_recovery::Recovery::new(recovery_mode, capabilities.generation(), hardware);
     let cloud_take = cloud_take::Take::requested(scenario)?;
-    let mut cloud_edit_done = false;
+    let read_cloud_rejected =
+        crate::content::launch_value("THRUM_CLOUD_READ_REJECTED").as_deref() == Ok("1");
+    let cloud_rejected_staging = read_cloud_rejected.then(|| {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("cloud rejected count readback"),
+            size: 4,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        })
+    });
+    let mut cloud_edit_done = 0u8;
     let cloud_eye = cloud_take
         .as_ref()
         .map(|_| {
@@ -1234,6 +1244,14 @@ async fn record(
         }
         let fixed_end = if matches!(scenario, "exit-stop" | "forest-route") {
             24
+        } else if matches!(cloud_take, Some(cloud_take::Take::WeatherRamp { .. })) {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "bounded ramp duration"
+            )]
+            let frames = (soft_end * 60.0).ceil() as u32;
+            frames.max(480)
         } else {
             480
         };
@@ -1450,7 +1468,34 @@ async fn record(
                     json!(layer.as_ref().map(|layer| layer.history_valid));
                 record["cloud_upload_bytes"] =
                     json!(layer.as_ref().map(|layer| layer.upload_bytes));
-                record["cloud_trace_stride"] = json!(layer.map(|layer| layer.trace_stride));
+                record["cloud_trace_stride"] =
+                    json!(layer.as_ref().map(|layer| layer.trace_stride));
+                record["cloud_refresh_stride"] =
+                    json!(layer.as_ref().map(|layer| layer.refresh_stride));
+                record["cloud_active_extent"] =
+                    json!(layer.as_ref().map(|layer| layer.active_extent));
+                record["cloud_submitted_frames"] =
+                    json!(layer.as_ref().map(|layer| layer.submitted_frames));
+                if let Some(staging) = &cloud_rejected_staging
+                    && let Some(layer) = &layer
+                {
+                    let rejected = if layer.trace_stride > 1
+                        && let Some(buf) = &layer.rejected_blocks
+                    {
+                        Some(read_u32_buffer(&device, &queue, buf, staging)?)
+                    } else {
+                        Some(0u32)
+                    };
+                    record["cloud_rejected_blocks"] = json!(rejected);
+                }
+                if let Ok(pub_page) = driver.host_mut().world_mut().publication()
+                    && let Some(weather) = pub_page.page.weather()
+                {
+                    let p = weather.parameters();
+                    record["cloud_coverage"] = json!(p.coverage);
+                    record["cloud_kind"] = json!(p.kind);
+                    record["cloud_weather_time"] = json!(weather.time());
+                }
             }
         }
         if report.submitted
@@ -2322,4 +2367,37 @@ fn parse_ray_tier_schedule(governed: bool) -> Result<Vec<(usize, usize)>, String
     }
     schedule.sort_by_key(|&(frame, _)| frame);
     Ok(schedule)
+}
+
+fn read_u32_buffer(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    source: &wgpu::Buffer,
+    staging: &wgpu::Buffer,
+) -> Result<u32, String> {
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+        label: Some("cloud rejected count copy"),
+    });
+    encoder.copy_buffer_to_buffer(source, 0, staging, 0, 4);
+    queue.submit([encoder.finish()]);
+    let slice = staging.slice(..);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    slice.map_async(wgpu::MapMode::Read, move |result| {
+        let _ = sender.send(result);
+    });
+    let _ = device.poll(wgpu::PollType::Wait {
+        submission_index: None,
+        timeout: None,
+    });
+    receiver
+        .recv()
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
+    let bytes = slice
+        .get_mapped_range()
+        .map_err(|error| error.to_string())?;
+    let value = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    drop(bytes);
+    staging.unmap();
+    Ok(value)
 }

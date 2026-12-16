@@ -354,7 +354,9 @@ impl Targets {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("cloud rejected land blocks"),
                 size: 4 + 4 * u64::from(size.width) * u64::from(size.height),
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_DST
+                    | wgpu::BufferUsages::COPY_SRC,
                 mapped_at_creation: false,
             })
         });
@@ -429,6 +431,7 @@ impl Layer {
     pub(crate) fn submitted(&mut self) {
         if let Some(sample) = self.pending.take() {
             self.committed = Some(sample);
+            self.refresh.commit(sample.weather, sample.cleared_history);
             self.ordinal = self.ordinal.wrapping_add(1);
             if self.fill_light.is_some() {
                 self.light_cache.record_into(&mut self.light_record);

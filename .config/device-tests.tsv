@@ -514,6 +514,11 @@ thrum-cloud-model::it	visibility::ground_integrals_range_and_cell_quadrature	cpu
 thrum-cloud-model::it	visibility::identical_footprints_do_not_make_identical_visibility	cpu	workspace	crates/thrum-cloud-model/tests/visibility.rs
 thrum-clouds	ground::tests::ground_density_records_match_the_shader	cpu	workspace	crates/thrum-clouds/src/ground.rs
 thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_storage_changes	device	workspace	crates/thrum-clouds/src/layer/tests/history.rs
+thrum-clouds	layer::tests::refresh_cycle_equal_cycle_change_over_different_tick_counts_decides_alike	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
+thrum-clouds	layer::tests::refresh_cycle_keeps_stride_two_and_history_through_5s_ramp_at_60_and_120_hz	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
+thrum-clouds	layer::tests::refresh_cycle_one_tick_jump_forces_full_trace_and_recovers_within_one_cycle	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
+thrum-clouds	layer::tests::refresh_cycle_per_tick_rate_within_stride_two_exceeds_on_longer_cycle	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
+thrum-clouds	layer::tests::refresh_cycle_tracks_actual_tick_span_at_60_and_120_hz	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::shader_record_matches_rust_offsets	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::sparse_view_admission_uses_layer_pixels	cpu	workspace	crates/thrum-clouds/src/layer/tests.rs
 thrum-clouds	layer::tests::sun::cumulative_depth_stays_monotone_without_ringing_or_negative_extinction	device	workspace	crates/thrum-clouds/src/layer/tests/sun.rs

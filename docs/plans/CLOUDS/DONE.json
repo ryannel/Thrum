@@ -2708,7 +2708,7 @@
     {
       "id": "WP50",
       "name": "A weather change keeps the sky's sparse refresh",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2717,8 +2717,8 @@
           "statement": "The running refresh decision uses actual submissions for weather age, coverage and type. Device-free refresh_cycle tests exercise stride two on a 60 Hz tick at 60 and 120 submissions per second. After warm-up the oldest phase spans three ticks at 60 and alternates between one and two ticks at 120. Steady weather and the proving ground\u2019s 5 s coverage and type ramp keep stride two and history on every frame at both rates. A one-tick jump from clear to overcast forces a full trace without history immediately and returns to stride two within one cycle. Show a per-tick change within tolerance at stride two that exceeds tolerance on a longer cycle, and equal decisions for two ramps with equal cycle change split over different tick counts.",
           "check": "sh -c 'cargo test --locked --offline -p thrum-clouds --lib refresh_cycle 2>&1 | tee /dev/stderr | grep -Eq \"test result: ok. [1-9][0-9]* passed\"'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP50/WP50.md",
           "verdict": "",
           "review": ""
         },
@@ -2727,8 +2727,8 @@
           "statement": "On Metal at refresh stride two, the valley sky goes from fair to overcast and back over the game's 5 s response with no lattice, ghost or pop, and matches a full trace of the same tick.",
           "inspect": "Would the unmarked moving valley sky pass in a shipped high-end game at player size? Run the release on Metal at sky refresh stride two at 2 m in the WP38 fair noon framing, with the camera still and again in the WP38 pan. Change the weather from fair to overcast, hold, and back to fair, each over the game's 5 s response. Retain one frame from the middle of each change beside a frame of the same tick and camera traced at stride one. 1. Seen whole, does the sky thicken and clear as one continuous sky? 2. During each change, is there no 2x2 or 4x4 lattice, checkerboard or stipple on a cloud body, a margin or the clear sky between? 3. Do margins grow and recede without a trailing, doubled or lagging edge? 4. Is there no pop or flash in the first or last frames of a change? 5. In the two matched pairs, is every bank of the stride-one frame present with the same outline, opacity and light? Retain the unmarked takes with form digest and effective settings.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP50/WP50.md; .orchestrate/evidence/CLOUDS/WP50/still-s2-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP50/pan-s2-unmarked.mp4",
           "verdict": "",
           "review": ""
         },
@@ -2737,8 +2737,8 @@
           "statement": "Before and after WP50, the 2 m release window at 67% and stride two records the cost of steady fair weather, the 5 s ramp to overcast and steady overcast. After WP50 the sky follows its rotating phase throughout the ramp.",
           "ask": "For each build and all three intervals, does the record identify machine load and effective settings and give per-frame rays and whole-frame GPU time? Does it separate the rotating phase from extra rays for rejected land and mixed blocks and show the original ramp cost? After WP50, does each ramp frame trace the expected stride-two phase clipped to the active extent, with only those surface rejections adding rays?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CLOUDS/WP50/WP50.md; .orchestrate/evidence/CLOUDS/WP50/before-cost/runtime.json; .orchestrate/evidence/CLOUDS/WP50/after-cost/runtime.json",
           "verdict": "",
           "review": ""
         }

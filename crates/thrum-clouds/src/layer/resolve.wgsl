@@ -200,8 +200,9 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                     let coherent_steady = motion < 0.5
                         && opacity_diff < 0.08
                         && (depth_matches || (sample.opacity == 0.0 && old_front.y == 0.0));
+                    let bound_history = cloud.temporal.x > 1u;
                     if !traced && old_age < age_limit {
-                        if coherent_steady {
+                        if coherent_steady && !bound_history {
                             // A cache fill can change the illumination even at
                             // the same tick and unchanged optical depth. Keep
                             // sub-lattice detail only within the light range
@@ -221,7 +222,7 @@ fn resolve_sparse_sky(texel: vec2<u32>) {
                         } else if motion < 0.5 {
                             value = clamp(retained_in_current_storage(old), sample.low, sample.high);
                             distance = select(sample.front, old_front.x, depth_matches);
-                            age = 0.0;
+                            age = select(0.0, old_age + 1.0, bound_history && coherent_steady);
                         } else if depth_matches {
                             let agreement = 1.0-smoothstep(0.025,0.15,abs(old.a-value.a));
                             let weight = agreement*(1.0-smoothstep(0.5,f32(stride),motion));
@@ -302,11 +303,15 @@ fn resolve(@builtin(global_invocation_id) id:vec3<u32>) {
             let old_at = vec2<i32>(clamp(old_uv * vec2<f32>(size), vec2(0.0), vec2<f32>(size - 1u)));
             let retained_front = textureLoad(previous_front, old_at,0,0);
             let max_age = f32(stride * stride - 1u);
+            let bound_history = cloud.temporal.x > 1u;
             if !traced && all(abs(displacement) < vec2(0.5)) && retained_front.w < max_age {
                 // Keep a stable texel through the refresh cycle. Repeated
                 // interpolation or clipping to the changing sparse lattice
                 // would erase detail that the current phase did not sample.
-                value = retained_in_current_storage(textureLoad(previous, old_at,0,0));
+                // Under a global change over tolerance, bound the retained
+                // sample to the current phase's fresh neighbourhood.
+                let retained = retained_in_current_storage(textureLoad(previous, old_at,0,0));
+                value = select(retained, clamp(retained, sample.low, sample.high), bound_history);
                 front = retained_front.x;
                 age = retained_front.w + 1.0;
                 reactive = 0.0;

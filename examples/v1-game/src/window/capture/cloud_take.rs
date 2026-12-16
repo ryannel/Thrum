@@ -50,6 +50,22 @@ pub(super) enum Take {
     Preset,
     Cut,
     Profile,
+    WeatherRamp {
+        #[serde(default = "default_ramp_hold")]
+        fair_seconds: f64,
+        #[serde(default = "default_ramp_hold")]
+        overcast_seconds: f64,
+        #[serde(default)]
+        return_to_fair: bool,
+        #[serde(default)]
+        pan_from: Option<f32>,
+        #[serde(default)]
+        pan_to: Option<f32>,
+    },
+}
+
+fn default_ramp_hold() -> f64 {
+    2.0
 }
 
 fn default_pan_seconds() -> f64 {
@@ -114,6 +130,19 @@ impl Take {
             Self::Walk { seconds, .. } | Self::Lapse { seconds } if *seconds > 6.0 => {
                 (seconds + 2.5, seconds + 2.0, seconds + 2.0)
             }
+            Self::WeatherRamp {
+                fair_seconds,
+                overcast_seconds,
+                return_to_fair,
+                ..
+            } => {
+                let end = 1.0
+                    + *fair_seconds
+                    + 5.0
+                    + *overcast_seconds
+                    + if *return_to_fair { 6.5 } else { 0.0 };
+                (end + 0.5, end, end)
+            }
             _ => (8.5, 8.0, 8.0),
         }
     }
@@ -127,7 +156,7 @@ impl Take {
         driver: &mut Offscreen<HostedGame<WindowGame>>,
         eye: [f32; 3],
         elapsed: f64,
-        discrete_done: &mut bool,
+        discrete_stage: &mut u8,
     ) -> Result<Option<Value>, String> {
         let phase = |start: f64, span: f64| ((elapsed - start) / span).clamp(0.0_f64, 1.0);
         let parameter = |driver: &mut Offscreen<HostedGame<WindowGame>>, value: Value| {
@@ -183,10 +212,10 @@ impl Take {
                     (to - from).mul_add(progress, *from)
                 };
                 let yaw = ((bearing + 180.0).rem_euclid(360.0)) - 180.0;
-                let cut = opposite != *discrete_done;
+                let cut = opposite != (*discrete_stage != 0);
                 crate::host::set_haze_eye(driver.host_mut(), next, cut)?;
                 driver.host_mut().set_camera_yaw(yaw.to_radians())?;
-                *discrete_done = opposite;
+                *discrete_stage = u8::from(opposite);
                 Ok(Some(json!({"eye": next, "camera.yaw": yaw, "cut": cut})))
             }
             Self::VegetationOrbit => {
@@ -233,9 +262,44 @@ impl Take {
                 crate::host::set_haze_eye(driver.host_mut(), next, false)?;
                 Ok(Some(json!({"eye": next})))
             }
-            _ if *discrete_done || elapsed < 2.0 => Ok(None),
+            Self::WeatherRamp {
+                fair_seconds,
+                overcast_seconds,
+                return_to_fair,
+                pan_from,
+                pan_to,
+            } => {
+                let mut edit = None;
+                if let (Some(from), Some(to)) = (*pan_from, *pan_to) {
+                    let (_, soft_end, _) = self.bounds();
+                    let span = (soft_end - 1.0).max(0.1);
+                    let yaw = (to - from).mul_add(phase(1.0, span) as f32, from);
+                    driver.host_mut().set_camera_yaw(yaw.to_radians())?;
+                    edit = Some(json!({"camera.yaw": yaw}));
+                }
+                let overcast_at = 1.0 + *fair_seconds;
+                let fair_at = overcast_at + 5.0 + *overcast_seconds;
+                if *discrete_stage == 0 && elapsed >= overcast_at {
+                    *discrete_stage = 1;
+                    let value: Value = serde_json::from_str(include_str!(
+                        "../../../params/clouds-overcast.params.json"
+                    ))
+                    .map_err(|error| error.to_string())?;
+                    return parameter(driver, value);
+                }
+                if *return_to_fair && *discrete_stage == 1 && elapsed >= fair_at {
+                    *discrete_stage = 2;
+                    let value: Value = serde_json::from_str(include_str!(
+                        "../../../params/clouds-fair.params.json"
+                    ))
+                    .map_err(|error| error.to_string())?;
+                    return parameter(driver, value);
+                }
+                Ok(edit)
+            }
+            _ if *discrete_stage != 0 || elapsed < 2.0 => Ok(None),
             action => {
-                *discrete_done = true;
+                *discrete_stage = 1;
                 match action {
                     Self::Lapse { .. } => parameter(driver, json!({"clouds.time_lapse":60})),
                     Self::Wind {
