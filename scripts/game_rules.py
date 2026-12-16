@@ -110,9 +110,9 @@ def source_errors(path, source):
             yield f"{path}:{line}: {token.name}: {detail}"
 
 
-def metadata(directory):
+def metadata(directory, features):
     return json.loads(sdk_surface.cargo(
-        ["metadata", "--offline", "--format-version", "1"], directory))
+        ["metadata", "--offline", "--format-version", "1", *features], directory))
 
 
 def target(package):
@@ -140,7 +140,7 @@ def rlib(artifact):
     return next((Path(filename) for filename in artifact["filenames"] if filename.endswith(".rlib")), None)
 
 
-def declared_rules_path(package, workspace):
+def declared_rules_path(package, workspace, features):
     """Read the declaration on the Game returned by the normal game target."""
     kind, name, _ = target(package)
     directory = Path(package["manifest_path"]).parent
@@ -161,7 +161,7 @@ def declared_rules_path(package, workspace):
         env.update(RUSTC_WRAPPER=str(wrapper), THRUM_RULES_PROBE_CFG=marker,
                    THRUM_RULES_PROBE_LIBRARY=str(binary_library))
         selection = ["--bin", name, "--", marker]
-    artifacts = build_artifacts(directory, selection, env)
+    artifacts = build_artifacts(directory, [*features, *selection], env)
     targets = [artifact for artifact in artifacts if artifact["reason"] == "compiler-artifact"]
     entry, = (artifact for artifact in targets
               if artifact["package_id"] == package["id"] and artifact["target"]["name"] == name
@@ -313,10 +313,10 @@ class Rules:
             if outcomes is not None:
                 outcomes.append({"target": target, "profile": mode, "result": "pass", "output": output})
 
-    def check_root_name(self):
+    def check_root_name(self, features):
         kind, name, _ = target(self.package)
         directory = Path(self.package["manifest_path"]).parent
-        document = sdk_surface.document(self.package["name"], directory, (kind, name))
+        document = sdk_surface.document(self.package["name"], directory, (kind, name), features=features)
         entries = document["index"]
         root = entries[str(document["root"])]["inner"]["module"]
         for item_id in root["items"]:
@@ -332,7 +332,7 @@ class Rules:
             raise ValueError(f"{location}: root item rules conflicts with the rules module. Give it another name.")
 
 
-def checked_rules(directory, workspace, info):
+def checked_rules(directory, workspace, info, features):
     root = info["resolve"]["root"]
     packages = {package["id"]: package for package in info["packages"]}
     if root is None:
@@ -355,8 +355,8 @@ def checked_rules(directory, workspace, info):
     repair = f".add(rules_module!({expected}))"
     if dependency is None and root_module(source) is not None:
         # Report reserved root names even if game() delegates to that item.
-        Rules(package, source_path, {}).check_root_name()
-    declared, compiled, probe = declared_rules_path(package, workspace)
+        Rules(package, source_path, {}).check_root_name(features)
+    declared, compiled, probe = declared_rules_path(package, workspace, features)
     if not declared:
         if dependency:
             functions = sorted(set(re.findall(rf"\b{re.escape(expected)}::\w+", source)))
@@ -374,15 +374,21 @@ def checked_rules(directory, workspace, info):
     return Rules.find(package), compiled, probe
 
 
-def check(directory, *, validate_startup=False, outcomes=None):
+def check(directory, *, validate_startup=False, outcomes=None, headless=False):
+    # The merge guard checks the registered SDK modules without their game
+    # shell. Metadata, macro expansion and the compiled declaration must all
+    # see the same game. Normal checks and the hourly guard use defaults.
+    if headless and (validate_startup or outcomes is None):
+        raise ValueError("the headless probe is only for the merge profile guard")
+    features = ("--no-default-features",) if headless else ()
     directory = directory.resolve()
-    info = metadata(directory)
+    info = metadata(directory, features)
     target_dir = Path(info["target_directory"])
     scratch = ROOT / "tmp" / "game-rules"
     scratch.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(prefix="sources-", dir=scratch) as path:
         workspace = Path(path)
-        rules, compiled, probe = checked_rules(directory, workspace, info)
+        rules, compiled, probe = checked_rules(directory, workspace, info, features)
         profile = sim2d_profile.PROFILE.read_bytes()
         rules.check_sources()
         rules.check_isolated(workspace, target_dir / "rules-check", profile, directory / "src" / "art.rs", outcomes)
@@ -390,6 +396,9 @@ def check(directory, *, validate_startup=False, outcomes=None):
         digest = rules.digest(sim2d_profile.SDK_FINGERPRINT_PROFILE.read_bytes())
         if compiled is not None and digest != compiled:
             raise ValueError("checked rules do not match the compiled digest. Rebuild with cargo play --check.")
+        if headless:
+            # Only a check of the actual game may authorise play.
+            return digest
         if validate_startup:
             if probe is None:
                 raise ValueError("run cargo play from the game's package")

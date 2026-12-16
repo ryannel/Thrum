@@ -1488,8 +1488,13 @@ fn guard_actions(
     controls: selection::steps::Part,
     run_controls: bool,
 ) -> Vec<(selection::steps::Part, &'static str, bool)> {
+    let action = if check == selection::steps::Part::Profile2dCheck && !run_controls {
+        "check-merge"
+    } else {
+        "check"
+    };
     vec![
-        (check, "check", steps.runs(check)),
+        (check, action, steps.runs(check)),
         (controls, "controls", run_controls && steps.runs(controls)),
     ]
 }
@@ -2647,6 +2652,13 @@ mod load_verdict_tests {
                     "merge check must never dispatch controls: {merge:?}"
                 );
                 let main = super::guard_actions(selection, check, controls, true);
+                let action = if check == Part::Profile2dCheck {
+                    "check-merge"
+                } else {
+                    "check"
+                };
+                assert_eq!(merge[0], (check, action, selection.runs(check)));
+                assert_eq!(main[0], (check, "check", selection.runs(check)));
                 assert!(
                     main.iter()
                         .any(|(_, action, active)| *action == "controls" && *active),

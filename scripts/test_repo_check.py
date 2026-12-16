@@ -17,6 +17,33 @@ import sim2d_profile
 
 
 class RuleProfile(unittest.TestCase):
+    def test_headless_profile_is_a_fresh_declaration_check_without_a_play_receipt(self):
+        import game_rules
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            info = {"target_directory": work}
+            with (patch.object(game_rules, "metadata", return_value=info) as meta,
+                  patch.object(game_rules, "checked_rules") as rules):
+                module = unittest.mock.Mock()
+                module.digest.return_value = "expected"
+                rules.return_value = (module, "expected", None)
+                with self.assertRaisesRegex(ValueError, "merge profile"):
+                    game_rules.check(folder, headless=True, validate_startup=True, outcomes=[])
+                self.assertEqual(game_rules.check(folder, outcomes=[], headless=True), "expected")
+                self.assertEqual(meta.call_args.args[1], ("--no-default-features",))
+                self.assertEqual(rules.call_args.args[-1], ("--no-default-features",))
+                module.check_sources.assert_called_once()
+                module.check_isolated.assert_called_once()
+                rules.return_value = (module, "wrong", None)
+                with self.assertRaisesRegex(ValueError, "compiled digest"):
+                    game_rules.check(folder, outcomes=[], headless=True)
+                self.assertFalse((folder / "checked-rules").exists())
+                rules.return_value = (module, "expected", None)
+                game_rules.check(folder, outcomes=[])
+                self.assertEqual(meta.call_args.args[1], ())
+                self.assertEqual(rules.call_args.args[-1], ())
+                self.assertEqual((folder / "checked-rules/expected").read_text(), "expected\n")
+
     def test_only_ordinary_rules_share_clippy_across_all_targets_and_profiles(self):
         packages = {
             "base": {"manifest": "base/Cargo.toml", "profile_base": True},
@@ -31,11 +58,14 @@ class RuleProfile(unittest.TestCase):
               patch.object(sim2d_profile, "clippy", return_value=(0, "pass")) as lint):
             rows = sim2d_profile.check()
             self.assertEqual(validate.call_count, len(packages))
-            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[])
+            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[], headless=False)
             self.assertEqual([c.kwargs["members"] for c in lint.call_args_list],
                              [()] * len(matrix) + [["first", "last"]] * len(matrix))
             self.assertCountEqual([(r["package"], r["target"], r["profile"]) for r in rows],
                                   [(name, *pair) for name in ("base", "first", "last") for pair in matrix])
+            game.reset_mock()
+            self.assertEqual(sim2d_profile.check(headless=True), rows)
+            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[], headless=True)
             lint.side_effect = [(0, "pass")] * len(matrix) + [(1, "bad member")]
             with self.assertRaisesRegex(RuntimeError, "first, last"):
                 sim2d_profile.check()

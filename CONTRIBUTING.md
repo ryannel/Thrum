@@ -179,6 +179,10 @@ merge. Run `python3 scripts/device_tests.py sdk-fixtures` to see which CPU cases
 main-only SDK application fixtures. Nextest prepares the five dependency graph checks separately
 so they stay on both CPU paths.
 
+For registered SDK games the merge profile guard checks the macro expansion and compiled
+declaration without default features. It still checks all six isolated profiles and the digest.
+The hourly check runs the normal game with its defaults. The headless guard cannot issue a play receipt.
+
 The hourly jobs share Cargo's workspace feature graph. They select test targets by name before
 linking. `gpu-tests` lists and checks target names with device cases and `workspace-tests` covers
 all remaining names, plus shared CPU targets and new or empty targets. Each compares the discovered

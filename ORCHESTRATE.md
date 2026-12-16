@@ -262,6 +262,9 @@ before. The two rules for how a test is written need nothing built: they bind a 
   and undeclared-read checks always run. A Rust or shared input selects rustfmt. Reaching a package or a
   shared input selects workspace, Wasm and feature Clippy, and a scoped test build. The SDK and 2D guard
   checks follow the package features and input files declared in `tools/xtask/src/selection/steps.rs`.
+  The merge profile guard probes SDK game declarations without default features. The hourly
+  guard probes their normal defaults. Both check every isolated rules profile and the compiled
+  declaration digest. Only the normal check can issue a receipt for play.
   Profile configuration parity stays in the repository guard. Script suite selection follows Python imports,
   file names and declared package inputs in `tools/xtask/src/selection/suites.rs`. Declare other reads there.
   A merge suite with unknown inputs always runs. The repository suite incorporates both shape suites.

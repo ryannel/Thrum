@@ -116,7 +116,7 @@ def clippy(manifest, target, profile, build_directory=None, *, members=()):
     return result.returncode, result.stdout
 
 
-def check():
+def check(*, headless=False):
     registry = packages()
     if not any(entry.get("rule_package") for entry in registry.values()):
         raise RuntimeError("no registered rule packages")
@@ -140,7 +140,7 @@ def check():
         if entry.get("rules_module"):
             from game_rules import check as check_game_rules
             outcomes = []
-            check_game_rules(manifest.parent, outcomes=outcomes)
+            check_game_rules(manifest.parent, outcomes=outcomes, headless=headless)
             results.extend({"package": name, **row} for row in outcomes)
             continue
         if name in members and name != members[0]:
@@ -200,14 +200,14 @@ def controls():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "controls", "sync"])
+    parser.add_argument("action", choices=["check", "check-merge", "controls", "sync"])
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.action == "sync":
         for entry in profile_packages(packages()).values():
             (ROOT / entry["manifest"]).with_name("clippy.toml").write_bytes(PROFILE.read_bytes())
         return
-    rows = globals()[args.action]()
+    rows = check(headless=True) if args.action == "check-merge" else globals()[args.action]()
     record = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "target": "mac-metal", "action": args.action, "rows": rows}
     if args.output:

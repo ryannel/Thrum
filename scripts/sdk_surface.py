@@ -28,9 +28,9 @@ def cargo(arguments, directory=ROOT, *, env=None):
     return result.stdout
 
 
-def document(crate, directory=ROOT, target=None):
+def document(crate, directory=ROOT, target=None, *, features=()):
     metadata = json.loads(cargo(["metadata", "--locked", "--offline", "--format-version", "1",
-                                 "--no-deps"], directory))
+                                 "--no-deps", *features], directory))
     package = next(p for p in metadata["packages"] if p["name"] == crate)
     if target is None:
         kind, name = "lib", next(t["name"] for t in package["targets"]
@@ -43,7 +43,7 @@ def document(crate, directory=ROOT, target=None):
     # apart from ordinary builds and from other crates' rustdoc runs.
     env = dict(os.environ, RUSTC_BOOTSTRAP=name.replace("-", "_"),
                CARGO_BUILD_BUILD_DIR=str(Path(metadata["build_directory"]) / "sdk-rustdoc" / crate))
-    cargo(["rustdoc", "--locked", "--offline", "-p", crate, *selection, "--",
+    cargo(["rustdoc", "--locked", "--offline", "-p", crate, *features, *selection, "--",
            "-Z", "unstable-options", "--output-format", "json",
            "--document-private-items", "--document-hidden-items"], directory,
           env=env)
