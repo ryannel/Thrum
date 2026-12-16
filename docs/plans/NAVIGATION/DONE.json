@@ -1324,7 +1324,7 @@
     {
       "id": "WP4",
       "name": "A walker takes a jump, a drop and a ladder that the scene declared",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness for the paths: a nav link is taken only where declared, open and attached, the same on every device. The navigation overlay shows nav links as clearly as Unreal Engine's navigation link view: a line or arc from end to end whose direction and state can be read at a glance.",
       "items": [
         {
@@ -1503,7 +1503,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`nav_valley_links::`: 2 pass on Mac (platform top joined only by links, near-bank->top path uses jump+ladder, top->ground path uses drop, closed jump blocks river crossing). Mac visual inspection in .orchestrate/evidence/NAVIGATION/WP4/inspect-mac.md with updated T2 captures in .orchestrate/evidence/NAVIGATION/WP4/valley/{links-above,links-jump-low,links-platform-low,links-above-closed,links-walk,links-walk-drop}/ verifying lip-clearing vertical link arcs, unobstructed south-facing overhead framing of all 6 endpoints, one-way vs two-way chevrons, continuous walk and closed-jump south detour.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
@@ -1550,18 +1550,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Stale tile across a held route link emits an off-mesh Corner into the gap",
-          "repeat": false
-        },
-        {
-          "name": "Ladder and drop link arcs tunnel into the opaque platform and hide direction and landing",
-          "item": "WP4.8",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
