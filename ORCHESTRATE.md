@@ -356,7 +356,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
   preserve the owner's uncommitted files.
 - **Antigravity permissions:** skip-permissions
 - **Claude permissions:** bypassPermissions
-- **Pre-queue check:** cargo fmt --all --check
+- **Pre-queue check:** cargo fmt --all --check && (git diff --quiet origin/main...HEAD -- crates/thrum/src crates/thrum-render/src crates/thrum-app/src || CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 ./dev check-web)
 
 ## Native motion qualification
 
