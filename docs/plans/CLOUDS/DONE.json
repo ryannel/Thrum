@@ -2749,7 +2749,7 @@
     {
       "id": "WP51",
       "name": "A moving Sun keeps the sky's sparse refresh",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "At player size in the running valley, would the sky and its motion pass in a shipped high-end game? Judge the unmarked scene first. Use the written inspection and record what gives the effect away on a no. Speed is a tripwire record against the 8.33 ms frame and the 1.00 ms cloud target.",
       "items": [
@@ -2760,8 +2760,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP51/WP51.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP51-review.md"
         },
         {
           "id": "WP51.2",
@@ -2770,8 +2770,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP51/WP51.md; .orchestrate/evidence/CLOUDS/WP51/descent-s2-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP51/lapse60-s2-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP51/descent-s2-submissions.tsv; .orchestrate/evidence/CLOUDS/WP51/lapse60-s2-submissions.tsv",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP51-review.md"
         }
       ],
       "failed_reviews": 0,

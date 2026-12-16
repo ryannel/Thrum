@@ -5239,7 +5239,31 @@
     },
     "WP51": {
       "definitions": "148e875df869950400c069e3a668e4942c25f2eda67320d369582050e7a382fc",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "629b9a509b0d7af03341cc85b2491e765435f4b6",
+          "review": ".orchestrate/evidence/CLOUDS/WP51-review.md",
+          "items": {
+            "WP51.1": "pass",
+            "WP51.2": "pass"
+          },
+          "summary": "WP51 passes. Sun-direction sparse-refresh gating now runs on the committed-submission `RefreshCycle` ring (`crates/thrum-clouds/src/layer/refresh.rs`), keeping `trace_stride = 2` on every rendered submission (`0` full traces) through both the rapid WP39 low-Sun descent (`11.0\u00b0 -> -4.8\u00b0`) and the `60\u00d7` mid-afternoon-to-twilight sunset lapse (`25.4\u00b0 -> -4.4\u00b0`), cutting low-Sun descent ray counts by ~75% (`58,285..58,287` mean total rays vs `232,766` for a full trace). With `LightCache` `refresh_visible` triggered when cycle Sun motion exceeds tolerance and `resolve_sparse_sky`'s `\u00b10.02 * fresh_rgb` opaque-interior shadow-straddle limit applied on `bound_history`, native 1:1 crops and unmarked player-size sequences match exact-tick `stride = 1` references (`sky MAE = 0.59` at ~10\u00b0 and `1.42` at ~3\u00b0) with no `2\u00d72` lattice, checkerboard, stale light, or response-boundary pop.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 20609065,
+            "output": 31690,
+            "turns": 1
+          },
+          "at": "2026-12-16T13:29:47Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its Must Fix findin",
@@ -5266,6 +5290,13 @@
           "output": 319658,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "629b9a509b0d7af03341cc85b2491e765435f4b6",
+        "review": ".orchestrate/evidence/CLOUDS/WP51-review.md",
+        "checked": "6d8acdcff5770b16090bb8cc5a0bbe3cea07d8f9",
+        "at": "2026-12-16T13:29:47Z"
       }
     },
     "WP52": {
