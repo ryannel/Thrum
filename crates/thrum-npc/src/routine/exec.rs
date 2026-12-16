@@ -547,6 +547,86 @@ pub fn finish_character_claim<Ctx, Char, State, Val, Evt>(
 
 // --- Internal execution helpers ---
 
+/// Release or cancel a frame's pending spot claim when the frame aborts before transferring it.
+///
+/// If the claim has not settled yet (`awaiting_claim`), cancel the unsettled request in
+/// `outbox.claims` so `settle_act_pass` does not grant and leak it. Otherwise queue a release.
+pub(super) fn release_pending_spot<State, Evt>(
+    frame: &FrameState<State>,
+    character: Entity,
+    outbox: &mut ActOutbox<Evt>,
+) {
+    if let Some(spot) = frame.pending_spot {
+        if frame.resolved.awaiting_claim {
+            outbox.claims.cancel(character, spot);
+        } else {
+            outbox.releases.push((character, spot));
+        }
+    }
+}
+
+pub(super) fn is_spot_tracked_in_side<State>(side: &SideStack<State>, spot: SpotRef) -> bool {
+    side.frames.iter().any(|f| {
+        f.held_spot == Some(spot)
+            || f.pending_spot == Some(spot)
+            || f.side
+                .as_ref()
+                .is_some_and(|nested| !nested.ended && is_spot_tracked_in_side(nested, spot))
+    })
+}
+
+fn is_spot_tracked_in_active<State, Val>(
+    active: &ActiveRoutine<State, Val>,
+    spot: SpotRef,
+) -> bool {
+    active.held_spot == Some(spot)
+        || active.frames.iter().any(|f| {
+            f.held_spot == Some(spot)
+                || f.pending_spot == Some(spot)
+                || f.side
+                    .as_ref()
+                    .is_some_and(|side| !side.ended && is_spot_tracked_in_side(side, spot))
+        })
+}
+
+pub(super) fn collect_side_tracked_spots<State>(side: &SideStack<State>, out: &mut Vec<SpotRef>) {
+    for frame in &side.frames {
+        if let Some(s) = frame.held_spot {
+            out.push(s);
+        }
+        if let Some(s) = frame.pending_spot {
+            out.push(s);
+        }
+        if let Some(nested) = &frame.side
+            && !nested.ended
+        {
+            collect_side_tracked_spots(nested, out);
+        }
+    }
+}
+
+pub(super) fn collect_active_tracked_spots<State, Val>(
+    active: &ActiveRoutine<State, Val>,
+    out: &mut Vec<SpotRef>,
+) {
+    if let Some(s) = active.held_spot {
+        out.push(s);
+    }
+    for frame in &active.frames {
+        if let Some(s) = frame.held_spot {
+            out.push(s);
+        }
+        if let Some(s) = frame.pending_spot {
+            out.push(s);
+        }
+        if let Some(side) = &frame.side
+            && !side.ended
+        {
+            collect_side_tracked_spots(side, out);
+        }
+    }
+}
+
 fn choice_differs<State, Val>(choice: &Choice, active: &ActiveRoutine<State, Val>) -> bool {
     choice.option.map(RoutineId::Option) != Some(active.routine)
         || !choice.about.same(&active.about)
@@ -1018,6 +1098,26 @@ where
                 StepOutcome::Failed(reason) => LeafTick::Ended(Ending::Failed(reason)),
             }
         }
+        StepKind::LeaveSpot => {
+            let enclosing_sub = (0..active.frames.len().saturating_sub(1)).rev().find(|&d| {
+                let s = resolve_step_at(routines, active.routine, &active.frames, d);
+                matches!(s.kind, StepKind::SubRoutine { .. })
+            });
+            let released = match enclosing_sub {
+                Some(d) => active.frames[d].held_spot.take(),
+                None => active.held_spot.take(),
+            };
+            if let Some(s) = released {
+                state.outbox.releases.push((input.character, s));
+            } else {
+                for s in input.spots.held_by(input.character) {
+                    if !is_spot_tracked_in_active(active, s) {
+                        state.outbox.releases.push((input.character, s));
+                    }
+                }
+            }
+            LeafTick::Ended(Ending::Succeeded)
+        }
         _ => run_simple_leaf(step, active, leaf_idx, first_tick, input, state.outbox),
     }
 }
@@ -1170,26 +1270,6 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
             let view = make_view(input, active, started_tick);
             if let Some(event) = make(&view) {
                 outbox.step_events.push((input.character, event));
-            }
-            LeafTick::Ended(Ending::Succeeded)
-        }
-        StepKind::LeaveSpot => {
-            let mut released = None;
-            for frame in active.frames.iter_mut().rev() {
-                if let Some(s) = frame.held_spot.take() {
-                    released = Some(s);
-                    break;
-                }
-            }
-            if released.is_none() {
-                released = active.held_spot.take();
-            }
-            if let Some(s) = released {
-                outbox.releases.push((input.character, s));
-            } else {
-                for s in input.spots.held_by(input.character) {
-                    outbox.releases.push((input.character, s));
-                }
             }
             LeafTick::Ended(Ending::Succeeded)
         }
@@ -1505,10 +1585,8 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
             };
         }
 
-        if ending != Ending::Succeeded
-            && let Some(spot) = frame.pending_spot
-        {
-            state.outbox.releases.push((input.character, spot));
+        if ending != Ending::Succeeded {
+            release_pending_spot(&frame, input.character, state.outbox);
         }
         if let Some(spot) = frame.held_spot {
             state.outbox.releases.push((input.character, spot));
@@ -1694,9 +1772,7 @@ fn interrupt_below<Ctx, Char, State, Val, Evt>(
         let mut path: Vec<u16> = active.frames.iter().map(|f| f.step_slot).collect();
         path.push(frame.step_slot);
         let step = resolve_step_by_slots(routines, active.routine, &path);
-        if let Some(s) = frame.pending_spot {
-            state.outbox.releases.push((input.character, s));
-        }
+        release_pending_spot(&frame, input.character, state.outbox);
         if let Some(s) = frame.held_spot {
             state.outbox.releases.push((input.character, s));
         }
@@ -1753,9 +1829,7 @@ where
                 _ => step.exit,
             };
         }
-        if let Some(s) = frame.pending_spot {
-            state.outbox.releases.push((input.character, s));
-        }
+        release_pending_spot(&frame, input.character, state.outbox);
         if let Some(s) = frame.held_spot {
             state.outbox.releases.push((input.character, s));
         }

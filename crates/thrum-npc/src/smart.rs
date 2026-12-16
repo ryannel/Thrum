@@ -622,6 +622,16 @@ impl ClaimRequests {
         self.0.push((who, spot));
     }
 
+    /// Cancel one unsettled claim request for `(who, spot)` if present.
+    pub fn cancel(&mut self, who: Entity, spot: SpotRef) -> bool {
+        if let Some(pos) = self.0.iter().rposition(|&entry| entry == (who, spot)) {
+            self.0.remove(pos);
+            true
+        } else {
+            false
+        }
+    }
+
     /// Move another worker's requests into these.
     pub fn append(&mut self, other: &mut Self) {
         self.0.append(&mut other.0);

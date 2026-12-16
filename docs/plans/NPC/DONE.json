@@ -954,8 +954,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r4.log (routine_spots:: 8/8 pass, including same_tick_aborted_claim_cancels_request_without_leaking_spot and inner_subroutine_leave_spot_preserves_outer_and_pending_spots)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },

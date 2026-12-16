@@ -5,8 +5,10 @@ use crate::{Entity, SpotRef, SteeringWant, Want};
 use super::{
     cursor::{FrameState, SideStack},
     exec::{
-        ActInput, ActOutbox, ActState, EndingContext, LeafTick, call_ending_fn, ending_context,
-        find_claim_target, resolve_step_at, resolve_step_from,
+        ActInput, ActOutbox, ActState, EndingContext, LeafTick, call_ending_fn,
+        collect_active_tracked_spots, collect_side_tracked_spots, ending_context,
+        find_claim_target, is_spot_tracked_in_side, release_pending_spot, resolve_step_at,
+        resolve_step_from,
     },
     record::{Doing, EndedRecord},
     types::{
@@ -21,6 +23,7 @@ struct SideRun<'a, Ctx, Char, Val, Evt> {
     ectx: &'a EndingContext,
     enclosing_spot: &'a mut Option<SpotRef>,
     outer_spot: Option<SpotRef>,
+    tracked_spots: &'a [SpotRef],
     last_think_tick: u64,
     value: &'a mut Val,
     char_data: &'a mut Char,
@@ -120,6 +123,8 @@ pub(super) fn run_side_steps<Ctx, Char, State, Val, Evt>(
         };
         let ectx = ending_context(active, input);
         let mut side_stack = active.frames[depth].side.take().expect("side");
+        let mut tracked_spots = Vec::new();
+        collect_active_tracked_spots(active, &mut tracked_spots);
         let enclosing_spot = match enclosing_sub {
             Some(d) => &mut active.frames[d].held_spot,
             None => &mut active.held_spot,
@@ -129,6 +134,7 @@ pub(super) fn run_side_steps<Ctx, Char, State, Val, Evt>(
             ectx: &ectx,
             enclosing_spot,
             outer_spot,
+            tracked_spots: &tracked_spots,
             last_think_tick,
             value: &mut active.value,
             char_data: state.char_data,
@@ -300,6 +306,11 @@ fn run_nested_sides<Ctx, Char, State, Val, Evt>(
             ctx.input,
         );
         let mut nested = side.frames[depth].side.take().expect("nested side");
+        let mut nested_tracked = ctx.tracked_spots.to_vec();
+        if let Some(s) = *ctx.enclosing_spot {
+            nested_tracked.push(s);
+        }
+        collect_side_tracked_spots(side, &mut nested_tracked);
         let nested_enclosing = match nested_sub {
             Some(d) => &mut side.frames[d].held_spot,
             None => ctx.enclosing_spot,
@@ -309,6 +320,7 @@ fn run_nested_sides<Ctx, Char, State, Val, Evt>(
             ectx: &nested_ectx,
             enclosing_spot: nested_enclosing,
             outer_spot,
+            tracked_spots: &nested_tracked,
             last_think_tick: ctx.last_think_tick,
             value: ctx.value,
             char_data: ctx.char_data,
@@ -350,21 +362,24 @@ fn run_side_leaf<Ctx, Char, State, Val, Evt>(
             run_side_move_or_claim_leaf(side_root, side, first_tick, started_tick, &leaf_ectx, ctx)
         }
         StepKind::LeaveSpot => {
-            let mut released = None;
-            for frame in side.frames.iter_mut().rev() {
-                if let Some(spot) = frame.held_spot.take() {
-                    released = Some(spot);
-                    break;
-                }
-            }
-            if released.is_none() {
-                released = ctx.enclosing_spot.take();
-            }
+            let enclosing_sub = (0..side.frames.len().saturating_sub(1)).rev().find(|&d| {
+                let s = resolve_step_from(side_root, &side.frames[..=d]);
+                matches!(s.kind, StepKind::SubRoutine { .. })
+            });
+            let released = match enclosing_sub {
+                Some(d) => side.frames[d].held_spot.take(),
+                None => ctx.enclosing_spot.take(),
+            };
             if let Some(spot) = released {
                 ctx.outbox.releases.push((ctx.input.character, spot));
             } else {
                 for spot in ctx.input.spots.held_by(ctx.input.character) {
-                    ctx.outbox.releases.push((ctx.input.character, spot));
+                    if *ctx.enclosing_spot != Some(spot)
+                        && !ctx.tracked_spots.contains(&spot)
+                        && !is_spot_tracked_in_side(side, spot)
+                    {
+                        ctx.outbox.releases.push((ctx.input.character, spot));
+                    }
                 }
             }
             LeafTick::Ended(Ending::Succeeded)
@@ -609,9 +624,7 @@ fn interrupt_side_below<Ctx, Char, State, Val, Evt>(
                 });
             }
         }
-        if let Some(s) = frame.pending_spot {
-            ctx.outbox.releases.push((ctx.input.character, s));
-        }
+        release_pending_spot(&frame, ctx.input.character, ctx.outbox);
         if let Some(s) = frame.held_spot {
             ctx.outbox.releases.push((ctx.input.character, s));
         }
@@ -670,8 +683,8 @@ fn finish_side_leaf<Ctx, Char, State, Val, Evt>(
                 });
             }
         }
-        if let Some(s) = frame.pending_spot {
-            ctx.outbox.releases.push((ctx.input.character, s));
+        if ending != Ending::Succeeded {
+            release_pending_spot(&frame, ctx.input.character, ctx.outbox);
         }
         if let Some(s) = frame.held_spot {
             ctx.outbox.releases.push((ctx.input.character, s));
@@ -784,6 +797,8 @@ where
         };
         let ectx = ending_context(active, input);
         let mut side_stack = active.frames[depth].side.take().expect("side");
+        let mut tracked_spots = Vec::new();
+        collect_active_tracked_spots(active, &mut tracked_spots);
         let enclosing_spot = match enclosing_sub {
             Some(d) => &mut active.frames[d].held_spot,
             None => &mut active.held_spot,
@@ -793,6 +808,7 @@ where
             ectx: &ectx,
             enclosing_spot,
             outer_spot,
+            tracked_spots: &tracked_spots,
             last_think_tick,
             value: &mut active.value,
             char_data: state.char_data,
@@ -850,6 +866,11 @@ where
             ctx.input,
         );
         let mut nested = side.frames[depth].side.take().expect("nested");
+        let mut nested_tracked = ctx.tracked_spots.to_vec();
+        if let Some(s) = *ctx.enclosing_spot {
+            nested_tracked.push(s);
+        }
+        collect_side_tracked_spots(side, &mut nested_tracked);
         let nested_enclosing = match nested_sub {
             Some(d) => &mut side.frames[d].held_spot,
             None => ctx.enclosing_spot,
@@ -859,6 +880,7 @@ where
             ectx: &nested_ectx,
             enclosing_spot: nested_enclosing,
             outer_spot,
+            tracked_spots: &nested_tracked,
             last_think_tick: ctx.last_think_tick,
             value: ctx.value,
             char_data: ctx.char_data,
@@ -1126,9 +1148,7 @@ fn close_side_stack<Ctx, Char, State, Val, Evt>(
                 });
             }
         }
-        if let Some(s) = sf.pending_spot {
-            ctx.outbox.releases.push((ctx.input.character, s));
-        }
+        release_pending_spot(sf, ctx.input.character, ctx.outbox);
         if let Some(s) = sf.held_spot {
             ctx.outbox.releases.push((ctx.input.character, s));
         }
@@ -1155,6 +1175,7 @@ pub(super) fn close_side_if_active<Ctx, Char, State, Val, Evt>(
             ectx,
             enclosing_spot: &mut closing_spot,
             outer_spot: None,
+            tracked_spots: &[],
             last_think_tick: 0,
             value,
             char_data: state.char_data,
