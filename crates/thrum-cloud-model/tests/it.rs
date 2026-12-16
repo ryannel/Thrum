@@ -13,6 +13,7 @@ mod display_travel;
 mod drift;
 mod field;
 mod forest_phase;
+mod front;
 mod ground_absent;
 mod ground_day;
 mod ground_place;

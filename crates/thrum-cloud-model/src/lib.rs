@@ -4,6 +4,7 @@
 //! depth is dimensionless. The game supplies all type and placement data.
 mod field;
 mod forest;
+mod front;
 mod ground;
 mod library;
 mod medium;
@@ -36,6 +37,7 @@ pub use field::{
 pub use forest::{
     DayChange, DayEdit, DayPhase, DayRate, FOREST_DAY_SECONDS, ForestDay, WeatherSelection,
 };
+pub use front::{ColdPool, Condensate, Front, FrontFrame, Parcel, Sounding};
 pub use ground::{Affinity, Fog, Ground, GroundProfile, GroundState, Surface, SurfacePoint};
 pub use library::{HashedShapes, PlacedLibrary, PlacedSlab, ShapeSource};
 pub use medium::{Coefficients, Handover, Light};

@@ -1,0 +1,208 @@
+use thrum_cloud_model::{ColdPool, Condensate, Front, Parameters, Sounding, State};
+
+const AIR: Sounding = Sounding {
+    temperature: 25.0,
+    dew_point: 19.0,
+    lapse_rate: 7.6,
+    cap: 10200.0,
+    shear: [13.0, -4.0],
+};
+
+const POOL: ColdPool = ColdPool {
+    origin: [0.0, 0.0, -21000.0],
+    direction: [0.0, 1.0],
+    depth: 1200.0,
+    deficit: 7.0,
+};
+
+fn state(time: f64) -> State {
+    State::new(
+        Parameters {
+            coverage: 0.9,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        },
+        2.0,
+        0,
+    )
+    .expect("valid weather parameters")
+    .with_initial_time(time)
+    .expect("finite initial weather time")
+}
+
+#[test]
+fn the_same_lift_can_produce_clear_air_a_low_bank_or_deep_convection() {
+    let dry = Sounding {
+        dew_point: -10.0,
+        ..AIR
+    };
+    let stable = Sounding {
+        lapse_rate: 4.5,
+        ..AIR
+    };
+    let calm = ColdPool {
+        deficit: 0.0,
+        ..POOL
+    };
+    let at = |air, pool| Front::new(39, air, pool).unwrap().frame(&state(1140.0));
+    assert_eq!(at(dry, POOL).parcels(), []);
+    assert_eq!(at(AIR, calm).parcels(), []);
+    let low = at(stable, POOL);
+    assert_ne!(low.parcels(), []);
+    assert!(
+        low.parcels()
+            .iter()
+            .all(|p| p.phase == Condensate::Cloud && p.centre[1] + p.radii[1] < 3000.0)
+    );
+    let storm = at(AIR, POOL);
+    assert!(
+        storm
+            .parcels()
+            .iter()
+            .any(|p| p.phase == Condensate::Ice && p.centre[1] > 9000.0)
+    );
+    assert!(storm.parcels().iter().any(|p| p.phase == Condensate::Rain));
+}
+
+#[test]
+fn rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer() {
+    let front = Front::new(39, AIR, POOL).unwrap();
+    let early = front.frame(&state(180.0));
+    assert_ne!(early.parcels(), []);
+    assert!(early.parcels().iter().all(|p| p.phase == Condensate::Cloud));
+    let rain = |age, z| {
+        front
+            .frame(&state(age))
+            .concentrations([0.0, 0.0, z])
+            .unwrap()[2]
+    };
+    assert!(rain(900.0, -9000.0) > 0.2 && rain(900.0, 0.0) < 1e-8);
+    assert!(rain(1500.0, -9000.0) < 1e-8 && rain(1500.0, 0.0) > 0.2);
+    assert!(rain(2100.0, 0.0) < 1e-8);
+    let late = front.frame(&state(2940.0));
+    assert_ne!(late.parcels(), []);
+    assert!(late.parcels().iter().all(|p| p.phase == Condensate::Ice));
+    assert_eq!(front.frame(&state(4200.0)).parcels(), []);
+}
+
+#[test]
+fn sampling_is_repeatable_and_transport_tracks_committed_wind() {
+    let front = Front::new(
+        39,
+        AIR,
+        ColdPool {
+            direction: [-1.0, 0.0],
+            ..POOL
+        },
+    )
+    .unwrap();
+    let mut moving = state(1200.0);
+    let mut steady = moving.clone();
+    let mut frame = front.frame(&moving);
+    let storage = frame.parcels().as_ptr();
+    moving
+        .set_target(Parameters {
+            wind: [1.0, 2.0],
+            ..moving.parameters()
+        })
+        .unwrap();
+    for tick in 1..=240 {
+        moving.step(tick, 1.0 / 60.0).unwrap();
+        steady.step(tick, 1.0 / 60.0).unwrap();
+        front.sample_into(&moving, &mut frame);
+    }
+    assert_eq!(frame, front.frame(&moving));
+    assert_eq!(storage, frame.parcels().as_ptr());
+    let reference = front.frame(&steady);
+    let [dx, dz] = moving.travel();
+    assert!(dx > 0.0 && dz > 0.0);
+    assert_eq!(frame.parcels(), reference.parcels());
+    for parcel in reference.parcels() {
+        let [a, b, c] = parcel.centre;
+        let [x, y, z] = reference.origin();
+        let original = reference.concentrations([x - c, y + b, z + a]).unwrap();
+        let advected = frame
+            .concentrations([x - c + dx, y + b, z + a + dz])
+            .unwrap();
+        assert!(
+            original
+                .into_iter()
+                .zip(advected)
+                .all(|(p, q)| (p - q).abs() < 1e-9)
+        );
+    }
+}
+
+#[test]
+fn upper_wind_deflects_anvil_and_keeps_surface_position() {
+    let sample = |shear| {
+        Front::new(39, Sounding { shear, ..AIR }, POOL)
+            .unwrap()
+            .frame(&state(1390.0))
+    };
+    let left = sample([-10.0, 0.0]);
+    let right = sample([10.0, 0.0]);
+    assert_eq!(left.origin(), right.origin());
+    assert!(
+        left.parcels()
+            .iter()
+            .zip(right.parcels())
+            .any(|(l, r)| l.phase == Condensate::Ice && r.centre[0] - l.centre[0] > 10_000.0)
+    );
+    assert!(
+        left.parcels()
+            .iter()
+            .zip(right.parcels())
+            .filter(|(l, _)| l.phase == Condensate::Rain)
+            .all(|(l, r)| l == r)
+    );
+}
+
+#[test]
+fn rejects_bad_inputs_and_clear_control_removes_all_constituents() {
+    for air in [
+        Sounding {
+            dew_point: 26.0,
+            ..AIR
+        },
+        Sounding {
+            temperature: f64::NAN,
+            ..AIR
+        },
+        Sounding {
+            cap: f64::INFINITY,
+            ..AIR
+        },
+        Sounding {
+            shear: [1.0, f64::NAN],
+            ..AIR
+        },
+    ] {
+        assert!(Front::new(6, air, POOL).is_err());
+    }
+    assert!(
+        Front::new(
+            6,
+            AIR,
+            ColdPool {
+                direction: [0.0; 2],
+                ..POOL
+            }
+        )
+        .is_err()
+    );
+    let front = Front::new(39, AIR, POOL).unwrap();
+    let mut weather = state(1230.0);
+    assert!(front.frame(&weather).concentrations([f64::NAN; 3]).is_err());
+    weather
+        .set_target(Parameters {
+            coverage: 0.0,
+            ..weather.parameters()
+        })
+        .unwrap();
+    for tick in 1..=180 {
+        weather.step(tick, 1.0 / 60.0).unwrap();
+    }
+    assert_eq!(front.frame(&weather).parcels(), []);
+}

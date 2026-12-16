@@ -7,6 +7,19 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-clouds) and
 [Exact baselines](../ARCHITECTURE.md#exact-baselines).
 
+## Weather-front delivery
+
+The [16 December front](DESIGN.md#a-storm-moving-across-the-valley) is owner-directed work alongside
+the numbered fair-weather plan. Keep the existing cost and gameplay checks and their downstream
+dependencies. Qualify the frontal profile independently in this order.
+
+1. Reproduce the same storm from committed time and inputs. Compare dry, stable and moist unstable
+   columns. Check wind transport, shear, precipitation lag and decay without a GPU.
+2. Follow the front over a fixed landmark. Inspect the cloud volume, the moving ground shadow and
+   the reflection together, including when a camera reverses direction.
+3. Inspect the arrival and breakup from ground level on Metal and Chrome. Record separate elapsed
+   motion and capture-off timing runs, cold and warm cost, quality settings and unresolved faults.
+
 ## Open for the human
 
 - Assumption: general Mac measurements use 2560×1440 pending the showcase extent. WP17.7 uses the [gameplay qualification protocol](DESIGN.md#gameplay-cost-wp177).

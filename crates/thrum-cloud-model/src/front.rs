@@ -1,0 +1,236 @@
+//! A finite line of convective cells. The sounding and cold pool are prescribed.
+//! Integrate buoyant ascent in height once, then evaluate the resulting trajectories
+//! at the committed weather time. There is no view-dependent simulation or GPU readback.
+mod ascent;
+mod parcels;
+
+use crate::{Error, State, smooth};
+use ascent::Ascent;
+
+/// Atmosphere on the warm side of an advancing boundary, from the ground to the cap.
+/// This is a reduced game model for convective weather, not a forecast sounding.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sounding {
+    /// Air temperature at the ground, degrees Celsius.
+    pub temperature: f64,
+    /// Dew point at the ground, degrees Celsius, at most the air temperature.
+    pub dew_point: f64,
+    /// Decrease of ambient temperature per kilometre up to the cap, K/km.
+    pub lapse_rate: f64,
+    /// Height of the stable cap above the ground datum, metres.
+    pub cap: f64,
+    /// Upper minus lower horizontal wind in world X/Z, metres per weather second.
+    pub shear: [f64; 2],
+}
+
+/// A game-supplied cold pool with its leading edge at weather time zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColdPool {
+    /// Midpoint of the boundary, world X/Y/Z metres. Y is the ground datum.
+    pub origin: [f64; 3],
+    /// Direction of advance relative to the moving air, horizontal X/Z.
+    pub direction: [f64; 2],
+    /// Depth of dense air lifting the warm inflow, metres.
+    pub depth: f64,
+    /// Temperature deficit relative to the warm side, kelvins.
+    pub deficit: f64,
+}
+
+const CELLS: usize = 11;
+const SPACING: f64 = 4_800.0;
+
+/// One checked source profile. Share it between the headless weather query and the
+/// selected cloud recipe. Wind travel and time always come from the supplied state.
+#[derive(Clone, Debug)]
+pub struct Front {
+    origin: [f64; 3],
+    normal: [f64; 2],
+    speed: f64,
+    shear: [f64; 2],
+    cells: [Cell; CELLS],
+}
+
+#[derive(Clone, Debug)]
+struct Cell {
+    along: f64,
+    offset: f64,
+    start: f64,
+    supply: f64,
+    radius: f64,
+    ascent: Ascent,
+    phase: f64,
+}
+
+/// Coarse atmospheric constituents. Rain describes an airborne veil. Its optical
+/// extinction is never a surface mass flux.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Condensate {
+    /// Convective water cloud, including shallow outflow cloud.
+    Cloud,
+    /// Spread outflow at the stable cap.
+    Ice,
+    /// Falling precipitation below the cloud.
+    Rain,
+}
+
+/// A smooth ellipsoidal support in the moving front frame. The axes are distance
+/// along the boundary, altitude above datum, and distance along its normal, in m.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Parcel {
+    /// Centre of the support.
+    pub centre: [f64; 3],
+    /// Positive semi-axes, in the same order.
+    pub radii: [f64; 3],
+    /// Condensation floor in metres. Falling precipitation reaches the datum.
+    pub floor: f64,
+    /// Relative concentration before the fine-scale erosion, in [0,1].
+    pub concentration: f64,
+    /// Constituent carried by this parcel.
+    pub phase: Condensate,
+}
+
+/// The view-independent condensate field at one committed tick. Refill the same
+/// storage when sampling repeatedly. No reference is kept to a mutable world.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrontFrame {
+    origin: [f64; 3],
+    normal: [f64; 2],
+    parcels: Vec<Parcel>,
+}
+
+impl Front {
+    /// Prepare a cold pool and the ascent of each column along its leading edge.
+    ///
+    /// # Errors
+    /// Refuses non-finite, inverted or unsupported soundings and ill-defined fronts.
+    pub fn new(seed: u32, air: Sounding, pool: ColdPool) -> Result<Self, Error> {
+        let [nx, nz] = pool.direction;
+        let length = nx.hypot(nz);
+        if !(-20.0..=45.0).contains(&air.temperature)
+            || !(-60.0..=air.temperature).contains(&air.dew_point)
+            || !(0.0..=10.0).contains(&air.lapse_rate)
+            || !(1_000.0..=16_000.0).contains(&air.cap)
+            || !air.shear.iter().all(|v| v.abs() <= 60.0)
+            || !pool.origin.iter().all(|v| v.abs() <= 1.0e8)
+            || !length.is_finite()
+            || length < 1e-6
+            || !(0.0..=20.0).contains(&pool.deficit)
+            || !(1.0..=3_000.0).contains(&pool.depth)
+        {
+            return Err(Error::Invalid);
+        }
+        let normal = [nx / length, nz / length];
+        let [x, z] = normal;
+        let [u, v] = air.shear;
+        let shear = [z * u - x * v, x * u + z * v];
+        // Reduced gravity for a shallow cold current of approximately uniform depth.
+        let speed = (9.81 * pool.depth * pool.deficit / (273.15 + air.temperature)).sqrt();
+        let cells = std::array::from_fn(|i| {
+            let hash = |stream| random(seed, i, stream);
+            let along = (i as f64 - (CELLS / 2) as f64 + 0.44 * (hash(1) - 0.5)) * SPACING;
+            // Corrugation of the front varies lift and arrival, not just appearance.
+            let offset = (hash(2) - 0.5) * 0.8 * SPACING;
+            let lift = speed * (0.82 + 0.46 * hash(3));
+            Cell {
+                along,
+                offset,
+                start: -360.0 + 620.0 * hash(4) + along.abs() / 44.0,
+                supply: 1050.0 + 680.0 * hash(5),
+                radius: SPACING * (0.47 + 0.24 * hash(6)),
+                ascent: Ascent::solve(air, lift),
+                phase: hash(7) * std::f64::consts::TAU,
+            }
+        });
+        Ok(Self {
+            origin: pool.origin,
+            normal,
+            speed,
+            shear,
+            cells,
+        })
+    }
+
+    /// The geometry and concentrations implied by the committed weather.
+    pub fn frame(&self, state: &State) -> FrontFrame {
+        let mut frame = FrontFrame {
+            origin: self.origin,
+            normal: self.normal,
+            parcels: Vec::with_capacity(CELLS * parcels::PER_CELL),
+        };
+        self.sample_into(state, &mut frame);
+        frame
+    }
+
+    /// Re-evaluate the field without allocating a new parcel list.
+    pub fn sample_into(&self, state: &State, frame: &mut FrontFrame) {
+        let time = state.time();
+        let [dx, dz] = state.travel();
+        let [x, y, z] = self.origin;
+        let [nx, nz] = self.normal;
+        frame.origin = [
+            x + dx + nx * self.speed * time,
+            y,
+            z + dz + nz * self.speed * time,
+        ];
+        frame.normal = self.normal;
+        frame.parcels.clear();
+        let controls = state.parameters();
+        for cell in &self.cells {
+            cell.emit(time, self.shear, controls, &mut frame.parcels);
+        }
+        debug_assert!(frame.parcels.len() <= CELLS * parcels::PER_CELL);
+    }
+}
+
+impl FrontFrame {
+    /// World centre in metres, including integrated advection.
+    pub fn origin(&self) -> [f64; 3] {
+        self.origin
+    }
+
+    /// Horizontal world unit normal of this boundary.
+    pub fn normal(&self) -> [f64; 2] {
+        self.normal
+    }
+
+    /// Active supports only. A clear or expired front has none.
+    pub fn parcels(&self) -> &[Parcel] {
+        &self.parcels
+    }
+
+    /// Coarse cloud, ice and airborne rain concentrations at a world-space point,
+    /// each in [0,1]. Overlapping lobes of the same constituent form a union.
+    ///
+    /// # Errors
+    /// Refuses non-finite coordinates.
+    pub fn concentrations(&self, world: [f64; 3]) -> Result<[f64; 3], Error> {
+        if !world.iter().all(|v| v.is_finite()) {
+            return Err(Error::Invalid);
+        }
+        let [nx, nz] = self.normal;
+        let [x, y, z] = std::array::from_fn(|i| world[i] - self.origin[i]);
+        let local = [nz * x - nx * z, y, nx * x + nz * z];
+        let mut out = [0.0_f64; 3];
+        for parcel in &self.parcels {
+            let density = parcel.at(local);
+            let value = &mut out[parcel.phase as usize];
+            *value = value.max(density);
+        }
+        Ok(out)
+    }
+}
+
+impl Parcel {
+    fn at(&self, local: [f64; 3]) -> f64 {
+        let norm2 = (0..3)
+            .map(|i| ((local[i] - self.centre[i]) / self.radii[i]).powi(2))
+            .sum::<f64>();
+        let floor = smooth((local[1] - self.floor) / (0.4 * self.radii[1]).min(350.0));
+        self.concentration * floor * (1.0 - norm2).max(0.0)
+    }
+}
+
+fn random(seed: u32, index: usize, stream: u32) -> f64 {
+    let site = u32::try_from(index).expect("fixed number of cells");
+    crate::field::lattice_random(seed, site, 0, 0, stream)
+}

@@ -580,21 +580,7 @@ impl Field {
         reason = "hash deliberately wraps integer coordinates to 32 bits"
     )]
     pub(crate) fn random(&self, i: i64, j: i64, g: i64, stream: u32) -> f64 {
-        let mut x = (i as u32)
-            .wrapping_mul(0x9e37_79b1)
-            .wrapping_add((j as u32).wrapping_mul(0x85eb_ca77))
-            .wrapping_add((g as u32).wrapping_mul(0xc2b2_ae3d))
-            .wrapping_add(
-                stream
-                    .wrapping_add(131_u32.wrapping_mul(self.seed))
-                    .wrapping_mul(0x27d4_eb2f),
-            );
-        x ^= x >> 15;
-        x = x.wrapping_mul(0x2c1b_3c6d);
-        x ^= x >> 12;
-        x = x.wrapping_mul(0x297a_2d39);
-        x ^= x >> 15;
-        f64::from(x) / 4_294_967_296.0
+        lattice_random(self.seed, i as u32, j as u32, g as u32, stream)
     }
 
     #[expect(
@@ -623,6 +609,24 @@ impl Field {
         }
         sum
     }
+}
+
+pub(crate) fn lattice_random(seed: u32, i: u32, j: u32, g: u32, stream: u32) -> f64 {
+    let mut x = i
+        .wrapping_mul(0x9e37_79b1)
+        .wrapping_add(j.wrapping_mul(0x85eb_ca77))
+        .wrapping_add(g.wrapping_mul(0xc2b2_ae3d))
+        .wrapping_add(
+            stream
+                .wrapping_add(131_u32.wrapping_mul(seed))
+                .wrapping_mul(0x27d4_eb2f),
+        );
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2c1b_3c6d);
+    x ^= x >> 12;
+    x = x.wrapping_mul(0x297a_2d39);
+    x ^= x >> 15;
+    f64::from(x) / 4_294_967_296.0
 }
 
 pub(crate) fn local(air: [f64; 2], shape: &Directed) -> [f64; 2] {

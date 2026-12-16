@@ -197,6 +197,68 @@ and its motion review, the first sections of `PIPELINE-DESIGN`); and in this rep
 `EFFECT-GRAPH`, `ATMOSPHERE` (environment products), `CONTENT-LOOP` (leases) and `WATERS`, with
 `atmosphere/cloud.rs`, `cloud.wgsl` and the diagnostic provider in `examples/v1-game`.
 
+## A storm moving across the valley
+
+On 16 December the owner extended the scope to approaching fronts, towering storms, rolling clouds and
+skies that break up as the weather changes. The test is an uncut view from the ground. A distant ridge
+loses its sunlight, then disappears behind a rain shaft while the near ground is still dry. Towers feed a
+spreading anvil. The lower bank advances overhead. As the updraft dies, the rain weakens, the bank opens
+and sunlight reaches the ground through the gaps. A turn and a walk must reveal the same event in the same
+place. Inspect real-time Metal and Chrome submissions at ordinary speed and as a labelled time lapse.
+Judge scale and relief against Horizon Forbidden West: Burning Shores and the changing light against
+Red Dead Redemption 2. A stable fair-weather pan alone cannot answer this test.
+
+Keep the committed weather tick, wind integral, public queries, Sun-path optical depth, sky light and
+reflection products, scene effects, exposure, reconstruction and capture. Keep fair and placed clouds
+available. The current valley cycle eases one coverage and type target for the entire view. No amount of
+detail added to that transition can put clear air, a moving rain shaft and the trailing edge in different
+places. For a frontal system replace that global transition with a spatial field. One simulation owns
+the weather. Rendering can refine a silhouette but cannot move the storm or decide where rain falls.
+
+First prove that changing moisture, stability and wind changes formation, height, movement and decay in
+the headless model. Then make the resulting volumes visible and light the terrain from that same field.
+Inspect growth, rolling motion, rain, shadow, clearance and the light after passage before adjusting
+fine detail. Finish with cross-device motion and capture-off cost at each retained quality setting.
+The forest's authored shower and its interval receipts remain separate, pre-existing profile choices.
+The front supplies no new mass to a physical receiver until an exposure provider accepts C09 intervals.
+
+### Committed weather query
+
+A game constructs a `Front` with a seed, a `Sounding` and a `ColdPool`. The current moves with
+the world's wind integral plus its reduced-gravity speed along the supplied horizontal normal.
+Height is above the supplied datum. The solver integrates vertical kinetic energy in steps of at
+most 100 m, switching from dry to moist cooling at the lifting condensation level. A parcel
+stalled below that height contributes nothing. Travel times along the resulting trajectory are
+tabulated at construction. The cool upper outflow spreads with shear only if ascent reaches the
+cap. Precipitation requires a deep column, a formation delay and time to fall below the base.
+
+This is a finite convective line, with prescribed environmental gradients, eleven seeded
+updrafts, their supply durations and a bounded set of lobes. It has no pressure solve or
+feedback from terrain. The existing controls scale available condensate (coverage) and the
+convective share (kind). In this profile both translation and ascent use the existing weather
+time scale. A `FrontFrame` can be reused without allocation. Its point queries return the peak
+coarse concentration of each phase in overlapping supports at that instant. Empty space is
+clear. A value is dimensionless and independent of a viewer. The visible fine structure and
+precipitation extinction require separate qualification.
+
+### Cost and ownership
+
+Use a bounded parcel model and a fixed working set in the moving air frame. Evaluate the inexpensive
+macrostructure once for a committed state. The view and light paths must share those data, including
+when the camera turns. Full fluid grids covering tens of kilometres at metre resolution would spend the
+budget on empty air. Instead bin the parcels spatially, amortise their density and lighting over rays,
+and reserve small-scale, filtered erosion for occupied samples. Budget for an initial 192 × 96 × 64
+volume (4.5 MiB at four bytes per voxel), one filtered light product of like size, and at most one
+cloud ray per 2 × 2 render pixels before temporal reuse. Measure fill, lighting, trace, compose,
+memory and whole-frame tails, including a fast-moving front, camera cuts and closed sky. Aim for
+8.33 ms total and investigate any row over 33.3 ms. No front allocations or passes on existing scenes.
+Quality changes may adjust spatial and angular sampling independently of weather time.
+
+The first-principles references are the [NWS cell life cycle](https://www.weather.gov/spotterguide/life),
+[parcel simulation with procedural detail](https://diglib.eg.org/items/20f37d97-4db9-42a3-857a-99e5ea02de1e)
+and [Guerrilla's volumetric cloud work](https://blog.playstation.com/?p=377555).
+These guide the game approximation and inspection. No reference content ships.
+
 ## Purpose and scope
 
 A reusable engine sky. Thrum's first outlet is teaching demos on the owner's website, then games
@@ -217,7 +279,7 @@ a selection) and `WATERS`.
 **Commissioned:** cues K1 to K11 on `mac-metal` and `chrome-webgpu`, lit only by `ATMOSPHERE`'s products. K8 to
 K11, added on 14 November, are mist, fog and low cloud.
 
-**Not built**, from the brief: the ten cloud genera, cumulonimbus with anvil and rain shafts, the warm-front
+**Outside the original fair-weather delivery**, from the brief: the ten cloud genera, cumulonimbus with anvil and rain shafts, the warm-front
 sequence and high ice layers; two-layer maritime decks from large-eddy simulation; rain, lightning, moonlit cloud
 and flying through cloud; a cloud-formation teaching demo. Also not built: a camera that flies (it stays 2 to
 40 m above the ground, which may itself stand in cloud or above it), lamps and other local lights glowing in fog,
