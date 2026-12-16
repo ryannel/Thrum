@@ -11,12 +11,14 @@ use crate::{
     runtime::{State, Value, ValueRef},
 };
 
+#[cfg(feature = "dev")]
+pub(super) mod live;
 #[cfg(all(
     feature = "dev",
     feature = "ui",
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 ))]
-mod trace;
+pub(super) mod trace;
 
 const FORMAT: u32 = 1;
 const STREAM: &[u8] = b"THRUM RUN 1\n";
@@ -553,11 +555,21 @@ impl TestGame {
         };
         #[cfg(all(feature = "play", target_os = "macos"))]
         if let Some(stream) = &mut self.recorded_file {
-            return stream.append(&entry);
+            stream.append(&entry)?;
+            #[cfg(feature = "dev")]
+            if self.trace_live.is_none() {
+                return Ok(());
+            }
+            #[cfg(not(feature = "dev"))]
+            return Ok(());
         }
+        #[cfg(feature = "dev")]
+        let observations = entry.screen_events.len();
         if let Some(recording) = &mut self.recording {
             recording.0.ticks.push(entry);
         }
+        #[cfg(feature = "dev")]
+        self.rotate_history(observations);
         Ok(())
     }
 }

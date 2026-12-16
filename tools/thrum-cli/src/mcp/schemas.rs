@@ -78,6 +78,19 @@ const TOOLS: &[Tool] = &[
         &[("operation", "string", true), ("ticks", "integer", false)],
     ),
     (
+        "trace_input",
+        "Trace one committed tick of a saved recording or the active game without advancing it. Optional input selects a recorded press or probes key:Space, pad:South, click:420,260 or touch:180,640. Pictures return the before and after submitted images in that order.",
+        &[
+            ("tick", "integer", true),
+            ("recording", "string", false),
+            ("input", "string", false),
+            ("pictures", "boolean", false),
+            ("width", "integer", false),
+            ("height", "integer", false),
+            ("target", "string", false),
+        ],
+    ),
+    (
         "picture",
         "Capture the next submitted image with its two committed ticks and fraction.",
         &[],

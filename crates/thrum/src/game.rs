@@ -569,6 +569,14 @@ impl Game {
         let sampler = input::Sampler::new(authority.program.input.clone());
         let mut game = TestGame {
             restart_warning,
+            #[cfg(feature = "dev")]
+            trace_live: None,
+            #[cfg(all(
+                feature = "dev",
+                feature = "ui",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            trace_session: None,
             screen_events: Vec::new(),
             recording: None,
             #[cfg(all(feature = "play", target_os = "macos"))]
@@ -877,6 +885,14 @@ impl TestSetup {
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
     pub(crate) restart_warning: Option<String>,
+    #[cfg(feature = "dev")]
+    trace_live: Option<Box<recording::live::Live>>,
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    trace_session: Option<recording::trace::Session>,
     screen_events: Vec<screen_events::Observation>,
     recording: Option<Recording>,
     #[cfg(all(feature = "play", target_os = "macos"))]

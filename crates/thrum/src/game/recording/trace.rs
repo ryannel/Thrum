@@ -1,7 +1,8 @@
 //! Reconstruct local presentation independently of authoritative tick admission.
 mod picture;
 mod probe;
-use super::{Game, Recording, TestGame, TickInputs, verify};
+use super::{Game, Playback, Recording, TestGame, TickInputs, verify};
+use crate::game::assets::Assets;
 use crate::{
     Error, Result,
     game::{
@@ -14,7 +15,7 @@ use serde_json::{Value, json};
 use std::time::Duration;
 
 struct Screen {
-    assets: crate::game::assets::Assets,
+    assets: Assets,
     display: Display,
     extent: [u32; 2],
     now: Duration,
@@ -77,7 +78,7 @@ impl Game {
         let assets = self
             .description
             .rules_module
-            .map(crate::game::assets::Assets::load)
+            .map(Assets::load)
             .transpose()?
             .unwrap_or_default();
         let mut game = self.open_recording(run)?;
@@ -112,8 +113,8 @@ impl Prepared {
 
     pub(in crate::game) fn new(
         game: &mut TestGame,
-        replay: super::Playback,
-        assets: crate::game::assets::Assets,
+        replay: Playback,
+        assets: Assets,
         tick: u64,
         input: Option<&str>,
         viewport: [u32; 2],
@@ -167,7 +168,7 @@ impl Prepared {
 }
 
 impl Screen {
-    fn new(extent: [u32; 2], assets: crate::game::assets::Assets) -> Result<Self> {
+    fn new(extent: [u32; 2], assets: Assets) -> Result<Self> {
         if !extent.iter().all(|n| (1..=16384).contains(n)) {
             return Err(probe::bad());
         }
@@ -419,5 +420,60 @@ impl crate::TestSetup {
         viewport: [u32; 2],
     ) -> Result<String> {
         self.game.trace_input(run, tick, input, viewport)
+    }
+}
+
+pub(in crate::game) enum Session {
+    Waiting(Box<(Option<Playback>, Assets)>),
+    Before(Box<Prepared>),
+    Frozen,
+}
+
+fn unavailable() -> Error {
+    Error::refused(
+        "T0902",
+        "trace",
+        "no compatible recording in this session",
+        "Start a solo dev session or choose a saved recording.",
+    )
+}
+
+impl TestGame {
+    /// Keep a private replay stopped before the first tick. Neither the host
+    /// clock nor the launcher's ordinary pause command may commit it.
+    pub(in crate::game) fn park_trace(&mut self, assets: Assets) {
+        self.trace_session = Some(Session::Waiting(Box::new((self.playback.take(), assets))));
+        self.replay_finished = true;
+    }
+
+    pub(in crate::game) fn prepare_trace(
+        &mut self,
+        tick: u64,
+        input: Option<&str>,
+        viewport: [u32; 2],
+    ) -> Result<Value> {
+        let Some(Session::Waiting(waiting)) = self.trace_session.take() else {
+            return Err(unavailable());
+        };
+        self.trace_session = Some(Session::Frozen);
+        let (replay, assets) = *waiting;
+        let prepared = Prepared::new(
+            self,
+            replay.ok_or_else(|| invalid_tick(tick))?,
+            assets,
+            tick,
+            input,
+            viewport,
+        )?;
+        self.trace_session = Some(Session::Before(Box::new(prepared)));
+        Ok(json!({"tick":self.committed_tick()}))
+    }
+
+    pub(in crate::game) fn commit_trace(&mut self) -> Result<Value> {
+        let Some(Session::Before(prepared)) = self.trace_session.take() else {
+            return Err(unavailable());
+        };
+        self.trace_session = Some(Session::Frozen);
+        prepared.finish(self)
     }
 }

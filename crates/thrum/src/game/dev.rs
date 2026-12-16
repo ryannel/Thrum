@@ -91,6 +91,15 @@ impl TestGame {
     #[doc(hidden)]
     pub fn __dev_connect(&mut self, address: std::net::SocketAddr) -> Result {
         let address = Address::loopback(address)?;
+        // Standalone checked dev fixtures can connect without the hosted launcher.
+        if self.rules_digest.is_some()
+            && self.recording.is_none()
+            && self.committed_tick() == 0
+            && self.playback.is_none()
+            && !self.replay_finished
+        {
+            self.retain_inputs()?;
+        }
         self.dev_link =
             Some(Box::new(Connection::open(address).map_err(|error| {
                 Error::invalid("dev link", error.to_string())
@@ -467,6 +476,28 @@ impl TestGame {
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
+            #[cfg(feature = "dev")]
+            Request::TraceRecording { tick, offset } => {
+                self.recording_fragment(tick, offset).map(Reply::Now)
+            }
+            #[cfg(all(
+                feature = "dev",
+                feature = "ui",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            Request::TracePrepare {
+                tick,
+                input,
+                viewport,
+            } => self
+                .prepare_trace(tick, input.as_deref(), viewport)
+                .map(Reply::Now),
+            #[cfg(all(
+                feature = "dev",
+                feature = "ui",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            Request::TraceCommit => self.commit_trace().map(Reply::Now),
             Request::Status => Ok(Reply::Now(self.dev_status_value())),
             Request::Entities {
                 group,

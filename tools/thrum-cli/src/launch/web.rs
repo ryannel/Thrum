@@ -151,7 +151,17 @@ fn initial(
 ) -> Result<(Option<tools_page::Server>, Server, GamePage)> {
     let origin = watch.origin();
     let tools = dev
-        .then(|| tools_page::Server::start(cargo.directory, true, &tools_page::Browser::default()))
+        .then(|| {
+            tools_page::Server::start(
+                if options.trace_size.is_some() {
+                    &session.0
+                } else {
+                    cargo.directory
+                },
+                true,
+                &tools_page::Browser::default(),
+            )
+        })
         .transpose()?;
     let tools_url =
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
@@ -165,6 +175,9 @@ fn initial(
             .replace('>', "&gt;");
         format!("data-scene=\"{scene}\"")
     });
+    if let Some([width, height]) = options.trace_size {
+        write!(scene, r#" style="width:{width}px;height:{height}px""#)?;
+    }
     if let Some(ticket) = &options.join {
         let ticket = ticket
             .replace('&', "&amp;")

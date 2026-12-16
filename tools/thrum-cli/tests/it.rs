@@ -5,6 +5,7 @@ mod dev_cost;
 mod dev_fixture;
 mod dev_messages;
 mod dev_reads;
+mod input_trace_cli;
 mod match_dev_authority;
 mod match_dev_network;
 mod match_dev_reads;

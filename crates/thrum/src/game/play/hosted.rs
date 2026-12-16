@@ -388,7 +388,7 @@ impl Hosted {
             .map(SceneState::new);
         let clock = {
             let mut clock = TickClock::new(settings, Duration::ZERO).map_err(rejected)?;
-            if game.borrow_mut().authority.state.paused() {
+            if game.borrow_mut().presentation_paused() {
                 clock.pause();
             }
             clock
@@ -948,6 +948,30 @@ fn rejected(error: impl std::fmt::Display) -> GameError {
     GameError::Rejected(error.to_string())
 }
 
+impl TestGame {
+    #[cfg_attr(
+        not(all(feature = "dev", feature = "ui")),
+        expect(
+            clippy::unused_self,
+            reason = "only a replay query has a frozen presentation"
+        )
+    )]
+    fn frozen_trace(&self) -> bool {
+        #[cfg(all(feature = "dev", feature = "ui"))]
+        {
+            self.trace_session.is_some()
+        }
+        #[cfg(not(all(feature = "dev", feature = "ui")))]
+        {
+            false
+        }
+    }
+
+    fn presentation_paused(&self) -> bool {
+        self.frozen_trace() || self.authority.state.paused()
+    }
+}
+
 fn sync_clock_pause(clock: &mut TickClock, paused: bool, now: Duration) -> Result<(), FrameError> {
     if paused {
         clock.pause();
@@ -1034,7 +1058,7 @@ impl World {
 
     #[cfg(target_os = "macos")]
     pub(super) fn paused(&self) -> bool {
-        self.game.borrow_mut().authority.state.paused()
+        self.game.borrow_mut().presentation_paused()
     }
 
     #[cfg(all(target_os = "macos", feature = "dev", feature = "multiplayer"))]
@@ -1232,7 +1256,7 @@ impl FrameWorld for World {
         let mut running = self.game.borrow_mut();
         let game: &mut TestGame = &mut running;
         game.screen.observed = now;
-        let was_paused = game.authority.state.paused();
+        let was_paused = game.presentation_paused();
         for event in self.input.lock().expect("platform input").drain(..) {
             let input = &mut game.screen.input;
             match event {
@@ -1436,7 +1460,7 @@ impl FrameWorld for World {
             sync_clock_pause(&mut self.clock, running.authority.state.paused(), now)?;
         }
         let game: &mut TestGame = &mut running;
-        let paused = game.authority.state.paused();
+        let paused = game.presentation_paused();
         if game.playback.is_none() && !self.host_paused && paused != was_paused {
             sync_clock_pause(&mut self.clock, paused, now)?;
         }
@@ -1613,6 +1637,9 @@ impl Source {
         let submitted = latest != self.prior_submission.get() && self.picture.is_some();
         if submitted && let Some(picture) = &self.picture {
             self.prior_submission.set(latest);
+            if game.frozen_trace() {
+                return true;
+            }
             game.screen().__picture_submitted();
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
@@ -1656,14 +1683,18 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .set_viewport(viewport_pts, insets_pts);
         game.sync_touch_bindings();
         let draft = game.screen.interface.borrow();
-        let modal = draft
-            .draft
+        let groups = if game.frozen_trace() {
+            &draft.submitted
+        } else {
+            &draft.draft
+        };
+        let modal = groups
             .iter()
             .any(|group| group.place == crate::frame::ui::Place::Modal);
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();
-        match interface.paint(extent, &draft.draft, touch) {
+        match interface.paint(extent, groups, touch) {
             Ok(paint) => {
                 interface.error = None;
                 Some(paint)
@@ -1785,8 +1816,12 @@ impl Source {
         {
             game.screen.session.ticket_copy_result = Some(written);
         }
-        game.draw_sample(dt, Some(alpha), Some(extent))
-            .map_err(|error| error.to_string())?;
+        // The isolated trace already evaluated its frame functions and
+        // submitted the semantic layout. A readback must not run them twice.
+        if !game.frozen_trace() {
+            game.draw_sample(dt, Some(alpha), Some(extent))
+                .map_err(|error| error.to_string())?;
+        }
         #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
         if let Some(ticket) = game.screen.session.ticket_copy.get_mut().take() {
             self.ticket_clipboard.lock().expect("ticket clipboard").copy = Some(ticket);
@@ -1803,7 +1838,8 @@ impl Source {
             Target::Entity(entity) => Some(entity),
         };
         let mut followed_character = None;
-        if let Some(target) = target
+        if !game.frozen_trace()
+            && let Some(target) = target
             && let Some(handle) = game.runtime.handle(target.stable())
             && let Some(at) = page.component::<Stored<Transform2d>>(handle)
         {

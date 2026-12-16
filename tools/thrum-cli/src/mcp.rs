@@ -18,6 +18,8 @@ use crate::{
     tools_page::Bridge,
 };
 
+pub(super) mod trace;
+
 const PROTOCOL: &str = "2025-11-25";
 const POLL: Duration = Duration::from_millis(12);
 const DEADLINE: Duration = Duration::from_secs(15);
@@ -25,15 +27,7 @@ const MAX_EVENTS: usize = 256;
 const MAX_REQUEST: usize = 256 * 1024;
 
 pub(super) fn serve(game: &Path, environment: &ProcessEnvironment) -> Result<()> {
-    let mut session = Session {
-        game,
-        environment,
-        running: None,
-        serial: 0,
-        generation: 0,
-        events: VecDeque::new(),
-        errors: VecDeque::new(),
-    };
+    let mut session = Session::new(game, environment);
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
     loop {
@@ -85,8 +79,22 @@ fn tool_result(name: &str, mut result: Value) -> Value {
     } else {
         None
     };
+    let mut pictures = Vec::new();
+    pictures.extend(png);
+    if name == "trace_input"
+        && !failed
+        && let Some(pixels) = result.pointer_mut("/result/screen/pixels")
+    {
+        for side in ["before", "after"] {
+            pictures.extend(
+                pixels[side]
+                    .as_object_mut()
+                    .and_then(|image| image.remove("png")),
+            );
+        }
+    }
     let mut content = vec![json!({"type": "text", "text": result.to_string()})];
-    if let Some(png) = png {
+    for png in pictures {
         content.push(json!({"type": "image", "mimeType": "image/png", "data": png}));
     }
     json!({"isError": failed, "structuredContent": result, "content": content})
@@ -104,13 +112,26 @@ struct Session<'a> {
     game: &'a Path,
     environment: &'a ProcessEnvironment,
     running: Option<Connection>,
+    target: Mode,
     serial: u64,
     generation: u64,
     events: VecDeque<Value>,
     errors: VecDeque<Value>,
 }
 
-impl Session<'_> {
+impl<'a> Session<'a> {
+    fn new(game: &'a Path, environment: &'a ProcessEnvironment) -> Self {
+        Self {
+            game,
+            environment,
+            running: None,
+            target: Mode::Offscreen,
+            serial: 0,
+            generation: 0,
+            events: VecDeque::new(),
+            errors: VecDeque::new(),
+        }
+    }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
         let id = &message["id"];
         let method = message["method"].as_str();
@@ -153,12 +174,13 @@ impl Session<'_> {
         Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
     }
 
-    fn call(&mut self, name: &str, mut input: Value) -> Result<Value> {
+    fn call(&mut self, name: &str, input: Value) -> Result<Value> {
         if !input.is_object() {
             return Err("expected tool arguments as an object".into());
         }
         match name {
             "start" => return self.start(&input),
+            "trace_input" => return Ok(self.query_trace(&input)),
             "stop" => {
                 let stopped = self.close_running();
                 self.events.clear();
@@ -206,6 +228,10 @@ impl Session<'_> {
             ("network", "set") => "set_network",
             _ => return Err(format!("unknown operation for {name}").into()),
         };
+        self.wire(request, input)
+    }
+
+    fn wire(&mut self, request: &str, mut input: Value) -> Result<Value> {
         self.serial += 1;
         let id = self.serial;
         input
@@ -267,6 +293,10 @@ impl Session<'_> {
     }
 
     fn start(&mut self, input: &Value) -> Result<Value> {
+        self.start_game(input, None)
+    }
+
+    fn start_game(&mut self, input: &Value, replay: Option<&Path>) -> Result<Value> {
         if self.running.is_some() {
             return Err("stop the current game before starting another".into());
         }
@@ -346,6 +376,24 @@ impl Session<'_> {
                 .game_args
                 .extend(["--thrum-dev-session".into(), target.into()]);
         }
+        if let Some(path) = replay {
+            let dimension = |axis: &str| {
+                input[axis]
+                    .as_u64()
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or("missing trace viewport")
+            };
+            let (width, height) = (dimension("width")?, dimension("height")?);
+            command.trace_size = Some([width, height]);
+            command.replay = Some(path.to_owned());
+            command.game_args.extend([
+                "--thrum-replay".into(),
+                path.display().to_string(),
+                "--thrum-shot-size".into(),
+                format!("{width}x{height}"),
+            ]);
+        }
+        self.target = mode;
         let mut game = prepared_game(
             self.game,
             &command,

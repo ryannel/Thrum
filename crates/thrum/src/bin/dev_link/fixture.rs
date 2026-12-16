@@ -52,8 +52,8 @@ unsafe impl GlobalAlloc for Allocator {
 }
 
 prefabs! {
-    const ENEMY: Prefab = "enemy";
-    const CRATE: Prefab = "crate";
+    pub(super) const ENEMY: Prefab = "enemy";
+    pub(super) const CRATE: Prefab = "crate";
 }
 
 #[derive(Component)]

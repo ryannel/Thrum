@@ -95,7 +95,18 @@ pub(super) fn launch(game: Game) -> Result {
                     .ok()
                     .and_then(|value| value.as_string());
                 if tools_url.is_some() {
-                    if canvas.has_attribute("data-dev-paused") {
+                    let paused = canvas.has_attribute("data-dev-paused");
+                    #[cfg(feature = "ui")]
+                    if game.playback.is_some() || game.replay_finished {
+                        if paused {
+                            game.park_trace(
+                                super::super::assets::Assets::load(module).map_err(js)?,
+                            );
+                        }
+                    } else if !live {
+                        game.retain_inputs().map_err(js)?;
+                    }
+                    if paused && !game.replay_finished && !game.authority.state.paused() {
                         game.pause();
                         game.step().map_err(js)?;
                     }

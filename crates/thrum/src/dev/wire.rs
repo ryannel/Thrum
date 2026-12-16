@@ -52,6 +52,28 @@ pub(crate) enum Group {
 pub(crate) enum Request {
     Status,
     Picture,
+    #[cfg(feature = "dev")]
+    TraceRecording {
+        tick: u64,
+        offset: usize,
+    },
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    TracePrepare {
+        tick: u64,
+        #[serde(default)]
+        input: Option<String>,
+        viewport: [u32; 2],
+    },
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    TraceCommit,
     Catalog,
     Census,
     Entities {

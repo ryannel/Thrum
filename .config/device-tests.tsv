@@ -373,6 +373,10 @@ thrum-cli::it	dev_reads::bounded_groups_keep_spawn_order_after_slot_reuse	cpu	wo
 thrum-cli::it	dev_reads::departed_value_has_the_typed_lifetime_and_player_identity	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
 thrum-cli::it	dev_reads::groups_fields_and_watches_read_only_the_last_committed_world	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
 thrum-cli::it	dev_reads::per_player_reads_project_the_committed_value_of_an_occupied_seat	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
+thrum-cli::it	input_trace_cli::cli_refuses_out_of_range_missing_and_malformed_queries_with_codes	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
+thrum-cli::it	input_trace_cli::guide_and_generated_agents_teach_the_same_trace_command	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
+thrum-cli::it	input_trace_cli::live_buffer_exports_prior_and_latest_commits_without_advancing_or_a_file	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
+thrum-cli::it	input_trace_cli::mcp_accepts_saved_or_live_sources_and_returns_structured_diagnostics	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	match_dev_authority::delayed_windowless_shared_settings_reply_only_after_own_commit	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
 thrum-cli::it	match_dev_authority::host_and_guest_authority_and_recording_replay	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs
 thrum-cli::it	match_dev_authority::host_setting_burst_and_guest_screen_panel	cpu	workspace	tools/thrum-cli/tests/match_dev_authority.rs

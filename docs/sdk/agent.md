@@ -25,9 +25,47 @@ They are not part of an exported game.
 | `time` | Use `operation` of `pause`, `resume`, or `step`. A step takes `ticks` from zero through 120. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with the session, submission, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. |
+| `trace_input` | Follow one committed tick through UI, rules and screen changes, with an optional pair of submitted pictures. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. |
+
+## Trace a key press or touch
+
+Use the committed tick from `status` or `time`. A solo development session
+retains recent input automatically. Call `trace_input` with
+`{"tick": 42, "pictures": true}` while the game stays open. To trace a saved
+run, add `"recording": "roof.thrum-rec"` or use the command line in the game
+folder.
+
+```sh
+thrum trace roof.thrum-rec --tick 42 --message-format=json
+thrum trace roof.thrum-rec --tick 42 --input key:Space --pictures target/trace
+thrum trace roof.thrum-rec --tick 42 --web --pictures target/web-trace
+```
+
+The optional `input` argument accepts `key:Space`, `pad:South`, `click:420,260`
+and `touch:180,640`. Use `width` and `height` in pixels for a probe
+(`--width 960 --height 540` on the CLI). A matching press selects its recorded
+contact. An unmatched press tries a different input on an isolated replay.
+Check `routing.source` before drawing conclusions. A value of `probe` means the
+digest can differ from `recorded_digest`. A value of `admitted_recording` means
+only admitted actions and commands were available.
+
+Read `routing` for the hit control, suppression reason, frame handlers and
+action transitions. Then follow `rules` in scene order to see which rules ran,
+which maps they borrowed, and their writes. A map borrow identifies the bound
+fields the rule could read. The `screen.changes` entries include projected
+bounds. With pictures, `screen.pixels` compares the two submitted frames at
+fraction one. Its bounds are inclusive left, top, right and bottom pixel
+coordinates, or null if nothing changed. MCP returns the earlier image first.
+Use `target` of `chrome-webgpu` to replay a saved file in Chrome. The default
+follows the owned session, or uses offscreen Metal.
+
+Use the same rules as the recording. `T0901` means the tick is outside the
+recorded interval, `T0902` means the source is missing or incompatible, and
+`T0903` means the probe or arguments are invalid. After reloading, choose a
+commit after the new baseline. Record longer investigations with `--record`.
 
 ## Find a slow rule in a crowd
 
@@ -61,6 +99,9 @@ list of nested field names.
 |---|---|---|
 | `status` | — | `version`, `paused`, `game_tick`, `profile_work` |
 | `picture` | — | `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `trace_recording` | `tick`, `offset` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. |
+| `trace_prepare` | `tick`, `input?`, `viewport` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. |
+| `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
 | `catalog` | — | `prefabs`, `components`, `resources` |
 | `census` | — | `prefabs` (counts), `unassigned` |
 | `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity` and `components` |

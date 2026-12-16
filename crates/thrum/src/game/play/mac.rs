@@ -119,6 +119,9 @@ pub(super) fn launch(mut game: Game) -> Result {
             "start in the standard lobby without scene or replay overrides",
         ));
     }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    let trace_module = (options.replay.is_some() && options.dev_paused)
+        .then(|| game.description.rules_module.expect("checked digest"));
     let mut game = if live_local == Some(true) {
         start_match(game, true)?
     } else if live_local == Some(false) {
@@ -166,7 +169,17 @@ pub(super) fn launch(mut game: Game) -> Result {
     #[cfg(feature = "dev")]
     let game = {
         let mut game = game;
-        if options.dev_paused && live_local.is_none() {
+        #[cfg(feature = "ui")]
+        if let Some(module) = trace_module {
+            game.park_trace(super::super::assets::Assets::load(module)?);
+        } else if options.dev_link.is_some()
+            && live_local.is_none()
+            && game.playback.is_none()
+            && !game.replay_finished
+        {
+            game.retain_inputs()?;
+        }
+        if options.dev_paused && live_local.is_none() && !game.replay_finished {
             game.pause();
             game.step()?;
         }
@@ -204,7 +217,8 @@ pub(super) fn launch(mut game: Game) -> Result {
     hosted.use_pad(Box::new(pad::MacPad::open(&options.pad)));
     #[cfg(feature = "dev")]
     if options.dev_offscreen {
-        return dev_session::run(hosted).map_err(|error| Error::invalid(name, error.to_string()));
+        return dev_session::run(hosted, options.shot_size.unwrap_or([960, 540]))
+            .map_err(|error| Error::invalid(name, error.to_string()));
     }
     if let Some(output) = options.capture {
         return capture::record(

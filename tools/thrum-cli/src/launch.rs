@@ -202,7 +202,11 @@ pub(super) fn agent_game(
         })
     } else {
         let tools = tools_page::Server::start(
-            cargo.directory,
+            if command.trace_size.is_some() {
+                &session.0
+            } else {
+                cargo.directory
+            },
             false,
             &tools_page::Browser {
                 unattended: true,

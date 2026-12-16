@@ -87,7 +87,8 @@ pub fn entry(
         Ok(action) => action,
         Err(error) => return fail(&error, false),
     };
-    let json = matches!(&action, Action::Game(game) if game.json);
+    let json = matches!(&action, Action::Game(game) if game.json)
+        || matches!(&action,Action::Trace(args) if args.iter().any(|a|matches!(a.as_str(),"--message-format=json"|"json")));
     let result: Result<()> = match action {
         Action::Help => writeln!(io::stdout().lock(), "{}", args::USAGE).map_err(Into::into),
         Action::Version => writeln!(
@@ -109,6 +110,9 @@ pub fn entry(
         Action::Tools => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| tools_page::open_running(&directory, &environment.browser)),
+        Action::Trace(args) => std::env::current_dir()
+            .map_err(Into::into)
+            .and_then(|directory| mcp::trace::cli(&directory, environment, &args, json)),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&directory, environment)),
@@ -199,7 +203,10 @@ fn prepared_game<T>(
         .join(rules::text(game, "name")?);
     // A check may run while the development game still owns its cook store.
     // Validate the authored assets independently instead of taking its lease.
-    let output = if command.mcp && command.mode == Mode::Check {
+    let output = if command.trace_size.is_some() {
+        // A replay needs its own store lease and process directory while the owner is running.
+        output.join("mcp-trace")
+    } else if command.mcp && command.mode == Mode::Check {
         output.join("mcp-check")
     } else {
         output

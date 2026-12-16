@@ -247,8 +247,45 @@ def controls():
                 raise ValueError(f"{flags}: expected {expected}, got {actual}")
 
 
+class TraceSurface(Surface):
+    """Check the two new dev-only signatures, including aliases.
+
+    The default build still checks the full game API. The dev build also
+    exports the inspector's existing serde-based derive implementation.
+    """
+
+    def visit(self, item_id, label, inherited=False):
+        entry = self.entries[item_id]
+        if entry["name"] == "trace_input" and "function" in entry["inner"]:
+            super().visit(item_id, label, inherited)
+
+    def check(self):
+        for name in ("Game", "TestSetup"):
+            label = f"thrum::{name}::trace_input"
+            matching = [
+                method
+                for item in self.entries.values()
+                if not item["crate_id"] and item["name"] == name
+                for impl in item["inner"].get("struct", {}).get("impls", [])
+                for method in self.entries[impl]["inner"]["impl"]["items"]
+                if self.entries[method]["name"] == "trace_input"
+                and self.entries[method]["visibility"] == "public"
+            ]
+            if len(matching) != 1:
+                self.errors.add(f"expected a public {label} in a dev build")
+            else:
+                self.visit(matching[0], label)
+        return sorted(self.errors)
+
+
 def check():
     errors = Surface(document(sdk_package_name()), True).check()
+    # The trace entry points and their examples exist only in the dev build.
+    errors.extend(TraceSurface(document(sdk_package_name(), features=("--features", "dev")), True).check())
+    for relative in ("docs/sdk/agent.md", "tools/thrum-cli/templates/AGENTS.md"):
+        text = (ROOT / relative).read_text()
+        if "trace_input" not in text or not re.search(r"thrum trace \S+ --tick \d+", text):
+            errors.append(f"{relative} needs a trace_input example and a trace command with a tick")
     # The SDK owns the examples on its derive exports and runs them with the
     # public game API. The implementation crate has no SDK test dependency.
     errors.extend(Surface(document("thrum-derive"), False).check())

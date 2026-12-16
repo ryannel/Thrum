@@ -54,6 +54,13 @@ impl TestGame {
             } else {
                 time
             };
+            #[cfg(feature = "dev")]
+            if self.trace_live.is_some()
+                && self.screen_events.len() >= super::recording::live::MAX_PENDING
+            {
+                self.screen_events
+                    .drain(..super::recording::live::MAX_PENDING / 2);
+            }
             self.screen_events.push(Observation {
                 time,
                 event: event(),
