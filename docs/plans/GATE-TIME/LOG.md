@@ -732,3 +732,17 @@
   undeclared) and `./dev check` pass. Probably true, not exhaustively shown: runtime-assembled path reads without
   a literal remain outside static scanning, as documented.
   [Workspace read audit](../../../.orchestrate/evidence/GATE-TIME/WP46/audit.md).
+
+- 2026-12-16 WP48 built (`c19344a29694`). Moved guard refusal controls (`scripts/sim2d_profile.py controls`,
+  `scripts/sdk_surface.py controls`) to `./dev check-all` on main while keeping `steps::select` marking touched
+  control inputs, removed `PROFILE_CONTROLS` retention from `scripts/merge_verify.py`, and deduplicated
+  `test_shape_rules.py` and `test_shape_ratchet.py` when `test_repo_check.py` runs. Narrowed `selection::package_inputs`
+  (shared with `--check-proof`) to at most one `dev-dependency` hop, added Cargo-feature-scoped `Graph::feature_closure`
+  for guard and suite package inputs, moved `.config/draw-probe-tests.txt`, `.config/shared-gpu-checks.tsv`, and
+  `.config/long-tests.txt` out of `SHARED_INPUTS` (keeping them hashed by `--check-proof`), and synced `ORCHESTRATE.md`
+  and `CONTRIBUTING.md`. Verified: `step_selection`, `merge_tier_trim`, `narrow_merge_reach`, `scripts/test_merge_verify.py`
+  (23 tests), fixture checkout cleanup (`cache-cleanup-verify.log`), and paired `THRUM_MERGE_CACHE=0 THRUM_MERGE_VERIFY=1 ./dev check`
+  runs on both 14 December shapes (atmosphere change: 52 -> 34 packages, 0 s `2D profile guard`/`test_game_rules.py`/`SDK guide examples`,
+  4,047.6 s -> 2,392.2 s; `sim2d_profile.py` + `.config/long-tests.txt`: whole -> 7 packages, `2D profile guard` 721.1 s -> 190.3 s,
+  `tests, side by side` 1,677.7 s -> 193.1 s, 2,868.7 s -> 1,103.5 s).
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md).
