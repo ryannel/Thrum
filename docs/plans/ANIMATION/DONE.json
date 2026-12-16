@@ -574,7 +574,7 @@
     {
       "id": "WP4",
       "name": "Each device skins the way that measured fastest for it",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Nothing looks different: Red Dead Redemption 2's deer, as WP1 and WP3 left them, on either skinning path. The gain is the measured one.",
       "items": [
         {
@@ -584,8 +584,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.1.md; .orchestrate/evidence/ANIMATION/WP4/mac-metal/parity.json; .orchestrate/evidence/ANIMATION/WP4/mac-metal/",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP4-review.md"
         },
         {
           "id": "WP4.2",
@@ -594,8 +594,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.2.md; .orchestrate/evidence/ANIMATION/WP4/chrome-webgpu/parity.json; .orchestrate/evidence/ANIMATION/WP4/chrome-webgpu/",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP4-review.md"
         },
         {
           "id": "WP4.3",
@@ -617,8 +617,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.3-trace.md; .orchestrate/evidence/ANIMATION/WP4/WP4-checks.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP4-review.md"
         },
         {
           "id": "WP4.4",
@@ -641,8 +641,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.4-trace.md; .orchestrate/evidence/ANIMATION/WP4/WP4-checks.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP4-review.md"
         },
         {
           "id": "WP4.5",
@@ -652,8 +652,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/ANIMATION/WP4/WP4.5-note.md; .orchestrate/evidence/ANIMATION/WP4/cost/summary.json; .orchestrate/evidence/ANIMATION/WP4/cost/",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/ANIMATION/WP4-review.md"
         }
       ],
       "failed_reviews": 0,
