@@ -477,6 +477,7 @@ thrum-cloud-model::it	field::extreme_finite_coordinates_do_not_overflow_lattice_
 thrum-cloud-model::it	forest_phase::fastest_wraps_the_sun_without_accelerating_wind_or_prediction	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::replay_matches_through_f1_pause_hold_and_jump	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
+thrum-cloud-model::it	front::detached_cloud_stays_with_the_air_as_the_line_runs_ahead	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rain_is_carried_by_the_wind_while_the_cold_pool_advances	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rejects_bad_inputs_and_clear_control_removes_all_constituents	cpu	workspace	crates/thrum-cloud-model/tests/front.rs

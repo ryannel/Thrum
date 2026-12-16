@@ -3,12 +3,21 @@ use crate::Parameters;
 
 /// Mean terminal speed of the liquid shower in metres per second.
 pub(super) const FALL_SPEED: f64 = 7.0;
+/// Time from the onset of deep convection to falling precipitation.
+pub(super) const RAIN_DELAY: f64 = 200.0;
+/// Time after the supply ends for the last shower to evaporate.
+pub(super) const SHOWER_TAIL: f64 = 490.0;
 /// Upper bound on the time a parcel of ice travels in the cap wind.
 pub(super) const ICE_TRAVEL: f64 = 720.0;
 
 /// One feeder, a two-tier shelf in two lanes, three rising thermals,
-/// three lobes of spreading ice, one shower and three fragments below.
-pub(super) const PER_CELL: usize = 1 + 2 * 2 + 3 * 5 + 3 + 1 + 3;
+/// three lobes of spreading ice, one shower, three fragments below
+/// and a bounded trail of detached outflow cloud.
+pub(super) const PER_CELL: usize = 1 + 2 * 2 + 3 * 5 + 3 + 1 + 3 + super::outflow::RELEASES;
+
+pub(super) fn rain_source(depth: f64) -> f64 {
+    smooth((depth - 2700.0) / 2800.0)
+}
 
 struct Emission<'a> {
     cell: &'a Cell,
@@ -48,6 +57,11 @@ impl Cell {
         }
         line.ice();
         line.shower();
+        for fragment in &self.trail {
+            if let Some(parcel) = fragment.sample(age, line.fuel, line.convection) {
+                line.out.push(parcel);
+            }
+        }
     }
 }
 
@@ -234,17 +248,16 @@ impl Emission<'_> {
         let fuel = self.fuel;
         // A deep condensate column takes time to produce precipitation. The
         // leading edge falls from cloud base at a representative terminal speed.
-        let depth_at_release = (cell.ascent.height(age - 200.0) - base) * convection;
-        let rain = smooth((depth_at_release - 2700.0) / 2800.0)
-            * smooth((supply + 490.0 - age) / 600.0)
-            * fuel;
+        let depth_at_release = (cell.ascent.height(age - RAIN_DELAY) - base) * convection;
+        let rain =
+            rain_source(depth_at_release) * smooth((supply + SHOWER_TAIL - age) / 600.0) * fuel;
         let Some(onset) = (rain > 0.0)
             .then(|| cell.ascent.time_at(base + 2700.0 / convection))
             .flatten()
         else {
             return;
         };
-        let fall = (FALL_SPEED * (age - 200.0 - onset)).max(0.0);
+        let fall = (FALL_SPEED * (age - RAIN_DELAY - onset)).max(0.0);
         self.add(
             Condensate::Rain,
             [cell.along, base * 0.73, behind - 0.33 * radius],
@@ -254,7 +267,7 @@ impl Emission<'_> {
         );
         // The evaporatively cooled outflow leaves moist fragments in
         // its wake after the main precipitation core has moved on.
-        let wake = self.fuel * smooth(fall / 900.0) * smooth((supply + 490.0 - age) / 710.0);
+        let wake = self.fuel * smooth(fall / 900.0) * smooth((supply + SHOWER_TAIL - age) / 710.0);
         for lane in [-1.0, 0.0, 1.0] {
             let (s, c) = (cell.phase + lane * 2.7 + age / cell.turnover).sin_cos();
             let h = base * (0.76 + 0.29 * s) + 0.13 * cell.depth;

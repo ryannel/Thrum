@@ -2,6 +2,7 @@
 //! Integrate buoyant ascent in height once, then evaluate the resulting trajectories
 //! at the committed weather time. There is no view-dependent simulation or GPU readback.
 mod ascent;
+mod outflow;
 mod parcels;
 
 use crate::{Error, State, smooth};
@@ -65,6 +66,7 @@ struct Cell {
     turnover: f64,
     organisation: f64,
     descent: [f64; 3],
+    trail: Vec<outflow::Fragment>,
 }
 
 /// Coarse atmospheric constituents. Rain describes an airborne veil. Its optical
@@ -119,6 +121,9 @@ impl Front {
         let mut lo = [f64::INFINITY, -350.0, f64::INFINITY];
         let mut hi = [f64::NEG_INFINITY, 0.0, f64::NEG_INFINITY];
         for cell in &self.cells {
+            for fragment in &cell.trail {
+                fragment.expand(&mut lo, &mut hi);
+            }
             let r = cell.radius;
             let [duration, steering] = cell.ascent.drift_at(cell.ascent.cap);
             let limit = cell.supply + 1050.0;
@@ -203,7 +208,7 @@ impl Front {
             } else {
                 [0.0; 3]
             };
-            Cell {
+            let mut cell = Cell {
                 along,
                 offset,
                 start: -360.0 + 620.0 * hash(4) + along.abs() / 44.0,
@@ -218,7 +223,10 @@ impl Front {
                 ascent,
                 descent,
                 phase: hash(7) * std::f64::consts::TAU,
-            }
+                trail: Vec::new(),
+            };
+            cell.trail = outflow::Fragment::from_cell(&cell, shear, speed);
+            cell
         });
         Ok(Self {
             origin: pool.origin,

@@ -314,6 +314,48 @@ fn the_formation_and_decay_of_the_bank_are_continuous_across_a_tick() {
 }
 
 #[test]
+fn detached_cloud_stays_with_the_air_as_the_line_runs_ahead() {
+    let front = Front::new(
+        39,
+        Sounding {
+            shear: [0.0; 2],
+            ..AIR
+        },
+        POOL,
+    )
+    .unwrap();
+    // In a still column a released fragment keeps its horizontal world
+    // position. Every attached lip advances with the cold pool.
+    let mut matched = 0;
+    for age in [980.0, 1220.0, 1540.0, 1810.0] {
+        let start = front.frame(&state(age));
+        let end = front.frame(&state(age + 15.0));
+        let advance = end.origin()[2] - start.origin()[2];
+        assert!(advance > 200.0);
+        for p in start.parcels().iter().filter(|p| {
+            p.phase == Condensate::Cloud
+                && p.centre[1] < 2_500.0
+                && p.centre[2] < -7_000.0
+                && p.concentration > 0.1
+        }) {
+            if let Some(q) = end.parcels().iter().find(|q| {
+                q.phase == p.phase
+                    && (q.centre[0] - p.centre[0]).abs() < 1e-8
+                    && (q.centre[2] - p.centre[2] + advance).abs() < 1e-8
+            }) {
+                assert!(q.centre[1] < p.centre[1]);
+                assert!(q.radii[1] < p.radii[1] && q.radii[2] > p.radii[2]);
+                matched += 1;
+            }
+        }
+    }
+    assert!(
+        matched >= 4,
+        "only {matched} detached fragments in still air"
+    );
+}
+
+#[test]
 fn the_fixed_domain_contains_every_active_support_including_shear_and_fallout() {
     for (seed, air) in [
         (39, AIR),

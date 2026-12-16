@@ -250,6 +250,17 @@ committed wind integral already includes the translation of the air. Both the CP
 the volume deposit use this displacement. The sea starts with a steady trade wind, including
 the travel before the chosen inspection time, and uses the ordinary sea reflection path.
 
+Behind each shower, up to five releases of moist air separate from the moving line.
+The available depth at release limits their strength. The assumed lifetime is a few
+overturning times, bounded by the shower tail and twelve minutes. A fragment settles
+linearly in height. Integrating a linear wind profile gives a quadratic horizontal path.
+Its two end tangents come from the winds at release and evaporation, after subtracting
+the speed of the boundary. The control hull plus maximum radii bounds every intermediate
+position, even if the wind reverses. Each sample evaluates the path directly. The
+[NWS squall-line cross section](https://www.weather.gov/media/ohx/PDF/Weather101QLCS.pdf#page=17)
+guides the separation of new and decaying cloud. The low fragments approximate breakup
+behind the shower. The extensive trailing stratiform rain region remains outside this model.
+
 This is a finite convective line, with prescribed environmental gradients, eleven seeded
 updrafts, their supply durations and a bounded set of lobes. It has no pressure solve or
 feedback from terrain. The existing controls scale available condensate (coverage) and the
@@ -270,7 +281,7 @@ and reserve small-scale, filtered erosion for occupied samples.
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The CPU bins up to 297 supports into 8³ tiles in
+including shear and the full fall to the datum. The CPU bins up to 352 supports into 8³ tiles in
 two linear passes. The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.
