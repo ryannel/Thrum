@@ -30,9 +30,13 @@ def orchestration_script():
 
 
 def ancestor_locks():
-    report = json.loads(subprocess.check_output(
-        [sys.executable, orchestration_script(), "locks", "--worktree", ROOT, "--json"],
-        text=True, timeout=5))
+    locks_command = [sys.executable, orchestration_script(), "locks", "--worktree", ROOT, "--json"]
+    try:
+        locks_output = subprocess.check_output(locks_command, text=True, timeout=15)
+    except subprocess.TimeoutExpired:
+        # Busy hosts can delay Python startup and lock inspection.
+        locks_output = subprocess.check_output(locks_command, text=True, timeout=30)
+    report = json.loads(locks_output)
     command = ["ps", "-axo", "pid=,ppid="]
     try:
         processes = subprocess.check_output(command, encoding="utf-8", errors="replace", timeout=3)
