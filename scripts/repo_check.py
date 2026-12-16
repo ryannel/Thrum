@@ -3,6 +3,7 @@
 Markdown scope: inline local links and ATX headings/explicit HTML anchors, outside
 fenced code. Remote URLs are not fetched. This is not a general Markdown parser.
 """
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -60,6 +61,14 @@ def check_links(root, files):
     listed = {entry["path"]: entry for entry in evidence_store.entries(root)}
     tracked = evidence_store.tracked(root) if shape_rules.owns_history(root) else None
     directories = {parent.as_posix() for path in (tracked or []) for parent in Path(path).parents}
+    # Several thousand links share a few hundred destinations. Keep this cache
+    # local to the scan so a later check sees edits to a destination.
+    @cache
+    def headings(dest, relative):
+        text = (dest.read_text(encoding="utf-8") if relative not in listed else
+                evidence_store.content(root, listed[relative]).decode())
+        return anchors(text)
+
     for path in files:
         source = path.relative_to(root).as_posix()
         if tracked is not None and source in listed and source not in tracked:
@@ -82,9 +91,7 @@ def check_links(root, files):
             known = relative in listed or (relative in tracked or relative in directories if tracked is not None else dest.exists())
             if relative is None or not known:
                 errors.append(f"missing/outside local link: {label}")
-            elif url.fragment and dest.suffix == ".md" and unquote(url.fragment) not in anchors(
-                    dest.read_text(encoding="utf-8") if relative not in listed else
-                    evidence_store.content(root, listed[relative]).decode()):
+            elif url.fragment and dest.suffix == ".md" and unquote(url.fragment) not in headings(dest, relative):
                 errors.append(f"missing anchor: {label}")
     return errors, count
 
@@ -623,6 +630,11 @@ CFG_START = re.compile(r"\bcfg(?:_attr)?!?\s*\(")
 CFG_FEATURE = re.compile(r'\bfeature\s*=\s*"([^"]+)"')
 
 
+# Skip ordinary source in one search. The final alternative also catches
+# raw strings whose prefix cannot be identified from the quote alone.
+LITERAL_START = re.compile(r"//|/\*|[\"']|b?r#*\"")
+
+
 def blank_literals(text):
     """The text with comments and string and character literals turned to spaces, newlines kept, so braces
     and attributes can be matched by position in it while names are read from the original."""
@@ -633,7 +645,8 @@ def blank_literals(text):
             if out[k] != "\n":
                 out[k] = " "
 
-    while i < n:
+    while match := LITERAL_START.search(text, i):
+        i = match.start()
         c = text[i]
         if text.startswith("//", i):
             end = text.find("\n", i)

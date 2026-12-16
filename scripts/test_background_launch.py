@@ -1597,6 +1597,29 @@ class VirtualDisplayPolicyTests(unittest.TestCase):
 class LeaseLifetimeTests(unittest.TestCase):
     """WP9: every lease ends, by its limit, the launching run, the helper's death or the command's own end."""
 
+    def test_host_connection_stays_open_until_the_helper_accepts_the_grant(self):
+        for accepted in (True, False):
+            sender, receiver = socket.socketpair()
+            connection, host = socket.socketpair()
+            helper = mock.Mock()
+            with self.subTest(accepted=accepted), sender, receiver, connection, host:
+                def receipt():
+                    self.assertGreaterEqual(connection.fileno(), 0)
+                    _, fds, _, _ = socket.recv_fds(receiver, 4096, 1)
+                    self.assertEqual(len(fds), 1)
+                    os.close(fds[0])
+                    return '{"result":"ready"}' if accepted else ""
+
+                helper.stdout.readline.side_effect = receipt
+                with mock.patch.object(background_launch.select, "select", return_value=([helper.stdout], [], [])):
+                    if accepted:
+                        self.assertEqual(background_launch._transfer_grant(sender, {}, connection, helper),
+                                         {"result": "ready"})
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "failed after the grant"):
+                            background_launch._transfer_grant(sender, {}, connection, helper)
+                self.assertEqual(connection.fileno(), -1)
+
     def test_limit_default_carried_and_bounded_limits_refused_before_allocation(self):
         self.assertEqual(background_launch.DEFAULT_LIMIT, 30 * 60)
         self.assertEqual(background_launch.MAX_LIMIT,

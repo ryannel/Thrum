@@ -465,6 +465,22 @@ def _acquire(binary, owner, helper):
         time.sleep(.1)
 
 
+def _transfer_grant(ours, grant, conn, helper):
+    # Keep a live reference until the helper acknowledges receipt. Closing the
+    # only local descriptor while it is still in flight can lose the host
+    # connection on macOS, especially when several leases transfer at once.
+    try:
+        socket.send_fds(ours, [json.dumps(grant).encode()], [conn.fileno()])
+        if not select.select([helper.stdout], [], [], HELPER_WAIT)[0]:
+            raise RuntimeError("Timed out waiting for the virtual display helper's ready")
+        line = helper.stdout.readline()
+        if not line or json.loads(line).get("result") != "ready":
+            raise RuntimeError(f"Virtual display helper failed after the grant: {line!r}")
+    finally:
+        conn.close()
+    return json.loads(line)
+
+
 @contextmanager
 def virtual_display(base=None, *, existing=False, limit=None):
     """Hold one run area of the shared display until this outermost native command ends.
@@ -515,17 +531,9 @@ def virtual_display(base=None, *, existing=False, limit=None):
             print(line.rstrip(), file=sys.stderr, flush=True)
             raise DisplayDeferred(line.rstrip())
         grant, conn = _acquire(binary, owner, helper)
-        try:
-            socket.send_fds(ours, [json.dumps(grant).encode()], [conn.fileno()])
-        finally:
-            conn.close()
-        if not select.select([helper.stdout], [], [], HELPER_WAIT)[0]:
-            raise RuntimeError("Timed out waiting for the virtual display helper's ready")
-        line = helper.stdout.readline()
-        if not line or json.loads(line).get("result") != "ready":
-            raise RuntimeError(f"Virtual display helper failed after the grant: {line!r}")
+        receipt = _transfer_grant(ours, grant, conn, helper)
         lease_deadline = time.time() + limit
-        ready = {**{key: value for key, value in grant.items() if key != "result"}, **json.loads(line),
+        ready = {**{key: value for key, value in grant.items() if key != "result"}, **receipt,
                  "lease_deadline": round(lease_deadline, 3)}
         ready["selector"] = selector(grant["name"], grant["area"], grant["area_rect"])
         child.update(THRUM_DISPLAY=ready["selector"], THRUM_BACKGROUND="1",
