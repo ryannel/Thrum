@@ -86,25 +86,14 @@ class ExternalRules(unittest.TestCase):
         return [sys.executable, str(ROOT / "scripts/game_rules.py"), str(self.game)]
 
     def test_a_slow_declaration_probe(self):
-        # Overlap the real delay with the other cases. The check also emits
-        # a checked-game-rules package, so keep both Cargo directories separate.
-        build = Path(self.environment["CARGO_BUILD_BUILD_DIR"]) / "slow-probe"
-        environment = dict(self.environment, CARGO_BUILD_BUILD_DIR=str(build),
-                           CARGO_TARGET_DIR=str(self.scratch / "slow-build"))
+        # Keep the eleven-second delay, sharing intermediates with the other fixtures.
         self.manifest.write_text(self.manifest.read_text().replace(
             'name = "external-game"', 'name = "slow-declaration-game"'))
         self.root.write_text(self.root.read_text().replace(
             'thrum::Game::new("Checked")',
             'std::thread::sleep(std::time::Duration::from_secs(11));\n'
             '    thrum::Game::new("Checked")'))
-        with (self.game / "check.log").open("w") as output:
-            process = subprocess.Popen(self.source_check_command(), env=environment,
-                                       stdout=output, stderr=subprocess.STDOUT)
-        self.addClassCleanup(self.finish_slow_declaration_probe, process)
-
-    def finish_slow_declaration_probe(self, process):
-        code = process.wait()
-        self.assertEqual(code, 0, (self.game / "check.log").read_text())
+        self.check_source()
 
     def step(self, *diagnostics):
         result = subprocess.run(
