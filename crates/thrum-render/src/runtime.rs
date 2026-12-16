@@ -923,6 +923,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             return Ok(());
         }
         let contribution_hit_radiance = contribution.requests_ray_hit_radiance();
+        #[cfg(not(target_arch = "wasm32"))]
         let previous_ray_hit_radiance = self.scene.ray_hit_radiance;
         if contribution_hit_radiance {
             self.scene.ray_hit_radiance = true;
