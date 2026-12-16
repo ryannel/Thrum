@@ -1324,7 +1324,7 @@
     {
       "id": "WP4",
       "name": "A walker takes a jump, a drop and a ladder that the scene declared",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Correctness for the paths: a nav link is taken only where declared, open and attached, the same on every device. The navigation overlay shows nav links as clearly as Unreal Engine's navigation link view: a line or arc from end to end whose direction and state can be read at a glance.",
       "items": [
         {
@@ -1523,7 +1523,7 @@
           ],
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": "`route_links::`: 7 pass on Mac — Corner->Link (with 0 searches while off-mesh)->Corner->Arrived across jump/drop/ladder, closing mid-walk rerouting/NoWay, query filter link refusal and cost scaling on one mesh, coarse search under 0.5 link scale matching fine search cost, links_near listing usable attached links once, and stale/absent far-tile regression tests for both chasm jump and one-way ledge drop (route never emits an off-mesh Corner, waits at link.near, and crosses after rebuild and turn service). Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
+          "evidence": "`route_links::`: 7 pass on Mac \u2014 Corner->Link (with 0 searches while off-mesh)->Corner->Arrived across jump/drop/ladder, closing mid-walk rerouting/NoWay, query filter link refusal and cost scaling on one mesh, coarse search under 0.5 link scale matching fine search cost, links_near listing usable attached links once, and stale/absent far-tile regression tests for both chasm jump and one-way ledge drop (route never emits an off-mesh Corner, waits at link.near, and crosses after rebuild and turn service). Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
