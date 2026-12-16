@@ -706,7 +706,7 @@
     {
       "id": "WP10",
       "name": "A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for behaviour over time: a begun step ends exactly once and gives back what it took, on every device, and a print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -750,7 +750,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check-r3.log (routine_nesting:: tests pass including alongside_side_container_timeout_repeat_forever_and_first_tick_goto_no_way)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
@@ -954,8 +954,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check-r3.log (routine_spots:: tests pass including alongside_claim_transfers_spot_to_enclosing_routine_and_leave_frees_it)",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -1026,19 +1026,13 @@
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         }
       ],
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "findings": [
         {
-          "name": "A claiming step written alongside releases its spot on the tick it succeeds instead of passing the claim to the enclosing routine, and LeaveSpot alongside ignores the routine's spot",
+          "name": "Same-tick abortion of an awaiting claim leaks the spot in settle_act_pass, and LeaveSpot alongside inside an inner SubRoutine evicts the outer routine's spot into SpotLost",
           "item": "WP10.10",
-          "different": "Review 1 failed WP10.10 because Phase-2 claim completion stranded follow-on claims in ActOutbox and start_routine before act_character double-stepped ClaimAndGo into SpotLost; those are fixed, whereas the new side.rs executor stores an Alongside side claim on the popped leaf frame (immediately releasing it) instead of transferring it to the enclosing routine, and LeaveSpot on side never checks the enclosing routine's or character's held spots.",
-          "repeat": false
-        },
-        {
-          "name": "Alongside's side-stack executor misses container time limits once descended, fails Repeat::Forever side subroutines instead of waiting for next think, and fails first-tick GoTo on stale NoWay",
-          "item": "WP10.2",
-          "different": "Review 1 failed WP10.2 because Alongside ignored nested side steps and spot/move side steps altogether; side.rs now runs them, but its duplicated stack executor only checks time_limit on side.frames.last() (missing timed-out SubRoutine/FirstThatCan/Alongside ancestors and failing to interrupt their children), omits Repeat::Forever's wait-for-next-think after failure, and omits !first_tick on GoTo's RouteStatus::NoWay check.",
+          "different": "Review 1's consecutive Phase-2 claim stranding and Review 2's top-level Alongside transfer_side_spot / LeaveSpot bugs are resolved, but aborting a claiming step on the tick it requested a spot (such as Alongside main finishing on tick 1 while side requests ClaimSpot/ClaimAndGo, or start_routine interrupted before settle_act_pass) leaves the request in ActOutbox.claims after outbox.releases drains so settle_act_pass grants and leaks the spot, and side.rs's new spots.held_by fallback in LeaveSpot evicts an outer routine's held_spot from Spots without clearing active.held_spot, failing the outer routine with SpotLost on the next tick.",
           "repeat": false
         }
       ]

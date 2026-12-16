@@ -611,7 +611,7 @@
         {
           "verdict": "fail",
           "commit": "0fc64a432e5a7ca3821ee8a373db695ee994d25e",
-          "review": ".orchestrate/evidence/NPC/WP10-review.md",
+          "review": ".orchestrate/evidence/NPC/WP10-review-2.md",
           "items": {
             "WP10.1": "pass",
             "WP10.2": "fail",
@@ -655,6 +655,48 @@
             "turns": 1
           },
           "at": "2026-12-16T13:19:41Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "65a91914fbaa5afaca0789c8af3c3a218933bc88",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "pass",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "fail",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "Same-tick abortion of an awaiting claim leaks the spot in settle_act_pass, and LeaveSpot alongside inside an inner SubRoutine evicts the outer routine's spot into SpotLost",
+              "item": "WP10.10",
+              "different": "Review 1's consecutive Phase-2 claim stranding and Review 2's top-level Alongside transfer_side_spot / LeaveSpot bugs are resolved, but aborting a claiming step on the tick it requested a spot (such as Alongside main finishing on tick 1 while side requests ClaimSpot/ClaimAndGo, or start_routine interrupted before settle_act_pass) leaves the request in ActOutbox.claims after outbox.releases drains so settle_act_pass grants and leaks the spot, and side.rs's new spots.held_by fallback in LeaveSpot evicts an outer routine's held_spot from Spots without clearing active.held_spot, failing the outer routine with SpotLost on the next tick.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails review on one new verified Must Fix defect in `WP10.10` (`crates/thrum-npc/src/routine/exec.rs` and `side.rs`), while `WP10.2` now passes alongside `WP10.1`, `WP10.3`\u2013`WP10.9` and `WP10.11`\u2013`WP10.13`. All five Review-1 findings and Review-2's `WP10.2` side-stack lifecycle finding are resolved, and top-level multi-tick `Alongside` spot claims now transfer to the enclosing routine, but aborting a claiming step on the tick it requested a spot (for example when `Alongside.main` completes on tick 1 after `side` queued a `ClaimSpot` or `ClaimAndGo`) permanently leaks the spot because `settle_act_pass` drains `outbox.releases` before `spots.settle(&mut outbox.claims)`, and `LeaveSpot` written alongside inside an inner `SubRoutine` evicts an outer routine's `active.held_spot` from `Spots` via `spots.held_by` without clearing `active.held_spot`, failing the outer routine on the next tick with `SpotLost`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 9351140,
+            "output": 86020,
+            "turns": 1
+          },
+          "at": "2026-12-16T14:59:25Z"
         }
       ],
       "authorised": {
