@@ -47,7 +47,9 @@ fn trace(@builtin(global_invocation_id) id:vec3<u32>) {
 
 fn trace_texel(texel: vec2<u32>, depths: vec4<f32>, all_sky: bool, surface: bool) {
     let size=cloud.active_extent;
-    cloud_march_arm = u32(cloud.volume.w);
+    let volume_flags = u32(cloud.volume.w);
+    cloud_march_arm = volume_flags & 7u;
+    cloud_billow_detail = WEATHER_SHARED_KEYS && (volume_flags & 8u) == 0u;
     let sparse_stops = SPARSE_STOPS;
     let per_pixel = SURFACE_STOPS && !all_sky;
     let uv = select(cloud_texel_uv(texel), cloud_ground_texel_uv(texel), SURFACE_STOPS);

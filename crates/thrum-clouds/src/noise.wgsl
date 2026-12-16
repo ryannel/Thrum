@@ -39,9 +39,18 @@ fn shape(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(output);
     if any(id >= size) { return; }
     let uv = (vec3<f32>(id) + 0.5) / vec3<f32>(size);
-    let sum = 0.55 * billow(uv, 8, 50u) + 0.30 * billow(uv, 20, 53u)
-        + 0.15 * billow(uv, 50, 56u);
-    textureStore(output, id, vec4(clamp((sum - 0.22) / 0.56, 0.0, 1.0), 0.0, 0.0, 1.0));
+    let b8 = billow(uv, 8, 50u);
+    let b20 = billow(uv, 20, 53u);
+    let b50 = billow(uv, 50, 56u);
+    let sum = 0.55 * b8 + 0.30 * b20 + 0.15 * b50;
+    // Preserve `.r` for CPU/GPU threshold parity and pack individual Worley
+    // octaves (medium `.g`, fine `.b`, broad `.a`) into the remaining channels.
+    textureStore(output, id, vec4(
+        clamp((sum - 0.22) / 0.56, 0.0, 1.0),
+        clamp((b20 - 0.15) / 0.68, 0.0, 1.0),
+        clamp((b50 - 0.15) / 0.68, 0.0, 1.0),
+        clamp((b8 - 0.15) / 0.68, 0.0, 1.0),
+    ));
 }
 
 @compute @workgroup_size(4, 4, 4)
@@ -67,13 +76,13 @@ fn detail(@builtin(global_invocation_id) id: vec3<u32>) {
 @compute @workgroup_size(4, 4, 4)
 fn mip(@builtin(global_invocation_id) id: vec3<u32>) {
     if any(id >= textureDimensions(output)) { return; }
-    var value = 0.0;
+    var value = vec4(0.0);
     for (var z = 0; z <= 1; z++) {
         for (var y = 0; y <= 1; y++) {
             for (var x = 0; x <= 1; x++) {
-                value += textureLoad(finer, vec3<i32>(id) * 2 + vec3(x, y, z), 0).r;
+                value += textureLoad(finer, vec3<i32>(id) * 2 + vec3(x, y, z), 0);
             }
         }
     }
-    textureStore(output, id, vec4(value * 0.125, 0.0, 0.0, 1.0));
+    textureStore(output, id, value * 0.125);
 }

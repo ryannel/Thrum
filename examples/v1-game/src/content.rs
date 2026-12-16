@@ -121,6 +121,8 @@ pub fn apply_cloud_quality(host: &mut Host) -> Result<(), CloudQualityError> {
         // 1 switches one cloud source off at a time, 60 ticks each; 3 removes
         // one more of the sky march's sources every 120 ticks (diagnostic).
         ("THRUM_CLOUD_COST_ATTRIBUTION", "cloud cost attribution"),
+        // 0 legacy control (WP52 disabled), 1 default multi-scale billow detail.
+        ("THRUM_CLOUD_BILLOW_DETAIL", "cloud billow detail"),
     ] {
         let Ok(text) = launch_value(variable) else {
             continue;

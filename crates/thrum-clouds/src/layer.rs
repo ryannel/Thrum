@@ -163,6 +163,21 @@ enum Stops {
     SparseSky,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BillowDetail {
+    Disabled,
+    Enabled,
+}
+
+impl BillowDetail {
+    fn flag_offset(self) -> f32 {
+        match self {
+            Self::Enabled => 0.0,
+            Self::Disabled => 8.0,
+        }
+    }
+}
+
 pub(crate) struct Layer {
     quality: Quality,
     environment: EnvironmentProducts,
@@ -194,6 +209,7 @@ pub(crate) struct Layer {
     cost_arm: (crate::shade::CostArm, bool),
     /// The march attribution's arm (WP47.1); production otherwise.
     march_arm: crate::shade::MarchArm,
+    billow_detail: BillowDetail,
     #[cfg(not(target_arch = "wasm32"))]
     resize_bindings: resize::Bindings,
     compose_group: wgpu::BindGroup,
@@ -425,6 +441,15 @@ impl Layer {
         self
     }
 
+    /// Enable or disable WP52's multi-scale billow detail and edge correction.
+    pub(crate) fn set_billow_detail(&mut self, detail: BillowDetail) -> &mut Self {
+        if self.billow_detail != detail {
+            self.billow_detail = detail;
+            self.invalidate();
+        }
+        self
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "physical data narrows relative to the cloud anchor"
@@ -606,8 +631,9 @@ impl Layer {
                 (anchor[0] - weather.volume.anchor[0]) as f32,
                 (anchor[1] - weather.volume.anchor[1]) as f32,
                 model.puff_erosion as f32,
-                // The march attribution's arm, read only by the view march.
-                self.march_arm.word(),
+                // Bits 0..3 hold the march attribution arm (0..=5); bit 3 (+8)
+                // disables WP52's multi-scale billow detail for matched A/B timing.
+                self.march_arm.word() + self.billow_detail.flag_offset(),
             ],
             puff_noise: crate::noise::heaped_noise(anchor, self.local_volumes),
             // The fourth word is the cost attribution's land arm: 0 production,

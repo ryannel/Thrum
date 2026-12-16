@@ -469,6 +469,7 @@ impl SceneContribution for Shade {
             // selection, still takes effect from the next recording.
             self.apply_reader();
             self.apply_local_light();
+            self.apply_billow_detail();
         } else {
             self.apply_quality();
         }

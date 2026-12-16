@@ -1,6 +1,7 @@
 // Run the tap code at one cache node. The footprint is the view's at the
 // node's distance, as the taps it stands in for would use.
 fn cloud_light_cache_fill_node(volume_point: vec3<f32>, word: u32) {
+    cloud_billow_detail = WEATHER_SHARED_KEYS && (u32(cloud.volume.w) & 8u) == 0u;
     let point = volume_point - vec3(cloud.volume.x, 0.0, cloud.volume.y);
     let drift = vec3(cloud.drift.x, 0.0, cloud.drift.y);
     let camera = atmosphere.camera_altitude.xyz - drift + vec3(cloud.volume.x, 0.0, cloud.volume.y);

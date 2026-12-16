@@ -14,6 +14,8 @@ pub(super) const ATTRIBUTION: &str = "cloud cost attribution";
 pub(super) const LOCAL_LIGHT: &str = "cloud local light";
 /// Weather seconds before the local light cache refreshes unchanged light.
 pub(super) const LOCAL_LIGHT_AGE: &str = "cloud local light age";
+/// Multi-scale billow detail and wispy edge breakup (0 legacy control, 1 default).
+pub(super) const BILLOW_DETAIL: &str = "cloud billow detail";
 /// Ticks each reader holds when the diagnostic selection alternates them.
 const ALTERNATE_TICKS: u64 = 120;
 const SCALE: &str = "cloud layer scale";
@@ -94,6 +96,15 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
             QualityInvalidation::None,
         )
     });
+    let billow_detail = coarse_levels.then(|| {
+        knob(
+            BILLOW_DETAIL,
+            "Multi-scale billow relief and wispy edge breakup: 0 legacy control, 1 default",
+            1,
+            0..=1,
+            QualityInvalidation::None,
+        )
+    });
     settings(
         std::iter::once(age(WEATHER))
             .chain(SUN.map(age))
@@ -101,6 +112,7 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
             .chain(local_light)
             .chain(local_light_age)
             .chain(attribution)
+            .chain(billow_detail)
             .collect(),
     )
 }
@@ -257,9 +269,32 @@ impl Shade {
         }
     }
 
+    /// Select WP52's multi-scale billow detail and wispy edge correction.
+    pub(super) fn apply_billow_detail(&mut self) {
+        let detail = self
+            .quality
+            .knobs()
+            .iter()
+            .find(|knob| knob.name == BILLOW_DETAIL)
+            .map(|knob| knob.value);
+        if let Some((layer, enabled)) = self
+            .gpu
+            .as_mut()
+            .and_then(|gpu| gpu.sky.as_mut())
+            .zip(detail)
+        {
+            layer.set_billow_detail(if enabled != 0 {
+                crate::layer::BillowDetail::Enabled
+            } else {
+                crate::layer::BillowDetail::Disabled
+            });
+        }
+    }
+
     pub(super) fn apply_quality(&mut self) {
         self.apply_reader();
         self.apply_local_light();
+        self.apply_billow_detail();
         let Some(gpu) = &mut self.gpu else {
             return;
         };

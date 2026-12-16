@@ -403,6 +403,7 @@ impl Layer {
                 trace_group,
                 cost_arm: (crate::shade::CostArm::Production, false),
                 march_arm: crate::shade::MarchArm::Production,
+                billow_detail: super::BillowDetail::Enabled,
                 #[cfg(not(target_arch = "wasm32"))]
                 resize_bindings,
                 compose_group,
