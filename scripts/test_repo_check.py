@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -43,6 +44,33 @@ class RuleProfile(unittest.TestCase):
                 self.assertEqual(meta.call_args.args[1], ())
                 self.assertEqual(rules.call_args.args[-1], ())
                 self.assertEqual((folder / "checked-rules/expected").read_text(), "expected\n")
+
+    def test_refusal_probes_share_dependencies_but_each_compiles_its_own_library(self):
+        names, builds = {}, set()
+
+        def lint(path, target, profile, directory):
+            name = tomllib.loads(path.read_text())["lib"]["name"]
+            source = (path.parent / "src/lib.rs").read_text()
+            self.assertEqual(names.setdefault(name, source), source)
+            self.assertTrue(path.with_name("clippy.toml").is_file())
+            builds.add(directory)
+            if source == "refused" and target == "native" and profile == "dev":
+                return 1, "expected refusal"
+            return 0, "pass"
+
+        with tempfile.TemporaryDirectory() as work, patch.object(sim2d_profile, "ROOT", Path(work)):
+            fixture = Path(work) / ".config/sim2d-profile/fixtures.toml"
+            fixture.parent.mkdir(parents=True)
+            fixture.write_text('baseline = "allowed"\n[cases.bad]\nsource = "refused"\n'
+                               'target = "native"\nprofile = "dev"\ndiagnostic = "expected refusal"\n')
+            with patch.object(sim2d_profile, "clippy", side_effect=lint):
+                self.assertEqual(12, len(sim2d_profile.controls()))
+            self.assertEqual({"allowed", "refused"}, set(names.values()))
+            self.assertEqual(1, len(builds))
+            with patch.object(sim2d_profile, "clippy", return_value=(0, "pass")):
+                with self.assertRaisesRegex(RuntimeError, "expected refusal"):
+                    sim2d_profile.controls()
+            self.assertEqual([], list((Path(work) / "tmp/sim2d").iterdir()))
 
     def test_only_ordinary_rules_share_clippy_across_all_targets_and_profiles(self):
         packages = {

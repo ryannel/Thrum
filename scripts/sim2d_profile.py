@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import tomllib
 from sdk_release_name import sdk_package_name
 
@@ -157,16 +158,25 @@ def check(*, headless=False):
 
 
 def controls():
-    """Every package starts from the same passing manifest, config and source."""
+    """Each control has its own source, Clippy configuration and Cargo target name."""
     fixtures = tomllib.loads((ROOT / ".config/sim2d-profile/fixtures.toml").read_text())
-    scratch = ROOT / "tmp/sim2d/profile-controls"
-    scratch.mkdir(parents=True, exist_ok=True)
-    baseline = fixtures["baseline"]
+    parent = ROOT / "tmp/sim2d"
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="profile-controls-", dir=parent) as scratch:
+        return control_rows(fixtures, Path(scratch))
+
+
+def control_rows(fixtures, scratch):
+    # Reuse thrum-core once per target and profile. Distinct library names
+    # force Clippy to check each source even under an identical package name.
+    builds_dir = scratch / "target"
+    cases = {"passing": {"source": fixtures["baseline"]}, **fixtures["cases"]}
     rows = []
-    for name, case in {"passing": {"source": baseline}, **fixtures["cases"]}.items():
-        directory = scratch / name
+    for index, (name, case) in enumerate(cases.items()):
+        directory = scratch / "cases" / name
         (directory / "src").mkdir(parents=True, exist_ok=True)
         manifest = ('[workspace]\n[package]\nname = "profile-control"\nversion = "0.0.0"\nedition = "2024"\n'
+                    f'[lib]\nname = "profile_control_{index}"\n'
                     '[dependencies]\nthrum-core = { path = "' + str(ROOT / "crates/thrum-core") + '" }\n')
         if name == "dependency":
             manifest += 'thrum-network = { path = "' + str(ROOT / "crates/thrum-network") + '" }\n'
@@ -184,7 +194,7 @@ def controls():
             raise RuntimeError(f"{name}: fixture requires an unchecked target or profile")
         builds = product(TARGETS, PROFILES) if name == "passing" or "target" in case else [("native", "dev")]
         for target, profile in builds:
-            code, output = (1, "\n".join(errors)) if errors else clippy(path, target, profile)
+            code, output = (1, "\n".join(errors)) if errors else clippy(path, target, profile, builds_dir)
             should_refuse = target == refusal_target and refusal_profile in (None, profile)
             expected = case.get("diagnostic") if should_refuse else None
             label = f"{name} [{target}, {profile}]"
