@@ -20,7 +20,7 @@ use super::{
     cursor::{ActiveRoutine, AfterExit, Cursor, ExitState, FrameState, PendingStart, SideStack},
     record::{ActiveStepRecord, Doing, EndedRecord, ExitRecord, RunningRecord},
     side::{close_side_if_active, finish_side_claims, run_side_steps},
-    steps::run_move_or_claim_leaf,
+    steps::{enclosing_subroutine_depth, run_move_or_claim_leaf},
     types::{
         CustomStepCtx, EndStepCtx, Ending, ExitActivity, FailReason, Repeat, RoutineFailure,
         RoutineId, RoutineSet, StartRefused, Step, StepKind, StepOutcome, StepView,
@@ -255,12 +255,19 @@ pub fn think_with_routine_and_holds<State, Val>(
         .map(|(h, _)| h);
     if body_holder.is_some() || cursor.holds_choice() {
         choice.changed = false;
+        if body_holder.is_some() {
+            // Keep Wake::LetGo armed so the character scores on its first think pass after
+            // release regardless of cadence, with no commitment bonus or minimum stay.
+            choice.wake = Some(Wake::LetGo);
+        }
         if !choice.due(mind.cadence, tick) {
             return false;
         }
         let elapsed = tick.saturating_sub(choice.last);
         choice.last = tick;
-        choice.wake = None;
+        if body_holder.is_none() {
+            choice.wake = None;
+        }
         cursor.last_think_tick = tick;
         if let Some(why) = why {
             let reason = if let Some(holder) = body_holder {
@@ -442,6 +449,9 @@ pub fn interrupt_held_body<Ctx, Char, State, Val, Evt>(
     if state.cursor.active.is_some() {
         let _ = end_whole_routine(routines, input, state, Ending::Interrupted, false);
     }
+    if let Some(ch) = state.choice.as_deref_mut() {
+        ch.wake = Some(Wake::LetGo);
+    }
     state.cursor.exit = None;
     state.cursor.pending_start = None;
     state.cursor.step_holding_choice = false;
@@ -489,6 +499,9 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
     {
         if state.cursor.active.is_some() {
             let _ = end_whole_routine(routines, input, state, Ending::Interrupted, false);
+        }
+        if let Some(ch) = state.choice.as_deref_mut() {
+            ch.wake = Some(Wake::LetGo);
         }
         state.cursor.exit = None;
         state.cursor.pending_start = None;
@@ -567,7 +580,7 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
         }
         if state.cursor.active.is_none()
             && let Some(ch) = state.choice.as_deref()
-            && ch.wake != Some(Wake::Done)
+            && !matches!(ch.wake, Some(Wake::Done | Wake::LetGo))
             && let Some(opt) = ch.option
             && routines.has_option(opt)
         {
@@ -742,31 +755,42 @@ pub fn finish_character_hold<Ctx, Char, State, Val, Evt>(
         return;
     };
     let step = resolve_step(routines, active_ref.routine, &active_ref.frames);
-    let complete_now = match &step.kind {
-        StepKind::HoldBody { .. } => true,
+    let sub_depth = enclosing_subroutine_depth(routines, active_ref);
+    let (complete_now, is_hold_body) = match &step.kind {
+        StepKind::HoldBody { .. } => (true, true),
         StepKind::PickUp { arrival, .. } => {
             let arrived = (input.entity_place)(target)
                 .is_some_and(|place| (input.position - place).length() <= *arrival);
             if arrived {
                 state.outbox.hold_attaches.push((input.character, target));
-                true
+                (true, false)
             } else {
-                false
+                (false, false)
             }
         }
-        _ => false,
+        _ => (false, false),
     };
     if complete_now {
-        if let Some(leaf) = state
-            .cursor
-            .active
-            .as_mut()
-            .and_then(|a| a.frames.last_mut())
-        {
-            if let Some(ex) = leaf.extra.as_deref_mut() {
-                ex.target_entity = None;
+        if let Some(active) = state.cursor.active.as_mut() {
+            if let Some(leaf) = active.frames.last_mut() {
+                if let Some(ex) = leaf.extra.as_deref_mut() {
+                    ex.target_entity = None;
+                }
+                leaf.prune_extra();
             }
-            leaf.prune_extra();
+            let prev = if is_hold_body {
+                active.set_held_body(sub_depth, target)
+            } else {
+                active.set_carried(sub_depth, target)
+            };
+            if let Some(prev) = prev
+                && prev != target
+            {
+                state
+                    .outbox
+                    .hold_releases
+                    .push((input.character, prev, input.position));
+            }
         }
         finish_leaf(routines, input, state, Ending::Succeeded);
         if state.cursor.active.is_some() && state.cursor.exit.is_none() {
@@ -917,6 +941,47 @@ pub(super) fn release_pending_spot<State, Evt>(
     }
 }
 
+fn release_frame_owned_holds<State, Evt>(
+    frame: &mut FrameState<State>,
+    character: Entity,
+    position: Vector3,
+    outbox: &mut ActOutbox<Evt>,
+) {
+    if let Some(ex) = frame.extra.as_deref_mut() {
+        if let Some(thing) = ex.carried.take() {
+            outbox.hold_releases.push((character, thing, position));
+        }
+        if let Some(body) = ex.held_body.take() {
+            outbox.hold_releases.push((character, body, position));
+        }
+    }
+    frame.prune_extra();
+}
+
+pub(super) fn effective_carried<State, Val>(
+    active: Option<&ActiveRoutine<State, Val>>,
+    holds: Option<&Holds>,
+    character: Entity,
+) -> Option<Entity> {
+    active
+        .and_then(ActiveRoutine::effective_carried)
+        .or_else(|| holds.and_then(|h| h.rule_carried_by(character)))
+}
+
+pub(super) fn effective_held_body<State, Val>(
+    active: Option<&ActiveRoutine<State, Val>>,
+    holds: Option<&Holds>,
+    character: Entity,
+) -> Option<Entity> {
+    active
+        .and_then(ActiveRoutine::effective_held_body)
+        .or_else(|| {
+            holds
+                .and_then(|h| h.rule_held_body_by(character))
+                .map(|e| e.target)
+        })
+}
+
 fn release_pending_hold<State, Evt>(
     frame: &FrameState<State>,
     character: Entity,
@@ -1044,6 +1109,8 @@ fn begin_routine<State: Default, Val>(
         started_tick: tick,
         rule_started,
         held_spot: None,
+        carried: None,
+        held_body: None,
         value,
         frames: vec![FrameState::new(0, tick)],
     });
@@ -1076,10 +1143,8 @@ pub(super) fn make_view<'a, Ctx, State, Val>(
         about_place: about_place(active.about, input),
         spot,
         spot_place,
-        carried: holds.and_then(|h| h.carried_by(input.character)),
-        held_body: holds
-            .and_then(|h| h.held_body_by(input.character))
-            .map(|e| e.target),
+        carried: effective_carried(Some(active), holds, input.character),
+        held_body: effective_held_body(Some(active), holds, input.character),
         link: None,
         gate: None,
         value: &active.value,
@@ -1494,10 +1559,8 @@ where
             let spot = active.effective_spot();
             let spot_place = spot.and_then(|s| input.spots.pose(s).map(|(p, _)| p));
             let about_pos = about_place(active.about, input);
-            let carried = holds.and_then(|h| h.carried_by(input.character));
-            let held_body = holds
-                .and_then(|h| h.held_body_by(input.character))
-                .map(|e| e.target);
+            let carried = effective_carried(Some(active), holds, input.character);
+            let held_body = effective_held_body(Some(active), holds, input.character);
             let ticks_since = active.frames[leaf_idx]
                 .last_run_tick
                 .map_or(0, |last| input.tick.saturating_sub(last));
@@ -1777,10 +1840,8 @@ pub(super) fn ending_context<Ctx, State, Val>(
         about_pos: about_place(active.about, input),
         spot,
         spot_place: spot.and_then(|s| input.spots.pose(s).map(|(p, _)| p)),
-        carried: holds.and_then(|h| h.carried_by(input.character)),
-        held_body: holds
-            .and_then(|h| h.held_body_by(input.character))
-            .map(|e| e.target),
+        carried: effective_carried(Some(active), holds, input.character),
+        held_body: effective_held_body(Some(active), holds, input.character),
         link: None,
         gate: None,
     }
@@ -1839,7 +1900,7 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
         let Some(active) = state.cursor.active.as_mut() else {
             return;
         };
-        let Some(frame) = active.frames.pop() else {
+        let Some(mut frame) = active.frames.pop() else {
             return;
         };
         let mut path: Vec<u16> = active.frames.iter().map(|f| f.step_slot).collect();
@@ -1861,6 +1922,7 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
         if let Some(spot) = frame.held_spot {
             state.outbox.releases.push((input.character, spot));
         }
+        release_frame_owned_holds(&mut frame, input.character, input.position, state.outbox);
 
         let ectx = ending_context(active, input, state.holds);
         let mut value = std::mem::take(&mut active.value);
@@ -1889,45 +1951,18 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
         }
 
         if active.frames.is_empty() {
-            let routine = routines.get(active.routine).expect("declared routine");
-            if ending == Ending::Succeeded {
-                let next_slot = frame.step_slot + 1;
-                if usize::from(next_slot) < routine.steps.len() {
-                    active.frames.push(FrameState::new(next_slot, input.tick));
-                    if let Some(exit) = leaf_exit {
-                        begin_exit(
-                            state.cursor,
-                            state.wants,
-                            exit,
-                            input.tick,
-                            AfterExit::ContinueRoutine,
-                        );
-                    }
-                    return;
-                }
-            }
-            let held_spot = active.held_spot.take();
-            if let Some(s) = held_spot {
-                state.outbox.releases.push((input.character, s));
-            }
-            let finished = state.cursor.active.take().expect("active");
-            emit_routine_ended(
+            finish_root_routine(
                 routines,
                 input,
-                &finished,
-                (ending, failing_step_index, failing_step_name, held_spot),
                 state,
-                true,
+                (
+                    frame.step_slot,
+                    ending,
+                    failing_step_index,
+                    failing_step_name,
+                    leaf_exit,
+                ),
             );
-            if let Some(exit) = leaf_exit {
-                begin_exit(
-                    state.cursor,
-                    state.wants,
-                    exit,
-                    input.tick,
-                    AfterExit::StartNext,
-                );
-            }
             return;
         }
 
@@ -1953,6 +1988,12 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
                     if let Some(s) = active.frames[parent_depth].held_spot.take() {
                         state.outbox.releases.push((input.character, s));
                     }
+                    release_frame_owned_holds(
+                        &mut active.frames[parent_depth],
+                        input.character,
+                        input.position,
+                        state.outbox,
+                    );
                     active.frames[parent_depth].repeats_done += 1;
                     let repeats_done = active.frames[parent_depth].repeats_done;
                     let keep_repeating = match *repeat {
@@ -1976,6 +2017,12 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
                     if let Some(s) = active.frames[parent_depth].held_spot.take() {
                         state.outbox.releases.push((input.character, s));
                     }
+                    release_frame_owned_holds(
+                        &mut active.frames[parent_depth],
+                        input.character,
+                        input.position,
+                        state.outbox,
+                    );
                     match *repeat {
                         Repeat::Times(_) => {}
                         Repeat::UntilFails => ending = Ending::Succeeded,
@@ -2027,6 +2074,78 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
     }
 }
 
+fn finish_root_routine<Ctx, Char, State, Val, Evt>(
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    input: &ActInput<'_, Ctx>,
+    state: &mut ActState<'_, Char, State, Val, Evt>,
+    info: (u16, Ending, u16, &'static str, Option<ExitActivity>),
+) where
+    State: Default,
+{
+    let (step_slot, ending, failing_step_index, failing_step_name, leaf_exit) = info;
+    let active = state.cursor.active.as_mut().expect("active");
+    let routine = routines.get(active.routine).expect("declared routine");
+    if ending == Ending::Succeeded {
+        let next_slot = step_slot + 1;
+        if usize::from(next_slot) < routine.steps.len() {
+            active.frames.push(FrameState::new(next_slot, input.tick));
+            if let Some(exit) = leaf_exit {
+                begin_exit(
+                    state.cursor,
+                    state.wants,
+                    exit,
+                    input.tick,
+                    AfterExit::ContinueRoutine,
+                );
+            }
+            return;
+        }
+    }
+    let held_spot = active.held_spot.take();
+    if let Some(s) = held_spot {
+        state.outbox.releases.push((input.character, s));
+    }
+    let carried = active.carried.take();
+    if let Some(c) = carried {
+        state
+            .outbox
+            .hold_releases
+            .push((input.character, c, input.position));
+    }
+    let held_body = active.held_body.take();
+    if let Some(b) = held_body {
+        state
+            .outbox
+            .hold_releases
+            .push((input.character, b, input.position));
+    }
+    let finished = state.cursor.active.take().expect("active");
+    emit_routine_ended(
+        routines,
+        input,
+        &finished,
+        (
+            ending,
+            failing_step_index,
+            failing_step_name,
+            held_spot,
+            carried,
+            held_body,
+        ),
+        state,
+        true,
+    );
+    if let Some(exit) = leaf_exit {
+        begin_exit(
+            state.cursor,
+            state.wants,
+            exit,
+            input.tick,
+            AfterExit::StartNext,
+        );
+    }
+}
+
 fn interrupt_below<Ctx, Char, State, Val, Evt>(
     routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
     input: &ActInput<'_, Ctx>,
@@ -2041,7 +2160,7 @@ fn interrupt_below<Ctx, Char, State, Val, Evt>(
             return;
         }
         let active = state.cursor.active.as_mut().expect("active");
-        let frame = active.frames.pop().expect("frame");
+        let mut frame = active.frames.pop().expect("frame");
         let mut path: Vec<u16> = active.frames.iter().map(|f| f.step_slot).collect();
         path.push(frame.step_slot);
         let step = resolve_step_by_slots(routines, active.routine, &path);
@@ -2050,6 +2169,7 @@ fn interrupt_below<Ctx, Char, State, Val, Evt>(
         if let Some(s) = frame.held_spot {
             state.outbox.releases.push((input.character, s));
         }
+        release_frame_owned_holds(&mut frame, input.character, input.position, state.outbox);
         let ectx = ending_context(active, input, state.holds);
         let mut value = std::mem::take(&mut active.value);
         close_side_if_active(step, &frame, input, &ectx, &mut value, state);
@@ -2093,8 +2213,10 @@ where
     let mut leaf_step_index = 0_u16;
     let mut leaf_step_name = "";
     let held_spot = finished.effective_spot();
+    let carried = finished.effective_carried();
+    let held_body = finished.effective_held_body();
 
-    while let Some(frame) = finished.frames.pop() {
+    while let Some(mut frame) = finished.frames.pop() {
         let mut path: Vec<u16> = finished.frames.iter().map(|f| f.step_slot).collect();
         path.push(frame.step_slot);
         let step = resolve_step_by_slots(routines, finished.routine, &path);
@@ -2111,6 +2233,7 @@ where
         if let Some(s) = frame.held_spot {
             state.outbox.releases.push((input.character, s));
         }
+        release_frame_owned_holds(&mut frame, input.character, input.position, state.outbox);
         let ectx = ending_context(&finished, input, state.holds);
         close_side_if_active(step, &frame, input, &ectx, &mut finished.value, state);
         if frame.crossing().is_some() {
@@ -2138,12 +2261,31 @@ where
     if let Some(s) = finished.held_spot.take() {
         state.outbox.releases.push((input.character, s));
     }
+    if let Some(c) = finished.carried.take() {
+        state
+            .outbox
+            .hold_releases
+            .push((input.character, c, input.position));
+    }
+    if let Some(b) = finished.held_body.take() {
+        state
+            .outbox
+            .hold_releases
+            .push((input.character, b, input.position));
+    }
 
     emit_routine_ended(
         routines,
         input,
         &finished,
-        (ending, leaf_step_index, leaf_step_name, held_spot),
+        (
+            ending,
+            leaf_step_index,
+            leaf_step_name,
+            held_spot,
+            carried,
+            held_body,
+        ),
         state,
         notify_choice,
     );
@@ -2154,51 +2296,22 @@ fn emit_routine_ended<Ctx, Char, State, Val, Evt>(
     routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
     input: &ActInput<'_, Ctx>,
     finished: &ActiveRoutine<State, Val>,
-    info: (Ending, u16, &'static str, Option<SpotRef>),
+    info: (
+        Ending,
+        u16,
+        &'static str,
+        Option<SpotRef>,
+        Option<Entity>,
+        Option<Entity>,
+    ),
     state: &mut ActState<'_, Char, State, Val, Evt>,
     notify_choice: bool,
 ) {
-    let (ending, step_index, step_name, held_spot) = info;
+    let (ending, step_index, step_name, held_spot, carried, held_body) = info;
     let at_step = match ending {
         Ending::Succeeded => None,
         Ending::Failed(_) | Ending::TimedOut | Ending::Interrupted => Some(step_name),
     };
-    let carried = state
-        .holds
-        .and_then(|h| h.carry_entry_by(input.character))
-        .filter(|e| e.routine_depth.is_some())
-        .map(|e| {
-            let already_releasing = state
-                .outbox
-                .hold_releases
-                .iter()
-                .any(|&(h, t, _)| h == input.character && t == e.target);
-            if !already_releasing {
-                state
-                    .outbox
-                    .hold_releases
-                    .push((input.character, e.target, input.position));
-            }
-            e.target
-        });
-    let held_body = state
-        .holds
-        .and_then(|h| h.held_body_by(input.character))
-        .filter(|e| e.routine_depth.is_some())
-        .map(|e| {
-            let already_releasing = state
-                .outbox
-                .hold_releases
-                .iter()
-                .any(|&(h, t, _)| h == input.character && t == e.target);
-            if !already_releasing {
-                state
-                    .outbox
-                    .hold_releases
-                    .push((input.character, e.target, input.position));
-            }
-            e.target
-        });
     state.outbox.ended.push(RoutineEnded {
         character: input.character,
         routine: finished.routine,
@@ -2295,11 +2408,8 @@ fn fill_doing<Ctx, Char, State, Val, Evt>(
             None
         },
     });
-    let carried = state.holds.and_then(|h| h.carried_by(input.character));
-    let held_body = state
-        .holds
-        .and_then(|h| h.held_body_by(input.character))
-        .map(|e| e.target);
+    let carried = effective_carried(cursor.active.as_ref(), state.holds, input.character);
+    let held_body = effective_held_body(cursor.active.as_ref(), state.holds, input.character);
     doing.running = cursor.active.as_ref().map(|active| {
         let routine = routines.get(active.routine).expect("declared routine");
         let mut steps = Vec::with_capacity(active.frames.len());

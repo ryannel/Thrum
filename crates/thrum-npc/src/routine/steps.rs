@@ -33,18 +33,26 @@ pub(super) fn resolve_entity_target<Ctx, Val>(
     }
 }
 
-pub(super) fn enclosing_routine_depth<Ctx, Char, State, Val, Evt>(
+pub(super) fn enclosing_subroutine_depth<Ctx, Char, State, Val, Evt>(
     routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
     active: &ActiveRoutine<State, Val>,
-) -> u8 {
+) -> Option<usize> {
     let len = active.frames.len();
     for depth in (0..len.saturating_sub(1)).rev() {
         let s = resolve_step_at(routines, active.routine, &active.frames, depth);
         if matches!(s.kind, StepKind::SubRoutine { .. }) {
-            return u8::try_from(depth + 1).unwrap_or(u8::MAX);
+            return Some(depth);
         }
     }
-    0
+    None
+}
+
+pub(super) fn enclosing_routine_depth<Ctx, Char, State, Val, Evt>(
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    active: &ActiveRoutine<State, Val>,
+) -> u8 {
+    enclosing_subroutine_depth(routines, active)
+        .map_or(0, |depth| u8::try_from(depth + 1).unwrap_or(u8::MAX))
 }
 
 pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
@@ -157,15 +165,16 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
             },
         ),
         StepKind::PutDown { at_held_spot } => {
-            if let Some(entry) = holds.and_then(|h| h.carry_entry_by(input.character)) {
+            let thing = active
+                .take_effective_carried()
+                .or_else(|| holds.and_then(|h| h.rule_carried_by(input.character)));
+            if let Some(thing) = thing {
                 let place = if *at_held_spot {
                     spot_place.unwrap_or(input.position)
                 } else {
                     input.position
                 };
-                outbox
-                    .hold_releases
-                    .push((input.character, entry.target, place));
+                outbox.hold_releases.push((input.character, thing, place));
             }
             LeafTick::Ended(Ending::Succeeded)
         }
@@ -200,10 +209,15 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
             LeafTick::Running
         }
         StepKind::LetGo => {
-            if let Some(entry) = holds.and_then(|h| h.held_body_by(input.character)) {
+            let body = active.take_effective_held_body().or_else(|| {
+                holds
+                    .and_then(|h| h.rule_held_body_by(input.character))
+                    .map(|e| e.target)
+            });
+            if let Some(body) = body {
                 outbox
                     .hold_releases
-                    .push((input.character, entry.target, input.position));
+                    .push((input.character, body, input.position));
             }
             LeafTick::Ended(Ending::Succeeded)
         }
@@ -495,6 +509,14 @@ fn run_pick_up_leaf<Ctx, Char, State, Val, Evt>(
             ex.target_entity = None;
         }
         active.frames[leaf_idx].prune_extra();
+        let sub_depth = enclosing_subroutine_depth(routines, active);
+        if let Some(prev) = active.set_carried(sub_depth, thing)
+            && prev != thing
+        {
+            outbox
+                .hold_releases
+                .push((input.character, prev, input.position));
+        }
         outbox.hold_attaches.push((input.character, thing));
         return LeafTick::Ended(Ending::Succeeded);
     }

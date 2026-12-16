@@ -1075,8 +1075,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "4 crossing:: tests pass (including declared_crossing_runs_support_and_nested_containers_and_gate_waits_for_at_stop_with_stop_want): all engine steps and nested SubRoutine/FirstThatCan/Alongside containers run inside declared crossings/gates; declared gate routines wait for gate.at_stop and set Want::Stop while active; default crossings/gates, failure/timeout propagation, depth-4+crossing refusal, and exit-in-crossing refusal verified.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
@@ -1097,8 +1097,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "4 carry:: tests pass (including carry_arrival_tick_view_and_doing_put_down_abort_consecutive_and_subroutine): routine-owned carried tracked on ActiveRoutine/FrameExtra so arrival-tick StepView.carried and Doing.running.carried are Some(thing), RoutineEnded.carried is None after PutDown and on pre-arrival abort, consecutive PickUp and SubRoutine exits release cleanly with zero leaks in Holds, plus parallel entity-order ties, despawn, rule API, and world-state encoding.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
@@ -1171,8 +1171,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "4 errand:: tests + `npc_conformance.py errand --target mac-metal` pass (.orchestrate/evidence/NPC/WP11/errand-mac-metal.json, timeline_sha256 21326457eebb0bf1bc8914afda66e608dd782be1938a3bade5a7794ba6852a07, release & debug straight/rewind/parallel match 160 re-retained digests; intent_for_game_moved_ticks=0 with double-mover guard; all earlier traces unchanged). Inspection in .orchestrate/evidence/NPC/WP11/WP11.6-why-errand.txt verifies steady-state (#3 tick 55, #1 tick 45, #7 tick 54) and transition ticks (#0 tick 5 shows carrying load 1, #0 tick 62/63 clean mover handoff, #0 tick 64 Flee has no stale carry).",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
@@ -1201,7 +1201,7 @@
           ],
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": "`npc_conformance.py errand --target chrome-webgpu` passes (.orchestrate/evidence/NPC/WP11/errand-chrome-webgpu.json): Wasm release straight and rewind runs reproduce all 160 retained digests bit for bit (timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6).",
+          "evidence": "`npc_conformance.py errand --target chrome-webgpu` passes (.orchestrate/evidence/NPC/WP11/errand-chrome-webgpu.json): Wasm release straight and rewind runs reproduce all 160 re-retained digests bit for bit (timeline_sha256 21326457eebb0bf1bc8914afda66e608dd782be1938a3bade5a7794ba6852a07).",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
@@ -1230,7 +1230,7 @@
           ],
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": "`npc_conformance.py errand --target ios-sim` passes (.orchestrate/evidence/NPC/WP11/errand-ios-sim.json): simulator release straight and rewind runs reproduce all 160 retained digests bit for bit (timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6). Function only.",
+          "evidence": "`npc_conformance.py errand --target ios-sim` passes (.orchestrate/evidence/NPC/WP11/errand-ios-sim.json): simulator release straight and rewind runs reproduce all 160 re-retained digests bit for bit (timeline_sha256 21326457eebb0bf1bc8914afda66e608dd782be1938a3bade5a7794ba6852a07). Function only.",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
@@ -1251,8 +1251,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "3 held_body:: tests pass (including held_body_wakes_on_release_clears_after_let_go_no_leaks_and_refuses_control_fn_crossing): releasing a held body automatically wakes its Choice on its next off-cadence think pass bypassing old bonus/stay without manual wake, RoutineEnded.held_body is None after LetGo, consecutive/SubRoutine holds leave zero leaks, ControlFunction characters refuse link crossings with NoWay (never MovedByGame), plus parallel ties, Still/Carried/Led reports, despawn/rule release, and SteeringAnswer == EngineWalk Intent.",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         }

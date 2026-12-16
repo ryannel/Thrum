@@ -104,8 +104,9 @@ impl<State> ActiveCrossing<State> {
     }
 }
 
-/// Extra per-frame state for WP11 steps (crossings, pick-up, hold-body), stored sparsely so
-/// frames without it encode byte-for-byte identically to WP10.
+/// Extra per-frame state for WP11 steps (crossings, pick-up, hold-body, and subroutine-owned
+/// carried/held-body entities), stored sparsely so frames without it encode byte-for-byte
+/// identically to WP10.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameExtra<State> {
     /// Active crossing or gate handling inside a route-following step.
@@ -114,12 +115,20 @@ pub struct FrameExtra<State> {
     pub target_entity: Option<Entity>,
     /// Whether a `PickUp` or `HoldBody` step is awaiting Phase-2 hold settlement.
     pub awaiting_hold: bool,
+    /// Carried thing owned by this `SubRoutine` frame (put down when this frame ends).
+    pub carried: Option<Entity>,
+    /// Held body owned by this `SubRoutine` frame (released when this frame ends).
+    pub held_body: Option<Entity>,
 }
 
 impl<State> FrameExtra<State> {
     /// Whether all extra fields are empty/default.
     pub const fn is_empty(&self) -> bool {
-        self.crossing.is_none() && self.target_entity.is_none() && !self.awaiting_hold
+        self.crossing.is_none()
+            && self.target_entity.is_none()
+            && !self.awaiting_hold
+            && self.carried.is_none()
+            && self.held_body.is_none()
     }
 }
 
@@ -185,6 +194,8 @@ impl<State> FrameState<State> {
                 crossing: None,
                 target_entity: None,
                 awaiting_hold: false,
+                carried: None,
+                held_body: None,
             })
         })
     }
@@ -231,6 +242,10 @@ pub struct ActiveRoutine<State, Val> {
     pub rule_started: bool,
     /// Spot held by the top-level routine.
     pub held_spot: Option<SpotRef>,
+    /// Carried thing owned by the top-level routine (put down when the routine ends).
+    pub carried: Option<Entity>,
+    /// Held body owned by the top-level routine (released when the routine ends).
+    pub held_body: Option<Entity>,
     /// Shared routine value, read through `StepView` and written by custom steps / endings.
     pub value: Val,
     /// Active step stack from outer (index 0) to inner (last).
@@ -256,6 +271,68 @@ impl<State, Val> ActiveRoutine<State, Val> {
             }
         }
         self.held_spot
+    }
+
+    /// Effective carried thing owned by this routine: innermost `SubRoutine` frame's `carried`,
+    /// or the top-level routine's `carried`.
+    pub fn effective_carried(&self) -> Option<Entity> {
+        for frame in self.frames.iter().rev() {
+            if let Some(c) = frame.extra.as_deref().and_then(|e| e.carried) {
+                return Some(c);
+            }
+        }
+        self.carried
+    }
+
+    /// Effective held body owned by this routine: innermost `SubRoutine` frame's `held_body`,
+    /// or the top-level routine's `held_body`.
+    pub fn effective_held_body(&self) -> Option<Entity> {
+        for frame in self.frames.iter().rev() {
+            if let Some(b) = frame.extra.as_deref().and_then(|e| e.held_body) {
+                return Some(b);
+            }
+        }
+        self.held_body
+    }
+
+    /// Remove and return the innermost routine-owned carried thing.
+    pub fn take_effective_carried(&mut self) -> Option<Entity> {
+        for frame in self.frames.iter_mut().rev() {
+            if let Some(c) = frame.extra.as_deref_mut().and_then(|e| e.carried.take()) {
+                frame.prune_extra();
+                return Some(c);
+            }
+        }
+        self.carried.take()
+    }
+
+    /// Remove and return the innermost routine-owned held body.
+    pub fn take_effective_held_body(&mut self) -> Option<Entity> {
+        for frame in self.frames.iter_mut().rev() {
+            if let Some(b) = frame.extra.as_deref_mut().and_then(|e| e.held_body.take()) {
+                frame.prune_extra();
+                return Some(b);
+            }
+        }
+        self.held_body.take()
+    }
+
+    /// Set the carried thing for the enclosing `SubRoutine` frame (if `Some(depth)`) or top-level
+    /// routine (if `None`), returning any previously owned carried thing at that scope.
+    pub fn set_carried(&mut self, sub_depth: Option<usize>, thing: Entity) -> Option<Entity> {
+        match sub_depth {
+            Some(depth) => self.frames[depth].extra_mut().carried.replace(thing),
+            None => self.carried.replace(thing),
+        }
+    }
+
+    /// Set the held body for the enclosing `SubRoutine` frame (if `Some(depth)`) or top-level
+    /// routine (if `None`), returning any previously owned held body at that scope.
+    pub fn set_held_body(&mut self, sub_depth: Option<usize>, body: Entity) -> Option<Entity> {
+        match sub_depth {
+            Some(depth) => self.frames[depth].extra_mut().held_body.replace(body),
+            None => self.held_body.replace(body),
+        }
     }
 
     /// Whether any active frame currently has a crossing holding the choice.
@@ -643,14 +720,10 @@ impl<State: StateDecode> StateDecode for ActiveCrossing<State> {
 impl<State: StateEncode> StateEncode for FrameExtra<State> {
     fn encode(&self, digest: &mut Digest<'_>) {
         encode_opt(self.crossing.as_deref(), digest);
-        match self.target_entity {
-            Some(Entity(slot)) => {
-                true.encode(digest);
-                slot.encode(digest);
-            }
-            None => false.encode(digest),
-        }
+        encode_opt_entity(self.target_entity, digest);
         self.awaiting_hold.encode(digest);
+        encode_opt_entity(self.carried, digest);
+        encode_opt_entity(self.held_body, digest);
     }
     fn is_finite(&self) -> bool {
         self.crossing.as_deref().is_none_or(StateEncode::is_finite)
@@ -660,17 +733,35 @@ impl<State: StateEncode> StateEncode for FrameExtra<State> {
 impl<State: StateDecode> StateDecode for FrameExtra<State> {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
         let crossing = decode_opt::<ActiveCrossing<State>>(reader)?.map(Box::new);
-        let target_entity = if bool::decode(reader)? {
-            Some(Entity(u32::decode(reader)?))
-        } else {
-            None
-        };
+        let target_entity = decode_opt_entity(reader)?;
         let awaiting_hold = bool::decode(reader)?;
+        let carried = decode_opt_entity(reader)?;
+        let held_body = decode_opt_entity(reader)?;
         Ok(Self {
             crossing,
             target_entity,
             awaiting_hold,
+            carried,
+            held_body,
         })
+    }
+}
+
+fn encode_opt_entity(entity: Option<Entity>, digest: &mut Digest<'_>) {
+    match entity {
+        Some(Entity(slot)) => {
+            true.encode(digest);
+            slot.encode(digest);
+        }
+        None => false.encode(digest),
+    }
+}
+
+fn decode_opt_entity(reader: &mut StateReader<'_>) -> Result<Option<Entity>, StateDecodeError> {
+    if bool::decode(reader)? {
+        Ok(Some(Entity(u32::decode(reader)?)))
+    } else {
+        Ok(None)
     }
 }
 
@@ -762,7 +853,14 @@ impl<State: StateEncode, Val: StateEncode> StateEncode for ActiveRoutine<State, 
         self.routine.encode(digest);
         self.about.encode(digest);
         self.started_tick.encode(digest);
-        self.rule_started.encode(digest);
+        let has_holds = self.carried.is_some() || self.held_body.is_some();
+        // Tags 0/1 match WP10 bool `rule_started` byte-for-byte when no carried/held_body.
+        let tag = u8::from(self.rule_started) + if has_holds { 2 } else { 0 };
+        tag.encode(digest);
+        if has_holds {
+            encode_opt_entity(self.carried, digest);
+            encode_opt_entity(self.held_body, digest);
+        }
         encode_opt(self.held_spot.as_ref(), digest);
         self.value.encode(digest);
         (self.frames.len() as u64).encode(digest);
@@ -783,7 +881,17 @@ impl<State: StateDecode, Val: StateDecode> StateDecode for ActiveRoutine<State, 
         let routine = RoutineId::decode(reader)?;
         let about = About::decode(reader)?;
         let started_tick = u64::decode(reader)?;
-        let rule_started = bool::decode(reader)?;
+        let (rule_started, carried, held_body) = match u8::decode(reader)? {
+            0 => (false, None, None),
+            1 => (true, None, None),
+            2 => (
+                false,
+                decode_opt_entity(reader)?,
+                decode_opt_entity(reader)?,
+            ),
+            3 => (true, decode_opt_entity(reader)?, decode_opt_entity(reader)?),
+            _ => return Err(StateDecodeError::Invalid),
+        };
         let held_spot = decode_opt(reader)?;
         let value = Val::decode(reader)?;
         let len = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Limit)?;
@@ -801,6 +909,8 @@ impl<State: StateDecode, Val: StateDecode> StateDecode for ActiveRoutine<State, 
             started_tick,
             rule_started,
             held_spot,
+            carried,
+            held_body,
             value,
             frames,
         })

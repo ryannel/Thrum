@@ -9,8 +9,8 @@ use thrum_npc::{
     Commitment, Cursor, CustomStepCtx, EdgeKind, EdgeList, Ending, Entity, EntityTarget,
     FailReason, GestureId, GoTarget, Group, HoldMode, HoldRefused, Holds, HostMoverReport, Limits,
     Mind, Mover, NeighbourPass, Owner, Pose, Reason, RouteStatus, Routine, RoutineId, RoutineSet,
-    Scoring, Spot, SpotTag, Spots, StartRefused, SteeringWant, Step, StepKind, StepOutcome, Wake,
-    Want, Why, act_character, decide_mover, despawn_character_with_holds, finish_character_hold,
+    Scoring, Spot, SpotTag, Spots, StartRefused, SteeringWant, Step, StepKind, StepOutcome, Want,
+    Why, act_character, decide_mover, despawn_character_with_holds, finish_character_hold,
     interrupt_held_body, settle_act_pass_with_holds, start_routine, steer_body,
     think_with_routine_and_holds,
 };
@@ -411,8 +411,7 @@ fn verify_hold_modes_and_let_go(
             former_holder: HOLDER_1,
         }]
     );
-    // Victim returns to its earlier mover and wakes to think at its next think pass.
-    chv.wake = Some(Wake::LetGo);
+    // Victim returns to its earlier mover and wakes to think at its next think pass automatically.
     let mut scored_after = false;
     think_with_routine_and_holds(
         VICTIM,
@@ -843,4 +842,356 @@ fn verify_control_function_steering_matches_engine_walk(go_want: SteeringWant) {
     let walk = out_walk.walk_intent().expect("walk intent");
     assert_eq!(ans.velocity, walk.velocity);
     assert_eq!(ans.facing, walk.facing);
+}
+
+#[test]
+fn held_body_wakes_on_release_clears_after_let_go_no_leaks_and_refuses_control_fn_crossing() {
+    let mut set: RoutineSet<(), (), (), (), ()> = RoutineSet::new();
+    set.declare(Routine::named(
+        0,
+        "pin_and_let_go",
+        vec![
+            Step::new(
+                "hold",
+                StepKind::HoldBody {
+                    target: EntityTarget::Entity(VICTIM),
+                    mode: HoldMode::Still,
+                },
+            ),
+            Step::new(
+                "wait",
+                StepKind::Wait {
+                    duration: Arg::Value(1),
+                },
+            ),
+            Step::new("let_go", StepKind::LetGo),
+        ],
+    ))
+    .expect("pin_and_let_go");
+    set.declare(Routine::for_option(
+        thrum_npc::OptionId(0),
+        "opt0",
+        vec![Step::new(
+            "wait",
+            StepKind::Wait {
+                duration: Arg::Value(20),
+            },
+        )],
+    ))
+    .expect("opt0");
+    set.declare(Routine::named(
+        1,
+        "consecutive_and_sub_holds",
+        vec![
+            Step::new(
+                "sub",
+                StepKind::SubRoutine {
+                    steps: vec![Step::new(
+                        "sub_hold",
+                        StepKind::HoldBody {
+                            target: EntityTarget::Entity(VICTIM),
+                            mode: HoldMode::Still,
+                        },
+                    )],
+                    repeat: thrum_npc::Repeat::Times(1),
+                },
+            ),
+            Step::new(
+                "hold_a",
+                StepKind::HoldBody {
+                    target: EntityTarget::Entity(VICTIM),
+                    mode: HoldMode::Still,
+                },
+            ),
+            Step::new(
+                "hold_b",
+                StepKind::HoldBody {
+                    target: EntityTarget::Entity(Entity(99)),
+                    mode: HoldMode::Still,
+                },
+            ),
+            Step::new(
+                "wait",
+                StepKind::Wait {
+                    duration: Arg::Value(1),
+                },
+            ),
+        ],
+    ))
+    .expect("consecutive_and_sub_holds");
+    set.declare(Routine::named(
+        2,
+        "go_cf",
+        vec![Step::new(
+            "go",
+            StepKind::GoTo {
+                target: GoTarget::Point(v(20, 0, 0)),
+                arrival: n(1),
+                pace: None,
+                filter: None,
+                succeed_when_gone: false,
+            },
+        )],
+    ))
+    .expect("go_cf");
+
+    verify_off_cadence_wake_and_let_go_payload(&set);
+    verify_subroutine_and_consecutive_hold_body_no_leaks(&set);
+    verify_control_fn_refuses_link_crossing(&set);
+}
+
+fn verify_off_cadence_wake_and_let_go_payload(set: &RoutineSet<(), (), (), (), ()>) {
+    let mut spots = Spots::new();
+    let mut holds = Holds::new();
+    let (mut c1, mut w1) = (Cursor::new(), CharacterWants::default());
+    let (mut cv, mut wv) = (Cursor::new(), CharacterWants::default());
+    let mut chv = Choice {
+        number: 1,
+        option: Some(thrum_npc::OptionId(0)),
+        since: 1,
+        ..Choice::default()
+    };
+    let mut outbox = ActOutbox::default();
+    let (mut ce, mut hr) = (Vec::new(), Vec::new());
+
+    {
+        let mut d = ();
+        let inp = act_input(
+            VICTIM,
+            v(0, 0, 0),
+            1,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &no_entity,
+        );
+        let mut st = ActState::new(&mut cv, &mut wv, &mut d, &mut outbox).with_choice(&mut chv);
+        act_character(set, &inp, &mut st);
+    }
+    outbox.clear();
+    {
+        let mut d = ();
+        let inp = act_input(
+            HOLDER_1,
+            v(0, 0, 0),
+            2,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &no_entity,
+        );
+        let mut st = ActState::new(&mut c1, &mut w1, &mut d, &mut outbox).with_holds(&holds);
+        start_routine(set, &inp, &mut st, RoutineId::Named(0), About::Nothing, ()).expect("start");
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |body, _, sp, h, ob| {
+            if body == VICTIM {
+                let mut dv = ();
+                let inp = act_input(
+                    VICTIM,
+                    v(0, 0, 0),
+                    2,
+                    RouteStatus::None,
+                    sp,
+                    &(),
+                    &no_entity,
+                );
+                let mut st = ActState::new(&mut cv, &mut wv, &mut dv, ob)
+                    .with_choice(&mut chv)
+                    .with_holds(h);
+                interrupt_held_body(set, &inp, &mut st);
+            }
+        },
+        |sp, h, ob| {
+            let mut d = ();
+            let inp = act_input(
+                HOLDER_1,
+                v(0, 0, 0),
+                2,
+                RouteStatus::None,
+                sp,
+                &(),
+                &no_entity,
+            );
+            let mut st = ActState::new(&mut c1, &mut w1, &mut d, ob).with_holds(h);
+            finish_character_hold(set, &inp, &mut st);
+        },
+    );
+    outbox.clear();
+    {
+        let mut d = ();
+        let inp = act_input(
+            HOLDER_1,
+            v(0, 0, 0),
+            3,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &no_entity,
+        );
+        let mut st = ActState::new(&mut c1, &mut w1, &mut d, &mut outbox).with_holds(&holds);
+        act_character(set, &inp, &mut st);
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |_, _, _| {},
+    );
+    assert_eq!(holds.body_held_by(VICTIM), None);
+    assert_eq!(
+        outbox.ended.last().map(|e| (e.ending, e.held_body)),
+        Some((Ending::Succeeded, None)),
+        "RoutineEnded.held_body must be None after LetGo"
+    );
+
+    let mind = Mind {
+        cadence: Cadence::every(5).expect("cadence"),
+        commitment: Commitment {
+            bonus: N::ONE / n(2),
+            stay: 10,
+        },
+        events: &[],
+    };
+    let mut scoring = Scoring::default();
+    let mut scored = false;
+    let ran = think_with_routine_and_holds(
+        VICTIM,
+        (&mut chv, &mut cv),
+        Some(&holds),
+        4,
+        &mind,
+        &mut scoring,
+        |_, s| {
+            scored = true;
+            let _ =
+                s.score(thrum_npc::OptionId(0))
+                    .by("old", N::ONE / n(2), thrum_npc::Curve::plain());
+            let _ =
+                s.score(thrum_npc::OptionId(1))
+                    .by("new", n(3) / n(4), thrum_npc::Curve::plain());
+        },
+        None,
+    );
+    assert!(
+        ran && scored,
+        "released body must score automatically on its next think pass"
+    );
+    assert_eq!(chv.option, Some(thrum_npc::OptionId(1)));
+}
+
+fn verify_subroutine_and_consecutive_hold_body_no_leaks(set: &RoutineSet<(), (), (), (), ()>) {
+    let mut spots = Spots::new();
+    let mut holds = Holds::new();
+    let (mut c1, mut w1) = (Cursor::new(), CharacterWants::default());
+    let mut outbox = ActOutbox::default();
+    let (mut ce, mut hr) = (Vec::new(), Vec::new());
+
+    {
+        let mut d = ();
+        let inp = act_input(
+            HOLDER_1,
+            v(0, 0, 0),
+            5,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &no_entity,
+        );
+        let mut st = ActState::new(&mut c1, &mut w1, &mut d, &mut outbox).with_holds(&holds);
+        start_routine(set, &inp, &mut st, RoutineId::Named(1), About::Nothing, ()).expect("start");
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |sp, h, ob| {
+            let mut d = ();
+            let inp = act_input(
+                HOLDER_1,
+                v(0, 0, 0),
+                5,
+                RouteStatus::None,
+                sp,
+                &(),
+                &no_entity,
+            );
+            let mut st = ActState::new(&mut c1, &mut w1, &mut d, ob).with_holds(h);
+            finish_character_hold(set, &inp, &mut st);
+        },
+    );
+    assert_eq!(holds.body_held_by(VICTIM), None);
+    assert_eq!(
+        holds.body_held_by(Entity(99)),
+        Some((HOLDER_1, HoldMode::Still))
+    );
+    outbox.clear();
+    {
+        let mut d = ();
+        let inp = act_input(
+            HOLDER_1,
+            v(0, 0, 0),
+            6,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &no_entity,
+        );
+        let mut st = ActState::new(&mut c1, &mut w1, &mut d, &mut outbox).with_holds(&holds);
+        act_character(set, &inp, &mut st);
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |_, _, _| {},
+    );
+    assert_eq!(holds.entries(), []);
+}
+
+fn verify_control_fn_refuses_link_crossing(set: &RoutineSet<(), (), (), (), ()>) {
+    let spots = Spots::new();
+    let (mut cf_c, mut cf_w) = (Cursor::new(), CharacterWants::default());
+    let mut outbox = ActOutbox::default();
+    let mut d = ();
+    let inp = act_input(
+        PLAYER,
+        v(0, 0, 0),
+        1,
+        RouteStatus::LinkAhead(thrum_npc::NavLink {
+            kind: thrum_npc::NavLinkKind(0),
+            start: v(5, 0, 0),
+            end: v(10, 0, 0),
+        }),
+        &spots,
+        &(),
+        &no_entity,
+    );
+    let mut st = ActState::new(&mut cf_c, &mut cf_w, &mut d, &mut outbox)
+        .with_base_mover(BaseMover::ControlFunction);
+    start_routine(set, &inp, &mut st, RoutineId::Named(2), About::Nothing, ()).expect("start");
+    assert_eq!(
+        outbox.ended.last().map(|e| e.ending),
+        Some(Ending::Failed(FailReason::NoWay))
+    );
+    assert_eq!(outbox.default_crossings, []);
+    assert_ne!(cf_w.steering().map(|s| s.want), Some(Want::MovedByGame));
 }

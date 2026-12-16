@@ -675,3 +675,178 @@ fn crossing_depth_and_exit_activity_validation() {
     );
     assert!(set.declare(goto_with_exit).is_ok());
 }
+
+#[test]
+fn declared_crossing_runs_support_and_nested_containers_and_gate_waits_for_at_stop_with_stop_want()
+{
+    let mut set: RoutineSet<(), (), (), (), ()> = RoutineSet::new();
+    set.declare(Routine::for_crossing(
+        LADDER,
+        "support_ladder",
+        vec![Step::new(
+            "climb_sub",
+            StepKind::SubRoutine {
+                steps: vec![Step::new(
+                    "hold_and_look",
+                    StepKind::Alongside {
+                        main: Box::new(Step::new(
+                            "grip",
+                            StepKind::Support {
+                                support: Arg::Value(thrum_npc::SupportId(7)),
+                                duration: Some(Arg::Value(3)),
+                            },
+                        )),
+                        side: Box::new(Step::new(
+                            "look_up",
+                            StepKind::Look {
+                                target: Arg::Value(thrum_npc::LookTarget::Point(v(5, 8, 0))),
+                                duration: Some(Arg::Value(5)),
+                            },
+                        )),
+                    },
+                )],
+                repeat: Repeat::Times(1),
+            },
+        )],
+    ))
+    .expect("support crossing");
+    set.declare(Routine::for_gate(
+        BARRED_GATE,
+        "smash_gate",
+        vec![Step::new(
+            "smash",
+            StepKind::ActivityFor {
+                activity: Arg::Value(ActivityId(9)),
+                duration: Arg::Value(3),
+            },
+        )],
+    ))
+    .expect("gate routine");
+    set.declare(Routine::named(
+        0,
+        "errand",
+        vec![Step::new(
+            "go",
+            StepKind::GoTo {
+                target: GoTarget::Point(v(20, 0, 0)),
+                arrival: n(1),
+                pace: None,
+                filter: None,
+                succeed_when_gone: false,
+            },
+        )],
+    ))
+    .expect("errand");
+
+    let spots = Spots::new();
+    let (mut cursor, mut wants) = (Cursor::new(), CharacterWants::default());
+    let mut outbox = ActOutbox::default();
+    let mut d = ();
+
+    let link = NavLink {
+        kind: LADDER,
+        start: v(5, 0, 0),
+        end: v(5, 4, 0),
+    };
+    let inp1 = act_input(
+        Entity(1),
+        v(5, 0, 0),
+        1,
+        RouteStatus::LinkAhead(link),
+        &spots,
+        &(),
+        &no_entity,
+    );
+    let mut st = ActState::new(&mut cursor, &mut wants, &mut d, &mut outbox);
+    start_routine(
+        &set,
+        &inp1,
+        &mut st,
+        RoutineId::Named(0),
+        About::Nothing,
+        (),
+    )
+    .expect("start");
+    assert_eq!(wants.support(), Some(thrum_npc::SupportId(7)));
+    assert_eq!(wants.look(), Some(thrum_npc::LookTarget::Point(v(5, 8, 0))));
+    assert_eq!(
+        wants.steering().map(|s| s.want),
+        Some(thrum_npc::Want::MovedByGame)
+    );
+    assert!(cursor.step_holding_choice);
+
+    for tick in 2..=3 {
+        let inp = act_input(
+            Entity(1),
+            v(5, 2, 0),
+            tick,
+            RouteStatus::LinkAhead(link),
+            &spots,
+            &(),
+            &no_entity,
+        );
+        let mut st = ActState::new(&mut cursor, &mut wants, &mut d, &mut outbox);
+        act_character(&set, &inp, &mut st);
+        assert_eq!(wants.support(), Some(thrum_npc::SupportId(7)));
+    }
+    let inp4 = act_input(
+        Entity(1),
+        v(5, 4, 0),
+        4,
+        RouteStatus::Following {
+            corner: v(12, 4, 0),
+        },
+        &spots,
+        &(),
+        &no_entity,
+    );
+    let mut st = ActState::new(&mut cursor, &mut wants, &mut d, &mut outbox);
+    act_character(&set, &inp4, &mut st);
+    assert_eq!(wants.support(), None);
+    assert_eq!(wants.look(), None);
+    assert!(!cursor.step_holding_choice);
+
+    let gate_far = NavGate {
+        id: NavGateId(1),
+        kind: BARRED_GATE,
+        open: false,
+        at_stop: false,
+    };
+    let inp5 = act_input(
+        Entity(1),
+        v(10, 4, 0),
+        5,
+        RouteStatus::GateAhead(gate_far),
+        &spots,
+        &(),
+        &no_entity,
+    );
+    let mut st = ActState::new(&mut cursor, &mut wants, &mut d, &mut outbox);
+    act_character(&set, &inp5, &mut st);
+    assert_eq!(wants.activity(), None);
+    assert!(matches!(
+        wants.steering().map(|s| s.want),
+        Some(thrum_npc::Want::Seek(_))
+    ));
+
+    let gate_stop = NavGate {
+        at_stop: true,
+        ..gate_far
+    };
+    let inp6 = act_input(
+        Entity(1),
+        v(14, 4, 0),
+        6,
+        RouteStatus::GateAhead(gate_stop),
+        &spots,
+        &(),
+        &no_entity,
+    );
+    let mut st = ActState::new(&mut cursor, &mut wants, &mut d, &mut outbox);
+    act_character(&set, &inp6, &mut st);
+    assert_eq!(wants.activity(), Some(ActivityId(9)));
+    assert_eq!(
+        wants.steering().map(|s| s.want),
+        Some(thrum_npc::Want::Stop)
+    );
+}

@@ -2,15 +2,20 @@
 
 use thrum_sim3d::Vector3;
 
-use crate::{Entity, SteeringWant, Want};
+use crate::{BaseMover, Entity, Holds, SteeringWant, Want};
 
 use super::{
-    cursor::{ActiveCrossing, ActiveRoutine, CrossingKind, FrameState},
+    cursor::{ActiveCrossing, ActiveRoutine, CrossingKind, FrameState, SideStack},
     exec::{
-        ActInput, ActOutbox, ActState, EndingContext, LeafTick, call_ending_fn, ending_context,
-        resolve_step_at, resolve_step_by_slots,
+        ActInput, ActOutbox, ActState, EndingContext, LeafTick, NoiseRequest, call_ending_fn,
+        effective_carried, effective_held_body, ending_context, resolve_step_at,
+        resolve_step_by_slots, resolve_step_from,
     },
-    types::{CustomStepCtx, Ending, FailReason, RoutineSet, StepKind, StepOutcome, StepView},
+    side::close_side_if_active,
+    types::{
+        CustomStepCtx, Ending, FailReason, Repeat, RoutineId, RoutineSet, Step, StepKind,
+        StepOutcome, StepView,
+    },
     wants::{NavGate, NavGateId, NavLink, RouteStatus},
 };
 
@@ -64,6 +69,11 @@ where
     if !has_crossing {
         match input.route_status {
             RouteStatus::LinkAhead(link) => {
+                // Control-function characters refuse both default crossings and body-moving
+                // link crossings (a link crossing always hands movement to the game).
+                if state.base_mover == BaseMover::ControlFunction {
+                    return CrossingTick::Failed(FailReason::NoWay);
+                }
                 if let Some(cr) = routines.crossing_for(link.kind) {
                     let routine_id = cr.id;
                     let active = state.cursor.active.as_mut().expect("active");
@@ -93,7 +103,15 @@ where
                 }
             }
             RouteStatus::GateAhead(gate) if !gate.open => {
+                if !gate.at_stop {
+                    return CrossingTick::CarryOn;
+                }
                 if let Some(gr) = routines.gate_for(gate.kind) {
+                    if state.base_mover == BaseMover::ControlFunction
+                        && gr.contains_moving_body_step()
+                    {
+                        return CrossingTick::Failed(FailReason::NoWay);
+                    }
                     let routine_id = gr.id;
                     let active = state.cursor.active.as_mut().expect("active");
                     active.frames[leaf_idx].extra_mut().crossing = Some(Box::new(ActiveCrossing {
@@ -103,7 +121,7 @@ where
                         frames: vec![FrameState::new(0, input.tick)],
                         gate_open_asked: false,
                     }));
-                } else if gate.at_stop {
+                } else {
                     let active = state.cursor.active.as_mut().expect("active");
                     active.frames[leaf_idx].extra_mut().crossing = Some(Box::new(ActiveCrossing {
                         kind: CrossingKind::DefaultGate(gate.id),
@@ -118,8 +136,6 @@ where
                         gate: gate.id,
                     });
                     return CrossingTick::Running;
-                } else {
-                    return CrossingTick::CarryOn;
                 }
             }
             _ => return CrossingTick::CarryOn,
@@ -251,18 +267,40 @@ where
             Ending::TimedOut,
         );
         active.frames[leaf_idx].prune_extra();
-        if is_link {
-            active.frames[leaf_idx].wants.steering = None;
-        }
+        active.frames[leaf_idx].wants.steering = None;
         return CrossingTick::Failed(FailReason::TimedOut);
     }
 
     let mut result = CrossingTick::Running;
-    for _ in 0..16 {
+    for _ in 0..32 {
         if crossing.frames.is_empty() {
             result = CrossingTick::CarryOn;
             break;
         }
+        if let Some(timeout_res) = descend_crossing_containers(
+            routines,
+            routine_id,
+            &mut crossing,
+            active,
+            input,
+            (state.char_data, state.outbox, state.holds),
+        ) {
+            result = timeout_res;
+            break;
+        }
+        if crossing.frames.is_empty() {
+            result = CrossingTick::CarryOn;
+            break;
+        }
+        step_crossing_alongside_sides(
+            routines,
+            routine_id,
+            &mut crossing,
+            (link, gate),
+            (active, input),
+            (state.char_data, state.outbox, state.holds),
+        );
+
         let depth = crossing.frames.len() - 1;
         let step = resolve_step_at(routines, routine_id, &crossing.frames, depth);
         let frame = &mut crossing.frames[depth];
@@ -275,16 +313,19 @@ where
         if let Some(limit) = step.time_limit
             && input.tick.saturating_sub(started_tick) > limit
         {
-            close_crossing_frames(
+            if let Some(done) = finish_crossing_leaf(
                 routines,
+                routine_id,
                 &mut crossing,
-                active,
-                input,
-                (state.char_data, state.outbox, state.holds),
                 Ending::TimedOut,
-            );
-            result = CrossingTick::Failed(FailReason::TimedOut);
-            break;
+                (link, gate),
+                (active, input),
+                (state.char_data, state.outbox, state.holds),
+            ) {
+                result = done;
+                break;
+            }
+            continue;
         }
         if step.moves_body || is_link {
             frame.wants.steering = Some(SteeringWant::new(Want::MovedByGame));
@@ -304,68 +345,17 @@ where
                 break;
             }
             LeafTick::Ended(ending) => {
-                let popped = crossing.frames.pop().expect("crossing frame");
-                let mut path: Vec<u16> = crossing.frames.iter().map(|f| f.step_slot).collect();
-                path.push(popped.step_slot);
-                let popped_step = resolve_step_by_slots(routines, routine_id, &path);
-                let mut ectx = ending_context(active, input, state.holds);
-                ectx.link = link;
-                ectx.gate = gate;
-                call_ending_fn(
-                    popped_step,
-                    &popped,
+                if let Some(done) = finish_crossing_leaf(
+                    routines,
+                    routine_id,
+                    &mut crossing,
                     ending,
-                    input,
-                    &ectx,
-                    (&mut active.value, state.char_data, state.outbox),
-                );
-                match ending {
-                    Ending::Succeeded => {
-                        let routine = routines.get(routine_id).expect("declared crossing");
-                        let next_slot = popped.step_slot + 1;
-                        if usize::from(next_slot) < routine.steps.len() {
-                            crossing.frames.push(FrameState::new(next_slot, input.tick));
-                            continue;
-                        }
-                        result = CrossingTick::CarryOn;
-                        break;
-                    }
-                    Ending::Failed(reason) => {
-                        close_crossing_frames(
-                            routines,
-                            &mut crossing,
-                            active,
-                            input,
-                            (state.char_data, state.outbox, state.holds),
-                            Ending::Interrupted,
-                        );
-                        result = CrossingTick::Failed(reason);
-                        break;
-                    }
-                    Ending::TimedOut => {
-                        close_crossing_frames(
-                            routines,
-                            &mut crossing,
-                            active,
-                            input,
-                            (state.char_data, state.outbox, state.holds),
-                            Ending::Interrupted,
-                        );
-                        result = CrossingTick::Failed(FailReason::TimedOut);
-                        break;
-                    }
-                    Ending::Interrupted => {
-                        close_crossing_frames(
-                            routines,
-                            &mut crossing,
-                            active,
-                            input,
-                            (state.char_data, state.outbox, state.holds),
-                            Ending::Interrupted,
-                        );
-                        result = CrossingTick::Failed(FailReason::NoWay);
-                        break;
-                    }
+                    (link, gate),
+                    (active, input),
+                    (state.char_data, state.outbox, state.holds),
+                ) {
+                    result = done;
+                    break;
                 }
             }
         }
@@ -373,37 +363,35 @@ where
 
     match result {
         CrossingTick::Running => {
-            if is_link {
-                active.frames[leaf_idx].wants.steering = Some(SteeringWant::new(Want::MovedByGame));
-            }
+            // Link crossings hand movement to the game; gate routines stop forward parent
+            // steering at the gate stop (unless a step inside the gate routine sets its own).
+            active.frames[leaf_idx].wants.steering = if is_link {
+                Some(SteeringWant::new(Want::MovedByGame))
+            } else {
+                Some(SteeringWant::new(Want::Stop))
+            };
             active.frames[leaf_idx].extra_mut().crossing = Some(crossing);
         }
         CrossingTick::CarryOn | CrossingTick::Failed(_) => {
-            if is_link {
-                active.frames[leaf_idx].wants.steering = None;
-            }
+            active.frames[leaf_idx].wants.steering = None;
             active.frames[leaf_idx].prune_extra();
         }
     }
     result
 }
 
-/// Interrupt and call ending functions for any begun frames inside a crossing when its enclosing
-/// step aborts (e.g. despawn or time-out).
-pub(super) fn close_crossing_if_active<Ctx, Char, State, Val, Evt>(
+fn descend_crossing_containers<Ctx, Char, State, Val, Evt>(
     routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
-    frame: &FrameState<State>,
-    base_ectx: &EndingContext,
+    routine_id: RoutineId,
+    crossing: &mut ActiveCrossing<State>,
+    active: &mut ActiveRoutine<State, Val>,
     input: &ActInput<'_, Ctx>,
-    value: &mut Val,
-    state: &mut ActState<'_, Char, State, Val, Evt>,
-) {
-    let Some(crossing) = frame.crossing() else {
-        return;
-    };
-    let Some(routine_id) = crossing.routine_id else {
-        return;
-    };
+    ctx_io: (&mut Char, &mut ActOutbox<Evt>, Option<&Holds>),
+) -> Option<CrossingTick>
+where
+    State: Default,
+{
+    let (char_data, outbox, holds) = ctx_io;
     let link = match crossing.kind {
         CrossingKind::Link(l) => Some(l),
         _ => None,
@@ -412,49 +400,313 @@ pub(super) fn close_crossing_if_active<Ctx, Char, State, Val, Evt>(
         CrossingKind::Gate(g) => Some(g),
         _ => None,
     };
-    let ectx = EndingContext {
-        link,
-        gate,
-        ..*base_ectx
-    };
-    for depth in (0..crossing.frames.len()).rev() {
-        let cf = &crossing.frames[depth];
-        if !cf.begun {
+    loop {
+        let depth = crossing.frames.len().checked_sub(1)?;
+        let step = resolve_step_at(routines, routine_id, &crossing.frames, depth);
+        let frame = &mut crossing.frames[depth];
+        if frame.begun
+            && let Some(limit) = step.time_limit
+            && input.tick.saturating_sub(frame.started_tick) > limit
+        {
+            if let Some(done) = finish_crossing_leaf(
+                routines,
+                routine_id,
+                crossing,
+                Ending::TimedOut,
+                (link, gate),
+                (active, input),
+                (char_data, outbox, holds),
+            ) {
+                return Some(done);
+            }
             continue;
         }
-        let cstep = resolve_step_at(routines, routine_id, &crossing.frames, depth);
-        call_ending_fn(
-            cstep,
-            cf,
-            Ending::Interrupted,
+        match &step.kind {
+            StepKind::SubRoutine { steps, .. } => {
+                if !frame.begun {
+                    frame.begun = true;
+                    frame.started_tick = input.tick;
+                }
+                if steps.is_empty() {
+                    if let Some(done) = finish_crossing_leaf(
+                        routines,
+                        routine_id,
+                        crossing,
+                        Ending::Succeeded,
+                        (link, gate),
+                        (active, input),
+                        (char_data, outbox, holds),
+                    ) {
+                        return Some(done);
+                    }
+                    continue;
+                }
+                crossing.frames.push(FrameState::new(0, input.tick));
+            }
+            StepKind::FirstThatCan { alternatives } => {
+                if !frame.begun {
+                    frame.begun = true;
+                    frame.started_tick = input.tick;
+                }
+                if alternatives.is_empty() {
+                    if let Some(done) = finish_crossing_leaf(
+                        routines,
+                        routine_id,
+                        crossing,
+                        Ending::Failed(FailReason::NoWay),
+                        (link, gate),
+                        (active, input),
+                        (char_data, outbox, holds),
+                    ) {
+                        return Some(done);
+                    }
+                    continue;
+                }
+                crossing.frames.push(FrameState::new(0, input.tick));
+            }
+            StepKind::Alongside { .. } => {
+                if !frame.begun {
+                    frame.begun = true;
+                    frame.started_tick = input.tick;
+                }
+                if frame.side.is_none() {
+                    frame.side = Some(Box::new(SideStack {
+                        frames: vec![FrameState::new(0, input.tick)],
+                        ended: false,
+                    }));
+                }
+                crossing.frames.push(FrameState::new(0, input.tick));
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn step_crossing_alongside_sides<Ctx, Char, State, Val, Evt>(
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    routine_id: RoutineId,
+    crossing: &mut ActiveCrossing<State>,
+    lg: (Option<NavLink>, Option<NavGate>),
+    owner: (&mut ActiveRoutine<State, Val>, &ActInput<'_, Ctx>),
+    ctx_io: (&mut Char, &mut ActOutbox<Evt>, Option<&Holds>),
+) where
+    State: Default,
+{
+    let (link, gate) = lg;
+    let (active, input) = owner;
+    let (char_data, outbox, holds) = ctx_io;
+    let len = crossing.frames.len();
+    for depth in 0..len {
+        let Some(mut side) = crossing.frames[depth].side.take() else {
+            continue;
+        };
+        if !side.ended && !side.frames.is_empty() {
+            let parent = resolve_step_at(routines, routine_id, &crossing.frames, depth);
+            if let StepKind::Alongside {
+                side: side_root, ..
+            } = &parent.kind
+            {
+                let sstep = resolve_step_from(side_root, &side.frames);
+                let sframe = side.frames.last_mut().expect("side frame");
+                let first_tick = !sframe.begun;
+                if first_tick {
+                    sframe.begun = true;
+                    sframe.started_tick = input.tick;
+                }
+                let started_tick = sframe.started_tick;
+                let timed_out = sstep
+                    .time_limit
+                    .is_some_and(|l| input.tick.saturating_sub(started_tick) > l);
+                let tick_out = if timed_out {
+                    LeafTick::Ended(Ending::TimedOut)
+                } else {
+                    run_crossing_leaf_step(
+                        sstep,
+                        sframe,
+                        (first_tick, started_tick, link, gate),
+                        (active, input),
+                        (char_data, outbox, holds),
+                    )
+                };
+                if let LeafTick::Ended(ending) = tick_out {
+                    let popped = side.frames.pop().expect("side frame");
+                    let mut ectx = ending_context(active, input, holds);
+                    ectx.link = link;
+                    ectx.gate = gate;
+                    call_ending_fn(
+                        sstep,
+                        &popped,
+                        ending,
+                        input,
+                        &ectx,
+                        (&mut active.value, char_data, outbox),
+                    );
+                    side.ended = true;
+                }
+            }
+        }
+        crossing.frames[depth].side = Some(side);
+    }
+}
+
+fn finish_crossing_leaf<Ctx, Char, State, Val, Evt>(
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    routine_id: RoutineId,
+    crossing: &mut ActiveCrossing<State>,
+    mut ending: Ending,
+    lg: (Option<NavLink>, Option<NavGate>),
+    owner: (&mut ActiveRoutine<State, Val>, &ActInput<'_, Ctx>),
+    ctx_io: (&mut Char, &mut ActOutbox<Evt>, Option<&Holds>),
+) -> Option<CrossingTick>
+where
+    State: Default,
+{
+    let (link, gate) = lg;
+    let (active, input) = owner;
+    let (char_data, outbox, holds) = ctx_io;
+    let mut ectx = ending_context(active, input, holds);
+    ectx.link = link;
+    ectx.gate = gate;
+
+    loop {
+        let popped = crossing.frames.pop()?;
+        let mut path: Vec<u16> = crossing.frames.iter().map(|f| f.step_slot).collect();
+        path.push(popped.step_slot);
+        let popped_step = resolve_step_by_slots(routines, routine_id, &path);
+        close_crossing_side_if_active(
+            popped_step,
+            &popped,
             input,
             &ectx,
-            (value, state.char_data, state.outbox),
+            (&mut active.value, char_data, outbox),
+        );
+        if popped.begun {
+            call_ending_fn(
+                popped_step,
+                &popped,
+                ending,
+                input,
+                &ectx,
+                (&mut active.value, char_data, outbox),
+            );
+        }
+
+        if crossing.frames.is_empty() {
+            match ending {
+                Ending::Succeeded => {
+                    let routine = routines.get(routine_id).expect("declared crossing");
+                    let next_slot = popped.step_slot + 1;
+                    if usize::from(next_slot) < routine.steps.len() {
+                        crossing.frames.push(FrameState::new(next_slot, input.tick));
+                        return None;
+                    }
+                    return Some(CrossingTick::CarryOn);
+                }
+                Ending::Failed(reason) => return Some(CrossingTick::Failed(reason)),
+                Ending::TimedOut => return Some(CrossingTick::Failed(FailReason::TimedOut)),
+                Ending::Interrupted => return Some(CrossingTick::Failed(FailReason::NoWay)),
+            }
+        }
+
+        let parent_depth = crossing.frames.len() - 1;
+        let parent_step = resolve_step_at(routines, routine_id, &crossing.frames, parent_depth);
+        match &parent_step.kind {
+            StepKind::SubRoutine { steps, repeat } => {
+                if ending == Ending::Succeeded {
+                    let next_slot = popped.step_slot + 1;
+                    if usize::from(next_slot) < steps.len() {
+                        crossing.frames.push(FrameState::new(next_slot, input.tick));
+                        return None;
+                    }
+                    crossing.frames[parent_depth].repeats_done += 1;
+                    let repeats_done = crossing.frames[parent_depth].repeats_done;
+                    let keep_repeating = match *repeat {
+                        Repeat::Times(total) => repeats_done < total,
+                        Repeat::UntilFails | Repeat::Forever => true,
+                    };
+                    if keep_repeating {
+                        crossing.frames.push(FrameState::new(0, input.tick));
+                        return None;
+                    }
+                } else if matches!(*repeat, Repeat::UntilFails) {
+                    ending = Ending::Succeeded;
+                }
+            }
+            StepKind::FirstThatCan { alternatives } => {
+                if ending != Ending::Succeeded {
+                    let next_alt = popped.step_slot + 1;
+                    if usize::from(next_alt) < alternatives.len() {
+                        crossing.frames.push(FrameState::new(next_alt, input.tick));
+                        return None;
+                    }
+                }
+            }
+            StepKind::Alongside { .. } => {}
+            _ => unreachable!("parent must be a container"),
+        }
+    }
+}
+
+fn close_crossing_side_if_active<Ctx, Char, State, Val, Evt>(
+    step: &Step<Ctx, Char, State, Val, Evt>,
+    frame: &FrameState<State>,
+    input: &ActInput<'_, Ctx>,
+    ectx: &EndingContext,
+    target: (&mut Val, &mut Char, &mut ActOutbox<Evt>),
+) {
+    let StepKind::Alongside {
+        side: side_root, ..
+    } = &step.kind
+    else {
+        return;
+    };
+    let Some(side) = &frame.side else {
+        return;
+    };
+    if side.ended {
+        return;
+    }
+    let (value, char_data, outbox) = target;
+    for depth in (0..side.frames.len()).rev() {
+        let sf = &side.frames[depth];
+        if !sf.begun {
+            continue;
+        }
+        let sstep = resolve_step_from(side_root, &side.frames[..=depth]);
+        call_ending_fn(
+            sstep,
+            sf,
+            Ending::Interrupted,
+            input,
+            ectx,
+            (value, char_data, outbox),
         );
     }
 }
 
 fn run_crossing_leaf_step<Ctx, Char, State, Val, Evt>(
-    step: &super::types::Step<Ctx, Char, State, Val, Evt>,
+    step: &Step<Ctx, Char, State, Val, Evt>,
     cframe: &mut FrameState<State>,
     info: (bool, u64, Option<NavLink>, Option<NavGate>),
     owner: (&mut ActiveRoutine<State, Val>, &ActInput<'_, Ctx>),
-    ctx_io: (&mut Char, &mut ActOutbox<Evt>, Option<&crate::Holds>),
+    ctx_io: (&mut Char, &mut ActOutbox<Evt>, Option<&Holds>),
 ) -> LeafTick {
     let (first_tick, started_tick, link, gate) = info;
     let (active, input) = owner;
     let (char_data, outbox, holds) = ctx_io;
+    let duration_done = |dur: Option<u64>| match dur {
+        Some(d) if input.tick.saturating_sub(started_tick) >= d => {
+            LeafTick::Ended(Ending::Succeeded)
+        }
+        _ => LeafTick::Running,
+    };
     match &step.kind {
         StepKind::Wait { duration } => {
             if first_tick {
                 let view = crossing_view(input, active, holds, started_tick, link, gate);
                 cframe.resolved.duration = Some(duration.resolve(&view));
             }
-            if input.tick.saturating_sub(started_tick) >= cframe.resolved.duration.unwrap_or(0) {
-                LeafTick::Ended(Ending::Succeeded)
-            } else {
-                LeafTick::Running
-            }
+            duration_done(cframe.resolved.duration)
         }
         StepKind::ActivityFor { activity, duration } => {
             if first_tick {
@@ -465,11 +717,7 @@ fn run_crossing_leaf_step<Ctx, Char, State, Val, Evt>(
                 cframe.resolved.duration = Some(dur);
                 cframe.wants.activity = Some(act);
             }
-            if input.tick.saturating_sub(started_tick) >= cframe.resolved.duration.unwrap_or(0) {
-                LeafTick::Ended(Ending::Succeeded)
-            } else {
-                LeafTick::Running
-            }
+            duration_done(cframe.resolved.duration)
         }
         StepKind::ActivityUntil { activity, until } => {
             if first_tick {
@@ -485,6 +733,55 @@ fn run_crossing_leaf_step<Ctx, Char, State, Val, Evt>(
                 LeafTick::Running
             }
         }
+        StepKind::Stance { stance, duration } => {
+            if first_tick {
+                let view = crossing_view(input, active, holds, started_tick, link, gate);
+                cframe.wants.stance = Some(stance.resolve(&view));
+                cframe.resolved.duration = duration.map(|d| d.resolve(&view));
+            }
+            duration_done(cframe.resolved.duration)
+        }
+        StepKind::Look { target, duration } => {
+            if first_tick {
+                let view = crossing_view(input, active, holds, started_tick, link, gate);
+                cframe.wants.look = Some(target.resolve(&view));
+                cframe.resolved.duration = duration.map(|d| d.resolve(&view));
+            }
+            duration_done(cframe.resolved.duration)
+        }
+        StepKind::Gesture { gesture, duration } => {
+            if first_tick {
+                let view = crossing_view(input, active, holds, started_tick, link, gate);
+                cframe.wants.gesture = Some(gesture.resolve(&view));
+                cframe.resolved.duration = duration.map(|d| d.resolve(&view));
+            }
+            duration_done(cframe.resolved.duration)
+        }
+        StepKind::Reach { target, duration } => {
+            if first_tick {
+                let view = crossing_view(input, active, holds, started_tick, link, gate);
+                cframe.wants.reach = Some(target.resolve(&view));
+                cframe.resolved.duration = duration.map(|d| d.resolve(&view));
+            }
+            duration_done(cframe.resolved.duration)
+        }
+        StepKind::Support { support, duration } => {
+            if first_tick {
+                let view = crossing_view(input, active, holds, started_tick, link, gate);
+                cframe.wants.support = Some(support.resolve(&view));
+                cframe.resolved.duration = duration.map(|d| d.resolve(&view));
+            }
+            duration_done(cframe.resolved.duration)
+        }
+        StepKind::Noise { kind, radius } => {
+            outbox.noises.push(NoiseRequest {
+                character: input.character,
+                kind: *kind,
+                radius: *radius,
+                place: input.position,
+            });
+            LeafTick::Ended(Ending::Succeeded)
+        }
         StepKind::SendEvent { make } => {
             let view = crossing_view(input, active, holds, started_tick, link, gate);
             if let Some(ev) = make(&view) {
@@ -492,14 +789,29 @@ fn run_crossing_leaf_step<Ctx, Char, State, Val, Evt>(
             }
             LeafTick::Ended(Ending::Succeeded)
         }
+        StepKind::Steer { want, pace, until } => {
+            if first_tick {
+                let view = crossing_view(input, active, holds, started_tick, link, gate);
+                let rp = pace.map(|p| p.resolve(&view));
+                cframe.resolved.pace = rp;
+                cframe.wants.steering = Some(SteeringWant {
+                    want: *want,
+                    pace: rp,
+                });
+            }
+            let view = crossing_view(input, active, holds, started_tick, link, gate);
+            if until(&view) {
+                LeafTick::Ended(Ending::Succeeded)
+            } else {
+                LeafTick::Running
+            }
+        }
         StepKind::Custom { run, .. } => {
             let spot = active.effective_spot();
             let spot_place = spot.and_then(|s| input.spots.pose(s).map(|(p, _)| p));
             let about_pos = about_place_for(active.about, input);
-            let carried = holds.and_then(|h| h.carried_by(input.character));
-            let held_body = holds
-                .and_then(|h| h.held_body_by(input.character))
-                .map(|e| e.target);
+            let carried = effective_carried(Some(active), holds, input.character);
+            let held_body = effective_held_body(Some(active), holds, input.character);
             let ticks_since = cframe
                 .last_run_tick
                 .map_or(0, |last| input.tick.saturating_sub(last));
@@ -539,7 +851,7 @@ fn close_crossing_frames<Ctx, Char, State, Val, Evt>(
     crossing: &mut ActiveCrossing<State>,
     active: &mut ActiveRoutine<State, Val>,
     input: &ActInput<'_, Ctx>,
-    target: (&mut Char, &mut ActOutbox<Evt>, Option<&crate::Holds>),
+    target: (&mut Char, &mut ActOutbox<Evt>, Option<&Holds>),
     ending: Ending,
 ) {
     let (char_data, outbox, holds) = target;
@@ -559,12 +871,19 @@ fn close_crossing_frames<Ctx, Char, State, Val, Evt>(
     ectx.link = link;
     ectx.gate = gate;
     while let Some(cf) = crossing.frames.pop() {
-        if !cf.begun {
-            continue;
-        }
         let mut path: Vec<u16> = crossing.frames.iter().map(|f| f.step_slot).collect();
         path.push(cf.step_slot);
         let cstep = resolve_step_by_slots(routines, routine_id, &path);
+        close_crossing_side_if_active(
+            cstep,
+            &cf,
+            input,
+            &ectx,
+            (&mut active.value, char_data, outbox),
+        );
+        if !cf.begun {
+            continue;
+        }
         call_ending_fn(
             cstep,
             &cf,
@@ -576,10 +895,54 @@ fn close_crossing_frames<Ctx, Char, State, Val, Evt>(
     }
 }
 
+/// Close an active crossing on `frame` when the parent step or routine ends/interrupts.
+pub(super) fn close_crossing_if_active<Ctx, Char, State, Val, Evt>(
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    frame: &FrameState<State>,
+    ectx: &EndingContext,
+    input: &ActInput<'_, Ctx>,
+    value: &mut Val,
+    state: &mut ActState<'_, Char, State, Val, Evt>,
+) {
+    let Some(crossing) = frame.crossing() else {
+        return;
+    };
+    let Some(routine_id) = crossing.routine_id else {
+        return;
+    };
+    let link = match crossing.kind {
+        CrossingKind::Link(l) => Some(l),
+        _ => None,
+    };
+    let gate = match crossing.kind {
+        CrossingKind::Gate(g) => Some(g),
+        _ => None,
+    };
+    let mut cectx = *ectx;
+    cectx.link = link;
+    cectx.gate = gate;
+    for depth in (0..crossing.frames.len()).rev() {
+        let cf = &crossing.frames[depth];
+        let cstep = resolve_step_at(routines, routine_id, &crossing.frames, depth);
+        close_side_if_active(cstep, cf, input, &cectx, value, state);
+        if !cf.begun {
+            continue;
+        }
+        call_ending_fn(
+            cstep,
+            cf,
+            Ending::Interrupted,
+            input,
+            &cectx,
+            (value, state.char_data, state.outbox),
+        );
+    }
+}
+
 fn crossing_view<'a, Ctx, State, Val>(
     input: &'a ActInput<'a, Ctx>,
     active: &'a ActiveRoutine<State, Val>,
-    holds: Option<&'a crate::Holds>,
+    holds: Option<&'a Holds>,
     started_tick: u64,
     link: Option<NavLink>,
     gate: Option<NavGate>,
@@ -596,10 +959,8 @@ fn crossing_view<'a, Ctx, State, Val>(
         about_place: about_place_for(active.about, input),
         spot,
         spot_place,
-        carried: holds.and_then(|h| h.carried_by(input.character)),
-        held_body: holds
-            .and_then(|h| h.held_body_by(input.character))
-            .map(|e| e.target),
+        carried: effective_carried(Some(active), holds, input.character),
+        held_body: effective_held_body(Some(active), holds, input.character),
         link,
         gate,
         value: &active.value,

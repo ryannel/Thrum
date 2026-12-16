@@ -224,6 +224,11 @@ fn climb_ladder_step(
     state: &mut ClimbState,
     _ticks: u64,
 ) -> StepOutcome {
+    if state.ticks >= LADDER_TICKS {
+        // Already placed at link.end on the previous tick while moved by the game;
+        // hand control back to the engine walk on this tick without writing a second position.
+        return StepOutcome::Succeeded;
+    }
     state.ticks += 1;
     let link = ctx.view().link;
     ctx.set_activity(ACT_CLIMB);
@@ -232,11 +237,7 @@ fn climb_ladder_step(
         let pos = link.start + (link.end - link.start) * t;
         ctx.character_data.next_pos = Some(pos);
     }
-    if state.ticks >= LADDER_TICKS {
-        StepOutcome::Succeeded
-    } else {
-        StepOutcome::Running
-    }
+    StepOutcome::Running
 }
 
 fn porter_load(view: &StepView<'_, (), Empty>) -> Option<Entity> {
@@ -718,6 +719,7 @@ pub(super) struct ErrandCandidate {
     record: bool,
     jobs: Vec<CharJob>,
     default_crossings: Vec<(u32, NavLink)>,
+    game_moved_slots: [bool; ERRAND_CHARACTERS as usize],
     senses_batch: Vec<(Handle, CharState)>,
     alarm_batch: Vec<(Handle, CharState)>,
     think_batch: Vec<(Handle, CharState)>,
@@ -1102,7 +1104,6 @@ impl ErrandScene {
 
             if let Some(ov) = job.overlay.as_mut() {
                 let mut dummy_move = ClimbMove::default();
-                let mut ov_outbox = ActOutbox::default();
                 act_overlay(
                     overlay_routines,
                     &inp,
@@ -1110,7 +1111,7 @@ impl ErrandScene {
                     &mut job.state.wants,
                     (
                         &mut dummy_move,
-                        &mut ov_outbox,
+                        &mut job.outbox,
                         record.then_some(&mut job.ov_doing),
                     ),
                 );
@@ -1266,10 +1267,12 @@ impl ErrandScene {
 
         // Apply custom ladder climb position right before walk pass so walk pass sees it.
         candidate.act_batch.clear();
+        candidate.game_moved_slots = [false; ERRAND_CHARACTERS as usize];
         for job in &mut candidate.jobs {
             if let Some(pos) = job.climb_move.next_pos.take() {
                 job.state.position = pos;
                 job.state.velocity = V::ZERO;
+                candidate.game_moved_slots[job.slot as usize] = true;
                 if job.state.position.x >= n(12) {
                     job.state.crossed_link = true;
                 }
@@ -1325,7 +1328,9 @@ impl ErrandScene {
                 self.limits,
                 dt(),
             );
-            if mover == BodyMover::Game && steer_out.is_some() {
+            if (mover == BodyMover::Game || candidate.game_moved_slots[*slot as usize])
+                && steer_out.is_some()
+            {
                 candidate.observations.intent_for_game_moved_ticks += 1;
             }
 

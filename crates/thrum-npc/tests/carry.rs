@@ -764,3 +764,355 @@ fn verify_timed_out_despawn_and_rule_carry(
         );
     }
 }
+
+type CarryObsSet = RoutineSet<(), Vec<Option<Entity>>, (), (), ()>;
+
+fn build_carry_obs_set() -> CarryObsSet {
+    fn record_carried(
+        ctx: &mut thrum_npc::CustomStepCtx<'_, (), Vec<Option<Entity>>, (), ()>,
+        _s: &mut (),
+        _t: u64,
+    ) -> thrum_npc::StepOutcome {
+        ctx.character_data.push(ctx.view().carried);
+        thrum_npc::StepOutcome::Running
+    }
+    let pick_a = |name: &'static str| {
+        Step::new(
+            name,
+            StepKind::PickUp {
+                target: EntityTarget::Entity(THING_A),
+                arrival: n(1),
+                pace: None,
+                filter: None,
+            },
+        )
+    };
+    let mut set = CarryObsSet::new();
+    set.declare(Routine::named(
+        0,
+        "pick_observe",
+        vec![
+            pick_a("pick"),
+            Step::new(
+                "obs",
+                StepKind::Custom {
+                    run: record_carried,
+                    end: None,
+                },
+            )
+            .with_time_limit(1),
+        ],
+    ))
+    .expect("pick_observe");
+    set.declare(Routine::named(
+        1,
+        "pick_and_put_down",
+        vec![
+            pick_a("pick"),
+            Step::new(
+                "put",
+                StepKind::PutDown {
+                    at_held_spot: false,
+                },
+            ),
+        ],
+    ))
+    .expect("pick_and_put_down");
+    set.declare(Routine::named(
+        2,
+        "pick_abort_before_arrival",
+        vec![pick_a("pick").with_time_limit(1)],
+    ))
+    .expect("pick_abort");
+    set.declare(Routine::named(
+        3,
+        "sub_and_consecutive",
+        vec![
+            Step::new(
+                "sub",
+                StepKind::SubRoutine {
+                    steps: vec![pick_a("sub_pick")],
+                    repeat: thrum_npc::Repeat::Times(1),
+                },
+            ),
+            pick_a("pick_a"),
+            Step::new(
+                "pick_b",
+                StepKind::PickUp {
+                    target: EntityTarget::Entity(THING_B),
+                    arrival: n(1),
+                    pace: None,
+                    filter: None,
+                },
+            ),
+            Step::new(
+                "wait",
+                StepKind::Wait {
+                    duration: Arg::Value(1),
+                },
+            ),
+        ],
+    ))
+    .expect("sub_and_consecutive");
+    set
+}
+
+#[test]
+fn carry_arrival_tick_view_and_doing_put_down_abort_consecutive_and_subroutine() {
+    let set = build_carry_obs_set();
+    let entity_place = |e: Entity| match e {
+        THING_A | THING_B => Some(v(0, 0, 0)),
+        _ => None,
+    };
+    let mut spots = Spots::new();
+    let mut holds = Holds::new();
+    let (mut cursor, mut wants) = (Cursor::new(), CharacterWants::default());
+    let mut outbox = ActOutbox::default();
+    let mut doing = thrum_npc::Doing::default();
+    let mut seen: Vec<Option<Entity>> = Vec::new();
+    let (mut ce, mut hr) = (Vec::new(), Vec::new());
+
+    // 1. Arrival tick: follow-on step's StepView.carried AND Doing.running.carried are Some(THING_A).
+    {
+        let inp = act_input(
+            CHAR_1,
+            v(0, 0, 0),
+            1,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &entity_place,
+        );
+        let mut st = ActState::new(&mut cursor, &mut wants, &mut seen, &mut outbox)
+            .with_holds(&holds)
+            .with_doing(Some(&mut doing));
+        start_routine(&set, &inp, &mut st, RoutineId::Named(0), About::Nothing, ()).expect("start");
+    }
+    settle_act_pass_with_holds(
+        &set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |sp, h, ob| {
+            let inp = act_input(
+                CHAR_1,
+                v(0, 0, 0),
+                1,
+                RouteStatus::None,
+                sp,
+                &(),
+                &entity_place,
+            );
+            let mut st = ActState::new(&mut cursor, &mut wants, &mut seen, ob)
+                .with_holds(h)
+                .with_doing(Some(&mut doing));
+            finish_character_hold(&set, &inp, &mut st);
+        },
+    );
+    assert_eq!(seen, vec![Some(THING_A)]);
+    assert_eq!(
+        doing.running.as_ref().and_then(|r| r.carried),
+        Some(THING_A)
+    );
+
+    // 2. PickUp then PutDown -> RoutineEnded.carried == None.
+    holds = Holds::new();
+    cursor = Cursor::new();
+    outbox.clear();
+    {
+        let inp = act_input(
+            CHAR_1,
+            v(0, 0, 0),
+            1,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &entity_place,
+        );
+        let mut st =
+            ActState::new(&mut cursor, &mut wants, &mut seen, &mut outbox).with_holds(&holds);
+        start_routine(&set, &inp, &mut st, RoutineId::Named(1), About::Nothing, ()).expect("start");
+    }
+    settle_act_pass_with_holds(
+        &set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |sp, h, ob| {
+            let inp = act_input(
+                CHAR_1,
+                v(0, 0, 0),
+                1,
+                RouteStatus::None,
+                sp,
+                &(),
+                &entity_place,
+            );
+            let mut st = ActState::new(&mut cursor, &mut wants, &mut seen, ob).with_holds(h);
+            finish_character_hold(&set, &inp, &mut st);
+        },
+    );
+    assert_eq!(
+        outbox.ended.last().map(|e| (e.ending, e.carried)),
+        Some((Ending::Succeeded, None))
+    );
+    assert_eq!(holds.entries(), []);
+    verify_carry_abort_and_consecutive_subroutine(&set);
+}
+
+fn verify_carry_abort_and_consecutive_subroutine(set: &CarryObsSet) {
+    let entity_place = |e: Entity| match e {
+        THING_A | THING_B => Some(v(0, 0, 0)),
+        _ => None,
+    };
+    let mut spots = Spots::new();
+    let mut holds = Holds::new();
+    let (mut cursor, mut wants) = (Cursor::new(), CharacterWants::default());
+    let mut outbox = ActOutbox::default();
+    let mut seen: Vec<Option<Entity>> = Vec::new();
+    let (mut ce, mut hr) = (Vec::new(), Vec::new());
+
+    // 3. PickUp times out before arrival -> RoutineEnded.carried == None and zero PutDown.
+    {
+        let inp = act_input(
+            CHAR_1,
+            v(7, 0, 0),
+            1,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &entity_place,
+        );
+        let mut st =
+            ActState::new(&mut cursor, &mut wants, &mut seen, &mut outbox).with_holds(&holds);
+        start_routine(set, &inp, &mut st, RoutineId::Named(2), About::Nothing, ()).expect("start");
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |sp, h, ob| {
+            let inp = act_input(
+                CHAR_1,
+                v(7, 0, 0),
+                1,
+                RouteStatus::None,
+                sp,
+                &(),
+                &entity_place,
+            );
+            let mut st = ActState::new(&mut cursor, &mut wants, &mut seen, ob).with_holds(h);
+            finish_character_hold(set, &inp, &mut st);
+        },
+    );
+    outbox.clear();
+    {
+        let inp = act_input(
+            CHAR_1,
+            v(7, 0, 0),
+            3,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &entity_place,
+        );
+        let mut st =
+            ActState::new(&mut cursor, &mut wants, &mut seen, &mut outbox).with_holds(&holds);
+        act_character(set, &inp, &mut st);
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |_, _, _| {},
+    );
+    assert_eq!(
+        outbox.ended.last().map(|e| (e.ending, e.carried)),
+        Some((Ending::TimedOut, None))
+    );
+    assert_eq!(outbox.carry_commands, []);
+    assert_eq!(holds.entries(), []);
+
+    // 4. SubRoutine exit + consecutive PickUp(A) then PickUp(B) -> zero leaks in Holds.
+    holds = Holds::new();
+    cursor = Cursor::new();
+    outbox.clear();
+    {
+        let inp = act_input(
+            CHAR_1,
+            v(0, 0, 0),
+            1,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &entity_place,
+        );
+        let mut st =
+            ActState::new(&mut cursor, &mut wants, &mut seen, &mut outbox).with_holds(&holds);
+        start_routine(set, &inp, &mut st, RoutineId::Named(3), About::Nothing, ()).expect("start");
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |sp, h, ob| {
+            let inp = act_input(
+                CHAR_1,
+                v(0, 0, 0),
+                1,
+                RouteStatus::None,
+                sp,
+                &(),
+                &entity_place,
+            );
+            let mut st = ActState::new(&mut cursor, &mut wants, &mut seen, ob).with_holds(h);
+            finish_character_hold(set, &inp, &mut st);
+        },
+    );
+    assert_eq!(holds.carried_by(CHAR_1), Some(THING_B));
+    assert_eq!(holds.holder_of(THING_A), None);
+    outbox.clear();
+    {
+        let inp = act_input(
+            CHAR_1,
+            v(0, 0, 0),
+            2,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &entity_place,
+        );
+        let mut st =
+            ActState::new(&mut cursor, &mut wants, &mut seen, &mut outbox).with_holds(&holds);
+        act_character(set, &inp, &mut st);
+    }
+    settle_act_pass_with_holds(
+        set,
+        &mut spots,
+        &mut holds,
+        &mut outbox,
+        &mut ce,
+        &mut hr,
+        |_, _, _, _, _| {},
+        |_, _, _| {},
+    );
+    assert_eq!(holds.entries(), []);
+}

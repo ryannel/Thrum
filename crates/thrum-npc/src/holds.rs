@@ -196,6 +196,19 @@ impl Holds {
             .map(|e| e.target)
     }
 
+    /// A carried thing held (attached) by `carrier` directly via a rule (not owned by a routine).
+    pub fn rule_carried_by(&self, carrier: Entity) -> Option<Entity> {
+        self.entries
+            .iter()
+            .find(|e| {
+                e.holder == carrier
+                    && e.kind == HoldKind::CarriedThing
+                    && e.phase == HoldPhase::Attached
+                    && e.routine_depth.is_none()
+            })
+            .map(|e| e.target)
+    }
+
     /// Any carried thing claimed or attached by `carrier`.
     pub fn carry_entry_by(&self, carrier: Entity) -> Option<HoldEntry> {
         self.entries
@@ -210,6 +223,15 @@ impl Holds {
             .iter()
             .copied()
             .find(|e| e.holder == holder && matches!(e.kind, HoldKind::HeldBody(_)))
+    }
+
+    /// A held body currently held by `holder` directly via a rule (not owned by a routine).
+    pub fn rule_held_body_by(&self, holder: Entity) -> Option<HoldEntry> {
+        self.entries.iter().copied().find(|e| {
+            e.holder == holder
+                && matches!(e.kind, HoldKind::HeldBody(_))
+                && e.routine_depth.is_none()
+        })
     }
 
     /// All active entries, in ascending target entity order.

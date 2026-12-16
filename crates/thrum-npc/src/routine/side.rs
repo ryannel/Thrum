@@ -361,6 +361,9 @@ fn run_side_leaf<Ctx, Char, State, Val, Evt>(
     {
         return LeafTick::Ended(Ending::TimedOut);
     }
+    if step.moves_body {
+        leaf.wants.steering = Some(SteeringWant::new(Want::MovedByGame));
+    }
     match &step.kind {
         StepKind::GoTo { .. } | StepKind::ClaimSpot { .. } | StepKind::ClaimAndGo { .. } => {
             run_side_move_or_claim_leaf(side_root, side, first_tick, started_tick, &leaf_ectx, ctx)

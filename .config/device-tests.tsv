@@ -3657,9 +3657,11 @@ thrum-npc::it	mover::mover_is_world_state_and_round_trips	cpu	workspace	crates/t
 thrum-npc::it	crossing::declared_crossing_default_crossing_and_gates_work_for_goto_claim_and_pursue	cpu	workspace	crates/thrum-npc/tests/crossing.rs
 thrum-npc::it	crossing::crossing_failure_and_timeout_fail_enclosing_step_with_reason	cpu	workspace	crates/thrum-npc/tests/crossing.rs
 thrum-npc::it	crossing::crossing_depth_and_exit_activity_validation	cpu	workspace	crates/thrum-npc/tests/crossing.rs
+thrum-npc::it	crossing::declared_crossing_runs_support_and_nested_containers_and_gate_waits_for_at_stop_with_stop_want	cpu	workspace	crates/thrum-npc/tests/crossing.rs
 thrum-npc::it	carry::parallel_pickup_claims_for_earlier_entity_and_second_fails_taken_before_walking	cpu	workspace	crates/thrum-npc/tests/carry.rs
 thrum-npc::it	carry::pickup_abort_on_the_way_releases_claim_without_moving_thing	cpu	workspace	crates/thrum-npc/tests/carry.rs
 thrum-npc::it	carry::put_down_at_spot_and_at_carrier_on_all_four_endings_and_despawn_and_rule_api	cpu	workspace	crates/thrum-npc/tests/carry.rs
+thrum-npc::it	carry::carry_arrival_tick_view_and_doing_put_down_abort_consecutive_and_subroutine	cpu	workspace	crates/thrum-npc/tests/carry.rs
 thrum-npc::it	overlay::overlay_validation_refuses_disallowed_steps_and_admits_allowed_ones_and_refuses_second_overlay	cpu	workspace	crates/thrum-npc/tests/overlay.rs
 thrum-npc::it	overlay::overlay_runs_beside_main_with_three_level_look_gesture_reach_and_record	cpu	workspace	crates/thrum-npc/tests/overlay.rs
 thrum-npc::it	pass_ties::standard_order_with_tied_rules_is_accepted	cpu	workspace	crates/thrum-npc/tests/pass_ties.rs
@@ -3669,6 +3671,7 @@ thrum-npc::it	pass_ties::tied_rule_not_directly_beside_its_pass_is_refused_namin
 thrum-npc::it	pass_ties::wp10_6_cases_unchanged	cpu	workspace	crates/thrum-npc/tests/pass_ties.rs
 thrum-npc::it	held_body::hold_body_parallel_tie_interrupts_victim_holds_choice_modes_and_releases	cpu	workspace	crates/thrum-npc/tests/held_body.rs
 thrum-npc::it	held_body::control_function_character_runs_routine_gets_matching_steering_answer_and_refuses_moving_body	cpu	workspace	crates/thrum-npc/tests/held_body.rs
+thrum-npc::it	held_body::held_body_wakes_on_release_clears_after_let_go_no_leaks_and_refuses_control_fn_crossing	cpu	workspace	crates/thrum-npc/tests/held_body.rs
 npc-run::it	errand::recorded_errand_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/errand.rs
 npc-run::it	errand::straight_errand_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/errand.rs
 npc-run::it	errand::parallel_errand_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/errand.rs
