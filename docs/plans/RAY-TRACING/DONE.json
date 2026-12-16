@@ -709,7 +709,7 @@
     {
       "id": "WP9",
       "name": "A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "items": [
         {
@@ -721,7 +721,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP9/WP9.1-admission.log",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RAY-TRACING/WP9-review.md"
         },
         {
@@ -737,14 +737,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Water::prepare_candidate mutates shared QueryMailbox via reset_readback before commit",
-          "item": "WP9.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP6",

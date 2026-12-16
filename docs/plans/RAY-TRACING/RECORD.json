@@ -1198,7 +1198,7 @@
         {
           "verdict": "fail",
           "commit": "7a7f1d4320d993bab51479f2e10d6e13181241e0",
-          "review": ".orchestrate/evidence/RAY-TRACING/WP9-review.md",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP9-review-1.md",
           "items": {
             "WP9.1": "fail",
             "WP9.2": "pass"
@@ -1224,6 +1224,29 @@
             "turns": 1
           },
           "at": "2026-12-16T21:49:38Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "e6b8869cdaea49aa4126500891997722a1e50ebd",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass"
+          },
+          "summary": "`WP9` passes (`WP9.1`: `pass`, `WP9.2`: `pass`). Both `thrum_water::Water` and `examples/water`'s craft-and-floats `Draw` prepare candidates from shared borrows without mutating accepted state, taps, or mailboxes before infallible commit, while preserving ordinary `rebuild` behaviour when no ray demand is present and offering the craft and floats (without the water surface) in the scene structure at their drawn poses. The earlier Must Fix (`Water::prepare_candidate mutates shared QueryMailbox via reset_readback before commit`) is resolved by moving `QueryMailbox::reset_readback()` out of `Readback::new` into `Water::install_prepared` (gated on `!carried.has_query()` for runtime preset re-preparations) and verified on Apple tile Metal across an aborted traced resize with live GPU body queries.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 13824802,
+            "output": 43159,
+            "turns": 1
+          },
+          "at": "2026-12-16T22:23:05Z"
         }
       ],
       "authorised": {
@@ -1252,6 +1275,13 @@
           "output": 259151,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "e6b8869cdaea49aa4126500891997722a1e50ebd",
+        "review": ".orchestrate/evidence/RAY-TRACING/WP9-review.md",
+        "checked": "73b13ddd23a0f80aec9837e7d1d0e703959e1e5a",
+        "at": "2026-12-16T22:23:05Z"
       }
     },
     "WP10": {
