@@ -892,7 +892,31 @@
     },
     "WP9": {
       "definitions": "894bdd7a8e54f48f848956e8c1d0cf6613596c7d667a9dfb2834161de8f61234",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "347942985dc7b795b38a90276185e103f1f3feb3",
+          "review": ".orchestrate/evidence/SIM-2D/WP9-review.md",
+          "items": {
+            "WP9.1": "pass",
+            "WP9.2": "pass"
+          },
+          "summary": "Work package WP9 passes, completing module `SIM-2D`: `NavMesh::random_point` in `crates/thrum-nav/src/query.rs` now calls `thrum_core::profile::random`, `folded_random_u64` and `folded_random` are deleted from `crates/thrum-core/src/profile.rs`, and the temporary migration sentence is removed from `docs/SIM2D-RULES.md`. Every caller in the workspace now uses either the Philox4x64-10 keyed draw (`random` / `random_u64`) with each key field in its own generator word or the published Philox2x32-10 two-word generator (`philox2x32_10`) for the SDK's 96-bit `Random`, and an independent CPU probe confirms that 64-bit navigation keys whose 32-bit halves XOR alike\u2014all of which collapsed to a single point under `folded_random`\u2014now draw distinct reachable points.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 6718638,
+            "output": 45251,
+            "turns": 1
+          },
+          "at": "2026-12-16T05:50:23Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
@@ -920,6 +944,13 @@
           "output": 38047,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "347942985dc7b795b38a90276185e103f1f3feb3",
+        "review": ".orchestrate/evidence/SIM-2D/WP9-review.md",
+        "checked": "01362ccdc4581e8edf7c96c2f7446bd58d62dfa2",
+        "at": "2026-12-16T05:50:23Z"
       }
     }
   },
