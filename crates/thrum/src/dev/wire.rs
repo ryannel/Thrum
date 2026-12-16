@@ -160,6 +160,13 @@ pub(crate) enum Request {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(
+        dead_code,
+        reason = "in-process dylib code reload runs only on native hosts"
+    )
+)]
 pub(crate) struct PendingCodeReload {
     pub(crate) id: u64,
     pub(crate) library: String,
