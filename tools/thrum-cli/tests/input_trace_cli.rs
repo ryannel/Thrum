@@ -54,6 +54,22 @@ fn cli_refuses_out_of_range_missing_and_malformed_queries_with_codes() {
         ),
         (vec!["--tick", "-7"], "T0901"),
         (
+            vec!["missing.thrum-rec", "--tick", "1", "--input", "touch:0,540"],
+            "T0903",
+        ),
+        (
+            vec![
+                "missing.thrum-rec",
+                "--tick",
+                "1",
+                "--input",
+                "click:800,200",
+                "--width",
+                "800",
+            ],
+            "T0903",
+        ),
+        (
             vec!["missing.thrum-rec", "--tick", "1", "--height", "0"],
             "T0903",
         ),
@@ -83,6 +99,13 @@ fn mcp_accepts_saved_or_live_sources_and_returns_structured_diagnostics() {
             json!({"tick":2,"recording":"missing.thrum-rec","input":"touch:1,2","target":"chrome-webgpu"}),
         ),
         call(4, json!({"tick":2,"input":"key:"})),
+        call(5, json!({"tick":2,"input":"click:510.5,160","width":510})),
+        call(6, json!({"tick":2,"input":"touch:640,360","height":360})),
+        call(7, json!({"tick":2,"target":false})),
+        call(
+            8,
+            json!({"tick":2,"input":"touch:639.9,359.9","width":640,"height":360}),
+        ),
     ]);
     let tool = answers[0]["tools"]
         .as_array()
@@ -103,10 +126,9 @@ fn mcp_accepts_saved_or_live_sources_and_returns_structured_diagnostics() {
     ] {
         assert_eq!(schema["properties"][name]["type"], kind);
     }
-    for (answer, code) in answers[1..]
-        .iter()
-        .zip(["T0901", "T0902", "T0902", "T0903"])
-    {
+    for (answer, code) in answers[1..].iter().zip([
+        "T0901", "T0902", "T0902", "T0903", "T0903", "T0903", "T0903", "T0902",
+    ]) {
         assert_eq!(answer["isError"], true, "{answer}");
         assert_eq!(answer["structuredContent"]["error_code"], code);
     }

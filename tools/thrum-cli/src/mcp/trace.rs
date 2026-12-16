@@ -77,12 +77,23 @@ impl Session<'_> {
                 "Choose a positive committed tick after the recording root.",
             ));
         };
-        let width = query.get("width").map_or(Some(960), Value::as_u64);
-        let height = query.get("height").map_or(Some(540), Value::as_u64);
-        if !matches!((width, height), (Some(1..=16384), Some(1..=16384)))
-            || query
-                .get("input")
-                .is_some_and(|s| !s.as_str().is_some_and(valid_shape))
+        let dimension = |axis: &str, default| {
+            query
+                .get(axis)
+                .map_or(Some(default), Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| (1..=16384).contains(n))
+        };
+        let (Some(width), Some(height)) = (dimension("width", 960), dimension("height", 540))
+        else {
+            return Ok(refusal(
+                "T0903",
+                "Use a viewport of 1 to 16384 pixels per side.",
+            ));
+        };
+        if query
+            .get("input")
+            .is_some_and(|s| !s.as_str().is_some_and(|s| valid_shape(s, [width, height])))
         {
             return Ok(refusal(
                 "T0903",
@@ -92,6 +103,12 @@ impl Session<'_> {
         if query.get("pictures").is_some_and(|v| !v.is_boolean()) {
             return Ok(refusal("T0903", "pictures must be a boolean."));
         }
+        let target = match query.get("target").map(Value::as_str) {
+            Some(Some("chrome-webgpu")) => "chrome-webgpu",
+            None if self.target == Mode::Web => "chrome-webgpu",
+            None | Some(Some("mac-metal" | "offscreen")) => "offscreen",
+            _ => return Ok(refusal("T0903", "Choose chrome-webgpu or offscreen.")),
+        };
         let export;
         let path = if let Some(source) = query.get("recording") {
             let Some(name) = source.as_str() else {
@@ -111,12 +128,6 @@ impl Session<'_> {
                 format!("{} is unavailable or exceeds 128 MiB", path.display()),
             ));
         }
-        let target = match query["target"].as_str() {
-            Some("chrome-webgpu") => "chrome-webgpu",
-            None if self.target == Mode::Web => "chrome-webgpu",
-            None | Some("mac-metal" | "offscreen") => "offscreen",
-            _ => return Ok(refusal("T0903", "Choose chrome-webgpu or offscreen.")),
-        };
         let mut replay = Session::new(self.game, self.environment);
         let started = replay.start_game(
             &json!({"target":target,"width":width,"height":height}),
@@ -168,15 +179,16 @@ impl Session<'_> {
     }
 }
 
-fn valid_shape(s: &str) -> bool {
+fn valid_shape(s: &str, extent: [u32; 2]) -> bool {
     match s.split_once(':') {
         Some(("key" | "pad", name)) => {
             !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         }
         Some(("click" | "touch", point)) => point.split_once(',').is_some_and(|(x, y)| {
-            [x, y]
-                .into_iter()
-                .all(|v| v.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.0))
+            [x, y].into_iter().zip(extent).all(|(v, max)| {
+                v.parse::<f64>()
+                    .is_ok_and(|n| (0.0..f64::from(max)).contains(&n))
+            })
         }),
         _ => false,
     }
@@ -256,48 +268,139 @@ pub(crate) fn cli(
     if as_json {
         writeln!(out, "{report}")?;
     } else {
+        explain(&mut out, &report)?;
+    }
+    Ok(())
+}
+
+// Keep a plain trace useful without a JSON viewer. Name the reader and show
+// the old and new values at the rule barrier, before another rule can write.
+fn explain(out: &mut impl io::Write, report: &Value) -> io::Result<()> {
+    let routing = &report["routing"];
+    writeln!(
+        out,
+        "Tick {}  {}  {}",
+        report["tick"],
+        routing["source"].as_str().unwrap_or_default(),
+        report["digest"].as_str().unwrap_or_default()
+    )?;
+    if routing["source"] == "probe" {
         writeln!(
             out,
-            "Tick {}  {}  {}",
-            report["tick"],
-            report["routing"]["source"].as_str().unwrap_or_default(),
-            report["digest"].as_str().unwrap_or_default()
+            "  Simulated input. Recorded digest {}",
+            report["recorded_digest"].as_str().unwrap_or_default()
         )?;
-        for route in report["routing"]["events"].as_array().into_iter().flatten() {
-            writeln!(
-                out,
-                "  {} {} {}",
-                route["disposition"].as_str().unwrap_or_default(),
-                route["label"]
-                    .as_str()
-                    .or(route["modal"].as_str())
-                    .unwrap_or_default(),
-                route["sampling"].as_str().unwrap_or_default()
-            )?;
+    }
+    for route in routing["events"].as_array().into_iter().flatten() {
+        let label = route["label"]
+            .as_str()
+            .or(route["modal"].as_str())
+            .unwrap_or_default();
+        write!(
+            out,
+            "  {}  {}",
+            route["event"],
+            route["disposition"].as_str().unwrap_or_default()
+        )?;
+        if !label.is_empty() {
+            write!(out, "  {label}")?;
         }
-        for rule in report["rules"].as_array().into_iter().flatten() {
-            writeln!(
-                out,
-                "  {}  {}  {} writes",
-                rule["rule"].as_str().unwrap_or_default(),
-                rule["skip"].as_str().unwrap_or("ran"),
-                rule["changes"].as_array().map_or(0, Vec::len)
-            )?;
+        if let Some(node) = route["node"].as_u64() {
+            write!(out, " (node {node})")?;
         }
-        for change in report["screen"]["changes"].as_array().into_iter().flatten() {
-            writeln!(
-                out,
-                "  Changed {}",
-                change["path"].as_str().unwrap_or_default()
-            )?;
+        if let Some(sampling) = route["sampling"].as_str() {
+            write!(out, "  {sampling}")?;
         }
-        if let Some(pixels) = report["screen"].get("pixels") {
-            writeln!(
-                out,
-                "  {} changed pixels  {}",
-                pixels["changed_pixels"], pixels["bounds"]
-            )?;
+        writeln!(out)?;
+    }
+    for action in routing["handlers"].as_array().into_iter().flatten() {
+        if let Some(handler) = action["handler"].as_str() {
+            writeln!(out, "  Frame  {handler}")?;
+        } else {
+            writeln!(out, "    {action}")?;
+        }
+    }
+    for rule in report["rules"].as_array().into_iter().flatten() {
+        writeln!(
+            out,
+            "  {}  {}",
+            rule["rule"].as_str().unwrap_or_default(),
+            rule["skip"].as_str().unwrap_or("ran")
+        )?;
+        for reader in rule["reads"].as_array().into_iter().flatten() {
+            let kind = reader["kind"].as_str().unwrap_or_default();
+            if let Some(ty) = reader["map"].as_str().or(reader["type"].as_str()) {
+                write!(out, "    Read {kind}  {ty}  seat {}", reader["seat"])?;
+                if reader["bound_fields"]
+                    .as_array()
+                    .is_some_and(|v| !v.is_empty())
+                {
+                    write!(out, "  bindings {}", reader["bound_fields"])?;
+                }
+                writeln!(out)?;
+            } else {
+                writeln!(out, "    Read {reader}")?;
+            }
+        }
+        for change in rule["changes"].as_array().into_iter().flatten() {
+            if let Some(path) = change["path"].as_str() {
+                writeln!(
+                    out,
+                    "    {path}  {} -> {}",
+                    change["before"], change["after"]
+                )?;
+            } else {
+                writeln!(out, "    {change}")?;
+            }
+        }
+    }
+    for change in report["screen"]["changes"].as_array().into_iter().flatten() {
+        writeln!(
+            out,
+            "  Changed {}",
+            change["path"].as_str().unwrap_or_default()
+        )?;
+    }
+    if let Some(pixels) = report["screen"].get("pixels") {
+        writeln!(
+            out,
+            "  {} changed pixels  {}",
+            pixels["changed_pixels"], pixels["bounds"]
+        )?;
+        for side in ["before", "after"] {
+            if let Some(path) = pixels[side]["path"].as_str() {
+                writeln!(out, "    {side}  {path}")?;
+            }
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn text_trace_names_the_input_reader_and_its_isolated_write() {
+        let report = serde_json::json!({"tick":12,"digest":"edited","recorded_digest":"old","routing":{"source":"probe","handlers":[{"handler":"game::port"}],
+        "events":[{"event":{"Key":["Enter",true]},"disposition":"activated","label":"Set sail","node":8}]},
+        "rules":[{"rule":"game::steer","skip":null,"reads":[{"kind":"Inputs","map":"game::Pilot","seat":0,"bound_fields":["dock"]}],
+        "changes":[{"path":"resource/Cargo","before":{"ammo":3},"after":{"ammo":2}}]},{"rule":"game::wait","skip":"paused"}],
+        "screen":{"changes":[],"pixels":{"changed_pixels":0,"bounds":null}}});
+        let mut bytes = Vec::new();
+        super::explain(&mut bytes, &report).unwrap();
+        let text = String::from_utf8(bytes).unwrap();
+        for part in [
+            "Tick 12",
+            "Recorded digest old",
+            "activated  Set sail (node 8)",
+            "game::port",
+            "game::steer",
+            "Read Inputs  game::Pilot  seat 0",
+            r#"bindings ["dock"]"#,
+            r#"resource/Cargo  {"ammo":3} -> {"ammo":2}"#,
+            "game::wait  paused",
+            "0 changed pixels",
+        ] {
+            assert!(text.contains(part), "{text}");
+        }
+    }
 }

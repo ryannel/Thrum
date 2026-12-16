@@ -131,6 +131,8 @@
 
 ## WP92 CLI and MCP trace inputs with submitted pixel diffs
 
+[Design](DESIGN.md#tracing-one-input-through-a-replay-wp91-and-wp92)
+
 ## WP86 Two outside projects try painting and sampling ground
 
 [Design](DESIGN.md#authoring-surface-layers)

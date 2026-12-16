@@ -63,6 +63,8 @@ fields the rule could read. The `screen.changes` entries include projected
 bounds. With pictures, `screen.pixels` compares the two submitted frames at
 fraction one. Its bounds are inclusive left, top, right and bottom pixel
 coordinates, or null if nothing changed. MCP returns the earlier image first.
+Each frame includes the SHA-256 of the submitted PNG. The CLI returns both paths
+and preserves earlier pictures when another probe changes the same tick.
 Use `target` of `chrome-webgpu` to replay a saved file in Chrome. The default
 follows the owned session, or uses offscreen Metal.
 

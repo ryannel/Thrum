@@ -348,6 +348,8 @@ thrum-audio::it	record::same_event_two_plays_are_matched_by_play_number	cpu	work
 thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_intact	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
 thrum-cli	mcp::tests::only_a_picture_moves_png_bytes_to_image_content	cpu	workspace	tools/thrum-cli/src/mcp.rs
+thrum-cli	mcp::trace::pixels::tests::submitted_pairs_measure_alpha_and_preserve_other_probes	cpu	workspace	tools/thrum-cli/src/mcp/trace/pixels.rs
+thrum-cli	mcp::trace::tests::text_trace_names_the_input_reader_and_its_isolated_write	cpu	workspace	tools/thrum-cli/src/mcp/trace.rs
 thrum-cli	rules::tests::rules_refusal_syntax_before_expansion	cpu	workspace	tools/thrum-cli/src/rules.rs
 thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
