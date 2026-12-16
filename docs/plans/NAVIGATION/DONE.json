@@ -1324,7 +1324,7 @@
     {
       "id": "WP4",
       "name": "A walker takes a jump, a drop and a ladder that the scene declared",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "Correctness for the paths: a nav link is taken only where declared, open and attached, the same on every device. The navigation overlay shows nav links as clearly as Unreal Engine's navigation link view: a line or arc from end to end whose direction and state can be read at a glance.",
       "items": [
         {
@@ -1550,17 +1550,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_access",
-        "what": "Run `sudo xcodebuild -runFirstLaunch` (or open Xcode once) on this Mac so CoreSimulator updates from 1174.21 to 1215.3 (`xcodebuild -checkFirstLaunchStatus` exits 0) and `xcrun simctl` stops hanging on WP4.7.",
-        "work": {
-          "commit": "809369c5dec4aac0cb041db820fa632b6045e712",
-          "branch": "build/navigation-276ec33d",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/NAVIGATION/WP4-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",
