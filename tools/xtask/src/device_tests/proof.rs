@@ -41,40 +41,36 @@ pub(crate) struct InputFingerprint {
     pub(crate) digest: String,
 }
 
-/// Lists every tracked or untracked (non-ignored) file at or under `rel_path`, Markdown included.
-fn list_path_files(root: &Path, rel_path: &str) -> Result<Vec<String>, Box<dyn Error>> {
-    let run_git = |args: &[&str]| -> Result<Vec<String>, Box<dyn Error>> {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()?;
-        if !output.status.success() {
-            return Err(format!(
-                "git {} failed: {}",
-                args.join(" "),
-                String::from_utf8_lossy(&output.stderr).trim()
-            )
-            .into());
-        }
-        Ok(output
-            .stdout
-            .split(|byte| *byte == 0)
-            .filter(|entry| !entry.is_empty())
-            .map(|entry| String::from_utf8_lossy(entry).into_owned())
-            .collect())
-    };
-    let mut paths = BTreeSet::new();
-    paths.extend(run_git(&["ls-files", "-z", "--", rel_path])?);
-    paths.extend(run_git(&[
-        "ls-files",
-        "--others",
-        "--exclude-standard",
-        "-z",
-        "--",
-        rel_path,
-    ])?);
-    Ok(paths.into_iter().collect())
+/// Ask Git once for the union. `--exclude-standard` filters untracked
+/// files only. A tracked file still counts if it now matches an ignore rule.
+fn list_path_files(
+    root: &Path,
+    paths: &BTreeSet<String>,
+) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+        ])
+        .args(paths)
+        .output()?;
+    if !output.status.success() {
+        return Err(format!(
+            "git ls-files failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+        .into());
+    }
+    Ok(std::str::from_utf8(&output.stdout)?
+        .split_terminator('\0')
+        .map(str::to_owned)
+        .collect())
 }
 
 /// Computes the effective GPU input fingerprint for `cases` in `root`, asking
@@ -92,32 +88,20 @@ pub(crate) fn compute_input_fingerprint(
         .collect();
 
     let mut closure = BTreeSet::new();
-    let mut folders = BTreeSet::new();
-    let mut edge_paths = BTreeSet::new();
+    let mut paths = BTreeSet::new();
     for pkg in &seed_packages {
         let inputs = package_inputs(graph, pkg);
         closure.extend(inputs.packages);
-        folders.extend(inputs.folders.into_values());
+        paths.extend(inputs.folders.into_values());
         for edge in inputs.edges {
-            edge_paths.insert(edge.path.trim_end_matches('/').to_owned());
+            paths.insert(edge.path.trim_end_matches('/').to_owned());
         }
     }
-
-    let mut input_paths = BTreeSet::new();
-    for folder in &folders {
-        input_paths.extend(list_path_files(root, folder)?);
-    }
-    for edge_path in &edge_paths {
-        input_paths.extend(list_path_files(root, edge_path)?);
-    }
     for (shared, _) in SHARED_INPUTS {
-        let trimmed = shared.trim_end_matches('/');
-        input_paths.extend(list_path_files(root, trimmed)?);
+        paths.insert(shared.trim_end_matches('/').to_owned());
     }
-    for config in GPU_CONFIG_INPUTS {
-        input_paths.extend(list_path_files(root, config)?);
-    }
-
+    paths.extend(GPU_CONFIG_INPUTS.iter().copied().map(str::to_owned));
+    let input_paths = list_path_files(root, &paths)?;
     let mut file_hashes = BTreeMap::new();
     for rel in input_paths {
         let full = root.join(&rel);
@@ -751,6 +735,16 @@ mod tests {
         std::fs::write(temp.join("tests/fixtures/fauna/strip.thanim"), "v2\n").unwrap();
         assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
         reset("tests/fixtures/fauna/strip.thanim", "v1\n");
+
+        // A newly ignored tracked file still counts, an untracked ignored file
+        // does not, and an untracked source with spaces counts.
+        std::fs::write(temp.join(".gitignore"), "README.md\n*.ignored\n").unwrap();
+        std::fs::write(temp.join("crates/thrum-render/note.ignored"), "skip").unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 0);
+        let untracked = temp.join("crates/thrum-render/input path.md");
+        std::fs::write(&untracked, "new").unwrap();
+        assert_eq!(check_proof_record(&temp, &graph, &record_path).unwrap(), 1);
+        std::fs::remove_file(untracked).unwrap();
 
         // (2) Markdown file inside a package of the dependency closure invalidates the proof.
         std::fs::write(temp.join("crates/thrum-render/README.md"), "# Updated\n").unwrap();
