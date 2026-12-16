@@ -154,6 +154,19 @@ impl HerdPlan {
             ..Self::crossing()
         }
     }
+
+    /// The herd settled at the riverbank with three drinking spots, ready for NPC WP5's walker.
+    #[must_use]
+    pub fn walker() -> Self {
+        Self {
+            start: [-5.0, -2.0],
+            start_reach: 8.5,
+            bank: [24.0, 11.0],
+            log_near: None,
+            set_off: 10,
+            ..Self::drinking()
+        }
+    }
 }
 
 /// Where a member is sent instead of its place: a spot it walks to and stands at, facing a way.
@@ -211,6 +224,8 @@ pub struct Animal {
     pub backing: Option<Vector3>,
     /// Whether it has reached its errand's approach and steps down to the spot.
     pub down: bool,
+    /// Whether this animal is currently bolting from a threat (uses flee pace).
+    pub fleeing: bool,
     tuning: Tuning,
 }
 
@@ -300,6 +315,8 @@ pub struct Herd {
     avoiders: Vec<Avoider>,
     requests: Vec<AvoidRequest>,
     heights: Vec<(u64, Number)>,
+    walker: Option<(Vector3, Vector3)>,
+    walker_index: ColliderIndex,
 }
 
 fn key(point: Vector) -> u64 {
@@ -880,6 +897,7 @@ impl Herd {
                 errand: None,
                 backing: None,
                 down: false,
+                fleeing: false,
                 tuning,
             });
         }
@@ -983,6 +1001,8 @@ impl Herd {
             avoiders: Vec::new(),
             requests: Vec::new(),
             heights: Vec::new(),
+            walker: None,
+            walker_index: ColliderIndex::default(),
         }
     }
 
@@ -1083,10 +1103,31 @@ impl Herd {
             self.members.push((slot, animal.foot));
         }
         self.index.build(&self.colliders).expect("herd index");
-        counts.gather = self
-            .pass
-            .gather_3d(group(), &self.index, &self.members, executor)
-            .expect("neighbour pass");
+        counts.gather = if let Some((walker_foot, _)) = self.walker {
+            let walker_col = [Collider {
+                slot: 0,
+                shape: Shape::Sphere {
+                    center: walker_foot,
+                    radius,
+                },
+            }];
+            self.walker_index
+                .build(&walker_col)
+                .expect("walker layer index");
+            self.pass
+                .gather_3d_layers(
+                    group(),
+                    &self.index,
+                    &[&self.walker_index],
+                    &self.members,
+                    executor,
+                )
+                .expect("neighbour pass with walker layer")
+        } else {
+            self.pass
+                .gather_3d(group(), &self.index, &self.members, executor)
+                .expect("neighbour pass")
+        };
 
         mark(Phase::Steering);
         self.avoiders.clear();
@@ -1114,12 +1155,27 @@ impl Herd {
         self.heights.sort_by_key(|&(k, _)| k);
         let source = NavEdges::new(&self.mesh, &self.heights);
         let avoiders = &self.avoiders;
+        let walker_avoider = self.walker.map(|(w_foot, w_vel)| Avoider {
+            position: plane(w_foot),
+            velocity: plane(w_vel),
+            radius,
+            avoids: false,
+            priority: 1,
+            order: u32::MAX,
+            remaining: Number::ZERO,
+        });
         counts.avoid = self
             .avoidance
             .solve(
                 &self.requests,
                 &self.pass,
-                |entry| avoiders[entry.slot as usize],
+                |entry| {
+                    if entry.layer == 1 {
+                        walker_avoider.expect("walker avoider")
+                    } else {
+                        avoiders[entry.slot as usize]
+                    }
+                },
                 &source,
                 settings(),
                 executor,
@@ -1399,10 +1455,15 @@ impl Herd {
         self.requests.clear();
         for (i, animal) in self.animals.iter().enumerate() {
             let wanted = self.steer(i, animal);
+            let max_speed = if animal.fleeing {
+                animal.tuning.speed * num(2.0)
+            } else {
+                animal.tuning.speed
+            };
             self.requests.push(AvoidRequest {
                 me: self.avoiders[i],
                 wanted: plane(wanted),
-                speed: animal.tuning.speed,
+                speed: max_speed,
             });
         }
     }
@@ -1412,7 +1473,10 @@ impl Herd {
         if me.standing {
             return Vector3::ZERO;
         }
-        let tuning = me.tuning;
+        let mut tuning = me.tuning;
+        if me.fleeing {
+            tuning.speed = tuning.speed * num(2.0);
+        }
         let speed = tuning.speed;
         if let Some(to) = me.stepping() {
             // A careful step down the bank or back up it.
@@ -1427,13 +1491,20 @@ impl Herd {
             return flat(limits(tuning).apply(me.velocity, wanted));
         }
         let list = self.pass.list(i);
-        let places = list.iter().map(|e| self.animals[e.slot as usize].foot);
+        let places = list
+            .iter()
+            .filter(|e| e.layer == 0)
+            .map(|e| self.animals[e.slot as usize].foot);
         let moving = list
             .iter()
+            .filter(|e| e.layer == 0)
             .map(|e| &self.animals[e.slot as usize])
             .filter(|a| !a.standing)
             .map(|a| a.foot);
-        let velocities = list.iter().map(|e| self.animals[e.slot as usize].velocity);
+        let velocities = list
+            .iter()
+            .filter(|e| e.layer == 0)
+            .map(|e| self.animals[e.slot as usize].velocity);
         let [route, apart, heading, together] = tuning.weights;
         let (toward, walking) = match me.next {
             Some(Next::Corner { at, last }) => {
@@ -1525,6 +1596,18 @@ impl Herd {
             self.mesh.clear_route(animal.id);
         } else if let Some(place) = animal.place {
             self.mesh.set_route(animal.id, request(place));
+        }
+    }
+
+    /// Set or clear the optional valley walker on layer 1 so the herd avoids it.
+    pub fn set_walker(&mut self, walker: Option<(Vector3, Vector3)>) {
+        self.walker = walker;
+    }
+
+    /// Set whether member `i` is currently bolting (faster flee pace).
+    pub fn set_fleeing(&mut self, i: usize, fleeing: bool) {
+        if let Some(animal) = self.animals.get_mut(i) {
+            animal.fleeing = fleeing;
         }
     }
 

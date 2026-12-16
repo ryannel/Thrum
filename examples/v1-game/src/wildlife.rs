@@ -20,11 +20,13 @@ mod drive;
 mod flock;
 mod herd;
 mod turns;
+mod walker;
 
-pub use drive::{WildlifeDriver, prepare};
+pub use drive::{WildlifeDriver, prepare, prepare_walker};
 pub use flock::{Bird, Flock, FlockCounts, FlockPlan};
 pub use herd::{Animal, Errand, Herd, HerdCounts, HerdPlan, NavEdges, Phase};
 pub use turns::{Need, TurnCounts, Turns};
+pub use walker::{ValleyWalker, WALKER_START_TICK, WalkerCounts};
 
 use thrum_core::profile::{Digest, Number, StateEncode};
 use thrum_sim3d::{FixedLevel, Vector3};
@@ -64,6 +66,7 @@ pub struct Wildlife {
     herd: Herd,
     flock: Flock,
     turns: Option<Turns>,
+    walker: Option<ValleyWalker>,
 }
 
 impl Wildlife {
@@ -75,6 +78,7 @@ impl Wildlife {
             herd: Herd::new(valley, herd),
             flock: Flock::new(valley, flock),
             turns: None,
+            walker: None,
         }
     }
 
@@ -90,6 +94,17 @@ impl Wildlife {
         wildlife
     }
 
+    /// The herd and the flock with turns plus NPC WP5's valley walker, senses and fleeing rules.
+    ///
+    /// # Panics
+    /// If the herd's plan has no drinking spots.
+    #[must_use]
+    pub fn with_walker(valley: &NavValley, herd: HerdPlan, flock: FlockPlan) -> Self {
+        let mut wildlife = Self::with_turns(valley, herd, flock);
+        wildlife.walker = Some(ValleyWalker::new(valley, &wildlife.herd));
+        wildlife
+    }
+
     /// One tick of the herd, then of the flock.
     pub fn tick(&mut self, valley: &NavValley) {
         self.tick_marked(valley, &mut |_| {});
@@ -98,10 +113,14 @@ impl Wildlife {
     /// One tick, calling `mark` as each pass begins and when the tick is
     /// over, for a cost record's clock.
     pub fn tick_marked(&mut self, valley: &NavValley, mark: &mut dyn FnMut(Phase)) {
+        if let Some(walker) = self.walker.as_mut() {
+            walker.tick(valley, &mut self.herd);
+        }
         self.herd.tick(valley, mark);
         mark(Phase::Flock);
         self.flock.tick(valley.fixed(self.herd.gate_closed()));
-        if let Some(turns) = self.turns.as_mut() {
+        let alarmed = self.walker.as_ref().is_some_and(ValleyWalker::alarmed);
+        if !alarmed && let Some(turns) = self.turns.as_mut() {
             turns.tick(&mut self.herd, &mut self.flock);
         }
         mark(Phase::Done);
@@ -125,6 +144,12 @@ impl Wildlife {
         self.turns.as_ref()
     }
 
+    /// The valley walker, if the selection has it (NPC WP5).
+    #[must_use]
+    pub fn walker(&self) -> Option<&ValleyWalker> {
+        self.walker.as_ref()
+    }
+
     /// The herd, to run it alone.
     pub fn herd_mut(&mut self) -> &mut Herd {
         &mut self.herd
@@ -139,6 +164,9 @@ impl Wildlife {
         self.flock.encode(&mut digest);
         if let Some(turns) = &self.turns {
             turns.encode(&mut digest);
+        }
+        if let Some(walker) = &self.walker {
+            walker.encode(&mut digest);
         }
         digest.finish()
     }

@@ -13,6 +13,8 @@ mod rules;
 mod trace;
 mod visit;
 mod visit_trace;
+mod watch;
+mod watch_trace;
 
 pub use bank::{BIRDS, CADENCE, DEER, EVENTS, FLOCK_OPTIONS, HERD_OPTIONS, STAY, names};
 pub use bank_trace::{BANK_TICKS, BankResult, run_bank};
@@ -28,3 +30,5 @@ pub use visit::{
     VISIT_GUARD_OPTIONS, format_visit_why, visit_names, visit_routine_names,
 };
 pub use visit_trace::{VISIT_TICKS, VisitResult, run_visit};
+pub use watch::{RAY_ALLOWANCE, WALKER_ENTITY, WATCH_HERD};
+pub use watch_trace::{WATCH_TICKS, WatchResult, run_watch};

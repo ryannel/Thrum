@@ -209,6 +209,40 @@ pub fn why(character: Option<u32>, tick: Option<u64>) -> String {
     text
 }
 
+/// Run the recorded watch and return per-tick world digests and witness counts.
+///
+/// # Panics
+/// If the runtime refuses the trace or its history.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn watch(straight: bool, parallel: bool) -> String {
+    let result = herd_3d::run_watch(straight, parallel);
+    let timeline: Vec<String> = result
+        .timeline
+        .iter()
+        .map(|digest| format!("{digest:016x}"))
+        .collect();
+    json!({
+        "timeline": timeline,
+        "herd": result.herd,
+        "ray_allowance": result.ray_allowance,
+        "max_rays_cast": result.max_rays_cast,
+        "sight_formed": result.sight_formed,
+        "hearing_formed": result.hearing_formed,
+        "proximity_formed": result.proximity_formed,
+        "rays_blocked": result.rays_blocked,
+        "ticks_with_deferred_rays": result.ticks_with_deferred_rays,
+        "renewed": result.renewed,
+        "forgotten": result.forgotten,
+        "alarm_ticks": result.alarm_ticks,
+        "returned_after_alarm": result.returned_after_alarm,
+        "dropped_percepts": result.dropped_percepts,
+        "changed_rewinds": result.changed_rewinds,
+        "stepped": result.stepped,
+        "parallel_jobs": result.parallel_jobs,
+    })
+    .to_string()
+}
+
 /// The record of why a character of the recorded visit chose what it did and what its routine is
 /// doing, at or before `tick` (or the end of the trace when none is named).
 ///

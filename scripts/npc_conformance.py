@@ -19,7 +19,7 @@ from sim2d_conformance import ROOT, command, device_command, identity, load_cost
 import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/npc"
-RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit", "errand")}
+RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit", "errand", "watch")}
 SIM2D_COSTS = ROOT / "tests/fixtures/sim-2d/costs-mac-metal.json"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
@@ -244,12 +244,49 @@ def validate_errand(report, mode, target):
         raise ValueError(f"{target} errand {mode}: " + "; ".join(problems))
 
 
+def validate_watch(report, mode, target):
+    """The watch's witnesses: sight, hearing, proximity, blocked rays, deferred ticks, renew, forget, alarm, return, rewind."""
+    problems = []
+    if report["herd"] < 20:
+        problems.append(f"herd size {report['herd']} < 20")
+    if report["ray_allowance"] >= report["herd"]:
+        problems.append(f"ray allowance {report['ray_allowance']} >= herd {report['herd']}")
+    if report["max_rays_cast"] > report["ray_allowance"]:
+        problems.append(f"max rays cast {report['max_rays_cast']} > allowance {report['ray_allowance']}")
+    for pos_field in (
+        "sight_formed",
+        "hearing_formed",
+        "proximity_formed",
+        "rays_blocked",
+        "ticks_with_deferred_rays",
+        "renewed",
+        "forgotten",
+        "alarm_ticks",
+        "stepped",
+    ):
+        if report[pos_field] <= 0:
+            problems.append(f"{pos_field} = {report[pos_field]}")
+    if not report["returned_after_alarm"]:
+        problems.append("herd did not return after alarm")
+    rewound = mode != "straight"
+    if (report["changed_rewinds"] > 0) != rewound:
+        problems.append(f"changed rewinds {report['changed_rewinds']}")
+    if (report["dropped_percepts"] > 0) != rewound:
+        problems.append(f"dropped percepts {report['dropped_percepts']}")
+    native = target != "chrome-webgpu"
+    if (report["parallel_jobs"] > 0) != (mode == "parallel" and native):
+        problems.append(f"parallel jobs {report['parallel_jobs']}")
+    if problems:
+        raise ValueError(f"{target} watch {mode}: " + "; ".join(problems))
+
+
 VALIDATE = {
     "herd": validate,
     "crowd": validate_crowd,
     "bank": validate_bank,
     "visit": validate_visit,
     "errand": validate_errand,
+    "watch": validate_watch,
 }
 
 
@@ -505,7 +542,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for scene, what in (("herd", "the recorded herd and flock"), ("crowd", "the recorded crowd"),
                         ("bank", "the recorded bank"), ("visit", "the recorded visit"),
-                        ("errand", "the recorded errand")):
+                        ("errand", "the recorded errand"), ("watch", "the recorded watch")):
         run = commands.add_parser(scene, help=f"compare {what} with the retained digests")
         run.add_argument("--target", required=True, choices=TARGETS)
         run.add_argument("--reference", default=RETAINED[scene], type=Path)

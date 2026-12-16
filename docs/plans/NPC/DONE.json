@@ -467,7 +467,7 @@
           "id": "WP13.1",
           "statement": "At tick 1200 the recorded bank calls deer 7. Recorded and parallel runs each change one rewind and drop at least one claim. The straight run has neither event. All three reproduce the existing 1,800 corrected digests on the current draw.",
           "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^bank::/)' --no-tests=fail",
-          "ask": "Does the bank diff change only the mistaken call\u2019s recipient from slot 6 to slot 7 in examples/herd-3d/src/bank_trace.rs, leaving the corrected input, rules, witness counts, assertions and retained digests untouched?",
+          "ask": "Does the bank diff change only the mistaken call’s recipient from slot 6 to slot 7 in examples/herd-3d/src/bank_trace.rs, leaving the corrected input, rules, witness counts, assertions and retained digests untouched?",
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP13/nextest.log",
@@ -1263,7 +1263,7 @@
     {
       "id": "WP5",
       "name": "A character sees and hears a walker, remembers where it went and forgets in time",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Correctness for senses and memory: what is sensed, when and at what cost in rays is the same on every device. In the valley the herd notices a walker as deer notice the player in Red Dead Redemption 2: the ones that can see it first, the herd bolting together, and calm returning only after a while.",
       "items": [
         {
@@ -1283,8 +1283,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/WP5.1.log (4 senses:: tests pass on mac-metal: 3D & 2D sight range/cone/wall/layer/visibility/strength, look-following cone & facing fallback, hearing ignoring walls/off-cadence/think_now/no-maker, proximity behind & ahead, own interval vs think cadence).",
           "verdict": "",
           "review": ""
         },
@@ -1305,8 +1305,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/WP5.2.log (2 rays:: tests pass on mac-metal: range/cone/layer cast no ray, R=3 allowance on S=7 checks serves all within ceil(7/3)=3 ticks round-robin in entity order, unserved keeps percepts, identical with 1 vs many workers and after rewind).",
           "verdict": "",
           "review": ""
         },
@@ -1327,8 +1327,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/WP5.3.log (2 percepts:: tests pass on mac-metal: renewal without duplicate, last-sensed place kept out of sight, sensed=false on miss vs unchanged when unserved, unbroken_since tracking, rule-written percepts with think_now & older-tick guard, forget by subject/kind, exact lifetime & per-kind lifetime, capacity eviction of oldest, despawn retains place/tick with subject=None, choiceless observer, world-state encode/decode).",
           "verdict": "",
           "review": ""
         },
@@ -1356,8 +1356,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/WP5.4.log; .orchestrate/evidence/NPC/WP5/watch-mac-metal.json (3 watch:: tests + Mac Metal release & debug straight/rewind/parallel all match 360 retained digests, timeline_sha256 f7164d9308b6d36221a9ee8b1fba7eb707188da855426fac4e5f4a43ed246c52; sight=2, hearing=24, proximity=67572, rays_blocked=718, deferred_ticks=85, max_rays_cast=8<=8, renewed=63133, forgotten=1, alarm_ticks=43, returned_after_alarm=true, changed_rewinds=1, dropped_percepts=1; changed-digest control rejects tick 100; earlier retained traces unchanged).",
           "verdict": "",
           "review": ""
         },
@@ -1385,8 +1385,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/watch-chrome-webgpu.json (Chrome WebGPU Wasm release rewind & straight match all 360 retained digests bit for bit, timeline_sha256 f7164d9308b6d36221a9ee8b1fba7eb707188da855426fac4e5f4a43ed246c52).",
           "verdict": "",
           "review": ""
         },
@@ -1414,8 +1414,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/watch-ios-sim.json (iPhone simulator release rewind & straight match all 360 retained digests bit for bit, timeline_sha256 f7164d9308b6d36221a9ee8b1fba7eb707188da855426fac4e5f4a43ed246c52; function only).",
           "verdict": "",
           "review": ""
         },
@@ -1424,8 +1424,8 @@
           "statement": "On the Mac, in the proving ground's valley, the herd at the riverbank notices a walker that comes down from the ridge, bolts from it together, and returns to the bank some time after the walker has gone.",
           "inspect": "Run the proving ground on the Mac with the wildlife selection and its walker: the walker comes down from the ridge toward the herd at the bank, first hidden behind the boulders and then in the open, then leaves the way it came. Inspect T2 realtime sequences from across the river and from above that cover the approach, the flight and the return, at normal size. The stand-in models and how legs and heads move are not judged. 1. Seen whole, would this pass as a herd startled by the player in the reference? 2. Does the herd stay calm while the walker is hidden behind the boulders, and react once it is in the open and within sight? 3. Do the animals that face the walker or are nearest react first, with the rest following within a moment, and not every animal on the same frame at a fixed distance? 4. Does the herd flee away from the walker as one group, on ground it can walk, without animals running through each other, into the deep river or into the boulders? 5. After the walker has gone, does the herd stay away for a while and then come back to the bank, neither at once nor never?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/inspect-mac.md; .orchestrate/evidence/NPC/WP5/valley/ (6 complete Mac Metal T2 realtime captures at 1280x720 from walker-above and walker-across covering approach behind boulders & staggered bolt from tick 960, walker leaving & herd staying away from tick 1700, and percepts forgotten & return to bank from tick 2100; all 5 inspection points pass).",
           "verdict": "",
           "review": ""
         },
@@ -1446,8 +1446,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP5/WP5.8.log (2 custom_sense:: tests pass on mac-metal: called once per in-range on-layer target at cadence/interval, none beyond range or on other layer, renews without duplicate, None marks existing percept not sensed, casts zero rays vs sight-only baseline, identical bits with 1 vs many workers).",
           "verdict": "",
           "review": ""
         }
@@ -2215,7 +2215,7 @@
       "name": "Thousands of distant birds, fish or insects that no rule reads swarm on the GPU",
       "status": "parked",
       "park_reason": "It waits for a scene that asks for an ambient swarm, as track 10 says: reopen it when one does. The owner approved the game AI design on 10 December 2026, so nothing else holds it.",
-      "quality_bar": "The swarm moves as a school does in ABZ\u00db, whose fish are the technique followed here: one shifting body with density that travels through it, made of individuals out of step with each other. In the valley's sky it sits as a distant flock does in Red Dead Redemption 2. Judged in words against the inspection list.",
+      "quality_bar": "The swarm moves as a school does in ABZÛ, whose fish are the technique followed here: one shifting body with density that travels through it, made of individuals out of step with each other. In the valley's sky it sits as a distant flock does in Red Dead Redemption 2. Judged in words against the inspection list.",
       "items": [
         {
           "id": "WP9.1",

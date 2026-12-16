@@ -794,7 +794,9 @@ fn attach_selected(
             contributions.push(Box::new(overlay));
             forest.walked = false;
         }
-        if launch_value("THRUM_WILDLIFE").as_deref() == Ok("1") {
+        if let Ok(mode) = launch_value("THRUM_WILDLIFE")
+            && (mode == "1" || mode == "walker")
+        {
             // THRUM_WILDLIFE_FROM opens the crossing that many ticks on, for a held still or a later take.
             let from = match launch_value("THRUM_WILDLIFE_FROM") {
                 Ok(ticks) => ticks
@@ -802,8 +804,11 @@ fn attach_selected(
                     .map_err(|e| format!("THRUM_WILDLIFE_FROM: {e}"))?,
                 Err(_) => 0,
             };
-            let (wildlife, overlay) =
-                crate::wildlife::prepare(&valley, from).map_err(|e| e.to_string())?;
+            let (wildlife, overlay) = if mode == "walker" {
+                crate::wildlife::prepare_walker(&valley, from).map_err(|e| e.to_string())?
+            } else {
+                crate::wildlife::prepare(&valley, from).map_err(|e| e.to_string())?
+            };
             host.world_mut()
                 .attach_wildlife(wildlife)
                 .map_err(|e| e.to_string())?;

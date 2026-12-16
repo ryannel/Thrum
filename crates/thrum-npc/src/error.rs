@@ -17,6 +17,8 @@ pub enum NpcError {
     Spots,
     /// A think cadence of zero ticks.
     Choice,
+    /// A sense declaration has an invalid range, cone cosine, or noise radius.
+    Senses,
 }
 
 impl fmt::Display for NpcError {
@@ -41,6 +43,10 @@ impl fmt::Display for NpcError {
                  horizontal facing",
             ),
             Self::Choice => f.write_str("a think cadence must be at least one tick"),
+            Self::Senses => f.write_str(
+                "sense ranges and noise radii must be finite and not negative, and a sight \
+                 half-angle cosine must lie between -1 and 1",
+            ),
         }
     }
 }

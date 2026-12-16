@@ -50,6 +50,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             npc_run::errand(straight, parallel) + "\n"
         }
+        Some("watch") => {
+            let (straight, parallel) = match arguments.next().as_deref() {
+                None => (false, false),
+                Some("straight") => (true, false),
+                Some("parallel") => (false, true),
+                Some(mode) => return Err(format!("unknown watch mode {mode}").into()),
+            };
+            npc_run::watch(straight, parallel) + "\n"
+        }
         Some("why") => {
             let character = arguments.next().map(|a| a.parse()).transpose()?;
             let tick = arguments.next().map(|a| a.parse()).transpose()?;

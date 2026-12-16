@@ -15,6 +15,7 @@ mod neighbours;
 mod pass_order;
 mod plane;
 mod routine;
+mod senses;
 mod smart;
 mod steering;
 
@@ -55,6 +56,12 @@ pub use routine::{
     interrupt_held_body, settle_act_pass, settle_act_pass_with_holds, start_routine, think_overlay,
     think_with_routine, think_with_routine_and_holds, why_and_doing_lines,
     why_and_doing_with_overlay_lines,
+};
+pub use senses::{
+    CustomSense, CustomSenseTest, HearingEntry, Memory, MemoryConfig, NeighbourResolver2d,
+    NeighbourResolver3d, Noise, Observer2d, Observer3d, Percept, PerceptId, PerceptNote, Proximity,
+    SenseCounts, SenseKind, SensePass, SenseState, SenseTarget2d, SenseTarget3d, SenseWorld2d,
+    SenseWorld3d, Senses, Sight,
 };
 pub use smart::{
     ClaimEnd, ClaimEnded, ClaimRequests, Entity, Find, Found, MAX_SPOTS, Owner, Pose, Spot,

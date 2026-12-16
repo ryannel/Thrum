@@ -17,6 +17,8 @@ const LOG: [f32; 4] = [0.36, 0.25, 0.16, 1.0];
 const COAT: [f32; 4] = [0.58, 0.40, 0.24, 1.0];
 const RUMP: [f32; 4] = [0.86, 0.80, 0.70, 1.0];
 const BIRD: [f32; 4] = [0.10, 0.10, 0.12, 1.0];
+const WALKER_COAT: [f32; 4] = [0.78, 0.16, 0.16, 1.0];
+const WALKER_HEAD: [f32; 4] = [0.92, 0.82, 0.72, 1.0];
 
 /// The herd and the flock, and the overlay's feed, owned by the world lane.
 pub struct WildlifeDriver {
@@ -30,6 +32,20 @@ impl WildlifeDriver {
     #[must_use]
     pub fn new(valley: Arc<NavValley>, feed: OverlayFeed) -> Self {
         let wildlife = Wildlife::with_turns(&valley, HerdPlan::drinking(), FlockPlan::circling());
+        let driver = Self {
+            valley,
+            wildlife,
+            feed,
+        };
+        driver.feed.set_visible(true);
+        driver.publish();
+        driver
+    }
+
+    /// The proving ground's wildlife selection with NPC WP5's valley walker, feeding `feed`.
+    #[must_use]
+    pub fn with_walker(valley: Arc<NavValley>, feed: OverlayFeed) -> Self {
+        let wildlife = Wildlife::with_walker(&valley, HerdPlan::walker(), FlockPlan::circling());
         let driver = Self {
             valley,
             wildlife,
@@ -88,6 +104,11 @@ impl WildlifeDriver {
             let sitting = bird.perch.filter(|_| bird.perched).map(|p| p.facing);
             bird_solids(bird.position, bird.velocity, sitting, &mut solids);
         }
+        if let Some(walker) = self.wildlife.walker()
+            && walker.active()
+        {
+            walker_solids(walker.foot(), walker.facing(), &mut solids);
+        }
         self.feed.set_solids(&solids);
     }
 
@@ -110,6 +131,9 @@ impl WildlifeDriver {
             "perched": self.wildlife.flock().birds().iter().filter(|b| b.perched).count(),
             "options": self.wildlife.turns().map(|t| t.deer_options().collect::<Vec<_>>()),
             "drank": self.wildlife.turns().map(|t| t.thirst().map(|n| n.turns).collect::<Vec<_>>()),
+            "walker_active": self.wildlife.walker().map(|w| w.active()),
+            "walker_alarmed": self.wildlife.walker().map(|w| w.alarmed()),
+            "fleeing": herd.animals().iter().filter(|a| a.fleeing).count(),
             "digest": format!("{:016x}", self.wildlife.digest()),
         })
     }
@@ -194,6 +218,34 @@ fn bird_solids(
     ));
 }
 
+/// A stand-in human walker (red coat, pale head, ~1.75 m tall) clearly distinct from the deer.
+fn walker_solids(foot: Vector3, facing: Vector3, out: &mut Vec<OverlaySolid>) {
+    let forward = Vector3::new(facing.x, Number::ZERO, facing.z);
+    let side = Vector3::new(-facing.z, Number::ZERO, facing.x);
+    let up = Vector3::AXES[1];
+    let at = |ahead: f32, high: f32, aside: f32| {
+        foot + forward * num(ahead) + up * num(high) + side * num(aside)
+    };
+    let half = |a: f32, h: f32, s: f32| [forward * num(a), up * num(h), side * num(s)];
+    out.push(block(
+        at(0.0, 1.15, 0.0),
+        half(0.18, 0.38, 0.24),
+        WALKER_COAT,
+    ));
+    out.push(block(
+        at(0.0, 1.68, 0.0),
+        half(0.14, 0.14, 0.14),
+        WALKER_HEAD,
+    ));
+    for aside in [-0.11, 0.11] {
+        out.push(block(
+            at(0.0, 0.42, aside),
+            half(0.08, 0.42, 0.08),
+            WALKER_COAT,
+        ));
+    }
+}
+
 /// Assemble the navigation selection over the valley, start the herd and
 /// the flock, run them `from` ticks on, and return the overlay to add to
 /// the scene.
@@ -213,6 +265,28 @@ pub fn prepare(
     )?;
     let overlay = NavOverlay::new(OverlayStyle::default());
     let mut driver = WildlifeDriver::new(Arc::new(selection), overlay.feed());
+    driver.advance(from);
+    Ok((driver, overlay))
+}
+
+/// Assemble the wildlife selection with NPC WP5's valley walker, run `from` ticks on, and return
+/// the overlay to add to the scene.
+///
+/// # Errors
+/// Refuses a valley without a solved river or a selection that cannot be assembled.
+pub fn prepare_walker(
+    valley: &crate::ForestValley,
+    from: u64,
+) -> Result<(WildlifeDriver, NavOverlay), NavValleyError> {
+    let depths = valley.river_depths().map_err(|e| e.to_string())?;
+    let selection = NavValley::assemble(
+        valley.ground_piece(),
+        &valley.bank_boulders(),
+        depths.as_ref(),
+        &walker(),
+    )?;
+    let overlay = NavOverlay::new(OverlayStyle::default());
+    let mut driver = WildlifeDriver::with_walker(Arc::new(selection), overlay.feed());
     driver.advance(from);
     Ok((driver, overlay))
 }
