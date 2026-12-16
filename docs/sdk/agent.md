@@ -46,11 +46,15 @@ thrum trace roof.thrum-rec --tick 42 --web --pictures target/web-trace
 
 The optional `input` argument accepts `key:Space`, `pad:South`, `click:420,260`
 and `touch:180,640`. Use `width` and `height` in pixels for a probe
-(`--width 960 --height 540` on the CLI). A matching press selects its recorded
+(`--width 960 --height 540` on the CLI). The requested extent applies to both
+endpoints, including the control layout, and defaults to 960 × 540. A matching press selects its recorded
 contact. An unmatched press tries a different input on an isolated replay.
 Check `routing.source` before drawing conclusions. A value of `probe` means the
 digest can differ from `recorded_digest`. A value of `admitted_recording` means
-only admitted actions and commands were available.
+only admitted actions and commands were available. For example, with a paused
+MCP session, send a timed press (`"ticks": 1`), step once and trace the returned
+tick without an `input` argument. A physical key probe instead tests how that
+screen handles the key, including any pause gate.
 
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,

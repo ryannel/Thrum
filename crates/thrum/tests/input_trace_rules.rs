@@ -386,11 +386,17 @@ fn presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests() -> 
     }
     let mut game = board().start()?;
     game.start_recording()?;
+    game.screen().touch_viewport([900.0, 720.0], [0.0; 4]);
     game.screen().pad_connected(true);
     game.step()?;
     let json = board().trace_input(game.finish_recording().unwrap(), 1, None, [640, 480])?;
     let value: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(value["screen"]["extent"], serde_json::json!([640, 480]));
     let changes = value["screen"]["changes"].as_array().unwrap();
+    let ui = |path: &str| &changes.iter().find(|c| c["path"] == path).unwrap()["after"][0];
+    assert!(ui("controls")["node"].is_number());
+    assert_eq!(ui("controls")["node"], ui("layout")["node"]);
+    assert!(ui("layout").get("key").is_none());
     for path in [
         "camera", "controls", "layout", "modal", "focus", "context", "sprite/", "sound/", "sounds",
         "rumble", "tile/",

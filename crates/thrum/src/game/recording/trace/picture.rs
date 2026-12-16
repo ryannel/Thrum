@@ -82,14 +82,28 @@ impl Screen {
         let mut items = json!({"camera":{"centre":camera.centre,"pixels_per_unit":density,"exact":exact},
             "scene":state.scene,"phase":state.phase,"focus":self.display.focus_node(),"context":game.screen.input.context.0});
         let interface = game.screen.interface.borrow();
-        let layout = self.display.witness();
-        items["layout"] = layout["layout"].clone();
-        items["touch"] = layout["touch"].clone();
+        let mut layout = self.display.witness();
+        // Internal action IDs include Rust's host-sized hashing. Identify
+        // controls in a report by their submitted router nodes on both targets.
+        let mut nodes = std::collections::BTreeMap::new();
+        if let Some(rows) = layout["layout"].as_array_mut() {
+            for row in rows {
+                if let Some(key) = row
+                    .as_object_mut()
+                    .and_then(|row| row.remove("key"))
+                    .and_then(|v| v.as_str()?.parse::<u64>().ok())
+                {
+                    nodes.insert(key, row["node"].clone());
+                }
+            }
+        }
+        items["layout"] = layout["layout"].take();
+        items["touch"] = layout["touch"].take();
         items["modal"] = json!(interface.modal());
         items["controls"] = json!(
             interface
                 .controls()
-                .map(|c| json!({"id":c.id.to_string(),"label":c.label,"enabled":c.enabled}))
+                .map(|c| json!({"node":nodes.get(&c.id),"choice_key":c.key.map(|k|k.to_string()),"label":c.label,"detail":c.detail,"enabled":c.enabled}))
                 .collect::<Vec<_>>()
         );
         items["text"] = json!(

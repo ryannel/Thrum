@@ -18,6 +18,7 @@ struct Screen {
     assets: Assets,
     display: Display,
     extent: [u32; 2],
+    endpoint: Option<[u32; 2]>,
     now: Duration,
     routes: Vec<Value>,
 }
@@ -133,6 +134,15 @@ impl Prepared {
             let admitted = entry.input.decode(game)?;
             if entry.tick == tick {
                 let events = entry.screen_events;
+                // Replay the historical viewport changes through the prefix.
+                // At the queried tick both CPU projection and the submitted
+                // images share the requested physical viewport.
+                screen.endpoint = Some(viewport);
+                if screen.extent != viewport {
+                    screen.extent = viewport;
+                    game.screen()
+                        .touch_viewport(viewport.map(|v| v as f32), [0.0; 4]);
+                }
                 let split = screen.before(game, &events)?;
                 return Ok(Prepared {
                     before: screen.snapshot(game),
@@ -176,6 +186,7 @@ impl Screen {
             assets,
             display: Display::replay()?,
             extent,
+            endpoint: None,
             now: Duration::ZERO,
             routes: Vec::new(),
         })
@@ -220,7 +231,8 @@ impl Screen {
                 Raw::Submit => self.display.submit_layout(game, self.now),
                 Raw::Viewport(size, insets) => {
                     self.resize(*size)?;
-                    game.screen().touch_viewport(*size, *insets);
+                    game.screen()
+                        .touch_viewport(self.extent.map(|v| v as f32), *insets);
                 }
                 raw => self.routes.extend(self.display.route_recorded(
                     game,
@@ -242,7 +254,7 @@ impl Screen {
         if !size.iter().all(|n| (1.0..=16384.0).contains(n)) {
             return Err(probe::bad());
         }
-        self.extent = size.map(|v| v as u32);
+        self.extent = self.endpoint.unwrap_or_else(|| size.map(|v| v as u32));
         Ok(())
     }
 
