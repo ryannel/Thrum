@@ -28,7 +28,9 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) mesh_buffers: mesh_arena::ArenaBuffers,
     pub(super) ray_demand: bool,
     pub(super) ray_structure: bool,
+    pub(super) ray_hit_radiance: bool,
     pub(super) traced_view: bool,
+    pub(super) traced_reflection_view: bool,
     pub(super) uses_shadow_rays: bool,
     pub(super) screen_occlusion: Option<super::screen_occlusion::Pipelines>,
     pub(super) ambient: Option<super::raytrace::ambient::Pipelines>,
@@ -86,7 +88,9 @@ impl PreparedSynthetic {
             mesh_buffers: self.mesh_arena.buffers().expect("prepared arena").clone(),
             ray_demand: self.mesh_arena.ray_demand(),
             ray_structure: self.ray_structure.is_some(),
+            ray_hit_radiance: self.hit_radiance.is_some(),
             traced_view: self.traced_view.is_some(),
+            traced_reflection_view: self.traced_reflection_view.is_some(),
             uses_shadow_rays: self.uses_shadow_rays(),
             screen_occlusion: self
                 .screen_occlusion

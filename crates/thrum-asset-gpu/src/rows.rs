@@ -230,7 +230,16 @@ impl CookedRows {
             },
             geometry,
             base_colours,
-        )
+        )?;
+        if self.has_base_colours() {
+            let means = set
+                .row_base_colours
+                .iter()
+                .map(|binding| binding.as_ref().and_then(|b| b.mean_linear_rgb))
+                .collect();
+            self.updates.set_pending_base_colour_means(means);
+        }
+        Ok(())
     }
 
     /// Connect a browser host prepared before its first store fetch.

@@ -510,6 +510,24 @@
         "../../.orchestrate/evidence/RAY-TRACING/WP10/tier-timing.md"
       ]
     },
+    "RAY_TRACING_WP8": {
+      "implementation": "Opt-in radiance at a hit requested by a scene contribution (SceneContribution::requests_ray_hit_radiance) or the diagnostic traced reflection view (THRUM_TRACED_VIEW=reflection). One WGSL operation (ray_hit_radiance) composes the scene's lent EnvironmentProducts at group 0 with HitRadianceProducts (TLAS, per-instance linear reflection colour and normal offset table, packed octahedral object-space face normals, and runtime Sun-shadow toggle). Rebuilt from the same instance list as SceneStructure in the same frame, with bit 2 (RAY_MASK_REFLECTED) controlling reflection visibility independently of shadow and ambient bits. No textures, material hooks, lamps, or second bounce.",
+      "functional_validation": "Metal test ray_hit_radiance_gpu verified plain-answer rays (panel hit distance, miss returning zero radiance, red Sun-lit panel, shadowed panel dimmer than lit and > 0, Sun below horizon returning sky light alone, moving entity at its drawn pose, edited mesh returning new triangles and colour in the switch frame, and cleared reflected bit hidden from reflection rays). Metal test ray_hit_radiance_selection_gpu verified no-request control byte-identity with zero hit table creation, Maps scene admission with no other ray effect, all three forced fallback reasons (MissingRayQuery, UnsupportedRecipe, UnsupportedContribution), device replacement hit-table rebuild before the first ready frame, and diagnostic traced reflection view admission.",
+      "experienced_quality": "Mac Metal T2 fixed pairs (drawn frame vs traced reflection view at noon, low-Sun, and dusk stops, whole and native-size crops at a prop base, ridge shadow edge, and far ridge) and realtime mover sequence on the populated exit valley.",
+      "platform_performance": {
+        "mac_apple_tile": "Run on this Apple M3 Max (30-core GPU, 36 GB, macOS 26.6.2) under heavy shared load (load average 175/170), capture-off, not performance-qualified and not a default. Diagnostic 'ray traced reflection view' pass medians on Maps + AppleTile: 1280x720 1.175 ms (Sun shadow on) / 0.821 ms (Sun shadow off); 640x360 0.437 ms (Sun shadow on) / 0.232 ms (Sun shadow off). Timed-pass spans (including structure build, excluding preceding Queue::write_buffer uploads): 1280x720 11.808 ms (off) / 12.854 ms (shadow on) / 10.652 ms (shadow off); 640x360 4.345 ms (off) / 11.433 ms (shadow on) / 4.331 ms (shadow off). Frame CPU medians: 1280x720 3.307 ms (off) / 7.389 ms (shadow on) / 5.041 ms (shadow off); 640x360 3.451 ms (off) / 7.390 ms (shadow on) / 6.275 ms (shadow off).",
+        "mac_portable": "Portable recipe never enables radiance at a hit; requests resolve to off with UnsupportedRecipe.",
+        "browser": "No traced browser run; Chrome WebGPU resolves radiance at a hit to off.",
+        "ios": "Physical iPhone owed. No radiance at a hit run."
+      },
+      "evidence": [
+        "../../.orchestrate/evidence/RAY-TRACING/WP8/README.md",
+        "../../.orchestrate/evidence/RAY-TRACING/WP8/WP8.1-radiance-cost.json",
+        "../../.orchestrate/evidence/RAY-TRACING/WP8/WP8.2-hit-radiance.log",
+        "../../.orchestrate/evidence/RAY-TRACING/WP8/WP8.3-selection.log",
+        "../../.orchestrate/evidence/RAY-TRACING/WP8/captures/README.md"
+      ]
+    },
     "ATMOSPHERE_WP14": {
       "implementation": "The showcase valley and exit request screen-space ambient occlusion at 1 m. The renderer prepares a single selected method. A rejected traced preference keeps its radius and reports the admission reason when it falls back to screen-space.",
       "functional_validation": "CPU guards cover selection, shader composition, quality and launch. Metal tests cover contact, open ground, radius, thin geometry, direct-light bytes, traced fallback and extents, submission history, resets, removal and render-scale steps. Chrome index.html reports screen-space occlusion at 1 m in both cooked scenes.",

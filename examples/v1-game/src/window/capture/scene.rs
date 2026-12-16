@@ -282,9 +282,11 @@ pub(in crate::window) async fn run(
     std::fs::create_dir_all(output).map_err(|error| error.to_string())?;
     if let Some((text, _, _)) = &moving_route {
         let overlay = match request.display_overlay.as_deref() {
-            None | Some("off") => DisplayOverlay::Off,
+            None => setup.display_overlay,
+            Some("off") => DisplayOverlay::Off,
             Some("motion") => DisplayOverlay::Motion,
             Some("exposure-zones") => DisplayOverlay::ExposureZones,
+            Some("reflection") => DisplayOverlay::TracedReflection,
             _ => return Err("unknown route display overlay".to_owned()),
         };
         driver.host_mut().set_display_overlay(overlay);
@@ -338,7 +340,8 @@ pub(in crate::window) async fn run(
         capture_diagnostics(host, request, output, &mut manifest)?;
     }
     if let Some(params) = params {
-        manifest["route"] = serde_json::Value::Array(route(host, output, params)?);
+        manifest["route"] =
+            serde_json::Value::Array(route(host, output, params, setup.display_overlay)?);
     }
     manifest["world_tick"] = serde_json::json!(host.world().tick());
     std::fs::write(
@@ -462,6 +465,7 @@ fn route(
     host: &mut Runtime,
     output: &Path,
     files: &[PathBuf],
+    default_overlay: DisplayOverlay,
 ) -> Result<Vec<serde_json::Value>, String> {
     if files.is_empty() || files.iter().any(|file| file.as_os_str().is_empty()) {
         return Err("THRUM_CAPTURE_PARAMS needs one or more parameter file paths".to_owned());
@@ -470,7 +474,7 @@ fn route(
     std::fs::create_dir(&route).map_err(|error| error.to_string())?;
     let mut records = Vec::new();
     for path in files {
-        let (overlay, report) = apply_still(host, path)?;
+        let (overlay, report) = apply_still(host, path, default_overlay)?;
         let refused = |reason: String| format!("capture parameters {}: {reason}", path.display());
         let name = path
             .file_name()
@@ -494,13 +498,14 @@ fn route(
             "exposure_zones":overlay == DisplayOverlay::ExposureZones,
         }));
     }
-    host.set_display_overlay(DisplayOverlay::Off);
+    host.set_display_overlay(default_overlay);
     Ok(records)
 }
 
 fn apply_still(
     host: &mut Runtime,
     path: &Path,
+    default_overlay: DisplayOverlay,
 ) -> Result<(DisplayOverlay, thrum_controls::FileReport), String> {
     let refused = |reason: String| format!("capture parameters {}: {reason}", path.display());
     let text = std::fs::read_to_string(path).map_err(|error| refused(error.to_string()))?;
@@ -527,7 +532,7 @@ fn apply_still(
     host.set_time_of_day(time)?;
     host.set_camera_pitch(pitch)?;
     host.set_camera_yaw(yaw)?;
-    let overlay = state.display_overlay().unwrap_or(DisplayOverlay::Off);
+    let overlay = state.display_overlay().unwrap_or(default_overlay);
     host.set_display_overlay(overlay);
     Ok((overlay, report))
 }

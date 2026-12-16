@@ -304,3 +304,14 @@
   [WP10.1](../../../.orchestrate/evidence/RAY-TRACING/WP10/WP10.1-ray-governor.log) ·
   [WP10.2](../../../.orchestrate/evidence/RAY-TRACING/WP10/captures/README.md) ·
   [WP10.3](../../../.orchestrate/evidence/RAY-TRACING/WP10/tier-timing.md)
+- 2026-12-16 WP8 built and verified on Apple M3 Max Metal. Added `HitRadianceProducts`, `RayNormals`,
+  `ray_hit_radiance` WGSL library (composing `EnvironmentProducts` at group 0 with per-instance linear
+  reflection colour, packed octahedral triangle normals, 64-ULP Sun shadow ray lift, and `RAY_MASK_REFLECTED`
+  bit 2), `HitTable` rebuilt alongside `SceneStructure`, `PassKey::RayReflectionView` (`THRUM_TRACED_VIEW=reflection`),
+  and cooked base-colour mean extraction in `thrum-asset-gpu`. Metal verified `ray_hit_radiance_gpu` (WP8.2),
+  `ray_hit_radiance_selection_gpu` (WP8.3), `scripts/ray_tracing_cost.py radiance` (WP8.1: `ray traced reflection view`
+  median 1.175/0.821 ms at 1280×720 and 0.437/0.232 ms at 640×360), paired fixed noon/low-Sun/dusk stills + native
+  crops + 539-frame realtime mover sequence (WP8.4), and updated `docs/RAY-TRACING.md`, `docs/design/maturity.json`,
+  and `docs/design/decisions/HARDWARE-NATIVE-ENGINE.md` (WP8.5).
+  [WP8 evidence](../../../.orchestrate/evidence/RAY-TRACING/WP8/README.md) ·
+  [WP8.4 captures](../../../.orchestrate/evidence/RAY-TRACING/WP8/captures/README.md)

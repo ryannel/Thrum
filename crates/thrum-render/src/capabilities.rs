@@ -161,6 +161,28 @@ impl ShadowSelection {
         }
     }
 }
+
+/// Selection of the scene's radiance-at-a-hit operation for one preparation.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HitRadianceSelection {
+    /// Whether the scene or an attached contribution requested radiance at a hit.
+    pub requested: bool,
+    /// Whether the prepared scene provides radiance at a hit.
+    pub enabled: bool,
+    /// Refusal reason when requested and not enabled.
+    pub fallback: Option<RayStructureSelection>,
+}
+
+impl HitRadianceSelection {
+    pub(crate) fn resolve(requested: bool, admission: RayStructureSelection) -> Self {
+        let admitted = admission == RayStructureSelection::Enabled;
+        Self {
+            requested,
+            enabled: requested && admitted,
+            fallback: (requested && !admitted).then_some(admission),
+        }
+    }
+}
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(crate) mod apple;
 

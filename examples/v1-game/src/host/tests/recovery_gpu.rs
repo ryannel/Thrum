@@ -101,6 +101,10 @@ fn destroyed_gpu_replacement_keeps_the_exposure_zones_overlay() {
     prove_paused_recovery(0.76, false, DisplayOverlay::ExposureZones);
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "single end-to-end paused recovery proof across display overlays"
+)]
 fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
     let Some(test_gpu) = thrum_test_support::gpu("prove_paused_recovery", None) else {
         return;
@@ -298,6 +302,7 @@ fn prove_paused_recovery(phase: f32, midnight: bool, overlay: DisplayOverlay) {
         let label = match (midnight, overlay) {
             (_, DisplayOverlay::TemporalInputs) => "recovery-temporal",
             (_, DisplayOverlay::TracedGeometry) => "recovery-traced",
+            (_, DisplayOverlay::TracedReflection) => "recovery-reflection",
             (_, DisplayOverlay::ExposureZones) => "recovery-zones",
             (_, DisplayOverlay::Motion) => "recovery-motion",
             (true, DisplayOverlay::Off | DisplayOverlay::Undithered) => "recovery-midnight",

@@ -128,3 +128,15 @@ in two modules, [RAY-TRACING](../../plans/RAY-TRACING/DESIGN.md) and [MESH-SHADI
   Metal-only assumptions where that costs nothing, so a Vulkan or D3D12 recipe can select the same paths.
 * The readiness constraints above were written for hit shaders and a bindless material table. Ray queries that
   ask only whether something is in the way need neither, so the constraints stay for the work that shades hits.
+
+### 12 December 2026 amendment: reflections on water
+
+The owner, 12 December 2026: "Ray-traced reflections on water: yes, try them, under the same quality-settings
+rule" (never delete meaningful quality because it is expensive; keep it as a setting more powerful machines
+can enable).
+
+* Ray queries on the Apple tile recipe also serve reflections on water through **radiance at a hit**
+  (`RAY-TRACING` WP8, consumed by `WATERS` WP39).
+* A hit is shaded from one linear reflection colour per ray instance and its triangle's own normal, with no
+  bindless material table, no texture read, no material hook and no lamp light. The readiness constraints
+  above therefore stay for any later work that shades a hit with its full material.

@@ -110,6 +110,7 @@ pub(crate) struct GpuTexture {
     pub(crate) sheet: Option<Arc<SheetProduct>>,
     pub(crate) font: Option<Arc<FontProduct>>,
     pub(crate) bytes: u64,
+    pub(crate) mean_linear_rgb: Option<[f32; 3]>,
 }
 
 /// Every product one publication draws.
@@ -162,6 +163,7 @@ pub(crate) struct RowBaseColour {
     opaque: ContentHash,
     pub(crate) texture: Arc<GpuTexture>,
     pub(crate) array_view: wgpu::TextureView,
+    pub(crate) mean_linear_rgb: Option<[f32; 3]>,
 }
 
 impl ResidentSet {
@@ -326,6 +328,7 @@ pub(crate) struct Confirmed {
 
 pub(crate) struct Loader {
     pub(crate) ray_demand: bool,
+    pub(crate) ray_hit_radiance_demand: bool,
     #[cfg(all(feature = "draw-probe", target_os = "macos"))]
     pub(crate) ray_build_probe: Option<thrum_render::synthetic::RayBuildProbe>,
     pub(crate) indirect: bool,
@@ -804,6 +807,28 @@ impl Loader {
                         })
                 })
                 .transpose()?;
+            let mean_rgb = if self.ray_hit_radiance_demand {
+                if let Some(existing) = confirmed.textures.get(&texture.product) {
+                    existing.mean_linear_rgb
+                } else {
+                    let from_opened = texture_product
+                        .as_ref()
+                        .and_then(|opened| mean_linear_rgb_from_ktx(opened.texture()));
+                    if from_opened.is_some() {
+                        from_opened
+                    } else if let Some(portable) =
+                        source.resolve(&placement.texture, &[Profile::Portable])
+                    {
+                        Ktx2::open(source.map(&portable.product)?)
+                            .ok()
+                            .and_then(|ktx| mean_linear_rgb_from_ktx(&ktx))
+                    } else {
+                        None
+                    }
+                }
+            } else {
+                None
+            };
             opened.meshes.push(OpenedPlacement {
                 products: PlacementProducts {
                     mesh,
@@ -812,6 +837,7 @@ impl Loader {
                 },
                 mesh: mesh_product,
                 base_colour: texture_product,
+                base_colour_mean: mean_rgb,
             });
         }
         let mut volume_profile = None;
@@ -958,7 +984,7 @@ impl Loader {
         )?;
         if let Some((hash, product)) = opened.volume {
             let volume =
-                self.resident_texture(&mut plan, confirmed, &mut textures, hash, product)?;
+                self.resident_texture(&mut plan, confirmed, &mut textures, hash, product, None)?;
             set.volume = Some((hash, volume));
         }
         // Reuse placement textures and repeated lease names within this publication too.
@@ -1103,7 +1129,7 @@ impl Loader {
                     .map_err(|error| error.to_string())?
             };
             let base_colour =
-                self.resident_texture(plan, confirmed, textures, texture_hash, opened)?;
+                self.resident_texture(plan, confirmed, textures, texture_hash, opened, None)?;
             let detail_normal = placement
                 .geometry
                 .detail_normal
@@ -1181,6 +1207,10 @@ impl Loader {
                 "row base colour must be opaque sRGB",
             ));
         }
+        let mean_linear_rgb = self
+            .ray_hit_radiance_demand
+            .then(|| mean_linear_rgb_from_ktx(&rgba))
+            .flatten();
         let texture = if let Some(texture) = textures
             .get(&hash)
             .or_else(|| confirmed.textures.get(&hash))
@@ -1215,6 +1245,7 @@ impl Loader {
             opaque,
             texture,
             array_view,
+            mean_linear_rgb,
         };
         selected.insert((hash, opaque), binding.clone());
         Ok((binding, entry.profile))
@@ -1295,7 +1326,12 @@ impl Loader {
         });
         let index_count = u32::try_from(tables.indices().len()).unwrap_or(0);
         let ray_mesh = if self.ray_demand {
-            crate::ray_mesh::RayMesh::new(&self.device, mesh.positions().len(), index_count)?
+            crate::ray_mesh::RayMesh::new(
+                &self.device,
+                mesh.positions(),
+                tables.indices(),
+                self.ray_hit_radiance_demand,
+            )?
         } else {
             None
         };
@@ -1391,6 +1427,10 @@ impl Loader {
                 )
             })
             .sum();
+        let mean_linear_rgb = self
+            .ray_hit_radiance_demand
+            .then(|| mean_linear_rgb_from_ktx(&product))
+            .flatten();
         plan.texture(product, texture.clone());
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
             dimension,
@@ -1403,7 +1443,47 @@ impl Loader {
             sheet,
             font,
             bytes,
+            mean_linear_rgb,
         }
+    }
+}
+
+pub(super) fn mean_linear_rgb_from_ktx(ktx: &Ktx2) -> Option<[f32; 3]> {
+    let srgb = match ktx.format() {
+        Ktx2Format::Rgba8Srgb => true,
+        Ktx2Format::Rgba8Unorm => false,
+        _ => return None,
+    };
+    let level = ktx.levels().last()?;
+    let data = ktx.level_data(level);
+    let pixels = data.as_chunks::<4>().0;
+    if pixels.is_empty() {
+        return None;
+    }
+    let mut sum = [0.0f64; 3];
+    for pixel in pixels {
+        for channel in 0..3 {
+            let v = f64::from(pixel[channel]) / 255.0;
+            sum[channel] += if srgb { srgb_to_linear(v) } else { v };
+        }
+    }
+    let count = pixels.len() as f64;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "mean linear RGB channels lie in [0, 1] and fit f32"
+    )]
+    Some([
+        (sum[0] / count) as f32,
+        (sum[1] / count) as f32,
+        (sum[2] / count) as f32,
+    ])
+}
+
+fn srgb_to_linear(c: f64) -> f64 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
     }
 }
 

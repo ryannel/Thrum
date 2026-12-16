@@ -58,6 +58,8 @@ pub enum DisplayOverlay {
     TracedGeometry = 4,
     /// Ordinary mapped colour without the final 8-bit dither, for exact display comparisons.
     Undithered = OVERLAY_UNDITHERED,
+    /// Primary camera rays shaded by radiance at a hit, tone-mapped with the scene.
+    TracedReflection = 6,
 }
 
 /// Word 7 of the exposure policy and sample: the tone map in bits 0–7 and the

@@ -506,6 +506,11 @@ impl GameSetup {
                     "2D scene refuses traced geometry view (THRUM_TRACED_VIEW=on)",
                 ));
             }
+            DisplayOverlay::TracedReflection => {
+                return Err(FrameError::InvalidState(
+                    "2D scene refuses traced reflection view (THRUM_TRACED_VIEW=reflection)",
+                ));
+            }
             DisplayOverlay::Motion => {
                 return Err(FrameError::InvalidState("2D scene refuses motion view"));
             }

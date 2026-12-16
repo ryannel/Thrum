@@ -1020,6 +1020,7 @@ impl GameScene {
                 .with_display_overlay(setup.display_overlay)
                 .with_temporal_inputs(setup.display_overlay == DisplayOverlay::TemporalInputs);
             scene.ray_structure = setup.display_overlay == DisplayOverlay::TracedGeometry;
+            scene.ray_hit_radiance = setup.display_overlay == DisplayOverlay::TracedReflection;
         }
         scene.sun_shadow_method = setup.sun_shadow_method;
         scene.sun_penumbra = setup.sun_penumbra;

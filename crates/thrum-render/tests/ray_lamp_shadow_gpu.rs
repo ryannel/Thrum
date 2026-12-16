@@ -93,21 +93,24 @@ mod metal {
             assert!(skipped > 0);
             println!("{description}: {color:?}, zero-ray {unshadowed:?}, omitted {skipped}");
         }
+        wall_outside_camera_and_sun_volumes_still_casts(&device, &queue, &caps);
+        mirrored_receiver_keeps_its_exposed_lamp_light(&device, &queue, &caps);
     }
     }
 
-    thrum_test_support::macos_gpu_test! {
-    fn wall_outside_camera_and_sun_volumes_still_casts() {
-        let Some(gpu) = support::gate("off-screen lamp caster") else {
-            return;
-        };
-        let (device, queue, caps) = support::device(&gpu, "ray-query", 1);
+    #[expect(clippy::print_stdout, reason = "test proof log")]
+    fn wall_outside_camera_and_sun_volumes_still_casts(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        caps: &thrum_render::capabilities::DeviceCapabilities,
+    ) {
         // See the receiver at the edge of the camera-centred height map.
         // The wall and the lamp are just past that edge, within a local light's reach.
         let receiver = Vec3::new(16_378.0, 0.0, 0.0);
         let wall = receiver + Vec3::new(16.0, 8.0, 0.0);
         let half = Vec3::new(0.15, 2.0, 2.0);
-        let bounds = ShadowBounds::new((wall - half).to_array(), (wall + half).to_array()).unwrap();
+        let bounds = ShadowBounds::new((wall - half).to_array(), (wall + half).to_array())
+            .expect("valid wall bounds");
         let mut scene = fixture::scene(receiver, &[fixture::box_at(1, wall, half)]);
         scene.lamp_shadows = true;
         scene.sun_shadows = true;
@@ -136,9 +139,9 @@ mod metal {
             )
             .expect("camera stopping before the wall")
             .with_sun_shadow_profile(2, 12.0)
-            .unwrap();
+            .expect("valid sun shadow profile");
             let lighting = fixture::sun(Vec3::Y, 0.0);
-            let (prepared, target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
+            let (prepared, target) = fixture::prepare(device, caps, queue, &scene, lighting);
             let graph = prepared
                 .graph(&target, true)
                 .expect("off-screen fixture graph");
@@ -157,13 +160,13 @@ mod metal {
                 .map(|volume| volume.overlaps(bounds))
                 .collect();
             assert_eq!(overlaps, [false, false, false], "camera at {eye:?}");
-            let blocked = support::submit_bytes(&device, &queue, &prepared, &target);
+            let blocked = support::submit_bytes(device, queue, &prepared, &target);
             let blocked = fixture::sample(&scene.view, &blocked, receiver);
             assert!(blocked[0] <= 2, "blocked receiver: {blocked:?}");
             let mut control = scene.clone();
             control.instances[1].deactivate();
-            let (prepared, target) = fixture::prepare(&device, &caps, &queue, &control, lighting);
-            let clear = support::submit_bytes(&device, &queue, &prepared, &target);
+            let (prepared, target) = fixture::prepare(device, caps, queue, &control, lighting);
+            let clear = support::submit_bytes(device, queue, &prepared, &target);
             let clear = fixture::sample(&scene.view, &clear, receiver);
             assert!(clear[0] > 12, "clear receiver: {clear:?}");
             println!(
@@ -171,14 +174,13 @@ mod metal {
             );
         }
     }
-    }
 
-    thrum_test_support::macos_gpu_test! {
-    fn mirrored_receiver_keeps_its_exposed_lamp_light() {
-        let Some(gpu) = support::gate("mirrored lamp receiver") else {
-            return;
-        };
-        let (device, queue, caps) = support::device(&gpu, "ray-query", 1);
+    #[expect(clippy::print_stdout, reason = "test proof log")]
+    fn mirrored_receiver_keeps_its_exposed_lamp_light(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        caps: &thrum_render::capabilities::DeviceCapabilities,
+    ) {
         let mut scene = fixture::scene(Vec3::ZERO, &[]);
         scene.local_lights = vec![lamp(Vec3::new(0.4, 1.0, -0.3), 4.0, [500.0; 3])];
         let mut samples = Vec::new();
@@ -192,8 +194,8 @@ mod metal {
             for lamps in [false, true] {
                 scene.lamp_shadows = lamps;
                 let (prepared, target) =
-                    fixture::prepare(&device, &caps, &queue, &scene, fixture::sun(Vec3::Y, 0.0));
-                let pixels = support::submit_bytes(&device, &queue, &prepared, &target);
+                    fixture::prepare(device, caps, queue, &scene, fixture::sun(Vec3::Y, 0.0));
+                let pixels = support::submit_bytes(device, queue, &prepared, &target);
                 let rgb = fixture::sample(&scene.view, &pixels, Vec3::ZERO);
                 println!("mirrored={mirrored}, traced lamps={lamps}: top {rgb:?}");
                 assert!(rgb.into_iter().all(|component| component > 0));
@@ -201,6 +203,5 @@ mod metal {
             }
         }
         assert!(samples.iter().all(|rgb| *rgb == samples[0]));
-    }
     }
 }

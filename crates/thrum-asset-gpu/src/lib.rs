@@ -684,6 +684,7 @@ struct Live {
     sun_caster_draws: std::cell::RefCell<Vec<usize>>,
     generation: u64,
     ray_queue: Option<wgpu::Queue>,
+    ray_hit_radiance: bool,
     stop: Arc<AtomicBool>,
     /// The loader's shared observations, so retirement can fence its last writes.
     stats: Arc<Mutex<CookedStats>>,
@@ -934,6 +935,7 @@ struct PreparedCooked {
     generation: u64,
     secondary_count: usize,
     ray_queue: Option<wgpu::Queue>,
+    ray_hit_radiance: bool,
 }
 
 /// Cooked products drawn in the scene. Attach with
@@ -1113,6 +1115,7 @@ impl CookedAssets {
     ) -> load::Loader {
         let mut loader = self.texture_loader(surface.device);
         loader.ray_demand = surface.ray_demand;
+        loader.ray_hit_radiance_demand = surface.ray_hit_radiance_demand;
         #[cfg(all(feature = "draw-probe", target_os = "macos"))]
         {
             loader.ray_build_probe.clone_from(&surface.ray_build_probe);
@@ -1128,6 +1131,7 @@ impl CookedAssets {
         let features = device.features();
         load::Loader {
             ray_demand: false,
+            ray_hit_radiance_demand: false,
             #[cfg(all(feature = "draw-probe", target_os = "macos"))]
             ray_build_probe: None,
             indirect: false,
@@ -1158,10 +1162,11 @@ impl CookedAssets {
     }
 
     fn start(&self, loader: load::Loader, generation: u64, draw: Option<PreparedCooked>) -> Live {
-        let (ray_queue, pipelines, secondary_count, current, readback) =
-            draw.map_or((None, None, 0, None, None), |draw| {
+        let (ray_queue, ray_hit_radiance, pipelines, secondary_count, current, readback) = draw
+            .map_or((None, false, None, 0, None, None), |draw| {
                 (
                     draw.ray_queue,
+                    draw.ray_hit_radiance,
                     Some(draw.pipelines),
                     draw.secondary_count,
                     draw.current.map(|(set, bound)| (set, Some(bound))),
@@ -1229,6 +1234,7 @@ impl CookedAssets {
             sun_caster_draws: std::cell::RefCell::default(),
             generation,
             ray_queue,
+            ray_hit_radiance,
             stop,
             stats: Arc::clone(&self.stats),
             loader: handle,
@@ -1282,6 +1288,7 @@ impl CookedAssets {
                     .as_ref()
                     .is_some_and(|pipelines| pipelines.uses_mesh_stages() == stages)
                 && (!surface.ray_demand || live.ray_queue.is_some())
+                && (!surface.ray_hit_radiance_demand || live.ray_hit_radiance)
         });
         let retiring_rays =
             reuse.is_some_and(|live| live.ray_queue.is_some() && !surface.ray_demand);
@@ -1314,6 +1321,7 @@ impl CookedAssets {
             generation: surface.generation,
             secondary_count: surface.secondary_surfaces.len(),
             ray_queue: surface.ray_demand.then(|| surface.queue.clone()),
+            ray_hit_radiance: surface.ray_hit_radiance_demand,
         }
     }
 

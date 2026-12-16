@@ -96,6 +96,10 @@ impl PreparedSynthetic {
             scene.lamp_shadows,
             ray_structure_selection,
         );
+        let hit_radiance_selection = crate::capabilities::HitRadianceSelection::resolve(
+            scene.ray_hit_radiance || scene.view.traced_reflection(),
+            ray_structure_selection,
+        );
         let ambient_selection = crate::capabilities::AmbientOcclusionSelection::resolve(
             scene.ambient_occlusion,
             ray_structure_selection,
@@ -208,8 +212,16 @@ impl PreparedSynthetic {
             }
             packed_materials.extend_from_slice(&material.pack(&classes)?);
         }
+        let material_base_colors: Vec<[f32; 3]> = scene
+            .materials
+            .iter()
+            .map(|m| [m.base_rgba[0], m.base_rgba[1], m.base_rgba[2]])
+            .collect();
         let mut packed_instances = PackedInstances::new(&scene.instances, material_count)?;
-        let needs_structure = traced_forward || scene.ray_structure || scene.view.traced_geometry();
+        let needs_structure = traced_forward
+            || scene.ray_structure
+            || scene.view.traced_geometry()
+            || hit_radiance_selection.enabled;
         let ray_structure_selection = if needs_structure {
             ray_structure_selection
         } else if ray_structure_selection == RayStructureSelection::Enabled {
@@ -224,6 +236,7 @@ impl PreparedSynthetic {
                 &mut mesh_arena,
                 instance_count,
                 retained_ray_meshes,
+                hit_radiance_selection.enabled,
             )
             .await;
             Some(structure.ok_or(RenderError::RayPreparation)?)
@@ -917,8 +930,36 @@ impl PreparedSynthetic {
         } else {
             None
         };
+        let hit_radiance = (hit_radiance_selection.enabled && ray_structure.is_some())
+            .then(|| raytrace::HitRadianceState::new(device, queue, cloud.is_some()));
         let traced_view = (scene.view.traced_geometry() && ray_structure.is_some())
             .then(|| Box::new(raytrace::TracedView::new(device, &view_layout)));
+        let traced_reflection_view = if scene.view.traced_reflection()
+            && let (Some(hr), Some(atmo)) = (hit_radiance.as_ref(), atmosphere.as_ref())
+        {
+            let env = crate::atmosphere::products::create(
+                atmo,
+                device,
+                &directional,
+                &environment_light,
+                &exposure_resolve.samples,
+                crate::atmosphere::products::ProductSelection {
+                    far_aerial: cloud.is_some(),
+                    cloud: cloud.as_ref(),
+                    reflection: true,
+                    surface_sky: true,
+                    ground_band: crate::atmosphere::products::GroundBand::Bound,
+                },
+            );
+            Some(Box::new(raytrace::TracedReflectionView::new(
+                device,
+                env,
+                &hr.products(),
+                &view_layout,
+            )))
+        } else {
+            None
+        };
         let mut pipeline_error = None;
         for scope in [Some(validation_scope), memory_scope, internal_scope]
             .into_iter()
@@ -972,8 +1013,13 @@ impl PreparedSynthetic {
                 .and_then(|meshes| meshes.updates.clone())
                 .map(|updates| mesh_rows::LiveRows::new(updates, &mut mesh_arena)),
             mesh_arena,
+            queue: queue.clone(),
+            material_base_colors,
             ray_structure,
+            hit_radiance,
+            hit_radiance_selection,
             traced_view,
+            traced_reflection_view,
             ray_structure_selection,
             shadow_selection,
             lamp_shadows,

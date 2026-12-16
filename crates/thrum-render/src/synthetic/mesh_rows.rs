@@ -108,6 +108,7 @@ pub(super) struct Publication {
     pub(super) generation: u64,
     pub(super) rows: Vec<(usize, MeshRowGeometry)>,
     pub(super) base_colours: Option<Vec<Option<wgpu::TextureView>>>,
+    pub(super) base_colour_means: Option<Vec<Option<[f32; 3]>>>,
     pub(super) status: MeshRowStatus,
     pub(super) offered: bool,
     pub(super) identity: Option<RowPublicationIdentity>,
@@ -243,6 +244,16 @@ impl MeshRows {
         self.prepare_publication(generation, rows, None, None)
     }
 
+    /// Set optional linear mean RGB colours matching the latest pending publication's
+    /// cooked base-colour views, for radiance-at-a-hit shading.
+    pub fn set_pending_base_colour_means(&self, means: Vec<Option<[f32; 3]>>) {
+        if let Some(mut state) = self.state()
+            && let Some(pending) = state.pending.as_mut()
+        {
+            pending.base_colour_means = Some(means);
+        }
+    }
+
     /// Queue the geometry and device-local views of one content publication.
     ///
     /// # Errors
@@ -302,6 +313,7 @@ impl MeshRows {
             generation,
             rows,
             base_colours,
+            base_colour_means: None,
             identity,
             status: MeshRowStatus::Writing,
             offered: false,

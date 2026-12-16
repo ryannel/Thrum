@@ -666,6 +666,74 @@ def validate_opt_in_record(record):
     assert extra_by_name["720p-every-effect"]["ambient_occlusion_method"] == "traced"
 
 
+def radiance(output):
+    machine = command("system_profiler", "SPHardwareDataType", "SPDisplaysDataType")
+    before = os.getloadavg()
+    rows = run_test("shadow_cost", release=True, extra_env={"THRUM_RAY_RADIANCE_COST": "1"})
+    pass_name = "ray traced reflection view"
+    figures = ("timed_pass_span_ns", "frame_cpu_ns")
+    extents = ("1280x720", "640x360")
+    modes = ("off", "shadow_on", "shadow_off")
+    arms = {(ext, mode): {} for ext in extents for mode in modes}
+    for row in rows:
+        if row.get("type") != "radiance_cost":
+            continue
+        ext = f"{row['extent'][0]}x{row['extent'][1]}"
+        mode = row["mode"]
+        timings = row["passes_ns"]
+        if row["recipe"] != "AppleTile":
+            raise ValueError(f"incorrect recipe in {row}")
+        if (pass_name in timings) != (mode != "off"):
+            raise ValueError(f"incorrect tracing pass presence in {row}")
+        values = [row[key] for key in figures]
+        if mode != "off":
+            values.append(timings[pass_name])
+        if not all(math.isfinite(value) and value > 0 for value in values):
+            raise ValueError(f"missing radiance timing in {row}")
+        arms[(ext, mode)][row["tick"]] = row
+    for ext in extents:
+        ticks = [arms[(ext, mode)].keys() for mode in modes]
+        if not ticks[0] or not (ticks[0] == ticks[1] == ticks[2]):
+            raise ValueError(f"mismatched ticks for {ext}: {[len(t) for t in ticks]}")
+
+    summary = {}
+    for ext in extents:
+        summary[ext] = {}
+        for mode in modes:
+            samples = list(arms[(ext, mode)].values())
+            entry = {key: median(row[key] for row in samples) for key in figures}
+            if mode != "off":
+                entry[pass_name] = median(row["passes_ns"][pass_name] for row in samples)
+            summary[ext][mode] = entry
+
+    record = {
+        "revision": command("git", "rev-parse", "HEAD"),
+        "target": "mac-metal",
+        "machine": [line.strip() for line in machine.splitlines() if line.strip().startswith(
+            ("Chip:", "Chipset Model:", "Memory:", "Total Number of Cores:"))],
+        "os": command("sw_vers", "-productVersion"),
+        "load_average_before": before,
+        "load_average_after": os.getloadavg(),
+        "timed_pass_span_scope": (
+            "Contended. First timed pass through surface consumer, including the scene structure "
+            "build and (for shadow_on/shadow_off) the 'ray traced reflection view' pass. "
+            "Queued Queue::write_buffer transfers (view, instance, light, cluster, Sun cascades, "
+            "and for radiance arms the hit table and hit config writes) run before the first timed "
+            "pass and lie outside the timed-pass span; their CPU side is inside frame_cpu_ns."
+        ),
+        "median_ns": summary,
+        "arms": {
+            ext: {mode: [arms[(ext, mode)][t] for t in sorted(arms[(ext, mode)])] for mode in modes}
+            for ext in extents
+        },
+    }
+    rendered = json.dumps(record, indent=2) + "\n"
+    print(rendered, end="")
+    if output:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered)
+
+
 def check_record(path):
     target = path or OPT_IN_RECORD
     if not target.exists():
@@ -677,7 +745,7 @@ def check_record(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", choices=["structure", "valley", "shadows", "soft", "ambient", "opt-in", "check"])
+    parser.add_argument("profile", choices=["structure", "valley", "shadows", "soft", "ambient", "radiance", "opt-in", "check"])
     parser.add_argument("--output", type=Path)
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--store", type=Path)
@@ -688,7 +756,7 @@ def main():
     elif args.profile == "check":
         check_record(args.output)
     else:
-        {"structure": structure, "valley": valley, "shadows": shadows, "soft": soft, "ambient": ambient}[args.profile](args.output)
+        {"structure": structure, "valley": valley, "shadows": shadows, "soft": soft, "ambient": ambient, "radiance": radiance}[args.profile](args.output)
 
 
 if __name__ == "__main__":

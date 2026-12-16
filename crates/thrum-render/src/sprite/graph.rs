@@ -883,6 +883,7 @@ fn bind(plan: CompiledGraph) -> Result<ExecutableGraph<SpriteGraph>, RenderError
                 | PassKey::AfterOpaqueCopy
                 | PassKey::Secondary { .. }
                 | PassKey::RayStructureBuild
+                | PassKey::RayReflectionView
                 | PassKey::NativeProviderBefore(_)
                 | PassKey::SoftSun(_)
                 | PassKey::CombinedVisibility

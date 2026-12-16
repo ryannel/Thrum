@@ -885,5 +885,61 @@ impl TargetPreparation {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V> {
+    pub(super) fn attach_ray_admitted_contribution(
+        &mut self,
+        mut contribution: Box<dyn SceneContribution>,
+    ) -> Result<(), FrameError> {
+        let capabilities = self.prepared.capabilities().clone();
+        let selection = contribution_admission(
+            self.scene.ray_admission(&capabilities),
+            contribution.supports_candidate_preparation(),
+        );
+        let extent = self.render_extent;
+        let frame = self.replacement_frame(extent, self.visual_lighting)?;
+        let queue = self.queue.clone();
+        let presenter = self.presenter.take();
+        let staged = self.stage_3d_transition(
+            selection,
+            None,
+            TransitionInputs {
+                capabilities: &capabilities,
+                queue: &queue,
+                extent,
+                presenter: presenter.as_ref(),
+                frame: &frame,
+                exposure: self.prepared.fallback_exposure(),
+            },
+            Some(contribution.as_ref()),
+        );
+        self.presenter = presenter;
+        let mut staged = staged?;
+        if staged.contribution.is_none() {
+            // Direct Maps admission keeps the original attachment hook and error policy.
+            if let Some(slots) = rebuild_3d_contribution(
+                &mut staged.scene.prepared,
+                contribution.as_mut(),
+                &queue,
+                &self.scene,
+                extent,
+                self.presenter.as_ref(),
+                true,
+            )? {
+                staged.scene.slots = slots;
+            }
+        }
+        self.contribution = Some(contribution);
+        self.commit_3d_transition(staged, || true);
+        self.visual_owner = Arc::new(());
+        self.reset_replacement_history();
+        if let Some(governor) = &mut self.governor {
+            governor.refresh();
+        }
+        self.contribution_error = None;
+        Ok(())
+    }
+}
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod contribution_preparation;

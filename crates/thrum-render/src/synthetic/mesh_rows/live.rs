@@ -287,8 +287,21 @@ impl LiveRows {
             }
             if arena.ray_demand() && self.cursor < offset && self.cursor + self.recorded >= offset {
                 if replacement.ray.is_none() {
+                    let normals = arena.ray_hit_normals().then(|| {
+                        let positions: Vec<[f32; 3]> = replacement
+                            .geometry
+                            .mesh
+                            .vertices
+                            .iter()
+                            .map(|vertex| vertex.position)
+                            .collect();
+                        crate::synthetic::raytrace::RayNormals::from_triangles(
+                            &positions,
+                            &replacement.geometry.mesh.indices,
+                        )
+                    });
                     replacement.ray = Some(
-                        MeshStructure::new(device, replacement.row)
+                        MeshStructure::new_with_normals(device, replacement.row, normals)
                             .map_err(|_| MeshRowError::Capacity)?,
                     );
                 }

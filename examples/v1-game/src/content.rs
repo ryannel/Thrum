@@ -388,7 +388,8 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
                 thrum_render::synthetic::DisplayOverlay::Off
             }
             Ok("on") => thrum_render::synthetic::DisplayOverlay::TracedGeometry,
-            _ => return Err("THRUM_TRACED_VIEW must be off or on".to_owned()),
+            Ok("reflection") => thrum_render::synthetic::DisplayOverlay::TracedReflection,
+            _ => return Err("THRUM_TRACED_VIEW must be off, on or reflection".to_owned()),
         },
         sun_shadow_profile: None,
         sun_shadow_method,

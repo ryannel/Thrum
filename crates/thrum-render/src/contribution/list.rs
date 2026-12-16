@@ -355,6 +355,12 @@ impl SceneContribution for SceneContributions {
         })
     }
 
+    fn requests_ray_hit_radiance(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| entry.requests_ray_hit_radiance())
+    }
+
     fn ray_instances(&self, instances: &mut super::RayInstances<'_>) {
         for entry in &self.entries {
             entry.ray_instances(instances);

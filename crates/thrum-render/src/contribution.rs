@@ -268,6 +268,20 @@ pub fn material_hook_point(source: &str) -> Result<std::ops::Range<usize>, HookP
     }
 }
 
+pub use crate::synthetic::{HitRadianceProducts, RayNormals};
+
+/// Ray instance mask bit 0: casts shadows (Sun and lamps).
+pub const RAY_MASK_CAST_SHADOW: u8 = 0b001;
+/// Ray instance mask bit 1: occludes traced ambient light.
+pub const RAY_MASK_OCCLUDE_AMBIENT: u8 = 0b010;
+/// Ray instance mask bit 2: visible to radiance-at-a-hit reflection rays.
+pub const RAY_MASK_REFLECTED: u8 = 0b100;
+/// All three ray instance mask bits set for ordinary opaque geometry.
+pub const RAY_MASK_OPAQUE: u8 =
+    RAY_MASK_CAST_SHADOW | RAY_MASK_OCCLUDE_AMBIENT | RAY_MASK_REFLECTED;
+/// Default linear reflection colour (mid-grey) for a ray instance that supplies none.
+pub const DEFAULT_REFLECTION_COLOUR: [f32; 3] = [0.5, 0.5, 0.5];
+
 /// Read-only description of a prepared scene's forward pass.
 #[derive(Clone)]
 pub struct SceneSurface<'a> {
@@ -275,6 +289,9 @@ pub struct SceneSurface<'a> {
     pub render_capacity: Option<[u32; 2]>,
     /// Whether the prepared scene uses ray queries.
     pub ray_demand: bool,
+    /// Whether the prepared scene resolved radiance at a hit and builds a hit table.
+    pub ray_hit_radiance_demand: bool,
+    pub(crate) hit_radiance: Option<HitRadianceProducts>,
     /// Optional mesh-build observation for a contended diagnostic capture.
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
     pub ray_build_probe: Option<crate::synthetic::RayBuildProbe>,
@@ -375,6 +392,14 @@ impl SceneSurface<'_> {
     pub fn view_volume_medium_target(&self) -> Option<crate::atmosphere::ViewVolumeMediumTarget> {
         self.environment
             .and_then(crate::atmosphere::AtmospherePrepared::medium_target)
+    }
+
+    /// Borrow the scene's radiance-at-a-hit bindings and WGSL library when the
+    /// scene resolved radiance at a hit. Returns `None` when not requested or
+    /// when the device, recipe or contribution list did not admit rays.
+    #[must_use]
+    pub fn ray_hit_radiance(&self) -> Option<HitRadianceProducts> {
+        self.hit_radiance.clone()
     }
 
     /// Borrow the atmosphere's physical lighting operations for an independent
@@ -759,6 +784,16 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         ))
     }
 
+    /// Whether this contribution asks the scene to prepare radiance at a hit.
+    ///
+    /// When admitted, [`SceneSurface::ray_hit_radiance`] returns the layout and
+    /// WGSL library, and after-opaque passes receive the current frame's group
+    /// via [`ContributionFrame::ray_hit_radiance_group`]. Where rays cannot run,
+    /// the request resolves to off and this contribution is still prepared without it.
+    fn requests_ray_hit_radiance(&self) -> bool {
+        false
+    }
+
     /// Offer every opaque placement this contribution holds for this recording,
     /// including off-camera placements and geometry outside all shadow passes.
     /// Called only with scene ray demand, after staged uploads and before the
@@ -1041,9 +1076,15 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     fn submitted(&mut self, _history_advanced: bool) {}
 }
 
+pub(crate) struct ContributedHit {
+    pub(crate) color: [f32; 3],
+    pub(crate) normals: Option<RayNormals>,
+}
+
 /// Receives opaque placements for the current scene structure.
 pub struct RayInstances<'a> {
     pub(crate) entries: &'a mut Vec<Option<wgpu::TlasInstance>>,
+    pub(crate) hit_entries: Option<&'a mut Vec<ContributedHit>>,
     pub(crate) next_identity: u32,
     pub(crate) limit: usize,
     pub(crate) overflowed: bool,
@@ -1053,16 +1094,48 @@ impl RayInstances<'_> {
     /// Offer one placement of `mesh` using its row-major affine world transform.
     /// Bit 0 enables shadow casting and bit 1 enables ambient light occlusion.
     /// Set both for ordinary opaque geometry, regardless of enabled light effects.
+    /// In a scene with radiance at a hit enabled, this marks the instance reflected
+    /// (bit 2) with the default mid-grey reflection colour.
     pub fn offer(&mut self, mesh: &wgpu::Blas, transform: [f32; 12], mask: u8) {
+        let reflected_mask = if self.hit_entries.is_some() {
+            (mask & 0b11) | RAY_MASK_REFLECTED
+        } else {
+            mask & 0b11
+        };
+        self.offer_reflected(mesh, transform, reflected_mask, None, None);
+    }
+
+    /// Offer one placement with explicit reflection mask (bit 2), linear reflection
+    /// colour (mid-grey when `None`) and object-space triangle normals for radiance at a hit.
+    ///
+    /// In a scene without radiance at a hit, bit 2, `reflection_colour` and `normals`
+    /// are ignored so non-reflection scenes remain unchanged.
+    pub fn offer_reflected(
+        &mut self,
+        mesh: &wgpu::Blas,
+        transform: [f32; 12],
+        mask: u8,
+        reflection_colour: Option<[f32; 3]>,
+        normals: Option<&RayNormals>,
+    ) {
         if self.entries.len() == self.limit {
             self.overflowed = true;
             return;
         }
+        let effective_mask = if let Some(hits) = &mut self.hit_entries {
+            hits.push(ContributedHit {
+                color: reflection_colour.unwrap_or(DEFAULT_REFLECTION_COLOUR),
+                normals: normals.cloned(),
+            });
+            mask & RAY_MASK_OPAQUE
+        } else {
+            mask & 0b11
+        };
         self.entries.push(Some(wgpu::TlasInstance::new(
             mesh,
             transform,
             self.next_identity,
-            mask & 0b11,
+            effective_mask,
         )));
         self.next_identity += 1;
     }

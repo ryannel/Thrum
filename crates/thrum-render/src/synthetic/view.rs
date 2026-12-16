@@ -449,6 +449,10 @@ impl SyntheticView {
         self.display_overlay == DisplayOverlay::TracedGeometry
     }
 
+    pub(super) fn traced_reflection(self) -> bool {
+        self.display_overlay == DisplayOverlay::TracedReflection
+    }
+
     /// Mark a camera cut or another invalid correspondence for this sample.
     #[must_use]
     pub fn with_history_reset(self, reset: bool) -> Self {

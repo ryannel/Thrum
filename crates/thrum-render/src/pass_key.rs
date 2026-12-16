@@ -197,6 +197,8 @@ pub(crate) enum PipelineRole {
     ScreenOcclusion(u32),
     /// Raster positions used by the ambient trace.
     AmbientReceiver,
+    /// Primary-ray diagnostic view shaded by radiance at a hit.
+    RayReflectionView,
     /// The surface present blit.
     Surface,
     /// The scene contribution's compute pass.
@@ -253,6 +255,7 @@ impl PipelineRole {
             Self::Ambient(stage) => 0x414f + stage,
             Self::ScreenOcclusion(stage) => 0x4143 + stage,
             Self::AmbientReceiver => 0x4152,
+            Self::RayReflectionView => 0x5256,
             Self::Surface => 0x5052,
             Self::CasterCull => 0x5343,
             Self::CameraVisibility => 0x5649,
@@ -378,6 +381,8 @@ pub(crate) enum PassKey {
     },
     /// Ray structure build.
     RayStructureBuild,
+    /// Primary-ray diagnostic view shaded by radiance at a hit.
+    RayReflectionView,
     /// Prepared provider work before its whole native encoder.
     NativeProviderBefore(&'static str),
     /// A native provider and its prepared twin, identified by their graph name.
@@ -505,6 +510,7 @@ impl PassKey {
             Self::ContributionCompute => "contribution compute",
             Self::AfterOpaqueCopy => "effect refraction copy",
             Self::RayStructureBuild => "ray structure build",
+            Self::RayReflectionView => "ray traced reflection view",
             Self::NativeProviderBefore(name) | Self::NativeProvider(name) => name,
             Self::Sprites => "sprites",
             Self::Interface => "interface stage",
@@ -555,7 +561,8 @@ impl PassKey {
             | Self::Ambient(_)
             | Self::ScreenOcclusion(_)
             | Self::AmbientReceiver
-            | Self::CombinedVisibility => TimingCategory::Effects,
+            | Self::CombinedVisibility
+            | Self::RayReflectionView => TimingCategory::Effects,
             Self::Secondary { .. } => TimingCategory::SecondaryViews,
             Self::Sprites | Self::Interface => TimingCategory::Sprites,
             Self::Surface => TimingCategory::Surface,
@@ -600,6 +607,7 @@ impl PassKey {
             Self::Ambient(stage) => PipelineRole::Ambient(stage as u32),
             Self::ScreenOcclusion(stage) => PipelineRole::ScreenOcclusion(stage.slot()),
             Self::AmbientReceiver => PipelineRole::AmbientReceiver,
+            Self::RayReflectionView => PipelineRole::RayReflectionView,
             Self::ContributionCompute => PipelineRole::ContributionCompute,
             Self::Effect(index) => PipelineRole::Effect(index),
             Self::AfterOpaque(index) => PipelineRole::AfterOpaque(index),

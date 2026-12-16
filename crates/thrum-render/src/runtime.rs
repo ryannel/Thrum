@@ -922,57 +922,27 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             self.contribution_error = None;
             return Ok(());
         }
+        let contribution_hit_radiance = contribution.requests_ray_hit_radiance();
+        let previous_ray_hit_radiance = self.scene.ray_hit_radiance;
+        if contribution_hit_radiance {
+            self.scene.ray_hit_radiance = true;
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if self.scene.ray_admission(self.prepared.capabilities())
             == crate::capabilities::RayStructureSelection::Enabled
         {
-            let capabilities = self.prepared.capabilities().clone();
-            let selection = preparation::contribution_admission(
-                self.scene.ray_admission(&capabilities),
-                contribution.supports_candidate_preparation(),
-            );
-            let extent = self.render_extent;
-            let frame = self.replacement_frame(extent, self.visual_lighting)?;
-            let queue = self.queue.clone();
-            let presenter = self.presenter.take();
-            let staged = self.stage_3d_transition(
-                selection,
-                None,
-                preparation::TransitionInputs {
-                    capabilities: &capabilities,
-                    queue: &queue,
-                    extent,
-                    presenter: presenter.as_ref(),
-                    frame: &frame,
-                    exposure: self.prepared.fallback_exposure(),
-                },
-                Some(contribution.as_ref()),
-            );
-            self.presenter = presenter;
-            let mut staged = staged?;
-            if staged.contribution.is_none() {
-                // Direct Maps admission keeps the original attachment hook and error policy.
-                if let Some(slots) = preparation::rebuild_3d_contribution(
-                    &mut staged.scene.prepared,
-                    contribution.as_mut(),
-                    &queue,
-                    &self.scene,
-                    extent,
-                    self.presenter.as_ref(),
-                    true,
-                )? {
-                    staged.scene.slots = slots;
-                }
+            return self
+                .attach_ray_admitted_contribution(contribution)
+                .inspect_err(|_| {
+                    self.scene.ray_hit_radiance = previous_ray_hit_radiance;
+                });
+        }
+        if contribution_hit_radiance {
+            let admission = self.scene.ray_admission(self.prepared.capabilities());
+            let selection = crate::capabilities::HitRadianceSelection::resolve(true, admission);
+            if let Some(scene) = self.prepared.three_d_mut() {
+                scene.set_hit_radiance_selection(selection);
             }
-            self.contribution = Some(contribution);
-            self.commit_3d_transition(staged, || true);
-            self.visual_owner = Arc::new(());
-            self.reset_replacement_history();
-            if let Some(governor) = &mut self.governor {
-                governor.refresh();
-            }
-            self.contribution_error = None;
-            return Ok(());
         }
         let slots = preparation::rebuild_3d_contribution(
             &mut self.prepared,
@@ -1788,6 +1758,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         )
     }
 
+    /// Requested and resolved radiance-at-a-hit selection of the active 3D scene.
+    #[must_use]
+    pub fn hit_radiance_selection(&self) -> crate::capabilities::HitRadianceSelection {
+        self.prepared.three_d().map_or_else(
+            crate::capabilities::HitRadianceSelection::default,
+            PreparedSynthetic::hit_radiance_selection,
+        )
+    }
+
     /// Bytes of Sun visibility history shared by this host's active frame slots.
     #[must_use]
     pub fn sun_penumbra_history_bytes(&self) -> u64 {
@@ -2328,6 +2307,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.last_extracted = frame.extracted;
         let lighting = frame_scene.lighting;
         let lamp_reset = self.prepared.commit_lamp_quality(&self.queue);
+        if let Some(scene) = self.prepared.three_d_mut() {
+            scene.commit_hit_radiance_quality();
+        }
         self.request_history_reset(lamp_reset);
         if let Some(scene) = self.prepared.three_d_mut() {
             scene.commit_atmosphere_quality();

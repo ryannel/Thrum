@@ -227,6 +227,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             knobs.extend_from_slice(scene.lamp_quality());
             knobs.extend_from_slice(scene.sun_penumbra_quality());
             knobs.extend_from_slice(scene.ambient_occlusion_quality());
+            knobs.extend_from_slice(scene.hit_radiance_quality());
         }
         if let Some(scene) = self.prepared.three_d() {
             knobs.extend_from_slice(scene.atmosphere_quality());
@@ -258,6 +259,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .set_lamp_quality(name, value)
                 .or_else(|| scene.set_sun_penumbra_quality(name, value))
                 .or_else(|| scene.set_ambient_quality(name, value))
+                .or_else(|| scene.set_hit_radiance_quality(name, value))
         {
             return result;
         }

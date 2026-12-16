@@ -161,6 +161,7 @@ pub(super) struct MeshArena {
     dirty_indices: Vec<Range<usize>>,
     gpu: Option<ArenaBuffers>,
     ray_meshes: Option<Vec<MeshStructure>>,
+    ray_hit_normals: bool,
     live: bool,
     live_geometry: Vec<std::sync::Arc<super::SyntheticMesh>>,
 }
@@ -177,6 +178,7 @@ impl MeshArena {
             dirty_indices: Vec::new(),
             gpu: None,
             ray_meshes: None,
+            ray_hit_normals: false,
             live: false,
             live_geometry: Vec::new(),
         };
@@ -205,8 +207,29 @@ impl MeshArena {
         self.ray_meshes = Some(meshes);
     }
 
+    pub(super) fn enable_ray_hit_normals(&mut self) {
+        self.ray_hit_normals = true;
+    }
+
+    pub(super) fn ray_hit_normals(&self) -> bool {
+        self.ray_hit_normals
+    }
+
+    pub(super) fn row_normals(&self, row: MeshRow) -> super::raytrace::RayNormals {
+        let base = row.base_vertex as usize;
+        let v_end = base + row.vertex_count as usize;
+        let positions: Vec<[f32; 3]> = self.vertices[base..v_end]
+            .iter()
+            .map(|vertex| vertex.position)
+            .collect();
+        let i_start = row.first_index as usize;
+        let i_end = i_start + row.index_count as usize;
+        super::raytrace::RayNormals::from_triangles(&positions, &self.indices[i_start..i_end])
+    }
+
     pub(super) fn discard_ray_preparation(&mut self) {
         self.ray_meshes = None;
+        self.ray_hit_normals = false;
         // The ordinary upload recreates both buffers and writes the full arena.
         self.gpu = None;
     }

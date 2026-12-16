@@ -162,6 +162,11 @@ impl PreparedSynthetic {
         SceneSurface {
             render_capacity: None,
             ray_demand: self.mesh_arena.ray_demand(),
+            ray_hit_radiance_demand: self.hit_radiance.is_some(),
+            hit_radiance: self
+                .hit_radiance
+                .as_ref()
+                .map(super::raytrace::HitRadianceState::products),
             #[cfg(all(feature = "creation-counters", target_os = "macos"))]
             ray_build_probe: self.ray_build_probe(),
             secondary_surfaces: Vec::new(),

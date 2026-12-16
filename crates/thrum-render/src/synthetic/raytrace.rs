@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use super::mesh_arena::{ArenaBuffers, MeshArena, MeshId, MeshRow, VERTEX_BYTES};
 use super::{PreparedSynthetic, RenderError, SceneFamily, mesh_rows::LiveRows};
 use crate::capabilities::DeviceCapabilities;
-use crate::contribution::{RayInstances, SceneContribution};
+use crate::contribution::{ContributedHit, RAY_MASK_OPAQUE, RayInstances, SceneContribution};
 use crate::graph::{
     Access, AccessKind, FrameGraph, GraphError, PassKind, PassScope, ResourceDescriptor,
     ResourceId, ResourceScope,
@@ -15,8 +15,13 @@ use crate::graph::{
 use crate::graph_record::RecordBinding;
 
 pub(super) mod ambient;
+pub(super) mod hit_radiance;
+pub(super) mod normals;
 pub(super) mod soft;
 mod view;
+pub use hit_radiance::HitRadianceProducts;
+pub(super) use hit_radiance::{HitRadianceState, TracedReflectionView};
+pub use normals::RayNormals;
 pub(super) use view::TracedView;
 const SHADOW_AND_AMBIENT: u8 = 0b11;
 const MAX_IDENTITIES: u32 = 1 << 24;
@@ -27,6 +32,7 @@ pub(super) async fn prepare(
     arena: &mut MeshArena,
     slots: u32,
     retained: Option<RetainedRayMeshes>,
+    hit_radiance: bool,
 ) -> Option<SceneStructure> {
     let device = capabilities.site();
     let scopes = [
@@ -36,20 +42,35 @@ pub(super) async fn prepare(
     ]
     .map(|filter| device.push_error_scope(filter));
     let structure = (|| {
-        let scene = SceneStructure::new(capabilities, slots, retained.as_ref()).ok()?;
-        if let Some(retained) = retained {
+        let scene =
+            SceneStructure::new(capabilities, slots, retained.as_ref(), hit_radiance).ok()?;
+        if let Some(mut retained) = retained {
             // The candidate belongs to the same host and device. At publication
             // live rows transfer their whole arena, including any later edits.
             if retained.meshes.len() != arena.rows().len() {
                 return None;
             }
+            if hit_radiance {
+                arena.enable_ray_hit_normals();
+                for (mesh, &row) in retained.meshes.iter_mut().zip(arena.rows()) {
+                    if mesh.normals.is_none() {
+                        mesh.normals = Some(arena.row_normals(row));
+                    }
+                }
+            }
             arena.enable_ray_demand(retained.meshes);
             return Some(scene);
+        }
+        if hit_radiance {
+            arena.enable_ray_hit_normals();
         }
         let meshes = arena
             .rows()
             .iter()
-            .map(|&row| MeshStructure::new(device, row))
+            .map(|&row| {
+                let normals = hit_radiance.then(|| arena.row_normals(row));
+                MeshStructure::new_with_normals(device, row, normals)
+            })
             .collect::<Result<_, _>>()
             .ok()?;
         arena.enable_ray_demand(meshes);
@@ -108,10 +129,15 @@ pub(super) struct MeshStructure {
     pub(super) blas: wgpu::Blas,
     size: wgpu::BlasTriangleGeometrySizeDescriptor,
     row: MeshRow,
+    pub(super) normals: Option<RayNormals>,
 }
 
 impl MeshStructure {
-    pub(super) fn new(device: &wgpu::Device, row: MeshRow) -> Result<Self, RenderError> {
+    pub(super) fn new_with_normals(
+        device: &wgpu::Device,
+        row: MeshRow,
+        normals: Option<RayNormals>,
+    ) -> Result<Self, RenderError> {
         if row.index_count / 3 > device.limits().max_blas_primitive_count {
             return Err(RenderError::RayPrimitiveLimit);
         }
@@ -132,7 +158,12 @@ impl MeshStructure {
                 descriptors: vec![size.clone()],
             },
         );
-        Ok(Self { blas, size, row })
+        Ok(Self {
+            blas,
+            size,
+            row,
+            normals,
+        })
     }
 
     pub(super) fn build<'a>(&'a self, buffers: &'a ArenaBuffers) -> wgpu::BlasBuildEntry<'a> {
@@ -165,6 +196,8 @@ struct SceneInstances {
     tlas: wgpu::Tlas,
     count: usize,
     contributed: Vec<Option<wgpu::TlasInstance>>,
+    contributed_hits: Vec<ContributedHit>,
+    hit_table: Option<hit_radiance::HitTable>,
     traced_group: Option<wgpu::BindGroup>,
     light_groups: Option<[wgpu::BindGroup; 2]>,
     soft_group: Option<wgpu::BindGroup>,
@@ -178,6 +211,7 @@ impl SceneStructure {
         capabilities: &DeviceCapabilities,
         slots: u32,
         retained: Option<&RetainedRayMeshes>,
+        hit_radiance: bool,
     ) -> Result<Self, RenderError> {
         let device = capabilities.site();
         if slots > MAX_IDENTITIES || slots > device.limits().max_tlas_instance_count {
@@ -190,6 +224,9 @@ impl SceneStructure {
                 tlas: create_tlas(device, slots),
                 count: 0,
                 contributed: Vec::new(),
+                contributed_hits: Vec::new(),
+                hit_table: hit_radiance
+                    .then(|| hit_radiance::HitTable::new(device, slots as usize)),
                 traced_group: None,
                 light_groups: None,
                 soft_group: None,
@@ -242,6 +279,8 @@ impl SceneStructure {
             tlas,
             count: previous_count,
             contributed,
+            contributed_hits,
+            hit_table,
             traced_group,
             light_groups,
             soft_group,
@@ -251,6 +290,7 @@ impl SceneStructure {
         } = &mut *state;
         #[cfg(all(feature = "creation-counters", target_os = "macos"))]
         mesh_rows.clear();
+        contributed_hits.clear();
         let entity_count = scene.instance_upload.active_count() as usize;
         if let Some(contribution) = contribution {
             let device = scene.capabilities.device();
@@ -258,6 +298,7 @@ impl SceneStructure {
                 .min((MAX_IDENTITIES - self.slots) as usize);
             let mut instances = RayInstances {
                 entries: contributed,
+                hit_entries: hit_table.is_some().then_some(contributed_hits),
                 next_identity: self.slots,
                 limit,
                 overflowed: false,
@@ -265,6 +306,7 @@ impl SceneStructure {
             contribution.ray_instances(&mut instances);
             if instances.overflowed {
                 contributed.clear();
+                contributed_hits.clear();
                 return Err(RenderError::RayInstanceLimit);
             }
         }
@@ -283,6 +325,9 @@ impl SceneStructure {
             *light_groups = None;
             *soft_group = None;
             *ambient_group = None;
+            if let Some(table) = hit_table.as_mut() {
+                table.invalidate_group();
+            }
         }
         if let Some(soft) = &scene.soft_sun {
             soft_group.get_or_insert_with(|| {
@@ -317,6 +362,16 @@ impl SceneStructure {
         } else {
             MeshId::CUBE
         };
+        let entity_mask = if hit_table.is_some() {
+            RAY_MASK_OPAQUE
+        } else {
+            SHADOW_AND_AMBIENT
+        };
+        if let Some(table) = hit_table.as_mut() {
+            table.clear_staging();
+        }
+        let device = scene.capabilities.device();
+        let queue = &scene.queue;
         let (entities, placements) = active.split_at_mut(entity_count);
         for (entry, (slot, row)) in entities.iter_mut().zip(scene.instance_upload.active_rows()) {
             let mesh = scene
@@ -325,12 +380,16 @@ impl SceneStructure {
                 .map_or(cube, |route| route.mesh_for_slot(slot));
             #[cfg(all(feature = "creation-counters", target_os = "macos"))]
             mesh_rows.push(mesh.row());
-            let blas = &meshes[mesh.row() as usize].blas;
+            let mesh_structure = &meshes[mesh.row() as usize];
+            if let Some(table) = hit_table.as_mut() {
+                let color = scene.entity_reflection_color(mesh, row.material());
+                table.push_instance(device, queue, color, mesh_structure.normals.as_ref());
+            }
             *entry = Some(wgpu::TlasInstance::new(
-                blas,
+                &mesh_structure.blas,
                 transform(row, alpha),
                 slot,
-                SHADOW_AND_AMBIENT,
+                entity_mask,
             ));
         }
         for (entry, placement) in placements.iter_mut().zip(contributed.drain(..)) {
@@ -339,6 +398,15 @@ impl SceneStructure {
             mesh_rows.push(u32::MAX);
         }
         retired.fill(None);
+        if let Some(table) = hit_table.as_mut() {
+            for hit in contributed_hits.drain(..) {
+                table.push_instance(device, queue, hit.color, hit.normals.as_ref());
+            }
+            if let Some(hr) = &scene.hit_radiance {
+                let view = scene.pending_view.as_ref().unwrap_or(&scene.view_sample);
+                table.upload_and_bind(device, queue, tlas, hr, view.view_proj_columns());
+            }
+        }
         *previous_count = count;
         let buffers = arena.buffers().ok_or(RenderError::GraphPassMismatch)?;
         let builds: Vec<_> = scene
@@ -430,6 +498,20 @@ impl PreparedSynthetic {
             soft,
             ambient,
         )
+    }
+
+    pub(super) fn ray_hit_radiance_group(&self) -> Result<wgpu::BindGroup, RenderError> {
+        self.ray_structure
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?
+            .state
+            .lock()
+            .map_err(|_| RenderError::GraphPassMismatch)?
+            .hit_table
+            .as_ref()
+            .and_then(hit_radiance::HitTable::group)
+            .cloned()
+            .ok_or(RenderError::GraphPassMismatch)
     }
 
     pub(super) fn ambient_structure_group(&self) -> Result<wgpu::BindGroup, RenderError> {

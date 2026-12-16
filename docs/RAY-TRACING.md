@@ -53,6 +53,7 @@ duration of a scene preparation:
 | Traced lamp shadows | `lamp_shadows = true` | `false` | `THRUM_LAMP_SHADOWS=on` |
 | Traced ambient occlusion | `ambient_occlusion = AmbientOcclusionRequest::Radius { metres, preferred: AmbientOcclusionMethod::Traced }` | `Off` (`ScreenSpace` 1.0 m in the valley) | `THRUM_AMBIENT_OCCLUSION=traced:<metres>` |
 | Traced geometry view | `ray_structure = true` | `false` | `THRUM_TRACED_VIEW=on` |
+| Traced reflection view / radiance at a hit | `ray_hit_radiance = true` or `SceneContribution::requests_ray_hit_radiance()` | `false` | `THRUM_TRACED_VIEW=reflection` |
 
 ### Single launch setting in `v1-game`
 
@@ -126,6 +127,7 @@ ray tracing. Changing any control creates no pipelines and no GPU resources:
 | `lamp shadow rays` | `0..=32` | `32` | `ViewHistory` | ungoverned |
 | `Ambient occlusion extent` | `0..=2` (`0` off, `1` half, `2` full) | `1` | `EffectHistory` (ambient only) | `1` / `0` / `0` |
 | `Ambient occlusion settle length` | `1..=31` | `16` | `EffectHistory` (ambient only) | ungoverned |
+| `ray hit Sun shadow` | `0..=1` | `1` | `None` | ungoverned |
 
 #### Governor tiers
 
@@ -180,6 +182,47 @@ the host retries once with `Maps` and reports `PreparationFailed`.
 When traced ambient occlusion resolves to `Traced`, it replaces the screen-space occlusion pass
 rather than multiplying it.
 
+## Radiance at a hit (reflections)
+
+A scene contribution (such as water) can ask the scene for **radiance at a hit** so its own
+after-opaque compute or fragment passes can trace reflected rays against the scene's opaque
+geometry without writing hit shading of its own:
+
+1. **Requesting it:** Return `true` from `SceneContribution::requests_ray_hit_radiance(&self)`
+   and opt into candidate preparation (`supports_candidate_preparation() == true`). It needs no
+   other ray effect — a scene on `SunShadowMethod::Maps` can ask for radiance at a hit alone.
+2. **Composing and calling it:** During preparation, call `surface.ray_hit_radiance()` to borrow
+   `HitRadianceProducts` alongside `surface.environment_products()` (bound at group 0). Prepend
+   `HitRadianceProducts::SHADER_ENABLE` (`enable wgpu_ray_query;`) at the top of the shader,
+   append `hit_radiance.shader_source(group)` for your chosen bind group index, and bind the
+   current frame's group from `hit_radiance.group()` against `hit_radiance.layout`. Call
+   `ray_hit_radiance(origin, direction, reach) -> RayHitRadiance` (using `ray_hit_origin_lift`
+   to lift an origin off a surface drawn after opaque geometry). On a hit, `radiance` is already
+   hazed by the air along the ray and encoded in the scene target's storage units; on a miss,
+   `hit` is `false` and `radiance` is zero so the caller falls back to the environment reflection
+   product.
+3. **What a hit is shaded with — and what it leaves out:** Each hit reads only its instance's
+   linear **reflection colour** and its triangle's own world-space normal, lit as a matte surface
+   by this frame's Sun (through the Sun-path optical depth and one any-hit shadow ray against
+   shadow-casting instances, controlled at runtime by `ray hit Sun shadow`) and the sky's diffuse
+   irradiance, then hazed once by aerial perspective. It reads no textures, no material hooks, no
+   normal maps, no roughness, no lamps (so at dusk or night an off-screen object lit only by lamps
+   reflects near black) and no second bounce.
+4. **Reflection colour and the reflected mask bit:** A contribution supplies a linear reflection
+   colour and `RayNormals` per placement through `RayInstances::offer_reflected(blas, transform,
+   mask, reflection_colour, normals)`. Bit 2 (`RAY_MASK_REFLECTED`) marks an instance as visible
+   to reflection rays; clearing bit 2 hides the instance from `ray_hit_radiance` while keeping its
+   shadow and ambient bits independent. Calling `RayInstances::offer` without explicit reflection
+   data marks the instance reflected with the default mid-grey (`[0.5, 0.5, 0.5]`) reflection
+   colour. Entities use their material's base colour (multiplied by any cooked row base-colour
+   mean), and cooked placements use their material's base colour multiplied by the mean linear
+   colour of their base-colour texture.
+5. **Fallback where rays cannot run:** If the device did not enable `ray-query`
+   (`MissingRayQuery`), the recipe is `Portable` (`UnsupportedRecipe`), or any contribution in
+   the scene lacks candidate preparation (`UnsupportedContribution`), `HitRadianceSelection`
+   resolves to `enabled = false` with that reason, `surface.ray_hit_radiance()` returns `None`,
+   and the asking contribution is still prepared and drawn without ray-traced hit radiance.
+
 ## Measured cost on this Mac
 
 Recorded on commit `e2df3ab888` (Apple M3 Max, 14 CPU cores, 30 GPU cores, 36 GB unified memory,
@@ -213,6 +256,17 @@ Additional 1280×720 rows on the same route (Apple tile, capture-off under share
 | `Traced` + penumbra + lamp shadows | Screen-space | On | 12.917 | 3.818 |
 | `Traced` + penumbra + traced AO (`traced:1`) | Traced (replaces screen-space) | Off | 19.568 | 5.851 |
 | Every effect together (`traced:1` + lamps) | Traced (replaces screen-space) | On | 23.396 | 8.045 |
+
+Radiance at a hit (diagnostic primary-ray `ray traced reflection view` pass in the populated valley on `AppleTile` with `Maps`, capture-off under heavy shared load 175/170):
+
+| Extent | Arm | `ray traced reflection view` median (ms) | Timed-pass span median (ms) | Frame CPU median (ms) |
+|---|---|---|---|---|
+| 1280×720 | No reflection rays (`off`) | — | 11.808 | 3.307 |
+| 1280×720 | Hit radiance, Sun shadow on | 1.175 | 12.854 | 7.389 |
+| 1280×720 | Hit radiance, Sun shadow off | 0.821 | 10.652 | 5.041 |
+| 640×360 | No reflection rays (`off`) | — | 4.345 | 3.451 |
+| 640×360 | Hit radiance, Sun shadow on | 0.437 | 11.433 | 7.390 |
+| 640×360 | Hit radiance, Sun shadow off | 0.232 | 4.331 | 6.275 |
 
 Both paired timed-pass span deltas (+60.1% at 720p, +105.9% at 1080p) exceed the 25% tripwire;
 pass breakdowns in the retained record show that the added `ray structure build` and soft Sun

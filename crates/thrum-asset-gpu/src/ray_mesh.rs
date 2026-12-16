@@ -1,23 +1,28 @@
 //! The ray structure for one resident cooked mesh, built from its draw streams.
 
 use thrum_asset::AssetError;
+use thrum_render::contribution::RayNormals;
 
 #[derive(Clone)]
 pub(crate) struct RayMesh {
     pub(crate) blas: wgpu::Blas,
+    pub(crate) normals: Option<RayNormals>,
     size: wgpu::BlasTriangleGeometrySizeDescriptor,
 }
 
 impl RayMesh {
     pub(crate) fn new(
         device: &wgpu::Device,
-        vertices: usize,
-        index_count: u32,
+        positions: &[[f32; 3]],
+        indices: &[u32],
+        want_normals: bool,
     ) -> Result<Option<Self>, AssetError> {
+        let index_count = u32::try_from(indices.len())
+            .map_err(|_| AssetError::Malformed("too many ray mesh indices"))?;
         if index_count == 0 {
             return Ok(None);
         }
-        let vertex_count = u32::try_from(vertices)
+        let vertex_count = u32::try_from(positions.len())
             .map_err(|_| AssetError::Malformed("too many ray mesh vertices"))?;
         if index_count / 3 > device.limits().max_blas_primitive_count {
             return Err(AssetError::Malformed(
@@ -41,7 +46,12 @@ impl RayMesh {
                 descriptors: vec![size.clone()],
             },
         );
-        Ok(Some(Self { blas, size }))
+        let normals = want_normals.then(|| RayNormals::from_triangles(positions, indices));
+        Ok(Some(Self {
+            blas,
+            normals,
+            size,
+        }))
     }
 
     pub(crate) fn build<'a>(&'a self, mesh: &'a crate::load::GpuMesh) -> wgpu::BlasBuildEntry<'a> {

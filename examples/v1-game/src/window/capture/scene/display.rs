@@ -39,7 +39,11 @@ pub(super) fn record(
         .set_display_headroom(headroom.unwrap_or(1.0));
     let mut records = Vec::new();
     for path in files {
-        let (_, applied) = super::apply_still(driver.host_mut(), path)?;
+        let (_, applied) = super::apply_still(
+            driver.host_mut(),
+            path,
+            thrum_render::synthetic::DisplayOverlay::Off,
+        )?;
         if source == CaptureSource::Sdr {
             driver
                 .host_mut()

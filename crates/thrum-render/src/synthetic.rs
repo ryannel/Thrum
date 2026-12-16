@@ -9,7 +9,7 @@
 use crate::abi::{self, InstanceRecord, MaterialRecord, TextureClasses};
 use crate::atmosphere::{AtmosphereFrame, AtmospherePrepared, CloudPrepared, SunOpticalDepth};
 use crate::capabilities::{DeviceCapabilities, RayStructureSelection};
-pub use crate::capabilities::{ShadowSelection, SunShadowMethod};
+pub use crate::capabilities::{HitRadianceSelection, ShadowSelection, SunShadowMethod};
 use crate::contribution::{
     ContributionFrame, ContributionPasses, SceneContribution, SceneSurface, SurfaceParts,
 };
@@ -25,6 +25,7 @@ use crate::visibility::casters::{CasterCulling, CasterInputs};
 use crate::visibility::{VisibilityPrepared, VisibilityTarget};
 pub use camera_culling::{CountedFrame, CullMode, CullingCounts, CullingReason, CullingSelection};
 use glam::Vec3;
+pub use raytrace::{HitRadianceProducts, RayNormals};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
@@ -170,6 +171,8 @@ pub struct SyntheticScene {
     pub sun_penumbra: bool,
     /// Ask for hard shadows from the main view's local lights.
     pub lamp_shadows: bool,
+    /// Prepare radiance at a hit and its hit table for reflected rays.
+    pub ray_hit_radiance: bool,
     /// Ambient occlusion requested for this scene.
     pub ambient_occlusion: crate::capabilities::AmbientOcclusionRequest,
     /// Camera opaque draw: the direct oracle or GPU frustum compaction.
@@ -241,9 +244,20 @@ const MESH_COORDINATE_LIMIT: f32 = 1e30;
 
 impl SyntheticScene {
     pub(crate) fn ray_admission(&self, capabilities: &DeviceCapabilities) -> RayStructureSelection {
+        self.ray_admission_with_contribution(capabilities, false)
+    }
+
+    pub(crate) fn ray_admission_with_contribution(
+        &self,
+        capabilities: &DeviceCapabilities,
+        contribution_requests_hit_radiance: bool,
+    ) -> RayStructureSelection {
         capabilities.resolve_ray_structure(
             self.ray_structure
+                || self.ray_hit_radiance
+                || contribution_requests_hit_radiance
                 || self.view.traced_geometry()
+                || self.view.traced_reflection()
                 || self.sun_shadow_method == SunShadowMethod::Traced
                 || self.lamp_shadows
                 || matches!(
@@ -260,6 +274,7 @@ impl SyntheticScene {
     pub(crate) fn empty() -> Self {
         Self {
             ray_structure: false,
+            ray_hit_radiance: false,
             sun_shadow_method: SunShadowMethod::Maps,
             sun_penumbra: false,
             lamp_shadows: false,
@@ -346,6 +361,7 @@ impl SyntheticScene {
             meshes: None,
             aloft_mesh_rows: Vec::new(),
             ray_structure: false,
+            ray_hit_radiance: false,
         })
     }
 }
@@ -578,8 +594,13 @@ pub struct PreparedSynthetic {
     /// it holds the cube (row 0) and its orthographic winding (row 1) over
     /// shared vertices.
     mesh_arena: MeshArena,
+    queue: wgpu::Queue,
+    material_base_colors: Vec<[f32; 3]>,
     ray_structure: Option<raytrace::SceneStructure>,
+    hit_radiance: Option<raytrace::HitRadianceState>,
+    hit_radiance_selection: HitRadianceSelection,
     traced_view: Option<Box<raytrace::TracedView>>,
+    traced_reflection_view: Option<Box<raytrace::TracedReflectionView>>,
     ray_structure_selection: RayStructureSelection,
     shadow_selection: ShadowSelection,
     lamp_shadows: Option<raytrace::LampShadows>,
@@ -914,6 +935,15 @@ impl SceneContext<'_> {
         )
     }
 
+    fn traced_reflection_view(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
+        let view = self
+            .prepared
+            .traced_reflection_view
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        view.encode(self, pass)
+    }
+
     fn tone(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
         if let Some(traced) = &self.prepared.traced_view
             && self
@@ -1246,6 +1276,34 @@ impl PreparedSynthetic {
         self.shadow_selection
     }
 
+    /// Requested and resolved radiance-at-a-hit selection for this preparation.
+    #[must_use]
+    pub fn hit_radiance_selection(&self) -> HitRadianceSelection {
+        self.hit_radiance_selection
+    }
+
+    pub(crate) fn set_hit_radiance_selection(&mut self, selection: HitRadianceSelection) {
+        self.hit_radiance_selection = selection;
+    }
+
+    fn entity_reflection_color(&self, mesh: mesh_arena::MeshId, material: u32) -> [f32; 3] {
+        let base = self
+            .material_base_colors
+            .get(material as usize)
+            .copied()
+            .unwrap_or(crate::contribution::DEFAULT_REFLECTION_COLOUR);
+        let row_mean = self
+            .row_materials
+            .as_ref()
+            .and_then(|rows| rows.base_colour_mean(mesh))
+            .unwrap_or([1.0, 1.0, 1.0]);
+        [
+            base[0] * row_mean[0],
+            base[1] * row_mean[1],
+            base[2] * row_mean[2],
+        ]
+    }
+
     fn surface_uses_cascades(&self) -> bool {
         self.shadow_selection.sun == SunShadowMethod::Maps
     }
@@ -1294,6 +1352,29 @@ impl PreparedSynthetic {
         self.lamp_shadows.as_mut().is_some_and(|lamps| {
             lamps.commit(queue) == crate::contribution::QualityInvalidation::ViewHistory
         })
+    }
+
+    pub(crate) fn hit_radiance_quality(&self) -> &[crate::contribution::QualityKnob] {
+        self.hit_radiance
+            .as_ref()
+            .map_or(&[], |hr| hr.settings.knobs())
+    }
+
+    pub(crate) fn set_hit_radiance_quality(
+        &mut self,
+        name: &str,
+        value: u32,
+    ) -> Option<Result<(), crate::contribution::QualityError>> {
+        self.hit_radiance
+            .as_mut()
+            .filter(|_| name == raytrace::HitRadianceState::KNOB)
+            .map(|hr| hr.settings.set(name, value))
+    }
+
+    pub(crate) fn commit_hit_radiance_quality(&mut self) {
+        if let Some(hr) = self.hit_radiance.as_mut() {
+            let _ = hr.commit();
+        }
     }
 
     /// The counter written by the last encoded forward pass, or absent when

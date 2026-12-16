@@ -391,6 +391,16 @@ path = "tests/ray_governor_gpu.rs"
 required-features = ["creation-counters"]
 
 [[test]]
+name = "ray_hit_radiance_gpu"
+path = "tests/ray_hit_radiance_gpu.rs"
+required-features = ["creation-counters"]
+
+[[test]]
+name = "ray_hit_radiance_selection_gpu"
+path = "tests/ray_hit_radiance_selection_gpu.rs"
+required-features = ["creation-counters"]
+
+[[test]]
 name = "timestamp_budget"
 path = "tests/timestamp_budget.rs"
 required-features = ["creation-counters"]

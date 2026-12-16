@@ -574,6 +574,11 @@ impl super::SyntheticTargetInputs {
             AccessKind::UniformRead,
         ));
         late_uniforms.extend(accesses.last().cloned());
+        if self.ray_hit_radiance
+            && let Some(structure) = &ray_structure
+        {
+            late_uniforms.push(Access::new(structure.clone(), 0..1, AccessKind::RayQuery));
+        }
         let secondary = self.append_secondary_consumers(
             &mut graph,
             &mut prepared_keys,
@@ -654,7 +659,9 @@ impl super::SyntheticTargetInputs {
         // Late writers need a stable colour predecessor. Prepare the optional star
         // pass before them; it records only when this frame selects stars. Empty
         // effect declarations retain the original day/night graph variants below.
-        let early_stars = if self.effect_graph.after_opaque.is_empty() {
+        let early_stars = if self.effect_graph.after_opaque.is_empty()
+            && !(self.traced_reflection_view && ray_structure.is_some())
+        {
             None
         } else {
             self.append_optional_stars(
@@ -771,7 +778,7 @@ impl super::SyntheticTargetInputs {
                 }
             })
             .unwrap_or(late.colour);
-        let pre_tone_last = self.append_pre_tone(
+        let mut pre_tone_last = self.append_pre_tone(
             &mut graph,
             &mut prepared_keys,
             &pre_tone.colour,
@@ -779,6 +786,27 @@ impl super::SyntheticTargetInputs {
             &late_uniforms,
             (colour_producer, late.last),
         )?;
+        if self.traced_reflection_view && ray_structure.is_some() {
+            let key = PipelineRole::RayReflectionView.key(self.key);
+            prepared_keys.insert(key);
+            let mut reflection_accesses = late_uniforms.clone();
+            reflection_accesses.push(Access::new(
+                pre_tone.colour.clone(),
+                0..1,
+                AccessKind::AttachmentClear,
+            ));
+            let reflection_pass = graph.declare(
+                PassKey::RayReflectionView,
+                PassBody {
+                    scope: PassScope::View(1),
+                    pipeline: Some(key),
+                    accesses: reflection_accesses,
+                    external_side_effect: false,
+                },
+            );
+            graph.dependency(pre_tone_last, reflection_pass)?;
+            pre_tone_last = reflection_pass;
+        }
         let edr_surface = profile.is_some_and(|p| p.format == wgpu::TextureFormat::Rgba16Float);
         // The float surface reads pre-tone colour directly. The SDR readback
         // retains the encode through its input; other variants can cull it.
@@ -792,6 +820,23 @@ impl super::SyntheticTargetInputs {
             graph.select_producer(pre_tone_last, display_pass, &pre_tone.colour)?;
         }
         late.order_consumers(&mut graph, [Some(display_pass), temporal.witness_pass])?;
+        if let Some(stars) = early_stars
+            && late.first.is_none()
+        {
+            for consumer in [
+                native.as_ref().map(|native| native.pass),
+                Some(display_pass),
+                temporal.witness_pass,
+                taau.as_ref()
+                    .filter(|_| !use_native_reconstruction)
+                    .map(|taau| taau.pass),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                graph.dependency(stars, consumer)?;
+            }
+        }
         if let Some((_, passes)) = &soft_sun {
             graph.dependency(passes[3], display_pass)?;
         }
@@ -1756,6 +1801,9 @@ impl super::SyntheticTargetInputs {
                 })
             }
             PassKey::RayStructureBuild => super::raytrace::binding(id),
+            PassKey::RayReflectionView => B::new(id, PassKind::Render, |frame, pass| {
+                frame.traced_reflection_view(pass)
+            }),
             PassKey::AmbientReceiver => B::new(id, PassKind::Render, |frame, pass| {
                 frame.ambient_receiver(pass)
             }),

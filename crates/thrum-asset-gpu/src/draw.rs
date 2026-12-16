@@ -79,7 +79,13 @@ impl Bound {
         for mesh in self.meshes.iter().filter(|mesh| mesh.auxiliary) {
             if let Some(blas) = &mesh.ray_mesh {
                 let transform = std::array::from_fn(|index| mesh.model.row(index / 4)[index % 4]);
-                instances.offer(blas, transform, mesh.ray_mask);
+                instances.offer_reflected(
+                    blas,
+                    transform,
+                    mesh.ray_mask | thrum_render::contribution::RAY_MASK_REFLECTED,
+                    Some(mesh.reflection_colour),
+                    mesh.ray_normals.as_ref(),
+                );
             }
         }
     }
@@ -266,6 +272,8 @@ impl Bound {
 
 struct BoundMesh {
     ray_mesh: Option<wgpu::Blas>,
+    ray_normals: Option<thrum_render::contribution::RayNormals>,
+    reflection_colour: [f32; 3],
     ray_mask: u8,
     #[cfg(feature = "draw-probe")]
     probe: Option<crate::draw_probe::Bound>,
@@ -689,6 +697,10 @@ impl Pipelines {
     }
 
     /// Bind a resident set's resources for this surface.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "binds all resident mesh, foliage, impostor, skin and volume views in one pass"
+    )]
     pub(crate) fn bind(&self, set: &ResidentSet, config: &crate::CookedConfig) -> Bound {
         let placements = &config.meshes;
         let volume = config.volume.as_ref();
@@ -842,8 +854,20 @@ impl Pipelines {
                 };
                 slots[placement_index] = Some(bound_meshes);
                 bound_meshes += 1;
+                let tex_mean = placed
+                    .base_colour
+                    .mean_linear_rgb
+                    .unwrap_or([1.0, 1.0, 1.0]);
+                let base_factor = placement.material.base_colour;
+                let reflection_colour = [
+                    base_factor[0] * tex_mean[0],
+                    base_factor[1] * tex_mean[1],
+                    base_factor[2] * tex_mean[2],
+                ];
                 Some(BoundMesh {
                     ray_mesh: mesh.ray_mesh.as_ref().map(|mesh| mesh.blas.clone()),
+                    ray_normals: mesh.ray_mesh.as_ref().and_then(|mesh| mesh.normals.clone()),
+                    reflection_colour,
                     ray_mask: if placement.casts_shadows { 0b11 } else { 0b10 },
                     #[cfg(feature = "draw-probe")]
                     probe: self.probe.as_ref().and_then(|probe| {

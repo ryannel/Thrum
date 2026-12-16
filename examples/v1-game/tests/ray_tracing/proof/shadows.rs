@@ -157,7 +157,120 @@ pub(crate) fn prove_sun_out() {
     std::fs::remove_dir_all(store).expect("remove owned cooked fixture");
 }
 
+fn measure_radiance() {
+    let Some(metal) = Metal::new(1) else {
+        return;
+    };
+    let store = valley_store("radiance-cost");
+    let cooked_root = AssetStore::new(&store)
+        .read_head()
+        .expect("read the valley store")
+        .expect("published valley")
+        .manifest
+        .to_string();
+    let extents = [[1280, 720], [640, 360]];
+    let modes = [
+        ("off", DisplayOverlay::Off, None),
+        ("shadow_on", DisplayOverlay::TracedReflection, Some(1u32)),
+        ("shadow_off", DisplayOverlay::TracedReflection, Some(0u32)),
+    ];
+    for extent in extents {
+        let drawable = surface(&metal.device, extent);
+        let surface_out = SurfaceOutput {
+            view: &drawable,
+            extent,
+        };
+        for (mode, overlay, trace_sun_shadow) in modes {
+            let setup = GameSetup {
+                sun_shadow_method: SunShadowMethod::Maps,
+                display_overlay: overlay,
+                valley_stars: true,
+                route_overlay: v1_game::RouteOverlay::Proof,
+                ..GameSetup::default()
+            };
+            let config = FrameConfig {
+                render_extent: extent,
+                surface: Some(thrum_render::present::SurfaceProfile {
+                    format: wgpu::TextureFormat::Bgra8Unorm,
+                    extent,
+                }),
+            };
+            let mut host =
+                pollster::block_on(setup.prepare(&metal.device, &metal.queue, &metal.caps, config))
+                    .expect("valley host");
+            let (camera, assets) =
+                v1_game::prepare_cooked_valley(store.clone().into()).expect("cooked valley");
+            let stats = assets.stats();
+            host.set_scene_camera(camera).expect("authored camera");
+            host.set_time_of_day(17.3 / 24.0).expect("fixed Sun");
+            host.set_game_contribution(Box::new(assets))
+                .expect("prepared valley");
+            if let Some(shadow_val) = trace_sun_shadow {
+                assert!(
+                    host.hit_radiance_selection().enabled,
+                    "radiance at a hit must be admitted on Apple tile: {:?}",
+                    host.hit_radiance_selection(),
+                );
+                host.set_quality_knob("ray hit Sun shadow", shadow_val)
+                    .expect("set ray hit Sun shadow");
+            }
+            host.world_mut().pause().expect("held scene before route");
+            drop(settle(&mut host, &stats, generation(&store)));
+            let mut input: Value = serde_json::from_str(ROUTE).expect("authored moving route");
+            input["cooked_root"] = json!(cooked_root);
+            let route =
+                CameraRoute::parse(&input.to_string(), host.scene_camera().expect("camera"), 60)
+                    .expect("validated route");
+            host.world_mut()
+                .resume(Duration::ZERO)
+                .expect("start route");
+            while host.world().tick() < route.origin_tick - 1 {
+                let now = Duration::from_secs_f64(host.route_step_ms(0.5) / 1000.0);
+                host.advance_without_rendering(now)
+                    .expect("approach route origin");
+            }
+            host.set_camera_route(route.clone()).expect("arm route");
+            for tick in 0..=route.keys.last().expect("route end").tick {
+                let now = Duration::from_secs_f64(host.route_step_ms(0.5) / 1000.0);
+                let sample = frame(&mut host, now, &surface_out);
+                assert_eq!(sample.tick, route.origin_tick + tick);
+                if ![0, 90, 180, 230, 290, 340, 360]
+                    .iter()
+                    .any(|stop| (*stop..=*stop + 3).contains(&tick))
+                {
+                    continue;
+                }
+                let timings = sample.gpu_pass_ns.expect("Metal timestamps");
+                let span = timings
+                    .timed_pass_span_nanoseconds()
+                    .expect("timed-pass span");
+                let passes = timings.values();
+                report(&json!({
+                    "type": "radiance_cost",
+                    "extent": extent,
+                    "mode": mode,
+                    "trace_sun_shadow": trace_sun_shadow.map(|v| v != 0),
+                    "tick": tick,
+                    "timed_pass_span_ns": span,
+                    "frame_cpu_ns": (sample.upload_cpu + sample.encode_cpu).as_nanos(),
+                    "upload_cpu_ns": sample.upload_cpu.as_nanos(),
+                    "encode_cpu_ns": sample.encode_cpu.as_nanos(),
+                    "passes_ns": passes,
+                    "recipe": "AppleTile",
+                    "cooked_root": cooked_root,
+                    "resolved_draw_path": format!("{:?}", stats.lock().expect("stats").draw_path),
+                }));
+            }
+        }
+    }
+    std::fs::remove_dir_all(store).expect("remove owned cooked fixture");
+}
+
 pub(crate) fn measure_shadows() {
+    if std::env::var_os("THRUM_RAY_RADIANCE_COST").is_some() {
+        measure_radiance();
+        return;
+    }
     let Some(metal) = Metal::new(1) else {
         return;
     };

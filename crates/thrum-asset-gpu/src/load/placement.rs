@@ -13,6 +13,7 @@ pub(super) struct OpenedPlacement {
     pub(super) products: PlacementProducts,
     pub(super) mesh: Option<MeshProduct>,
     pub(super) base_colour: Option<OpenedTexture>,
+    pub(super) base_colour_mean: Option<[f32; 3]>,
 }
 
 #[derive(Default)]
@@ -84,6 +85,7 @@ impl Loader {
         staged: &mut HashMap<ContentHash, Arc<GpuTexture>>,
         hash: ContentHash,
         opened: Option<OpenedTexture>,
+        mean_override: Option<[f32; 3]>,
     ) -> Result<Arc<GpuTexture>, &'static str> {
         let texture = match staged.entry(hash) {
             Entry::Occupied(texture) => texture.into_mut(),
@@ -91,7 +93,11 @@ impl Loader {
                 slot.insert(if let Some(texture) = confirmed.textures.get(&hash) {
                     Arc::clone(texture)
                 } else {
-                    Arc::new(self.stage_texture(plan, opened.ok_or("lost texture")?))
+                    let mut gpu = self.stage_texture(plan, opened.ok_or("lost texture")?);
+                    if gpu.mean_linear_rgb.is_none() {
+                        gpu.mean_linear_rgb = mean_override;
+                    }
+                    Arc::new(gpu)
                 })
             }
         };
@@ -115,6 +121,7 @@ impl Loader {
                     products,
                     mesh,
                     base_colour,
+                    base_colour_mean,
                 } = opened;
                 let mesh = if let Some(mesh) = confirmed
                     .meshes
@@ -144,6 +151,7 @@ impl Loader {
                     textures,
                     products.base_colour,
                     base_colour,
+                    base_colour_mean,
                 )?;
                 let detail = products
                     .detail_normal
@@ -179,7 +187,7 @@ impl Loader {
             .get_mut(&hash)
             .and_then(Option::take)
             .map(OpenedTexture::Image);
-        let texture = self.resident_texture(plan, confirmed, textures, hash, opened)?;
+        let texture = self.resident_texture(plan, confirmed, textures, hash, opened, None)?;
         let array_view = texture.texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()

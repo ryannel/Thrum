@@ -13,6 +13,7 @@ pub(in crate::synthetic) enum RowMaterial<'a> {
 struct Binding {
     view: wgpu::TextureView,
     group: wgpu::BindGroup,
+    mean_rgb: Option<[f32; 3]>,
 }
 
 pub(in crate::synthetic) struct RowMaterials {
@@ -78,25 +79,32 @@ impl RowMaterials {
         if state.identity.is_none() {
             self.committed.clear();
         }
-        let publication = state
-            .pending
-            .as_ref()
-            .and_then(|p| p.base_colours.as_ref().map(|views| (p.serial, views)));
-        if self.serial == publication.map(|(serial, _)| serial) {
+        let publication = state.pending.as_ref().and_then(|p| {
+            p.base_colours
+                .as_ref()
+                .map(|views| (p.serial, views, p.base_colour_means.as_deref()))
+        });
+        if self.serial == publication.map(|(serial, _, _)| serial) {
             return;
         }
         self.pending.clear();
         self.serial = None;
-        if let Some((serial, views)) = publication {
-            for view in views {
+        if let Some((serial, views, means)) = publication {
+            for (index, view) in views.iter().enumerate() {
+                let mean_rgb = means.and_then(|list| list.get(index).copied().flatten());
                 let binding = view.as_ref().map(|view| {
-                    self.committed
+                    let mut bound = self
+                        .committed
                         .iter()
                         .chain(&self.pending)
                         .flatten()
                         .find(|bound| bound.view == *view)
                         .cloned()
-                        .unwrap_or_else(|| self.bind(device, layout, view))
+                        .unwrap_or_else(|| self.bind(device, layout, view));
+                    if mean_rgb.is_some() {
+                        bound.mean_rgb = mean_rgb;
+                    }
+                    bound
                 });
                 self.pending.push(binding);
             }
@@ -155,7 +163,21 @@ impl RowMaterials {
                 ],
                 &self.sampler,
             ),
+            mean_rgb: None,
         }
+    }
+
+    pub(in crate::synthetic) fn base_colour_mean(&self, mesh: MeshId) -> Option<[f32; 3]> {
+        let row = mesh.row().checked_sub(2)? as usize;
+        if self.declared.get(row) != Some(&true) {
+            return None;
+        }
+        let rows = if self.switching {
+            &self.pending
+        } else {
+            &self.committed
+        };
+        rows.get(row)?.as_ref()?.mean_rgb
     }
 
     /// Select the group, or hide a bound row that is not resident on this device.
