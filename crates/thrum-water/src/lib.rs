@@ -7,6 +7,7 @@ mod falls;
 pub use falls::FallsProfile;
 mod flow;
 mod surveyed_flow;
+pub use flow::RiverInspection;
 pub use surveyed_flow::{BandSupport, SurveyedFlow};
 pub mod foam;
 #[cfg(test)]
@@ -213,6 +214,8 @@ pub struct WaterReport {
     pub rain_drops: Option<[usize; 2]>,
     /// Whether the most recently submitted view evaluated the flow bands.
     pub flow_bands_ran: Option<bool>,
+    /// Seconds since the flow evaluation used on the submitted surface.
+    pub submitted_flow_age: Option<f64>,
     /// Display time, in water seconds, at the most recently accepted submission.
     pub water_seconds: Option<f64>,
     /// Display time at the preceding accepted submission, including a held view.
@@ -233,6 +236,9 @@ pub struct WaterReport {
     pub submitted_forcing_witness: Option<ForcingWitness>,
     /// Index count of the selected surface topology, before per-view culling.
     pub submitted_surface_indices: Option<usize>,
+    /// Indices actually sent to the primary surface pipelines, after
+    /// ownership and view culling. Excludes the separate hollow tiles.
+    pub drawn_surface_indices: Option<usize>,
     /// Viewports requested by the last submitted water surface, in slot order.
     /// The outer option is absent when mirror resources were omitted.
     pub submitted_mirrors: Option<[Option<MirrorViewDraw>; 2]>,
@@ -789,6 +795,23 @@ impl Water {
     pub fn interaction_mailbox(&self) -> Option<interaction::Mailbox> {
         self.interaction.clone()
     }
+    /// Select a single control for a paired river cost inspection.
+    /// This does not change the play quality settings.
+    ///
+    /// # Errors
+    /// Requires a registered river with flow, before device preparation.
+    pub fn inspect_river(&mut self, control: RiverInspection) -> Result<(), &'static str> {
+        if self.prepared.is_some() {
+            return Err("select the inspection before preparation");
+        }
+        let flow = self
+            .flow
+            .as_mut()
+            .ok_or("inspection requires a flow field")?;
+        flow.inspection = Some(control);
+        Ok(())
+    }
+
     /// Attach a diagnostic receiver before transferring the contribution to the host.
     pub fn tap_interaction(&mut self) -> interaction::WitnessTap {
         self.interaction_tap
@@ -1188,7 +1211,15 @@ impl SceneContribution for Water {
                 &map,
                 self.mapped,
                 self.spectrum.long.len(),
-                (self.live_waves.is_some(), self.crest_wind.is_some()),
+                (
+                    self.live_waves.is_some(),
+                    self.crest_wind.is_some(),
+                    (!self
+                        .flow
+                        .as_ref()
+                        .is_some_and(|f| f.inspection == Some(RiverInspection::Rectangle)))
+                    .then_some(self.offshore_base[0]),
+                ),
                 self.overlay.as_ref(),
                 self.query.clone(),
                 self.interaction.clone(),
@@ -1233,6 +1264,7 @@ impl SceneContribution for Water {
             foam_pattern_invalidations,
             rain_drops: None,
             flow_bands_ran: None,
+            submitted_flow_age: None,
             water_seconds: None,
             prior_water_seconds: None,
             river_depth: None,
@@ -1243,6 +1275,7 @@ impl SceneContribution for Water {
             submitted_forcing: None,
             submitted_forcing_witness: None,
             submitted_surface_indices: None,
+            drawn_surface_indices: None,
             submitted_mirrors: None,
             submitted_mirror_visibility: false,
         };
@@ -1413,6 +1446,7 @@ impl SceneContribution for Water {
         let Some(p) = self.prepared.as_mut() else {
             return;
         };
+        *p.recorded_indices.get_mut() = 0;
         let now = display_seconds(frame.time);
         let live = self
             .live_waves
@@ -1824,7 +1858,11 @@ impl SceneContribution for Water {
                 // The long-wave covariance occupies xyz. w on row 0 is
                 // the swell age, w on row 1 is the river refinement mode.
                 parameters.long_covariance[1][3] =
-                    f32::from(flow.depth() == quality::RiverDepth::Play);
+                    if flow.inspection == Some(RiverInspection::Raster) {
+                        -1.
+                    } else {
+                        f32::from(flow.depth() == quality::RiverDepth::Play)
+                    };
             }
             if flow.runs()
                 && let Some(ambient) = &mut p.ambient
@@ -2123,6 +2161,7 @@ impl SceneContribution for Water {
             pass.set_vertex_buffer(0, p.mesh.slice(..));
             let mut river_active = false;
             if let Some(indices) = &p.indices {
+                let mut drawn = 0;
                 pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
                 let reduced = self.cache_quality.knobs()[3].value == 1;
                 let view = prepare::support::View::new(
@@ -2152,11 +2191,14 @@ impl SceneContribution for Water {
                             p.map.as_ref().filter(|_| self.surf_reach == 0.0),
                             &view,
                             |range| {
+                                drawn += range.len();
                                 pass.draw_indexed(range, 0, 0..1);
                             },
                         );
                     }
                 }
+                p.recorded_indices
+                    .store(drawn, std::sync::atomic::Ordering::Relaxed);
             }
             if let Some(tiles) = &p.hollow_tiles
                 && tiles.index_count() > 0
@@ -2318,7 +2360,9 @@ impl SceneContribution for Water {
             if let Some(flow) = &mut self.flow {
                 flow.submit(history_advanced);
                 report.flow_bands_ran = Some(flow.runs());
-                report.river_depth = Some(flow.depth());
+                report.river_depth =
+                    (flow.inspection != Some(RiverInspection::Raster)).then(|| flow.depth());
+                report.submitted_flow_age = Some(flow.field_age(now));
             }
         }
         if self.underwater.is_some() {
@@ -2356,6 +2400,10 @@ impl SceneContribution for Water {
                 report.submitted_long_cache =
                     p.ambient.as_ref().map(|_| self.cache_cadence.evaluates());
                 report.submitted_surface_history_valid = Some(!self.invalid);
+                report.drawn_surface_indices = Some(
+                    p.recorded_indices
+                        .load(std::sync::atomic::Ordering::Relaxed),
+                );
                 report.submitted_surface_indices =
                     Some(p.surface_indices[usize::from(self.cache_quality.knobs()[3].value == 1)]);
                 report.foam_pattern = pattern;

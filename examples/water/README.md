@@ -79,6 +79,8 @@ browser reads the same files from its package.
 | `THRUM_WATER_DOCK=barrel` | `?dock=barrel` | Turn off Play sequence. Set Hole height, fill the barrel, stop filling and choose Pierce stave. The opening stays at the chosen height. Hold Reset to start over. |
 | `THRUM_WATER_DOCK=boat` | `?dock=boat` | Turn off Play sequence. Open the aft, forward or middle plate in any order. Move Look inside and Orbit to see the jets, trim and water in the hold. |
 | `THRUM_WATER_WALK=river` | `?walk=river` | Watch the flood pass, or turn off Flood pulse and vary Inflow. Walk along the bank or choose Wade across. |
+| `THRUM_WATER_WALK=bend` | `?walk=bend` | Follow the gravel riffles into the pool. Look back at the reflected trees as the bank leaves the view. |
+| `THRUM_WATER_WALK=gorge` | `?walk=gorge` | Follow Cinder Reach between the basalt walls and look up through the gap. |
 | `THRUM_WATER_WALK=lake` | `?walk=lake` | Wade across the shallows. Toggle Foot contact and lower Eye height to inspect the waterline. |
 | `THRUM_WATER_WALK=sea` | `?walk=sea` | Follow the strand or cross the surf. Change position, eye height, view direction and time of day independently. |
 | `THRUM_WATER_WALK=reef` | `?walk=reef` | The default view watches the break from outside. Choose Ride the barrel to follow the trough. Turn off Ride out of the tube to stay in the break. |
@@ -136,6 +138,22 @@ The reef solves one incoming component over a fixed transect. On the ride,
 `walk.lead` offsets the observer along the break and `walk.shoreward` moves the observer
 towards shore, both in metres. Neither changes the wave. These scenes do
 not model a sealed compartment, a travelling dam break or arbitrary 3D surf.
+
+### River Bend and Cinder Reach
+
+Try `THRUM_WATER_WALK=bend THRUM_WATER_CLOUDS=broken ./dev scene examples/water`
+or `?walk=gorge&clouds=broken&quality=high` in the browser. The mist drifts across both banks.
+Turn off the walk to hold the camera as the small waves move with the stream. These two
+surveys hold discharge constant. Use `?walk=river` for the spring and its changing level.
+
+`python3 scripts/valley_cost.py guard replay` checks the CPU surveys, instancing and comparator.
+`python3 scripts/valley_cost.py guard chart-support` checks the prepared indices against
+exhaustive small charts. With a clean revision, run `python3 scripts/valley_cost.py record`
+under the shared GPU lock on Metal. The command builds the release driver. Each control
+gets a separate 32-submission warmup followed by the same 191 submitted views.
+`python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal` reads the last complete local
+record. Timing excludes presentation. The fixed camera script is accelerated for diagnosis.
+Use the normal walk to judge motion at play speed.
 
 ## Optics
 

@@ -22,7 +22,7 @@ fn bank_level(table: array<vec4<u32>,8>, i: u32) -> f32 {
 }
 
 @vertex fn shore_vertex(input: ShoreVertex) -> FloatingFragment {
-    let world=vec4(input.position,1.0);
+    let world=vec4(shore_position(input.position,input.a,input.b,input.valid),1.0);
     var out: FloatingFragment;
     out.position=view.view_proj*world;
     out.current_clip=view.unjittered_view_proj*world;
@@ -30,10 +30,18 @@ fn bank_level(table: array<vec4<u32>,8>, i: u32) -> f32 {
     out.world=world.xyz;
     out.object_position=world.xyz;
     out.normal=input.normal;
-    out.valid=input.valid;
+    out.valid=input.valid&1u;
     out.colour=input.colour;
+    if (input.valid&4u)!=0u {
+        let turn=bitcast<vec4<f32>>(input.b);
+        out.normal=shore_rotation(turn.xy,input.normal);
+        out.colour*=vec3(turn.z,1.,2.-turn.z)*turn.w;
+        out.wet_line=-65504.;
+        return out;
+    }
     let levels=array<vec4<u32>,8>(input.a,input.b,input.c,input.d,input.e,input.f,input.g,input.h);
-    let at=clamp(input.position.z+41.0,0.0,63.0);
+    let station=select(input.position.z+41.0,(input.position.z+115.)*(63./230.),(input.valid&2u)!=0u);
+    let at=clamp(station,0.0,63.0);
     let k=min(u32(at),62u);
     out.wet_line=mix(bank_level(levels,k),bank_level(levels,k+1u),at-f32(k));
     return out;
@@ -135,6 +143,26 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
             occlusion*=mix(1.0,0.52+0.48*field.x,amount*coarse)*(1.0-0.25*cover);
             let ripple=sin((p.z+0.72*sin(p.x*0.61)+low*0.051)*63.0);
             height+=0.00084*ripple*coarse*beach;
+            // Keep mineral outcrops exposed where soil cannot rest.
+            // Evaluate in the vertical plane of the bank as well as xz:
+            // a near-vertical fracture has little horizontal footprint.
+            let ledge=p.y-0.18*p.x+0.12*p.z;
+            let block=vec2(0.7*p.x+p.z,ledge);
+            let scar=1.-smoothstep(0.52,0.87,n.y+0.32*(low-0.5)+0.26*(stratum-0.5));
+            let outcrop=scar*(1.-beach)*smoothstep(0.15,1.,p.y-stain);
+            if outcrop>0. {
+                let broad=shore_noise(block*vec2(0.82,1.66)+0.73*stratum);
+                let shard=shore_noise(block*vec2(4.5,2.2)+vec2(stratum,0.4*low));
+                let veins=shore_noise(block*vec2(8.,27.)+vec2(shard,1.9*broad));
+                let crack=1.-smoothstep(0.,max(0.075,0.55*footprint),abs(broad+0.13*shard-0.57));
+                let tint=smoothstep(0.23,0.79,0.37*stratum+0.34*broad+0.29*shard);
+                let mineral_rock=mix(vec3(0.038,0.045,0.051), vec3(0.202,0.177,0.146),tint);
+                let rock=mineral_rock*(0.6+0.70*shard+0.45*(veins-0.5)*coarse)*(1.-0.65*crack);
+                base=mix(base,rock,outcrop);
+                let joints=(0.047*broad+0.018*shard-0.012*crack)*(1.-smoothstep(0.09,0.55,footprint));
+                height+=outcrop*(joints+0.006*veins*coarse);
+                occlusion*=1.-outcrop*(0.37*crack+0.21*(1.-tint));
+            }
         }else{
             let strata=coord*vec2(3.0,9.0)+vec2(0.0,3.8*p.y)+pebble*0.37;
             let fissure=1.0-smoothstep(0.0,0.058,abs(shore_noise(strata)-0.44));

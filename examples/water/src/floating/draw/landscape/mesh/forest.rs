@@ -22,7 +22,7 @@ impl Mesh {
     // Swung fans along the bough, each tapering from a shaded fork to
     // sunlit growth. Open gaps in the silhouette also break up its shadow
     // and survive the coarser reflected and cascade views.
-    fn pine(&mut self, seed: &mut Seed, p: Vec3, h: f32, fine: bool) {
+    pub(super) fn pine(&mut self, seed: &mut Seed, p: Vec3, h: f32, fine: bool) {
         let axis = (Vec3::Y + seed.radial() * seed.between(0.005, 0.058)) * h;
         let width = h * seed.between(0.135, 0.235);
         let exposed = seed.between(0.15, 0.43);
@@ -108,6 +108,7 @@ impl Mesh {
         let (origin, step, [w, h]) = bed.lattice();
         let trees = match site {
             Site::River => 372,
+            Site::Valley(_) => 1890,
             Site::Lake => 758,
             Site::Sea | Site::Reef(_) => 164,
         };
@@ -121,33 +122,59 @@ impl Mesh {
             if y < 0.44 || y > 14.1 || (site.ocean() && y < 1.6) {
                 continue;
             }
+            if matches!(site, Site::Valley(_)) {
+                let steep = [Vec3::X, Vec3::Z].iter().any(|axis| {
+                    let up = p + 0.44 * *axis;
+                    let down = p - 0.44 * *axis;
+                    let a = base(bed, up.x, up.z).unwrap_or(p);
+                    let b = base(bed, down.x, down.z).unwrap_or(p);
+                    (a.y - b.y).abs() > 0.91
+                });
+                if steep {
+                    continue;
+                }
+            }
             let tall = seed.between(2.4, 10.8) * (0.92 + 0.21 * (x * 0.36 - z * 0.42).sin());
             let mut growth = Seed(seed.0);
-            let fine = x.abs() < 17.0 && z.abs() < 22.0;
+            let along = if matches!(site, Site::Valley(_)) {
+                65.
+            } else {
+                30.
+            };
+            let fine = z.abs() < along && (x - site.bank(f64::from(z)) as f32).abs() < 27.;
             // Keep the entire crown, including its lean, clear of the
             // walking corridor. On a meander the bank can be well west of
             // the origin, and the crossing reaches both banks.
             let clearance = 1.42 + 0.28 * tall;
-            if z.abs() < 19.0
+            if z.abs()
+                < if matches!(site, Site::Valley(_)) {
+                    49.
+                } else {
+                    19.0
+                }
                 && [-2.0_f32, 0.0, 2.0].iter().any(|offset| {
                     let at = f64::from(z + offset);
                     let shore = site.bank(at) as f32;
                     (x - shore).abs() < clearance
-                        || (site == Site::River
+                        || (site.river()
                             && (-4.0..8.0).contains(&z)
-                            && (x - shore - 2.0 * crate::shore::bed::radius(at) as f32).abs()
-                                < clearance)
+                            && (x - shore - 2.0 * site.radius(at) as f32).abs() < clearance)
                 })
             {
                 continue;
             }
-            self.pine(&mut growth, p, tall, fine);
+            self.trees
+                .push(super::stand::Tree::new(p, tall, &mut growth, fine));
         }
         for _ in 0..2650 {
-            let z = seed.between(-27.0, 19.0);
+            let z = if matches!(site, Site::Valley(_)) {
+                seed.between(-61., 52.)
+            } else {
+                seed.between(-27.0, 19.)
+            };
             let left = site.bank(f64::from(z)) as f32;
-            let bank = if site == Site::River && seed.next() < 0.5 {
-                left + 2.0 * crate::shore::bed::radius(f64::from(z)) as f32
+            let bank = if site.river() && seed.next() < 0.5 {
+                left + 2.0 * site.radius(f64::from(z)) as f32
             } else {
                 left
             };

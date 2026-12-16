@@ -7,6 +7,7 @@ use std::ops::Range;
 
 pub(super) struct Group {
     pub geometry: Range<u32>,
+    pub instances: Range<u32>,
     pub bounds: ShadowBounds,
     pub caster: bool,
 }
@@ -41,6 +42,7 @@ fn partition(
         let bounds = ShadowBounds::new(lo.to_array(), hi.to_array()).expect("finite shore");
         out.push(Group {
             geometry: start..start + count,
+            instances: 0..1,
             bounds,
             caster: true,
         });
@@ -72,19 +74,22 @@ pub(super) fn draw(
     pass: &mut wgpu::RenderPass<'_>,
     visible: impl Fn(&Group) -> bool,
 ) {
-    let mut block = 0..0;
-    for g in groups {
-        if visible(g) {
-            if block.is_empty() {
-                block.start = g.geometry.start;
+    let mut geometry = 0..0;
+    let mut instances = 0..0;
+    for g in groups.iter().filter(|g| visible(g)) {
+        if g.instances == instances && geometry.end == g.geometry.start {
+            geometry.end = g.geometry.end;
+        } else if g.geometry == geometry && instances.end == g.instances.start {
+            instances.end = g.instances.end;
+        } else {
+            if !geometry.is_empty() {
+                pass.draw_indexed(geometry, 0, instances);
             }
-            block.end = g.geometry.end;
-        } else if !block.is_empty() {
-            pass.draw_indexed(block, 0, 0..1);
-            block = 0..0;
+            geometry = g.geometry.clone();
+            instances = g.instances.clone();
         }
     }
-    if !block.is_empty() {
-        pass.draw_indexed(block, 0, 0..1);
+    if !geometry.is_empty() {
+        pass.draw_indexed(geometry, 0, instances);
     }
 }

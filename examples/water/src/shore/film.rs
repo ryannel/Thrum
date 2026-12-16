@@ -65,6 +65,11 @@ impl Banks {
 }
 
 impl BankFilm {
+    pub(super) fn valley(reach: super::Reach) -> Self {
+        Self(std::array::from_fn(|i| {
+            reach.level(-115. + 230. * f64::from(u32::try_from(i).expect("station")) / 63.)
+        }))
+    }
     pub(super) fn wet(&mut self, line: Self, dt: f64) {
         let dry = (-dt / 24.0).exp();
         for (height, level) in self.0.iter_mut().zip(line.0) {

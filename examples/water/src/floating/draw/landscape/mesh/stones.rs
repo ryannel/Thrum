@@ -2,7 +2,7 @@
 use super::{Bed, Mesh, Seed, Site, Vec3, above, base, direction};
 
 impl Mesh {
-    fn stone(&mut self, seed: &mut Seed, p: Vec3, r: f32) {
+    fn stone(&mut self, bed: &Bed, seed: &mut Seed, p: Vec3, r: f32) {
         let first = self.vertices.len();
         let wide = seed.between(0.58, 1.33);
         let rise = seed.between(0.45, 0.96);
@@ -32,6 +32,13 @@ impl Mesh {
                 let mut v = unit * (r * scale * seed.between(0.79, 1.20));
                 v.z *= wide;
                 v.y = (y + seed.between(-0.21, 0.17)) * r * rise;
+                // Extend the buried skirt down the slope. A rigid
+                // horizontal base can otherwise hang in front of a cliff.
+                if layer + 1 == levels
+                    && let Some(q) = base(bed, p.x + v.x, p.z + v.z)
+                {
+                    v.y = v.y.min(q.y - p.y - 0.13 * r);
+                }
                 let axis = Vec3::new(unit.x, up * 2.15, unit.z / wide).normalize();
                 self.point(
                     p + v,
@@ -60,10 +67,14 @@ impl Mesh {
     pub(super) fn stones(&mut self, site: Site, bed: &Bed) {
         let mut seed = Seed(67);
         for _ in 0..525 {
-            let z = seed.between(-35.0, 23.0);
+            let z = if matches!(site, Site::Valley(_)) {
+                seed.between(-78., 61.)
+            } else {
+                seed.between(-35., 23.)
+            };
             let edge = site.bank(f64::from(z)) as f32;
-            let bank = if site == Site::River && seed.next() < 0.56 {
-                edge + 2.0 * crate::shore::bed::radius(f64::from(z)) as f32
+            let bank = if site.river() && seed.next() < 0.56 {
+                edge + 2.0 * site.radius(f64::from(z)) as f32
             } else {
                 edge
             };
@@ -86,16 +97,19 @@ impl Mesh {
             };
             let r = 0.058 + outcrop * seed.next().powi(3);
             // Keep the eye-height path passable on the near bank.
-            if (x - edge).abs() < 0.96 && z.abs() < 17.0 && r > 0.31 {
+            if (x - edge).abs() < 0.96
+                && (matches!(site, Site::Valley(_)) || z.abs() < 17.0)
+                && r > 0.31
+            {
                 continue;
             }
-            self.stone(&mut seed, p, r);
+            self.stone(bed, &mut seed, p, r);
             for _ in 0..6 {
                 let q = p + seed.radial() * (r * seed.between(0.81, 2.1));
                 if let Some(foot) = base(bed, q.x, q.z) {
                     let size = r * seed.between(0.115, 0.43);
                     if size > 0.021 {
-                        self.stone(&mut seed, foot, size);
+                        self.stone(bed, &mut seed, foot, size);
                     }
                 }
             }

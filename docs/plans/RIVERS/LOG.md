@@ -769,3 +769,8 @@
   the island spring against its supply ledger. A Chrome comparison of the submerged rock
   isolated an air-side sun glint on the bed. The receiver now uses the submerged light
   direction and dielectric contrast. The bank-walk and performance verdicts remain open.
+
+- 16 December 2026. Added the original Bend and Cinder surveys and their matched
+  timing recorder. Restored actual casters in secondary depth passes after correlating
+  missing Metal timings with empty shadow work. Pilot receipts covered every submitted
+  pose. Full paired qualification, instrumented work counts and elapsed-time walks remain open.

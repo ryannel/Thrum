@@ -34,6 +34,8 @@ use proof::{surveyed_flow, walk};
 #[cfg(target_os = "macos")]
 mod temporal_cost;
 #[cfg(target_os = "macos")]
+mod valley_cost;
+#[cfg(target_os = "macos")]
 use serde_json::json;
 #[cfg(target_os = "macos")]
 use std::{path::PathBuf, time::Duration};
@@ -302,6 +304,10 @@ fn driver(gpu: &thrum_test_support::Gpu) {
     );
     let directory = PathBuf::from(std::env::var("THRUM_WATER_OUTPUT").expect("output"));
     std::fs::create_dir_all(&directory).expect("output folder");
+    if mode == "valley-cost" {
+        valley_cost::run(gpu, &directory);
+        return;
+    }
     if mode == "surveyed-flow" {
         surveyed_flow::run(gpu, &directory);
         return;

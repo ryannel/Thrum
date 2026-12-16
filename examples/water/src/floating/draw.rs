@@ -44,7 +44,7 @@ type Matrix = [[f32; 4]; 4];
 struct Prepared {
     pipeline: wgpu::RenderPipeline,
     shadow: Option<wgpu::RenderPipeline>,
-    secondary: Vec<wgpu::RenderPipeline>,
+    secondary: Vec<secondary::View>,
     vertices: wgpu::Buffer,
     instances: wgpu::Buffer,
     queue: wgpu::Queue,
@@ -130,8 +130,21 @@ impl SceneContribution for Draw {
         if let Some(prepared) = &self.prepared
             && let Some(pipeline) = prepared.secondary.get(index)
         {
-            pass.set_pipeline(pipeline);
+            pass.set_pipeline(&pipeline.colour);
             self.record_draw(prepared, pass);
+        }
+    }
+    fn draw_secondary_shadow(
+        &self,
+        index: usize,
+        _layer: thrum_render::contribution::SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        if let Some(p) = &self.prepared
+            && let Some(sun) = p.secondary.get(index).and_then(|v| v.sun.as_ref())
+        {
+            pass.set_pipeline(sun);
+            self.record_draw(p, pass);
         }
     }
 
@@ -200,7 +213,7 @@ impl SceneContribution for Draw {
                 .iter()
                 .map(|view| {
                     secondary::prepare(
-                        surface.device,
+                        surface,
                         view,
                         Geometry::Floating,
                         include_str!("draw/hull.wgsl"),
@@ -326,8 +339,8 @@ impl SceneContribution for Draw {
     }
 }
 
-fn sun_source(surface: &SceneSurface<'_>) -> &'static str {
-    match (surface.sun_path.is_some(), surface.shadow.is_some()) {
+fn sun_source(path: bool, shadow: bool) -> &'static str {
+    match (path,shadow) {
         (false,true) => "fn receiver_at(point: vec3<f32>, n: vec3<f32>, clip: vec4<f32>, hold_depth: f32) -> ReceiverSun {
             var input: VertexOutput;
             input.position=clip;
@@ -341,8 +354,8 @@ fn sun_source(surface: &SceneSurface<'_>) -> &'static str {
     }
 }
 
-fn cloud_source(surface: &SceneSurface<'_>) -> &'static str {
-    if surface.sun_path.is_some() && surface.sun_optical_depth {
+fn cloud_source(cloud: bool) -> &'static str {
+    if cloud {
         "fn floating_cloud_factor(point: vec3<f32>) -> f32 { return cloud_factor(point); }"
     } else {
         "fn floating_cloud_factor(_point: vec3<f32>) -> f32 { return 1.0; }"
@@ -376,7 +389,7 @@ impl Geometry {
         ];
         let (stride, attributes): (usize, &[wgpu::VertexAttribute]) = match self {
             Self::Floating => (size_of::<Instance>(), &INSTANCE),
-            Self::Landscape => (size_of::<landscape::BankPose>(), &SHORE),
+            Self::Landscape => (size_of::<landscape::ShorePose>(), &SHORE),
         };
         [
             Some(wgpu::VertexBufferLayout {
@@ -401,7 +414,13 @@ fn prepare_shadow(
     const PASS: &str = "floating craft Sun casters";
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(PASS),
-        source: wgpu::ShaderSource::Wgsl(include_str!("shadow.wgsl").into()),
+        source: wgpu::ShaderSource::Wgsl(
+            concat!(
+                include_str!("draw/shore_transform.wgsl"),
+                include_str!("shadow.wgsl")
+            )
+            .into(),
+        ),
     });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(PASS),
@@ -588,8 +607,8 @@ fn opaque_pipeline(
                 surface.shader_source,
                 include_str!("draw.wgsl"),
                 material,
-                sun_source(surface),
-                cloud_source(surface),
+                sun_source(surface.sun_path.is_some(), surface.shadow.is_some()),
+                cloud_source(surface.sun_path.is_some() && surface.sun_optical_depth),
             ]
             .join("\n")
             .into(),

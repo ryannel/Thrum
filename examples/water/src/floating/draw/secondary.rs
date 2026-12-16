@@ -1,12 +1,25 @@
-use thrum_render::{contribution::SecondarySceneSurface, runtime::DeviceSite};
+use thrum_render::contribution::{SceneSurface, SecondarySceneSurface};
+
+pub(super) struct View {
+    pub(super) colour: wgpu::RenderPipeline,
+    pub(super) sun: Option<wgpu::RenderPipeline>,
+}
 
 pub(super) fn prepare(
-    device: &DeviceSite,
+    surface: &SceneSurface<'_>,
     view: &SecondarySceneSurface<'_>,
     geometry: super::Geometry,
     material: &str,
-) -> wgpu::RenderPipeline {
+) -> View {
+    let device = surface.device;
+    let sun = view
+        .shadow
+        .map(|shadow| super::prepare_shadow(device, shadow, geometry));
+    // Use this view's own cascades and sky. The primary water path is
+    // absent in a clipped, reflected opaque pass.
     let source = view.shader_source.to_owned()
+        + super::sun_source(false, sun.is_some())
+        + super::cloud_source(surface.sun_optical_depth)
         + include_str!("floating_secondary.wgsl")
         + include_str!("../draw.wgsl")
         + material;
@@ -19,7 +32,7 @@ pub(super) fn prepare(
         bind_group_layouts: &[Some(view.view_layout), Some(view.light_layout)],
         immediate_size: 0,
     });
-    device.render(&wgpu::RenderPipelineDescriptor {
+    let colour = device.render(&wgpu::RenderPipelineDescriptor {
         label: Some("floating craft reflection"),
         layout: Some(&layout),
         vertex: wgpu::VertexState {
@@ -49,5 +62,6 @@ pub(super) fn prepare(
         }),
         multiview_mask: None,
         cache: None,
-    })
+    });
+    View { colour, sun }
 }

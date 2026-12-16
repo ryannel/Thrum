@@ -1894,6 +1894,46 @@ Keep every external input, receipt, clip, reproduction and derived fixture out o
 
 ### WP18 — one replay for the three owners
 
+#### Implemented survey and controls
+
+The water scene builds River Bend and Cinder Reach from the same
+[station functions](../../../examples/water/src/shore/valley/channel.rs) for the bed,
+the walking line and the shoreline. Only the bed and the registered chart supply the
+water. Relative strip conveyance is wet depth to the power 5/3. At each station the
+integral of longitudinal velocity times depth equals the reach discharge, with an
+inlet and outlet taper beyond the walk. The lateral component follows equal fractions
+of accumulated discharge between adjacent stations. This gives a repeatable, steady
+survey. The changing reservoir and rating solve remain on the Alder walk.
+
+The lower sample and a second stage 16 cm higher exercise wetting. The map stores the
+first wet height for newly submerged nodes. Both bands use local velocity and depth.
+At the displayed lower gauge the plain chart, zero-gain registration and live registration
+agree on the wet columns and the current. A wider footprint changes the dry fringe.
+Bank wetness reads the same longitudinal grade. Pine stands share one mesh per growth
+habit and detail level. Yaw, position, scale and tint are instance data. Groups of at
+most eight have a conservative rotated crown envelope. The main view, mirror, Sun
+and reflected Sun passes share transforms. The secondary land draw also receives
+Sun and cloud shadows. Empty depth-only secondary passes previously lost timing
+receipts on Metal.
+
+The [recorder](../../../scripts/valley_cost.py) checks submission and simulation
+identity separately, preserves absent, untimed and measured-zero passes, and joins
+the delayed report before pairing poses. A run with a missing receipt is incomplete.
+Compare signed differences at identical poses. Report how many exceed the absolute
+difference of the two full controls. An interval between the first and last timed GPU
+passes can contain overlap and idle time. Never sum pass durations or call that span
+the player's completed frame time.
+
+With Ground present the current cloud receiver requests a per-pixel trace, even when
+the requested refresh stride changes. Store both requested and submitted stride.
+Repeat the stride pair without Ground to observe the sparse path. A trace rectangle
+alone gives no count of off-phase surface rays. Water can omit the Ground band at
+the fragment binding limit even when mist contributes to the image. Keep the receiver
+flag distinct from the weather producer. Leave the expensive per-fragment counts and
+pixel comparisons out of the timing runs.
+
+#### Measurement contract
+
 Extend WP16's example with two original procedural reaches on approximately 130 × 230 m beds
 at half-metre spacing. One bends behind a tree-lined bank with shallow riffles and a pool.
 The other winds between steep rock walls with a narrow sky opening and a low Sun behind the rim.

@@ -39,7 +39,8 @@ fn river_sheet_height(
     let a = fma(-ndc, vec2(m[0].w), m[0].xy);
     let b = fma(-ndc, vec2(m[2].w), m[2].xy);
     let det = cross2(a, b);
-    if weight > 0.0 && row.owned && abs(det) > 0.001 && abs(mesh_det) > 1e-12 {
+    // A negative mode is reserved for the paired raster-only inspection.
+    if water.long_covariance[1].w >= 0. && weight > 0.0 && row.owned && abs(det) > 0.001 && abs(mesh_det) > 1e-12 {
         // At a fixed height, the pixel's clip x/w and y/w are two linear
         // constraints on world x/z. Work in offsets from the mesh hit.
         let clip = river_clip(input.world);

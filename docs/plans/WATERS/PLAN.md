@@ -5,50 +5,33 @@
 
 ## Current delivery and remaining work
 
-Use [Water in play](DESIGN.md#water-in-play-16-december-2026) for the system under test and
-[the engine scenes](../../../examples/water/README.md#walks-and-the-dock) to run it.
-Retain existing review IDs and dependencies. A builder result, a comparison under load and
-a signed-off work package mean different things.
+Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
+[the scene controls](../../../examples/water/README.md#walks-and-the-dock).
 
-1. WP41 stays first. Preserve the command line and record identity for Content Loop, Game SDK,
-   Terrain, Vegetation and Platform Runtime Web. The merged tool requires a written disposition
-   for each finding. Its separate review remains outstanding.
-2. Check the vented barrel at several sill heights and the launch through puncture, asymmetric
-   flooding, overtopping and full immersion. Compare volume receipts, hull motion, jet contact
-   and visible cut-outs together on both devices. Keep these cases beside the WP36 preset
-   comparisons and the WP38 impact and hull work.
-3. Check all three banks and the reef in approach, at contact and on exit. WP53 covers the
-   partly submerged silhouette. WP49 covers off-screen scenery on a grade. WP20's old beach
-   evidence cannot qualify the new transect solver. Inspect a full incident cycle, first contact,
-   hollow, spray and the post-break surge, with a second view facing along the crest. Change
-   one physical input at a time and verify that no camera edit changes the break.
-   Include the new beach section and compare reflected sunlight, moving bed detail and
-   the wet edge through a full cycle. Repeat the walk under cloud shadow with a clear
-   control. Check bright crests for clipping and the inside wall for lost detail.
-   Include the second-interface and cheaper plane modes. Look for abrupt switches at
-   the chart limits. Check agitation beneath the lip against the subsequent wash,
-   sample the last row of the viewport and compare a still camera with a walking one.
-4. Qualify the cost and continuity work in WP42–WP48, WP50 and WP51 against the same
-   controls and device recipes. WP37 needs the measured settings matrix, tail intervals,
-   real-time recordings and cost dispositions. Attribute any run below the 30 fps floor and
-   preserve more expensive settings. A 960×540 diagnostic alone cannot close WP37 or WP11.
-5. The shared-particle handoff in WP38 and WP40, hardware rays in WP39 and attended panel
-   qualification in WP11 retain their declared dependencies. The existing bounded spray path
-   stays available while those dependencies are outstanding.
+1. Review WP41 first. Preserve every dependent module and disposition.
+2. Compare dock receipts, jet contact, hull motion and visible cut-outs on both devices
+   through asymmetric flooding, immersion and drains at several heights.
+3. Inspect the walks through contact, cloud shadows and recession. WP53 covers rocks,
+   WP49 graded reflections. For WP20 vary physical inputs independently and follow
+   approach, overturn, contact and spray from shore and inside. Compare both optical
+   modes at chart edges, on bright crests and through the viewport boundary.
+4. Qualify WP42–48 and WP50–51 with matched device controls. The valley recorder
+   counts submitted indices. Still compare full and compact depth, colour and motion,
+   and count depth trials separately. WP37 needs the settings matrix, real-time takes,
+   tails and dispositions. Keep the expensive settings. Report every miss below 30 fps.
+5. The particle handoff, ray reflections and attended panel sitting retain their dependencies.
 
 ## Open for the human
 
-- Assumption: a fast test aims for about 2 s alone on a quiet Mac.
-- Assumption: WATERS reads prepared river flow at a live gauge. Dam breaks and travelling fronts are outside scope. [Water map](DESIGN.md#the-water-map)
-- Assumption: the attached sheet at the hull and a rising gas cloud remain parked. [Scope](DESIGN.md#purpose-and-scope)
-- Assumption: water quality is four presets, Low to Ultra, over seven settings. High is today's water and the default; this Mac's default is the owner's choice from WP37's record. [Quality settings](DESIGN.md#quality-settings-and-presets-wp36)
-- Assumption: spray and splashes are drawn by a new module, `PARTICLES`. Spray off breaking waves (WP40) replaces the present crest spray only if it looks at least as good. [Thrown water](DESIGN.md#thrown-water-spray-and-splashes-wp38)
-- Assumption: reflection by ray runs on the Apple recipe only, in Ultra and not in High, and a default is the owner's choice. Off screen it shows flat-coloured stand-ins. [Reflection by ray](DESIGN.md#reflection-by-ray-wp39)
-- Assumption: shelter behind buildings, lamps under water and many waters in one large map are not planned here. [The bar](DESIGN.md#the-bar-of-12-december-2026-grand-theft-auto-vi)
-- Assumption: WP11's one panel sitting follows WP36 and WP37 and runs at the default preset. WP38, WP40 and WP39 follow it.
-- Assumption: WP14 mirrors the two water levels covering the most screen area. Other levels use the screen, sky or ground reflection. [Mirror views](DESIGN.md#mirror-views-scenery-the-camera-cannot-see)
-- Assumption: record routine cost on Mac at 2560×1440 until the showcase extent exists. WP20’s unloaded 67% comparison requires visual acceptance on both targets. [Cost account](DESIGN.md#cost-account) · [WP20](DESIGN.md#breaking-surf-seen-from-the-beach-wp20)
-- Assumption: a cost tripwire that trips needs the builder's written finding before its record checks. No figure fails by its size. [Cost records](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)
+- Assume about two quiet seconds per fast test. Keep travelling fronts, attached hull
+  sheets, rising gas clouds, building shelter and submerged lamps outside this review.
+- Keep four [presets](DESIGN.md#quality-settings-and-presets-wp36). The owner chooses
+  defaults after WP37. WP11 follows at that preset, before WP38, WP40 and WP39.
+- PARTICLES takes crest spray only at equal or better quality. Ray reflections remain
+  Apple Ultra candidates. The two dominant levels keep mirrors, others use screen,
+  ground and sky.
+- Preserve the [cost account](DESIGN.md#cost-account) and WP20's unloaded 67% comparison
+  after visual acceptance on both targets.
 
 ## WP1 The CPU works out where water lies: done
 

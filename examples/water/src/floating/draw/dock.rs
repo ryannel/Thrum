@@ -16,7 +16,7 @@ const MAX_DYNAMIC: usize = 3 * 2 * 2 * 24 * 6;
 struct Prepared {
     pipeline: wgpu::RenderPipeline,
     shadow: Option<wgpu::RenderPipeline>,
-    secondary: Vec<wgpu::RenderPipeline>,
+    secondary: Vec<super::secondary::View>,
     mesh: wgpu::Buffer,
     streams: wgpu::Buffer,
     poses: wgpu::Buffer,
@@ -75,7 +75,20 @@ impl SceneContribution for DockDraw {
         if let Some(p) = &self.prepared
             && let Some(pipeline) = p.secondary.get(index)
         {
-            pass.set_pipeline(pipeline);
+            pass.set_pipeline(&pipeline.colour);
+            self.solid(p, pass);
+        }
+    }
+    fn draw_secondary_shadow(
+        &self,
+        index: usize,
+        _layer: thrum_render::contribution::SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        if let Some(p) = &self.prepared
+            && let Some(sun) = p.secondary.get(index).and_then(|v| v.sun.as_ref())
+        {
+            pass.set_pipeline(sun);
             self.solid(p, pass);
         }
     }
@@ -126,7 +139,7 @@ impl SceneContribution for DockDraw {
                 .iter()
                 .map(|view| {
                     super::secondary::prepare(
-                        surface.device,
+                        surface,
                         view,
                         Geometry::Floating,
                         include_str!("dock.wgsl"),

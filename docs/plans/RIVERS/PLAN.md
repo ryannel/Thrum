@@ -18,10 +18,13 @@ extend the island checks. The two sources of evidence are independent of any out
   from the Alder bank. Repeat under a cloud shadow and compare the refracted rock contours
   and glints against the clear pass with identical flow. Compare the surface integral of the columns with admitted and delivered
   volume at intermediate gauges. Follow a wading crossing with and without contact.
-- WP18 and WP19 still need the paired cost and motion runs with matched controls and a real
-  mist contribution where the plan calls for one. Report the lowest rolling-second completion
-  count and longest gap as well as mean cadence. Keep the existing island coverage, the two
-  terrain owners and WATERS' dependencies. The new reach isolates current and bank cost.
+- WP18 has both surveys, a CPU guard and a paired Metal recorder. Run the entire
+  matrix on the integrated revision. Check the real trace stride against the request,
+  count refinement work separately and explain changes against both full controls.
+- WP19 still needs real-time Metal and Chrome runs with drifting mist. Report the lowest
+  rolling-second completion count and longest gap alongside mean cadence. Retain the
+  island checks, terrain owners and existing dependencies.
+
 - The parked waterfall work remains separate. River routing does not supply a tested waterfall
   renderer or a travelling flood front.
 

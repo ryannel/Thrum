@@ -54,6 +54,15 @@ enum FieldWrite {
     Capture,
 }
 
+/// One change to the production river for an isolated diagnostic replay.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RiverInspection {
+    /// Keep the raster intersection instead of running the iterative solve.
+    Raster,
+    /// Retain the original bank rectangle in the prepared index buffer.
+    Rectangle,
+}
+
 pub(super) struct Flow {
     pub(super) quality: QualitySettings,
     bounds: Vec<[glam::Vec3; 2]>,
@@ -63,6 +72,7 @@ pub(super) struct Flow {
     next: u64,
     committed: Option<f64>,
     pending: FieldWrite,
+    pub(super) inspection: Option<RiverInspection>,
 }
 
 impl Flow {
@@ -116,6 +126,7 @@ impl Flow {
             next: 0,
             committed: None,
             pending: FieldWrite::Held,
+            inspection: None,
         }
     }
 
@@ -166,6 +177,13 @@ impl Flow {
             crate::quality::RiverDepth::Play
         } else {
             crate::quality::RiverDepth::Full
+        }
+    }
+
+    pub(super) fn field_age(&self, now: f64) -> f64 {
+        match self.pending {
+            FieldWrite::Held => now - self.committed.unwrap_or(now),
+            _ => 0.,
         }
     }
 

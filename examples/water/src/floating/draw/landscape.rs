@@ -1,6 +1,10 @@
 //! Static shore geometry. Uploaded at rebuild, shared by colour, sun and mirror.
 mod groups;
 mod mesh;
+const SHORE_SHADER: &str = concat!(
+    include_str!("shore_transform.wgsl"),
+    include_str!("landscape.wgsl")
+);
 use super::Matrix;
 use super::{Geometry, opaque_pipeline, prepare_shadow};
 use crate::shore::{BankFilm, Site};
@@ -31,20 +35,22 @@ use wgpu::util::DeviceExt;
 
 #[derive(Clone, Copy, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
-pub(super) struct BankPose {
-    heights: [u32; 32],
-    valid: u32,
+pub(super) struct ShorePose {
+    // The first instance holds bank elevations. Static stand
+    // instances use the first two lanes for placement and tint.
+    words: [u32; 32],
+    valid: u32, // bit 0 history, 1 long valley, 2 tree
 }
 
 struct Prepared {
     pipeline: wgpu::RenderPipeline,
     shadow: Option<wgpu::RenderPipeline>,
-    secondary: Vec<wgpu::RenderPipeline>,
+    secondary: Vec<super::secondary::View>,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     poses: wgpu::Buffer,
     queue: wgpu::Queue,
-    pose: BankPose,
+    records: Vec<ShorePose>,
     groups: Vec<groups::Group>,
     main: Option<Matrix>,
     mirrors: Vec<Option<Matrix>>,
@@ -99,14 +105,23 @@ impl SceneContribution for Landscape {
     ) {
         if let Some(p) = &mut self.prepared {
             p.main = Some(frame.view_proj);
-            let pose = BankPose {
-                heights: self.film.lock().expect("bank film").words(),
-                valid: u32::from(!frame.history_reset),
+            let pose = ShorePose {
+                words: self.film.lock().expect("bank film").words(),
+                valid: u32::from(!frame.history_reset)
+                    | (u32::from(matches!(self.site, Site::Valley(_))) << 1),
             };
-            if p.pose != pose {
-                p.pose = pose;
+            let valid = pose.valid & 1;
+            if p.records[0].valid & 1 != valid {
+                // Invalidate all motion vectors on the same frame.
+                for record in &mut p.records[1..] {
+                    record.valid = (record.valid & !1) | valid;
+                }
+                p.records[0] = pose;
                 p.queue
-                    .write_buffer(&p.poses, 0, bytemuck::bytes_of(&p.pose));
+                    .write_buffer(&p.poses, 0, bytemuck::cast_slice(&p.records));
+            } else if p.records[0] != pose {
+                p.records[0] = pose;
+                p.queue.write_buffer(&p.poses, 0, bytemuck::bytes_of(&pose));
             }
             for g in &mut p.groups {
                 g.caster = frame
@@ -137,10 +152,23 @@ impl SceneContribution for Landscape {
         if let Some(p) = &self.prepared
             && let Some(pipeline) = p.secondary.get(index)
         {
-            pass.set_pipeline(pipeline);
+            pass.set_pipeline(&pipeline.colour);
             Self::solid(p, pass, |g| {
                 p.mirrors[index].is_none_or(|m| g.bounds.overlaps_clip(m))
             });
+        }
+    }
+    fn draw_secondary_shadow(
+        &self,
+        index: usize,
+        layer: SecondaryShadowCascade,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        if let Some(p) = &self.prepared
+            && let Some(sun) = p.secondary.get(index).and_then(|v| v.sun.as_ref())
+        {
+            pass.set_pipeline(sun);
+            Self::solid(p, pass, |g| g.caster && layer.overlaps(g.bounds));
         }
     }
 
@@ -149,12 +177,16 @@ impl SceneContribution for Landscape {
         surface: &SceneSurface<'_>,
     ) -> Result<(), thrum_render::runtime::FrameError> {
         let device = surface.device;
-        let (vertices, mut indices) = self.stones.clone().build(self.site, &self.bed);
-        let groups = groups::groups(&vertices, &mut indices);
-        let pose = BankPose {
-            heights: self.film.lock().expect("bank film").words(),
-            valid: 1,
+        let pose = ShorePose {
+            words: self.film.lock().expect("bank film").words(),
+            valid: 1 | (u32::from(matches!(self.site, Site::Valley(_))) << 1),
         };
+        let mesh::Baked {
+            vertices,
+            indices,
+            groups,
+            records,
+        } = self.stones.clone().build(self.site, &self.bed, pose);
         let upload = |label, contents, usage| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),
@@ -163,17 +195,12 @@ impl SceneContribution for Landscape {
             })
         };
         self.prepared = Some(Prepared {
-            pipeline: opaque_pipeline(surface, include_str!("landscape.wgsl"), Geometry::Landscape),
+            pipeline: opaque_pipeline(surface, SHORE_SHADER, Geometry::Landscape),
             secondary: surface
                 .secondary_surfaces
                 .iter()
                 .map(|view| {
-                    super::secondary::prepare(
-                        surface.device,
-                        view,
-                        Geometry::Landscape,
-                        include_str!("landscape.wgsl"),
-                    )
+                    super::secondary::prepare(surface, view, Geometry::Landscape, SHORE_SHADER)
                 })
                 .collect(),
             shadow: surface
@@ -191,10 +218,10 @@ impl SceneContribution for Landscape {
             ),
             poses: upload(
                 "Shore transform",
-                bytemuck::bytes_of(&pose),
+                bytemuck::cast_slice(&records),
                 wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             ),
-            pose,
+            records,
             queue: surface.queue.clone(),
             groups,
             main: None,

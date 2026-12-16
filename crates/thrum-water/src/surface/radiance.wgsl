@@ -10,7 +10,8 @@
     // Height in RMS-wave units and horizontal compression locate the thin
     // crest. Its extra in-scatter is bounded and uses the same lent irradiance
     // as the body; no independent light, pattern, or geometric sharpening.
-    let crest_height=max(0.0,input.world.y-row.level)/max(water.scatter.w,0.001);
+    let relief=max(0.,input.world.y-row.level);
+    let crest_height=relief/max(water.scatter.w,0.001);
     var crest=1.0-exp(-crest_height*max(0.0,1.0-determinant));
     if hollow_surface {
         // Interaction waves displace vertically and do not contribute to
@@ -18,11 +19,22 @@
         // the shallow crest's broad in-scatter at grazing light.
         crest += 0.42 * low_sun * smoothstep(0.0003, 0.003, wake.x);
     }
-    light+=(1.0-fresnel)*incident*water.scatter.rgb*crest;
+    // Compression is dimensionless. A centimetre of chop over a
+    // sheltered reach may be many wind-wave standard deviations high,
+    // yet only a short segment of the viewing ray traverses that crest.
+    // Bound the extra scattering by extinction on the actual relief,
+    // and by the gathered path if a rock intercepts the ray first.
+    var fraction=vec3(1.);
+    if OPTICS_ENABLED && input.body!=0u && !hollow_surface && crest>0. {
+        let ray=refract(-v,n,1./1.333);
+        let distance=relief/max(0.1,abs(ray.y));
+        fraction=1.-max(paths.transmission,sheet_transmission(distance));
+    }
+    let crest_light=(1.-fresnel)*fraction*crest;
+    light+=incident*water.scatter.rgb*crest_light;
     // The Sun lights the crest even when the profile has no gathered optics.
     let forward = pow(max(dot(l, -v), 0.0), 8.0);
-    light += (1.0-fresnel) * sunlight * vec3(0.024, 0.11, 0.088)
-        * (crest * forward * low_sun);
+    light += crest_light * sunlight * vec3(0.024, 0.11, 0.088) * (forward * low_sun);
     if PLUNGING_SURF && OPTICS_ENABLED && use_sheet_normal {
         // Continue the refracted sightline to the opposite face of a
         // plunging jet. Its local exit plane was measured on the same

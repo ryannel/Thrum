@@ -35,6 +35,7 @@ fn rough(x: f64, z: f64) -> f64 {
 fn height(site: Site, x: f64, z: f64) -> f64 {
     let noise = rough(x, z);
     match site {
+        Site::Valley(reach) => reach.height(x, z),
         Site::River => {
             let r = radius(z);
             let d = (x - centre(z)).abs() - r;
@@ -117,6 +118,7 @@ fn rock(x: f64, z: f64) -> f64 {
 
 pub(crate) fn terrain(site: Site) -> Result<Bed, WaterError> {
     let (origin, size, step) = match site {
+        Site::Valley(_) => ([-65., -115.], [261, 461], 0.5),
         Site::River => ([-29.0, -49.0], [117, 165], 0.5),
         Site::Lake => ([-24.0, -66.0], [213, 249], 0.5),
         Site::Reef(_) | Site::Sea => ([-32.0, -84.0], [193, 169], 1.0),
@@ -286,9 +288,19 @@ pub(super) fn prepare_reach(
     fixed: Option<bool>,
     store: Option<&std::path::Path>,
 ) -> Result<(Map, Option<RiverRouting>), WaterError> {
+    prepare_chart(site, fixed, store, super::valley::Bands::Live, false)
+}
+
+pub(super) fn prepare_chart(
+    site: Site,
+    fixed: Option<bool>,
+    store: Option<&std::path::Path>,
+    bands: super::valley::Bands,
+    wide: bool,
+) -> Result<(Map, Option<RiverRouting>), WaterError> {
     let bed = terrain(site)?;
     let (kind, stage) = match site {
-        Site::River => (BodyKind::Sea, 0.0),
+        Site::River | Site::Valley(_) => (BodyKind::Sea, 0.0),
         Site::Lake => (BodyKind::Basin { seed: [12.0, 1.0] }, 0.28),
         Site::Reef(_) | Site::Sea => (BodyKind::Sea, 0.5),
     };
@@ -313,6 +325,11 @@ pub(super) fn prepare_reach(
     };
     let (mut map, rating) = if site == Site::River {
         channel(bed, body, profile, fixed, store)?
+    } else if let Site::Valley(reach) = site {
+        (
+            super::valley::channel(reach, bed, body, profile, bands, wide)?,
+            None,
+        )
     } else {
         (Map::prepare(bed, vec![body], profile)?, None)
     };
@@ -323,7 +340,7 @@ pub(super) fn prepare_reach(
 pub(super) fn forcing(site: Site) -> thrum_sea_model::Forcing {
     use thrum_sea_model::{Forcing, Swell};
     let (speed, fetch, swells) = match site {
-        Site::River => (3.0, 24.0, vec![]),
+        Site::River | Site::Valley(_) => (3.0, 24.0, vec![]),
         Site::Lake => (1.92, 71.0, vec![]),
         Site::Reef(input) => (
             input.wind,
@@ -471,8 +488,14 @@ mod tests {
                         .sum::<f64>();
                     columns * step * step
                 };
-                super::super::from_map(site, true, map.clone(), Some(rating.clone()))
-                    .expect("playable reach");
+                super::super::from_map(
+                    site,
+                    true,
+                    map.clone(),
+                    Some(rating.clone()),
+                    super::super::valley::Surface::Live,
+                )
+                .expect("playable reach");
                 let initial = map.gauge(0);
                 let point = [0.0, 0.0];
                 let start = map.row(0, point).level;

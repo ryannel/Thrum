@@ -1,4 +1,36 @@
 //! The water scene's authored weather, surface field and fog table.
+mod valley;
+
+/// Fixed-tick clock from the physical weather publication. The valley
+/// timing proof observes this independently of the water submission.
+#[derive(Clone, Default)]
+pub struct Publication(Arc<std::sync::Mutex<Option<Published>>>);
+
+/// The submitted physical atmosphere, including the independent mist control.
+#[derive(Clone, Copy)]
+pub struct Published {
+    /// Simulation tick and integrated seconds.
+    pub clock: (u64, f64),
+    /// Upper weather coverage.
+    pub coverage: f64,
+    /// Relative amount of the first, nonradiative fog layer.
+    pub mist: f64,
+}
+
+impl Publication {
+    /// Latest committed weather tick and integrated seconds.
+    #[must_use]
+    pub fn observed(&self) -> Option<Published> {
+        *self.0.lock().ok()?
+    }
+}
+
+struct Layers {
+    state: State,
+    ground: Option<GroundConfig>,
+    clock: Option<Publication>,
+}
+
 use std::{
     error::Error,
     sync::{
@@ -241,35 +273,10 @@ impl Selection {
     }
 
     pub(crate) fn over_walk(self, game: SkyGame) -> Result<SkyGame, Box<dyn Error>> {
-        use thrum_water::quality::Preset;
         if !matches!(self.weather, Weather::Fair | Weather::Broken) {
             return Err("a water walk supports clouds=fair or clouds=broken; ground fog requires the island".into());
         }
-        let (divisor, refresh_stride, light_samples) =
-            match crate::quality::launch().preset().unwrap_or_default() {
-                Preset::Low => (4, 4, 1),
-                Preset::Medium => (2, 4, 2),
-                Preset::High => (2, 2, 3),
-                Preset::Ultra => (1, 1, 3),
-            };
-        let mut config = profile();
-        // Keep the angular domain, including the penumbra, at every rung.
-        // Preserve the weather map's physical reach as well as that of
-        // the sun. The same row age now refreshes fewer columns.
-        config.weather.size /= divisor;
-        for texel in &mut config.weather.texels {
-            *texel *= f64::from(divisor);
-        }
-        config.sun.size /= divisor;
-        config.sun.ground_size /= divisor;
-        for level in &mut config.sun.levels {
-            level.texel *= f64::from(divisor);
-        }
-        let sky = SkyProfile {
-            refresh_stride,
-            light_samples,
-            ..sky_profile()
-        };
+        let (config, sky) = Self::walk_quality();
         self.install_sky(game, None, config, sky)
             .map(|(game, _, _)| game)
     }
@@ -295,7 +302,33 @@ impl Selection {
                 Ok::<_, Box<dyn Error>>(self.ground(&map)?)
             })
             .transpose()?;
-        let mut state = self.state(ground.as_ref())?;
+        let state = self.state(ground.as_ref())?;
+        self.install_layers(
+            game,
+            map,
+            config,
+            sky,
+            Layers {
+                state,
+                ground,
+                clock: None,
+            },
+        )
+    }
+
+    fn install_layers(
+        self,
+        game: SkyGame,
+        map: Option<&SharedMap>,
+        config: ShadeConfig,
+        sky: SkyProfile,
+        layers: Layers,
+    ) -> Result<(SkyGame, WeatherInput, Option<GroundConfig>), Box<dyn Error>> {
+        let Layers {
+            mut state,
+            ground,
+            clock,
+        } = layers;
         let mut shade = Shade::new(config)?.with_sky_following_extent(sky)?;
         if let Some(ground) = &ground {
             shade = shade.with_ground(ground.clone());
@@ -309,12 +342,14 @@ impl Selection {
             .filter(|_| self.weather == Weather::DawnMist)
             .map(|ground| Arc::clone(&ground.fog));
         let sun = Arc::new(AtomicU32::new(self.sun().to_bits()));
-        let game = if let (Some(map), Some(ground)) = (map, &ground) {
+        if let Some(ground) = &ground {
+            publication.publish_surface(Arc::clone(&ground.surface))?;
+        }
+        let game = if let (Some(map), Some(_)) = (map, &ground) {
             let map = Arc::clone(map);
             let sun = Arc::clone(&sun);
             let publication = publication.clone();
             let mut last_stage = 0.0_f32.to_bits();
-            publication.publish_surface(Arc::clone(&ground.surface))?;
             game.with_render_control("lake.stage", move |stage, sky| {
                 sun.store(sky.sun_elevation_degrees.to_bits(), Ordering::Relaxed);
                 if stage.to_bits() != last_stage {
@@ -345,6 +380,13 @@ impl Selection {
                 publication
                     .publish(Arc::new(state.clone()))
                     .expect("weather publication");
+                if let Some(clock) = &clock {
+                    *clock.0.lock().expect("published weather clock") = Some(Published {
+                        clock: (state.tick(), state.time()),
+                        coverage: state.parameters().coverage,
+                        mist: state.ground().amount(0, false),
+                    });
+                }
             })
             .with_contribution(Box::new(shade), || ContentStatus::Drawn(1));
         Ok((game, input, ground))
@@ -520,5 +562,37 @@ fn profile() -> ShadeConfig {
             lowest_elevation: 2.0_f64.to_radians(),
             border_fraction: 0.1,
         },
+    }
+}
+
+impl Selection {
+    fn walk_quality() -> (ShadeConfig, SkyProfile) {
+        use thrum_water::quality::Preset;
+        let (divisor, refresh_stride, light_samples) =
+            match crate::quality::launch().preset().unwrap_or_default() {
+                Preset::Low => (4, 4, 1),
+                Preset::Medium => (2, 4, 2),
+                Preset::High => (2, 2, 3),
+                Preset::Ultra => (1, 1, 3),
+            };
+        let mut config = profile();
+        // Keep the angular domain, including the penumbra, at every rung.
+        // Preserve the weather map's physical reach as well as that of
+        // the sun. The same row age now refreshes fewer columns.
+        config.weather.size /= divisor;
+        for texel in &mut config.weather.texels {
+            *texel *= f64::from(divisor);
+        }
+        config.sun.size /= divisor;
+        config.sun.ground_size /= divisor;
+        for level in &mut config.sun.levels {
+            level.texel *= f64::from(divisor);
+        }
+        let sky = SkyProfile {
+            refresh_stride,
+            light_samples,
+            ..sky_profile()
+        };
+        (config, sky)
     }
 }

@@ -9,7 +9,15 @@ use super::{Bed, Site};
 use glam::Vec3;
 mod forest;
 mod hills;
+mod stand;
 mod stones;
+
+pub(super) struct Baked {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    pub groups: Vec<super::groups::Group>,
+    pub records: Vec<super::ShorePose>,
+}
 
 struct Seed(u32);
 
@@ -37,17 +45,14 @@ fn base(bed: &Bed, x: f32, z: f32) -> Option<Vec3> {
         .map(|h| Vec3::new(x, h as f32, z))
 }
 fn above(site: Site, p: Vec3) -> f32 {
-    if site == Site::River {
-        p.y - crate::shore::bed::datum(f64::from(p.z)) as f32
-    } else {
-        p.y
-    }
+    p.y - site.datum(f64::from(p.z)) as f32
 }
 
 #[derive(Clone, Default)]
 pub(super) struct Mesh {
     vertices: Vec<Vertex>,
     cover: Vec<super::Obstacle>,
+    trees: Vec<stand::Tree>,
     indices: Vec<u32>,
 }
 impl Mesh {
@@ -79,11 +84,7 @@ impl Mesh {
                 h[i + width * usize::from(row + 1 < height)] - h[i - width * usize::from(row > 0)];
             let n = Vec3::new(-dx as f32, 2.0 * step as f32, -dz as f32).normalize();
             let [x, z] = bed.point(i);
-            let above = if site == Site::River {
-                y - crate::shore::bed::datum(z)
-            } else {
-                y
-            };
+            let above = y - site.datum(z);
             let colour = if site.ocean() {
                 Vec3::new(0.44, 0.35, 0.23)
             } else {
@@ -106,10 +107,18 @@ impl Mesh {
         (m, super::Clearance(cover))
     }
 
-    pub(super) fn build(mut self, site: Site, bed: &Bed) -> (Vec<Vertex>, Vec<u32>) {
+    pub(super) fn build(mut self, site: Site, bed: &Bed, pose: super::ShorePose) -> Baked {
         self.land(site, bed);
         self.woodland(site, bed);
         self.horizon(site);
-        (self.vertices, self.indices)
+        let mut groups = super::groups::groups(&self.vertices, &mut self.indices);
+        let mut records = vec![pose];
+        self.append_stand(&mut records, &mut groups);
+        Baked {
+            vertices: self.vertices,
+            indices: self.indices,
+            groups,
+            records,
+        }
     }
 }

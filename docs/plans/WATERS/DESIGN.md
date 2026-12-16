@@ -4711,6 +4711,27 @@ before promoting a setting. Retain the portable path on both targets.
 
 ### WP51 — keep dry ground out of the draw
 
+The prepared index buffer can omit complete groups of 64 quads. It preserves vertex
+addresses, diagonal choice, ordering and the culling envelope of every surviving group.
+The [support test](../../../crates/thrum-water/src/prepare/support/chart.rs) constructs
+one temporary prefix sum per chart. A fixed level admits the footprint and connected
+support origins. For a varying gauge the upper envelope includes all samples, the
+stage ceiling, wetting and the shore margin. An outward horizontal displacement bound
+and interpolation halo cover a triangle's possible initial hit. The iterative depth
+solve is downstream of that ownership decision. It still reads the complete bed, chart
+and flow field, including discarded dry ranges. The underwater rest lookup keeps its
+original vertex lattice.
+
+Unknown displacement, connected ends, changing spectra, additional crest motion,
+surf, or an excessive scan retain the rectangle. The sum needs one u32 per centre
+plus its padded row and column. The scan is linear in bed size plus chart quads, once
+during geometry preparation. No visibility decision requires an index rebuild.
+`WaterReport` distinguishes the topology from indices actually drawn. The inspection
+control selects the uncut rectangle or bypasses depth refinement before preparation.
+The latter exists only to measure the cost of the depth solve.
+
+#### Comparison contract
+
 In thrum-water prepare.rs the inland grid spans surface_bounds, a padded rectangle, at 0.5 m
 or span/1024, whichever is larger. A full 130 × 230 m rectangle at 0.5 m is 239,200 triangles,
 even for a meander. The vertex shader reconstructs chart rows. Fragments evaluate ownership

@@ -3602,3 +3602,7 @@ thrum-water	records::recovery::tests::coherent_reconstruction_preserves_the_full
 thrum-water	records::recovery::tests::cubic_power_matches_subtexel_wave_sampling	cpu	workspace	crates/thrum-water/src/records/recovery.rs
 thrum-water	surf::cavity::tests::a_fold_keeps_air_beneath_the_lip_and_liquid_below_the_floor	cpu	workspace	crates/thrum-water/src/surf/cavity.rs
 thrum-water	surf::drift::tests::bubbles_follow_the_trough_until_the_falling_jet_joins_it	cpu	workspace	crates/thrum-water/src/surf/drift.rs
+thrum-water	prepare::support::chart::tests::every_owned_hit_keeps_both_triangles_at_all_gauges	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs
+thrum-water	prepare::support::chart::tests::uncertain_reach_and_joins_keep_the_rectangle	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs
+water-scene	shore::valley::tests::valley_replay_has_identical_wet_support_and_flux_in_each_arm	cpu	workspace	examples/water/src/shore/valley/tests.rs
+water-scene	floating::draw::landscape::mesh::stand::tests::clustered_trees_retain_every_caster_and_its_rotated_crown	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/stand.rs

@@ -104,6 +104,9 @@ pub(super) struct Prepared {
     pub(super) indices: Option<wgpu::Buffer>,
     pub(super) draws: Vec<WaterDraw>,
     pub(super) surface_indices: [usize; 2],
+    // Encoding borrows the contribution immutably. Only publish this
+    // scalar with the matching successful submission.
+    pub(super) recorded_indices: std::sync::atomic::AtomicUsize,
     pub(super) hollow_tiles: Option<hollow_tiles::HollowTiles>,
 }
 pub(super) struct UnderwaterPipelines {
@@ -612,7 +615,7 @@ pub(super) fn new(
     map: &thrum_water_model::Map,
     mapped: bool,
     long_components: usize,
-    (live_waves, static_crests): (bool, bool),
+    (live_waves, static_crests, chart_reach): (bool, bool, Option<f32>),
     field_overlay: Option<&super::OverlaySelection>,
     mailbox: Option<QueryMailbox>,
     interaction: Option<interaction::Mailbox>,
@@ -662,6 +665,7 @@ pub(super) fn new(
         tidal_grid,
         surf.is_some(),
         profile.underwater,
+        chart_reach.filter(|_| surf.is_none() && !live_waves && !static_crests),
     );
     geometry.prepare_spans();
     let count = u32::try_from(geometry.vertices.len()).map_err(|e| e.to_string())?;
@@ -1022,7 +1026,7 @@ pub(super) fn new(
                 bindings.retain(|entry| entry.binding != 12);
             }
             lens_entries = Some(entries.clone());
-            portable::draw_layout(&mut entries);
+            portable::draw_layout(&mut entries, fits);
         }
         if !fits(&entries) {
             return Err(
@@ -1036,6 +1040,19 @@ pub(super) fn new(
     if let Some(mirrors) = &mirrors {
         bindings.extend(mirrors.entries());
     }
+    // A mandatory layout change can leave exactly a texture and
+    // uniform free for Ground. Ask the same receiver policy about
+    // the final layout before assembling the surface and lens code.
+    let environment = if lens_entries.is_some() && environment.reads_ground_band() == Some(false) {
+        surface
+            .environment_products_for_receiver(&[&[
+                &declaration(gathers).input_entries(),
+                &entries,
+            ]])
+            .ok_or("water needs the scene's physical environment")?
+    } else {
+        environment
+    };
     let query_markers = marker_capacity
         .map(|count| super::overlay::QueryMarkers::new(surface, &environment, count));
     let library = receiver_environment(&environment);
@@ -1264,6 +1281,7 @@ pub(super) fn new(
         bodies: geometry.bodies,
         draws: geometry.draws,
         surface_indices,
+        recorded_indices: std::sync::atomic::AtomicUsize::new(0),
         hollow_tiles: hollow_tiles::HollowTiles::new(device, geometry.hollow_tiles)?,
         indices,
     })
@@ -2457,6 +2475,7 @@ fn surface_mesh(
     tidal_grid: bool,
     surf: bool,
     retain_rest_mesh: bool,
+    chart_reach: Option<f32>,
 ) -> Geometry {
     let mut geometry = Geometry {
         rest_mesh: retain_rest_mesh.then(super::underwater::RestMesh::default),
@@ -2536,6 +2555,9 @@ fn surface_mesh(
             let (start, end, spacing) = inland_grid([min, max]);
             let first_index = geometry.indices.len() as u32;
             geometry.grid(start, end, spacing, (body + 1) as f32, 0, surf);
+            if let Some(reach) = chart_reach {
+                geometry.compact_chart(map, body, first_index as usize, reach);
+            }
             geometry.draws.push(WaterDraw {
                 slot: body as u32 + 1,
                 spans: Default::default(),

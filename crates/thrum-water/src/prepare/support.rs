@@ -1,6 +1,7 @@
 //! Submit only visible runs of triangles. Keep every rest vertex for
 //! physics, the lens and history. On mapped rivers, an uncovered patch
 //! cannot own the starting fragment for depth refinement.
+mod chart;
 use super::{Geometry, MapGpu, WaterDraw};
 use glam::{Mat4, Vec4};
 use std::ops::Range;

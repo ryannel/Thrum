@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 import copy
 import io
+import math
 import subprocess
 import water_review
 import json
@@ -11,7 +12,132 @@ import unittest
 from unittest.mock import Mock, patch
 
 import water_cost
+import valley_replay
 from rain_valley_cost import check_resources, resource_rows
+
+
+class ValleyReplay(unittest.TestCase):
+    @staticmethod
+    def take(name, impact):
+        # Independent CPU example. Overlap means a pair of pass durations can
+        # add up to more than the interval between the first and last samples.
+        frames = []
+        for i in range(191):
+            serial = 32 + i
+            time = serial * 16_666_667
+            t = min(max(i - 118, 0), 190 - i) / 36
+            turn = t ** 2 * (3 - 2 * t)
+            control = {"walk.auto": False, "walk.progress": min(1., max(0., (i - 23) / 95)),
+                       "walk.contact": False, "walk.pan": -11. + 16 * turn,
+                       "walk.tilt": -14. + 83 * turn, "sun.azimuth": 332., "sun.elevation": 29.}
+            cpu = dict.fromkeys(("prepare_ns", "encode_submit_ns", "ticks_ns", "extract_ns",
+                                 "render_ns", "wall_ns"), 500)
+            frame = dict(generation=7, submission=serial, tick=serial, alpha=0.,
+                         observation_ns=time)
+            timer = dict(frame, host_submission=serial, requested=True, fault=False, cpu=cpu,
+                         lead_ns=0, queued_ticks=0, render_extent=[1280, 720], jitter=i % 8,
+                         span_ns=(10 + impact) * 1_000_000, present_ns=17,
+                         passes_ns={"first": 9e6, "second": 9e6, "copy": None, "cleared": 0.},
+                         absent=["optional"])
+            water = None if name in ("weather", "empty") else dict(time=time / 1e9, topology=120, indices=60)
+            air = None if name in ("water", "empty") else dict(clock=[serial, time / 1e9], ground=True,
+                      mist=1., coverage=0.726)
+            frames.append(dict(frame, run=name, index=i, controls=control,
+                               projection=[[float(a == b) for a in range(4)] for b in range(4)],
+                               eye=[2, 1, -control["walk.progress"]], weather=air, water=water,
+                               timing=timer, host_ns=1 + i * 200_000, in_flight=2))
+        return dict(version=1, arm=name, run=name, reach="bend", backend="Metal",
+                    adapter="fixture", recipe="Portable", reconstruction="Taau",
+                    quality="high", settings={}, extent=[1280, 720], warmup=32, peak=2,
+                    elapsed_ns=50_000_000, generation=7, rows=frames,
+                    policy=dict(capacity=2, readback="delayed-timestamps", images=False,
+                                timing=True, work_counts=True, instrumented_fragments=False,
+                                step_ns=16_666_667))
+
+    def setUp(self):
+        self.arms = {arm: self.take(arm, n)
+                     for arm, n in {"empty": 0, "weather": 2, "water": 3, "full": 7}.items()}
+
+    def test_pairs_by_identity_preserving_skipped_unknown_and_zero(self):
+        counts = valley_replay.validate(self.arms)
+        self.assertEqual(counts["full"]["cleared"], 191)
+        self.assertNotIn("optional", counts["full"])
+        self.assertNotIn("copy", counts["full"])
+        summary = valley_replay.comparisons(self.arms, range(191))
+        self.assertEqual(summary["water_weather_interaction_ms"]["median"], 2.)
+        self.assertEqual(summary["span_ms"]["full"]["median"], 17.)
+
+    def test_chart_comparison_rejects_non_geometry_changes_and_ineffective_culling(self):
+        full = self.arms["full"]
+        data = {a: copy.deepcopy(full) for a in ("full", "wide", "rectangle", "wide_rectangle")}
+        for i, (name, take) in enumerate(data.items()):
+            take["arm"] = name
+            take["settings"] = {"quality": "high"}
+            for row in take["rows"]:
+                row["water"].update(indices=60 + 6*i, topology=120 + 18*i,
+                                    mirrors=[[0., [640, 360]], None])
+        report = valley_replay.chart_comparison(data)
+        self.assertEqual(report["full"], dict(prepared=120, submitted=60*191))
+        for field, value in (("topology", 126), ("mirrors", [None, None]), ("time", 1.0)):
+            candidate = copy.deepcopy(data)
+            candidate["wide"]["rows"][5]["water"][field] = value
+            with self.assertRaises(ValueError):
+                valley_replay.chart_comparison(candidate)
+        for row in data["rectangle"]["rows"]:
+            row["water"]["indices"] = 60
+        with self.assertRaises(ValueError):
+            valley_replay.chart_comparison(data)
+
+    def test_matches_effect_paths_and_requires_the_same_roundoff(self):
+        for take in self.arms.values():
+            r = take["rows"][5]
+            r["alpha"] = r["timing"]["alpha"] = math.ulp(37)
+            r["timing"]["passes_ns"]["effect after 7: effect 0: effect 1: water surface"] = 110
+        self.assertEqual(valley_replay.validate(self.arms)["full"]["water surface"], 1)
+        full = self.arms["full"]["rows"][5]
+        for fraction in (0., -math.ulp(37), 2 * math.ulp(37)):
+            full["alpha"] = full["timing"]["alpha"] = fraction
+            with self.assertRaises(ValueError):
+                valley_replay.validate(self.arms)
+        with self.assertRaises(ValueError):
+            valley_replay.check_run(self.arms["full"], "full")
+
+    def test_rejects_mismatched_submission_pacing_and_camera(self):
+        bad = [
+            lambda t: t["rows"].pop(),
+            lambda t: t["rows"].__setitem__(12, t["rows"][13]),
+            lambda t: t["rows"].__setitem__(slice(1, 3), t["rows"][1:3][::-1]),
+            lambda t: t["rows"][27].update(tick=6),
+            lambda t: t["rows"][5].update(eye=[1, 2, 3]),
+            lambda t: t["rows"][28]["controls"].update({"walk.tilt": 1}),
+            lambda t: t["rows"][1]["projection"][2].__setitem__(0, 0.2),
+            lambda t: t["rows"][2]["timing"].update(render_extent=[960, 540]),
+            lambda t: t["policy"].update(timing=False),
+            lambda t: t["policy"].update(instrumented_fragments=True),
+            lambda t: t["policy"].update(capacity=3),
+            lambda t: t["rows"][4]["timing"].update(submission=37),
+            lambda t: t["rows"][5]["timing"].update(generation=6),
+            lambda t: t["rows"][0]["timing"].update(fault=True, span_ns=None),
+            lambda t: t["rows"][3]["timing"].update(absent=["cleared"]),
+            lambda t: t["rows"][1]["timing"]["passes_ns"].update(first=float("nan")),
+            lambda t: t["rows"][1].update(host_ns=1),
+            lambda t: t["rows"][0].update(run="water"),
+        ]
+        for n, change in enumerate(bad):
+            with self.subTest(case=n):
+                take = copy.deepcopy(self.arms["empty"])
+                change(take)
+                with self.assertRaises(ValueError):
+                    valley_replay.validate({**self.arms, "empty": take})
+
+    def test_rejects_changed_emission_and_simulation_clock(self):
+        for arm, medium, field, value in (("water", "water", "time", 1.5),
+                                          ("weather", "weather", "clock", [35, 91.])):
+            with self.subTest(arm=arm):
+                take = copy.deepcopy(self.arms[arm])
+                take["rows"][3][medium][field] = value
+                with self.assertRaises(ValueError):
+                    valley_replay.validate({**self.arms, arm: take})
 
 
 class ValleyGatherAllocations(unittest.TestCase):

@@ -2981,3 +2981,8 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   against fresh labels, rising and falling sill support, resize, first light after dark and
   delayed water queries. Captures and run records are local. A later scene revision needs
   new motion and device measurements against its own source.
+
+- 16 December 2026. Separated submitted topology from drawn indices. The chart scan
+  reduced dry work in both surveyed reaches. Repeat controls varied enough that this
+  does not establish a frame-time win. A separate colour, depth and motion comparison
+  at the bank remains part of WP51.

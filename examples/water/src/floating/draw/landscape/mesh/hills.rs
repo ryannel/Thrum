@@ -20,7 +20,13 @@ fn ridge(x: f32, z: f32) -> f32 {
 }
 
 fn peak(site: Site, tier: usize, i: u32, j: u32) -> Vec3 {
-    let size = [87.0, 212.0, 487.0][tier];
+    // The survey extends to the corner at (65,115). Keep every
+    // horizon vertex off that bed, including the upstream reach.
+    let size = if matches!(site, Site::Valley(_)) {
+        [202., 318., 617.][tier]
+    } else {
+        [87.0, 212.0, 487.0][tier]
+    };
     let theta = std::f32::consts::TAU * i as f32 / WIDTH as f32;
     let dir = direction(theta);
     let far = j as f32 / DEPTH as f32;
