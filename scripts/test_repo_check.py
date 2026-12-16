@@ -13,6 +13,37 @@ from unittest.mock import patch
 import design_hashes
 import repo_check
 import sdk_release_name
+import sim2d_profile
+
+
+class RuleProfile(unittest.TestCase):
+    def test_only_ordinary_rules_share_clippy_across_all_targets_and_profiles(self):
+        packages = {
+            "base": {"manifest": "base/Cargo.toml", "profile_base": True},
+            "first": {"manifest": "first/Cargo.toml", "rule_package": True},
+            "game": {"manifest": "game/Cargo.toml", "rule_package": True, "rules_module": True},
+            "last": {"manifest": "last/Cargo.toml", "rule_package": True},
+        }
+        matrix = [(target, mode) for target in sim2d_profile.TARGETS for mode in sim2d_profile.PROFILES]
+        with (patch.object(sim2d_profile, "packages", return_value=packages),
+              patch.object(sim2d_profile, "package_configuration_errors", return_value=[]) as validate,
+              patch("game_rules.check") as game,
+              patch.object(sim2d_profile, "clippy", return_value=(0, "pass")) as lint):
+            rows = sim2d_profile.check()
+            self.assertEqual(validate.call_count, len(packages))
+            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[])
+            self.assertEqual([c.kwargs["members"] for c in lint.call_args_list],
+                             [()] * len(matrix) + [["first", "last"]] * len(matrix))
+            self.assertCountEqual([(r["package"], r["target"], r["profile"]) for r in rows],
+                                  [(name, *pair) for name in ("base", "first", "last") for pair in matrix])
+            lint.side_effect = [(0, "pass")] * len(matrix) + [(1, "bad member")]
+            with self.assertRaisesRegex(RuntimeError, "first, last"):
+                sim2d_profile.check()
+            lint.reset_mock()
+            validate.side_effect = [[], [], [], ["missing profile configuration"]]
+            with self.assertRaisesRegex(RuntimeError, "last: missing profile configuration"):
+                sim2d_profile.check()
+            lint.assert_not_called()
 
 
 class DevLauncher(unittest.TestCase):

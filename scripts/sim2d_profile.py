@@ -95,7 +95,7 @@ def configuration_errors(directory, manifest, allowed, sdk_module=False, exempti
     return errors
 
 
-def clippy(manifest, target, profile, build_directory=None):
+def clippy(manifest, target, profile, build_directory=None, *, members=()):
     rustc = Path(subprocess.check_output(
         ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
     # Match ./dev when a standalone compiler or Clippy is ahead of the rustup shims.
@@ -105,8 +105,11 @@ def clippy(manifest, target, profile, build_directory=None):
     if build_directory is not None:
         environment["CARGO_TARGET_DIR"] = str(build_directory)
     triple = "host-tuple" if target == "native" else target
+    selection = ["--manifest-path", str(manifest)]
+    if members:
+        selection = ["--locked", *(arg for member in members for arg in ("-p", member))]
     result = subprocess.run(["rustup", "run", "stable", "cargo", "clippy", "--offline",
-                             "--manifest-path", str(manifest), "--target", triple, "--profile", profile,
+                             *selection, "--target", triple, "--profile", profile,
                              "--all-targets", "--no-deps", "--",
                              *PROFILE_LINT_FLAGS],
                             cwd=ROOT, env=environment, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -119,24 +122,37 @@ def check():
         raise RuntimeError("no registered rule packages")
     checked = profile_packages(registry)
     allowed = {"thrum-core", *checked}
-    results = []
+    # Ordinary rules have no features, no feature selection and identical
+    # clippy.toml files. Validate every member before sharing an invocation.
+    # A profile base has explicit build and dev dependencies that change the
+    # resolved graph. Keep it separate, as well as each SDK rules module.
+    members = []
     for name, entry in checked.items():
-        manifest = ROOT / entry["manifest"]
         errors = package_configuration_errors(entry, allowed)
         if errors:
             raise RuntimeError(f"{name}: " + "; ".join(errors))
+        if not entry.get("rules_module") and not entry.get("profile_base"):
+            members.append(name)
+
+    results = []
+    for name, entry in checked.items():
+        manifest = ROOT / entry["manifest"]
         if entry.get("rules_module"):
             from game_rules import check as check_game_rules
             outcomes = []
             check_game_rules(manifest.parent, outcomes=outcomes)
             results.extend({"package": name, **row} for row in outcomes)
             continue
+        if name in members and name != members[0]:
+            continue
+        group = members if name in members else [name]
         for target, profile in product(TARGETS, PROFILES):
-            code, output = clippy(manifest, target, profile)
+            code, output = clippy(manifest, target, profile, members=group if len(group) > 1 else ())
             if code:
-                raise RuntimeError(f"{name} [{target}, {profile}]: profile Clippy failed\n{output}")
-            results.append({"package": name, "target": target, "profile": profile,
-                            "result": "pass", "output": output})
+                raise RuntimeError(f"{', '.join(group)} [{target}, {profile}]: profile Clippy failed\n{output}")
+            for member in group:
+                results.append({"package": member, "target": target, "profile": profile,
+                                "result": "pass", "output": output if member == name else f"shared with {name}"})
     return results
 
 
