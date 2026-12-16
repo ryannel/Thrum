@@ -593,7 +593,7 @@ def module_files(root_file):
     return seen
 
 
-def check_test_files_compiled(root, metadata):
+def check_test_files_compiled(root, metadata, modules_of=module_files):
     """Every Rust file under a package's `tests/` folder is compiled by one of its test targets, or by a
     bench or example whose files sit there.
 
@@ -609,7 +609,7 @@ def check_test_files_compiled(root, metadata):
         reached = set()
         for target in package["targets"]:
             if {"test", "bench", "example"} & set(target["kind"]):
-                reached.update(path.resolve() for path in module_files(Path(target["src_path"]).resolve()))
+                reached.update(path.resolve() for path in modules_of(Path(target["src_path"]).resolve()))
         manifest = Path(package["manifest_path"]).relative_to(root).as_posix()
         it = (folder / "it.rs").relative_to(root).as_posix()
         for path in sorted(folder.rglob("*.rs")):
@@ -622,7 +622,7 @@ def check_test_files_compiled(root, metadata):
     return errors
 
 
-def check_long_tests(root, metadata, list_text):
+def check_long_tests(root, metadata, list_text, modules_of=module_files):
     """A long test runs in a binary the main-tier list names, and a listed binary holds only long tests.
 
     `./dev long-tests` runs every ignored test of each listed binary, so a long test outside the list
@@ -639,7 +639,7 @@ def check_long_tests(root, metadata, list_text):
             if "test" not in target["kind"]:
                 continue
             targets.add((package["name"], target["name"]))
-            for path in module_files(Path(target["src_path"]).resolve()):
+            for path in modules_of(Path(target["src_path"]).resolve()):
                 binaries.setdefault(path, set()).add((package["name"], target["name"]))
     for package, binary in sorted(listed - targets):
         errors.append(f"{LONG_TESTS}: {package} has no test binary {binary}")
@@ -846,7 +846,7 @@ def workspace_features(packages):
 LIBRARY_KINDS = {"lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"}
 
 
-def check_feature_tests(root, metadata, list_text):
+def check_feature_tests(root, metadata, list_text, modules_of=module_files):
     """No Cargo feature takes a test out of every tier unnoticed, however the test is gated.
 
     A test target's `required-features`, and every feature a `cfg` gates test code on, must be covered by a
@@ -901,7 +901,7 @@ def check_feature_tests(root, metadata, list_text):
         for target in package["targets"]:
             source = Path(target["src_path"]).resolve()
             if set(target["kind"]) & LIBRARY_KINDS:
-                library.update(module_files(source))
+                library.update(modules_of(source))
             if "test" not in target["kind"]:
                 continue
             required = target.get("required-features", [])
@@ -910,7 +910,7 @@ def check_feature_tests(root, metadata, list_text):
                 where = Path(package["manifest_path"]).resolve().relative_to(root).as_posix()
                 errors.append(missing(f"{where} [[test]] {target['name']}", package["name"], ",".join(required),
                                       "requires"))
-            for path in module_files(source):
+            for path in modules_of(source):
                 binaries.setdefault(path, set()).add(target["name"])
     owners.sort(key=lambda owner: len(owner[0].parts), reverse=True)
 
@@ -934,7 +934,7 @@ def check_feature_tests(root, metadata, list_text):
             roots = [(resolved.parent / explicit).resolve()] if explicit else [own / f"{name}.rs", own / name / "mod.rs"]
             for module_root in roots:
                 if module_root.is_file():
-                    test_files.update(module_files(module_root))
+                    test_files.update(modules_of(module_root))
     for resolved, path in sorted(sources.items(), key=lambda item: item[1]):
         if resolved in binaries or resolved in test_files:
             text, spans = path.read_text(encoding="utf-8"), None
@@ -1001,10 +1001,13 @@ def main():
     errors += check_unused_direct_dependencies(metadata, policy)
     errors += check_manifest_inventory(ROOT, metadata)
     main_tier = (ROOT / LONG_TESTS).read_text(encoding="utf-8")
-    errors += check_test_files_compiled(ROOT, metadata)
+    # These three guards inspect the same test and library roots. Share
+    # their Rust module walks for this invocation only.
+    modules_of = cache(module_files)
+    errors += check_test_files_compiled(ROOT, metadata, modules_of)
     errors += check_held_out(ROOT, main_tier)
-    errors += check_long_tests(ROOT, metadata, main_tier)
-    errors += check_feature_tests(ROOT, metadata, main_tier)
+    errors += check_long_tests(ROOT, metadata, main_tier, modules_of)
+    errors += check_feature_tests(ROOT, metadata, main_tier, modules_of)
     if errors:
         print("\n".join(sorted(set(errors))), file=sys.stderr)
         return 1

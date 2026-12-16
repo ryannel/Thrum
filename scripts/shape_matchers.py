@@ -111,8 +111,11 @@ def without_test_modules(code, modules=None):
 
 
 def package_for(path, packages):
-    return next((p for p in sorted(packages, key=lambda p: len(p.parts), reverse=True)
-                 if path.is_relative_to(p)), None)
+    # The nearest registered ancestor owns this path. Check just its
+    # parents, including the root package of an external game.
+    if path in packages:
+        return path
+    return next((parent for parent in path.parents if parent in packages), None)
 
 
 def device_owner(relative, registry):

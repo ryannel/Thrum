@@ -6,6 +6,7 @@ inventory emits the same counts without requiring an existing baseline.
 """
 import argparse
 from collections import Counter
+import io
 import json
 from pathlib import Path
 import re
@@ -70,8 +71,12 @@ def pinned_names(root, paths):
 
 def inventory(root, honor_pins=False):
     paths = files_in(root)
-    manifests = {Path(p).parent: tomllib.loads((root / p).read_text()) for p in paths
-                 if Path(p).name == "Cargo.toml" and "package" in tomllib.loads((root / p).read_text())}
+    manifests = {}
+    for p in paths:
+        if p == "Cargo.toml" or p.endswith("/Cargo.toml"):
+            manifest = tomllib.loads((root / p).read_text())
+            if "package" in manifest:
+                manifests[Path(p).parent] = manifest
     registry_path = root / ".config/architecture.toml"
     registry = tomllib.loads(registry_path.read_text()) if registry_path.exists() else {}
     workspace_path = root / "Cargo.toml"
@@ -103,8 +108,8 @@ def inventory(root, honor_pins=False):
                     refusals.append((relative, line, "game-names", f"game name {match[0]!r}"))
         if path.suffix != ".rs":
             sites["evidence-path"] += [(relative, line) for line in evidence_path_lines(relative, (root / path).read_text(errors="ignore"))]
-        package = package_for(path, manifests)
         if path.suffix == ".rs":
+            package = package_for(path, manifests)
             text = (root / path).read_text()
             sites["evidence-path"] += [(relative, line) for line in evidence_path_lines(relative, text)]
             # Matchers resolve relative includes from the repository root.
@@ -114,7 +119,8 @@ def inventory(root, honor_pins=False):
             sites["history-names"].append((relative, 1))
         if path.suffix in {".rs", ".py", ".mjs", ".js", ".sh", ".ps1", ".toml", ".html", ".wgsl", ".metal",
                            ".swift", ".c", ".h", ".cpp", ".mm", ".ts", ".tsx", ".jsx", ".kt"}:
-            text = (root / path).read_text()
+            if path.suffix != ".rs":
+                text = (root / path).read_text()
             content = mask(text) if path.suffix == ".rs" else text
             for match in re.finditer(r'["\x27]([A-Z][A-Z0-9_]*)["\x27]', content):
                 if "_" in match.group(1) and CODE.search(match.group(1)):
@@ -160,6 +166,30 @@ def history_key(rule, version):
     return rule, None if rule == device_tests.RULE else version
 
 
+def baseline_blobs(root, revisions):
+    """Read the first-parent baselines in one Git process, in log order.
+
+    A commit may have deleted the file. Keep looking back through the
+    deletion, rejecting malformed or incomplete replies.
+    """
+    refs = [f"{revision}:{BASELINE}" for revision in revisions]
+    result = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"],
+                            input="".join(f"{ref}\n" for ref in refs).encode(),
+                            capture_output=True, check=True)
+    stream = io.BytesIO(result.stdout)
+    for revision, ref in zip(revisions, refs):
+        header = stream.readline()
+        if header == f"{ref} missing\n".encode():
+            continue
+        _, kind, size = header.split()
+        if kind != b"blob":
+            raise ValueError(f"{ref}: expected a baseline file")
+        data = stream.read(int(size))
+        if stream.read(1) != b"\n":
+            raise ValueError(f"{ref}: incomplete Git response")
+        yield revision, json.loads(data)
+
+
 def history_errors(root, baseline, sites=None):
     if not owns_history(root):
         return [], "shape_rules: no Git history; tree counts only"
@@ -170,11 +200,7 @@ def history_errors(root, baseline, sites=None):
     if revisions.returncode:
         return [], "shape_rules: no committed baseline yet; registering rules"
     lows = {}
-    for revision in revisions.stdout.splitlines():
-        shown = git(root, "show", f"{revision}:{BASELINE}")
-        if shown.returncode:
-            continue
-        past = json.loads(shown.stdout)
+    for revision, past in baseline_blobs(root, revisions.stdout.splitlines()):
         for rule, entry in past["rules"].items():
             key = history_key(rule, entry["version"])
             total = sum(entry["files"].values())
@@ -354,8 +380,10 @@ def check(root, rule=None, zero=None, tighten=False):
                 if actual["files"][relative] > entry["files"].get(relative, 0):
                     errors.append(f"{relative}:{line}: {name}: {guidance(name)}")
     # Check the reviewed baseline too, so stale or inflated allowances are refused.
-    extra, _ = history_errors(root, expected, sites)
-    return sorted(set(errors + extra + refused))
+    if expected != current:
+        extra, _ = history_errors(root, expected, sites)
+        errors.extend(extra)
+    return sorted(set(errors + refused))
 
 
 def main():

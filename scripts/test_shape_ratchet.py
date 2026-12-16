@@ -72,6 +72,13 @@ class Ratchet(unittest.TestCase):
         self.inflate()
         self.assertTrue(self.check())
 
+    def test_deleting_then_restoring_a_baseline_keeps_earlier_lows(self):
+        (self.root / shapes.BASELINE).unlink()
+        self.commit()
+        self.inflate()
+        self.commit()
+        self.assertIn("exceeds historical low", "\n".join(self.check()))
+
     def test_move_and_split_carry_allowance(self):
         self.write("crates/engine/src/first.rs", (self.root / "crates/engine/src/lib.rs").read_text())
         self.write("crates/engine/src/lib.rs", "mod first;")

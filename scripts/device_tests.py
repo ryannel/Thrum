@@ -41,7 +41,9 @@ def draw_tests(root):
 ATTR_CONTENT = r"[^\[\]]*"
 ATTR = r"#\s*\[(" + ATTR_CONTENT + r")\]\s*"
 GPU_MACRO = r"(?:\bthrum_test_support::)?\bmacos_gpu_test!\s*\{\s*"
-ITEM = re.compile(r"(" + GPU_MACRO + r")?((?:#\s*\[" + ATTR_CONTENT
+# A bare function without attributes cannot be a test. Start only at
+# an attribute or the explicit device macro.
+ITEM = re.compile(r"(" + GPU_MACRO + r"|(?=#))((?:#\s*\[" + ATTR_CONTENT
                   + r"\]\s*)*)(?:pub(?:\s*\([^)]*\))?\s+)?(?:async\s+)?\bfn\s+(\w+)\s*\(")
 TEST = re.compile(r"(?:\w+::)*(?:test|wasm_bindgen_test)(?:\s*\(.*\))?", re.S)
 LONG = re.compile(r'#\s*\[\s*ignore\s*=\s*"long:')
@@ -77,7 +79,7 @@ def declarations(root, paths):
         if not path.endswith(".rs") or not path.startswith(("crates/", "examples/", "tools/")):
             continue
         source = (root / path).read_text()
-        if "#[" not in source and "macos_gpu_test!" not in source:
+        if "test" not in source or ("#[" not in source and "macos_gpu_test!" not in source):
             continue
         code = mask(source, strings=True)
         for match in ITEM.finditer(code):
