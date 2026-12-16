@@ -447,6 +447,8 @@ struct Edits<'a> {
     pending: Option<(catalog::Assets, Option<thrum_asset::Head>)>,
 }
 
+type ReloadCheck = (std::sync::Arc<serde_json::Value>, catalog::Assets, String);
+
 impl<'a> Edits<'a> {
     fn new(cargo: &'a Cargo<'_>) -> Result<Self> {
         Ok(Self {
@@ -461,7 +463,7 @@ impl<'a> Edits<'a> {
         output: &Path,
         command: &GameCommand,
         watch: &catalog::AssetWatch,
-    ) -> Result<Option<Result<(std::sync::Arc<serde_json::Value>, catalog::Assets, String)>>> {
+    ) -> Result<Option<Result<ReloadCheck>>> {
         if self.changes.ready()? {
             self.pending = match self.prepare(cargo, command, watch) {
                 Ok(assets) => Some((assets, None)),
@@ -552,7 +554,7 @@ fn check_reload(
     command: &GameCommand,
     assets: catalog::Assets,
     watch: &catalog::AssetWatch,
-) -> Result<(std::sync::Arc<serde_json::Value>, catalog::Assets, String)> {
+) -> Result<ReloadCheck> {
     let (metadata, _) = {
         let _admission = watch.admission();
         metadata::matched(cargo.directory, cargo.legacy, command.mode)?
