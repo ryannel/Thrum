@@ -152,7 +152,7 @@ impl Window {
             }
             let metres = f64::from(metres);
             let point = [f64::from(x) * metres, f64::from(z) * metres];
-            let sample = map.sample(point).filter(|sample| sample.depth > 0.0)?;
+            let sample = map.wet_sample(point)?;
             let component = if let Some(grid) = hollows.grid(sample.body) {
                 Some(grid.component(point)?)
             } else {
@@ -169,8 +169,20 @@ impl Window {
                 current: sample.row.current,
             })
         };
+        // A stage change invalidates every cached river sample. Poll
+        // four slices of the expensive chart queries when the shore
+        // sponge is absent. Those three unused sweeps fit the same
+        // ten-step lead without deferring any activation or doing extra work.
+        let sponge = level == 0 && !joins.is_empty() || level == 2 && hollows.is_present();
+        let sample_cost = if self.carriage.is_some() && !sponge && previous.is_none() {
+            4
+        } else {
+            1
+        };
         for start in (0..CELLS).step_by(SIDE) {
-            budget.row().await;
+            for _ in 0..sample_cost {
+                budget.row().await;
+            }
             for (i, dest) in wet[start..start + SIDE].iter_mut().enumerate() {
                 *dest = sample(start + i);
             }

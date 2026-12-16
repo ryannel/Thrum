@@ -140,13 +140,27 @@ same horizontal column. A fixed transect represents locally parallel depth conto
 sandbar, a changing sea level, multiple oblique swells or a laterally varying reef need a new
 response or a more general solver. The ordinary coast retains its cheaper shore transform.
 
+The ride follows the first contact point and the travel of its incident phase along the reef.
+With alongshore wavenumber k and angular frequency ω, that intersection moves at ω/k. This is
+the speed of the moving break along the shore, not a velocity imparted to water or to a body.
+For near-normal incidence or a swell that never overturns, the observation stays wide.
+
+The rim inherits short-wave displacement and speed at its material station. Wind relative to
+the jet drives shear. At contact the sheet throws a fan with the incident speed, whose flight
+as a coherent sheet is limited by the impact width divided by that speed. Later spray samples
+the discharge from the collapsing cavity. These three sources share wind and gravity. Their
+parcel sizes, duration of breakup and drag are approximations. The treatment separates
+[jet impact and air release](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GL082831).
+
 ### Interaction, light and cost
 
 The walk posts a pressure footprint for immersed volume and a separate impulse when an alternating
 sole crosses the surface. Relative motion sets drag work. A seek clears the stride instead of
 accelerating a body across the map. A real hit, moving hull and breaking lip seed different spray
 trajectories. The bounded water pass supplies contact spray until the shared particle renderer is
-available. The outstanding `PARTICLES` dependencies of WP38 and WP40 still apply.
+available. A slower foam setting keeps admitted impacts until the next solve. Each burst
+retains its tick and gets a separate slot. Submission commits the queue, a reset clears it,
+and excess arrivals count toward the dropped-impact report. The outstanding `PARTICLES` dependencies of WP38 and WP40 still apply.
 
 Water quality uses the existing recipe and settings boundaries. The production paths keep
 their fallbacks. Each optimisation has a separate correctness or comparison question.
@@ -158,7 +172,7 @@ their fallbacks. Each optimisation has a separate correctness or comparison ques
 | Refraction | Preserve per-pixel opaque distance even at reduced colour resolution. Pick a valid deeper representative behind a silhouette. | Slow bank pan past a partly emergent rock, odd extents, high and reduced quality |
 | Reflections | Sample the visible wet surface to choose mirror heights, including sloping charts. Retain the screen and environment paths elsewhere. | Pan off screen, change gauge and resize while history is live |
 | Lens and shafts | Bound possible water from waves, chart, wake and rain. Only a proven dry view can skip work. | Immersion and emergence, held rain and changing flow |
-| Caustics | Project and filter incident light at the depth rungs. Supported isolated flow charts can deposit integer flux into cells. Other cases retain sheets. Publish a neutral field in darkness. | Mean energy, focused contrast, shadows, first sunrise, frame cost with equal observers |
+| Caustics | Project and filter incident light at the depth rungs. Each horizontal filter texel stores four neighbouring columns for the vertical pass. Supported isolated flow charts can deposit integer flux into cells. Other cases retain sheets. Publish a neutral field in darkness. | Mean energy, focused contrast, shadows, first sunrise, frame cost with equal observers |
 
 For a timing comparison use the same extent, quality, recipe, sun, controls, path, warm-up, sample
 clock and observation mode. Record contention and frame-time tails. Counts of passes, median time

@@ -103,7 +103,9 @@ and a fresh output directory for each run.
 
 The two containers are vented. The boat is moored and can heave, pitch and
 roll. The reach routes one stored volume through a series of steady discharges.
-The reef solves one incoming component over a fixed transect. These scenes do
+The reef solves one incoming component over a fixed transect. On the ride,
+`walk.lead` offsets the observer along the break and `walk.shoreward` moves the observer
+towards shore, both in metres. Neither changes the wave. These scenes do
 not model a sealed compartment, a travelling dam break or arbitrary 3D surf.
 
 ## Optics
@@ -345,7 +347,13 @@ and its reference captures retain their original presentation settings.
 For a capture-off Gale timing pair at the Showcase render extent, run
 `python3 scripts/water_cost.py check --scene gale --extent showcase --recipes`
 under the GPU lock. The check saves the two recipe receipts independently and
-rejects missing pass timestamps. The built-in display has a separate witness.
+flags missing pass timestamps. Add `--quality all` for Low through Ultra. Each pair reports
+the GPU span from first timed pass to output, the sum of pass durations, and an upper bound
+that includes waiting for completion. Passes can overlap. A tripwire can fire on any of the
+three readings. The report names each one that exceeded its limit. In older records through
+`8b5b24a08`, the preset summary called the sum a span. Use the submitted frames'
+`whole_timed_gpu_ms` to recover the elapsed span for those records. The built-in display has
+a separate witness.
 
 To check the submerged sea-mouth strip in the connected island, set
 `THRUM_WATER_PROOF=connected-shore-depth`, `THRUM_WATER_OUTPUT` to an output

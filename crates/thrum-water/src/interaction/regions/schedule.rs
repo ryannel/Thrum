@@ -13,7 +13,8 @@ const STRIDE: i32 = 8;
 const SIDE_I: i32 = 256;
 const _: () = assert!(SIDE_I as usize == SIDE);
 
-/// One row of samples or a batch of the same size in the flood stack.
+/// One row of work or a batch of the same size in the flood stack.
+/// A full chart resample without a shore sponge charges four per row.
 /// Count even a partial final batch in full. Rows of a sweep keep their
 /// original summation and connection order across slice boundaries.
 pub(super) struct Budget {

@@ -66,12 +66,57 @@ enum Traverse {
     Ride { exit: bool },
 }
 
+// The camera can follow the intersection of this incident crest with
+// the reef. The prepared wave is independent of every camera control.
+#[derive(Clone, Copy)]
+struct RideLine {
+    contact: f64,
+    location: [f64; 3],
+    axis: [f64; 2],
+    speed: f64,
+    span: f64,
+}
+
+impl RideLine {
+    fn new(map: &thrum_water_model::Map) -> Option<Self> {
+        let run = map.surf_profile()?.section.breaker()?;
+        let [strike, at, elevation, _, _, span] = run.strike()?;
+        let (origin, axis) = run.transect();
+        let (wave, level) = run.incident();
+        let (entry, _) = run.grid();
+        let station = std::array::from_fn(|i| origin[i] + axis[i] * entry);
+        let omega = wave.frequency();
+        let contact = strike + wave.anchored_phase(station, 0.0) / omega;
+        let [kx, kz] = wave.wave_vector;
+        let across = kx * axis[1] - kz * axis[0];
+        // At normal incidence the crest meets the reef at once. Stay
+        // with the wide camera when a peeling front cannot be followed.
+        if across.abs() < omega / 32.0 {
+            return None;
+        }
+        Some(Self {
+            contact,
+            location: [
+                origin[0] + axis[0] * at,
+                level + elevation,
+                origin[1] + axis[1] * at,
+            ],
+            axis,
+            speed: omega / across,
+            span,
+        })
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Walk {
+    line: Option<RideLine>,
     play: bool,
     contact: bool,
     route: Traverse,
     progress: f64,
+    shoreward: f64,
+    lead: f64,
     eye: f64,
     pan: f32,
     tilt: f32,
@@ -95,10 +140,13 @@ impl Walk {
 
     fn new() -> Self {
         Self {
+            line: None,
             play: true,
             contact: true,
             route: Traverse::Along,
             progress: 0.0,
+            shoreward: 0.0,
+            lead: 0.0,
             eye: 1.52,
             pan: 0.0,
             tilt: 0.0,
@@ -140,42 +188,60 @@ impl Walk {
             t * t * (3.0 - 2.0 * t)
         };
         let height = self.eye - 1.52;
-        if let Traverse::Ride { exit } = self.route {
-            // Observation from the trough, travelling with the break.
-            let dt = time - 5.485;
+        if let Traverse::Ride { exit } = self.route
+            && let Some(line) = self.line
+        {
+            // Keep the eye slightly ahead of contact, inside the pocket.
+            let dt = time - line.contact + 0.4 * line.span / line.speed.abs();
             let edge = dt.clamp(-0.88, 0.88);
             let lead = edge + 1.49 * ((dt - edge) / 1.49).tanh();
-            let z = -19.85 * lead
-                - 5.2
-                - 15.1 * (1.0 - ramp(3.75, 5.25))
-                - 10.54 * f64::from(exit) * ramp(5.45, 6.84);
+            let along = line.speed.abs() * lead
+                + self.lead
+                + 15.1 * (1.0 - ramp(3.75, 5.25))
+                + 10.54 * f64::from(exit) * ramp(5.45, 6.84);
             let exit = f64::from(exit);
-            let x = 28.12
+            let offshore = 0.82 * line.span
+                - self.shoreward
                 - 0.32 * lead
                 - 13.75 * (1.0 - ramp(1.48, 4.7))
                 - 7.6 * exit * ramp(6.14, 6.95)
                 - 7.6 * ramp(7.7, 11.0);
-            let y = height + 0.26 + 3.1 * (1.0 - ramp(0.0, 4.1)) + 3.0 * ramp(6.32, 8.52);
+            let [ax, az] = line.axis;
+            let [fx, fz] = [az * line.speed.signum(), -ax * line.speed.signum()];
+            let [x0, y0, z0] = line.location;
+            let x = x0 + fx * along - ax * offshore;
+            let z = z0 + fz * along - az * offshore;
+            let y = y0
+                + height
+                + 0.36 * line.span
+                + 3.1 * (1.0 - ramp(0.0, 4.1))
+                + 3.0 * ramp(6.32, 8.52);
             let aim: f64 =
-                6.2 - 8.35 * ramp(1.2, 5.08) + 2.85 * ramp(5.72, 7.8) - 6.25 * ramp(8.82, 11.0);
+                6.2 - 3.65 * ramp(1.2, 5.08) - 1.85 * ramp(5.72, 7.8) - 6.25 * ramp(8.82, 11.0);
             let tilt = -1.60 + 2.3 * ramp(1.18, 5.0) - 1.25 * ramp(6.6, 8.2);
-            let angle = aim.atan2(9.0);
+            let turn = ramp(2.0, 5.1) * (1.0 - ramp(5.8, 7.3));
+            let angle = aim.atan2(9.0) + 14.0_f64.to_radians() * turn;
             let pitch = tilt / aim.hypot(9.0);
             Camera::look_at(
                 [x, y, z].map(|v| v as f32),
-                [x + angle.sin(), y + pitch, z + angle.cos()].map(|v| v as f32),
-                58.0,
+                [
+                    x + fx * angle.cos() - ax * angle.sin(),
+                    y + pitch,
+                    z + fz * angle.cos() - az * angle.sin(),
+                ]
+                .map(|v| v as f32),
+                65.0,
             )
         } else {
             let drift = ramp(0.0, 5.64);
             let exit = ramp(5.57, 8.24);
             let x = 12.4 + 11.70 * drift - 5.6 * exit;
-            let z = -24.5 + 6.7 * drift + 5.42 * exit;
+            let z = 24.5 - 6.7 * drift - 5.42 * exit;
             let y = height + 0.78 + 4.4 * (1.0 - drift) + 3.6 * exit;
             let aim = 29.0 - 28.6 * drift - 4.45 * exit;
             Camera::look_at(
                 [x, y, z].map(|v| v as f32),
-                [(x + aim) as f32, 1.07, (z + 21.0) as f32],
+                [(x + aim) as f32, 1.07, (z - 21.0) as f32],
                 46.0,
             )
         }
@@ -342,19 +408,17 @@ fn shore(
     from_map(site, temporal, map, rating)
 }
 
-fn from_map(
+fn prepare_waves(
     site: Site,
-    temporal: bool,
-    mut map: thrum_water_model::Map,
-    rating: Option<thrum_water_model::RiverRouting>,
-) -> Result<SurveyScene, Box<dyn Error>> {
-    let forcing = bed::forcing(site);
+    map: &mut thrum_water_model::Map,
+    forcing: &thrum_sea_model::Forcing,
+) -> Result<thrum_sea_model::Spectrum, Box<dyn Error>> {
     let spectrum = if site == Site::Reef {
-        incoming(&forcing)?
+        incoming(forcing)?
     } else if site.ocean() {
-        crate::island::travelling_swell(&forcing, forcing.swells[0], true, [9.0, 6.0])?
+        crate::island::travelling_swell(forcing, forcing.swells[0], true, [9.0, 6.0])?
     } else {
-        thrum_sea_model::Spectrum::build(&forcing)?
+        thrum_sea_model::Spectrum::build(forcing)?
     };
     if site.ocean() {
         map.enable_surf(SurfProfile {
@@ -367,7 +431,22 @@ fn from_map(
         })
         .map_err(|e| format!("{e:?}"))?;
     }
+    Ok(spectrum)
+}
+
+fn from_map(
+    site: Site,
+    temporal: bool,
+    mut map: thrum_water_model::Map,
+    rating: Option<thrum_water_model::RiverRouting>,
+) -> Result<SurveyScene, Box<dyn Error>> {
+    let forcing = bed::forcing(site);
+    let spectrum = prepare_waves(site, &mut map, &forcing)?;
     let start_stage = rating.as_ref().map_or(0.0, |_| map.gauge(0));
+    let walk = Walk {
+        line: RideLine::new(&map),
+        ..Walk::new()
+    };
     let bed = map.bed().clone();
     let banks = film::Banks::new(&map);
     let initial_film = banks.at(&map);
@@ -412,6 +491,20 @@ fn from_map(
     let exit = (site == Site::Reef)
         .then(|| panel.toggle("walk.exit", "Ride out of the tube", true))
         .transpose()?;
+    let rider = if site == Site::Reef {
+        Some((
+            panel
+                .slider("walk.shoreward", "Ride toward shore (m)", -4.0..=7.0)
+                .default(0.0)
+                .add()?,
+            panel
+                .slider("walk.lead", "Lead the break (m)", -5.0..=12.0)
+                .default(0.0)
+                .add()?,
+        ))
+    } else {
+        None
+    };
     let contact = (site != Site::Reef)
         .then(|| panel.toggle("walk.contact", "Foot contact", true))
         .transpose()?;
@@ -452,10 +545,10 @@ fn from_map(
         })
         .add()?;
     let solar = crate::settings::solar_time(&mut panel)?;
-    let state = Arc::new(Mutex::new(Walk::new()));
+    let state = Arc::new(Mutex::new(walk));
     let edit = Arc::clone(&state);
     let path = Arc::clone(&state);
-    let initial = Walk::new().camera(site, &bed, &clearance);
+    let initial = walk.camera(site, &bed, &clearance);
     let game = SkyGame::new(panel, initial, move |c, sky| {
         if let Some(control) = &depth {
             control.apply(c);
@@ -472,6 +565,10 @@ fn from_map(
             Traverse::Across
         };
         walk.eye = f64::from(c.get(height));
+        if let Some((shoreward, lead)) = rider {
+            walk.shoreward = f64::from(c.get(shoreward));
+            walk.lead = f64::from(c.get(lead));
+        }
         walk.pan = c.get(pan);
         walk.tilt = c.get(tilt);
         walk.flood = flood.is_some_and(|id| c.is_on(id));

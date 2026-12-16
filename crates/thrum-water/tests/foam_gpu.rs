@@ -178,6 +178,42 @@ fn foam_cadence_defers_the_step_and_integrates_the_elapsed_ticks() {
     assert_eq!(final_state.ticks, [2, 3]);
     assert_eq!(final_state.resets, initial.report.resets);
     assert_age(&patch(&fixture, 2), &stepped, 1);
+    fixture.foam_quality("water.foam_cadence", 2);
+    // The impact is consumed by the wake on tick four. Its integrated
+    // annulus must reach foam once on tick five even though four held.
+    fixture.mailbox().post_impulse(thrum_water_model::Impulse {
+        tick: 4,
+        id: 27,
+        place: [6.0, 0.0],
+        vertical: 570.0,
+        radius: 0.4,
+    });
+    let bank = |fixture: &Fixture| {
+        let (w, cells) = fixture.foam();
+        let stride = w.side as usize;
+        let base = 2 * w.banks[1] * stride * stride;
+        let spacing = f64::from(w.spacing[0]);
+        let [x0, z0] = w.origins[1][0].map(f64::from);
+        let mut sum = 0.;
+        for j in 0..w.active_side {
+            for i in 0..w.active_side {
+                let x = x0 + (f64::from(i) + 0.5) * spacing;
+                let z = z0 + (f64::from(j) + 0.5) * spacing;
+                if (x - 6.).hypot(z) < 1.5 {
+                    sum += f64::from(cells[base + (j * w.side + i) as usize][3]);
+                }
+            }
+        }
+        sum
+    };
+    fixture.draw(4);
+    assert_eq!(fixture.foam().0.report.ticks, [2, 3]);
+    assert_eq!(bank(&fixture), 0.);
+    fixture.draw(5);
+    let deposited = bank(&fixture);
+    assert!(deposited > 0.1, "deposited {deposited}");
+    fixture.draw(7);
+    assert!(bank(&fixture) < 1.1 * deposited);
 }
 
 #[test]

@@ -100,7 +100,7 @@
     let nv=max(dot(n,v),0.001);
     // GGX's perceptual roughness is sqrt(alpha); alpha is the RMS unresolved slope.
     let roughness=clamp(pow(max(variance,0.000004),0.25),0.045,0.8);
-    var reflected=reflected_sky(slope, covariance, transpose(frame) * v, frame);
+    var passage:SkyPassage;
     let l=environment_sun_direction();
     let sky_light=environment_diffuse(vec3(0.0,1.0,0.0));
     var sun_visibility: f32;
@@ -130,13 +130,12 @@
         let direct=sky_fraction(window,l,max(spread,0.5));
         let through=sheet_transmission(gap/cosine)*(1.0-water_fresnel(max(l.y,0.0)));
         incident=sky_light+incident_beam*max(l.y,0.0)*mix(through,vec3(1.),direct);
-        // Approximate a single reflection from the facing water when the
-        // central reflected ray hits the wave. Filter visibility across
-        // the twice-slope angular width of the reflection lobe.
-        let visible=sky_fraction(window,reflect(-v,n),2.0*spread);
-        let opposing=incident*water.scatter.rgb/3.14159265;
-        reflected=vec4(mix(opposing*reflected.w,reflected.rgb,visible),reflected.w);
+        passage.window=window;
+        passage.width=sqrt(0.01081*0.01081+variance/f32(max(2u,water.overlay.w)));
+        passage.water_light=incident*water.scatter.rgb/3.14159265;
+        passage.attenuation=sheet_transmission(gap);
     }
+    let reflected=reflected_sky(slope, covariance, transpose(frame) * v, frame,passage);
     let fresnel=clamp(reflected.w,0.0,1.0);
     // A dielectric interface splits the reflected and transmitted paths by R.
     // The environment lends its filtered radiance; its opaque-material DFG is not R.

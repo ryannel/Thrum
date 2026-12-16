@@ -14,6 +14,7 @@ use thrum_render::{
     runtime::DeviceSite,
 };
 
+mod impacts;
 #[cfg(test)]
 mod tests;
 
@@ -124,8 +125,11 @@ pub(crate) struct Foam {
     emit_spray: Option<wgpu::ComputePipeline>,
     contact: Option<wgpu::ComputePipeline>,
     contact_work: ContactWork,
+    impacts: impacts::Impacts,
+    staged_impacts: impacts::Impacts,
     shore_spray: bool,
     shore_slots: u32,
+    splash_duration: f32,
     stock_source: Option<wgpu::Buffer>,
     committed: Option<Frame>,
     recorded: Option<Frame>,
@@ -170,6 +174,7 @@ impl Foam {
     const SPRAY_COUNT: u32 = SPRAY_SIDE * SPRAY_SIDE;
     // One writer per 4×4 block, with separate fine and coarse windows.
     const RIM_SAMPLES: u32 = 8;
+    const JET_SAMPLES: u32 = 3;
     const SHORE_SPRAY_COUNT: u32 = 2 * (SIDE / 4) * (SIDE / 4);
     pub(crate) fn spray_draw(&self) -> (u32, u32) {
         if self.shore_spray {
@@ -210,9 +215,10 @@ impl Foam {
             SurfGpu::source(0, SURF_FIRST, surf.has_joins())
                 + &format!("const SHORE_SPRAY = {shore_spray};\n")
                 + &format!(
-                    "const RIM_START={}u; const RIM_SAMPLES={}u;\n",
+                    "const RIM_START={}u; const RIM_SAMPLES={}u; const JET_SAMPLES={}u;\n",
                     Self::SHORE_SPRAY_COUNT,
-                    Self::RIM_SAMPLES
+                    Self::RIM_SAMPLES,
+                    Self::JET_SAMPLES
                 )
                 + include_str!("spray_rim.wgsl")
                 + include_str!("spray_shore.wgsl")
@@ -269,8 +275,8 @@ impl Foam {
     fn shore_capacity(shore_spray: bool, surf: Option<&SurfGpu>) -> u32 {
         if !shore_spray {
             0
-        } else if surf.is_some_and(SurfGpu::overturning) {
-            Self::SHORE_SPRAY_COUNT + Self::RIM_SAMPLES * SIDE
+        } else if surf.is_some_and(|s| s.splash_duration() > 0.0) {
+            Self::SHORE_SPRAY_COUNT + (Self::RIM_SAMPLES + Self::JET_SAMPLES) * SIDE
         } else {
             Self::SHORE_SPRAY_COUNT
         }
@@ -494,8 +500,11 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             emit_spray,
             contact,
             contact_work: ContactWork::Idle,
+            impacts: impacts::Impacts::default(),
+            staged_impacts: impacts::Impacts::default(),
             shore_spray,
             shore_slots,
+            splash_duration: surf.map_or(0.0, SurfGpu::splash_duration),
             stock_source: None,
             committed: None,
             recorded: None,
@@ -636,6 +645,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             budget.side
         };
         settings.window[0] = side;
+        settings.window[2] = self.splash_duration.to_bits();
         let restart = previous.is_none_or(|old| {
             old.time.epoch != time.epoch
                 || old.time.timeline != time.timeline
@@ -765,18 +775,19 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
             }
         }
         let mut active_contact = false;
+        // A hold can still admit gameplay impacts. Keep the existing
+        // endpoints and their clock so this never delays the next step.
+        if holding && !time.capture && !hits.is_empty() {
+            self.recorded = previous;
+        }
+        if let Some(record) = &mut self.recorded {
+            self.staged_impacts.stage(&self.impacts, restart, hits);
+            record.report.dropped_impacts = self.staged_impacts.dropped;
+        }
         if self.work == Work::Step {
-            let mut used = 0;
-            for (i, hit) in hits.iter().take(IMPACT_LIMIT).enumerate() {
-                let [x, z] = hit.place.map(|v| v as f32);
-                settings.strikes[i] = [x, z, hit.radius as f32, hit.vertical as f32];
-                let age = time.tick.saturating_sub(hit.tick) as f32 * tick_seconds;
-                let salt = (hit.id & 65535) as f32;
-                let slot = (time.tick as usize + i) % IMPACT_LIMIT;
-                settings.release[i] = [seconds as f32 - age, salt, slot as f32, 0.0];
-                used += 1;
-            }
-            settings.hold[3] = used as f32;
+            let used =
+                self.staged_impacts
+                    .release(&mut settings, time.tick, seconds as f32, tick_seconds);
             active_contact = self.contact.is_some()
                 && (used > 0 || page.0 == time.tick && page.1.iter().any(|b| b.drag_power > 0.0));
             if active_contact && let Some(f) = &mut self.recorded {
@@ -811,6 +822,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
     /// carry only the persistent banks and their world-space window metadata.
     pub(crate) fn inherit_stocks(&mut self, previous: Self) {
         self.committed = previous.committed;
+        self.impacts = previous.impacts;
         self.stock_source = Some(previous.stock_source.unwrap_or(previous.stocks));
     }
 
@@ -853,6 +865,7 @@ const CHART_LOSS_BREAKING = vec2<f32>({onset:?}, {full:?});",
         self.stock_source = None;
         if let Some(frame) = self.recorded.take() {
             self.committed = Some(frame);
+            std::mem::swap(&mut self.impacts, &mut self.staged_impacts);
         }
         self.committed.map(|frame| frame.report)
     }

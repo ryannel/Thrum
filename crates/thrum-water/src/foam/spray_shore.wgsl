@@ -2,14 +2,13 @@
 // those columns, including where the jet has folded back on itself.
 // Only a parcel that is actually about to launch reads this stencil.
 fn vent_roof_tap(j:i32,i:i32)->vec2<f32>{
-    let column=i32(surf.reach.w)+1+i/2;
-    let row=i32(surf.jet.w)+i32(surf.coarse.w)+1+j;
-    let q=textureLoad(breaker_section,vec2(column,row),0);
+    let at=section_tail(j)+vec2(i/2,i32(surf.coarse.w)+1);
+    let q=textureLoad(breaker_section,at,0);
     return select(q.xy,q.zw,(i&1)!=0);
 }
 
 fn vent_roof(j:i32, s:f32, spacing:f32)->vec3<f32>{
-    let v=textureLoad(breaker_section,vec2(i32(surf.reach.w)+2,i32(surf.jet.w)+j),0);
+    let v=vent_moments(j);
     if v.x<=0.0 {return vec3(0.0);}
     let u=clamp(3.0+(s-v.y)/v.z,0.0,6.0);
     let i=i32(floor(u));

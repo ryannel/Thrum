@@ -119,6 +119,33 @@ class SurfCacheComparison(unittest.TestCase):
                                 water_cost.surf_cache_investigation(record, table, wp13)
 
 
+class GaleTiming(unittest.TestCase):
+    def test_overlap_gaps_and_queue_are_reported_separately(self):
+        def phases(total, elapsed, upper):
+            return water_cost.wake_summary([
+                dict(tick_frame=step, gpu_ms=total, whole_timed_gpu_ms=elapsed,
+                     completion_upper_ms=upper, passes_ms={'present': total})
+                for step in (True, False)])
+
+        full = phases(41, 22, 28)
+        absent = phases(2, 4, 9)
+        entry = dict(recipes={'portable': dict(phases=dict(full=full, absent=absent))})
+        row = water_cost.preset_rows(entry)['portable']['tick frames']
+        self.assertEqual((row['gpu_span_ms'], row['water_absent_gpu_span_ms']), (22, 4))
+        self.assertEqual((row['gpu_pass_sum_ms'], row['completion_upper_ms']), (41, 28))
+        self.assertTrue(row['inside_floor'])
+        self.assertEqual(water_cost.gale_over_budget(full['step'], 30), {'pass_sum_ms': 41})
+        self.assertEqual(water_cost.gale_over_budget(absent['step'], 120), {'completion_upper_ms': 9})
+        self.assertEqual(water_cost.gale_over_budget(phases(7, 11, 12)['step'], 120),
+                         {'gpu_span_ms': 11, 'completion_upper_ms': 12})
+        full.update(phases(41, None, 28))
+        missing = water_cost.preset_rows(entry)['portable']['repeat frames']
+        self.assertIsNone(missing['inside_floor'])
+        self.assertIsNone(missing['gpu_span_ms'])
+        with self.assertRaisesRegex(ValueError, 'invalid GPU span'):
+            phases(1, float('nan'), 2)
+
+
 class CostReview(unittest.TestCase):
     def setUp(self):
         scratch = TemporaryDirectory()

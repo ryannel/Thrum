@@ -125,6 +125,8 @@ pub struct Report {
     pub ticks: [u64; 2],
     /// Cumulative ticks omitted beyond the catch-up bound.
     pub dropped_ticks: u64,
+    /// Impacts exceeding the 16-event whitewater budget between transport steps.
+    pub dropped_impacts: u64,
     /// Number of full resets.
     pub resets: u64,
 }

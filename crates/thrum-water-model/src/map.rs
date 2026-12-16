@@ -541,6 +541,32 @@ impl Map {
         Ok(())
     }
 
+    /// Query positive still depth only. This agrees with filtering
+    /// [the full sample](Self::sample) and excludes the dry shore margin.
+    /// On a lone chart without ends the footprint and local level decide
+    /// the answer completely. No joined bank can carry water into it.
+    pub fn wet_sample(&self, point: [f64; 2]) -> Option<MapSample> {
+        if let [body] = self.bodies.as_slice()
+            && let BodyKind::Chart(chart) = &body.kind
+            && chart.ends.is_empty()
+        {
+            if (!self.rivers_enabled && self.river_of(0).is_some()) || !self.in_chart(chart, point)
+            {
+                return None;
+            }
+            let bed = self.bed.height(point)?;
+            let row = self.row(0, point);
+            let depth = row.level - bed;
+            return (depth > 0.).then_some(MapSample {
+                body: 0,
+                row,
+                bed: Some(bed),
+                depth,
+            });
+        }
+        self.sample(point).filter(|sample| sample.depth > 0.)
+    }
+
     /// Query the continuous row and bed at a world point.
     pub fn sample(&self, point: [f64; 2]) -> Option<MapSample> {
         if point.iter().any(|v| !v.is_finite()) {

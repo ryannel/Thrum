@@ -11,12 +11,22 @@ struct ShoreBirth {
 
 fn surf_component(index: u32) -> Component { return column_component(index); }
 
+// reach.w is the last panel index, not the number of stations.
+// After the final station, each motion row stores the vent, then
+// the rim, then its material coordinate. Exit rows carry roof taps.
+fn section_tail(row:i32) -> vec2<i32> {
+    return vec2(i32(surf.reach.w)+1,i32(surf.jet.w)+row);
+}
+fn vent_moments(row:i32) -> vec4<f32> {
+    return textureLoad(breaker_section,section_tail(row),0);
+}
+
 // Discharge from the collapsing pocket in metres of gas per second.
 // Convolve its measured horizontal moments with the receiving cell.
 // Both levels sample the same world location, even when the lip is
 // metres ahead of its original material coordinate.
 fn vent_rate(row:i32, s:f32, spacing:f32) -> vec2<f32> {
-    let v=textureLoad(breaker_section,vec2(i32(surf.reach.w)+2,i32(surf.jet.w)+row),0);
+    let v=vent_moments(row);
     if v.x<=0.0 {return vec2(0.0);}
     let sigma=sqrt(v.z*v.z+spacing*spacing/12.0);
     let r=(s-v.y)/sigma;
@@ -42,7 +52,7 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
     let level = id.z;
     let local = vec2<i32>(id.xy);
     if !foam_inside(local) { return; }
-    if SHORE_SPRAY && surf.jet.x>0.0 && level==0u && id.y<RIM_SAMPLES {
+    if SHORE_SPRAY && surf.jet.x>0.0 && level==0u && id.y<RIM_SAMPLES+JET_SAMPLES {
         emit_rim(id.xy);
     }
     let spacing = FOAM_SPACING[level];

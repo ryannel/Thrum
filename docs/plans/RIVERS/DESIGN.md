@@ -39,7 +39,10 @@ positive water depths at bed centres within each chart's footprint, excluding vi
 into the receiver. A column rising from dry contributes only after its prepared wetting gauge.
 A receding column stops at the bed. Sort the changes in slope once and accumulate them across
 each interval. Reject a discontinuous storage jump or a rating with falling discharge or
-non-increasing storage. A dependent lake gauge is not an independent routing control.
+non-increasing wet storage. A perched spring may have an initial interval with zero stored
+volume and zero outflow. Carry its current dry gauge while there is no supply. The first
+positive supply enters the wet part of the curve. A dependent lake gauge is not an independent
+routing control.
 
 `RiverRouting::route` solves V(g₁) + Δt Q(g₁) = V(g₀) + supply for the new gauge. Two binary
 searches suffice. At the top of the range leave excess upstream. At the bottom limit outflow
@@ -48,6 +51,13 @@ admitted volume and delivered volume in cubic metres. The game publishes the gau
 `Map::set_gauge`. The table contains no mutable current level. The receiver is an external
 reservoir under [C4](../../design/CONTRACTS.md). The walk changes the whole reach together.
 It cannot model front travel time, backwater from another changing domain or a breached dam.
+
+For interaction, a single unjoined chart can answer the wet part of a query directly from the
+bed weights and the mixed chart row. Joined water still uses the general ownership and bank
+rules. When a current window needs no absorbing shore strip, the scheduler uses the spare
+three sweeps to spread the cost of those queries over four steps. The ten-step delivery and
+the gauge sampled at the beginning of each request stay fixed. A topology change still forces
+an immediate rebuild.
 
 The walk starts at 4 m³/s, adds a four-second pulse starting after two seconds, then shuts the
 source. Manual inflow is available with the pulse off. The island example retains manual stage

@@ -261,7 +261,7 @@ impl Fixture {
     ) -> Option<Self> {
         let limits = map.surf_profile().is_none().then_some(Limits {
             bodies: 0,
-            impulses: 0,
+            impulses: 2,
             solves: 1,
         });
         Self::with_fields(map, limits, Some((wave, wind)), false)

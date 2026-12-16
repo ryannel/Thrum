@@ -108,7 +108,15 @@ fn fine_slopes(position: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, tail: f32) -> 
     return fine;
 }
 
-fn reflected_sky(slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: mat3x3<f32>) -> vec4<f32> {
+// A short path across a breaker. Downward rays can see another
+// reflection from the trough. Upward rays can pass through the lip.
+struct SkyPassage {
+    window:mat2x3<f32>,
+    width:f32,
+    water_light:vec3<f32>,
+    attenuation:vec3<f32>,
+}
+fn reflected_sky(slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: mat3x3<f32>, passage: SkyPassage) -> vec4<f32> {
     // Integrate visible unresolved facets, clamping each reflected direction
     // before the lent sky lookup. A prefiltered cube at the horizon would
     // already include its ground hemisphere even if its centre were clamped.
@@ -135,12 +143,21 @@ fn reflected_sky(slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: m
         let ray=frame*reflect(-v,n);
         let f=water_fresnel(dot(n,v));
         let weight=weights[i]*weights[j]*max(0.0,v.y-dot(v.xz,s));
-        var sky=environment_sky_radiance(normalize(vec3(ray.x,max(0.001,ray.y),ray.z)));
-        if PLUNGING_SURF {
-            // Rays turned down into the trough see reflected light from
-            // water rather than a full-strength strip of bright horizon.
-            let below = (1.0 - smoothstep(-0.19, 0.12, ray.y)) * (1.0 - smoothstep(0.38, 0.98, frame[1].y));
-            sky *= mix(vec3(1.0), min(vec3(1.0), water.scatter.rgb * 5.2 + 0.13), below);
+        let across=PLUNGING_SURF && passage.width>0.0;
+        let elevation=select(ray.y,abs(ray.y),across);
+        let direction=normalize(vec3(ray.x,max(0.001,elevation),ray.z));
+        var sky=environment_sky_radiance(direction);
+        if across {
+            // Integrate the visible part of each facet, not the mean
+            // direction. Approximate the opposing patch by a horizontal
+            // interface and the roof by a locally parallel water sheet.
+            let opening=sky_fraction(passage.window,ray,passage.width);
+            let r=water_fresnel(abs(ray.y));
+            let bent=sqrt(1.0-(1.0-ray.y*ray.y)/(1.333*1.333));
+            let through=pow(passage.attenuation,vec3(1.0/bent))*((1.0-r)*(1.0-r));
+            let weight=mix(vec3(r),through,smoothstep(-passage.width,passage.width,ray.y));
+            let opposite=mix(passage.water_light,sky,weight);
+            sky=mix(opposite,sky,opening);
         }
         result+=weight*vec4(sky*f,f);visible+=weight;
     }}

@@ -15,8 +15,9 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let base = fract(code);
     let fan = vertex / 6u;
     let h = fract(vec3(11.9, 47.7, 27.1) * base + f32(fan) * vec3(0.319, 0.741, 0.215));
-    let rim=code>=256.0;
-    let contact=code>=128.0 && !rim;
+    let strike=code>=384.0;
+    let rim=code>=256.0 && !strike;
+    let contact=code>=128.0 && code<192.0;
     let crown=code>=64.0;
     // Six diameter classes (0.10, 0.20, 0.40, 0.80, 1.4 and 2.4 mm).
     // Representative terminal speeds in air at 20 C from table 3-1,
@@ -32,33 +33,55 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     // initial velocity spread from the dynamic pressure of the passing
     // air, then integrate with each diameter's own wind response.
     let spread_speed=sqrt(1.225/1000.0)*length(relative);
-    let kick=select((floor(code)-select(select(4.0,64.0,crown),128.0,contact))*0.25,spread_speed,rim);
-    let lift=select(kick*(0.47+0.47*h.z),(floor(code)-320.0)*0.25+(2.0*h.z-1.0)*spread_speed,rim);
-    let velocity=parcel.drift_cover_seed.xy+select(0.25,1.0,rim)*kick*radial;
-    let seconds=age-select(0.04,0.0,rim)*h.y;
+    let origin=select(select(select(4.0,64.0,crown),128.0,contact),384.0,strike);
+    let kick=select((floor(code)-origin)*0.25,spread_speed,rim);
+    var lift=select(kick*(0.47+0.47*h.z),(floor(code)-320.0)*0.25+(2.0*h.z-1.0)*spread_speed,rim);
+    var velocity=parcel.drift_cover_seed.xy+select(0.25,1.0,rim)*kick*radial;
+    if strike {
+        // A grazing collision ejects water primarily along the receiving
+        // surface. A steeper one opens a wider fan. Rotate the velocity,
+        // keeping the speed of the incident water in the local frame.
+        let plane=length(parcel.drift_cover_seed.xy);
+        let speed=length(vec2(plane,kick));
+        let angle=min(1.57079633,2.*h.z*atan2(kick,max(0.001,plane)));
+        let forward=parcel.drift_cover_seed.xy/max(0.001,plane);
+        let sideways=vec2(-forward.y,forward.x);
+        let yaw=radial.y*atan2(kick,max(0.001,plane));
+        velocity=speed*cos(angle)*(cos(yaw)*forward+sin(yaw)*sideways);
+        lift=speed*sin(angle);
+    }
+    let seconds=age-select(0.04,0.0,rim || strike)*h.y;
     if seconds < 0.0 { return empty; }
     let progress = seconds / life;
     let envelope = smoothstep(0.0, 0.055, progress) * (1.0 - smoothstep(0.35, 1.0, progress));
     let alpha = envelope * parcel.drift_cover_seed.z * select(1.0,0.74,contact && !drops);
     if alpha < 0.014 { return empty; }
     let tau=terminal/9.81;
-    let drag=exp(-seconds/tau);
+    // A plunging jet first throws a connected sheet. While the pocket
+    // feeds it the material follows gravity together. Approximate
+    // fragmentation over one passage of the jet across the cavity.
+    // Individual drops then inherit position and velocity continuously.
+    let detach=bitcast<f32>(foam_settings.window.z)*(0.5+0.5*h.x);
+    let linked=select(0.0,min(seconds,detach),strike);
+    let free=seconds-linked;
+    let drag=exp(-free/tau);
     let travel=tau*(1.0-drag);
-    let drift=wind*seconds+(velocity-wind)*travel+select(0.13,0.04,rim)*radial;
-    let rise=(lift+9.81*tau)*travel-9.81*tau*seconds;
+    let drift=velocity*linked+wind*free+(velocity-wind)*travel+select(0.13,0.04,rim || strike)*radial;
+    let departure=lift-9.81*linked;
+    let rise=linked*(lift-4.905*linked)+(departure+9.81*tau)*travel-9.81*tau*free;
     let world=parcel.origin_time.xyz+vec3(drift.x,rise,drift.y);
     var clip = view.view_proj * vec4(world, 1.0);
     if clip.w <= 0.12 { return empty; }
     let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
         vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex % 6u];
     let plane=wind+(velocity-wind)*drag;
-    let velocity3 = vec3(plane.x, (lift+9.81*tau)*drag-9.81*tau, plane.y);
+    let velocity3 = vec3(plane.x, (departure+9.81*tau)*drag-9.81*tau, plane.y);
     // Each plume is a population. Propagate its spread by the
     // derivative of the trajectory with respect to the drag time.
     // Rain-sized drops instead sweep their path during the exposure.
-    let sensitivity=1.0-drag*(1.0+seconds/tau);
+    let sensitivity=1.0-drag*(1.0+free/tau);
     let dx=(velocity-wind)*sensitivity;
-    let dy=(lift+terminal)*sensitivity+9.81*(travel-seconds);
+    let dy=(departure+terminal)*sensitivity+9.81*(travel-free);
     let spread=0.36*tau*vec3(dx.x,dy,dx.y);
     let exposure=0.25*min(1.0/30.0,water.level_dt_reset.y);
     let extent=select(spread,velocity3*exposure,drops);
@@ -71,7 +94,9 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let axis=normalize(screen_extent+vec2(0.000001,0.0));
     let normal=vec2(-axis.y,axis.x);
     let expansion=0.19*kick*travel;
-    let plume=select(select(select(0.28,0.19,crown),0.105,contact),0.075,rim)+expansion;
+    let half_wave=3.14159265*sqrt(0.0728/(1000.0*9.81));
+    let spreading=length(vec2(half_wave,spread_speed*travel));
+    let plume=select(select(select(0.28,0.19,crown),0.105,contact)+expansion,spreading,rim);
     let bundle=0.0045+0.006*h.x;
     let radius=select(plume,bundle,drops)*lens/clip.w;
     let major=min(0.32,radius+length(screen_extent)/aspect);

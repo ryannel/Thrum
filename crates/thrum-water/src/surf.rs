@@ -53,7 +53,7 @@ pub(crate) struct SurfGpu {
     settings: wgpu::Buffer,
     bytes: [u64; 4],
     joins: bool,
-    overturning: bool,
+    splash_duration: f32,
     pub(super) section_axis: [f32; 2],
 }
 
@@ -212,8 +212,10 @@ impl SurfGpu {
             for (samples, vent) in run.rows().zip(run.venting()) {
                 table.extend(samples.iter().map(|q| q.map(|x| x as f32)));
                 table.push(vent.map(|x| x as f32));
-                table.push(sheet::rim(samples, cell));
-                table.resize(table.len() + width_used - solved[0] - 2, [0.0; 4]);
+                let (rim, rest) = sheet::rim(samples, cell);
+                table.push(rim);
+                table.push([rest, 0.0, 0.0, 0.0]);
+                table.resize(table.len() + width_used - solved[0] - 3, [0.0; 4]);
             }
             sheet::append_run(&mut table, run, width_used);
         }
@@ -287,7 +289,8 @@ impl SurfGpu {
             settings,
             bytes,
             section_axis: [transect[2], transect[3]],
-            overturning: run.is_some_and(|r| r.strike().is_some()),
+            // Passage time across the closing cavity at the jet speed.
+            splash_duration: jet[1] / jet[0].hypot(strike[3]).max(1.0e-6),
             joins: (0..BODY_LIMIT).filter_map(|id| map.body(id)).any(|body| {
                 matches!(&body.kind, thrum_water_model::BodyKind::Chart(chart)
                     if chart.ends.iter().any(|end| !end.is_brink()))
@@ -295,8 +298,8 @@ impl SurfGpu {
         })
     }
 
-    pub(crate) fn overturning(&self) -> bool {
-        self.overturning
+    pub(crate) fn splash_duration(&self) -> f32 {
+        self.splash_duration
     }
 
     pub(crate) fn has_joins(&self) -> bool {

@@ -13,6 +13,10 @@ const MIPS: u32 = SIDE.ilog2() + 1;
 const MEAN_PASSES: u32 = 2;
 pub(super) const PASSES: u32 = MIPS + MEAN_PASSES + 1;
 const WORKGROUP: u32 = 8;
+// Consecutive columns share a scratch texel. The vertical blur has
+// identical coefficients and addressing for all four components.
+const PACK: u32 = 4;
+const _: () = assert!(SIDE.is_multiple_of(PACK));
 
 pub(super) struct Filter {
     pub(super) texture: wgpu::Texture,
@@ -47,7 +51,10 @@ impl Filter {
         });
         let scratch = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("water caustic horizontal blur"),
-            size: drawn.size(),
+            size: wgpu::Extent3d {
+                width: SIDE / PACK,
+                ..drawn.size()
+            },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -251,7 +258,12 @@ impl Filter {
         pass.set_bind_group(0, &self.bindings[filter_step as usize], &[]);
         pass.set_bind_group(1, frame, &[]);
         let groups = (SIDE >> mip).div_ceil(WORKGROUP);
-        pass.dispatch_workgroups(groups, groups, rungs);
+        let width = if filter_step < 2 {
+            SIDE / PACK
+        } else {
+            SIDE >> mip
+        };
+        pass.dispatch_workgroups(width.div_ceil(WORKGROUP), groups, rungs);
     }
 
     pub(super) fn bytes(&self) -> u64 {
@@ -260,7 +272,7 @@ impl Filter {
             .sum::<u64>()
             * u64::from(RUNGS)
             * 8
-            + u64::from(SIDE).pow(2) * u64::from(RUNGS) * 8
+            + u64::from(SIDE / PACK) * u64::from(SIDE) * u64::from(RUNGS) * 8
             + self.mean.bytes()
     }
 }

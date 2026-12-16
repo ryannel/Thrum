@@ -399,8 +399,14 @@ def wake_summary(frames):
         for frame in timed:
             for label, elapsed in frame['passes_ms'].items():
                 passes.setdefault(label.rsplit(': ', 1)[-1], []).append(elapsed)
+        spans = [frame['whole_timed_gpu_ms'] for frame in timed
+                 if frame.get('whole_timed_gpu_ms') is not None]
+        if any(not math.isfinite(ms) or ms <= 0 for ms in spans):
+            raise ValueError(f'{name}: invalid GPU span')
         summary[name] = {
             'samples': len(group), 'timestamped_samples': len(timed),
+            'span_samples': len(spans),
+            'gpu_span_ms': statistics.median(spans) if spans else None,
             'gpu_ms': statistics.median(frame['gpu_ms'] for frame in timed) if timed else None,
             'completion_upper_ms': statistics.median(frame['completion_upper_ms'] for frame in group),
             'passes_ms': {key: statistics.median(values) for key, values in sorted(passes.items())},
@@ -511,6 +517,14 @@ def showcase_gale_extent():
     return list(extents.pop())
 
 
+def gale_over_budget(row, hz):
+    # A pass sum may include overlapping work. A span can include gaps.
+    # Completion also includes untimed commands, the queue and host work.
+    readings = {'pass_sum_ms': row['gpu_ms'], 'gpu_span_ms': row['gpu_span_ms'],
+                'completion_upper_ms': row['completion_upper_ms']}
+    return {key: ms for key, ms in readings.items() if ms is not None and ms > 1000 / hz}
+
+
 def showcase_gale_pair(take, extent, resolved):
     assert take['target'] == 'mac-metal' and take['capture'] is False
     assert take['extent'] == extent
@@ -543,10 +557,12 @@ def showcase_gale_pair(take, extent, resolved):
         for label, row in (('full', wet), ('absent', absent)):
             if row['timestamped_samples'] < row['samples']:
                 investigations.append(dict(tripwire='missing pass timestamps', phase=phase, arm=label))
-            if max(row['gpu_ms'], row['completion_upper_ms']) > 1000 / 120:
+            if row['span_samples'] < row['timestamped_samples']:
+                investigations.append(dict(tripwire='missing GPU span', phase=phase, arm=label))
+            if over := gale_over_budget(row, 120):
                 hot = sorted(row['passes_ms'].items(), key=lambda pair: pair[1], reverse=True)[:5]
                 investigations.append({
-                    'tripwire': 'one 120 Hz interval', 'phase': phase, 'arm': label,
+                    'tripwire': 'one 120 Hz interval', 'phase': phase, 'arm': label, 'over': over,
                     'largest_passes_ms': dict(hot),
                     'wet_minus_absent_gpu_ms': wet['gpu_ms'] - absent['gpu_ms'],
                     'absent_is_over_on_gpu': absent['gpu_ms'] > 1000 / 120,
@@ -2124,16 +2140,20 @@ def preset_rows(record):
             wet, absent = (pair['phases'][arm][phase] for arm in ('full', 'absent'))
             water_passes = {name: ms for name, ms in wet['passes_ms'].items()
                             if name not in absent['passes_ms']}
-            span = wet['gpu_ms']
+            span = wet['gpu_span_ms']
             rows[device][label] = {
                 'gpu_span_ms': span,
-                'water_absent_gpu_span_ms': absent['gpu_ms'],
+                'water_absent_gpu_span_ms': absent['gpu_span_ms'],
+                'gpu_pass_sum_ms': wet['gpu_ms'],
+                'water_absent_gpu_pass_sum_ms': absent['gpu_ms'],
+                'completion_upper_ms': wet['completion_upper_ms'],
+                'water_absent_completion_upper_ms': absent['completion_upper_ms'],
                 'water_passes_ms': dict(sorted(water_passes.items(), key=lambda pair: -pair[1])),
                 'all_passes_ms': wet['passes_ms'],
-                'beside_display_8_33_ms': span - 1000 / 120,
-                'beside_floor_33_3_ms': span - 1000 / 30,
-                'inside_display': span <= 1000 / 120,
-                'inside_floor': span <= 1000 / 30,
+                'beside_display_8_33_ms': None if span is None else span - 1000 / 120,
+                'beside_floor_33_3_ms': None if span is None else span - 1000 / 30,
+                'inside_display': None if span is None else span <= 1000 / 120,
+                'inside_floor': None if span is None else span <= 1000 / 30,
             }
     return rows
 
@@ -2156,10 +2176,10 @@ def measure_showcase_quality():
                 if 'phases' not in pair:
                     continue
                 wet = pair['phases']['full'][phase]
-                if wet['gpu_ms'] > 1000 / 30:
+                if over := gale_over_budget(wet, 30):
                     hot = sorted(wet['passes_ms'].items(), key=lambda row: -row[1])[:5]
                     investigations.append({
-                        'tripwire': 'the 33.3 ms floor', 'recipe': device, 'phase': phase,
+                        'tripwire': 'the 33.3 ms floor', 'recipe': device, 'phase': phase, 'over': over,
                         'largest_passes_ms': dict(hot),
                         'water_absent_gpu_ms': pair['phases']['absent'][phase]['gpu_ms'],
                     })
@@ -2175,9 +2195,12 @@ def measure_showcase_quality():
         for device, phases in entry['recipes'].items():
             for label, row in phases.items():
                 if isinstance(row, dict) and 'gpu_span_ms' in row:
-                    print(f"{preset:7} {device:10} {label:13} span {row['gpu_span_ms']:6.2f} ms "
-                          f"(absent {row['water_absent_gpu_span_ms']:5.2f}) "
-                          f"display {row['beside_display_8_33_ms']:+6.2f} floor {row['beside_floor_33_3_ms']:+6.2f}")
+                    def ms(field):
+                        value = row[field]
+                        return ' n/a ' if value is None else f'{value:5.2f}'
+                    print(f"{preset:7} {device:10} {label:13} span {ms('gpu_span_ms')} ms "
+                          f"(absent {ms('water_absent_gpu_span_ms')}) sum {ms('gpu_pass_sum_ms')} "
+                          f"completion upper {ms('completion_upper_ms')} ms")
     if failures:
         raise SystemExit(f'Unqualified preset records at {path.relative_to(ROOT)}: {failures}')
     return summary

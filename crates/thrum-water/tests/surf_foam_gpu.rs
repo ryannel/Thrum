@@ -25,6 +25,10 @@ fn beach(gains: [f64; 4], surf: SurfProfile) -> Map {
             .collect(),
     )
     .expect("plane bed");
+    from_bed(bed, gains, surf)
+}
+
+fn from_bed(bed: Bed, gains: [f64; 4], surf: SurfProfile) -> Map {
     let mut map = Map::prepare(
         bed,
         vec![Body {
@@ -190,6 +194,7 @@ fn resolved_lip_receives_submerged_air() {
     let phase = 0.56 - TAU / 40.0 * (point[0] + lag);
     if let Some(totals) = measure(&map, wave(0.85, phase)) {
         assert!(totals.added_air > 0.0002 * totals.baseline, "{totals:?}");
+        collapsing_pocket();
     }
 }
 
@@ -210,4 +215,77 @@ fn calm_and_omitted_waves_make_no_shore_birth() {
                     && movement[3] == 0.0)
         );
     }
+}
+
+// The solved pocket is narrower than a crest cell. Check the source
+// integrated across it against the solver's air volume per metre of crest.
+fn collapsing_pocket() {
+    let floor = (0..=120)
+        .map(|i| ((f64::from(i) - 106.0) * 0.22).clamp(-9.0, -1.3))
+        .collect::<Vec<_>>();
+    let bed = Bed::new([-100.0, -16.0], 1.0, [121, 33], floor.repeat(33)).expect("reef");
+    let mut wave = Component {
+        wave_vector: [0.05444, 0.0],
+        phase: 0.0,
+        amplitude: 2.08,
+    };
+    let section = BreakerSection::from_swell(&bed, 0.0, [-100.0, 0.0], [20.0, 0.0], wave)
+        .expect("sloping reef");
+    let run = section.breaker().expect("shoaling run");
+    let dt = Fixture::STEP.as_secs_f64();
+    let period = TAU / wave.frequency();
+    let interval = period / f64::from(u32::try_from(run.venting().len() - 1).expect("small table"));
+    let (row, [expected, centre, sigma, _]) = run
+        .venting()
+        .enumerate()
+        .max_by(|a, b| a.1[0].total_cmp(&b.1[0]))
+        .expect("cavity vents");
+    let at = (f64::from(u32::try_from(row).expect("valid row")) + 0.5) * interval;
+    assert!(at > run.strike().expect("contact")[0] && expected > 1.);
+    wave.phase = -wave.wave_vector[0] * (run.grid().0 - 100.0) - wave.frequency() * (at - dt);
+    let map = from_bed(
+        bed,
+        [1., 0., 0., 0.],
+        SurfProfile {
+            section,
+            ..Default::default()
+        },
+    );
+    let mut fixture = Fixture::new_foam(map, Some(wave), [0.0; 2]).expect("same device");
+    fixture.draw(0);
+    fixture.draw(1);
+    let (witness, parcels) = fixture.foam_parcels();
+    let spacing = f64::from(witness.spacing[0]);
+    let [x0, z0] = witness.origins[0][0].map(f64::from);
+    let mut rate = 0.0;
+    let mut moment = 0.0;
+    for z in 0..witness.active_side {
+        let across = z0 + spacing * (f64::from(z) + 0.5);
+        if !(0.0..spacing).contains(&across) {
+            continue;
+        }
+        for x in 0..witness.active_side {
+            let s = x0 + spacing * (f64::from(x) + 0.5) + 100.0;
+            if (s - centre).abs() > 4.0 * (sigma + spacing) {
+                continue;
+            }
+            let [stocks, movement] = parcels[(z * witness.side + x) as usize];
+            let air = -(-f64::from(stocks[0])).ln_1p() / dt;
+            let film = f64::from(movement[3]);
+            // Eliminate the common distributed loss. Its small neighbour
+            // redistribution and the finite receiving cells set the tolerance.
+            let gas = spacing * 0.12 * (air - 0.22 * film) / (1.0 - 0.38 * 0.22);
+            rate += gas;
+            moment += gas * s;
+        }
+    }
+    assert!(
+        (rate - expected).abs() < 0.05 * expected,
+        "{rate} vs {expected} at {at}, sigma {sigma}"
+    );
+    assert!(
+        (moment / rate - centre).abs() < spacing,
+        "gas centroid {} vs {centre}",
+        moment / rate
+    );
 }

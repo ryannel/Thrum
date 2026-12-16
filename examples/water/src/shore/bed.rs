@@ -321,7 +321,7 @@ pub(super) fn forcing(site: Site) -> thrum_sea_model::Forcing {
             vec![Swell {
                 significant_height: 5.88,
                 wavelength: 9.81 * 8.6 * 8.6 / TAU,
-                direction: TAU - 2.40,
+                direction: 2.40,
             }],
         ),
         Site::Sea => (
@@ -345,10 +345,25 @@ pub(super) fn forcing(site: Site) -> thrum_sea_model::Forcing {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn compare_wet_columns(map: &Map) {
+        for j in -99..=72 {
+            for i in -67..=67 {
+                let p = [
+                    f64::from(i) * 0.25,
+                    f64::from(j) * 0.5 + f64::from(i % 3) * 0.125,
+                ];
+                let full = map.sample(p).filter(|q| q.depth > 0.);
+                assert_eq!(map.wet_sample(p), full, "{p:?}");
+            }
+        }
+        assert!(map.wet_sample([f64::NAN, 0.]).is_none());
+    }
+
     #[test]
     fn walk_has_connected_shores_and_conserves_each_surveyed_discharge() {
         for site in [Site::Lake, Site::Sea, Site::River] {
             let (mut map, rating) = prepare(site, None).expect("water walk");
+            compare_wet_columns(&map);
             let body = map.body(0).unwrap();
             if site.ocean() {
                 assert!(body.fetch >= forcing(site).fetch);
@@ -450,6 +465,7 @@ mod tests {
                 let start = map.row(0, point).level;
                 let rise = rating.route(initial, 4.0, 4.0 * 116.0).unwrap();
                 map.set_gauge(0, rise.gauge_m).unwrap();
+                compare_wet_columns(&map);
                 let high = map.row(0, point).level;
                 let wet = storage(&map);
                 assert!(
@@ -459,6 +475,7 @@ mod tests {
                 );
                 let drained = rating.route(rise.gauge_m, 60.0, 0.0).unwrap();
                 map.set_gauge(0, drained.gauge_m).unwrap();
+                compare_wet_columns(&map);
                 let low = map.row(0, point).level;
                 let wet = storage(&map);
                 assert!(

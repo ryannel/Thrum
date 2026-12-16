@@ -3587,3 +3587,5 @@ thrum-water	prepare::mesh::tests::both_densities_cover_every_ring_cell_once_and_
 thrum-water	surf::sheet::aperture::tests::the_rolling_lip_shades_the_trough_until_it_opens	cpu	workspace	crates/thrum-water/src/surf/sheet/aperture.rs
 thrum-water	underwater::lens_admission::a_remote_high_lake_does_not_submerge_a_sea_lens	cpu	workspace	crates/thrum-water/src/underwater/lens_admission.rs
 thrum-water	underwater::rest::tests::lens_cells_change_ring_with_the_raster_and_keep_the_row_stride	cpu	workspace	crates/thrum-water/src/underwater/rest.rs
+thrum-water	foam::gpu::tests::held_contacts_survive_discard_and_keep_distinct_spray_slots	cpu	workspace	crates/thrum-water/src/foam/gpu/tests.rs
+thrum-water	interaction::regions::schedule::window_labels::window_labels_full_river_keeps_the_requested_stage_and_deadline	cpu	workspace	crates/thrum-water/src/interaction/regions/schedule/window_labels.rs

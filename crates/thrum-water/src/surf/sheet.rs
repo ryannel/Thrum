@@ -45,7 +45,8 @@ pub(super) fn append_run(
     clippy::cast_possible_truncation,
     reason = "section texture uses single precision"
 )]
-pub(super) fn rim(row: &[Station], spacing: f64) -> [f32; 4] {
+pub(super) fn rim(row: &[Station], spacing: f64) -> ([f32; 4], f32) {
+    let mut rest = 0.0;
     let mut rim = [0.0; 4];
     for (i, p) in row.windows(3).enumerate() {
         let a = p[0][0] - spacing - p[1][0];
@@ -59,6 +60,7 @@ pub(super) fn rim(row: &[Station], spacing: f64) -> [f32; 4] {
         };
         let speed = sample(2);
         if speed > rim[2] {
+            rest = ((i + 1) as f64 + u) * spacing;
             rim = [
                 (i + 1) as f64 * spacing + sample(0) + u * spacing,
                 sample(1),
@@ -67,7 +69,7 @@ pub(super) fn rim(row: &[Station], spacing: f64) -> [f32; 4] {
             ];
         }
     }
-    rim.map(|v| v as f32)
+    (rim.map(|v| v as f32), rest as f32)
 }
 
 /// Height and along-section velocity of the first surface seen from above.
@@ -192,9 +194,11 @@ mod tests {
             rim(&row, 1.0)
         };
         for offset in [-0.8, -0.5, -0.42, 0.0, 0.17, 0.69] {
-            assert_eq!(arc(offset), [7.0, 1.0, 8.0, -3.0]);
+            let (edge, rest) = arc(offset);
+            assert_eq!(edge, [7.0, 1.0, 8.0, -3.0]);
+            assert!((f64::from(rest) - (4.0 - offset)).abs() < 1e-6);
         }
-        assert_eq!(rim(&[[0.0; 4]; 12], 1.0), [0.0; 4]);
+        assert_eq!(rim(&[[0.0; 4]; 12], 1.0), ([0.0; 4], 0.0));
     }
     #[test]
     fn a_fold_sees_the_first_exit_and_the_flat_sea_has_none() {
