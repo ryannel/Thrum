@@ -342,8 +342,10 @@ fn craft_and_floats_appear_and_move_in_ray_structure_without_water_surface() {
 
     let old_hull_point = [0.0_f32, 0.25, 0.0];
     let new_hull_point = [7.0_f32, 0.25, 0.0];
+    let float1_point = [-5.0_f32, 0.35, 2.0];
     let old_pixel = project_pixel(old_hull_point);
     let new_pixel = project_pixel(new_hull_point);
+    let float1_pixel = project_pixel(float1_point);
     let sky_miss_pixel = [0, 0];
 
     let miss_rgba = pixel_rgba(&frame1.rgba, sky_miss_pixel);
@@ -358,7 +360,14 @@ fn craft_and_floats_appear_and_move_in_ray_structure_without_water_surface() {
         "traced view on open water beside craft must show a miss"
     );
 
-    let answers1 = trace_rays(&host, &[pixel_ray(old_pixel), pixel_ray(new_pixel)]);
+    let answers1 = trace_rays(
+        &host,
+        &[
+            pixel_ray(old_pixel),
+            pixel_ray(new_pixel),
+            pixel_ray(float1_pixel),
+        ],
+    );
     let expected_dist1 = glam::Vec3::from_array(cam_pos)
         .distance(glam::Vec3::from_array(old_hull_point));
     assert_eq!(answers1[0].0, 1, "ray through craft hull must hit");
@@ -371,6 +380,18 @@ fn craft_and_floats_appear_and_move_in_ray_structure_without_water_surface() {
     assert_eq!(
         answers1[1].0, 0,
         "ray through open water beside craft must miss (water surface not in structure)"
+    );
+    let expected_float1_dist =
+        glam::Vec3::from_array(cam_pos).distance(glam::Vec3::from_array(float1_point));
+    assert_eq!(answers1[2].0, 1, "ray through float1 must hit");
+    assert_eq!(
+        answers1[2].1, instances1[1].slot,
+        "float1 ray hit must match float1 instance"
+    );
+    assert!(
+        (answers1[2].2 - expected_float1_dist).abs() < 1.5,
+        "float1 hit distance {} should match camera-to-float1 distance {expected_float1_dist}",
+        answers1[2].2
     );
 
     // Move craft by 7.0 m (> its ~5.2 m length) and verify in the VERY FIRST frame that draws it there.

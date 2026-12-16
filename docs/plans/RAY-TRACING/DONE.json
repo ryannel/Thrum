@@ -719,8 +719,8 @@
           "ask": "Each needs a yes. 1. Do the water and the craft-and-floats draw each prepare a candidate from a shared borrow of their accepted state, writing only resources the candidate owns? 2. Is each one's commit infallible, with every fallible step, GPU error scopes included, finished before it? 3. Does a dropped candidate leave the water's accepted resources, its histories and its mirror views as they were? 4. Is the ordinary `rebuild` path of both unchanged for a scene with no ray demand?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP9/WP9.1-admission.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RAY-TRACING/WP9-review.md"
         },

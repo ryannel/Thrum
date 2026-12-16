@@ -1226,6 +1226,7 @@ impl Water {
     fn install_prepared(
         &mut self,
         prepared: prepare::Prepared,
+        reset_query: bool,
         PreviousReport {
             interaction,
             foam,
@@ -1235,6 +1236,9 @@ impl Water {
         if let Some(mailbox) = &self.query
             && prepared.query.is_some()
         {
+            if reset_query {
+                mailbox.reset_readback();
+            }
             mailbox.set_rain_tracks(prepared.map.as_ref());
         }
         if let Some(tap) = &self.lens_tap
@@ -1356,7 +1360,7 @@ impl SceneContribution for Water {
                     water.apply_quality();
                 }
                 water.carried = None;
-                water.install_prepared(prepared, previous_report);
+                water.install_prepared(prepared, true, previous_report);
             },
         )
         .with_effect_draw_targets(draw_targets))
@@ -1425,8 +1429,9 @@ impl SceneContribution for Water {
             self.apply_quality();
         }
         let carried = self.carried.take().map(|state| *state);
+        let reset_query = !carried.as_ref().is_some_and(prepare::Carried::has_query);
         let (prepared, previous_report) = self.prepare_state(surface, self.profile, carried)?;
-        self.install_prepared(prepared, previous_report);
+        self.install_prepared(prepared, reset_query, previous_report);
         Ok(())
     }
     fn stage_reprepare(&mut self, sun_path: Option<&mut thrum_render::sun_path::SunPathProvider>) {

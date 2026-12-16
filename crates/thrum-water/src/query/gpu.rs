@@ -642,7 +642,6 @@ impl Readback {
                 coarse.as_ref(),
             )
         });
-        mailbox.reset_readback();
         Self {
             mailbox,
             plain,

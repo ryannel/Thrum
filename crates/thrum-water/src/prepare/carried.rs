@@ -21,6 +21,12 @@ pub(crate) struct Carried {
     pub(in crate::prepare) foam: Option<Foam>,
 }
 
+impl Carried {
+    pub(crate) fn has_query(&self) -> bool {
+        self.query.is_some()
+    }
+}
+
 impl Prepared {
     /// Release presentation and keep the tick's state for the next preparation.
     pub(crate) fn into_carried(self) -> Carried {

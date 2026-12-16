@@ -17,12 +17,16 @@ fn water_scene_admits_ray_structure_fallback_resize_and_device_replacement() {
             ContributionCandidate, ContributionFrame, ContributionPasses, SceneContribution,
             SceneContributions, SceneSurface,
         },
+        extract::SourceTick,
         present::SurfaceProfile,
-        runtime::{FrameConfig, FrameError, FrameHost, SurfaceOutput},
+        runtime::{FrameConfig, FrameError, FrameHost, FrameWorld, SurfaceOutput},
         synthetic::{OUTPUT_FORMAT, SyntheticScene},
     };
     use thrum_test_support::{Profile, Restriction, wait};
-    use thrum_water::{Optics, Profile as WaterProfile, Water};
+    use thrum_water::{
+        Optics, Profile as WaterProfile, Water,
+        query::{BodyQuery, QueryLimits, QueryPoint},
+    };
     use thrum_water_model::{Bed, Body as WaterBody, BodyKind, Map, Stage};
     use water_scene::floating::{Body, CraftAndFloats, Hull};
 
@@ -141,6 +145,10 @@ fn water_scene_admits_ray_structure_fallback_resize_and_device_replacement() {
             omit_waves: true,
             scene_mirror: true,
             optics: Some(Optics::default()),
+            query: Some(QueryLimits {
+                points: 64,
+                max_age: 3,
+            }),
             ..WaterProfile::default()
         };
         let water = Water::mapped(
@@ -150,13 +158,14 @@ fn water_scene_admits_ray_structure_fallback_resize_and_device_replacement() {
         )
         .expect("water");
         let report = water.report();
+        let mailbox = water.query_mailbox().expect("water query mailbox");
         let bodies = vec![
             Body::new(0, Hull::Craft, [0.0, 0.0], 0.0, 0.0),
             Body::new(1, Hull::Float, [-4.0, 2.0], 0.0, 0.0),
             Body::new(2, Hull::Float, [4.0, -2.0], 0.0, 0.0),
         ];
         let (_fleet, draw) = CraftAndFloats::new(bodies, water.optics_bodies());
-        (water, draw, report)
+        (water, draw, report, mailbox)
     };
 
     let make_output = |device: &wgpu::Device, extent: [u32; 2]| {
@@ -256,10 +265,11 @@ fn water_scene_admits_ray_structure_fallback_resize_and_device_replacement() {
     let resized_extent = [128, 72];
     let (device, queue, caps) = make_device(1);
 
-    // 1. Admitted scene structure alone with mirror view, extent resize, and device replacement.
+    // 1. Admitted scene structure alone with mirror view, body queries, dropped candidate,
+    // extent resize, and device replacement.
     {
         let mut host = make_host(&caps, &queue, initial_extent, true);
-        let (water, draw, report) = make_water_and_fleet();
+        let (water, draw, report, mailbox) = make_water_and_fleet();
         host.attach_scene_contribution(Box::new(SceneContributions::new(vec![
             draw,
             Box::new(water),
@@ -288,6 +298,55 @@ fn water_scene_admits_ray_structure_fallback_resize_and_device_replacement() {
                 .submitted_mirrors
                 .is_some(),
             "mirror view must be active with ray demand"
+        );
+        let endpoint = host.world().source();
+        let use_endpoint = SourceTick {
+            tick: endpoint.tick + 1,
+            ..endpoint
+        };
+        mailbox.post(
+            endpoint,
+            vec![BodyQuery {
+                id: 1,
+                generation: 1,
+                points: vec![QueryPoint {
+                    position: [0.0, 0.0],
+                    radius: 0.25,
+                    use_tick: use_endpoint.tick,
+                }],
+            }],
+        );
+        host.ask_tick_stage().expect("water query tick stage");
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("query readback");
+
+        // Prepare and drop a traced candidate on the already-accepted Water (stale epoch):
+        // accepted QueryMailbox answers, mirror views, and WaterReport must survive untouched.
+        assert!(
+            !host
+                .resize_scene_surface_if(resized_extent, || false)
+                .expect("aborted resize must not fail"),
+            "stale epoch must drop the candidate without publishing"
+        );
+        let answers = mailbox.drain(use_endpoint, Duration::from_millis(17));
+        assert_eq!(
+            answers.len(),
+            1,
+            "dropped candidate must preserve accepted GPU query answers in QueryMailbox"
+        );
+        assert_eq!(answers[0].id, 1);
+        assert!(
+            answers[0].points.len() == 1 && answers[0].points[0].surface.sample.height.is_finite(),
+            "accepted GPU query height must survive a dropped candidate"
+        );
+        assert!(
+            report
+                .lock()
+                .expect("water report")
+                .submitted_mirrors
+                .is_some(),
+            "accepted mirror view report must survive a dropped candidate"
         );
 
         // Change extent with ray demand: keeps mirror view and ray structure.
@@ -357,7 +416,7 @@ fn water_scene_admits_ray_structure_fallback_resize_and_device_replacement() {
     // 2. Ordinary rebuild path with no ray request vs. failed traced attempt (`PreparationFailed`).
     let control_rgba = {
         let mut host = make_host(&caps, &queue, initial_extent, false);
-        let (water, draw, report) = make_water_and_fleet();
+        let (water, draw, report, _mailbox) = make_water_and_fleet();
         let hooks = Arc::new(Mutex::new(Vec::new()));
         let probe = Probe {
             hooks: Arc::clone(&hooks),
@@ -393,7 +452,7 @@ fn water_scene_admits_ray_structure_fallback_resize_and_device_replacement() {
     // 3. Failed traced attempt: reports `PreparationFailed`, water still draws, bytes equal control.
     {
         let mut host = make_host(&caps, &queue, initial_extent, true);
-        let (water, draw, report) = make_water_and_fleet();
+        let (water, draw, report, _mailbox) = make_water_and_fleet();
         let hooks = Arc::new(Mutex::new(Vec::new()));
         let fault = Probe {
             hooks: Arc::clone(&hooks),
