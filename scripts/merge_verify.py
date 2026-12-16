@@ -12,6 +12,7 @@ import sys
 import tempfile
 import tomllib
 
+import device_tests
 import verification_admission
 import module_build_cache
 import merge_check_archive
@@ -402,8 +403,23 @@ def linked_binary(path):
             and path.is_file() and path.stat().st_mode & 0o111)
 
 
-def test_outputs(debug):
-    """Find linked test units without evicting their library or build script inputs."""
+def device_only_names(checkout):
+    """A retention hint only. The runner always discovers and checks its own harness."""
+    try:
+        cases = device_tests.load(checkout)
+    except (OSError, ValueError):
+        return set()
+    # Match the workspace selector. Empty and ignored-only targets still
+    # link on CPU. Cargo selects a target name across all packages.
+    def names(device):
+        selected = device_tests.select(cases, "workspace", device=device)
+        return {binary.partition("::")[2] for binary, _ in selected if "::" in binary and "/" not in binary}
+
+    return {f"test-integration-test-{name}.json" for name in names(True) - names(False)}
+
+
+def test_outputs(debug, device_only):
+    """Evict device-only executables first, then other test units by age."""
     build = debug / "build"
     deps = debug / "deps"
     for directory in (build, deps):
@@ -413,9 +429,11 @@ def test_outputs(debug):
     for fingerprint in build.glob("*/*/fingerprint/test-*.json"):
         unit = fingerprint.parents[1]
         if unit.resolve() == unit and any(linked_binary(path) for path in (unit / "out").glob("*")):
-            yield unit
+            yield fingerprint.name not in device_only, unit.stat().st_mtime_ns, unit
     # Older stable Cargo stores linked executables in one dependencies directory.
-    yield from (path for path in deps.glob("*") if linked_binary(path))
+    for path in deps.glob("*"):
+        if linked_binary(path):
+            yield True, path.stat().st_mtime_ns, path
 
 
 def eviction_group(path):
@@ -470,16 +488,18 @@ def trim(checkout, retained):
     # Incremental is off for verification. Prefer the common host/Wasm
     # libraries to example and test links.
     real_directory(debug)
-    tests = sorted(set(test_outputs(debug)), key=lambda path: (path.stat().st_mtime_ns, path))
     # Prefer retaining the native test links over rendered docs and the
     # optional Cargo products of Nextest setup scripts and test subprocesses.
     # Earlier probes stored a separate dependency graph per documented crate.
-    for path in (target / "sdk-rustdoc", debug / "incremental", debug / "examples", target / "doc",
-                 target / "nextest-cargo"):
+    # The game refusal drills now run only in workspace-tests.
+    for path in (target / "game-rules-tests", target / "sdk-rustdoc", debug / "incremental",
+                 debug / "examples", target / "doc", target / "nextest-cargo"):
         if retained > CAP and (path.exists() or path.is_symlink()):
             evict(eviction_group(path))
             retained = retained_bytes(checkout)
-    retained = trim_tests(checkout, tests, retained)
+    if retained > CAP:
+        ranked = sorted(test_outputs(debug, device_only_names(checkout)))
+        retained = trim_tests(checkout, dict.fromkeys(path for _, _, path in ranked), retained)
     for path in (target / "wasm32-unknown-unknown", target):
         if retained <= CAP:
             break

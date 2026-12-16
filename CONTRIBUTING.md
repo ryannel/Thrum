@@ -215,8 +215,9 @@ at a time. Every check reruns its guards and selected tests. Cargo decides which
 
 Admission reserves 14 GiB for build growth above a 30 GB free-space floor, with room for a measured full-debug
 check alongside any retained artifacts. When the cache exceeds 18 GiB, cleanup
-first drops expendable outputs and retains common Cargo products where they fit. An interrupted run or
-disk pressure can still require a reset. The command logs the candidate, merge base, disk accounting and
+drops obsolete SDK outputs and other disposable products. Among linked test units it then prefers to
+discard device-only integration targets, followed by other executables in order of age. Shared names and
+ignored-only targets stay in the latter group. An interrupted run or disk pressure can still require a reset. The command logs the candidate, merge base, disk accounting and
 the reason for cleanup or fallback. A busy cache, insufficient space, local changes or different checkout
 inputs send verification to the caller's worktree. Both routes use line tables when neither the dev nor the test
 profile sets a debug level. An explicit setting leaves Cargo to resolve the debug levels and their inheritance.

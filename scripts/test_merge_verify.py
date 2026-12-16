@@ -388,6 +388,41 @@ os.kill(os.getppid(), signal.SIGKILL)
         self.assertFalse(rustdoc.exists())
         self.assertTrue((test_unit / "out/it-0123456789abcdef").is_file())
 
+    def test_trims_main_drills_and_device_links_before_older_cpu_targets(self):
+        self.assert_check(self.run_check(FIXTURE_PRODUCTS="full"), 0, "cold")
+        inventory = self.checkout / ".config/device-tests.tsv"
+        inventory.parent.mkdir()
+        inventory.write_text("common::it\tcheck\tcpu\tworkspace\tc.rs\n"
+                             "other::it\tcheck\tdevice\tworkspace\td.rs\n"
+                             "other::soak\tcheck\tdevice\tignored:workspace\td.rs\n"
+                             "other::probe\tcheck\tdevice\tfeature:other:probe\td.rs\n"
+                             "common::draw\tcheck\tdevice\tworkspace\td.rs\n")
+        cpu = self.target / "debug/build/common/0123456789abcdef"
+        device = cpu.with_name("fedcba9876543210")
+        shutil.copytree(cpu, device)
+        fingerprint = device / "fingerprint/test-integration-test-it.json"
+        fingerprint.rename(fingerprint.with_name("test-integration-test-draw.json"))
+        os.utime(cpu, (1, 1))
+        old = self.target / "game-rules-tests"
+        old.mkdir()
+        (old / "fixture").write_bytes(b"x" * (1024 * 1024))
+        cap = verify.retained_bytes(self.checkout) - 512 * 1024
+
+        with patch.object(verify, "CAP", cap):
+            retained = verify.trim(self.checkout, verify.retained_bytes(self.checkout))
+        self.assertLessEqual(retained, cap)
+        self.assertFalse(old.exists())
+        self.assertTrue(device.is_dir())
+        self.assertTrue(cpu.is_dir())
+
+        self.assertEqual({"test-integration-test-draw.json"}, verify.device_only_names(self.checkout))
+        with patch.object(verify, "CAP", retained - 512 * 1024):
+            self.assertLessEqual(verify.trim(self.checkout, retained), verify.CAP)
+        self.assertFalse(device.exists())
+        self.assertTrue((cpu / "out/it-0123456789abcdef").is_file())
+        inventory.write_text("malformed\n")
+        self.assertEqual(set(), verify.device_only_names(self.checkout))
+
     def test_trims_nextest_cargo_products_before_workspace_test_units(self):
         self.assert_check(self.run_check(FIXTURE_PRODUCTS="full"), 0, "cold")
         test_unit = self.target / "debug/build/common/0123456789abcdef"
