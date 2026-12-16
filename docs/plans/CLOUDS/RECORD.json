@@ -5301,7 +5301,33 @@
     },
     "WP52": {
       "definitions": "868c6d95d6a473e3bd9321f0d67d272da0ecd6a6d05a100dbc38b0bd6c5c1a59",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "e4ae993795c926f0b94b3a6b6823a9c0c6ea7972",
+          "review": ".orchestrate/evidence/CLOUDS/WP52-review.md",
+          "items": {
+            "WP52.1": "pass",
+            "WP52.2": "pass",
+            "WP52.3": "pass",
+            "WP52.4": "pass"
+          },
+          "summary": "WP52 passes. Matched single-contributor controls on the integrated build (`ce66d471e`) correctly isolated the three post-WP47 visual defects to outer optical-thickness and perimeter lighting (`PLUME_EDGE_FLOOR`, `[0.49, 0.95]` weak-profile threshold clamping, collapsed distant `fine_weight`, and ungated perimeter scatter/ambient in `cloud_valley_low_source`) and smooth interior shading, rather than sparse temporal reconstruction or coarse weather-volume voxels. Packing the already-computed `b8`/`b20`/`b50` Worley billow octaves into `shape_noise.rgba` (`9,586,980` B unchanged, zero extra texture reads), feathering weak fringes without `PLUME_EDGE_FLOOR`, and gating sunset perimeter light by solar exposure while modulating interior billow relief and crevice self-shadowing deliver feathery daylight wisps with visible sky openings, multi-scale cauliflower relief in thick daylight and sunset bodies, and sunward-only sunset rims with warm translucent undersides on both Metal and portable Chrome WebGPU (`0.68\u20131.20 / 255` cross-target MAE, `0` overloads/clamps) without adding GPU cost over `BILLOW_DETAIL=0`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 32534627,
+            "output": 103317,
+            "turns": 1
+          },
+          "at": "2026-12-16T18:57:56Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
@@ -5328,6 +5354,13 @@
           "output": 568445,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "e4ae993795c926f0b94b3a6b6823a9c0c6ea7972",
+        "review": ".orchestrate/evidence/CLOUDS/WP52-review.md",
+        "checked": "0a85db8f76d8471fef1ead38e364c551ffb03181",
+        "at": "2026-12-16T18:57:56Z"
       }
     },
     "WP53": {

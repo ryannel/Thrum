@@ -2780,7 +2780,7 @@
     {
       "id": "WP52",
       "name": "Thin wisps break up and thick clouds show layered relief",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "Horizon Forbidden West: Burning Shores for overlapping billows and delicate margins, Red Dead Redemption 2 for relief in low Sun. Compare natural cumulus for variation through thin and thick areas at held exposure. Judge the unmarked moving sky in words at player size. Keep WP47\u2019s production cost at default quality.",
       "items": [
@@ -2791,8 +2791,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP52/WP52.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP52-review.md"
         },
         {
           "id": "WP52.2",
@@ -2801,8 +2801,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP52/WP52.md; .orchestrate/evidence/CLOUDS/WP52/metal/realtime/descent-on-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP52/metal/realtime/walk-on-unmarked.mp4",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP52-review.md"
         },
         {
           "id": "WP52.3",
@@ -2811,8 +2811,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP52/WP52.md; .orchestrate/evidence/CLOUDS/WP52/chrome/realtime/descent-rt-unmarked.mp4; .orchestrate/evidence/CLOUDS/WP52/chrome/realtime/walk-rt-unmarked.mp4",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP52-review.md"
         },
         {
           "id": "WP52.4",
@@ -2821,8 +2821,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CLOUDS/WP52/WP52.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CLOUDS/WP52-review.md"
         }
       ],
       "failed_reviews": 0,
