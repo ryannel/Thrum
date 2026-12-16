@@ -31,8 +31,8 @@ impl Snapshot {
         heads: &[f64; N],
         flooding: f64,
         moments: [f64; 2],
-        vertical: &mut f64,
-        angular: &mut [f64; 2],
+        (vertical, angular): (&mut f64, &mut [f64; 2]),
+        ground: Option<super::berth::Ground>,
     ) -> Reaction {
         let mass = EMPTY_KG + flooding;
         let liquid_cg = FLOOR + 0.5 * self.depth;
@@ -74,6 +74,7 @@ impl Snapshot {
         }
         *vertical += dt * (reaction.force / mass - GRAVITY);
         self.bottom += dt * *vertical;
+        let mut inverse = [1. / mass, 0., 0.];
         for i in 0..2 {
             let dry_length: f64 = [3.2, 1.6][i];
             let wet_length: f64 = [3.0, 1.4][i];
@@ -82,8 +83,13 @@ impl Snapshot {
             let end = [2.04_f64.powi(2) + 0.085, 0.14][i] + (kg - 0.705).powi(2);
             let wet = (wet_length.powi(2) + self.depth.powi(2)) / 12.0 + (kg - liquid_cg).powi(2);
             let inertia = (EMPTY_KG - ends::TANKS_KG) * dry + ends::TANKS_KG * end + flooding * wet;
+            inverse[1 + i] = 1. / inertia;
             angular[i] += dt * torque[i] / inertia;
             self.angles[i] += dt * angular[i];
+        }
+        if let Some(bed) = ground {
+            // The bed, not the surrounding water, takes this impulse.
+            bed.support(self, vertical, angular, inverse);
         }
         reaction
     }

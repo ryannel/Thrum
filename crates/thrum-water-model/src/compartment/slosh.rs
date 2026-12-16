@@ -2,7 +2,12 @@
 //! The existing compartment owns all volume. Only nonconstant modes are
 //! evolved here, so adding a pulse cannot deposit a second copy of it.
 use super::{Compartment, GRAVITY, WaterError};
+mod cylinder;
+mod impulse;
+mod step;
+pub use cylinder::CylindricalSlosh;
 use std::f64::consts::PI;
+use step::Step;
 
 // Resolve both dimensions. The zero mode belongs to the inventory.
 const MODES: usize = 6;
@@ -16,6 +21,11 @@ pub struct SurfaceTransfer {
     pub volume_m3: f64,
     /// Downward velocity on arrival, in m/s.
     pub downward_mps: f64,
+    /// Velocity parallel to the floor, in local x,z metres per second.
+    pub planar_mps: [f64; 2],
+    /// Depth of application below the free surface in metres. A free
+    /// jet arrives at the surface. An immersed inflow acts at its port.
+    pub immersion_m: f64,
     /// Standard deviation of the initial footprint, in metres.
     pub radius_m: f64,
 }
@@ -92,14 +102,11 @@ impl RectangularSlosh {
             || seconds <= 0.0
             || (x * z - liquid.area).abs() > 1e-10 * liquid.area
             || pulses.iter().any(|p| {
-                !p.volume_m3.is_finite()
-                    || !p.downward_mps.is_finite()
-                    || !p.radius_m.is_finite()
-                    || p.radius_m < 0.0
+                !p.valid()
                     || p.position
-                        .iter()
+                        .into_iter()
                         .zip(self.extent)
-                        .any(|(v, e)| !v.is_finite() || v.abs() > 0.5 * e)
+                        .any(|(v, e)| v.abs() > 0.5 * e)
             })
         {
             return Err(WaterError::new(
@@ -116,68 +123,19 @@ impl RectangularSlosh {
                 continue;
             }
             through += pulse.volume_m3.abs();
-            // The product cosine basis satisfies no normal flow at all
-            // four walls. The footprint is a reflected Gaussian.
-            let [a, b] = std::array::from_fn(|i| basis(pulse.position[i] / self.extent[i] + 0.5));
-            let displacement = pulse.volume_m3 / liquid.area;
-            for (row, [u, _]) in next.iter_mut().zip(a) {
-                for (mode, [v, _]) in row.iter_mut().zip(b) {
-                    if mode.k == 0.0 {
-                        continue;
-                    }
-                    let dv =
-                        displacement * u * v * (-0.5 * (mode.k * pulse.radius_m).powi(2)).exp();
-                    mode.height += dv;
-                    mode.potential -= dv * pulse.downward_mps;
-                }
+            if limit > 0. {
+                pulse.inject(&mut next, self.extent, h);
             }
         }
-        let mut bound = 0.0;
-        for (i, (mode, old)) in next
-            .iter_mut()
-            .flatten()
-            .zip(self.modes.iter().flatten())
-            .enumerate()
-            .skip(1)
-        {
-            mode.last = old.height;
-            if limit <= 0.0 {
-                mode.height = 0.0;
-                mode.potential = 0.0;
-                continue;
-            }
-            // Exact rotation of (surface height, surface potential) with
-            // frozen depth. The potential is minus the pressure impulse
-            // divided by density. Its derivative is -g times elevation.
-            let d = mode.k * (mode.k * h).tanh();
-            let omega = (GRAVITY * d).sqrt();
-            let (s, c) = (omega * seconds).sin_cos();
-            let sinc = s / omega;
-            let equilibrium = -arm(i, self.extent)
+        let modes = Step::new(seconds, liquid, through, 2. / x + 2. / z);
+        modes.evolve(&self.modes, &mut next, |a, b| {
+            let equilibrium = -arm(a * MODES + b, self.extent)
                 .into_iter()
                 .zip(slope)
                 .map(|(r, rise)| r * rise)
                 .sum::<f64>();
-            let [eta, phi] = [mode.height - equilibrium, mode.potential];
-            let wetted_per_volume = 1.0 / h + 2.0 / x + 2.0 / z;
-            let loss = (2e-6 * omega).sqrt() * wetted_per_volume + 2e-6 * mode.k * mode.k;
-            let decay = (-seconds * loss - through / liquid.volume).exp();
-            mode.height = equilibrium + (c * eta + d * sinc * phi) * decay;
-            mode.potential = (c * phi - GRAVITY * sinc * eta) * decay;
-            if !mode.potential.is_finite() || !mode.height.is_finite() {
-                return Err(WaterError::new("slosh", "unrepresentable surface transfer"));
-            }
-            bound += mode.height.abs() * norm(i / MODES) * norm(i % MODES);
-        }
-        // Limit the whole perturbation, never individual crests or troughs.
-        // This preserves zero mean even at the last wet tick.
-        if bound > limit {
-            let ratio = limit / bound;
-            for mode in next.iter_mut().flatten() {
-                mode.height *= ratio;
-                mode.potential *= ratio;
-            }
-        }
+            (equilibrium, norm(a) * norm(b))
+        })?;
         self.modes = next;
         Ok(())
     }
@@ -341,6 +299,7 @@ mod tests {
             volume_m3: 0.06,
             downward_mps: 1.9,
             radius_m: 0.12,
+            ..SurfaceTransfer::default()
         };
         for i in 0..40 {
             waves

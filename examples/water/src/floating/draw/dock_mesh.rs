@@ -3,7 +3,7 @@ mod ends;
 pub(super) mod staves;
 use super::{Vertex, cap, strip};
 use crate::floating::dock::{
-    BARREL_RADIUS, BASE, FLOOR, HOLE_X, PORT_HEIGHT, PORT_WIDTH, SILL, Snapshot,
+    BARREL_RADIUS, BASE, FLOOR, HOLE_X, PORT_HEIGHT, PORT_WIDTH, SILL, Snapshot, TAP,
 };
 use glam::{Vec3, vec3};
 use std::f32::consts::TAU;
@@ -147,10 +147,11 @@ pub(super) fn pier(out: &mut Vec<Vertex>, boat: bool) {
             IRON,
         );
     }
-    let elbow = vec3(-0.15, 1.82, -0.59);
+    let outlet = Vec3::from_array(TAP.map(|v| v as f32));
+    let elbow = vec3(outlet.x, 1.82, -0.59);
     tube(out, elbow.with_y(0.5), elbow, 0.073, BRASS);
     tube(out, elbow, elbow.with_z(0.0), 0.073, BRASS);
-    tube(out, elbow.with_z(0.0), vec3(-0.15, 1.74, 0.0), 0.078, IRON);
+    tube(out, elbow.with_z(0.0), outlet, 0.078, IRON);
     for z in [-0.55, -0.06] {
         tube(out, elbow.with_z(z), elbow.with_z(z + 0.035), 0.081, IRON);
     }

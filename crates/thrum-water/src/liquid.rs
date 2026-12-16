@@ -1,6 +1,7 @@
 //! Small, moving bodies of water rendered in the same HDR view as mapped water.
 //! The caller supplies the visible skin of each compartment, jet or drop. There
 //! is no inventory here. The scene's fixed-step solver remains authoritative.
+mod background;
 use bytemuck::{Pod, Zeroable};
 use thrum_render::{
     atmosphere::EnvironmentProducts,
@@ -28,9 +29,12 @@ pub struct Vertex {
     pub curved: f32,
     /// World displacement since the preceding submitted view, metres.
     pub displacement: [f32; 3],
-    /// Local material coordinates in metres. Carried with each parcel so
-    /// resolved surface texture follows the fluid through space.
+    /// Local material coordinates in metres. On a turbulent jet supply
+    /// azimuth in radians and signed axial distance in inlet radii.
     pub material: [f32; 2],
+    /// Inlet Weber number at the integral scale and parcel age in eddy
+    /// turnovers. Supply zero for smooth sheets and isolated drops.
+    pub turbulence: [f32; 2],
 }
 
 /// A bounded stream of liquid triangles. Register after the mapped surface for
@@ -40,6 +44,7 @@ pub struct Liquid<F> {
     capacity: usize,
     dropped: std::sync::Arc<std::sync::atomic::AtomicU64>,
     vertices: Vec<Vertex>,
+    live: bool,
     prepared: Option<Prepared>,
     committed: Option<EffectTime>,
     pending: Option<EffectTime>,
@@ -61,10 +66,20 @@ where
             capacity: (max_triangles as usize).saturating_mul(3),
             dropped: std::sync::Arc::default(),
             vertices: Vec::new(),
+            live: false,
             prepared: None,
             committed: None,
             pending: None,
         }
+    }
+
+    /// Choose at scene construction whether to trace light through the
+    /// already drawn environment, including other water. The portable
+    /// low-cost setting samples the shared opaque copy and sky.
+    #[must_use]
+    pub fn with_scene_paths(mut self, enabled: bool) -> Self {
+        self.live = enabled;
+        self
     }
 
     /// Cumulative vertices omitted by this stream. No readback is required.
@@ -95,9 +110,23 @@ struct Prepared {
     queue: wgpu::Queue,
     buffer: wgpu::Buffer,
     pipeline: wgpu::RenderPipeline,
+    capture: Option<wgpu::ComputePipeline>,
+    solar_radius: Option<f32>,
+    streams: u32,
 }
 
-fn pass() -> AfterOpaquePass {
+impl Prepared {
+    fn layer(&self, index: usize, total: usize) -> std::ops::Range<u32> {
+        let end = u32::try_from(total).expect("validated liquid capacity");
+        match (self.capture.is_some(), index) {
+            (false, _) => 0..end,
+            (true, 0 | 1) => self.streams..end,
+            (true, _) => 0..self.streams,
+        }
+    }
+}
+
+fn pass(live: bool) -> AfterOpaquePass {
     AfterOpaquePass {
         name: PASS.into(),
         kind: AfterOpaqueKind::Render,
@@ -105,8 +134,15 @@ fn pass() -> AfterOpaquePass {
         accesses: Vec::new(),
         depth: false,
         write_depth: true,
-        refraction: true,
-        images: AfterOpaqueImages::None,
+        refraction: !live,
+        images: if live {
+            AfterOpaqueImages::Sample {
+                producer: 0,
+                count: 1,
+            }
+        } else {
+            AfterOpaqueImages::None
+        },
     }
 }
 
@@ -122,18 +158,36 @@ where
     }
     fn effect_graph(&self) -> EffectGraph {
         EffectGraph {
-            after_opaque: vec![pass()],
+            after_opaque: if self.live {
+                // First shade the receiving pool. Its surface, including
+                // the fresh depth, must be visible to a stream above it.
+                // Disjoint image lifetimes permit transient aliasing.
+                let mut second = background::capture();
+                second.name = "stream background".into();
+                let mut jets = pass(true);
+                jets.name = "local water streams".into();
+                jets.images = AfterOpaqueImages::Sample {
+                    producer: 2,
+                    count: 1,
+                };
+                vec![background::capture(), pass(true), second, jets]
+            } else {
+                vec![pass(false)]
+            },
             ..EffectGraph::default()
         }
     }
     fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
         let device = surface.device;
         let size = self.capacity.saturating_mul(size_of::<Vertex>()) as u64;
-        if size == 0 || size > surface.limits.max_buffer_size || self.capacity > u32::MAX as usize {
+        if size == 0
+            || size.saturating_add(4) > surface.limits.max_buffer_size
+            || self.capacity > u32::MAX as usize
+        {
             return Err(FrameError::InvalidState("invalid local water capacity"));
         }
         let environment = surface
-            .environment_products_for_receiver(&[&[&pass().input_entries()]])
+            .environment_products_for_receiver(&[&[&pass(self.live).input_entries()]])
             .ok_or(FrameError::InvalidState(
                 "local water requires environmental light",
             ))?;
@@ -141,7 +195,7 @@ where
             "{}\n{}\n{}",
             crate::prepare::receiver_environment(&environment),
             crate::VIEW_RECORDS,
-            include_str!("liquid.wgsl")
+            background::source(self.live)
         );
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(PASS),
@@ -151,7 +205,7 @@ where
             label: Some(PASS),
             bind_group_layouts: &[
                 Some(surface.view_layout),
-                Some(&pass().input_layout(device)),
+                Some(&pass(self.live).input_layout(device)),
                 Some(&environment.layout),
             ],
             immediate_size: 0,
@@ -166,7 +220,8 @@ where
         let colour = targets[0].as_mut().expect("scene colour");
         colour.blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
         colour.write_mask = wgpu::ColorWrites::COLOR;
-        let attributes = wgpu::vertex_attr_array![0 => Float32x3,1 => Float32x3,2 => Float32x3,3 => Float32x3,4 => Float32x2];
+        let attributes = wgpu::vertex_attr_array![0 => Float32x3,1 => Float32x3,2 => Float32x3,3 => Float32x3,4 => Float32x2,6 => Float32x2];
+        let radius = wgpu::vertex_attr_array![5 => Float32];
         let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
             label: Some(PASS),
             layout: Some(&layout),
@@ -174,11 +229,18 @@ where
                 module: &module,
                 entry_point: Some("liquid_vertex"),
                 compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<Vertex>() as u64,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &attributes,
-                })],
+                buffers: &[
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &attributes,
+                    }),
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: 4,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &radius,
+                    }),
+                ],
             },
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
@@ -200,7 +262,7 @@ where
         });
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(PASS),
-            size,
+            size: size + 4,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -212,11 +274,14 @@ where
             queue: surface.queue.clone(),
             buffer,
             pipeline,
+            solar_radius: None,
+            streams: 0,
+            capture: self.live.then(|| background::pipeline(surface)),
         });
         Ok(())
     }
     fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
-        let Some(p) = &self.prepared else {
+        let Some(p) = &mut self.prepared else {
             return;
         };
         self.vertices.clear();
@@ -234,7 +299,30 @@ where
                 "liquid boundary exceeds its triangle budget or ends mid-face"
             );
         }
+        if self.live {
+            // Partition once, without a second allocation or upload. For
+            // producers already emitting streams first no vertices move.
+            let (triangles, _) = self.vertices.as_chunks_mut::<3>();
+            let mut first_pool = 0;
+            for k in 0..triangles.len() {
+                if triangles[k].iter().any(|v| v.curved > 0.) {
+                    if k != first_pool {
+                        triangles.swap(k, first_pool);
+                    }
+                    first_pool += 1;
+                }
+            }
+            p.streams = u32::try_from(3 * first_pool).expect("validated liquid capacity");
+        }
         if !self.vertices.is_empty() {
+            let radius = frame
+                .environment
+                .map_or(0., |e| e.true_sun.angular_radius_radians);
+            if p.solar_radius != Some(radius) {
+                p.solar_radius = Some(radius);
+                p.queue
+                    .write_buffer(&p.buffer, p.buffer.size() - 4, bytemuck::bytes_of(&radius));
+            }
             p.queue
                 .write_buffer(&p.buffer, 0, bytemuck::cast_slice(&self.vertices));
         }
@@ -247,15 +335,33 @@ where
         }
     }
 
-    fn draw_after_opaque(
-        &self,
-        _: usize,
-        pass: &mut wgpu::RenderPass<'_>,
+    fn encode_after_opaque(
+        &mut self,
+        index: usize,
+        pass: &mut wgpu::ComputePass<'_>,
         frame: &ContributionFrame,
     ) {
         if let Some(p) = &self.prepared
-            && !self.vertices.is_empty()
+            && let Some(pipeline) = &p.capture
+            && !p.layer(index, self.vertices.len()).is_empty()
         {
+            pass.set_pipeline(pipeline);
+            let [x, y] = frame.render_extent;
+            pass.dispatch_workgroups(x.div_ceil(8), y.div_ceil(8), 1);
+        }
+    }
+
+    fn draw_after_opaque(
+        &self,
+        index: usize,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &ContributionFrame,
+    ) {
+        if let Some(p) = &self.prepared {
+            let layer = p.layer(index, self.vertices.len());
+            if layer.is_empty() {
+                return;
+            }
             pass.set_pipeline(&p.pipeline);
             pass.set_bind_group(
                 2,
@@ -264,11 +370,10 @@ where
                     .expect("exposure side"),
                 &[],
             );
-            pass.set_vertex_buffer(0, p.buffer.slice(..));
-            pass.draw(
-                0..u32::try_from(self.vertices.len()).expect("validated liquid capacity"),
-                0..1,
-            );
+            let end = p.buffer.size() - 4;
+            pass.set_vertex_buffer(0, p.buffer.slice(..end));
+            pass.set_vertex_buffer(1, p.buffer.slice(end..));
+            pass.draw(layer, 0..1);
         }
     }
 }

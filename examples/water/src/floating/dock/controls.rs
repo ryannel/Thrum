@@ -118,6 +118,14 @@ pub(super) fn gauges(
     let depth = panel.readout("dock.depth", "Water depth", Display::plain(3, " m"))?;
     let net = panel.readout("dock.flow", "Net flow in", Display::plain(1, " L/s"))?;
     let count = panel.readout("dock.holes", "Open holes", Display::plain(0, ""))?;
+    let observation = if boat {
+        panel.readout("dock.keel", "Clearance below keel", Display::plain(3, " m"))?
+    } else {
+        panel.readout("dock.airborne", "Falling from tap", Display::plain(2, " L"))?
+    };
+    let vertical = boat
+        .then(|| panel.readout("dock.heave", "Vertical speed", Display::plain(3, " m/s")))
+        .transpose()?;
     let gauge = if boat {
         panel.readout(
             "dock.freeboard",
@@ -136,6 +144,12 @@ pub(super) fn gauges(
         let dt = s.time - d.previous.time;
         let litres = d.liquid.volume_m3() * 1000.0;
         let flow = if dt > 0.0 { d.net_litres / dt } else { 0.0 };
+        if let (Some(bed), Some(heave)) = (d.ground, vertical) {
+            panel.show(observation, bed.clearance(s) as f32);
+            panel.show(heave, d.velocity as f32);
+        } else if let Some(barrel) = &d.barrel {
+            panel.show(observation, (1000. * barrel.airborne()) as f32);
+        }
         panel.show(volume, litres as f32);
         panel.show(depth, s.depth as f32);
         panel.show(net, flow as f32);

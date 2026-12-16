@@ -9,9 +9,9 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 [the scene controls](../../../examples/water/README.md#walks-and-the-dock).
 
 1. Review WP41 first. Preserve every dependent module and disposition.
-2. Compare dock receipts, jet contact, hull motion and visible cut-outs on both devices
-   through asymmetric flooding, immersion and drains at several heights. Check the
-   moving reflection and the submerged parts of the pilings during a slow pan.
+2. Compare tap flight and drain stops at several heights on both devices.
+   Check asymmetric flooding through bottom contact, exposed ports, wake, moving
+   reflection and submerged pilings during a slow pan.
 3. Inspect the walks through contact, cloud shadows and recession. WP53 covers rocks,
    WP49 graded reflections. For WP20 vary physical inputs independently and follow
    approach, overturn, contact and spray from shore and inside. Compare both optical

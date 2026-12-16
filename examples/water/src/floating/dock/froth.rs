@@ -3,6 +3,11 @@
 use super::Snapshot;
 use thrum_water_model::{GRAVITY, RectangularSlosh, SurfaceTransfer, WATER_DENSITY};
 
+// Shared air-film properties in both shapes. The yield models the
+// fraction of impact work that returns as visible bubble area.
+pub(super) const YIELD_M2_PER_J: f64 = 0.00031;
+pub(super) const LIFETIME_S: f64 = 1.25;
+
 const DX: f64 = 3.0 / 24.0;
 const DZ: f64 = 1.4 / 12.0;
 type Grid = [[f64; 13]; 25];
@@ -65,7 +70,7 @@ impl Froth {
     fn carry(next: &mut Grid, last: &Grid, velocity: &[[[f64; 2]; 13]; 25], dt: f64) {
         // Forward area scatter along the gradient of surface potential.
         // Clipping at a wall keeps all four weights inside the hold.
-        let decay = (-dt / 1.25).exp();
+        let decay = (-dt / LIFETIME_S).exp();
         for (i, row) in last.iter().enumerate() {
             for (j, a) in row.iter().enumerate() {
                 if *a == 0.0 {
@@ -90,7 +95,6 @@ impl Froth {
     fn deposit(air: &mut Grid, p: SurfaceTransfer, joules: f64) {
         // Empirical area yield and collapse time are material parameters.
         // Normalize the kernel after clipping the footprint to the walls.
-        const YIELD_M2_PER_J: f64 = 0.00031;
         let width = p.radius_m.max(0.5 * DX);
         let kernel = |i: usize, centre: f64, delta: f64| {
             let d = (i as f64 * delta - centre) / width;

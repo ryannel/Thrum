@@ -1,7 +1,3 @@
-// The colour copy precedes late effects. Straight-through light from the live
-// surface remains visible through the jet by blending over the loaded scene.
-@group(1) @binding(1) var local_background: texture_2d<f32>;
-
 struct Skin {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) world: vec3<f32>,
@@ -9,10 +5,12 @@ struct Skin {
     @location(2) medium: vec3<f32>,
     @location(3) delta: vec3<f32>,
     @location(4) material: vec2<f32>,
+    @location(5) @interpolate(flat) sun_radius:f32,
+    @location(6) turbulence:vec2f,
 }
 @vertex fn liquid_vertex(@location(0) p:vec3<f32>, @location(1) n:vec3<f32>,
-    @location(2) medium:vec3<f32>, @location(3) delta:vec3<f32>, @location(4) material:vec2<f32>) -> Skin {
-    return Skin(view.view_proj * vec4(p,1.0),p,n,medium,delta,material);
+    @location(2) medium:vec3<f32>, @location(3) delta:vec3<f32>, @location(4) material:vec2<f32>, @location(5) sun_radius:f32, @location(6) turbulence:vec2f) -> Skin {
+    return Skin(view.view_proj * vec4(p,1.0),p,n,medium,delta,material,sun_radius,turbulence);
 }
 
 struct LiquidOutput {
@@ -48,15 +46,18 @@ fn local_radiance(xy:vec2<f32>,extent:vec2<f32>) -> vec3<f32> {
 }
 @fragment fn liquid_fragment(input:Skin) -> LiquidOutput {
     let v=normalize(view.camera_xyz_time.xyz-input.world);
-    let t=view.camera_xyz_time.w;
     let jet = clamp(input.medium.z,0.0,1.0);
     let p=input.world;
     // Resolve only the filaments larger than a pixel. The unresolved part
     // returns to the local mean instead of making pin lights at a distance.
     let footprint=max(length(dpdx(p)),length(dpdy(p)));
     let fine=1.0-smoothstep(0.006,0.037,footprint);
-    let uv=input.material;
-    let seed=local_variation(uv*vec2(9.4,6.3)+vec2(0.0,-0.73*t));
+    let exposure=length(input.delta)/max(.001,input.medium.x);
+    let detail=JetDetail(input.material,dpdx(input.material),dpdy(input.material),input.turbulence,exposure);
+    let wave=jet_slope(detail);
+    let turbulent=input.turbulence.x>0.;
+    let uv=input.material*select(1.,input.medium.x*0.5,turbulent);
+    let seed=local_variation(uv*vec2(9.4,6.3));
     let filament=uv+vec2(0.022*seed,0.0);
     let rib=local_variation(filament*vec2(61.0,10.8));
     let streak=local_variation(filament*vec2(148.0,33.0)+vec2(83.0,13.0));
@@ -72,43 +73,101 @@ fn local_radiance(xy:vec2<f32>,extent:vec2<f32>) -> vec3<f32> {
     let air=clamp(aeration*mix(clusters,strands,jet),0.0,0.98);
     let slope=vec3(0.104*rib+0.069*streak,0.048*seed,0.095*streak-0.041*speck);
     let free=vec3(0.006*seed,0.0,0.006*rib);
-    let raw = normalize(input.normal + mix(free,slope,clamp(jet+air,0.0,1.0)));
-    let n=select(-raw,raw,dot(raw,v)>0.0);
-    let nv=clamp(dot(n,v),0.0,1.0);
-    let single=0.020373 + 0.979627*pow(1.0-nv,5.0);
-    // A round stream exposes an exit interface too. At grazing angles a
-    // reflected highlight shares the pixel with its bright opposite rim.
-    let fresnel=mix(single,2.0*single/(1.0+single),jet);
-    let reflection=reflect(-v,n);
+    let raw=normalize(input.normal+mix(free,slope,clamp(jet+air,0.,1.)));
+    let base=normalize(select(-input.normal,input.normal,dot(input.normal,v)>0.));
+    var n=select(-raw,raw,dot(raw,v)>0.);
+    if turbulent {
+        let facet=corrugated(base,jet_axis(base,input.delta),wave.xy);
+        n=select(base,facet,dot(facet,v)>0.);
+    }
     let sun=environment_sun_direction();
     let direct = sun_irradiance(p);
-    let diffuse=(environment_diffuse(n)+direct*max(dot(sun,n),0.0))*0.31831;
-    let glint=clamp(dot(reflection,sun),0.0,1.0);
-    let highlight=pow(glint,mix(570.0,148.0,jet));
-    let reflected=environment_reflection(reflection,0.07+0.08*jet,nv).radiance;
-    let backlit=jet*pow(clamp(dot(refract(-v,n,0.75),sun),0.0,1.0),24.0);
-    let column=max(input.medium.x,0.0)/max(0.37,nv);
-    let absorption=exp(-column*vec3(1.34,0.56,0.37));
-    let displacement=view.view_proj*vec4(p+(refract(-v,n,0.75)+v)*min(0.38,column),1.0);
+    let scale=environment_storage_scale();
     let extent=view_aux.viewport_inv_viewport.xy;
-    let projected=(displacement.xy/displacement.w * vec2(0.5,-0.5)+0.5)*extent;
-    let offset=clamp(projected-input.clip.xy,vec2(-16.0),vec2(16.0));
-    let behind=local_radiance(input.clip.xy+offset,extent);
     let fog=environment_aerial(p,input.clip.xy*view_aux.viewport_inv_viewport.zw);
-    let scatter=diffuse*vec3(0.028,0.19,0.22)*(1.0-absorption);
-    let interface_light=reflected*fresnel+direct*(highlight*(0.13+0.39*jet)+0.085*backlit);
-    let clear=interface_light+scatter*(1.0-fresnel);
-    let bubble=diffuse*vec3(0.78,0.89,0.92);
-    let colour=(mix(clear,bubble,air)*fog.transmission+fog.scatter)*environment_storage_scale();
-    let transmission=absorption*(1.0-fresnel)*(1.0-air);
-    // The refraction copy can contain the seafloor where the current frame
-    // already drew sea. Narrow streams transmit most incident light from
-    // that live surface, adding the refracted opaque sample only in the core.
-    let weight=mix(1.0,0.19+0.14*abs(streak)*fine,jet);
-    let coverage=1.0-(1.0-weight)*transmission.g;
-    let transmitted=behind*transmission*weight;
+    let variance=select(mix(0.000018,0.0027,clamp(air+jet,0.,1.)),0.000018+wave.z,turbulent);
+    let highlight=liquid_glitter(n,v,sun,variance,input.sun_radius);
+    let thickness=max(0.,input.medium.x);
+    // Average radiance across a half-frame exposure. Refraction and
+    // total internal reflection are nonlinear in the two interface
+    // normals. Filtering just the slope gives an opaque-looking ribbon.
+    // The fallback and every receiver evaluate one path.
+    let count=select(1u,4u,LIVE_BACKGROUND && turbulent && detail.exposure>0.);
+    var radiance=vec3(0.);
+    var opacity=0.;
+    for(var i=0u;i<count;i++){
+        var subsample=detail;
+        if count>1u {
+            let time=(f32(i)+0.5)/f32(count)-0.5;
+            subsample.label.y+=time*detail.exposure;
+            subsample.exposure/=f32(count);
+            let slope_i=jet_slope(subsample);
+            let face=corrugated(base,jet_axis(base,input.delta),slope_i.xy);
+            n=select(base,face,dot(face,v)>0.);
+        }
+        let nv=clamp(dot(n,v),0.0,1.0);
+        let single=water_fresnel(nv);
+        // A round stream exposes an exit interface too.
+        let reflection=reflect(-v,n);
+        let diffuse=(environment_diffuse(n)+direct*max(dot(sun,n),0.0))*0.31831;
+        let sky=environment_reflection(reflection,sqrt(2.*variance),nv).radiance;
+        let bounced=local_trace(p,reflection,2.4,extent);
+        let reflected=mix(sky*scale,bounced.colour,bounced.confidence);
+        let incoming=refract(-v,n,1./1.333);
+        var stream=StreamPath(0.,incoming,0.);
+        if jet>0. {
+            stream=stream_path(select(n,base,turbulent),incoming,input.delta,thickness,subsample);
+        }
+        // Sum internal returns between the two lossless interfaces.
+        let back=stream.reflected;
+        let escape=(1.-single)*(1.-back)/max(1.e-6,1.-single*back);
+        let fresnel=mix(single,1.-escape,jet);
+        let column=thickness/max(0.37,-dot(incoming,n));
+        let transit=mix(0.,stream.length_m,jet);
+        let next=mix(incoming,stream.direction,jet);
+        let exit=p+transit*incoming;
+        let hit=local_trace(exit,next,mix(1.3*column,3.,jet),extent);
+        let path=mix(mix(column,hit.distance,hit.confidence),transit,jet);
+        let absorption=exp(-path*vec3(.62,.27,.20));
+        let displacement=view.view_proj*vec4(p+(incoming+v)*min(0.38,path),1.0);
+        let projected=(displacement.xy/displacement.w * vec2(0.5,-0.5)+0.5)*extent;
+        let offset=clamp(projected-input.clip.xy,vec2(-16.0),vec2(16.0));
+        let screen=local_radiance(input.clip.xy+offset,extent);
+        let far=environment_reflection(next,0.04,1.).radiance;
+        let secondary=view.view_proj*vec4(exit,1.);
+        let at=(secondary.xy/secondary.w*vec2(.5,-.5)+.5)*extent;
+        let rim=min(at,extent-at);
+        let resolve=smoothstep(0.,2.,min(rim.x,rim.y))*smoothstep(0.,.1,-next.y);
+        var behind=hit.colour;
+        if hit.confidence<1. {
+            var miss=screen;
+            if LIVE_BACKGROUND && jet>0. {
+                var observed=far*scale;
+                if resolve>0. {
+                    let source=clear_background(p,secondary,input.clip.xy,extent);
+                    observed=mix(observed,local_radiance(source,extent),resolve);
+                }
+                miss=mix(screen,observed,jet);
+            }
+            behind=mix(miss,hit.colour,hit.confidence);
+        }
+        let scatter=diffuse*vec3(0.028,0.19,0.22)*(1.0-absorption);
+        let clear=reflected*fresnel+scale*(direct*highlight+scatter*(1.0-fresnel));
+        let bubble=diffuse*vec3(0.53,0.59,0.59);
+        let colour=mix(clear,bubble*scale,air)*fog.transmission+scale*fog.scatter;
+        let transmission=absorption*(1.0-fresnel)*(1.0-air);
+        // Without a live background the opaque copy can be beneath the
+        // current sea. Blend a narrow stream over the loaded attachment.
+        let weight=select(mix(1.0,0.19+0.14*abs(streak)*fine,jet),1.,LIVE_BACKGROUND);
+        let coverage=1.0-(1.0-weight)*transmission.g;
+        let transmitted=behind*transmission*weight;
+        radiance+=colour+transmitted;
+        opacity+=coverage;
+    }
+    let colour=radiance/f32(count);
+    let coverage=opacity/f32(count);
     let now=view.unjittered_view_proj*vec4(p,1.0);
     let old=view.previous_view_proj*vec4(p-input.delta,1.0);
     let motion=(old.xy/max(0.001,old.w)-now.xy/now.w)*extent*vec2(0.5,-0.5);
-    return LiquidOutput(vec4(colour+transmitted,coverage),motion,0.38+0.62*jet);
+    return LiquidOutput(vec4(colour,coverage),motion,0.38+0.62*jet);
 }

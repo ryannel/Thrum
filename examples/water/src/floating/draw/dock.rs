@@ -229,7 +229,10 @@ impl SceneContribution for DockDraw {
                     .write_buffer(&p.streams, 0, bytemuck::cast_slice(&self.effects));
             }
         }
-        let pier = BodyBounds::new([-7.4, -2.5, -3.5], [7.4, 1.9, 0.46]).expect("pier");
+        // The pier, staves and their supports are static scenery. A
+        // single body enclosing the pier would also contain the bed
+        // between its posts, excluding it from the shallow gather.
+        // Only the moving hull needs a separate trace and air volume.
         if boat {
             let centre = pose.transform_point3(Vec3::Y * 0.53);
             let half = pose.x_axis.truncate().abs() * 2.72
@@ -237,7 +240,7 @@ impl SceneContribution for DockDraw {
                 + pose.z_axis.truncate().abs() * 0.83;
             let hull = BodyBounds::new((centre - half).to_array(), (centre + half).to_array())
                 .expect("hull");
-            let rigid = [(pier, None), (hull, prior.map(|p| p * pose.inverse()))];
+            let rigid = [(hull, prior.map(|p| p * pose.inverse()))];
             // The hold still contains air above the captive surface
             // when water overtops one side. The other rails remain dry.
             let cavity = Cavity::new(
@@ -253,7 +256,7 @@ impl SceneContribution for DockDraw {
             };
             self.optics.publish_hulls(&rigid, air);
         } else {
-            self.optics.publish(&[pier]);
+            self.optics.publish(&[]);
         }
     }
 

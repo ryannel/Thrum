@@ -2997,3 +2997,10 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   around the pier and compared the light through the sheet with the light
   reflected off it. Repeat at all presets with the final scene. The extra
   projected gather is conditional and its cost depends on the view.
+
+- 16 December 2026. Replayed 384 tap and 576 hull frames at 24 observations per
+  second in the dock scene on Metal and Chrome. Both stopped at 61.5815 L for the
+  18 cm outlet. Both reached 3,066 L in the hold and first touched bottom at
+  17 seconds. Small differences in inflow remain while the exterior is moving.
+  Fixed the opaque nozzle showing through the falling water. Inspect visibility
+  at the plates and compare the preset costs on a quiet machine before promotion.

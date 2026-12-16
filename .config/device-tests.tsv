@@ -2369,6 +2369,9 @@ thrum-water	sampling_tests::reconstructed_moments_have_no_magnified_texel_lattic
 thrum-water	surf::tests::surf_records_match_the_cache_and_query	cpu	workspace	crates/thrum-water/src/surf/tests.rs
 thrum-water	underwater::rest::tests::bounds_use_the_reachable_cells_and_skip_the_larger_rings_hole	cpu	workspace	crates/thrum-water/src/underwater/rest.rs
 thrum-water	underwater::short::tests::grouped_taps_match_the_full_field_across_spatial_and_time_wraps	cpu	workspace	crates/thrum-water/src/underwater/short.rs
+thrum-water-model	compartment::slosh::cylinder::radial::tests::normalized_modes_turn_at_the_circular_wall	cpu	workspace	crates/thrum-water-model/src/compartment/slosh/cylinder/radial.rs
+thrum-water-model	compartment::slosh::cylinder::tests::off_axis_inflow_preserves_the_disc_volume_and_reflects_at_the_staves	cpu	workspace	crates/thrum-water-model/src/compartment/slosh/cylinder.rs
+thrum-water-model	compartment::slosh::impulse::tests::directed_impulses_reverse_and_attenuate_without_exceeding_the_incoming_energy	cpu	workspace	crates/thrum-water-model/src/compartment/slosh/impulse.rs
 thrum-water-model	flow::tests::each_band_holds_its_rms_and_turns_on_the_loop	cpu	workspace	crates/thrum-water-model/src/flow.rs
 thrum-water-model	section::plunge::agitation::tests::fluctuations_preserve_the_mean_and_respect_the_pressure_and_velocity_budgets	cpu	workspace	crates/thrum-water-model/src/section/plunge/agitation.rs
 thrum-water-model	section::plunge::bore::roller::tests::roller_spends_no_more_than_the_measured_loss_and_keeps_the_liquid	cpu	workspace	crates/thrum-water-model/src/section/plunge/bore/roller.rs
@@ -2793,6 +2796,11 @@ v1-game::view_volume_sky_gpu	metal_medium_corrects_sky_and_sun_and_attenuates_ad
 v1-game::view_volume_sky_gpu	metal_sky_applies_the_sampled_terminal_pair_exactly_once	device	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/tests/view_volume/view_volume_sky_gpu.rs
 v1-game::wet_provider_gpu	registered_dry_wetness_preserves_default_game_pixels	device	workspace	examples/v1-game/tests/wet_provider_gpu.rs
 water-scene	channel::tests::chart_connects_the_authored_island	cpu	workspace	examples/water/src/channel.rs
+water-scene	floating::dock::barrel::film::tests::swept_bubbles_cross_the_seam_and_centre_without_gaining_area	cpu	workspace	examples/water/src/floating/dock/barrel/film.rs
+water-scene	floating::dock::barrel::tests::tap_arrival_follows_the_moving_fill_and_all_launched_water_is_accounted_for	cpu	workspace	examples/water/src/floating/dock/barrel.rs
+water-scene	floating::dock::berth::tests::flooded_boat_comes_to_rest_on_the_drawn_bed	cpu	workspace	examples/water/src/floating/dock/berth.rs
+water-scene	floating::dock::tap::tests::draining_and_flooding_keep_their_accepted_area_and_centre	cpu	workspace	examples/water/src/floating/dock/tap.rs
+water-scene	floating::dock::tap::tests::falling_sections_carry_the_emitted_flow_at_the_projected_centre	cpu	workspace	examples/water/src/floating/dock/tap.rs
 water-scene	island::dive::tests::high_lake_startup_shelters_every_band_except_the_authored_trade_short_modes	cpu	workspace	examples/water/src/island/dive/tests.rs
 water-scene	island::dive::tests::high_lake_trade_and_strong_keep_the_basis_and_select_distinct_powers	cpu	workspace	examples/water/src/island/dive/tests.rs
 water-scene	island::rain_yard::tests::yard_fills_and_parts_with_stable_map_identity	cpu	workspace	examples/water/src/island/rain_yard.rs

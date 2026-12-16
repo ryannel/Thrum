@@ -83,6 +83,21 @@ strip changes on opening or reset. Each transfer supplies the jet with its own a
 flow rate, including the last partial step of filling. The depth, litres, signed net flow
 and opened plates in the control panel come from the same inventory and commands.
 
+The tap reserves space for the water between the nozzle and the rising mean. It records
+release intervals at the valve and posts only the part that has arrived. Given the gap H
+to that mean and inlet speed u, the flight takes 2H / (u + √(u² + 2gH)). Solve arrival
+and the resulting rise together, up to 12 iterations. The contraction bound here is
+supply divided by barrel area and speed, below 0.042. Closing the tap leaves the
+falling tail in flight. The separate litre reading covers that tail.
+
+`CylindricalSlosh` uses angular orders zero through six, each with three strictly positive
+radial roots of J′ₘ at the wall. The two orientations of each nonzero order share a
+frequency. The [tank eigenfunctions](https://ntrs.nasa.gov/api/citations/19680017770/downloads/19680017770.pdf#page=24)
+give a no-flow wall. Precompute them on thirteen rings including the centre, with 56
+sectors. Remove the area-weighted residual of the sampled surface so the compartment
+alone determines volume. Move the surface froth by this velocity, depositing area by
+triangle weights across the periodic seam and the shared centre.
+
 The moored workboat has three independently opened ports and eight rail readings. Four load
 stations sample the hold and six sample each sealed end. The same sections define the raked
 decks and their displaced volume. The barrel uses sixteen readings along the path of its jet.
@@ -105,6 +120,14 @@ the pressure footprint as trim changes. The oriented interior excludes the exter
 until the submerged hold fills. This is a near-upright, vented, moored test hull. Capsize, trapped
 air and compartment partitions would require a different volume and stability model.
 
+The water map, receiver, terrain and four keel supports share the cove bed. Once a
+support touches, project heave and small-angle trim and their velocities against the
+one-sided constraints in inverse mass and inertia. Use 24 sweeps with no bounce or
+tangential impulse. The minimum clearance and vertical speed expose the difference
+between a floating hull, a sinking one and a hull resting on the bottom. The pier
+is opaque geometry. A single exclusion around it would also cut away the sea between
+the pilings.
+
 `RectangularSlosh` stores the nonconstant modes of a rectangular hold, with gravity frequency
 ω² = g k tanh(kh), material damping, incident volume and momentum, tilt and freeboard limits.
 The mean depth always comes from the compartment. The [modal model](https://www.mdpi.com/2077-1312/9/10/1110)
@@ -114,6 +137,34 @@ streams with the recovered velocity. The `Liquid` contribution draws the hold, b
 streams and droplets in scene light against the captured colour and depth. Its triangle limit is
 explicit and overflow is reported. Recent transfers determine stream length, cross section and
 flight. A falling packet posts one disturbance on first crossing the exterior.
+
+For both tank shapes, each transfer supplies a position, footprint, volume, immersion
+and vertical and horizontal velocity. Project the velocity onto the finite-depth
+potential gradients. For a mode with D = k tanh(kh), the kinetic energy per unit
+area and density is Dφ²/2. Limit the added impulse by solving the quadratic for
+the change of that energy including the previous velocity. A submerged port can
+then excite a horizontal wave in the hold without unlimited energy at first wetting.
+
+A stream section follows its launch label. Its area times speed is the accepted
+flux, even when gravity stretches the stream. Recenter and rescale each 16-sided
+section after displacement. The first transverse mode moves the tap centre, shared
+with the impact. Orders two to six deform the section. The inlet approximation
+uses [smooth-pipe turbulence intensity and integral length](https://www.afs.enea.it/project/neptunius/docs/fluent/html/ug/node238.htm)
+with hydraulic diameter for a slot. Integrate an exponentially correlated transverse
+velocity for the displacement variance. The unresolved pressure spectrum supplies
+optical slopes and variance with [capillary damping at short scales](https://web.mit.edu/lienhard/www/papers/journal/surface_disturbance_evolution_turbulent_liquid_jets.pdf#page=5).
+These are closures. They do not resolve pipe turbulence or atomisation.
+
+High and Ultra can read the scene behind local liquid. Store linear colour and
+reverse depth together at eight bytes per pixel. Refresh once after the receiver
+if both pool and jets draw. The other route blends the transmission over the loaded
+attachment. A jet estimates its rear exit from the local cylinder and evaluates
+the corrugation at that second position. Trace reflected and transmitted light in
+screen space with up to nine trials and four bisections. A miss cannot recover
+hidden scenery. Clamp the fallback to a visible part of the chord so foreground
+metal does not appear through the stream. Integrate four sub-exposure paths for
+a moving turbulent jet with scene paths enabled, one elsewhere. Neither rendering
+nor the visual droplets debit the volume.
 
 ### A breaker prepared from swell and bed
 

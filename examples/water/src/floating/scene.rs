@@ -132,8 +132,15 @@ impl FloatingScene {
 }
 
 pub(super) fn sea(wind: Wind) -> Result<Map, Box<dyn Error>> {
-    Map::prepare(
+    sea_over(
+        wind,
         Bed::new([-1.0; 2], 2.0, [2, 2], vec![-1000.0; 4]).map_err(|e| format!("{e:?}"))?,
+    )
+}
+
+pub(super) fn sea_over(wind: Wind, bed: Bed) -> Result<Map, Box<dyn Error>> {
+    Map::prepare(
+        bed,
         vec![thrum_water_model::Body {
             name: "Sea".into(),
             kind: BodyKind::Sea,

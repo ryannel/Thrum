@@ -9,12 +9,15 @@ use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
 use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
 use thrum_water_model::{Compartment, GRAVITY, Impulse, Opening, WATER_DENSITY};
 
+pub(super) mod barrel;
+mod berth;
 pub(super) mod contact;
 mod controls;
 pub(super) mod ends;
 mod froth;
 mod hydrostatics;
 mod loads;
+pub(super) mod tap;
 use contact::{Columns, ProbeLine};
 use loads::Reaction;
 use thrum_water_model::RectangularSlosh;
@@ -30,7 +33,11 @@ pub(super) const FLOOR: f64 = 0.09;
 pub(super) const BASE: f64 = 0.55;
 pub(super) const BARREL_RADIUS: f64 = 0.33;
 pub(super) const HOLE_X: [f64; 3] = [-0.7125, 0.7125, -0.2375];
+pub(super) const TAP: [f64; 3] = [-0.15, 1.74, 0.0];
+pub(super) const TAP_RADIUS: f64 = 0.0675;
 const FILL_RATE: f64 = 0.11;
+pub(super) const TAP_SPEED: f64 = FILL_RATE / (std::f64::consts::PI * TAP_RADIUS * TAP_RADIUS);
+const CAPACITY_HEIGHT: f64 = 0.88;
 pub(super) const OUTLET_AREA: f64 = 0.012;
 pub(super) const PORT_WIDTH: f64 = 0.36;
 pub(super) const PORT_HEIGHT: f64 = 0.16;
@@ -54,6 +61,8 @@ pub(super) struct Snapshot {
     pub(super) depth: f64,
     pub(super) speeds: [f64; 3],
     pub(super) areas: [f64; 3],
+    // Advected distance at the throat in local hydraulic radii.
+    pub(super) travel: [f64; 3],
     pub(super) breached: u8,
     pub(super) supply_m3_s: f64,
     pub(super) time: f64,
@@ -82,10 +91,12 @@ pub(super) struct Dock {
     liquid: Compartment,
     net_litres: f64,
     pub(super) slosh: Option<RectangularSlosh>,
+    pub(super) barrel: Option<Box<barrel::Barrel>>,
     pub(super) froth: Option<Box<froth::Froth>>,
     velocity: f64,
     angular_velocity: [f64; 2],
     receiver: ProbeLine,
+    ground: Option<berth::Ground>,
 }
 
 impl Dock {
@@ -93,7 +104,11 @@ impl Dock {
         let liquid = if boat {
             Compartment::new(3.0 * 1.4, SIDE - FLOOR, 0.0)
         } else {
-            Compartment::new(std::f64::consts::PI * BARREL_RADIUS.powi(2), 0.88, 0.0)
+            Compartment::new(
+                std::f64::consts::PI * BARREL_RADIUS.powi(2),
+                CAPACITY_HEIGHT,
+                0.0,
+            )
         }
         .expect("valid dock geometry");
         let initial = Snapshot {
@@ -106,6 +121,7 @@ impl Dock {
             depth: 0.0,
             speeds: [0.0; 3],
             areas: [0.0; 3],
+            travel: [0.; 3],
             breached: 0,
             supply_m3_s: 0.0,
             time: 0.0,
@@ -122,11 +138,13 @@ impl Dock {
             history: std::collections::VecDeque::with_capacity(64),
             liquid,
             net_litres: 0.,
+            barrel: (!boat).then(|| Box::new(barrel::Barrel::new())),
             froth: boat.then(Box::default),
             slosh: boat.then(|| RectangularSlosh::new([3.0, 1.4]).expect("hold geometry")),
             velocity: 0.0,
             angular_velocity: [0.0; 2],
             receiver: ProbeLine::default(),
+            ground: None,
         }
     }
 
@@ -138,6 +156,7 @@ impl Dock {
             bottom: blend(old.bottom, new.bottom),
             angles: std::array::from_fn(|i| blend(old.angles[i], new.angles[i])),
             depth: blend(old.depth, new.depth),
+            travel: std::array::from_fn(|i| blend(old.travel[i], new.travel[i])),
             time: blend(old.time, new.time),
             sea: blend(old.sea, new.sea),
             over: std::array::from_fn(|i| blend(old.over[i], new.over[i])),
@@ -203,13 +222,24 @@ impl Dock {
                 .slot(sill, (outside - sill).max(0.0), RAIL[i - 3][2], outside)
                 .expect("rail")
         });
-        let receipt = self
+        let mut receipt = self
             .liquid
-            .advance(dt, if fill { FILL_RATE * dt } else { 0.0 }, ports)
+            .advance(dt, 0.0, ports)
             .expect("bounded dock flows");
+        if let Some(barrel) = self.barrel.as_mut() {
+            let (rate, arrived) = barrel.advance(
+                &mut self.liquid,
+                self.previous.time,
+                dt,
+                fill,
+                &receipt,
+                s.sill,
+            );
+            s.supply_m3_s = rate;
+            receipt.supplied_m3 = arrived;
+        }
         self.net_litres =
             (receipt.supplied_m3 + receipt.transferred_m3.into_iter().sum::<f64>()) * 1000.;
-        s.supply_m3_s = receipt.supplied_m3 / dt;
         s.speeds = std::array::from_fn(|i| receipt.speeds_mps[i]);
         s.areas = std::array::from_fn(|i| {
             if s.speeds[i].abs() > 1e-8 {
@@ -218,6 +248,11 @@ impl Dock {
                 0.0
             }
         });
+        for i in 0..3 {
+            if s.areas[i] > 1e-8 {
+                s.travel[i] += dt * s.speeds[i].abs() / tap::Inlet::radius(s.areas[i], self.boat);
+            }
+        }
         s.over = std::array::from_fn(|i| receipt.transferred_m3[i + 3] / dt);
         s.depth = self.liquid.depth_m();
         if let Some(ref mut waves) = self.slosh {
@@ -239,8 +274,8 @@ impl Dock {
                 heads,
                 self.liquid.mass_kg(),
                 self.slosh.as_ref().expect("hold").first_moment_m4(),
-                &mut self.velocity,
-                &mut self.angular_velocity,
+                (&mut self.velocity, &mut self.angular_velocity),
+                self.ground,
             )
         } else {
             Reaction::default()
@@ -262,7 +297,15 @@ impl Dock {
 pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error>> {
     let wind = Wind::Breeze;
     let spectrum = thrum_sea_model::Spectrum::build(&wind.forcing())?;
-    let map = Arc::new(Mutex::new(super::scene::sea(wind)?));
+    let sea = super::scene::sea_over(wind, berth::cove().map_err(|e| format!("berth: {e:?}"))?)?;
+    let ground = boat.then(|| berth::Ground::new(sea.bed()));
+    let line = crate::shore::BankFilm::horizontal(sea.body(0).expect("sea").level);
+    let (shore, _) = super::Landscape::new(
+        crate::shore::Site::Sea,
+        sea.bed().clone(),
+        Arc::new(Mutex::new(line)),
+    );
+    let map = Arc::new(Mutex::new(sea));
     let mut profile = crate::profile(&spectrum);
     profile.optics = Some(thrum_water::Optics::default());
     profile.caustics = true;
@@ -281,14 +324,20 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
     let waves = water.interaction_mailbox().expect("interaction waves");
     let foam = water.enable_foam(wind.velocity())?;
     let report = water.report();
-    let state = Arc::new(Mutex::new(Dock::new(boat)));
+    let state = Arc::new(Mutex::new(Dock {
+        ground,
+        ..Dock::new(boat)
+    }));
     let draw = super::draw::DockDraw::new(Arc::clone(&state), water.optics_bodies());
     let inspection = Arc::clone(&state);
     let skin = Arc::clone(&state);
     let liquid = thrum_water::liquid::Liquid::new(TRIANGLES, move |frame, elapsed, vertices| {
         let dock = skin.lock().expect("dock endpoints");
         super::draw::liquid_mesh(vertices, &dock, frame.time.alpha, elapsed);
-    });
+    })
+    .with_scene_paths(
+        crate::quality::launch().level(thrum_water::quality::Setting::SeeThroughWater) >= 2,
+    );
     let mut panel = Controls::new();
     let read = controls::actions(&mut panel, boat)?;
     let mut show = controls::gauges(&mut panel, boat)?;
@@ -312,6 +361,7 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
         sky.sun_azimuth_degrees = values.get(azimuth);
         solar(values, sky);
         sky.temporal_inputs = true;
+        sky.exposure_compensation_ev = 1.25;
     })
     .with_presentation_camera(move |alpha| {
         let cmd = *heading.lock().expect("camera controls");
@@ -331,6 +381,7 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
         let columns = Columns::new(boat);
         if tick == 0 || cmd.reset {
             *dock = Dock::new(boat);
+            dock.ground = ground;
             generation = generation.wrapping_add(1);
             if boat {
                 let sea = map.lock().expect("sea");
@@ -400,6 +451,7 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
         }
     })
     .with_sun_path(water.sun_path_provider())
+    .with_contribution(Box::new(shore), || ContentStatus::Drawn(1))
     .with_contribution(Box::new(draw), || ContentStatus::Drawn(1))
     .with_contribution(Box::new(water), || ContentStatus::Drawn(1))
     .with_contribution(Box::new(liquid), || ContentStatus::Drawn(1));

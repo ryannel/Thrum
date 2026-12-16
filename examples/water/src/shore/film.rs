@@ -65,6 +65,9 @@ impl Banks {
 }
 
 impl BankFilm {
+    pub(crate) fn horizontal(level: f64) -> Self {
+        Self([level; STATIONS])
+    }
     pub(super) fn valley(reach: super::Reach) -> Self {
         Self(std::array::from_fn(|i| {
             reach.level(-115. + 230. * f64::from(u32::try_from(i).expect("station")) / 63.)

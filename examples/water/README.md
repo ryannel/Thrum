@@ -86,8 +86,12 @@ browser reads the same files from its package.
 | `THRUM_WATER_WALK=reef` | `?walk=reef` | The default view watches the break from outside. Choose Ride the barrel to follow the trough. Turn off Ride out of the tube to stay in the break. |
 
 The dock panel reports accepted water in litres, mean depth, net flow, hole count
-and either outlet height or freeboard. ‘Punctures in order’ also opens the plates
-in sequence. Turning a control off leaves the damage in place. Reset clears both
+and either outlet height or freeboard. For the barrel, watch Falling from tap
+after closing the valve. Those litres enter the inventory when they arrive.
+For the boat, leave all three plates open past immersion. Clearance below keel
+and Vertical speed reach zero when the boat rests on the bed.
+
+‘Punctures in order’ also opens the plates in sequence. Turning a control off leaves the damage in place. Reset clears both
 the damage and the manual requests. Release it to resume.
 
 For the reef, set physical inputs before launch. The fixed section uses the same

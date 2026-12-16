@@ -21,7 +21,7 @@ mod surf;
 mod waves;
 
 pub use bed::Bed;
-pub use compartment::slosh::{RectangularSlosh, SurfaceTransfer};
+pub use compartment::slosh::{CylindricalSlosh, RectangularSlosh, SurfaceTransfer};
 pub use compartment::{Compartment, Exchange, Opening};
 pub use conformance::{Conformance, Provider, compare};
 pub use cut::{Column, CutConfig, Sheet, SheetPoint, WholeCut, cut, highest_triangle};

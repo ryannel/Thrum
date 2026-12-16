@@ -26,7 +26,7 @@ pub(crate) fn lake_edge(z: f64) -> f64 {
     1.15 * (z * 0.23).sin() + 0.58 * (z * 0.48 - 0.1).cos() + 0.009 * z * z
 }
 
-fn rough(x: f64, z: f64) -> f64 {
+pub(crate) fn rough(x: f64, z: f64) -> f64 {
     (x * 0.52 + 0.65 * z).sin() * (z * 0.59 - x * 0.19).cos() * 0.094
         + 0.033 * (1.73 * x + z * 2.7).sin()
         + 0.027 * (z * 2.2 - 1.42 * x).sin()

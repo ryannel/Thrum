@@ -1,14 +1,13 @@
 //! The visible skin is built from accepted transfers. Each section of a jet
 //! follows the velocity at release, retaining its tail after the port dries.
-use crate::floating::dock::{
-    BARREL_RADIUS, BASE, Dock, FLOOR, HOLE_X, PORT_WIDTH, RAIL, SIDE, Snapshot,
-};
+mod tap;
+use crate::floating::dock::{BARREL_RADIUS, BASE, Dock, FLOOR, HOLE_X, RAIL, SIDE, Snapshot};
 use glam::{Vec3, vec3};
 use std::f32::consts::{PI, TAU};
 use thrum_water::liquid::Vertex;
 
 const G: f32 = 9.81;
-const SIDES: usize = 16;
+use crate::floating::dock::tap::SIDES;
 
 #[derive(Clone, Copy)]
 struct Impact {
@@ -20,6 +19,7 @@ fn point(position: Vec3, normal: Vec3, thickness: f32, aeration: f32, curved: f3
     Vertex {
         position: position.to_array(),
         material: [position.x, position.z],
+        turbulence: [0.; 2],
         normal: normal.to_array(),
         thickness,
         aeration,
@@ -31,7 +31,15 @@ fn point(position: Vec3, normal: Vec3, thickness: f32, aeration: f32, curved: f3
 fn strip<const N: usize>(out: &mut Vec<Vertex>, a: [Vertex; N], b: [Vertex; N]) {
     for i in 0..N {
         let j = (i + 1) % N;
-        out.extend([a[i], a[j], b[i], a[j], b[j], b[i]]);
+        let close = |mut v: Vertex| {
+            // Do not interpolate a turn backwards across the wrap.
+            if j == 0 && v.turbulence[0] > 0. {
+                v.material[0] = TAU;
+            }
+            v
+        };
+        let end = close(a[j]);
+        out.extend([a[i], end, b[i], end, close(b[j]), b[i]]);
     }
 }
 
@@ -109,60 +117,86 @@ fn splash(out: &mut Vec<Vertex>, hit: Impact, t: f32, dt: f32) {
     }
 }
 
-fn section(
+// A section is perpendicular to the actual trajectory, including
+// the list of the hull. The same inlet modes drive slots and round
+// openings. The centroid remains on the ballistic query.
+struct Outflow {
+    inlet: crate::floating::dock::tap::Inlet,
     centre: Vec3,
     velocity: Vec3,
-    axes: [f32; 2],
-    slotted: bool,
+    radius: f32,
     age: f32,
-    birth: f32,
-    dt: f32,
-) -> [Vertex; SIDES] {
-    // All three streams have a fixed transverse X axis. This avoids twisting
-    // adjacent rings as the tangent turns through the vertical.
-    let tangent = velocity.normalize();
-    let across = tangent.cross(Vec3::X);
-    let churn = (age * 2.5).min(1.0);
-    let twist = 2.2 * (birth * 7.0).sin();
-    std::array::from_fn(|i| {
-        let phase = TAU * i as f32 / SIDES as f32;
-        let (s, c) = phase.sin_cos();
-        let [a, b] = axes;
-        // The freshly torn slot is rounded only at the four corners.
-        // Its fourth-power section and the cylindrical outlet both
-        // transmit the accepted area as the stream contracts.
-        let shape = |v: f32| {
-            if slotted {
-                v.signum() * v.abs().sqrt()
-            } else {
-                v
-            }
-        };
-        let (u, w) = (shape(c), shape(s));
-        let gradient = |v: f32| if slotted { v * v * v } else { v };
-        let n = (b * gradient(u) * Vec3::X + a * gradient(w) * across).normalize_or_zero();
-        let lump = 0.052 * (phase * 3.0 + twist).sin()
-            + 0.14 * (birth * 49.0 + phase).sin()
-            + 0.086 * (birth * 82.0 + phase * 4.0).cos();
-        let pos = centre + (u * a * Vec3::X + w * b * across) * (1.0 + lump * (0.2 + churn));
-        let air =
-            0.015 + churn * (0.038 + 0.28 * (birth * 66.0 + phase * 2.0).sin().max(0.0).powi(3));
-        let motion = dt.min(age);
-        let mut v = moving(
-            point(
-                pos,
-                (n + tangent * (1.26 * lump)).normalize(),
-                b * 2.0,
-                air,
-                1.0,
-            ),
-            (velocity + Vec3::Y * (0.5 * G * motion)) * motion,
-        );
-        // Each streamwise material label is fixed at release. The mesh
-        // stretching below the opening therefore stretches its striations.
-        v.material = [pos.x, birth * 1.65];
-        v
-    })
+    travel: f64,
+    slotted: bool,
+}
+
+impl Outflow {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "metre offsets and local material labels"
+    )]
+    fn surface(&self, dt: f32) -> [Vertex; SIDES] {
+        let tangent = self.velocity.normalize_or(Vec3::Z);
+        let right = (Vec3::X - tangent.x * tangent).normalize_or(Vec3::Y);
+        let across = tangent.cross(right);
+        let age = f64::from(self.age);
+        let local = self
+            .inlet
+            .section(self.travel, age, f64::from(self.radius), self.slotted);
+        let positions = local.map(|[x, y]| self.centre + right * x as f32 + across * y as f32);
+        let turbulence = self.inlet.spectrum(age);
+        let motion = dt.min(self.age);
+        let delta = (self.velocity + Vec3::Y * (0.5 * G * motion)) * motion;
+        std::array::from_fn(|i| {
+            let turn = positions[(i + 1) % SIDES] - positions[(i + SIDES - 1) % SIDES];
+            let outward = (positions[i] - self.centre).normalize_or(right);
+            let normal = turn.cross(tangent).normalize_or(outward);
+            let thickness = 2. * (positions[i] - self.centre).dot(normal).abs();
+            let mut v = moving(point(positions[i], normal, thickness, 0., 1.), delta);
+            v.material = [TAU * i as f32 / SIDES as f32, -(self.travel as f32)];
+            v.turbulence = turbulence;
+            v
+        })
+    }
+
+    // Only a protrusion that can pay for its new free surface can
+    // separate. Spend at most one turnover's transverse energy per
+    // unit mass. These drops sample the stream's visual coverage.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded local radius and velocity"
+    )]
+    fn shedding(&self, out: &mut Vec<Vertex>, ring: &[Vertex; SIDES], dt: f32) {
+        let [we, age] = self.inlet.spectrum(f64::from(self.age));
+        if age <= 1. || we <= 6. {
+            return;
+        }
+        let rms = self.inlet.rms as f32;
+        let length = we * 0.000_072_8 / (rms * rms);
+        let speed = rms * (1. - 6. / we).sqrt();
+        let elapsed = self.age * (1. - 1. / age);
+        for j in 0..3 {
+            let strip = &ring[j * SIDES / 3..(j + 1) * SIDES / 3];
+            let distance =
+                |v: &Vertex| (Vec3::from_array(v.position) - self.centre).length_squared();
+            let lead = strip
+                .iter()
+                .max_by(|a, b| distance(a).total_cmp(&distance(b)))
+                .expect("angular sector");
+            let n = Vec3::from_array(lead.normal);
+            let kick = n * speed;
+            let position = Vec3::from_array(lead.position) + kick * elapsed;
+            let radius = length;
+            drop(
+                out,
+                position,
+                self.velocity + kick,
+                radius,
+                0.,
+                dt.min(elapsed),
+            );
+        }
+    }
 }
 
 #[expect(
@@ -173,7 +207,7 @@ fn jet(
     out: &mut Vec<Vertex>,
     dock: &Dock,
     s: Snapshot,
-    index: Option<usize>,
+    index: usize,
     water: f32,
     dt: f32,
 ) -> Option<Impact> {
@@ -188,12 +222,7 @@ fn jet(
         last_time = birth;
         let age = t - birth;
         let (origin, velocity, area) = match index {
-            None if parcel.supply_m3_s > 0.0 => (
-                vec3(-0.15, 1.74, 0.0),
-                -Vec3::Y * 7.7,
-                parcel.supply_m3_s as f32 / 7.7,
-            ),
-            Some(i) if dock.boat && parcel.speeds[i] > 0.0 && parcel.areas[i] > 1e-8 => (
+            i if dock.boat && parcel.speeds[i] > 0.0 && parcel.areas[i] > 1e-8 => (
                 parcel.pose().as_mat4().transform_point3(vec3(
                     HOLE_X[i] as f32,
                     (FLOOR + parcel.port_level(i)) as f32,
@@ -205,7 +234,7 @@ fn jet(
                     .transform_vector3(Vec3::Z * parcel.speeds[i] as f32),
                 parcel.areas[i] as f32,
             ),
-            Some(0) if !dock.boat && parcel.speeds[0] < 0.0 => (
+            0 if !dock.boat && parcel.speeds[0] < 0.0 && parcel.areas[0] > 1e-8 => (
                 vec3(
                     0.0,
                     (BASE + parcel.sill) as f32,
@@ -229,31 +258,32 @@ fn jet(
             }
             return None;
         }
-        let flight = if !dock.boat && index.is_some() {
-            parcel.landed.map_or(f32::INFINITY, |t| t as f32)
-        } else {
+        let flight = if dock.boat {
             (velocity.y + (velocity.y * velocity.y + 2.0 * G * height).sqrt()) / G
+        } else {
+            parcel.landed.map_or(f32::INFINITY, |t| t as f32)
         };
         let elapsed = age.min(flight);
         let speed = velocity - Vec3::Y * (G * elapsed);
-        let wave = vec3(
-            (birth * 37.0).sin(),
-            (birth * 28.0).cos(),
-            (birth * 31.0).cos(),
-        ) * elapsed
-            * 0.023;
-        let centre = origin + elapsed * (velocity - Vec3::Y * (0.5 * G * elapsed)) + wave;
-        // Continuity contracts the stream as it accelerates.
+        let centre = origin + elapsed * (velocity - Vec3::Y * (0.5 * G * elapsed));
+        // Q = A u is the accepted transfer. Contract only the section
+        // area as gravity accelerates the stream.
         let radius = (area * velocity.length() / (PI * speed.length())).sqrt();
-        let major = if dock.boat {
-            PORT_WIDTH as f32 * 0.5
-        } else {
-            radius
+        let source = Outflow {
+            inlet: crate::floating::dock::tap::Inlet::port(
+                parcel.areas[index],
+                parcel.speeds[index].abs(),
+                dock.boat,
+            ),
+            centre,
+            velocity: speed,
+            radius,
+            age: elapsed,
+            travel: parcel.travel[index],
+            slotted: dock.boat,
         };
-        let area_factor = if dock.boat { PI / 3.708_149_4 } else { 1.0 };
-        let axes = [major, area_factor * radius * radius / major];
-        let next = section(centre, speed, axes, dock.boat, elapsed, birth, dt);
-        if index.is_some() && age == 0.0 {
+        let next = source.surface(dt);
+        if age == 0.0 {
             let from = next.map(|mut p| {
                 // Extend through the cut to the source water.
                 let throat = if dock.boat { 0.098 } else { 0.028 };
@@ -263,20 +293,7 @@ fn jet(
             });
             strip(out, from, next);
         }
-        if elapsed > 0.065 && radius > 0.008 {
-            let tangent = speed.normalize();
-            for j in 0..3 {
-                let phase = birth * 157.1 + 2.094_395 * j as f32;
-                let (s, c) = phase.sin_cos();
-                let radial = c * Vec3::X + s * tangent.cross(Vec3::X);
-                let kick = radial * (0.07 + 0.32 * (phase * 1.31).sin().abs());
-                let off = c * Vec3::X * axes[0]
-                    + s * tangent.cross(Vec3::X) * axes[1]
-                    + kick * elapsed * 0.64;
-                let bead = radius * (0.05 + 0.12 * (phase * 0.256).cos().max(0.0));
-                drop(out, centre + off, speed + kick, bead, 0.25, dt.min(elapsed));
-            }
-        }
+        source.shedding(out, &next, dt);
         if let Some(old) = previous {
             strip(out, old, next);
         }
@@ -287,21 +304,12 @@ fn jet(
                 break;
             }
             return Some(Impact {
-                point: if !dock.boat && index.is_some() {
-                    centre - wave
-                } else {
+                point: if dock.boat {
                     centre.with_y(water)
+                } else {
+                    centre
                 },
-                energy: (0.44 * speed.length()).clamp(
-                    0.52,
-                    if dock.boat {
-                        1.15
-                    } else if index.is_none() {
-                        1.68
-                    } else {
-                        2.32
-                    },
-                ),
+                energy: (0.44 * speed.length()).clamp(0.52, if dock.boat { 1.15 } else { 2.32 }),
             });
         }
     }
@@ -410,11 +418,11 @@ pub(in crate::floating) fn liquid_mesh(out: &mut Vec<Vertex>, dock: &Dock, alpha
                 .unwrap_or(0.0);
             let surface =
                 pose.transform_point3(vec3(point[0] as f32, y + column as f32, point[1] as f32));
-            *hit = jet(out, dock, s, Some(i), surface.y, dt);
+            *hit = jet(out, dock, s, i, surface.y, dt);
         }
     } else {
-        impacts[0] = jet(out, dock, s, None, BASE as f32 + y, dt);
-        if let Some(hit) = jet(out, dock, s, Some(0), s.sea as f32, dt) {
+        impacts[0] = tap::fall(out, dock.barrel.as_ref().expect("round tank"), s, dt);
+        if let Some(hit) = jet(out, dock, s, 0, s.sea as f32, dt) {
             splash(out, hit, t, dt);
         }
     }
@@ -435,32 +443,17 @@ pub(in crate::floating) fn liquid_mesh(out: &mut Vec<Vertex>, dock: &Dock, alpha
     };
     let from = last.pose().as_mat4();
     let dy = (last.depth - s.depth) as f32;
-    let wave_number = 74.0_f32;
-    let rate = (G * wave_number * (wave_number * s.depth as f32).tanh()).sqrt();
     let skin = |x: f32, z: f32, field: [f64; 3], air: f32| {
         let local = vec3(x, y, z);
         let p = pose.transform_point3(local);
-        let mut h = field[1] as f32;
-        let mut slope = vec3(field[0] as f32, 0.0, field[2] as f32);
-        let mut bubbles = air;
-        for hit in impacts.into_iter().flatten() {
-            let delta = p - hit.point;
-            let r = delta.length();
-            let strength = hit.energy * (-6.7 * r).exp();
-            if !dock.boat {
-                let (sine, cosine) = (r * wave_number - t * rate).sin_cos();
-                h += 0.008 * sine * strength;
-                slope += delta.normalize_or_zero()
-                    * (0.008 * (wave_number * cosine - 6.7 * sine) * strength);
-            }
-            bubbles += strength * (1.0 - smooth(0.03, 0.19, r)) * 0.7;
-        }
+        let h = field[1] as f32;
+        let slope = vec3(field[0] as f32, 0.0, field[2] as f32);
         let mut v = moving(
             point(
                 p + pose.y_axis.truncate() * h,
                 pose.transform_vector3((Vec3::Y - slope).normalize()),
-                s.depth as f32,
-                bubbles,
+                (s.depth as f32 + h).max(0.),
+                air,
                 0.0,
             ),
             p - from.transform_point3(local + Vec3::Y * dy),
@@ -515,16 +508,27 @@ pub(in crate::floating) fn liquid_mesh(out: &mut Vec<Vertex>, dock: &Dock, alpha
                 }
             }
         }
+        let barrel = dock.barrel.as_ref().expect("round tank");
+        let field = barrel.waves.field(f64::from(alpha));
         let ring = |i: usize| -> [Vertex; 56] {
             let radius = BARREL_RADIUS as f32 * i as f32 / 12.0;
             std::array::from_fn(|j| {
                 let (sine, cosine) = (TAU * j as f32 / 56.0).sin_cos();
-                skin(radius * cosine, radius * sine, [0.0; 3], 0.0)
+                skin(
+                    radius * cosine,
+                    radius * sine,
+                    field[i][j],
+                    barrel.film.coverage(i, j, alpha),
+                )
             })
         };
         let mut a = ring(1);
         for j in 0..56 {
-            out.extend([skin(0.0, 0.0, [0.0; 3], 0.0), a[j], a[(j + 1) % 56]]);
+            out.extend([
+                skin(0.0, 0.0, field[0][0], barrel.film.coverage(0, 0, alpha)),
+                a[j],
+                a[(j + 1) % 56],
+            ]);
         }
         for i in 2..=12 {
             let b = ring(i);

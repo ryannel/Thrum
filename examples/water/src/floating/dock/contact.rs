@@ -155,6 +155,8 @@ impl Snapshot {
                     position: [HOLE_X[i], (range - 0.69).min(0.7)],
                     volume_m3,
                     downward_mps,
+                    planar_mps: [0., speed],
+                    immersion_m: (-height).max(0.),
                     radius_m: (self.areas[i] / std::f64::consts::PI)
                         .sqrt()
                         .hypot(height.min(0.0)),
@@ -171,6 +173,12 @@ impl Snapshot {
                     },
                     volume_m3,
                     downward_mps: GRAVITY * time,
+                    planar_mps: if i < 9 {
+                        [0., -speed.copysign(z)]
+                    } else {
+                        [-speed.copysign(x), 0.]
+                    },
+                    immersion_m: 0.,
                     radius_m: length / 12.0_f64.sqrt(),
                 }
             }
