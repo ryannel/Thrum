@@ -375,6 +375,7 @@ async fn render_crossing_linear(
     gpu: &thrum_test_support::Opened,
     mut scene: thrum_render::synthetic::SyntheticScene,
     fill: fn(&thrum_render::contribution::SceneSurface<'_>),
+    band_tau: f32,
 ) -> Vec<[f32; 4]> {
     use thrum_render::{
         atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
@@ -392,7 +393,7 @@ async fn render_crossing_linear(
             border_m: 5.,
             padding: [0.; 2],
         },
-        &[[0., 0., 1.]; 8],
+        &[[band_tau, 0., 1.]; 8],
     )
     .expect("open ground band");
     scene.sun_optical_depth = Some(
@@ -498,8 +499,8 @@ async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
         scene.sun_shadows = true;
         scene.materials[0] = black;
         scene.instances[0] = box_instance(0, [0.0, 40.0, depth + 0.2], [0.7, 6.0, 0.2]);
-        let direct = render_crossing_linear(gpu, scene.clone(), fill_crossing_direct).await;
-        let control = render_crossing_linear(gpu, scene, fill_crossing_diffuse_only).await;
+        let direct = render_crossing_linear(gpu, scene.clone(), fill_crossing_direct, 0.0).await;
+        let control = render_crossing_linear(gpu, scene, fill_crossing_diffuse_only, 0.0).await;
         let centre = px(&direct, 32, 32);
         let flank = px(&direct, flank_x, 32);
         let gap = px(&direct, gap_x, 32);
@@ -532,17 +533,34 @@ async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
     shaded_fg.materials[0] = black;
     shaded_fg.instances[0] = box_instance(0, [0.0, 39.5, 60.5], [40.0, 1.5, 0.5]);
     shaded_fg.instances[1] = box_instance(1, [0.0, 40.75, 65.0], [20.0, 2.75, 0.5]);
-    let fg_lit = render_crossing_linear(gpu, shaded_fg.clone(), fill_crossing_direct).await;
-    let fg_ctrl = render_crossing_linear(gpu, shaded_fg, fill_crossing_diffuse_only).await;
+    let fg_lit = render_crossing_linear(gpu, shaded_fg.clone(), fill_crossing_direct, 0.0).await;
+    let fg_ctrl = render_crossing_linear(gpu, shaded_fg, fill_crossing_diffuse_only, 0.0).await;
 
     let mut fully_open = SyntheticScene::grid(1).expect("open receiver");
     fully_open.sun_shadows = true;
     fully_open.materials[0] = black;
     fully_open.instances[0] = box_instance(0, [0.0, 39.5, 60.5], [40.0, 1.5, 0.5]);
     let open_px = px(
-        &render_crossing_linear(gpu, fully_open, fill_crossing_direct).await,
+        &render_crossing_linear(gpu, fully_open.clone(), fill_crossing_direct, 0.0).await,
         32,
         32,
+    );
+    // Nonzero GroundBand tau (LN_2 -> band.x = 0.5) must not attenuate medium.y a second time
+    // in forward_air_sun_visibility, because Shade's ground_medium already applies tau once.
+    let open_nonzero_tau_px = px(
+        &render_crossing_linear(
+            gpu,
+            fully_open,
+            fill_crossing_direct,
+            std::f32::consts::LN_2,
+        )
+        .await,
+        32,
+        32,
+    );
+    assert!(
+        (open_nonzero_tau_px[0] - open_px[0]).abs() <= open_px[0] * 0.02 + 1e-4,
+        "forward resolve double-counted GroundBand tau on medium: {open_nonzero_tau_px:?} vs {open_px:?}"
     );
     let fg_px = px(&fg_lit, 32, 32);
     let ctrl_px = px(&fg_ctrl, 32, 32);

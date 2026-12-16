@@ -145,23 +145,15 @@ fn forward_air_terrain_visibility(point: vec3<f32>, depth: f32) -> f32 {
     return mix(value, 1.0, choice.fade);
 }\n"
     };
+    // Cloud and fog optical depth are already applied once when integrating U(z) in
+    // view_volume.wgsl (cloud_vis on dry air, ground_medium's tau on medium.y).
+    // Resolve only terrain visibility along [0, d] here, matching volume_medium_visibility.
     let visibility = if cloud.ground() {
         "fn forward_air_sun_visibility(point: vec3<f32>, depth: f32) -> f32 {
     let band = ground_band_sample(point);
-    var terrain = 0.0;
-    if !(band.z >= 1.0 && band.y == 0.0) {
-        let local = forward_air_terrain_visibility(point, depth);
-        terrain = mix(local, min(local, band.y), band.z);
-    }
-    if terrain <= 0.0 { return 0.0; }
-    let cloud = select(mix(cloud_plane_factor(point), band.x, band.z), band.x, band.z >= 1.0);
-    return terrain * cloud;
-}\n"
-    } else if cloud.present() {
-        "fn forward_air_sun_visibility(point: vec3<f32>, depth: f32) -> f32 {
-    let terrain = forward_air_terrain_visibility(point, depth);
-    if terrain <= 0.0 { return 0.0; }
-    return terrain * cloud_factor(point);
+    if band.z >= 1.0 && band.y == 0.0 { return 0.0; }
+    let local = forward_air_terrain_visibility(point, depth);
+    return mix(local, min(local, band.y), band.z);
 }\n"
     } else {
         "fn forward_air_sun_visibility(point: vec3<f32>, depth: f32) -> f32 {

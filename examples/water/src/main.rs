@@ -1,6 +1,8 @@
 //! Water example on the engine's normal window and controls.
 use water_scene::settings::Settings;
 #[cfg(target_arch = "wasm32")]
+mod ridge_crossing;
+#[cfg(target_arch = "wasm32")]
 mod under_light_probe;
 fn main() {
     // The spectrum worker imports the same wasm without creating a page.
@@ -33,6 +35,22 @@ fn main() {
         let path = std::env::args_os().nth(2).expect("fall output directory");
         prepare_river_files(
             water_scene::river::prepare_fall_file(std::path::Path::new(&path)).map(|key| vec![key]),
+        );
+        return;
+    }
+    #[cfg(target_arch = "wasm32")]
+    if let Some(amount) = page_query()
+        .trim_start_matches('?')
+        .split('&')
+        .find_map(|part| part.strip_prefix("ridge-crossing="))
+        .and_then(|value| value.parse::<f64>().ok())
+    {
+        thrum_app::sky::run(
+            thrum_app::Config::new("water-scene", "Thrum forest mist crossing"),
+            move || {
+                ridge_crossing::game(amount)
+                    .map_err(|error| thrum_app::sky::SkyBuildError::Scene(error.into()))
+            },
         );
         return;
     }

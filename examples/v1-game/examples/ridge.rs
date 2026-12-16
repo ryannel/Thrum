@@ -11,17 +11,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[cfg(target_os = "macos")]
-mod macos {
+mod shared {
     use std::{
         error::Error,
-        path::PathBuf,
         sync::{Arc, Mutex},
         time::Duration,
     };
-    use thrum_app::{
-        offscreen::Offscreen,
-        sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame},
-    };
+    use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
     use thrum_cloud_model::{
         Affinity, Fog, Ground, GroundProfile, GroundState, Parameters, Profile, State, Surface,
         SurfacePoint, Type,
@@ -29,15 +25,27 @@ mod macos {
     use thrum_clouds::{
         GroundConfig, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile, WeatherProfile,
     };
-    use thrum_render::{
-        atmosphere::Aerosol,
-        capabilities::{DeviceProfile, DeviceRecipe},
-        synthetic::CaptureSource,
-    };
+    use thrum_render::atmosphere::Aerosol;
     use thrum_sea_model::{Cascade, Spectrum};
     use thrum_water::Water;
     use thrum_water_model::{Bed, Body, BodyKind, Map, Stage};
-    type Failure = Box<dyn Error>;
+    pub(super) type Failure = Box<dyn Error>;
+
+    fn ridge_heights() -> Vec<f64> {
+        let mut heights = Vec::with_capacity(129 * 129);
+        for j in 0..129 {
+            for i in 0..129 {
+                let x = f64::from(5 * i - 320);
+                let z = f64::from(5 * j - 500);
+                let crest = 33. + 4. * (x / 32.).sin() - 25. * (-((x - 76.) / 22.).powi(2)).exp();
+                let y = crest * (-((z + 305.) / 69.).powi(2)).exp()
+                    + 1.1 * (x / 32.).sin()
+                    + 0.6 * (z / 21.).sin();
+                heights.push(y);
+            }
+        }
+        heights
+    }
 
     fn push_crossing_trunks(meshes: &mut Vec<MeshPlacement>) {
         // Place a slender near pine trunk + overhanging branches (z = -6.5 m)
@@ -65,12 +73,12 @@ mod macos {
         clippy::cast_possible_truncation,
         reason = "bounded terrain coordinates submitted as f32"
     )]
-    fn scene(
+    pub(super) fn scene(
         amount: f64,
         forest: bool,
         crossing: bool,
     ) -> Result<(SkyGame, thrum_clouds::WeatherInput), Failure> {
-        let heights: Vec<f64> = serde_json::from_slice(&std::fs::read("tmp/ridge/heights.json")?)?;
+        let heights = ridge_heights();
         let origin = [-320., -500.];
         let nodes = heights
             .iter()
@@ -268,6 +276,89 @@ mod macos {
         .with_contribution(Box::new(shade), || ContentStatus::Drawn(1));
         Ok((game, tap))
     }
+
+    fn profile() -> ShadeConfig {
+        ShadeConfig {
+            seed: 39,
+            model: Profile {
+                pitch: 4600.0,
+                puff_fade: 300.0,
+                puff_erosion: 0.85,
+                period: 1800.0,
+                detail_mean: 0.5,
+                erosion: 0.61,
+            },
+            types: vec![
+                Type {
+                    base: 1600.0,
+                    depth: [465.0, 680.0],
+                    liquid_water: 0.000_350,
+                    droplet_radius: 10e-6,
+                    deck: 1.0,
+                    profile: [0.65, 0.19],
+                },
+                Type {
+                    base: 1600.0,
+                    depth: [1550.0, 2900.0],
+                    liquid_water: 0.000_335,
+                    droplet_radius: 11e-6,
+                    deck: 0.5,
+                    profile: [0.45, 0.33],
+                },
+                Type {
+                    base: 1600.0,
+                    depth: [1450.0, 3800.0],
+                    liquid_water: 0.000_320,
+                    droplet_radius: 12e-6,
+                    deck: 0.0,
+                    profile: [0.25, 0.47],
+                },
+            ],
+            volume: thrum_clouds::WeatherVolumeProfile::default(),
+            weather: WeatherProfile {
+                size: 256,
+                texels: vec![20.0, 80.0, 320.0, 1600.0],
+                maximum_age: 0.5,
+            },
+            sun: SunProfile {
+                size: 256,
+                levels: [
+                    SunLevel {
+                        texel: 80.0,
+                        slices: 96,
+                        maximum_age: 8.0 / 120.0,
+                    },
+                    SunLevel {
+                        texel: 320.0,
+                        slices: 128,
+                        maximum_age: 32.0 / 120.0,
+                    },
+                    SunLevel {
+                        texel: 1600.0,
+                        slices: 128,
+                        maximum_age: 128.0 / 120.0,
+                    },
+                ],
+                ground_size: 1024,
+                lowest_elevation: 2.0_f64.to_radians(),
+                border_fraction: 0.1,
+            },
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use super::shared::{self, Failure};
+    use std::{path::PathBuf, time::Duration};
+    use thrum_app::{
+        offscreen::Offscreen,
+        sky::{ContentStatus, SkyGame},
+    };
+    use thrum_render::{
+        capabilities::{DeviceProfile, DeviceRecipe},
+        synthetic::CaptureSource,
+    };
     #[expect(
         clippy::print_stderr,
         clippy::print_stdout,
@@ -283,14 +374,14 @@ mod macos {
             _ => return Err("select portable or native".into()),
         };
         let amount = args.next().ok_or("fog amount")?.parse()?;
-        let mode = args
-            .next()
-            .ok_or("linear, still, forest, motion, cost, or crossing-{linear,still,motion,cost}")?;
+        let mode = args.next().ok_or(
+            "linear, still, forest, motion, cost, or crossing-{linear,still,motion,motion-linear,cost}",
+        )?;
         let is_crossing = mode.starts_with("crossing-");
         let base_mode = mode.strip_prefix("crossing-").unwrap_or(&mode);
-        let (game, tap) = scene(
+        let (game, tap) = shared::scene(
             amount,
-            matches!(base_mode, "forest" | "motion") || is_crossing,
+            matches!(base_mode, "forest" | "motion" | "motion-linear") || is_crossing,
             is_crossing,
         )?;
         let station = args
@@ -330,7 +421,7 @@ mod macos {
         run.parameters(r#"{"profiler.enabled":true}"#)?;
         run.set_timing_requested(true);
         let cost = base_mode == "cost";
-        let linear = base_mode == "linear";
+        let linear = matches!(base_mode, "linear" | "motion-linear");
         if !cost {
             run.enable_capture_from(
                 1,
@@ -369,6 +460,9 @@ mod macos {
         eprintln!("reconstruction {:?}", run.host().resolved_reconstructor());
         if base_mode == "motion" {
             return crossing(&mut run, &dir, is_crossing);
+        }
+        if base_mode == "motion-linear" {
+            return crossing_motion_linear(&mut run, &gpu.device, &dir, depth_z);
         }
         let mut timed = 0;
         for i in 0..if cost { 36 } else { 12 } {
@@ -501,6 +595,47 @@ mod macos {
         Ok(())
     }
 
+    fn crossing_motion_linear(
+        run: &mut Offscreen<SkyGame>,
+        device: &wgpu::Device,
+        dir: &std::path::Path,
+        depth_z: f32,
+    ) -> Result<(), Failure> {
+        use std::io::Write;
+        let mut ledger = std::fs::File::create(dir.join("motion-linear.tsv"))?;
+        let mut tick = 0_u32;
+        // Traverse steadily at 60 Hz across the near trunk (x = 73.6) into the open gap (x = 76.2),
+        // saving scene-linear frames while the camera is actively moving.
+        for frame in 0..=48_u32 {
+            let t = f32::from(u16::try_from(frame).expect("frame fits in u16")) / 48.0;
+            let station = 72.4 + 4.0 * t;
+            run.parameters(&format!(
+                r#"{{"ridge.station":{station},"ridge.depth":{depth_z}}}"#
+            ))?;
+            loop {
+                tick += 1;
+                if run
+                    .step_at(Duration::from_secs_f64(f64::from(tick) / 60.))?
+                    .submitted
+                {
+                    break;
+                }
+            }
+            device.poll(wgpu::PollType::wait_indefinitely())?;
+            if let Some(error) = run.host().contribution_error() {
+                return Err(error.to_owned().into());
+            }
+            drop(completed(run));
+            let image = submitted(run, device);
+            writeln!(ledger, "{frame}\t{station:.4}")?;
+            if matches!(frame, 10 | 14 | 15 | 18 | 22 | 36 | 46) {
+                std::fs::write(dir.join(format!("m{frame:02}.rgba16f")), &image.rgba)?;
+            }
+            run.recycle(image);
+        }
+        Ok(())
+    }
+
     fn completed(run: &mut Offscreen<SkyGame>) -> thrum_render::runtime::FrameSample {
         thrum_test_support::wait::until("ridge frame", Duration::from_secs(30), || {
             run.completed().expect("frame timing")
@@ -515,74 +650,5 @@ mod macos {
             device.poll(wgpu::PollType::Poll).expect("poll readback");
             run.image().expect("submitted image")
         })
-    }
-
-    fn profile() -> ShadeConfig {
-        ShadeConfig {
-            seed: 39,
-            model: Profile {
-                pitch: 4600.0,
-                puff_fade: 300.0,
-                puff_erosion: 0.85,
-                period: 1800.0,
-                detail_mean: 0.5,
-                erosion: 0.61,
-            },
-            types: vec![
-                Type {
-                    base: 1600.0,
-                    depth: [465.0, 680.0],
-                    liquid_water: 0.000_350,
-                    droplet_radius: 10e-6,
-                    deck: 1.0,
-                    profile: [0.65, 0.19],
-                },
-                Type {
-                    base: 1600.0,
-                    depth: [1550.0, 2900.0],
-                    liquid_water: 0.000_335,
-                    droplet_radius: 11e-6,
-                    deck: 0.5,
-                    profile: [0.45, 0.33],
-                },
-                Type {
-                    base: 1600.0,
-                    depth: [1450.0, 3800.0],
-                    liquid_water: 0.000_320,
-                    droplet_radius: 12e-6,
-                    deck: 0.0,
-                    profile: [0.25, 0.47],
-                },
-            ],
-            volume: thrum_clouds::WeatherVolumeProfile::default(),
-            weather: WeatherProfile {
-                size: 256,
-                texels: vec![20.0, 80.0, 320.0, 1600.0],
-                maximum_age: 0.5,
-            },
-            sun: SunProfile {
-                size: 256,
-                levels: [
-                    SunLevel {
-                        texel: 80.0,
-                        slices: 96,
-                        maximum_age: 8.0 / 120.0,
-                    },
-                    SunLevel {
-                        texel: 320.0,
-                        slices: 128,
-                        maximum_age: 32.0 / 120.0,
-                    },
-                    SunLevel {
-                        texel: 1600.0,
-                        slices: 128,
-                        maximum_age: 128.0 / 120.0,
-                    },
-                ],
-                ground_size: 1024,
-                lowest_elevation: 2.0_f64.to_radians(),
-                border_fraction: 0.1,
-            },
-        }
     }
 }

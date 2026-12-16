@@ -83,8 +83,8 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             let world = eye + direction * sample_distance;
             let terrain = volume_terrain_visibility(world, sample_distance)
                 * volume_ground_visibility(world, sample_distance);
-            let visibility = terrain
-                * volume_cloud_visibility(eye, direction, cloud_projection, start, end);
+            let cloud_vis = volume_cloud_visibility(eye, direction, cloud_projection, start, end);
+            let visibility = terrain * cloud_vis;
             let sigma_lo = extinction(densities, 0u);
             let sigma_hi = extinction(densities, 1u);
             let rayleigh_lo = RAYLEIGH_BETA[0] * densities.x;
@@ -101,6 +101,8 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             // the new cell. Air above a shadow can never gain negative sunlight.
             source[0] = clamp(source[0], -single_lo * VOLUME_HISTORY_GAIN, vec4(0.0));
             source[1] = clamp(source[1], -single_hi * VOLUME_HISTORY_GAIN, vec4(0.0));
+            let air_cloud_lo = single_lo * cloud_vis + multi_lo;
+            let air_cloud_hi = single_hi * cloud_vis + multi_hi;
             var medium = vec3(0.0);
             if VOLUME_HAS_MEDIUM {
                 medium = medium_cell(xy, layer, eye + direction * middle);
@@ -108,7 +110,6 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     has_medium = true;
                     joint_medium.lo = Segment(baseline.lo.radiance + correction.lo.radiance, baseline.lo.transmission);
                     joint_medium.hi = Segment(baseline.hi.radiance + correction.hi.radiance, baseline.hi.transmission);
-                    unshadowed_ray = baseline;
                 }
                 if has_medium {
                     var medium_sun = 1.0;
@@ -120,10 +121,16 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
                     }
                     joint_medium.lo = extend_ray(joint_medium.lo, joint_step(single_lo + multi_lo + source[0] / VOLUME_HISTORY_GAIN, sigma_lo, direct[0], medium, medium_sun, delta));
                     joint_medium.hi = extend_ray(joint_medium.hi, joint_step(single_hi + multi_hi + source[1] / VOLUME_HISTORY_GAIN, sigma_hi, direct[1], medium, medium_sun, delta));
-                    unshadowed_ray.lo = extend_ray(unshadowed_ray.lo, joint_step(single_lo + multi_lo, sigma_lo, direct[0], medium, 1.0, delta));
-                    unshadowed_ray.hi = extend_ray(unshadowed_ray.hi, joint_step(single_hi + multi_hi, sigma_hi, direct[1], medium, 1.0, delta));
+                    // Shade's ground_medium already attenuates medium.y by cloud+fog
+                    // optical depth; apply cloud_vis only to dry-air single scatter.
+                    unshadowed_ray.lo = extend_ray(unshadowed_ray.lo, joint_step(air_cloud_lo, sigma_lo, direct[0], medium, 1.0, delta));
+                    unshadowed_ray.hi = extend_ray(unshadowed_ray.hi, joint_step(air_cloud_hi, sigma_hi, direct[1], medium, 1.0, delta));
                 }
                 relative *= exp(-medium.x * delta);
+            }
+            if !has_medium {
+                unshadowed_ray.lo = extend_ray(unshadowed_ray.lo, integrate_segment(air_cloud_lo, sigma_lo, delta));
+                unshadowed_ray.hi = extend_ray(unshadowed_ray.hi, integrate_segment(air_cloud_hi, sigma_hi, delta));
             }
             multi_ray.lo = extend_ray(multi_ray.lo, integrate_segment(multi_lo, sigma_lo + vec4(medium.x), delta));
             multi_ray.hi = extend_ray(multi_ray.hi, integrate_segment(multi_hi, sigma_hi + vec4(medium.x), delta));
@@ -163,10 +170,7 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
         if slice % resolve_stride == 0u {
             let bank_layer = resolve_base + i32(slice / resolve_stride);
             let m_rgb = project_spectrum(multi_ray.lo.radiance, multi_ray.hi.radiance);
-            var t_unshadowed_rgb = project_spectrum(baseline.lo.radiance, baseline.hi.radiance);
-            if has_medium {
-                t_unshadowed_rgb = project_spectrum(unshadowed_ray.lo.radiance, unshadowed_ray.hi.radiance);
-            }
+            let t_unshadowed_rgb = project_spectrum(unshadowed_ray.lo.radiance, unshadowed_ray.hi.radiance);
             let u_rgb = max(vec3(0.0), t_unshadowed_rgb - m_rgb);
             textureStore(scatter_out, xy, bank_layer, vec4(min(u_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 0.0));
             textureStore(trans_out, xy, bank_layer, vec4(min(m_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 0.0));
