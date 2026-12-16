@@ -88,9 +88,20 @@ fn step_selection_of_a_plans_file_runs_the_guards_and_docs_checks_and_compiles_n
     {
         assert!(!selection.steps.runs_step(step), "{step:?}");
     }
-    // The suites that read the plans run; the external game rules suite does not.
-    assert!(selection.suites.includes("test_repo_check.py"));
-    assert!(selection.suites.includes("test_shape_rules.py"));
+    // The shape fixture reads live DONE records, never the prose or log.
+    let done = chosen(&["docs/plans/GATE-TIME/DONE.json"]);
+    for suite in [
+        "test_repo_check.py",
+        "test_shape_rules.py",
+        "test_shape_ratchet.py",
+    ] {
+        assert!(!selection.suites.includes(suite));
+        assert_eq!(done.suites.includes(suite), suite == "test_shape_rules.py");
+    }
+    for step in [Step::GameRulesSuite, Step::DocTests] {
+        assert!(!Selection::All(String::new()).runs_step_for(step, false));
+        assert!(Selection::All(String::new()).runs_step_for(step, true));
+    }
     assert!(!selection.suites.includes(GAME_RULES));
 }
 

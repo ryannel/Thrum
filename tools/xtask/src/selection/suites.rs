@@ -10,18 +10,14 @@ use std::{
 
 use super::{Graph, PackageSpec, git, matches, nul_paths};
 
-// The repo-check suite's load_tests hook also executes the entire shape-rules suite.
+// Select the suite that actually reads the plans. When repo-check is
+// separately selected its load_tests hook already includes both shape suites.
 const SHAPE_RULE_INPUTS: &[&str] = &[
-    "docs/plans/",
+    "docs/plans/*/DONE.json",
     ".agents/skills/thrum-engineering/references/patterns.md",
 ];
 
-const REPO_CHECK_INPUTS: &[&str] = &[
-    "docs/plans/",
-    ".agents/skills/thrum-engineering/references/patterns.md",
-    "scripts/module_build_cache.py",
-    ".config/long-tests.txt",
-];
+const REPO_CHECK_INPUTS: &[&str] = &["scripts/module_build_cache.py", ".config/long-tests.txt"];
 
 /// Inputs outside scripts/ of suites whose repository reads are established. A folder ends in '/'.
 /// Workspace packages name their folders and their transitive workspace dependencies. Other
@@ -366,10 +362,14 @@ struct Inputs {
 
 impl Inputs {
     fn touched(&self, graph: &Graph, paths: &[String]) -> bool {
-        if paths
-            .iter()
-            .any(|path| self.paths.iter().any(|rule| matches(path, rule)))
-        {
+        if paths.iter().any(|path| {
+            self.paths.iter().any(|rule| match *rule {
+                "docs/plans/*/DONE.json" => {
+                    path.starts_with("docs/plans/") && path.ends_with("/DONE.json")
+                }
+                _ => matches(path, rule),
+            })
+        }) {
             return true;
         }
         for spec in self.packages {
@@ -398,6 +398,13 @@ pub(crate) enum Selection {
     Suites(BTreeSet<String>),
 }
 
+pub(crate) fn main_only(name: &str) -> bool {
+    matches!(
+        name,
+        crate::GAME_RULES_SUITE | "test_exact_baselines.py" | "test_merge_verify.py"
+    )
+}
+
 impl Selection {
     pub(crate) fn includes(&self, name: &str) -> bool {
         match self {
@@ -408,16 +415,19 @@ impl Selection {
 
     pub(crate) fn report(&self) -> String {
         match self {
-            Self::All(why) => format!("script suites: all ({why})"),
-            Self::Suites(names) if names.is_empty() => "script suites: none".to_owned(),
-            Self::Suites(names) => format!(
-                "script suites: {}",
-                names
+            Self::All(why) => format!("script suites: all in this tier ({why})"),
+            Self::Suites(names) => {
+                let chosen = names
                     .iter()
                     .map(String::as_str)
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            ),
+                    .filter(|name| !main_only(name))
+                    .collect::<Vec<_>>();
+                if chosen.is_empty() {
+                    "script suites: none".to_owned()
+                } else {
+                    format!("script suites: {}", chosen.join(" "))
+                }
+            }
         }
     }
 }

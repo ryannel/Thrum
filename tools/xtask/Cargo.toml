@@ -8,8 +8,13 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# Only `dev play` embeds the creator CLI. Checking prose must not build the asset cooker.
+[features]
+default = ["play"]
+play = ["dep:thrum-cli"]
+
 [dependencies]
-thrum-cli = { path = "../thrum-cli" }
+thrum-cli = { path = "../thrum-cli", optional = true }
 # Reads the workspace's packages from `cargo metadata` for the merge selection.
 serde_json = "=1.0.154"
 

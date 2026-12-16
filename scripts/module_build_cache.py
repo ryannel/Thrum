@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A module's build cache for builder checkouts (GATE-TIME WP34).
+"""Build caches for builders and scheduled checks (GATE-TIME WP34).
 
 In a builder's turn the checkout's `target` is a link to its module's cache, so every tool that builds under
 `target/` reuses it. One checkout owns a module's cache. A builder's turn in another checkout takes it over,
@@ -65,10 +65,21 @@ def git_paths(cwd):
     return top, git_dir, common
 
 
+SCHEDULED = {"workspace-tests", "gpu-tests", "long-tests", "cross-target"}
+
+
+def scheduled_cache(root, common, cache, env):
+    """Match the scheduler's private checkout, attempt lease and dedicated output together."""
+    state = common / "orchestrate"
+    name = root.parent.name
+    return (name in SCHEDULED
+            and root == state / "main-checks" / name / "checkout"
+            and env.get("ORCHESTRATE_ATTEMPT_LEASE") == str(root.parent / ".checkout.attempt")
+            and cache == state / "build-output" / ("MAIN-CHECK-" + name.upper()))
+
+
 def eligible(cwd, env):
     """The checkout and module cache of a builder's turn, or a reason it builds in its own `target/`."""
-    if env.get("ORCHESTRATE_ROLE") != "build":
-        return None, "not a builder's turn"
     value = env.get(VARIABLE, "")
     if not value:
         return None, f"{VARIABLE} is unset"
@@ -79,6 +90,10 @@ def eligible(cwd, env):
     cache = Path(value).resolve()
     if git_dir == common:
         return None, "the repository's main checkout"
+    if scheduled_cache(root, common, cache, env):
+        return (root, cache), None
+    if env.get("ORCHESTRATE_ROLE") != "build":
+        return None, "not a builder's turn"
     if root.is_relative_to(common):
         return None, "a merge-cache, merged-batch or main-branch-check checkout"
     if root.is_relative_to(cache.parent) or cache.is_relative_to(root):
@@ -469,7 +484,13 @@ def attach(root, cache, env, *, quiet=False):
         reclaim(cache, config)
         record = read_owner(cache)
         owner = record.get("checkout")
-        if owner == str(root) and record.get("target"):
+        # Scheduled checkouts are deleted between runs and rebuilt at the same
+        # path. A missing link means a new checkout even when the path matches.
+        # Keep the dependency cache, never a previous tip's workspace units.
+        scheduled = cache.name.startswith("MAIN-CHECK-")
+        if scheduled and not link.is_symlink() and link.exists():
+            return "plain"
+        if owner == str(root) and record.get("target") and (not scheduled or links_to(link, cache)):
             if not links_to(link, cache):
                 if link.exists() or link.is_symlink():
                     remove(link)

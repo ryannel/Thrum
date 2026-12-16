@@ -19,6 +19,7 @@ mod merge_build_overlap;
 mod merge_capacity;
 mod merge_retry;
 mod nextest;
+mod scoped;
 mod selection;
 
 use nextest::{
@@ -193,7 +194,7 @@ fn selected_script_suites(
 }
 
 /// Runs the selected suites that share the guards' lane.
-fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
+fn script_suites(chosen: &selection::suites::Selection, all: bool) -> TaskResult {
     let suites = ScriptSuites::discover(Path::new("."))?;
     suites.report_exclusions(&mut std::io::stdout().lock())?;
     let node = Command::new("node")
@@ -201,6 +202,15 @@ fn script_suites(chosen: &selection::suites::Selection) -> TaskResult {
         .output()
         .is_ok_and(|output| output.status.success());
     for name in selected_script_suites(&suites.runnable, chosen) {
+        // Process-loss and isolated-checkout drills exercise the scheduler
+        // and cache. The reference guard itself always precedes a merge.
+        if !all && selection::suites::main_only(&name) {
+            writeln!(
+                std::io::stdout().lock(),
+                "script suite {name} runs on main in workspace-tests"
+            )?;
+            continue;
+        }
         let path = format!("scripts/{name}");
         if Path::new(&name).extension().is_some_and(|ext| ext == "py") {
             announce_suite(&name)?;
@@ -1178,7 +1188,7 @@ const DRAW_PROBE_TESTS: &str = ".config/draw-probe-tests.txt";
 
 /// `./dev check`: run the required steps and report the time of each step that ran and the
 /// slowest tests. With `all`, as `./dev check-all`, every test binary of the
-/// workspace runs; without it, those of the packages the change can reach (GATE-TIME mechanism 4).
+/// workspace runs. A known merge change runs fast CPU cases in the owning packages and declared readers.
 fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Error>> {
     let started = std::time::Instant::now();
     require_nextest()?;
@@ -1217,7 +1227,13 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
             } else {
                 selection::CheckSelection::for_checkout(root)
             };
-            cpu_cases = select_cpu_cases(&inventory, &selection.rust);
+            cpu_cases = match &selection.direct {
+                Some(names) => inventory.workspace_cases(false, Some(names)),
+                None => select_cpu_cases(&inventory, &selection.rust),
+            };
+            if !all {
+                cpu_cases.retain(scoped::fast);
+            }
             let mut out = std::io::stdout().lock();
             for line in &selection.lines {
                 writeln!(out, "{line}")?;
@@ -1240,7 +1256,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
             check_schedule::run_selected(
                 &mut record,
                 run_draw_probe,
-                !all && merge_build_overlap::enabled(),
+                !all && chosen.direct.is_none() && merge_build_overlap::enabled(),
                 if !all && merge_verification() {
                     check_schedule::OnFailure::StopAtFirst
                 } else {
@@ -1380,7 +1396,7 @@ fn run_check_step(
                 .map_err(std::io::Error::other)?;
             Ok(())
         }
-        Step::ScriptSuites => script_suites(&chosen.suites),
+        Step::ScriptSuites => script_suites(&chosen.suites, all),
         Step::GameRulesSuite if chosen.suites.includes(GAME_RULES_SUITE) => {
             announce_suite(GAME_RULES_SUITE)?;
             python_suite(GAME_RULES_SUITE)
@@ -1401,13 +1417,24 @@ fn run_check_step(
         // Lint all test targets behind a Cargo feature.
         Step::ClippyFeatureTests => lint_feature_tests(),
         Step::WorkspaceTests => {
+            if let Some(names) = &chosen.direct {
+                return scoped::run(record, store, inventory, names, cpu_cases);
+            }
+            let start = record.tests.len();
             if !all && merge_build_overlap::enabled() {
                 merge_build_overlap::run(record, store, &chosen.rust, cpu_cases, inventory)?;
             } else {
                 harness::verify(inventory, "workspace", &["--workspace"])?;
                 workspace_cpu_tests(record, store, cpu_cases, all)?;
             }
-            harness::run_features(record, store, inventory, &chosen.rust, cpu_cases)
+            scoped::verify_run(
+                cpu_cases,
+                record.tests[start..].iter().map(|test| test.name.as_str()),
+            )?;
+            if all {
+                harness::run_features(record, store, inventory, &chosen.rust, cpu_cases)?;
+            }
+            Ok(())
         }
         Step::DocTests => {
             cargo_cpu_only(&["test", "--locked", "--offline", "--workspace", "--doc"])
@@ -1532,7 +1559,7 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
 /// `./dev help`, one command to a line so that edits to different commands merge cleanly.
 const HELP: &[&str] = &[
     "Thrum contributor commands:",
-    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites, doc tests, and the CPU workspace tests from .config/device-tests.tsv for the packages the change since the merge base with origin/main can reach, side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, on the Mac with a 30 s wall limit and a 10 s processor-time bound per declared thread, elsewhere with a 10 s wall limit; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
+    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites and fast CPU tests for changed packages and declared readers (workspace-tests on main runs downstream, SDK fixture, feature, integration and doc tests), side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, on the Mac with a 30 s wall limit and a 10 s processor-time bound per declared thread, elsewhere with a 10 s wall limit; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
     "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
     "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
     "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
@@ -1597,6 +1624,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         }
         _ => {}
     }
+    #[cfg(feature = "play")]
     if let [command, rest @ ..] = args.as_slice()
         && command == "play"
     {

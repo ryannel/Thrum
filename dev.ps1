@@ -8,7 +8,11 @@ try {
     $env:PATH = "$(Split-Path $compiler)$([IO.Path]::PathSeparator)$previousPath"
     # Keep the verification gate independent of rustc's revision-sensitive query cache.
     if ($args[0] -eq "check" -or $args[0] -eq "check-all") { $env:CARGO_INCREMENTAL = "0" }
-    & rustup run stable cargo run --locked --offline --quiet --package xtask -- @args
+    if ($args[0] -eq "play") {
+        & rustup run stable cargo run --locked --offline --quiet --package xtask -- @args
+    } else {
+        & rustup run stable cargo run --locked --offline --quiet --package xtask --no-default-features -- @args
+    }
     $result = $LASTEXITCODE
 } finally {
     $env:PATH = $previousPath

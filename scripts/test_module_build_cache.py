@@ -378,6 +378,30 @@ class OtherCallersTest(unittest.TestCase):
             fx.close()
 
 
+    def test_scheduled_replacement_keeps_dependencies_but_never_an_old_workspace_unit(self):
+        fx = Fixture()
+        self.addCleanup(fx.close)
+        state = fx.common / "orchestrate"
+        checkout = fx.worktree("scheduled", state / "main-checks/workspace-tests/checkout")
+        cache = state / "build-output/MAIN-CHECK-WORKSPACE-TESTS"
+        env = clean_env(ORCHESTRATE_ATTEMPT_LEASE=str(checkout.parent / ".checkout.attempt"),
+                        **{VARIABLE: str(cache)})
+        for bad in ({VARIABLE: str(fx.cache)}, {"ORCHESTRATE_ATTEMPT_LEASE": "other"}):
+            self.assertIsNone(module_build_cache.eligible(checkout, env | bad)[0])
+        fx.dev(checkout, env)
+        self.assertTrue(module_build_cache.attached(checkout))
+        self.assertIn(REGISTRY[0], show(checkout, (), env)[1])
+        fx.dev(checkout, env)
+        self.assertEqual(show(checkout, (), env)[1], [])
+        git(fx.repo, "worktree", "remove", "--force", str(checkout))
+        fx.worktree("next", checkout, change="two")
+        fx.dev(checkout, env)
+        result, built = show(checkout, (), env)
+        self.assertEqual(result[:2], ("two", "two"))
+        self.assertIn("app", built)
+        self.assertNotIn(REGISTRY[0], built)
+
+
 class ReaderTest(unittest.TestCase):
     """WP34.1 (7): the helper is the one reader of the variable."""
 

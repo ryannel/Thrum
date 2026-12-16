@@ -48,6 +48,13 @@ fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
+python3 scripts/module_build_cache.py dev-start || exit 2
+case "${ORCHESTRATE_ATTEMPT_LEASE:-}" in
+  */orchestrate/main-checks/cross-target/.checkout.attempt)
+    export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}" CARGO_INCREMENTAL=0
+    export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
+    ;;
+esac
 
 for t in "${targets[@]}" "${ios_targets[@]}"; do
   if ! rustup target list --installed | grep -qx "$t"; then

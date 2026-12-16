@@ -170,11 +170,36 @@ fn first_failure_schedule_dispatches_rustfmt_before_any_compiling_step() {
     }
 }
 
+/// These fixtures intentionally stop every descendant. In libtest, give each
+/// its own process so it cannot kill a sibling test's Cargo or Git subprocess.
+fn isolated() -> bool {
+    if std::env::var_os("NEXTEST").is_some() || std::env::var_os("THRUM_STOP_FIXTURE").is_some() {
+        return true;
+    }
+    let thread = thread::current();
+    let name = thread.name().expect("named libtest thread");
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name])
+        .env("THRUM_STOP_FIXTURE", "1")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    false
+}
+
 /// (2) When rustfmt fails, no step that had not started is dispatched: neither when it fails
 /// before the other lanes begin, nor when it fails while their first steps run, which are then
 /// stopped. (4) The error names rustfmt alone.
 #[test]
 fn first_failure_of_rustfmt_dispatches_no_step_that_had_not_started() {
+    if !isolated() {
+        return;
+    }
     for overlap in [false, true] {
         let first_rust = if overlap {
             Step::WorkspaceTests
@@ -238,6 +263,9 @@ fn first_failure_of_rustfmt_dispatches_no_step_that_had_not_started() {
 /// later step of any lane is dispatched. (4) The error names the failed step and no other.
 #[test]
 fn first_failure_in_one_lane_stops_the_steps_running_in_two_others() {
+    if !isolated() {
+        return;
+    }
     for overlap in [false, true] {
         let first_rust = if overlap {
             Step::WorkspaceTests
@@ -300,6 +328,9 @@ fn first_failure_in_one_lane_stops_the_steps_running_in_two_others() {
 /// is alive when the check returns.
 #[test]
 fn first_failure_stops_a_running_step_together_with_its_minute_long_child() {
+    if !isolated() {
+        return;
+    }
     let fixture = Fixture::default();
     let (running, on_running) = mpsc::channel();
     let on_running = Mutex::new(on_running);

@@ -185,7 +185,11 @@ pub(crate) fn run_selected(
      -> Result<(), String> {
         for &step in steps {
             if !selected(step) {
-                writeln!(std::io::stdout().lock(), "==> {}: {NOT_RUN}", step.name())
+                let reason = match step {
+                    Step::DocTests | Step::GameRulesSuite => "main only (workspace-tests)",
+                    _ => NOT_RUN,
+                };
+                writeln!(std::io::stdout().lock(), "==> {}: {reason}", step.name())
                     .map_err(|error| error.to_string())?;
                 continue;
             }

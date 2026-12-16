@@ -2,10 +2,9 @@
 //! binaries a change can reach, by Cargo's own graph, the path rules and the declared edges.
 //!
 //! The change is every path that differs between the checkout and its merge base with the main
-//! branch, uncommitted and untracked paths included. A path in a package selects that package and
-//! every package that depends on it, directly or through others, as a normal, build or dev
-//! dependency. A declared edge adds the one package whose tests read a path at run time. Where the
-//! selection cannot be sure, it runs the whole workspace and says why.
+//! branch, uncommitted and untracked paths included. Compute the dependency reach used by
+//! device proofs separately from the fast CPU packages in `scoped`. Both use the same path rules
+//! and declared reads. Unknown paths fall back to all packages in the tier.
 
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -20,7 +19,7 @@ pub(crate) mod suites;
 /// The main branch a checkout's change is measured from: ORCHESTRATE.md's `Remote` and `Branch`.
 pub(crate) const MAIN_BRANCH: &str = "origin/main";
 
-/// Inputs every package's build or tests share. A change to one runs the whole workspace's tests.
+/// Shared inputs select all merge guards, lints and script suites plus the runner's fast CPU tests.
 /// A name that ends in `/` is a folder.
 pub(crate) const SHARED_INPUTS: &[(&str, &str)] = &[
     ("Cargo.toml", "the root manifest"),
@@ -62,21 +61,13 @@ pub(crate) struct Edge {
     pub(crate) reader: &'static str,
 }
 
-pub(crate) const DECLARED_EDGES: &[Edge] = &[
-    Edge {
-        path: "crates/thrum-asset-gpu/src/",
-        package: "thrum-render",
-        reader: "every_cooked_pipeline_goes_through_the_seam_and_escapes_nothing scans that folder",
-    },
+// The only readers of these inputs in the CLI are SDK fixtures. They run
+// on main. Keep the edges for dependency reach and the undeclared-read guard.
+const SDK_FIXTURE_EDGES: &[Edge] = &[
     Edge {
         path: "crates/thrum/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",
-    },
-    Edge {
-        path: "docs/sdk/",
-        package: "thrum-cli",
-        reader: "the named-command and dev-link message tests read the SDK guides",
     },
     Edge {
         path: "crates/thrum-derive/",
@@ -92,6 +83,23 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "crates/thrum-core/src/",
         package: "thrum-cli",
         reader: "the dev-link integration tests build and drive isolated SDK feature closures",
+    },
+];
+
+fn declared_edges() -> impl Iterator<Item = &'static Edge> {
+    DECLARED_EDGES.iter().chain(SDK_FIXTURE_EDGES)
+}
+
+pub(crate) const DECLARED_EDGES: &[Edge] = &[
+    Edge {
+        path: "crates/thrum-asset-gpu/src/",
+        package: "thrum-render",
+        reader: "every_cooked_pipeline_goes_through_the_seam_and_escapes_nothing scans that folder",
+    },
+    Edge {
+        path: "docs/sdk/",
+        package: "thrum-cli",
+        reader: "the named-command and dev-link message tests read the SDK guides",
     },
     Edge {
         path: "tests/fixtures/game-ui/font-source/",
@@ -609,7 +617,7 @@ fn under(path: &str, folder: &str) -> bool {
 }
 
 /// Whether `path` matches a rule's name, where a name that ends in `/` is a folder.
-fn matches(path: &str, rule: &str) -> bool {
+pub(super) fn matches(path: &str, rule: &str) -> bool {
     match rule.strip_suffix('/') {
         Some(folder) => under(path, folder),
         None => path == rule,
@@ -704,8 +712,7 @@ pub(crate) fn package_inputs(graph: &Graph, package: &str) -> PackageInputs {
             }
         }
     }
-    let edges = DECLARED_EDGES
-        .iter()
+    let edges = declared_edges()
         .filter(|edge| edge.package == package)
         .collect();
     PackageInputs {
@@ -798,7 +805,7 @@ fn select_with_feature_packages(
     // Every candidate package: those in the graph plus any named by a declared edge.
     let mut candidates: BTreeSet<&str> =
         graph.packages.iter().map(|pkg| pkg.name.as_str()).collect();
-    candidates.extend(DECLARED_EDGES.iter().map(|edge| edge.package));
+    candidates.extend(declared_edges().map(|edge| edge.package));
 
     let mut chosen = BTreeMap::new();
     for candidate in candidates {
@@ -905,11 +912,14 @@ pub(crate) fn change(dir: &Path, main: &str) -> Result<(String, Vec<String>), St
 /// The Rust test and script-suite selections, with the lines printed by both entry points.
 pub(crate) struct CheckSelection {
     pub(crate) rust: Selection,
+    pub(crate) direct: Option<BTreeSet<String>>,
     pub(crate) suites: suites::Selection,
     /// The steps of `./dev check` the change runs (GATE-TIME WP38).
     pub(crate) steps: steps::Selection,
     pub(crate) lines: Vec<String>,
 }
+
+const MAIN_ONLY: &str = "Hourly workspace-tests runs SDK fixtures, feature cases, doctests, refusal controls, external game rules, exact-baseline and merge-cache drills. The reference guard still runs here.";
 
 impl CheckSelection {
     pub(crate) fn for_checkout(dir: &Path) -> Self {
@@ -980,11 +990,30 @@ impl CheckSelection {
                 )
             }
         };
+        let direct = crate::scoped::packages(graph, paths);
         let mut lines = report(&rust, Some((graph, whence, paths)));
+        if let Some(names) = &direct {
+            if !names.is_empty() {
+                lines.push(format!(
+                    "selected: the test binaries of {} packages for fast CPU tests",
+                    names.len()
+                ));
+            }
+            lines.push(format!(
+                "Merge CPU packages [{}]. Hourly workspace-tests covers downstream packages too.",
+                names.iter().cloned().collect::<Vec<_>>().join(", ")
+            ));
+        } else {
+            lines.push(
+                "selected: the whole workspace for fast CPU tests (unknown input)".to_owned(),
+            );
+        }
         lines.push(suites.report());
         lines.extend(steps.report());
+        lines.push(MAIN_ONLY.to_owned());
         Self {
             rust,
+            direct,
             suites,
             steps,
             lines,
@@ -996,10 +1025,13 @@ impl CheckSelection {
         let steps = steps::Selection::All(why.clone());
         let rust = Selection::Whole(why);
         let mut lines = report(&rust, None);
+        lines.push("selected: the whole workspace for this tier".to_owned());
+        lines.push(MAIN_ONLY.to_owned());
         lines.push(suites.report());
         lines.extend(steps.report());
         Self {
             rust,
+            direct: None,
             suites,
             steps,
             lines,
@@ -1033,16 +1065,15 @@ pub(crate) fn report(
     }
     match selection {
         Selection::Whole(why) => {
-            lines.push(format!("selected: the whole workspace, because {why}"));
+            lines.push(format!(
+                "dependency reach: the whole workspace, because {why}"
+            ));
         }
         Selection::Packages(chosen) if chosen.is_empty() => {
             lines.push("selected: no Rust test binary; the change reaches no package".to_owned());
         }
         Selection::Packages(chosen) => {
-            lines.push(format!(
-                "selected: the test binaries of {} packages",
-                chosen.len()
-            ));
+            lines.push(format!("dependency reach: {} packages", chosen.len()));
             for (name, why) in chosen {
                 lines.push(format!("  {name}: {why}"));
             }
@@ -1054,7 +1085,7 @@ pub(crate) fn report(
 #[cfg(test)]
 mod tests {
     use super::{
-        DECLARED_EDGES, Graph, MAIN_BRANCH, Package, Rule, Selection, TRACKED_EVIDENCE, change,
+        Graph, MAIN_BRANCH, Package, Rule, Selection, TRACKED_EVIDENCE, change, declared_edges,
         rule, select,
     };
     use std::path::Path;
@@ -1243,7 +1274,7 @@ mod tests {
         let selection = select(&graph, &["crates/thrum-asset-gpu/src/lib.rs".to_owned()]);
         assert!(!names(&selection).contains(&"thrum-clouds"));
         // Each edge names a path outside the package it selects.
-        for edge in DECLARED_EDGES {
+        for edge in declared_edges() {
             assert!(!edge.path.is_empty(), "empty declared edge");
             let owner = rule(&graph, edge.path.trim_end_matches('/'));
             assert_ne!(owner, Rule::Package(edge.package.into()), "{}", edge.path);

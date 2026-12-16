@@ -1,6 +1,6 @@
 //! Hold each build's inventory to Nextest discovery, including ignored tests.
-//! A workspace build always covers the workspace, even for a scoped execution.
-//! Feature builds cover only the selected lines of the main-tier list.
+//! Merge builds list directly selected packages. Hourly workspace-tests verifies
+//! the full workspace and every feature build against the same source of truth.
 use std::{collections::BTreeSet, io::Write, path::Path, process::Stdio, time::Instant};
 
 use crate::{
@@ -85,13 +85,27 @@ pub(super) fn run_features(
             let filters = nextest_filter_args(&cases);
             args.extend(filters.iter().map(String::as_str));
             args.push("--no-tests=fail");
+            let start = record.tests.len();
             record.nextest(store, false, &args)?;
+            crate::scoped::verify_run(
+                &cases,
+                record.tests[start..].iter().map(|test| test.name.as_str()),
+            )?;
         }
     }
     Ok(())
 }
 
 pub(super) fn verify(inventory: &Inventory, variant: &str, args: &[&str]) -> TaskResult {
+    verify_scoped(inventory, variant, args, None)
+}
+
+pub(super) fn verify_scoped(
+    inventory: &Inventory,
+    variant: &str,
+    args: &[&str],
+    binaries: Option<&BTreeSet<String>>,
+) -> TaskResult {
     let start = Instant::now();
     let mut command = cargo_command();
     command.args([
@@ -113,12 +127,23 @@ pub(super) fn verify(inventory: &Inventory, variant: &str, args: &[&str]) -> Tas
     if !output.status.success() {
         return Err(format!("{variant}: listing failed ({})", output.status).into());
     }
-    compare(inventory, variant, &serde_json::from_slice(&output.stdout)?)
+    compare(
+        inventory,
+        variant,
+        &serde_json::from_slice(&output.stdout)?,
+        binaries,
+    )
 }
 
-fn compare(inventory: &Inventory, variant: &str, listing: &serde_json::Value) -> TaskResult {
+fn compare(
+    inventory: &Inventory,
+    variant: &str,
+    listing: &serde_json::Value,
+    binaries: Option<&BTreeSet<String>>,
+) -> TaskResult {
     let mut expected: BTreeSet<_> = inventory
         .cases(variant)
+        .filter(|(case, _)| binaries.is_none_or(|ids| ids.contains(&case.binary)))
         .map(|(case, class)| (case.clone(), class.ignored))
         .collect();
     let mut errors = Vec::new();
@@ -219,18 +244,29 @@ mod tests {
     #[test]
     fn inventory_matches_harness_in_both_directions_including_ignored() {
         let inventory = Inventory::parse(concat!(
-            "sdk\tinline::case\tcpu\tfeature:sdk:dev\tx.rs\n",
-            "sdk\tsleeping\tdevice\tignored:feature:sdk:dev\tx.rs\n",
-            "other\toutside\tcpu\tfeature:other:web\ty.rs\n",
+            "sdk\tinline::case\tcpu\tfeature:sdk:dev, workspace\tx.rs\n",
+            "sdk\tsleeping\tdevice\tignored:feature:sdk:dev, ignored:workspace\tx.rs\n",
+            "other\toutside\tcpu\tfeature:other:web, workspace\ty.rs\n",
         ))
         .unwrap();
         let mut listing = serde_json::json!({"rust-suites":{"sdk":{"status":"listed","testcases":{
             "inline::case":{"ignored":false}, "sleeping":{"ignored":true}
         }}}});
-        let check = |listing: &serde_json::Value| compare(&inventory, "feature:sdk:dev", listing);
+        let check =
+            |listing: &serde_json::Value| compare(&inventory, "feature:sdk:dev", listing, None);
+        let only_sdk = BTreeSet::from(["sdk".to_owned()]);
+        let scoped = |listing: &serde_json::Value| {
+            compare(&inventory, "workspace", listing, Some(&only_sdk))
+        };
+        scoped(&listing).unwrap();
+        assert!(compare(&inventory, "workspace", &listing, None).is_err());
+        listing["rust-suites"]["sdk"]["testcases"]["sleeping"]["ignored"] = false.into();
+        assert!(scoped(&listing).is_err());
+        listing["rust-suites"]["sdk"]["testcases"]["sleeping"]["ignored"] = true.into();
         check(&listing).unwrap();
         listing["rust-suites"]["sdk"]["testcases"]["generated"] =
             serde_json::json!({"ignored":false});
+        assert!(scoped(&listing).is_err());
         let error = check(&listing).unwrap_err().to_string();
         assert!(error.contains("sdk generated"), "{error}");
         let cases = listing["rust-suites"]["sdk"]["testcases"]
@@ -238,6 +274,7 @@ mod tests {
             .unwrap();
         cases.remove("generated");
         cases.remove("inline::case");
+        assert!(scoped(&listing).is_err());
         let error = check(&listing).unwrap_err().to_string();
         assert!(error.contains("sdk inline::case"), "{error}");
     }

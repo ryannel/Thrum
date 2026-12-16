@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-# A builder's turn builds into its module's cache through a `target` link; every other caller keeps a plain
-# target/. See CONTRIBUTING.md, "Module build cache".
+# Builders and leased scheduled checks use separate dependency caches through a target link. See CONTRIBUTING.md, "Module build cache".
 if [[ "${1:-}" == build-cache ]]; then
   shift
   exec "${THRUM_PYTHON:-python3}" scripts/module_build_cache.py "${@:-attach}"
@@ -16,6 +15,16 @@ fi
 if [[ "$#" == 1 && "$1" == check && "${THRUM_MERGE_VERIFY:-}" == 1 && "$(uname -s)" == Darwin ]]; then
   exec "${THRUM_PYTHON:-python3}" scripts/merge_verify.py
 fi
+# Disposable scheduled checkouts keep only dependency artifacts between tips.
+# Bound competing compilers and omit symbols, preserving assertions and overflow checks.
+case "${ORCHESTRATE_ATTEMPT_LEASE:-}" in
+  */orchestrate/main-checks/*/.checkout.attempt)
+    export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}"
+    export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
+    export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG:-0}"
+    export CARGO_INCREMENTAL=0
+    ;;
+esac
 # Use rustup explicitly: some machines put a standalone Cargo ahead of its shims.
 thrum_rustc="$(rustup which --toolchain stable rustc)"
 export PATH="$(dirname -- "$thrum_rustc"):$PATH"
@@ -45,4 +54,7 @@ esac
 if [ -n "$scene_folder" ]; then
   "${THRUM_PYTHON:-python3}" scripts/scene_package.py --lock "$scene_folder" >/dev/null || exit 1
 fi
-exec rustup run stable cargo run --locked --offline --quiet --package xtask -- "$@"
+if [[ "${1:-}" == play ]]; then
+  exec rustup run stable cargo run --locked --offline --quiet --package xtask -- "$@"
+fi
+exec rustup run stable cargo run --locked --offline --quiet --package xtask --no-default-features -- "$@"

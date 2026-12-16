@@ -2,8 +2,8 @@
 //! suites are chosen by what they read.
 //!
 //! The exact-baseline guard and the repository guards always run. rustfmt runs for a changed Rust
-//! file. The three Clippy steps, the test build and the doc tests run, whole, when the change
-//! reaches any package. The 2D profile guard and the game SDK surface and guide guards run their
+//! file. The three Clippy steps and scoped test build run for a change that
+//! reaches a package. Hourly workspace-tests adds doctests and guard controls. The 2D profile guard and the game SDK surface and guide guards run their
 //! check when the change reaches a package the guard reads, the guard's script or a file that
 //! script reaches by name, or the guard's configuration, and their controls when the change
 //! touches the script, the files it reaches or the guard's fixtures and configuration. A shared
@@ -20,7 +20,7 @@ use crate::check_schedule::Step;
 pub(crate) enum Part {
     /// rustfmt.
     Format,
-    /// The three Clippy steps, the test build and the doc tests.
+    /// The three Clippy steps and test build. Main adds doctests.
     Compile,
     /// The 2D profile guard's check of the registered rule packages.
     Profile2dCheck,
@@ -48,9 +48,7 @@ impl Part {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Format => "rustfmt",
-            Self::Compile => {
-                "Clippy (workspace, wasm, feature tests), the test build and doc tests"
-            }
+            Self::Compile => "Clippy (workspace, wasm, feature tests) and the test build",
             Self::Profile2dCheck => "2D profile guard check",
             Self::Profile2dControls => "2D profile guard controls",
             Self::SdkSurfaceCheck => "game SDK surface guard check",
@@ -186,14 +184,14 @@ impl Selection {
             | Step::RepoGuards
             | Step::UndeclaredReads
             | Step::ScriptSuites
-            | Step::GameRulesSuite
             | Step::DrawProbe => true,
+            Step::GameRulesSuite => run_controls,
+            Step::DocTests => run_controls && self.runs(Part::Compile),
             Step::Format => self.runs(Part::Format),
             Step::ClippyWorkspace
             | Step::ClippyWasm
             | Step::ClippyFeatureTests
-            | Step::WorkspaceTests
-            | Step::DocTests => self.runs(Part::Compile),
+            | Step::WorkspaceTests => self.runs(Part::Compile),
             Step::Profile2d => {
                 self.runs(Part::Profile2dCheck)
                     || (run_controls && self.runs(Part::Profile2dControls))
@@ -216,6 +214,10 @@ impl Selection {
                         .to_owned(),
                 ];
                 for part in Part::ALL {
+                    if matches!(part, Part::Profile2dControls | Part::SdkSurfaceControls) {
+                        lines.push(format!("  {}: main only (./dev check-all)", part.name()));
+                        continue;
+                    }
                     lines.push(match parts.get(&part) {
                         Some(why) => format!("  {}: runs, because {why}", part.name()),
                         None => format!(
