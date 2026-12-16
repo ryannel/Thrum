@@ -138,6 +138,12 @@ path = "junit.xml"
 store-success-output = true
 store-failure-output = true
 
+[[profile.gpu-tests.overrides]]
+# At full width these large device fixtures contend for the same GPU. Budget
+# two slots for each and preserve the separate one-at-a-time lens and foam groups.
+filter = 'package(=water-scene) & binary(/^(governor|knobs|caustic_receivers|clouds_ground|standing_film|river|wet_shore|under_sun_path|lens|foam_scene)_gpu$/)'
+threads-required = 2
+
 [test-groups]
 # Each holds the tests of one file that keeps a device mutex for `cargo test`; they take turns
 # with each other, beside every other test. The feature tests of `./dev long-tests`
