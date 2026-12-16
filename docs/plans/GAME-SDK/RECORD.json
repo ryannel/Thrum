@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "bd6ad957f709f6dafac4408b0511163928f4bee4",
-    "hash": "e26de1a468ed5de89da977cdb477fe1df262e55150c3c982b3e98b4e6e77a2f2",
+    "commit": "9d29e631d7e2cd6e54762cd634061d32218d7004",
+    "hash": "71a17d4d8e5ab69f5d65008267de7cac107bbedcd75be9c8f7b76e63ce7a1a5d",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -14,11 +14,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 6549474,
-      "output": 52682,
+      "cached": 3466768,
+      "output": 40202,
       "turns": 1
     },
-    "at": "2026-12-15T21:48:44Z"
+    "at": "2026-12-16T21:43:30Z"
   },
   "work_packages": {
     "WP1": {
@@ -7784,6 +7784,26 @@
         "turns": 1
       },
       "at": "2026-12-15T20:46:48Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-75.md",
+      "commit": "bd6ad957f709f6dafac4408b0511163928f4bee4",
+      "hash": "e26de1a468ed5de89da977cdb477fe1df262e55150c3c982b3e98b4e6e77a2f2",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 6549474,
+        "output": 52682,
+        "turns": 1
+      },
+      "at": "2026-12-15T21:48:44Z"
     }
   ],
   "decisions": [
