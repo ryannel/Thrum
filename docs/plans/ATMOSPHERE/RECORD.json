@@ -2585,7 +2585,51 @@
     },
     "WP30": {
       "definitions": "4a25555d957429ee22d6ae446ef618889229985d15845f9d5b9751d4344692ad",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "273ad39c1cadd7024b6c82a2a8d36213a19f83e5",
+          "review": ".orchestrate/evidence/ATMOSPHERE/WP30-review.md",
+          "items": {
+            "WP30.1": "pass",
+            "WP30.2": "pass",
+            "WP30.3": "fail",
+            "WP30.4": "fail",
+            "WP30.5": "fail"
+          },
+          "findings": [
+            {
+              "name": "chrome-crossing-not-run-on-trunk-or-water-sun-path",
+              "item": "WP30.5",
+              "repeat": false
+            },
+            {
+              "name": "forward-resolve-double-counts-ground-band-tau-on-medium",
+              "item": "WP30.4",
+              "repeat": false
+            },
+            {
+              "name": "wp30-3-profiles-misattribute-tau-loss-and-omit-chrome-crossing",
+              "item": "WP30.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP30 fails (`WP30.1` and `WP30.2` pass; `WP30.3`, `WP30.4` and `WP30.5` fail). On Metal, the `[0, d]` pixel-ray visibility resolve cleanly removes mid-trunk solar breakthrough and `8 \u00d7 8` froxel silhouette steps behind the near pine trunk, **but** `forward_air_sun_visibility` multiplies the combined `U(z)` curve (which already includes `Shade`'s optical-depth-attenuated fog term `medium.y`) by `band.x = exp(-tau)` a second time, erasing 70\u201386% of sunlit foreground mist in front of opaque trees and hillsides and creating a hard cardboard-cutout horizon jump beneath the glowing misty sky. In addition, `WP30.5` (and `WP30.3`'s Chrome timing arm) never ran a trunk crossing or `Water::sun_path_provider()` on hardware Chrome WebGPU: its captures ran `examples/v1-game`'s bare desert valley with a floating grey sphere, zero trees, zero `Water` Sun-path provider and no open-gap solar emergence.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 25780377,
+            "output": 124170,
+            "turns": 1
+          },
+          "at": "2026-12-16T04:20:38Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its 1 Must ",
