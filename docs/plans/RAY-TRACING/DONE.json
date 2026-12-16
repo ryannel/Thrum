@@ -709,7 +709,7 @@
     {
       "id": "WP9",
       "name": "A scene with water in it can trace rays on this Mac: with the water, its craft and its floats in the scene, a ray request resolves as asked, and a failed attempt leaves the water as it was",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "items": [
         {
