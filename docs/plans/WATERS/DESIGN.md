@@ -187,7 +187,7 @@ parcel sizes, duration of breakup and drag are approximations. The treatment sep
 [jet impact and air release](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GL082831).
 
 A section with a resolved impact uses its rim as the sole source of airborne crest spray.
-The coarser sheet still supplies the strike and vent. Its one writer per four-by-four
+The coarser sheet supplies the strike, vent and post-impact roller. Its one writer per four-by-four
 block is a deterministic function of the world block, so the grid no longer sprays a
 regular row of droplets as the break passes. The parcel budget stays fixed.
 
@@ -283,6 +283,46 @@ the cheaper exit plane and sky window available. Two uniform rows carry the tran
 The floor seen through the incident pixel stays valid right to the viewport boundary.
 Only the offset lookup can leave the frame. The Metal check uses all four edges of
 a 257 × 145 view of a level submerged panel.
+
+The table also stores the material coordinate of the nearest panel in signed
+16-bit pairs. This costs a further 1.17 MiB per impact chart. At the second hit,
+differentiate the interpolated label across the wall, project into its tangent
+plane and filter three wind bands there. The transmitted beam lights foam on
+that wall. Outside the table use the cheaper plane estimate. The chart ends
+in the bed's relaxation zone. The response and horizontal phase correction
+relax to the incident wave on both open sides, including in the CPU query.
+
+#### What keeps the surge moving after impact
+
+In the depth-integrated solve, form the mechanical energy balance with the same
+two states and signal speed used for mass transport. Positive losses in converging
+cells can feed the roller. Scale them together so they never exceed the net loss
+of the closed section in a substep. Numerical dissipation contributes to this
+estimate. Transport the resulting energy with the liquid flux, together with the
+first moments of injection position and age. At fixed depth h, specific energy k
+decays according to dk/dt = −k³ᐟ²/h.
+
+A separate band in the section texture holds those moments, k and dissipated
+power per area at fixed stations (about 1.53 MiB on the reef). The CPU query
+and GPU surface use the same four transverse harmonics, evaluated at that release
+position and age. Across the crest their mean is zero. Bound RMS elevation by
+2k/(3g) and RMS vertical speed by √(2k/3). The pressure approximation represents
+[roller fluctuations](https://staff.civil.uq.edu.au/h.chanson/reprints/etfs_09.pdf).
+The solver still owns water volume, discharge and first contact.
+
+For the optical source reserve 6.5% of the decay power, the low end of the
+[measured range for air entrainment and splash](https://researchportal.bath.ac.uk/en/publications/void-fraction-measurements-in-breaking-waves/).
+Charge for carrying air through one 0.637 m rise length and ejecting an equal
+volume of water at speed √(2k). Use the larger of that gas flux and the vent
+flux where they overlap. Convert flight time and droplet area per volume into
+coverage within the existing spray budget. The physical experiment informs
+the scale. This particular partition and transverse spectrum are closures.
+
+For fresh film, weight the six existing grain bands by projected area per
+logarithmic bubble size, proportional to radius to the power −1/3 above the
+[Hinze scale](https://pdodds.w3.uvm.edu/files/papers/others/2002/deane2002a.pdf).
+Use derivatives of the same four values in each band for the illuminated normal,
+retaining unresolved coverage in the mean. Older film favours larger islands.
 
 #### Material transport and column queries
 
@@ -4691,6 +4731,15 @@ gauge. flow/river_column.wgsl gives it full refinement weight. river_depth_steps
 evaluate three short-wave bands and two flow bands. Nonzero swell can add its own inverse and
 cubic reads. Zero swell already exits early. The transformed path instead corrects the datum.
 Count actual paths and exits. A worst-case loop bound is not a measurement.
+
+The depth guard and the proof use the same shader predicates. The CPU check
+substitutes constant inputs and checks accepted and refused cases with Naga.
+The two device recipes also check the submitted depth setting. In a separate
+replay an observer supplied before preparation reserves one binding. It records
+a trial histogram, exit reasons and one coverage bit per pixel. The group of 64
+counter shards limits contention. Clear before the draw and publish only after
+submission. Without the observer there is no counter binding, clear or readback.
+See [the replay](../RIVERS/DESIGN.md#surveyed-valley-cost-wp18-and-wp19).
 
 Expose river depth quality in the existing water settings. Retain the current full solver.
 For a single stage with no joins, specialise chart lookup to the known body and sample,

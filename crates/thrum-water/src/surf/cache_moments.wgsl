@@ -232,7 +232,7 @@ fn cache_moments(column: SurfColumn, point: vec2<f32>, row: MapRow, dt: f32, cur
                         amplitude *= mix(1.0, wave_shoaling(k, column.floor_depth), column.fade);
                         let gradient = select(vec2(0.0), fitted.value.yz,
                             (vec2(fitted.valid) & vec2(CACHE_LAG_DX, CACHE_LAG_DZ)) != vec2(0u));
-                        vector += k * gradient;
+                        vector += k * gradient * column.survey;
                     }
                 }
             } else if cell.inside && bank < 4u && local {

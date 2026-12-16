@@ -27,8 +27,7 @@ fn section_point(h:Hollow,d:vec3<f32>)->vec3<f32> {
     return vec3(dot(d.xz,h.axis),d.y,h.shear*dot(d.xz,vec2(-h.axis.y,h.axis.x)));
 }
 
-fn cavity_distance(h:Hollow,p:vec3<f32>)->vec4<f32> {
-    let k=cavity_read(vec3<u32>(p));
+fn cavity_interpolate(h:Hollow,p:vec3<f32>,k:mat2x4<f32>)->vec4<f32> {
     let f=fract(p);
     let slice=mix(k[0],k[1],f.z);
     let horizontal=mix(slice.xz,slice.yw,f.x);
@@ -41,7 +40,11 @@ fn cavity_distance(h:Hollow,p:vec3<f32>)->vec4<f32> {
     return vec4(xz.x,rise,xz.y,mix(horizontal.x,horizontal.y,f.y));
 }
 
-fn hollow_at(world:vec3<f32>)->Hollow {
+fn cavity_distance(h:Hollow,p:vec3<f32>)->vec4<f32> {
+    return cavity_interpolate(h,p,cavity_read(vec3<u32>(p)));
+}
+
+fn hollow_at(world:vec3<f32>,normal:vec3<f32>)->Hollow {
     var h:Hollow;
     if CAVITY_NODES==0u {return h;}
     let centre=water.cavity[0];
@@ -55,12 +58,14 @@ fn hollow_at(world:vec3<f32>)->Hollow {
     p+=vec3(48.,16.,32.);
     if !inside_chart(p) {return h;}
     let field=cavity_distance(h,p);
-    let norm=dot(field.xyz,field.xyz);
-    // The rendered triangle includes wind chop and wake displacement.
-    // Reconcile it with the lower-frequency refracting boundary.
-    let shift=field.xyz*(field.w/max(norm,1e-4));
-    h.point=p-section_point(h,shift);
-    h.support=edge_weight(h.point)*smoothstep(0.05,0.6,norm)*(1.-smoothstep(0.5,2.5,length(shift)));
+    // The distance is measured in a vertical transect. Project the
+    // continuous drawn normal onto it to convert that separation to
+    // world-normal metres. Dividing by a trilinear cell gradient instead
+    // jumps on each cell wall and is singular between two close sheets.
+    let section=vec2(dot(normal.xz,h.axis),normal.y);
+    let offset=field.w*length(section);
+    h.point=p-section_point(h,normal*offset);
+    h.support=min(edge_weight(p),edge_weight(h.point))*(1.-smoothstep(0.5,2.5,abs(offset)));
     return h;
 }
 

@@ -17,7 +17,7 @@ const STEP: u64 = 16_666_667;
 fn arm(which: &str) -> Arm {
     let mut arm = Arm::default();
     match which {
-        "full" | "repeat" | "cadence" | "no_mirror" | "sun" => {}
+        "full" | "repeat" | "play" | "cadence" | "no_mirror" | "sun" => {}
         "water" => arm.weather = Weather::Clear,
         "empty" => {
             arm.weather = Weather::Clear;
@@ -62,6 +62,14 @@ fn pose(reach: Reach, i: u32, solar: bool) -> Value {
 fn setup(f: &mut Fixture, which: &str) {
     crate::support::require_recipe(&f.host);
     f.host.set_timing_requested(true);
+    if which == "play" {
+        let knobs = f.host.quality_knobs();
+        let k = knobs
+            .iter()
+            .find(|k| k.name.ends_with("river.depth_refinement"))
+            .expect("river depth");
+        f.host.set_quality_knob(&k.name, 0).expect("play");
+    }
     for (suffix, value) in [
         (
             "river.flow_band_cadence",
@@ -113,11 +121,21 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &std::path::Path) {
         "gorge" => Reach::Gorge,
         _ => panic!("unknown reach"),
     };
-    let which = env("THRUM_VALLEY_ARM");
-    let replay = arm(&which).build(reach).expect("survey");
+    let name = env("THRUM_VALLEY_ARM");
+    let which = name.strip_suffix("_work").unwrap_or(&name);
+    let measured = which != name;
+    let mut recipe = arm(which);
+    recipe.count_work = measured;
+    let replay = recipe.build(reach).expect("survey");
+    let mut masks = measured.then(|| {
+        std::io::BufWriter::new(
+            std::fs::File::create(directory.join(format!("{route}-{name}.mask")))
+                .expect("coverage mask"),
+        )
+    });
     let game = replay.scene.game.with_recipe_temporal_sampling();
     let mut f = Fixture::portable_from_game(gpu, EXTENT, game, replay.scene.report);
-    setup(&mut f, &which);
+    setup(&mut f, which);
     if let Some(weather) = &replay.weather {
         weather.observe_cost_work();
     }
@@ -164,6 +182,13 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &std::path::Path) {
                 record::submitted(&f, replay.weather.as_ref(), replay.publication.observed());
             r["run"] = json!(run);
             r["index"] = json!(index);
+            if let Some(output) = &mut masks {
+                r["fragments"] = record::fragments(
+                    &f,
+                    replay.scene.fragments.as_ref().expect("river tap"),
+                    output,
+                );
+            }
             r["controls"] = controls;
             r["in_flight"] = json!(depth);
             r["host_ns"] = json!(start.elapsed().as_nanos());
@@ -173,6 +198,9 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &std::path::Path) {
     }
     while !pending.is_empty() {
         drain_one(&mut f, &mut pending, &mut rows);
+    }
+    if let Some(mut output) = masks {
+        std::io::Write::flush(&mut output).expect("coverage write");
     }
     let end = start.elapsed();
     assert_eq!(f.host.pending_frames(), 0);
@@ -184,15 +212,15 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, directory: &std::path::Path) {
         .map(|k| (k.name, k.value))
         .collect();
     let result = json!({
-        "version":1,"run":run,"reach":route,"arm":which,"generation":f.caps.generation(),
+        "version":1,"run":run,"reach":route,"arm":name,"generation":f.caps.generation(),
         "adapter":f.caps.adapter().name,"backend":format!("{:?}",f.caps.adapter().backend),
         "recipe":format!("{:?}",f.caps.recipe().expect("recipe")),
         "reconstruction":format!("{:?}",f.host.reconstruction()),
         "settings":knobs,"quality":env("THRUM_WATER_QUALITY"),"extent":f.extent,"warmup":SETTLE,
-        "policy":{"capacity":2,"readback":"delayed-timestamps","images":false,
-            "timing":f.host.timing_requested(),"work_counts":true,"instrumented_fragments":false,"step_ns":STEP},
+        "policy":{"capacity":2,"readback":if measured {"fragment-copy"} else {"delayed-timestamps"},"images":false,
+            "timing":f.host.timing_requested(),"work_counts":true,"instrumented_fragments":measured,"step_ns":STEP},
         "peak":peak,"elapsed_ns":end.as_nanos(),"rows":rows
     });
     let bytes = serde_json::to_vec(&result).expect("valley JSON");
-    std::fs::write(directory.join(format!("{route}-{which}.json")), bytes).expect("valley receipt");
+    std::fs::write(directory.join(format!("{route}-{name}.json")), bytes).expect("valley receipt");
 }

@@ -13,7 +13,7 @@ const STAGE: Stage = Stage {
 const A: [f64; 2] = [8., 6.];
 const B: [f64; 2] = [24., 6.];
 
-fn survey() -> (Map, River) {
+pub(crate) fn survey() -> (Map, River) {
     let count = WIDTH * 13;
     let wet = |i: usize| {
         (3..10).contains(&(i / WIDTH)) && (i % WIDTH).abs_diff(8).min((i % WIDTH).abs_diff(24)) <= 3

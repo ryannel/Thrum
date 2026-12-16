@@ -44,9 +44,11 @@ pub struct Arm {
     pub weather: Weather,
     /// Override only the stride of the visible cloud trace.
     pub stride: Option<u32>,
+    /// Measure submitted river work outside of the timing comparisons.
+    pub count_work: bool,
 }
 
-/// Handles for submission receipts. No image or field readback is installed.
+/// Handles for submission receipts. Timed runs omit the fragment observer.
 pub struct Replay {
     /// The same terrain, scene, map and control panel as the walk.
     pub scene: SurveyScene,
@@ -65,7 +67,7 @@ impl Arm {
         let site = Site::Valley(reach);
         let (map, rating) = bed::prepare_chart(site, None, None, self.bands, self.wide)
             .map_err(|e| format!("{e:?}"))?;
-        let mut scene = from_map(site, true, map, rating, self.surface)?;
+        let mut scene = from_map(site, true, map, rating, self.surface, self.count_work)?;
         let publication = crate::clouds::Publication::default();
         let weather = if self.weather == Weather::Clear {
             None

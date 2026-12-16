@@ -23,6 +23,7 @@ struct Level {
     key: LevelKey,
     height: f64,
     pixels: u32,
+    receivers: u32,
     samples: Vec<f64>,
     has_film: bool,
 }
@@ -208,6 +209,7 @@ fn levels(
                         },
                         height,
                         pixels: 0,
+                        receivers: 0,
                         samples,
                         has_film,
                     });
@@ -230,6 +232,7 @@ fn levels(
                     },
                     height,
                     pixels: 0,
+                    receivers: 0,
                     samples: vec![height],
                     has_film: false,
                 });
@@ -268,7 +271,7 @@ pub(super) fn select(
     for level in &mut *levels {
         level.pixels = 0;
     }
-    // Chart planes follow *visible* water, never the authored chart datum. Only
+    // Chart planes follow the measured free surface in the camera frustum. Only
     // permanent levels survive between frames. Keep the allocation for the next grid.
     let permanent = levels.len();
     let charts: [Option<[[f64; 2]; 2]>; BODY_LIMIT] = std::array::from_fn(|id| {
@@ -279,16 +282,22 @@ pub(super) fn select(
     });
     let has_chart = charts.iter().any(Option::is_some);
     let sample = sample.filter(|_| permanent > count || has_chart);
-    let world_from_clip = sample
-        .map_or_else(
+    // The camera and water define the grade of a horizontal proxy. A
+    // temporal offset or the asynchronous return of an opaque sample
+    // may change which receivers vote, never the proxy's height.
+    let world_from_clip = if has_chart {
+        Mat4::from_cols_array_2d(&frame.unjittered_view_proj)
+    } else {
+        sample.map_or_else(
             || Mat4::from_cols_array_2d(&frame.view_proj),
             Sample::raster,
         )
-        .inverse();
+    }
+    .inverse();
     for y in 0..GRID[1] {
         for x in 0..GRID[0] {
             let ndc = |index: u32, count: u32| (index as f32 + 0.5) * 2.0 / count as f32 - 1.0;
-            let [u, v] = sample.map_or_else(
+            let [u, v] = sample.filter(|_| !has_chart).map_or_else(
                 || [ndc(x, GRID[0]), ndc(y, GRID[1])],
                 |sample| sample.ndc(x, y),
             );
@@ -319,18 +328,8 @@ pub(super) fn select(
                 if occluded(map, &hollows, bounds, origin, direction, t) {
                     continue;
                 }
-                if sample.is_some_and(|sample| sample.hides(x, y, eye, ray, t)) {
-                    continue;
-                }
-                let index = chart::band(levels, id, height, origin.y);
-                let plane = &mut levels[index];
-                plane.pixels += 1;
-                // Keep the key stable for competition. Move a chart's mirror
-                // with the observed water, including changes below half a metre.
-                // A receiver sharing an open-water plane cannot move that plane.
-                if index >= permanent {
-                    plane.height += (height - plane.height) / f64::from(plane.pixels);
-                }
+                let visible = !sample.is_some_and(|sample| sample.hides(x, y, eye, ray, t));
+                chart::observe(levels, permanent, id, height, origin.y, visible);
                 continue;
             } else if let Some(hit) = flat {
                 hit
@@ -942,6 +941,7 @@ mod tests {
                     },
                     height: body as f64 * 2.0,
                     pixels,
+                    receivers: 0,
                     samples: Vec::new(),
                     has_film: false,
                 })

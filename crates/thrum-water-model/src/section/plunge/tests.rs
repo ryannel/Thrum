@@ -28,6 +28,17 @@ fn the_bed_and_incident_swell_determine_overturning() {
     let event = run.strike().expect("overturning at the ledge");
     assert!(event[0] > 4.0 && event[0] < 7.5 && event[4] > 1.0);
     assert!(run.rows().flatten().flatten().all(|v| v.is_finite()));
+    let roller = run.roller().collect::<Vec<_>>();
+    assert_eq!(roller.len(), run.rows().len());
+    assert_eq!(roller[0], roller[roller.len() - 1]);
+    let mut peak = [0.0_f64; 2];
+    for &[k, p, x, age] in run.roller().flatten() {
+        assert!((0.0..=140. * k + 1e-10).contains(&x));
+        assert!((0.0..=32. * k + 1e-10).contains(&age));
+        assert!(k.is_finite() && p.is_finite() && k >= 0. && p >= 0.);
+        peak = [peak[0].max(k), peak[1].max(p)];
+    }
+    assert!(peak[0] > 0.01 && peak[1] > 0.);
     let mut vent = run.venting();
     let interval = TAU / wave.frequency() / (vent.len() - 1) as f64;
     let first = vent.position(|q| q[0] > 0.).expect("cavity collapse");
@@ -35,7 +46,10 @@ fn the_bed_and_incident_swell_determine_overturning() {
     let released = run.venting().map(|v| v[0] * interval).sum::<f64>();
     assert!(released > 0.1 && released < 2. * event[5] * wave.amplitude);
     let flat = Bed::new([0.0, 0.0], 1.0, [121, 2], vec![-9.0; 242]).unwrap();
-    assert!(section(&flat, wave).breaker().unwrap().strike().is_none());
+    let quiet = section(&flat, wave);
+    let no_lip = quiet.breaker().unwrap();
+    assert!(no_lip.strike().is_none());
+    assert_eq!(no_lip.roller().len(), 0);
     let small = Component {
         amplitude: 0.3,
         ..wave
@@ -64,7 +78,7 @@ fn a_replayed_train_closes_without_resetting_the_trough() {
     let point = [85.0, 0.0];
     let station = [run.grid().0, 0.0];
     let begin = wave.anchored_phase(station, 0.) / wave.frequency();
-    let query = |t| run.sample(point, t, wave);
+    let query = |t| run.sample::<true>(point, t, wave);
     let (at, weight) = query(begin);
     assert!(weight > 0.999);
     let (before, _) = query(begin - 0.01 * dt);
@@ -78,7 +92,7 @@ fn a_replayed_train_closes_without_resetting_the_trough() {
     for t in [1.5, 2.1, 2.7, 3.3, 3.9] {
         let crest = (57..97)
             .max_by(|a, b| {
-                let level = |i: &i32| run.sample([f64::from(*i), 0.], begin + t, wave).0[1];
+                let level = |i: &i32| run.sample::<true>([f64::from(*i), 0.], begin + t, wave).0[1];
                 level(a).total_cmp(&level(b))
             })
             .unwrap();

@@ -47,21 +47,28 @@ fn cavity_discharge(sample:SurfPoint,point:vec2<f32>,spacing:f32) -> vec2<f32>{
     return vec2(sample.transport.z*source.x,source.y/max(source.x,0.00001));
 }
 
-// The last band packs two consecutive Eulerian time rows per texel.
-// x is the free-surface correction and y the cross-shore velocity.
-fn shore_carrier(point:vec2<f32>,sample:SurfPoint)->vec2<f32> {
-    if sample.transport.z<=0.0 {return vec2(0.0);}
+// The horizontal carrier band packs two consecutive rows per texel.
+fn shore_carrier(point:vec2<f32>,sample:SurfPoint)->vec4<f32> {
+    if sample.transport.z<=0.0 {return vec4(0.0);}
     let s=dot(point-surf.transect.xy,surf.transect.zw);
     let p=vec2(s/surf.reach.z,(sample.incident_phase-1.)*surf.coarse.w);
+    var extra=vec2(0.0);
+    var budget=vec2(0.0);
+    if surf.jet.x>0.0 {
+        let moments=bore_moments(p);
+        budget=moments.xy;
+        // The narrow toe is displaced relative to the material label.
+        extra.x=roller_motion(point,moments).x-sample.agitation;
+    }
     let i=vec2<i32>(floor(p));
     let offset=i32(surf.jet.w)+2*(i32(surf.coarse.w)+1);
     let t=vec2(i.x,offset+i.y/2);
     let a=mix(textureLoad(breaker_section,t,0),
          textureLoad(breaker_section,t+vec2(1,0),0),fract(p.x));
-    if i.y%2==0 {return mix(a.xy,a.zw,fract(p.y));}
+    if i.y%2==0 {return vec4(mix(a.xy,a.zw,fract(p.y))+extra,budget);}
     let b=mix(textureLoad(breaker_section,t+vec2(0,1),0).xy,
         textureLoad(breaker_section,t+vec2(1,1),0).xy,fract(p.x));
-    return mix(a.zw,b,fract(p.y));
+    return vec4(mix(a.zw,b,fract(p.y))+extra,budget);
 }
 
 @compute @workgroup_size(8, 8)
@@ -96,7 +103,7 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
             let dt = foam_settings.camera.z;
             let stage = map.bodies[answer.body].level.y;
             let chop = foam_settings.camera.w;
-            let sample = surf_forward(point, answer.body, answer.row, stage, foam_settings.camera.xy,
+            var sample = surf_forward(point, answer.body, answer.row, stage, foam_settings.camera.xy,
                 dt, chop, water.heights, foam_settings.banks.w);
             let current = answer.row.water.yz;
             let track = map_wave_track(point, answer.body, current);
@@ -118,6 +125,9 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
                 birth.uprush = mix(birth.uprush, surf.transect.zw*carrier.y, sample.transport.z);
                 let short_loss = lost_wave_power(vec4(0.0, answer.row.gains.yzw),
                     vec4(0.0, gains.yzw), water.heights);
+                let roller=roller_release(carrier.zw)*sample.transport.z;
+                sample.index+=roller.y-sample.jet.w;
+                sample.jet.w=roller.y;
                 let aeration = select(1.0, mix(0.018, 0.40, smoothstep(1.56, 2.36, sample.index)),
                     surf.coarse.w > 0.0);
                 let distributed = 0.39 * (short_loss + sample.loss * aeration);
@@ -128,12 +138,13 @@ fn prepare_shore_births(@builtin(global_invocation_id) id: vec3<u32>) {
                 // Optical stock densities, not additional liquid mass.
                 // A column equivalent of 12 cm of escaping air renews
                 // one e-fold of entrained stock. Foam renews more slowly.
-                let entrained=discharge.x/0.12;
+                // Do not add a second source on top of a venting cavity.
+                let entrained=max(discharge.x,roller.x)/0.12;
                 birth.rates = vec4(distributed+0.38*entrained, distributed * 0.22+entrained,
                     sample.loss * 0.39 * aeration * breaking_strength(sample), breaking_face(sample));
                 birth.face = vec4(direction, sample.phase, sample.lip);
                 if SHORE_SPRAY {
-                    emit_shore_spray(level, local, point, sample, answer.row.water.x, current,discharge);
+                    emit_shore_spray(level, local, point, sample, answer.row.water.x, current,discharge,carrier);
                 }
             }
         }

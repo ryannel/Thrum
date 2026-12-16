@@ -119,47 +119,76 @@ fn film_quantile(cover:f32)->f32 {
 }
 
 // Two scales separate drifting clusters of bubbles and the narrower
-// seams within each cluster. The material coordinate carries the
+// bubbles within each cluster. The material coordinate carries the
 // clusters. Bubbles are renewed in the current patch of the sheet,
 // where their own diameter stays finite in a thinning or torn jet.
 // Both scales use conditional probabilities so a pixel which loses
 // all resolved modes tends back to the transported area fraction.
-fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprint:f32)->f32 {
-    let fraction=clamp(stocks.y+stocks.z,0.,1.);
+// The value and both derivatives share four hash evaluations.
+fn foam_grain(p:vec2<f32>)->vec3<f32>{
+    let i=floor(p);
+    let f=fract(p);
+    let w=f*f*(3.0-2.0*f);
+    let d=6.0*f*(1.0-f);
+    let a=noise_hash(i);
+    let b=noise_hash(i+vec2(1.0,0.0));
+    let c=noise_hash(i+vec2(0.0,1.0));
+    let e=noise_hash(i+vec2(1.0,1.0));
+    return vec3(mix(mix(a,b,w.x),mix(c,e,w.x),w.y),
+        d.x*mix(b-a,e-c,w.y),d.y*mix(c-a,e-b,w.x));
+}
+
+fn swash_cover(stocks:vec4<f32>,label:vec2<f32>,size:f32,rest:vec2<f32>,footprint:f32,
+        active_face:f32,grain:ptr<function,vec2<f32>>)->f32 {
+    let fraction=1.0-(1.0-clamp(stocks.y+stocks.z,0.,1.))*exp(-active_face*stocks.x);
     if fraction<=0.0001 || fraction>=0.999 {return fraction;}
     // For smoothstep-filtered uniform noise, sigma=(26/35)/sqrt(12).
     // Dividing the sum of the gradient variances by twelve times
     // the field variance gives 7/13 for a square pixel.
     let inv_sigma=sqrt(12.)*35./26.;
     let cluster=vec2(foam_noise(0.65*label+71.),foam_noise(label*1.9-11.))-0.5;
-    let weights=vec2(0.6,0.42)*inverseSqrt(vec2(1.)+(7./13.)*
+    let weights=(1.-active_face)*vec2(0.6,0.42)*inverseSqrt(vec2(1.)+(7./13.)*
         vec2(0.65*0.65,1.9*1.9)*(size*size));
     let offset=inv_sigma*dot(weights,cluster);
     let local=gaussian_lower_tail((film_quantile(fraction)-offset)*inverseSqrt(1.-dot(weights,weights)));
     if local<=0.0001 || local>=0.999 || footprint>=0.8 {return local;}
-    var place=rest*3.;
+    // The local bubble field spans a foam cell down to the
+    // 2.5 mm mean bubble diameter. Keep its unresolved variance
+    // even on a magnified crest. A zero-width contour gives
+    // connected lines on the face even at tiny film fractions.
+    var place=rest*4.;
     var mean=0.;
-    var total=0.;
     var variance=0.;
-    let amplitudes=array(0.78,0.48,0.33,0.23);
-    var diameter=3.*footprint;
+    var diameter=4.*footprint;
     let rotation=mat2x2(vec2(0.8,0.6),vec2(-0.6,0.8));
-    for(var i=0u;i<4u;i++) {
+    // Six logarithmic bands from 4 to 400 cycles per metre.
+    // The projected area per logarithmic radius interval is
+    // proportional to r^3 n(r). Above the Hinze scale the bubble
+    // spectrum gives r^(-1/3). Fade toward the older clustered
+    // pattern as air drains from the roller.
+    // Integrate the last band statistically even at the lens.
+    let scale=2.51188643; // 100^(1/5)
+    let ratio=vec2(0.54116953,1.35935639);
+    var power=vec2(0.47065274,0.06768084);
+    var axes=mat2x2(vec2(1.,0.),vec2(0.,1.));
+    var normal=vec2(0.);
+    for(var i=0u;i<5u;i++) {
+        if diameter>=2. {break;}
         let q=diameter*diameter;
         let retained=(1.-smoothstep(0.25,2.,diameter))*inverseSqrt(1.+(7./13.)*q);
-        let a=amplitudes[i];
-        if retained>0. {
-            mean+=a*retained*(foam_noise(place)-0.5);
-        }
-        total+=a*a;
-        variance+=a*a*(1.-retained*retained);
-        place=rotation*place*3.+vec2(21.3,-13.7);
-        diameter*=3.;
+        let a=sqrt(mix(power.x,power.y,active_face))*retained;
+        power*=ratio;
+        let sample=foam_grain(place);
+        mean+=a*(sample.x-0.5);
+        normal+=a*(transpose(axes)*sample.yz);
+        axes=rotation*axes;
+        variance+=a*a;
+        place=rotation*place*scale+vec2(21.3,-13.7);
+        diameter*=scale;
     }
-    let z=mean*inv_sigma;
-    let width=sqrt(-1.57079633*total*log(1.-local*local));
-    let sd=sqrt(max(1.e-6,variance));
-    return gaussian_lower_tail((width-z)/sd)-gaussian_lower_tail((-width-z)/sd);
+    // Give a fully resolved isotropic bubble field unit mean square slope.
+    *grain=normal*(1.8345*active_face);
+    return gaussian_lower_tail((film_quantile(local)-inv_sigma*mean)*inverseSqrt(1.-variance));
 }
 
 fn fresh_share(s:vec4<f32>)->f32 {
@@ -174,7 +203,7 @@ fn opposing_foam(p:vec3<f32>,level:f32)->vec3<f32> {
 }
 
 fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: SurfaceRow, dx: vec2<f32>, dy: vec2<f32>, jacobian: f32,
-    face: f32, incline: f32, folded: bool, distant: f32) -> vec4<f32> {
+    face: f32, incline: f32, folded: bool, distant: f32, grain:ptr<function,vec2<f32>>) -> vec4<f32> {
     let footprint = max(length(dx), length(dy));
     let shape = water.crest_now;
     let support = select(crest_weight(rest, row.level - row.bed, row.gains.x, shape), 0.0, SURF_CACHE_ENABLED);

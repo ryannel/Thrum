@@ -544,6 +544,19 @@ impl SurfSheet<'_> {
         self.kinematics(rest, time).0
     }
 
+    // A pressure solution describes a measured transect. Across the
+    // open sea use the shore transform's relaxation band, including
+    // outside the chart, where the ambient waves alone remain.
+    fn survey(&self, body: usize, rest: [f64; 2]) -> f64 {
+        if matches!(self.map.bodies[body].kind, BodyKind::Sea)
+            && self.surf.profile.section.breaker().is_some()
+        {
+            crate::shore::survey_weight(&self.map.bed, rest)
+        } else {
+            1.0
+        }
+    }
+
     fn kinematics(&self, rest: [f64; 2], time: f64) -> (SheetPoint, [f64; 3]) {
         let mut transport = [0.0; 3];
         // Horizontal displacement may carry a rest place across a chart seam.
@@ -592,7 +605,8 @@ impl SurfSheet<'_> {
                 transport,
             );
         }
-        let fade = swash_fade(depth, swash);
+        let survey = self.survey(body, rest);
+        let fade = swash_fade(depth, swash) * survey;
         let mut driver = None;
         let mut re = 0.0;
         let mut im = 0.0;
@@ -661,7 +675,7 @@ impl SurfSheet<'_> {
                     return component.wave_vector[axis];
                 }
                 if use_gradient[axis] {
-                    return component.wave_vector[axis] + k0 * gradient[axis];
+                    return component.wave_vector[axis] + k0 * gradient[axis] * survey;
                 }
                 let [lo, hi] = probes[axis].map(|(p, owner)| {
                     self.surf
@@ -673,7 +687,7 @@ impl SurfSheet<'_> {
                 } else {
                     0.0
                 };
-                component.wave_vector[axis] + k0 * delta
+                component.wave_vector[axis] + k0 * delta * survey
             });
             let norm = vector[0].hypot(vector[1]);
             for axis in 0..2 {
@@ -704,7 +718,7 @@ impl SurfSheet<'_> {
             }
         }
         if let (Some(run), Some(wave)) = (run, driver) {
-            let (q, weight) = run.blended_sample(rest, time, wave, row, depth);
+            let (q, weight) = run.blended_sample::<true>(rest, time, wave, row, depth, survey);
             height += (q[1] - height) * weight;
             let axis = run.transect().1;
             transport = [q[2], q[3], weight];

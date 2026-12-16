@@ -51,6 +51,7 @@
         }
     }
     var whitewater=vec4(0.0);
+    var grain=vec2(0.0);
     if FOAM_ENABLED {
         if SURF_CACHE_ENABLED && input.surf_weight > 0.0 {
             // The power input varies smoothly between the mesh nodes, but
@@ -75,7 +76,7 @@
         let folded = !faces_camera && view.camera_xyz_time.y > row.level;
         let material=vec3(film_rest,max(length(film_dx),length(film_dy)));
         whitewater=foam_surface(input.world,input.rest,material,row,dx,dy,determinant,
-            face, select(0.0, incline, input.surf_weight > 0.0), folded, distant);
+            face, select(0.0, incline, input.surf_weight > 0.0), folded, distant,&grain);
         if PLUNGING_SURF && input.surf_weight > 0.0 {
             // The transported stock rides on the free surface. A lip may
             // overhang a completely aerated patch without carrying its foam.
@@ -112,6 +113,7 @@
     }
     let incident_beam=water_sun(input.world)*sun_visibility;
     var sunlight=incident_beam;
+    var foam_beam=incident_beam;
     var incident=sky_light+incident_beam*max(l.y,0.0);
     if PLUNGING_SURF && use_sheet_normal {
         let axis=vec2(water.long_covariance[2].w,water.long_covariance[3].w);
@@ -131,6 +133,11 @@
         let direct=sky_fraction(window,l,max(spread,0.5));
         let through=sheet_transmission(gap/cosine)*(1.0-water_fresnel(max(l.y,0.0)));
         incident=sky_light+incident_beam*max(l.y,0.0)*mix(through,vec3(1.),direct);
+        // A highlight needs a clear solar disc, but whitewater also
+        // receives the light transmitted by the roof. Apply the second
+        // Fresnel loss on leaving that same locally parallel sheet.
+        let escape=through*(1.-water_fresnel(max(l.y,0.)));
+        foam_beam=mix(incident_beam*escape,incident_beam,sky_fraction(window,l,spread));
         passage.window=window;
         passage.width=sqrt(0.01081*0.01081+variance/f32(max(2u,water.overlay.w)));
         passage.water_light=incident*water.scatter.rgb/3.14159265;
@@ -139,7 +146,7 @@
     var h:Hollow;
     var opposite_variance=0.;
     if CAVITY_NODES>0u && PLUNGING_SURF && OPTICS_ENABLED && use_sheet_normal && water.overlay.w>=4u {
-        h=hollow_at(input.world);
+        h=hollow_at(input.world,frame[1]);
         let bands=vec3(water.recovery[0].w,water.recovery[1].w,water.recovery[2].w);
         opposite_variance=tail+0.5*dot(bands,row.gains.yzw*row.gains.yzw)+0.5*variance;
     }

@@ -93,7 +93,7 @@ fn surf_moments_lanes(point: vec2<f32>, cell: Cell, column: SurfColumn,
                 lag = k0 * shore.lag;
                 if local {
                     amplitude *= mix(1.0, wave_shoaling(k0, floor_depth), fade);
-                    vector += k0 * shore.gradient;
+                    vector += k0 * shore.gradient * column.survey;
                 }
             }
         }
@@ -154,6 +154,7 @@ struct SurfPoint {
     jet: vec4<f32>,
     transport: vec3<f32>,
     incident_phase: f32,
+    agitation:f32,
 }
 
 // Match the incident component before any bathymetry-dependent phase lag.
@@ -172,11 +173,13 @@ struct Pulse {
     field: vec4<f32>,
     fold: f32,
     shed: f32,
-    hit: f32,
     weight: f32,
+    hit:f32,
+    agitation:f32,
 }
 
-fn pulse_at(s: f32, phase: f32, depth: f32) -> Pulse {
+fn pulse_at(point:vec2<f32>, phase: f32, depth: f32) -> Pulse {
+    let s=dot(point-surf.transect.xy,surf.transect.zw);
     let span = surf.reach.z * surf.reach.w;
     let guard = 9.81 / (surf.carrier.w * surf.carrier.w);
     let window = smoothstep(0.0, guard, s-surf.reach.y) * smoothstep(0.0, 0.5*guard, span-s);
@@ -190,10 +193,15 @@ fn pulse_at(s: f32, phase: f32, depth: f32) -> Pulse {
     let field = mix(left,right,f.x);
     let stretch = 1.0 + (right.x-left.x)/surf.reach.z;
     result.field = field;
+    if surf.jet.x>0.0 {
+        let moments=bore_moments(vec2((s+field.x)/surf.reach.z,uv.y));
+        let v=roller_motion(point,moments);
+        result.field.y+=v.x;
+        result.field.w+=v.y;
+        result.agitation=v.x;
+        result.hit=roller_release(moments.xy).y;
+    }
     result.weight = window;
-    // The overturn and the first collision are observed by the solver.
-    // Carry white water along the surge for the time a gravity-driven jet
-    // of this speed can remain in flight.
     let airborne = smoothstep(0.0, surf.carrier.z, field.y);
     // A free crest can throw water before its leading edge has turned.
     // Use excess kinetic head on the exposed, descending side for spray.
@@ -204,20 +212,49 @@ fn pulse_at(s: f32, phase: f32, depth: f32) -> Pulse {
     let outside = smoothstep(0.0,0.25,stretch);
     result.fold = window * (1.0 - smoothstep(-0.15, 0.42, stretch)) * airborne;
     result.shed = window * excess * falling * outside * airborne;
-    if surf.jet.x > 0.0 {
-        // The packet can spend several periods crossing the shoal.
-        // Match the newest impact, including the build-up across phase zero.
-        let period = SURF_TAU / surf.carrier.w;
-        let tap = surf.reach.z / surf.jet.x;
-        let age = fract(phase + (tap - surf.strike.x) / period) * period - tap;
-        let life = 2.0 * surf.jet.x / 9.81;
-        let speed = max(0.0,field.z);
-        let hit = s + field.x - surf.strike.y - age * speed;
-        let width = max(surf.jet.y, surf.reach.z);
-        let source = 1.0 - smoothstep(0.24 * width, width, abs(hit));
-        result.hit = source * window * smoothstep(0.0, tap, age) * (1.0-smoothstep(tap,life,age));
-    }
     return result;
+}
+
+// Energy and velocity are stored on fixed horizontal columns, not
+// material panels. The lower surface and the lip have different speeds.
+fn bore_moments(p: vec2<f32>) -> vec4<f32> {
+    if p.x<0.0 || p.x>=surf.reach.w {return vec4(0.0);}
+    let n=i32(surf.coarse.w)+1;
+    let offset=i32(surf.jet.w)+2*n+(n+1)/2;
+    let at=vec2<i32>(floor(p))+vec2(0,offset);
+    let a=mix(textureLoad(breaker_section,at,0),
+         textureLoad(breaker_section,at+vec2(1,0),0),fract(p.x));
+    let b=mix(textureLoad(breaker_section,at+vec2(0,1),0),
+         textureLoad(breaker_section,at+vec2(1,1),0),fract(p.x));
+    return mix(a,b,fract(p.y));
+}
+
+// Optical source only. Use the low end of the measured entrainment
+// plus splash fraction. Charge for submerging air through one rise
+// length AND ejecting an equal liquid volume at the turbulent speed.
+// Return air flux per plan area and ballistic spray coverage.
+fn roller_release(budget:vec2<f32>) -> vec2<f32> {
+    let flux=0.065*budget.y/(9.81*0.637+budget.x);
+    let flight=2.0*sqrt((2.0/3.0)*budget.x)/9.81;
+    let projected=3.0*flux*flight/(4.0*0.00125);
+    return vec2(flux,1.0-exp(-projected));
+}
+
+// Same transverse harmonics, pressure and vertical variance as
+// thrum-water-model section/plunge/agitation.rs. Use the first
+// moments of the moving stock for the release coordinate and age.
+fn roller_motion(point:vec2<f32>, q:vec4<f32>)->vec2<f32>{
+    if q.x<=1e-5 {return vec2(0.0);}
+    let l=dot(point-surf.transect.xy,vec2(-surf.transect.w,surf.transect.z));
+    let scale=SURF_TAU/(8.0*surf.carrier.z);
+    let a=vec4(3.0,-4.0,6.0,-9.0);
+    let b=vec4(4.0,7.0,11.0,17.0);
+    let w=sqrt(9.81*scale*sqrt(a*a+b*b));
+    let angle=scale*(a*(q.z/q.x)+b*l)-w*(q.w/q.x);
+    let inv=vec4(1.0)/w;
+    let variance=0.5*dot(inv,inv);
+    let speed=min(2.0*q.x/(3.0*9.81*sqrt(variance)),sqrt(q.x/3.0));
+    return speed*vec2(dot(cos(angle),inv),dot(sin(angle),vec4(1.0)));
 }
 
 fn plunging_lip(sample: SurfPoint) -> f32 {
@@ -244,6 +281,7 @@ struct SurfColumn {
     contour: vec3<f32>,
     support: f32,
     inner: f32,
+    survey: f32,
     cell: Cell,
     stages: StageBlend,
     transformed: bool,
@@ -318,7 +356,17 @@ fn surf_column_at(point: vec2<f32>, body: u32, row: MapRow, stage: f32,
     }
     let support = smoothstep(0.0, 1.0, contour.z);
     let inner = support * (1.0 - smoothstep(0.35, 0.85, ratio));
-    return SurfColumn(true, depth, floor_depth, swash, fade, ratio, contour, support, inner,
+    // The sea enters through the same relaxation band as the lag and
+    // exposure solve. The pressure transect carries no information about
+    // the bed outside that survey, even along a very long crest.
+    var survey = 1.0;
+    if surf.coarse.w > 0.0 && body == map.size_count_sea.w {
+        let grid = (point-map.origin_spacing_margin.xy)/map.origin_spacing_margin.z;
+        let size = vec2<f32>(map.size_count_sea.xy);
+        let edge = min(grid,size-1.0-grid);
+        survey = smoothstep(0.0,min(size.x,size.y)*0.125,min(edge.x,edge.y));
+    }
+    return SurfColumn(true, depth, floor_depth, swash, fade*survey, ratio, contour, support, inner, survey,
         cell, stages, transformed, joined, join, empty);
 }
 
@@ -391,12 +439,13 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     horizontal *= scale;
     section_throw *= scale;
     var jet = vec4(0.0);
+    var agitation=0.0;
     var transport = vec3(0.0);
     var face_index = index;
     if ordinary.pulse >= 1.0 && abs(row.water.x-surf.reach.x)<0.0001 && depth>0.0 {
         let axis = surf.transect.zw;
-        let pulse = pulse_at(dot(point-surf.transect.xy,axis),ordinary.pulse-1.0, depth);
-        let w = pulse.weight * smoothstep(0.0,surf.reach.z,depth) * clamp(row.gains.x,0.0,1.0);
+        let pulse = pulse_at(point,ordinary.pulse-1.0, depth);
+        let w = column.survey * pulse.weight * smoothstep(0.0,surf.reach.z,depth) * clamp(row.gains.x,0.0,1.0);
         inner *= 1.0-w;
         fade = mix(fade,1.0,w);
         direction = mix(direction, axis, w);
@@ -405,9 +454,10 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
         section_throw = mix(section_throw,pulse.field.x*axis,w);
         height_dt = mix(height_dt,pulse.field.w,w);
         lip = mix(lip,pulse.fold,w);
-        jet = vec4(pulse.field.zw,pulse.shed,pulse.hit);
+        jet = vec4(pulse.field.zw,pulse.shed*column.survey,pulse.hit*w);
+        agitation=pulse.agitation;
         transport = vec3(pulse.field.zw, w*(1.0-inner));
-        face_index = 1.0 + 0.35*pulse.fold + pulse.hit;
+        face_index = 1.0 + 0.35*pulse.fold*column.survey + jet.w;
     }
     var short_weight = 1.0;
     if support > 0.0 {
@@ -438,5 +488,5 @@ fn surf_column_result(column: SurfColumn, point: vec2<f32>, row: MapRow, chop: f
     }
     return SurfPoint(vec3(horizontal.x, height, horizontal.y), face_index, phase,
         variance * (1.0 - scale * scale), variance, direction, fade, lip, short_weight,
-        vec4(slope, height_dt, height_per_depth), section_throw, phase_step,jet,transport,ordinary.pulse);
+        vec4(slope, height_dt, height_per_depth), section_throw, phase_step,jet,transport,ordinary.pulse,agitation);
 }

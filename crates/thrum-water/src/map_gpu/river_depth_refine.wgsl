@@ -27,6 +27,7 @@ fn river_sheet_height(
     let retained_gradient = vec2(dpdx(retained), dpdy(retained));
     let mesh_gradient = vec2(x.y, y.y);
     let mesh_det = cross2(x.xz, y.xz);
+    var work: RiverTrial;
     var surface = input;
     var depth = input.clip.z;
     let spacing = input.river.y;
@@ -43,6 +44,7 @@ fn river_sheet_height(
     if water.long_covariance[1].w >= 0. && weight > 0.0 && row.owned && abs(det) > 0.001 && abs(mesh_det) > 1e-12 {
         // At a fixed height, the pixel's clip x/w and y/w are two linear
         // constraints on world x/z. Work in offsets from the mesh hit.
+        work.reason = 6u; // Reaching the iteration cap without another exit.
         let clip = river_clip(input.world);
         let error = fma(-ndc, vec2(clip.w), clip.xy);
         let origin = solve_horizontal(a, b, -error, det);

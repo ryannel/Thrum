@@ -487,7 +487,8 @@ fn plunging_crest_spray_follows_thrown_water_independently_of_wind() {
 fn river_depth_switches_only_the_presentation_intersection() {
     use crate::{flow, quality::RiverDepth};
     use thrum_render::contribution::QualityInvalidation;
-    let mut river = map();
+    let (mut river, survey) = crate::surveyed_flow::tests::survey();
+    river.add_river(survey).unwrap();
     river.set_flow_bands(Some(
         thrum_water_model::FlowBands::new(thrum_water_model::FlowBandsProfile::default())
             .expect("flow bands"),
@@ -498,7 +499,16 @@ fn river_depth_switches_only_the_presentation_intersection() {
     let ctl = water.quality_control();
     let depth = |water: &Water| water.flow.as_ref().expect("flow").depth();
     assert_eq!(depth(&water), RiverDepth::Full);
-    let unchanged = shared.lock().expect("map").query_revision();
+    let answers = || {
+        let map = shared.lock().expect("map");
+        (
+            map.query_revision(),
+            map.gauge(0),
+            map.gauge_interval(0),
+            [[8., 6.], [10.5, 6.], [24., 6.], [14., 6.]].map(|pt| map.sample(pt)),
+        )
+    };
+    let unchanged = answers();
     for asked in [RiverDepth::Play, RiverDepth::Full] {
         ctl.request_river_depth(asked);
         assert!(ctl.pending().is_none());
@@ -509,7 +519,7 @@ fn river_depth_switches_only_the_presentation_intersection() {
         );
         assert_eq!(depth(&water), asked);
         assert_eq!(water.commit_quality_knobs(), QualityInvalidation::None);
-        assert_eq!(unchanged, shared.lock().expect("map").query_revision());
+        assert_eq!(unchanged, answers());
     }
     assert!(water.set_quality_knob(flow::DEPTH, 2).is_err());
     water.set_quality_knob(flow::DEPTH, 0).expect("play");

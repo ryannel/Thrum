@@ -20,7 +20,8 @@ extend the island checks. The two sources of evidence are independent of any out
   volume at intermediate gauges. Follow a wading crossing with and without contact.
 - WP18 has both surveys, a CPU guard and a paired Metal recorder. Run the entire
   matrix on the integrated revision. Check the real trace stride against the request,
-  count refinement work separately and explain changes against both full controls.
+  verify the separate work counts against both full controls and compare the
+  compact draw with the rectangle through a crossing.
 - WP19 still needs real-time Metal and Chrome runs with drifting mist. Report the lowest
   rolling-second completion count and longest gap alongside mean cadence. Retain the
   island checks, terrain owners and existing dependencies.

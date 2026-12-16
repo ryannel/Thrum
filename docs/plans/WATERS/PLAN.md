@@ -16,8 +16,8 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
    approach, overturn, contact and spray from shore and inside. Compare both optical
    modes at chart edges, on bright crests and through the viewport boundary.
 4. Qualify WP42–48 and WP50–51 with matched device controls. The valley recorder
-   counts submitted indices. Still compare full and compact depth, colour and motion,
-   and count depth trials separately. WP37 needs the settings matrix, real-time takes,
+   separates depth counts from timing. Compare compact depth, colour and motion
+   with the rectangle through a crossing. WP37 needs the settings matrix, real-time takes,
    tails and dispositions. Keep the expensive settings. Report every miss below 30 fps.
 5. The particle handoff, ray reflections and attended panel sitting retain their dependencies.
 

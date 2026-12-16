@@ -3,6 +3,15 @@
 //! seen from the bed, even when the lip is moving in the other direction.
 use thrum_water_model::BreakerRun;
 
+/// Motion, exit interface, packed carrier, and the optional roller.
+pub(super) fn layout(run: Option<&BreakerRun>) -> ([usize; 2], usize) {
+    run.map_or(([0, 0], 0), |r| {
+        let n = r.rows().len();
+        let columns = r.rows().next().map_or(0, <[[_; 4]]>::len);
+        ([columns, n], 2 * n + n.div_ceil(2) + r.roller().len())
+    })
+}
+
 pub(super) fn append(table: &mut Vec<[f32; 4]>, run: &BreakerRun, width: usize) {
     let (entry, dx) = run.grid();
     let guard = 9.81 / run.incident().0.frequency().powi(2);
@@ -24,11 +33,12 @@ pub(super) fn append(table: &mut Vec<[f32; 4]>, run: &BreakerRun, width: usize) 
         .collect();
     let mut buffer = vec![[0.; 2]; count];
     let start = table.len();
-    table.resize(start + width * run.rows().len().div_ceil(2), [0.; 4]);
+    let stride = 2;
+    table.resize(start + width * run.rows().len().div_ceil(stride), [0.; 4]);
     for (j, row) in run.rows().enumerate() {
         transport(row, &weights, dx, &mut buffer);
-        let at = start + (j / 2) * width;
-        let channel = 2 * (j % 2);
+        let at = start + (j / stride) * width;
+        let channel = 2 * (j % stride);
         // Store the vertical correction relative to a material lookup
         // at the same abscissa. Keep all other displacements untouched.
         #[expect(
@@ -39,6 +49,14 @@ pub(super) fn append(table: &mut Vec<[f32; 4]>, run: &BreakerRun, width: usize) 
             table[at + i][channel] = (height - row[i][1]) as f32;
             table[at + i][channel + 1] = speed as f32;
         }
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "section texture components are f32"
+    )]
+    for field in run.roller() {
+        table.extend(field.iter().map(|q| q.map(|x| x as f32)));
+        table.resize(table.len() + width - field.len(), [0.; 4]);
     }
 }
 

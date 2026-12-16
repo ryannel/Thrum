@@ -2,7 +2,7 @@
 //! follows the incoming characteristic. Overlap consecutive responses in
 //! their troughs. Opposite raised-cosine weights sum to one. In particular
 //! one new offshore crest never resets a breaking crest farther inshore.
-use super::{Response, train::Train};
+
 use std::f64::consts::PI;
 
 pub(super) struct Travel {
@@ -44,7 +44,12 @@ impl Travel {
     pub(super) fn covered(&self, t: f64, period: f64) -> bool {
         t >= self.arrivals.last().copied().unwrap_or_default() + 0.75 * period
     }
-    pub(super) fn period(&self, raw: &[Response], steps: usize, train: &Train) -> Vec<Response> {
+    pub(super) fn period<const N: usize>(
+        &self,
+        raw: &[[f64; N]],
+        steps: usize,
+        before: impl Fn(f64, f64) -> [f64; N],
+    ) -> Vec<[f64; N]> {
         let n = self.arrivals.len();
         let period = self.dt * steps as f64;
         let mut rows = Vec::with_capacity((steps + 1) * n);
@@ -63,7 +68,7 @@ impl Travel {
                 }
                 let earlier = if next < steps {
                     let s = self.dx * j as f64 - self.entry;
-                    train.before(s, t - period, self.entry)
+                    before(s, t - period)
                 } else {
                     raw[(next - steps) * n + j]
                 };

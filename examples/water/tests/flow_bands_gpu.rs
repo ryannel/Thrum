@@ -10,6 +10,7 @@ mod flow {
         time::Duration,
     };
     use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_water::quality::RiverDepth;
     use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
     use thrum_water_model::{
         Bed, Body, BodyKind, Chart, ChartSamples, FlowBands, FlowBandsProfile, FlowSample, Gauge,
@@ -198,6 +199,32 @@ mod flow {
         }
     }
 
+    fn depth_choice(fixture: &mut Fixture, depth: RiverDepth) {
+        let knob = fixture
+            .host
+            .quality_knobs()
+            .into_iter()
+            .find(|entry| entry.name.ends_with("river.depth_refinement"))
+            .expect("depth knob");
+        fixture
+            .host
+            .set_quality_knob(&knob.name, u32::from(depth == RiverDepth::Full))
+            .expect("set depth");
+    }
+
+    #[expect(
+        clippy::print_stdout,
+        reason = "bind each measured guard to the actual recipe and depth mode"
+    )]
+    fn assert_choice(fixture: &Fixture, depth: RiverDepth, probe: &str) {
+        assert_eq!(
+            fixture.report.lock().expect("water report").river_depth,
+            Some(depth)
+        );
+        let recipe = fixture.caps.recipe().expect("water recipe");
+        println!("water guard {probe} {recipe:?} {depth:?}");
+    }
+
     pub(super) fn opt_out(gpu: &thrum_test_support::Gpu) {
         // The density knob appends an alternate outer-ring range to the full
         // mesh's index buffer, on profiles with and without river flow.
@@ -326,10 +353,15 @@ mod flow {
     )]
     pub(super) fn mailbox(gpu: &thrum_test_support::Gpu) {
         let map = map(true);
-        let reference = run_mailbox(gpu, map.clone(), 1, camera(lane(0)));
-        let slow = run_mailbox(gpu, map.clone(), 4, camera(lane(0)));
+        let reference = run_mailbox(gpu, map.clone(), 1, camera(lane(0)), RiverDepth::Full);
+        let play = run_mailbox(gpu, map.clone(), 1, camera(lane(0)), RiverDepth::Play);
+        assert_eq!(
+            reference, play,
+            "changing the intersection changed the query mailbox"
+        );
+        let slow = run_mailbox(gpu, map.clone(), 4, camera(lane(0)), RiverDepth::Full);
         let remote = Camera::look_at([1000.0, 12.0, 1000.0], [1000.0, 0.0, 1020.0], 50.0);
-        let offscreen = run_mailbox(gpu, map, 4, remote);
+        let offscreen = run_mailbox(gpu, map, 4, remote, RiverDepth::Full);
         assert_eq!(reference.0, slow.0);
         assert_eq!(reference.0, offscreen.0);
         assert!(slow.1 > 0 && offscreen.1 > slow.1);
@@ -388,8 +420,10 @@ mod flow {
         map: Map,
         cadence: u32,
         view: Camera,
+        choice: RiverDepth,
     ) -> (Vec<Vec<u64>>, usize, u64) {
         let mut scene = scene(gpu, map, view);
+        depth_choice(&mut scene.fixture, choice);
         let knob = scene
             .fixture
             .host
@@ -531,6 +565,7 @@ mod flow {
             .lock()
             .expect("report")
             .flow_query_evaluations;
+        assert_choice(&scene.fixture, choice, "query");
         (bits, skips, refreshes)
     }
 
@@ -538,8 +573,9 @@ mod flow {
         clippy::print_stdout,
         reason = "Metal evidence reports submitted depth and fitted speed"
     )]
-    pub(super) fn drawn(gpu: &thrum_test_support::Gpu) {
+    pub(super) fn drawn(gpu: &thrum_test_support::Gpu, choice: RiverDepth) {
         let mut scene = scene(gpu, map(false), camera(lane(0)));
+        depth_choice(&mut scene.fixture, choice);
         let bands = scene.map.flow_bands().expect("model bands");
         let mut squares = [0.0_f64; 5];
         drop(scene.fixture.frame_without_timings(0.0));
@@ -599,8 +635,9 @@ mod flow {
                 assert!((best - nominal).abs() <= nominal.mul_add(0.2, 0.002));
             }
         }
+        assert_choice(&scene.fixture, choice, "depth");
         println!(
-            "drawn rms heights on Metal: {:?}",
+            "drawn rms heights on Metal at {choice:?}: {:?}",
             squares.map(|v| (v / 243.0).sqrt())
         );
         assert!(squares[0] > 0.0005 && squares[2] < squares[0] * 0.01);
@@ -621,7 +658,8 @@ fn submitted_calm_surface_and_mailbox_follow_the_current() {
 thrum_test_support::macos_gpu_test! {
 fn submitted_depth_tracks_running_water_in_calm() {
     let Some(gpu) = thrum_test_support::gpu("river flow depth", Some(wgpu::Backend::Metal)) else { return };
-    flow::drawn(&gpu);
+    flow::drawn(&gpu, thrum_water::quality::RiverDepth::Full);
+    flow::drawn(&gpu, thrum_water::quality::RiverDepth::Play);
 }
 }
 

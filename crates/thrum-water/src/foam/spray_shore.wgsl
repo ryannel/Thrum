@@ -22,7 +22,7 @@ fn vent_roof(j:i32, s:f32, spacing:f32)->vec3<f32>{
 // supplies the relative speed normal to the lower branch. These are spray
 // sources only. Neither threshold modifies the free surface or its timing.
 fn emit_shore_spray(level: u32, local: vec2<i32>, point: vec2<f32>,
-    sample: SurfPoint, level_m: f32, current: vec2<f32>, discharge:vec2<f32>) {
+    sample: SurfPoint, level_m: f32, current: vec2<f32>, discharge:vec2<f32>,carrier:vec4<f32>) {
     let cell = foam_settings.origins[level].xy + local;
     // One writer in each four-by-four stratum, stable in world space.
     // Always choosing its first column imprints a lattice on the crest.
@@ -52,8 +52,11 @@ fn emit_shore_spray(level: u32, local: vec2<i32>, point: vec2<f32>,
     if !relieved && age >= 0.0 && old.drift_cover_seed.z > 0.0 && age < spray_life(old.drift_cover_seed.w) &&
         length(old.origin_time.xz - point) < 22.0 { return; }
     let seed = noise_hash(vec2<f32>(cell) + floor(31.0 * time) * vec2(0.149, 0.392));
-    let spray_point = point + select(sample.displacement.xz,vec2(0.0),through_air && breaking);
+    let spray_point = point + select(sample.displacement.xz,vec2(0.0),breaking);
     var outlet=vec2(sample.displacement.y,sample.jet.x);
+    if breaking {
+        outlet=vec2(sample.displacement.y+carrier.x*sample.transport.z,carrier.y);
+    }
     if through_air && breaking {
         let s=dot(point-surf.transect.xy,surf.transect.zw);
         let t=fract(sample.incident_phase-1.0-0.5/surf.coarse.w)*surf.coarse.w;
@@ -67,11 +70,11 @@ fn emit_shore_spray(level: u32, local: vec2<i32>, point: vec2<f32>,
     // Partition a parcel's speed between a side fan, lift and travel.
     // The fractional part selects the child directions in the draw. Keep
     // both vertical speed and the source class in the integer part.
-    let impact_speed=select(surf.jet.x,discharge.y,through_air);
+    let impact_speed=select(sqrt(2.0*carrier.z),discharge.y,through_air);
     let kick=select(max(0.0,sample.jet.x)*sqrt(crown),impact_speed,breaking);
     let lift=select(max(0.0,sample.jet.y+0.5*kick),kick,breaking);
     let forward=select(sqrt(max(0.0,sample.jet.x*sample.jet.x-0.25*kick*kick)),
-        select(max(sample.jet.x,0.5*surf.strike.w),outlet.y,through_air),breaking);
+        outlet.y,breaking);
     let velocity=current + sample.direction * forward;
     let kind=select(64.0,4.0,breaking)+round(4.0*clamp(lift,0.0,14.5));
     foam_stocks.spray[slot] = SprayParcel(vec4(origin, time), vec4(velocity, density, kind + seed));

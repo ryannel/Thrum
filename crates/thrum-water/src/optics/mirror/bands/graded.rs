@@ -139,6 +139,25 @@ fn graded_mirror_follows_the_wet_level_with_and_without_a_survey() {
                     &mut bands,
                     None,
                 );
+                let mut offset = frame(0., 6.);
+                for col in &mut offset.view_proj {
+                    col[1] += col[3] * 0.9 / 720.;
+                    col[0] -= col[3] * 0.7 / 1280.;
+                }
+                let (shifted, _) = select(
+                    &offset,
+                    &map,
+                    &[],
+                    None,
+                    None,
+                    (previous, count),
+                    &mut bands,
+                    None,
+                );
+                let heights = |slots: [Option<super::Pick>; COUNT]| {
+                    slots.map(|slot| slot.map(|v| v.height.to_bits()))
+                };
+                assert_eq!(heights(picks), heights(shifted));
                 previous = picks.map(|pick| pick.map(|p| p.key));
                 assert_eq!(
                     map.sample(point).expect("still wet").row.level.to_bits(),
@@ -222,6 +241,7 @@ fn graded_mirror_keeps_a_competing_basin_until_the_quarter_boundary() {
         key: basin,
         height: 0.,
         pixels: 8,
+        receivers: 0,
         samples: vec![0.],
         has_film: false,
     }];

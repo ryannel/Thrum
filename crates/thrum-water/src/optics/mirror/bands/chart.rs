@@ -85,16 +85,59 @@ pub(super) fn band(levels: &mut Vec<Level>, body: usize, height: f64, eye: f64) 
         },
         height: plane,
         pixels: 0,
+        receivers: 0,
         samples: Vec::new(),
         has_film: false,
     });
     index
 }
 
+/// Only the foremost wet sheet can supply a height. The coarse bed
+/// already clipped it. Transient opaque occlusion affects competition
+/// for slots but cannot move the plane under a stationary observer.
+pub(super) fn observe(
+    levels: &mut Vec<Level>,
+    permanent: usize,
+    id: usize,
+    height: f64,
+    eye: f64,
+    visible: bool,
+) {
+    let index = band(levels, id, height, eye);
+    let plane = &mut levels[index];
+    plane.pixels += u32::from(visible);
+    // A receiver sharing an open-water plane cannot move that plane.
+    if index >= permanent {
+        plane.receivers += 1;
+        plane.height += (height - plane.height) / f64::from(plane.receivers);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use thrum_water_model::{Bed, Body, BodyKind, Chart, Profile, Stage};
+
+    #[test]
+    fn occlusion_ranks_visible_graded_receivers_without_shifting_their_plane() {
+        let sample = |visible: [bool; 4]| {
+            let mut levels = Vec::new();
+            for (height, clear) in [-0.62, -0.5, -0.39, -1.1].into_iter().zip(visible) {
+                observe(&mut levels, 0, 1, height, 1.2, clear);
+            }
+            levels
+        };
+        let open = sample([true; 4]);
+        let occluded = sample([true, false, false, false]);
+        for (lhs, rhs) in open.iter().zip(&occluded) {
+            assert_eq!(lhs.height.to_bits(), rhs.height.to_bits());
+        }
+        assert_eq!(open[0].pixels, 3);
+        assert_eq!(occluded[0].pixels, 1);
+        assert_eq!(occluded[1].pixels, 0);
+        let picked = super::super::choose(&occluded, [None; 2], 2);
+        assert!(picked[0].is_some() && picked[1].is_none());
+    }
 
     #[test]
     fn slope_votes_only_where_the_map_is_wet() {

@@ -2,6 +2,7 @@
 //! The incident component supplies amplitude, frequency and alongshore phase.
 //! Prepare once per fixed forcing and bed. The surface and support query
 //! interpolate the same position and velocity samples.
+mod agitation;
 mod bore;
 mod cycle;
 mod impact;
@@ -30,8 +31,10 @@ pub struct BreakerRun {
     entry: f64,
     values: Vec<Response>,
     vent: Vec<[f64; 4]>,
+    roller: Vec<[f64; 4]>,
     impact: Option<(f64, Contact)>,
     reach: f64,
+    vertical: f64,
 }
 
 impl BreakerSection {
@@ -94,7 +97,15 @@ impl BreakerSection {
             run.impact = None;
             run.vent.fill([0.0; 4]);
         }
+        if run.impact.is_none() {
+            run.roller = Vec::new();
+        }
         let reach = run.values.iter().map(|q| q[0].abs()).fold(0.0, f64::max);
+        // Bilinear reconstruction is convex. The largest possible
+        // four-mode sum is sqrt(8) times its rms by Cauchy-Schwarz.
+        let profile = run.values.iter().map(|q| q[1].abs()).fold(0., f64::max);
+        let k = run.roller.iter().map(|q| q[0]).fold(0., f64::max);
+        let vertical = profile + 8.0_f64.sqrt() * 2. * k / (3. * G);
         let mut section = Self::first();
         section.run = Some(Box::new(BreakerRun {
             origin: offshore,
@@ -105,8 +116,10 @@ impl BreakerSection {
             entry: run.entry,
             values: run.values,
             vent: run.vent,
+            roller: run.roller,
             impact: run.impact,
             reach,
+            vertical,
         }));
         Ok(section)
     }
@@ -133,12 +146,28 @@ impl BreakerRun {
     pub fn reach(&self) -> f64 {
         self.reach
     }
+    /// Bound on absolute surface elevation about the datum, in metres.
+    /// Includes the transverse response of the broken water.
+    pub fn vertical_reach(&self) -> f64 {
+        self.vertical
+    }
     /// Interval averages of cavity discharge. Each row gives the air
     /// volume per second and metre of crest (m²/s), centre and standard
     /// deviation in fixed transect metres, and mean closure speed (m/s).
     /// The last row repeats the first, as in the motion table.
     pub fn venting(&self) -> impl ExactSizeIterator<Item = [f64; 4]> + '_ {
         self.vent.iter().copied()
+    }
+    /// Depth-averaged unresolved kinetic energy (m²/s²) and decay
+    /// power per density and plan area (m³/s³), then the first moments
+    /// of that energy in release position (m) and age (s). Fixed
+    /// horizontal nodes in phase order, empty without a resolved impact.
+    pub fn roller(&self) -> impl ExactSizeIterator<Item = &[[f64; 4]]> {
+        self.roller
+            .as_chunks::<{ PANELS + 1 }>()
+            .0
+            .iter()
+            .map(<[_; PANELS + 1]>::as_slice)
     }
     /// Each time row spans the transect in material order. Entries are
     /// horizontal displacement and elevation (m), horizontal and vertical
@@ -169,7 +198,12 @@ impl BreakerRun {
         clippy::cast_sign_loss,
         reason = "bounded, nonnegative sample coordinates"
     )]
-    pub(crate) fn sample(&self, point: [f64; 2], time: f64, wave: Component) -> ([f64; 4], f64) {
+    pub(crate) fn sample<const VERTICAL: bool>(
+        &self,
+        point: [f64; 2],
+        time: f64,
+        wave: Component,
+    ) -> ([f64; 4], f64) {
         let s =
             (point[0] - self.origin[0]) * self.axis[0] + (point[1] - self.origin[1]) * self.axis[1];
         let station = std::array::from_fn(|j| point[j] + self.axis[j] * (self.entry - s));
@@ -192,13 +226,20 @@ impl BreakerRun {
         let m = (t as usize).min(STEPS - 1);
         let a = x - j as f64;
         let b = t - m as f64;
-        let sample = std::array::from_fn(|k| {
+        let mut sample = std::array::from_fn(|k| {
             let read = |row: usize| {
                 let i = row * (PANELS + 1) + j;
                 self.values[i][k] * (1.0 - a) + self.values[i + 1][k] * a
             };
             (1.0 - b) * read(m) + b * read(m + 1)
         });
+        if VERTICAL && !self.roller.is_empty() {
+            let l = (point[1] - self.origin[1]) * self.axis[0]
+                - (point[0] - self.origin[0]) * self.axis[1];
+            let [rise, lift] = self.agitation(s + sample[0], l, m, b);
+            sample[1] += rise;
+            sample[3] += lift;
+        }
         (sample, weight)
     }
 }

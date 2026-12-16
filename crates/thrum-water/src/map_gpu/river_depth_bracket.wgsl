@@ -1,4 +1,5 @@
             if i > 0u && (residual < 0.0) != (previous_residual < 0.0) {
+                work.crossing = true;
                 bracketed = true;
                 opposite_height = previous_height;
                 opposite_residual = previous_residual;
@@ -21,6 +22,7 @@
             height = next;
         }
     }
+    if row.owned { river_visit(vec2<u32>(input.clip.xy),work,transformed); }
     // The refined hit has moved off the original raster triangle.
     let shaded = shade_water(surface, row, true, false);
     return RiverOutput(shaded.colour, shaded.motion, shaded.reactive, depth);

@@ -12,7 +12,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 import water_cost
+import valley_depth
 import valley_replay
+import valley_fragments as fragments
 from rain_valley_cost import check_resources, resource_rows
 
 
@@ -58,6 +60,17 @@ class ValleyReplay(unittest.TestCase):
         self.arms = {arm: self.take(arm, n)
                      for arm, n in {"empty": 0, "weather": 2, "water": 3, "full": 7}.items()}
 
+    def test_depth_receipts_never_accept_skips_or_substituted_recipes(self):
+        text = ("water guard query Portable Full\n" * 3 +
+                "water guard query Portable Play\nwater guard depth Portable Full\n"
+                "water guard depth Portable Play\ntest result: ok. 2 passed; 0 failed; 0 ignored;")
+        valley_depth.check_output(text, "Portable")
+        for changed in ("AppleTile", "Portable Full", "skip"):
+            with self.assertRaises(ValueError):
+                valley_depth.check_output(text.replace("Portable Play", changed, 1), "Portable")
+        with self.assertRaises(ValueError):
+            valley_depth.check_output(text.replace("2 passed", "1 passed"), "Portable")
+
     def test_pairs_by_identity_preserving_skipped_unknown_and_zero(self):
         counts = valley_replay.validate(self.arms)
         self.assertEqual(counts["full"]["cleared"], 191)
@@ -101,6 +114,43 @@ class ValleyReplay(unittest.TestCase):
                 valley_replay.validate(self.arms)
         with self.assertRaises(ValueError):
             valley_replay.check_run(self.arms["full"], "full")
+
+    def test_observer_counts_are_reconciled_without_timing_the_copy(self):
+        bins = dict.fromkeys(fragments.STEPS + fragments.EXITS + fragments.OTHERS, 0)
+        bins.update(trial_0=1, trial_1=1, trial_3=1, lost_owner=1, bracket=1, eligible=1,
+                    residual=1, resample=4, reuse=1, crossing=1)
+        data = dict(bins=bins, distinct=2)
+        fragments.check_frame(data, b"\x05", True)
+        self.assertEqual(fragments.counts(bins), (3, 4))
+        for change in (dict(trial_0=0), dict(trial_1=-1), dict(extra=0), dict(resample=3),
+                       dict(eligible=0), dict(residual=2), dict(bracket=False), dict(transformed=3)):
+            with self.assertRaises(ValueError):
+                fragments.check_frame(dict(data, bins=dict(bins, **change)), b"\x05", True)
+        with self.assertRaises(ValueError):
+            fragments.check_frame(data, b"\x02", True)
+        with self.assertRaises(ValueError):
+            fragments.check_frame(data, b"\x05", False)
+        take = copy.deepcopy(self.arms["full"])
+        take["arm"] = take["run"] = "full_work"
+        for row in take["rows"]:
+            row.update(run=take["run"], fragments=data)
+        with self.assertRaises(ValueError):
+            valley_replay.check_run(take, "full_work", counting=True)
+        take["policy"].update(instrumented_fragments=True, readback="fragment-copy")
+        valley_replay.check_run(take, "full_work", counting=True)
+        with self.assertRaises(ValueError):
+            valley_replay.check_run(take, "full_work")
+        with patch.object(fragments, "SIZE", 1):
+            raw = b"\x05" * 191
+            bins.update(bracket=0, eligible=0, trial_cap=1)
+            report = fragments.measure(take, self.arms["full"], raw)
+            self.assertEqual(report["trials"], 191 * 4)
+            self.assertEqual(report["by_view"]["hold"]["distinct"], 48)
+            with self.assertRaises(ValueError):
+                fragments.measure(take, self.arms["full"], raw[:-1])
+            take["rows"][4]["water"]["indices"] -= 3
+            with self.assertRaises(ValueError):
+                fragments.measure(take, self.arms["full"], raw)
 
     def test_rejects_mismatched_submission_pacing_and_camera(self):
         bad = [

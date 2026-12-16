@@ -1,7 +1,7 @@
     // The youngest film froths in a continuous front before the holes in
     // the pattern resolve. The same stock then opens out into the wash.
     var front = 0.0;
-    if SURF_CACHE_ENABLED && (face > 0.0 || incline > 0.0) {
+    if !sheets && SURF_CACHE_ENABLED && (face > 0.0 || incline > 0.0) {
         // The stocks live on the horizontal transport grid. Read their
         // presence there, then pattern fresh froth on the material sheet.
         // The two sides of a curl can overlap in xz without repeating the

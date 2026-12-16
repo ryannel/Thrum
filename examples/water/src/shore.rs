@@ -440,6 +440,8 @@ pub struct SurveyScene {
     pub map: Arc<Mutex<thrum_water_model::Map>>,
     /// Four wind height variances in square metres.
     pub wind: [f64; 4],
+    /// Present only on an explicit instrumented replay.
+    pub fragments: Option<thrum_water::RiverWorkTap>,
 }
 
 /// Run the same surveyed current with or without river registration.
@@ -465,7 +467,7 @@ fn shore(
         Some(_) => bed::prepare_reach(site, fixed, None),
     }
     .map_err(|e| format!("{e:?}"))?;
-    from_map(site, temporal, map, rating, valley::Surface::Live)
+    from_map(site, temporal, map, rating, valley::Surface::Live, false)
 }
 
 fn prepare_waves(
@@ -622,6 +624,7 @@ fn from_map(
     mut map: thrum_water_model::Map,
     rating: Option<thrum_water_model::RiverRouting>,
     surface: valley::Surface,
+    count_work: bool,
 ) -> Result<SurveyScene, Box<dyn Error>> {
     let forcing = bed::forcing(site);
     let spectrum = prepare_waves(site, &mut map, &forcing)?;
@@ -648,6 +651,7 @@ fn from_map(
     let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?
         .with_quality(crate::quality::launch())
         .with_caustic_projection(crate::quality::projection());
+    let fragments = count_work.then(|| water.tap_river_work()).transpose()?;
     if surface == valley::Surface::Raster {
         water.inspect_river(thrum_water::RiverInspection::Raster)?;
     } else if surface == valley::Surface::Rectangle {
@@ -730,6 +734,7 @@ fn from_map(
         report,
         map: survey_map,
         wind,
+        fragments,
     })
 }
 

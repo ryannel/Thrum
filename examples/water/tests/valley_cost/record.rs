@@ -79,3 +79,20 @@ pub(super) fn delayed(sample: &FrameSample) -> Value {
         "absent":absent,"present_ns":sample.gpu_present_ns,
     })
 }
+
+/// This copy deliberately waits for this frame. Its duration is never
+/// compared against the timing arms, which each have two slots in flight.
+pub(super) fn fragments(
+    f: &Fixture,
+    tap: &thrum_water::RiverWorkTap,
+    output: &mut impl std::io::Write,
+) -> Value {
+    let buffer = tap.submitted().expect("submitted river counters");
+    let data = thrum_test_support::readback::buffer(&f.device, &f.queue, &buffer, ..);
+    let words = bytemuck::cast_slice::<u8, u32>(&data);
+    let (bins, mask) = thrum_water::RiverWorkTap::reduce(words, f.extent).expect("counter size");
+    output
+        .write_all(bytemuck::cast_slice(mask))
+        .expect("write coverage");
+    json!({"bins":bins,"distinct":mask.iter().map(|w|w.count_ones()).sum::<u32>()})
+}

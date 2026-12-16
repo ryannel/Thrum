@@ -24,6 +24,7 @@ pub(super) struct Solve {
     pub(super) values: Vec<Response>,
     pub(super) impact: Option<(f64, Contact)>,
     pub(super) vent: Vec<[f64; 4]>,
+    pub(super) roller: Vec<[f64; 4]>,
 }
 pub(super) fn integrate(
     floors: &[f64],
@@ -87,6 +88,7 @@ pub(super) fn integrate(
     let mut until_next = dt;
     let mut collision: Option<(f64, Contact)> = None;
     let mut vent = vec![[0.; 4]; steps];
+    let mut roller = Vec::new();
     let mut values: Vec<Response> = Vec::with_capacity((n + 1) * (steps + 1));
     for i in 0..=steps * 4 {
         if i > steps && travel.covered((i - 1) as f64 * dt, period) {
@@ -111,6 +113,8 @@ pub(super) fn integrate(
             for (sum, v) in vent[(i - 1) % steps].iter_mut().zip(flow.released()) {
                 *sum += v;
             }
+            roller.resize(values.len(), [0.; 4]);
+            roller.extend(flow.roller(core, dt));
             water_motion(&mut values, &flow.profile(), core, step, dt);
             continue;
         }
@@ -171,7 +175,10 @@ pub(super) fn integrate(
         }
         area = Node::area(&top);
     }
-    let values = travel.period(&values, steps, &train);
+    let values = travel.period(&values, steps, |s, t| train.before(s, t, entry));
+    if !roller.is_empty() {
+        roller = travel.period(&roller, steps, |_, _| [0.; 4]);
+    }
     for row in &mut vent {
         let [area, first, second, closure] = *row;
         if area > 0. {
@@ -186,6 +193,7 @@ pub(super) fn integrate(
     Ok(Solve {
         entry,
         vent,
+        roller,
         values,
         impact: collision,
     })

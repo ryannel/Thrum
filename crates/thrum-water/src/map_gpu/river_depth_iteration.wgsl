@@ -5,8 +5,12 @@
             var sample = row;
             if i != 0u || any(point != river_ownership_point(input.world.xz, input.rest, transformed)) {
                 sample = surface_pixel(point, input.body);
+                work.probes+=1u;
+            } else {
+                work.reused+=1u;
             }
-            if !sample.owned { break; }
+            if !sample.owned { work.reason=4u; break; }
+            work.steps=i+1u;
             let raster = input.world.y + dot(mesh_gradient, screen);
             let datum = mesh_level + dot(mesh_gradient - retained_gradient, screen);
             let sheet = river_sheet_height(column, spacing, sample, raster, datum, transformed,

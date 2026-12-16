@@ -118,11 +118,9 @@ impl SurfGpu {
             .len();
         let run = profile.section.breaker();
         let base_rows = section_rows.len();
-        let solved = run.map_or([0, 0], |r| {
-            [r.rows().next().map_or(0, <[[_; 4]]>::len), r.rows().len()]
-        });
+        let (solved, extra_rows) = drift::layout(run);
         let width_used = phase_count.max(solved[0] + 4);
-        let height_used = base_rows + 2 * solved[1] + solved[1].div_ceil(2);
+        let height_used = base_rows + extra_rows;
         let section = texture(
             "breaker section",
             [width_used, height_used, 1],

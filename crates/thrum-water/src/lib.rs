@@ -6,6 +6,8 @@ mod crest;
 mod falls;
 pub use falls::FallsProfile;
 mod flow;
+mod river_work;
+pub use river_work::RiverWorkTap;
 mod surveyed_flow;
 pub use flow::RiverInspection;
 pub use surveyed_flow::{BandSupport, SurveyedFlow};
@@ -299,6 +301,7 @@ pub struct Water {
     foam_tap: Option<foam::Tap>,
     falls: Option<falls::Falls>,
     surf_tap: Option<SurfTap>,
+    river_tap: Option<RiverWorkTap>,
     caustic_tap: Option<CausticTap>,
     lens_tap: Option<LensTap>,
     shaft_tap: Option<ShaftTap>,
@@ -741,6 +744,7 @@ impl Water {
             foam_tap: None,
             falls: None,
             surf_tap: None,
+            river_tap: None,
             caustic_tap: None,
             lens_tap: None,
             shaft_tap: None,
@@ -903,6 +907,16 @@ impl Water {
             .get_or_insert_with(Default::default)
             .clone()
     }
+    /// Count owned surface fragments, chart lookups and actual refinement
+    /// steps in a separate replay. The observed draw is unsuitable for timing.
+    /// # Errors
+    /// Must be attached before device preparation on a mapped surface.
+    pub fn tap_river_work(&mut self) -> Result<RiverWorkTap, &'static str> {
+        if self.prepared.is_some() || !self.mapped {
+            return Err("attach a river observer before preparation on a map");
+        }
+        Ok(self.river_tap.get_or_insert_with(Default::default).clone())
+    }
     /// Count work in a diagnostic surf cache dispatch. Attach before preparation
     /// and read the counters after the witnessed frame finishes.
     pub fn tap_surf_work(&mut self) -> SurfTap {
@@ -992,6 +1006,9 @@ impl Water {
             }
             if let Some(cache) = &p.surf_cache {
                 resources.push((surf::cache::PASS.into(), cache.bytes()));
+            }
+            if let Some(work) = &p.river_work {
+                resources.push(("river work".into(), work.size()));
             }
             if let Some(query) = &p.query {
                 resources.extend(query.resource_bytes());
@@ -1110,7 +1127,11 @@ fn surf_cache_bounds(
         .map(|point| point.height.abs())
         .fold(1.0_f64, f64::max);
     let amplitude = surf_amplitude(surf, spectrum);
-    let wave_height = height_factor * amplitude * 1.05 + f64::from(ambient[1]) + 1.0;
+    let pulse = surf
+        .section
+        .breaker()
+        .map_or(0.0, thrum_water_model::BreakerRun::vertical_reach);
+    let wave_height = (height_factor * amplitude).max(pulse) * 1.05 + f64::from(ambient[1]) + 1.0;
     let swash = map.profile().margin_height;
     let highest_bed = map
         .bed()
@@ -1230,6 +1251,7 @@ impl SceneContribution for Water {
                 (
                     self.surf_tap.as_ref().is_some_and(|tap| tap.1),
                     self.lens_tap.as_ref(),
+                    self.river_tap.is_some(),
                 ),
                 (self.falls.as_ref(), self.gather_tap.as_ref()),
                 (self.spray(), carried, self.foam_pattern.is_some()),
@@ -1290,6 +1312,9 @@ impl SceneContribution for Water {
         }
         if let Some(tap) = &self.foam_tap {
             *tap.0.lock().expect("foam witness") = None;
+        }
+        if let Some(tap) = &self.river_tap {
+            *tap.0.lock().expect("river work") = None;
         }
         if let Some(tap) = &self.surf_tap {
             *tap.0.lock().expect("surf witness") = None;
@@ -1447,6 +1472,9 @@ impl SceneContribution for Water {
             return;
         };
         *p.recorded_indices.get_mut() = 0;
+        if let Some(work) = &p.river_work {
+            encoder.clear_buffer(work, 0, None);
+        }
         let now = display_seconds(frame.time);
         let live = self
             .live_waves
@@ -2406,6 +2434,9 @@ impl SceneContribution for Water {
                 );
                 report.submitted_surface_indices =
                     Some(p.surface_indices[usize::from(self.cache_quality.knobs()[3].value == 1)]);
+                if let Some(tap) = &self.river_tap {
+                    tap.0.lock().expect("river work").clone_from(&p.river_work);
+                }
                 report.foam_pattern = pattern;
                 report.foam_pattern_invalidations += u64::from(changed);
                 if let Some(tap) = &self.surf_tap {

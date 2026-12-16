@@ -1932,6 +1932,22 @@ the fragment binding limit even when mist contributes to the image. Keep the rec
 flag distinct from the weather producer. Leave the expensive per-fragment counts and
 pixel comparisons out of the timing runs.
 
+Run `python3 scripts/valley_cost.py record` for the timings, then `record-work`
+for depth counts. The verifier binds the two takes by input and executable digests.
+Each counted submission must match the ordinary camera, render extent, jitter,
+weather, gauge, water work and reflection selection. For a graded reflection,
+count visible receivers to rank the plane but use all receivers on its unjittered
+geometric footprint to calculate height. A delayed depth image can hide a receiver
+without moving the remaining plane up or down.
+
+Report trials per invoked owned fragment and the union of their pixel addresses.
+Multiple triangles can cover a pixel before the depth test, so final visible colour
+is a separate observation. Compare those masks at every pose for the two draw
+domains, for each rectangle and its compact draw, and for Full against Play.
+Require positive use of Play's early bracket exit and a lower total trial count.
+The device checks repeat on both recipes. None of these counts establish an
+elapsed-time improvement.
+
 #### Measurement contract
 
 Extend WP16's example with two original procedural reaches on approximately 130 × 230 m beds

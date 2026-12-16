@@ -509,10 +509,23 @@ fn ray(bed: &Bed, point: [f64; 2], angle: f64, level: f64, limit: f64) -> (f64, 
 // The finite bed joins the ambient sea at its boundary. Relax the
 // shore transform over the same band for both travel time and energy.
 fn bed_border_weight(bed: &Bed, i: usize) -> f64 {
-    let border = bed.size[0].min(bed.size[1]) as f64 * bed.spacing / 8.0;
-    let (x, z) = (i % bed.size[0], i / bed.size[0]);
-    let distance = x.min(z).min(bed.size[0] - 1 - x).min(bed.size[1] - 1 - z) as f64 * bed.spacing;
-    let weight = (distance / border).min(1.0);
+    interior(bed, [(i % bed.size[0]) as f64, (i / bed.size[0]) as f64])
+}
+
+pub(crate) fn survey_weight(bed: &Bed, point: [f64; 2]) -> f64 {
+    interior(
+        bed,
+        std::array::from_fn(|i| (point[i] - bed.origin[i]) / bed.spacing),
+    )
+}
+
+fn interior(bed: &Bed, [x, z]: [f64; 2]) -> f64 {
+    let border = bed.size[0].min(bed.size[1]) as f64 / 8.;
+    let distance = x
+        .min(z)
+        .min((bed.size[0] - 1) as f64 - x)
+        .min((bed.size[1] - 1) as f64 - z);
+    let weight = (distance / border).clamp(0.0, 1.0);
     weight * weight * (3.0 - 2.0 * weight)
 }
 

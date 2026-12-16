@@ -2,6 +2,7 @@ mod carried;
 pub(crate) mod hollow_tiles;
 mod mesh;
 mod portable;
+use super::river_work;
 pub(super) mod support;
 pub(super) use carried::Carried;
 #[cfg(not(target_arch = "wasm32"))]
@@ -104,6 +105,7 @@ pub(super) struct Prepared {
     pub(super) indices: Option<wgpu::Buffer>,
     pub(super) draws: Vec<WaterDraw>,
     pub(super) surface_indices: [usize; 2],
+    pub(super) river_work: Option<wgpu::Buffer>,
     // Encoding borrows the contribution immutably. Only publish this
     // scalar with the matching successful submission.
     pub(super) recorded_indices: std::sync::atomic::AtomicUsize,
@@ -396,6 +398,9 @@ impl Prepared {
                 if let Some(history) = &self.lens_history {
                     entries.extend(history.entries());
                 }
+                if let Some(work) = &self.river_work {
+                    entries.push(river_work::entry(work));
+                }
                 if let Some(mirrors) = &self.mirrors {
                     entries.extend(mirrors.entries());
                 }
@@ -583,6 +588,9 @@ impl Prepared {
             surface.accesses.push(read);
         }
         let surface_accesses = surface.accesses.clone();
+        if let Some(work) = &self.river_work {
+            surface.accesses.push(river_work::declare(work, &mut graph));
+        }
         graph.after_opaque.push(surface);
         if self.spray.is_some() {
             let mut spray = spray_declaration();
@@ -621,7 +629,7 @@ pub(super) fn new(
     interaction: Option<interaction::Mailbox>,
     previous_interaction: Option<interaction::Report>,
     whitewater: Option<(foam::Whitewater, foam::Report)>,
-    (measure_surf_work, lens_tap): (bool, Option<&super::LensTap>),
+    (measure_surf_work, lens_tap, measure_river_work): (bool, Option<&super::LensTap>, bool),
     (falls, gather_tap): (Option<&falls::Falls>, Option<&optics::GatherTap>),
     (thrown_water, carried, lent_pattern): (bool, Option<Carried>, bool),
 ) -> Result<Prepared, String> {
@@ -1082,6 +1090,24 @@ pub(super) fn new(
             )
         })
         .transpose()?;
+    let river_work = measure_river_work
+        .then(|| river_work::make(surface))
+        .transpose()?;
+    if let Some(buffer) = &river_work {
+        entries.push(river_work::layout(buffer));
+        bindings.push(river_work::entry(buffer));
+        if !binding::StageBindings::fit_every_stage(
+            &[
+                surface.view_entries,
+                environment.layout_entries(),
+                &declaration(gathers).input_entries(),
+                &entries,
+            ],
+            &surface.limits,
+        ) {
+            return Err("river work needs one spare fragment storage binding".into());
+        }
+    }
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("water field"),
         entries: &entries,
@@ -1095,7 +1121,8 @@ pub(super) fn new(
     // reflection. Omitting surface-only textures keeps both draws portable.
     let film_resources = wet_ground.filter(|_| separate_film).map(|wet| {
         let used = |binding| {
-            matches!(binding, 1 | 14 | 19..=21) || binding >= optics::mirror::FIRST_BINDING
+            matches!(binding, 1 | 14 | 19..=21)
+                || (optics::mirror::FIRST_BINDING..river_work::BINDING).contains(&binding)
         };
         let mut layout_entries: Vec<_> = entries
             .iter()
@@ -1281,6 +1308,7 @@ pub(super) fn new(
         bodies: geometry.bodies,
         draws: geometry.draws,
         surface_indices,
+        river_work,
         recorded_indices: std::sync::atomic::AtomicUsize::new(0),
         hollow_tiles: hollow_tiles::HollowTiles::new(device, geometry.hollow_tiles)?,
         indices,
@@ -1538,19 +1566,13 @@ fn surface_pipelines(
         } else {
             include_str!("map_gpu/river_column.wgsl")
         });
-        suffix.push_str(include_str!("map_gpu/river_depth_refine.wgsl"));
-        suffix.push_str(if flow.is_some() {
-            include_str!("map_gpu/flow_depth_steps.wgsl")
-        } else {
-            include_str!("map_gpu/river_depth_steps.wgsl")
-        });
-        suffix.push_str(include_str!("map_gpu/river_depth_iteration.wgsl"));
-        suffix.push_str(if flow.is_some() {
-            include_str!("map_gpu/flow_depth_exit.wgsl")
-        } else {
-            include_str!("map_gpu/river_depth_exit.wgsl")
-        });
-        suffix.push_str(include_str!("map_gpu/river_depth_bracket.wgsl"));
+        river_work::source(
+            &mut suffix,
+            flow.is_some(),
+            entries
+                .iter()
+                .any(|entry| entry.binding == river_work::BINDING),
+        );
         suffix.push_str(if rain {
             "\nfn river_rain_height(point: vec2<f32>, spacing: f32, row: SurfaceRow, motion: CascadeMotion) -> f32 {
                 return rain_geometry(point, spacing, row, motion).x;
@@ -1938,6 +1960,9 @@ fn shader_source(
             + include_str!("surface/glitter.wgsl")
             + include_str!("foam/reflectance.wgsl")
             + include_str!("surface/cavity.wgsl")
+            + if waves { include_str!("surface/exit_wind.wgsl") } else {
+                "fn exit_wind(_h:Hollow,w:Wall,_ray:vec3<f32>,_world:vec3<f32>,_g:vec3<f32>,_p:f32,_f:f32,_tail:f32,a:f32)->vec4<f32>{return vec4(w.normal,a);}\n"
+            }
             + include_str!("surface_fragment.wgsl")
             + fragment_entry
             + include_str!("surface_fragment_derivatives.wgsl")
@@ -2023,7 +2048,7 @@ fn shader_source(
             concat!(include_str!("foam/noise.wgsl"), "const FOAM_ENABLED: bool = false;
              fn opposing_foam(_p:vec3<f32>, _level:f32)->vec3<f32> {return vec3(0.);}
              fn foam_surface(_p: vec3<f32>, _rest: vec2<f32>, _material:vec3<f32>, _r: SurfaceRow, _dx: vec2<f32>, _dy: vec2<f32>, _d: f32,
-                 _face: f32, _incline: f32, _folded: bool, _distant: f32) -> vec4<f32> { return vec4(0.0); }")
+                 _face: f32, _incline: f32, _folded: bool, _distant: f32, _grain:ptr<function,vec2<f32>>) -> vec4<f32> { return vec4(0.0); }")
                 .into()
         },
     )

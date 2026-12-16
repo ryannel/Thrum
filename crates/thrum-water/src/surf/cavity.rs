@@ -12,7 +12,11 @@ const T: usize = 64;
 const BAND: f64 = 8.;
 const COLS: usize = X + 1;
 const PLANE: usize = COLS * (Y + 1);
-const BYTES: usize = X * Y * T * 8;
+const DISTANCE: usize = X * Y * T * 8;
+// Each word is the two rest labels bracketing x. Share the pair
+// between adjacent rows and phases. A ray only needs these at a hit.
+const LABELS: usize = X * (Y + 1) * (T + 1) * 4;
+const BYTES: usize = DISTANCE + LABELS;
 
 // Six cells fit a 48-byte entry. The entries are immutable after upload.
 pub(super) const NODES: usize = BYTES / 48;
@@ -23,6 +27,7 @@ pub(super) struct Chart {
     phase: f64,
     delay: f64,
     rows: f64,
+    reach: f64,
 }
 
 impl Chart {
@@ -41,6 +46,7 @@ impl Chart {
         let station = DVec2::from(start) + axis * entry;
         let cell = (span / 20.).max(dx * 0.25);
         let rows = (run.rows().len() - 1) as f64;
+        let length = (run.rows().next()?.len() - 1) as f64 * dx;
         Some(Self {
             origin: [hit.x, y + level, hit.y, cell].map(|v| v as f32),
             wave,
@@ -48,6 +54,7 @@ impl Chart {
             phase: (strike * wave.frequency() * rows / TAU).round(),
             delay: -DVec2::from(wave.wave_vector).dot(axis.perp()) * rows / TAU,
             rows,
+            reach: x.max(length - x),
         })
     }
 
@@ -59,7 +66,12 @@ impl Chart {
         let phase = -self.wave.anchored_phase(self.station, seconds) * self.rows / TAU - self.phase;
         [
             self.origin,
-            [phase as f32, self.delay as f32, self.rows as f32, 0.],
+            [
+                phase as f32,
+                self.delay as f32,
+                self.rows as f32,
+                self.reach as f32,
+            ],
         ]
     }
 
@@ -75,6 +87,7 @@ impl Chart {
         let rows: Vec<_> = run.rows().take(self.rows as usize).collect();
         let mut data = Vec::with_capacity(BYTES);
         let mut previous = Vec::new();
+        let mut labels = Vec::with_capacity(LABELS);
         let centre = DVec2::new(48., 16.);
         let scale = f64::from(self.origin[3]).recip();
         for t in 0..=T {
@@ -84,7 +97,16 @@ impl Chart {
                 .enumerate()
                 .map(|(i, p)| centre + scale * DVec2::new(i as f64 * dx + p[0] - x, p[1] - y))
                 .collect::<Vec<_>>();
-            let current = raster(&nodes);
+            let (current, rest) = raster(&nodes);
+            let pack = |label: f64| {
+                (((label * dx - x) / self.reach * 32767.).round() as i16).to_le_bytes()
+            };
+            for row in rest.as_chunks::<COLS>().0 {
+                for pair in row.windows(2) {
+                    labels.extend(pack(pair[0]));
+                    labels.extend(pack(pair[1]));
+                }
+            }
             if t > 0 {
                 for j in 0..Y {
                     for i in 0..X {
@@ -102,6 +124,9 @@ impl Chart {
             }
             previous = current;
         }
+        debug_assert_eq!(data.len(), DISTANCE);
+        debug_assert_eq!(labels.len(), LABELS);
+        data.append(&mut labels);
         data
     }
 }
@@ -115,10 +140,11 @@ impl Chart {
     clippy::cast_precision_loss,
     reason = "clipped raster bounds and signed distance quantized in cell units"
 )]
-fn raster(line: &[DVec2]) -> Vec<u8> {
+fn raster(line: &[DVec2]) -> (Vec<u8>, Vec<f64>) {
+    let mut labels = vec![0.; PLANE];
     let mut field = vec![BAND * BAND; PLANE];
     let mut liquid = vec![false; PLANE];
-    for pair in line.windows(2) {
+    for (panel, pair) in line.windows(2).enumerate() {
         let (a, b) = (pair[0], pair[1]);
         let lo = a.min(b);
         let hi = a.max(b);
@@ -138,20 +164,25 @@ fn raster(line: &[DVec2]) -> Vec<u8> {
         for j in ((lo.y - BAND).ceil() as usize)..=((hi.y + BAND) as usize).min(Y) {
             for i in ((lo.x - BAND).ceil() as usize)..=((hi.x + BAND) as usize).min(X) {
                 let delta = DVec2::new(i as f64, j as f64) - a;
-                let near = delta - d * (delta.dot(d) / length).clamp(0., 1.);
-                let cell = &mut field[j * COLS + i];
-                *cell = cell.min(near.length_squared());
+                let t = (delta.dot(d) / length).clamp(0., 1.);
+                let near = (delta - d * t).length_squared();
+                let k = j * COLS + i;
+                if near < field[k] {
+                    field[k] = near;
+                    labels[k] = panel as f64 + t;
+                }
             }
         }
     }
-    field
+    let distances = field
         .into_iter()
         .zip(liquid)
         .map(|(d, wet)| {
             let signed = if wet { -d.sqrt() } else { d.sqrt() };
             (signed * (126. / BAND)).round() as i8 as u8
         })
-        .collect()
+        .collect();
+    (distances, labels)
 }
 
 #[cfg(test)]
@@ -171,7 +202,16 @@ mod tests {
             dvec2(35., 16.),
             dvec2(106., 16.),
         ];
-        let distance = raster(&line);
+        let (distance, labels) = raster(&line);
+        // At the same horizontal address the top and underside
+        // travel in opposite directions and have distinct wind waves.
+        for (row, want) in [
+            (39, 2. + 20. / 30.),
+            (27, 4. + 10. / 22.),
+            (16, 6. + 25. / 71.),
+        ] {
+            assert!((labels[row * COLS + 60] - want).abs() < 1e-10);
+        }
         let sample = |i: usize, j: usize| {
             let code = i8::from_ne_bytes([distance[j * COLS + i]]);
             f64::from(code) * BAND / 126.
@@ -198,6 +238,15 @@ mod tests {
             );
         }
         let split = [&line[..3], &[dvec2(60., 36.)], &line[3..]].concat();
-        assert_eq!(distance, raster(&split));
+        assert_eq!(distance, raster(&split).0);
+        let mut refined = vec![line[0]];
+        for ab in line.windows(2) {
+            refined.extend([ab[0].midpoint(ab[1]), ab[1]]);
+        }
+        let (dense, coords) = raster(&refined);
+        assert_eq!(distance, dense);
+        for (&a, b) in labels.iter().zip(coords) {
+            assert!((a - 0.5 * b).abs() < 1e-10);
+        }
     }
 }

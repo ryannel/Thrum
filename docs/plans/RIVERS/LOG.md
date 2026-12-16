@@ -774,3 +774,8 @@
   timing recorder. Restored actual casters in secondary depth passes after correlating
   missing Metal timings with empty shadow work. Pilot receipts covered every submitted
   pose. Full paired qualification, instrumented work counts and elapsed-time walks remain open.
+
+- 16 December 2026. A separate observer counted 13,380,253 fewer depth trials
+  on the bend and 13,284,447 fewer in the gorge for Play in a 191-pose pilot.
+  The invoked coverage masks matched. This is diagnostic work under load.
+  Recheck the integrated build, bank crossing and frame times before promotion.

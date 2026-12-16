@@ -459,6 +459,7 @@ impl Cache {
                 )
             } else {
                 "fn cavity_read(_p:vec3<u32>)->mat2x4<f32> {return mat2x4<f32>();}
+                 fn cavity_labels(_p:vec3<u32>)->mat2x4<f32> {return mat2x4<f32>();}
                  fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_previous(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_short_weights(_index: u32, _plunge: bool) -> vec2<f32> { return vec2(1.0); }

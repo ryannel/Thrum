@@ -6,6 +6,7 @@ use thrum_water_model::{
     Profile, River, RiverRouting, Stage, WaterError,
 };
 
+const HALF_COAST: usize = 84;
 pub(crate) const POOL: f64 = -0.10;
 pub(crate) const POOL_START: f64 = 23.0;
 pub(crate) const RATES: [f64; 5] = [0.0, 4.0, 9.0, 15.0, 23.0];
@@ -70,10 +71,15 @@ fn height(site: Site, x: f64, z: f64) -> f64 {
             if let Site::Reef(input) = site
                 && land < 0.0
             {
-                // A straight ledge sheltered by a submerged shelf. The
-                // refracted wave approaches obliquely. The water calculation
-                // samples this exact bed, including the offshore flat.
-                let reef = (input.slope * (x - 22.0)).clamp(input.depth, 9.0);
+                // The submerged ledge also drops back to the nine-metre
+                // inlet at each open end. Use its measured cross-shore
+                // grade there, limited by the width of the survey.
+                let span = HALF_COAST as f64;
+                let grade = input.slope.max((9.0 - input.depth) / span);
+                let flank = 9.0 - grade * (span - z.abs());
+                let reef = (input.slope * (x - 22.0))
+                    .max(flank)
+                    .clamp(input.depth, 9.0);
                 return -reef.min((-land * 0.21).max(0.0));
             }
             let promontory = 1.0 + 1.6 * (-0.012 * (z + 34.0).powi(2)).exp();
@@ -121,7 +127,11 @@ pub(crate) fn terrain(site: Site) -> Result<Bed, WaterError> {
         Site::Valley(_) => ([-65., -115.], [261, 461], 0.5),
         Site::River => ([-29.0, -49.0], [117, 165], 0.5),
         Site::Lake => ([-24.0, -66.0], [213, 249], 0.5),
-        Site::Reef(_) | Site::Sea => ([-32.0, -84.0], [193, 169], 1.0),
+        Site::Reef(_) | Site::Sea => (
+            [-32.0, -(HALF_COAST as f64)],
+            [193, 2 * HALF_COAST + 1],
+            1.0,
+        ),
     };
     let samples = (0..size[1])
         .flat_map(|z| {
@@ -494,6 +504,7 @@ mod tests {
                     map.clone(),
                     Some(rating.clone()),
                     super::super::valley::Surface::Live,
+                    false,
                 )
                 .expect("playable reach");
                 let initial = map.gauge(0);

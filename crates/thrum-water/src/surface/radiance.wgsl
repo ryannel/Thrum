@@ -70,10 +70,16 @@
             if wall.weight>0. && incidence>0. {
                 let separation=incidence*wall.travel;
                 let attenuation=sheet_transmission(wall.travel);
-                let single=jet_scatter(ray,l,wall.normal,separation,wall.travel,attenuation);
-                let exit=escape_cone(ray,wall.normal,opposite_variance);
+                // In-plane Snell differential for entry normal rotation.
+                let a=1.-nv/(1.333*max(0.001,-dot(n,ray)));
+                let fan=0.5*variance*a*a;
+                let rear=exit_wind(h,wall,ray,input.world,row.gains.yzw,max(length(dx),length(dy)),
+                    fan,tail,max(0.,opposite_variance-0.5*variance));
+                let single=jet_scatter(ray,l,rear.xyz,separation,wall.travel,attenuation);
+                let exit=escape_cone(ray,rear.xyz,rear.w+fan);
                 let sky=environment_sky_radiance(select(vec3(0.,1.,0.),exit.xyz,exit.w>0.));
-                let solar=through_sun(ray,wall.normal,l,opposite_variance);
+                let facet=1.333*ray-l;
+                let solar=through_sun(ray,rear.xyz,l,rear.w+fan*1.333*1.333/dot(facet,facet));
                 let source=sky_light*water.scatter.rgb/3.14159265;
                 let bounce=incident*water.scatter.rgb/3.14159265;
                 let through=mix(bounce,sky,exit.w)+incident_beam*min(48.,solar);
@@ -115,7 +121,11 @@
         // The film is on the oriented free surface. Its sky view and
         // projected sunlight differ from the irradiance in a deep column.
         if whitewater.y>0.0 {
-            let film=environment_diffuse(n)+sunlight*max(0.,dot(n,l));
+            var film_normal=n;
+            if PLUNGING_SURF && dot(grain,grain)>0.0 {
+                film_normal=normalize(n-grain.x*frame[0]-grain.y*frame[2]);
+            }
+            let film=environment_diffuse(film_normal)+foam_beam*max(0.,dot(film_normal,l));
             light=mix(light,film*froth(whitewater.z),whitewater.y);
         }
     }

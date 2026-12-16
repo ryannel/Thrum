@@ -4,21 +4,22 @@ use crate::{BodyKind, BreakerRun, Row, WaterError, cut, limit};
 use thrum_sea_model::Component;
 
 impl BreakerRun {
-    pub(super) fn blended_sample(
+    pub(super) fn blended_sample<const VERTICAL: bool>(
         &self,
         rest: [f64; 2],
         time: f64,
         wave: Component,
         row: Row,
         depth: f64,
+        survey: f64,
     ) -> ([f64; 4], f64) {
-        if (row.level - self.incident().1).abs() >= 0.0001 || depth <= 0.0 {
+        if survey == 0.0 || (row.level - self.incident().1).abs() >= 0.0001 || depth <= 0.0 {
             return ([0.; 4], 0.);
         }
-        let (q, weight) = self.sample(rest, time, wave);
+        let (q, weight) = self.sample::<VERTICAL>(rest, time, wave);
         (
             q,
-            weight * smooth(depth / self.grid().1) * row.gains[0].clamp(0.0, 1.0),
+            survey * weight * smooth(depth / self.grid().1) * row.gains[0].clamp(0.0, 1.0),
         )
     }
 }
@@ -78,7 +79,14 @@ impl SurfSheet<'_> {
             // The interval is centred on the transported point. Only
             // the part of the displacement left to the spectrum can vary.
             let (offset, weight) = incident.map_or(([0.; 2], 0.), |(run, wave)| {
-                let (q, weight) = run.blended_sample(p, self.time, wave, row, depth);
+                let (q, weight) = run.blended_sample::<false>(
+                    p,
+                    self.time,
+                    wave,
+                    row,
+                    depth,
+                    self.survey(self.body, p),
+                );
                 (run.transect().1.map(|d| d * q[0] * weight), weight)
             });
             let outer = if depth < 0.85 * swash

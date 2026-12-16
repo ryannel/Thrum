@@ -2334,6 +2334,7 @@ thrum-water	map_gpu::bounded_track::tests::sampled_river_reference_stays_continu
 thrum-water	map_gpu::bounded_track::tests::solved_river_bounds_the_full_current_at_every_wetting_blend	cpu	workspace	crates/thrum-water/src/map_gpu/bounded_track.rs
 thrum-water	map_gpu::current_track::tests::still_section_leaves_finite_tracks_at_both_running_speeds	cpu	workspace	crates/thrum-water/src/map_gpu/current_track.rs
 thrum-water	map_gpu::current_track::tests::travel_coordinate_follows_section_speed_and_rejects_transverse_variation	cpu	workspace	crates/thrum-water/src/map_gpu/current_track.rs
+thrum-water	optics::mirror::bands::chart::tests::occlusion_ranks_visible_graded_receivers_without_shifting_their_plane	cpu	workspace	crates/thrum-water/src/optics/mirror/bands/chart.rs
 thrum-water	optics::mirror::bands::tests::a_ray_that_clips_one_corner_still_meets_the_hollows_bed	cpu	workspace	crates/thrum-water/src/optics/mirror/bands.rs
 thrum-water	optics::mirror::bands::tests::design_size_bands_keep_their_membership_as_the_view_moves	cpu	workspace	crates/thrum-water/src/optics/mirror/bands.rs
 thrum-water	optics::mirror::bands::tests::hollow_bands_rank_the_water_in_the_displayed_frame	cpu	workspace	crates/thrum-water/src/optics/mirror/bands.rs
@@ -2361,11 +2362,16 @@ thrum-water	query::gpu::tests::surf_query_passes_parse_with_all_shared_bindings	
 thrum-water	rain::tests::surface_settings_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/rain.rs
 thrum-water	records::tests::gpu_parameter_size_and_member_offsets_match_the_actual_shader	cpu	workspace	crates/thrum-water/src/records/tests.rs
 thrum-water	records::tests::lent_wave_records_match_the_seas_host_layouts	cpu	workspace	crates/thrum-water/src/records/tests.rs
+thrum-water	river_work::tests::play_requires_a_short_owned_crossing_on_one_deep_unjoined_sheet	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
+thrum-water	river_work::tests::registered_and_plain_intersections_validate_with_and_without_observation	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
 thrum-water	sampling_tests::reconstructed_moments_have_no_magnified_texel_lattice	device	workspace	crates/thrum-water/src/sampling_tests.rs
 thrum-water	surf::tests::surf_records_match_the_cache_and_query	cpu	workspace	crates/thrum-water/src/surf/tests.rs
 thrum-water	underwater::rest::tests::bounds_use_the_reachable_cells_and_skip_the_larger_rings_hole	cpu	workspace	crates/thrum-water/src/underwater/rest.rs
 thrum-water	underwater::short::tests::grouped_taps_match_the_full_field_across_spatial_and_time_wraps	cpu	workspace	crates/thrum-water/src/underwater/short.rs
 thrum-water-model	flow::tests::each_band_holds_its_rms_and_turns_on_the_loop	cpu	workspace	crates/thrum-water-model/src/flow.rs
+thrum-water-model	section::plunge::agitation::tests::fluctuations_preserve_the_mean_and_respect_the_pressure_and_velocity_budgets	cpu	workspace	crates/thrum-water-model/src/section/plunge/agitation.rs
+thrum-water-model	section::plunge::bore::roller::tests::roller_spends_no_more_than_the_measured_loss_and_keeps_the_liquid	cpu	workspace	crates/thrum-water-model/src/section/plunge/bore/roller.rs
+thrum-water-model	surf::projection::tests::the_measured_section_meets_the_incident_sea_on_both_open_sides	cpu	workspace	crates/thrum-water-model/src/surf/projection/tests.rs
 thrum-water-model::it	bed::fallback_only_fills_uncovered_centres	cpu	workspace	crates/thrum-water-model/tests/bed.rs
 thrum-water-model::it	bed::pyramid_encloses_bilinear_ground_on_partial_odd_blocks	cpu	workspace	crates/thrum-water-model/tests/bed.rs
 thrum-water-model::it	bed::tessellated_bowl_matches_quadratic_within_one_cell_height_span	cpu	workspace	crates/thrum-water-model/tests/bed.rs

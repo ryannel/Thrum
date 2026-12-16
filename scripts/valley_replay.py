@@ -12,7 +12,7 @@ EXTENT = [1280, 720]
 POLICY = dict(capacity=2, readback="delayed-timestamps", images=False, timing=True,
               work_counts=True, instrumented_fragments=False, step_ns=STEP_NS)
 ARMS = ("full", "water", "empty", "weather", "current", "zero", "wide", "rectangle", "wide_rectangle",
-        "raster", "no_mirror", "cadence", "upper", "ground", "stride", "upper_stride", "sun", "repeat")
+        "raster", "no_mirror", "cadence", "play", "upper", "ground", "stride", "upper_stride", "sun", "repeat")
 CORNERS = ("full", "water", "empty", "weather")
 REACHES = ("bend", "gorge")
 PHASES = {"hold": range(24), "walk": range(24, 119), "tilt_up": range(119, 142),
@@ -78,18 +78,21 @@ def check_timer(result, row, key):
     result.update(effect_name(n) for n, ns in values.items() if ns is not None)
 
 
-def check_run(take, arm):
+def check_run(take, arm, *, counting=False):
+    policy = dict(POLICY, readback="fragment-copy", instrumented_fragments=True) if counting else POLICY
     name = take["run"]
     require(take["version"] == 1 and take["arm"] == arm and take["reach"] in REACHES and
-            arm in ARMS and isinstance(name, str) and name and take["generation"] > 0,
+            arm.removesuffix("_work") in ARMS and arm.endswith("_work") == counting
+            and isinstance(name, str) and name and take["generation"] > 0,
             "unrecognised valley take")
     require(take["backend"] == "Metal" and take["recipe"] == "Portable"
             and take["reconstruction"] == "Taau" and take["adapter"], f"device or recipe {name}")
-    require(take["extent"] == EXTENT and take["warmup"] == WARMUP and take["policy"] == POLICY
+    require(take["extent"] == EXTENT and take["warmup"] == WARMUP and take["policy"] == policy
             and take["quality"] == "high", f"capture, clock or quality mismatch {name}")
     rows = take["rows"]
     require(len(rows) == FRAMES, f"missing pose {name}")
-    require(take["peak"] == max(r["in_flight"] for r in rows) == 2, f"queue not exercised {name}")
+    peak = max(r["in_flight"] for r in rows)
+    require(take["peak"] == peak and (counting or peak == 2), f"queue not exercised {name}")
     counts = Counter()
     seen = set()
     previous = -1
@@ -102,6 +105,7 @@ def check_run(take, arm):
         require(0 < row["in_flight"] <= 2 and previous < row["host_ns"] <= take["elapsed_ns"],
                 f"host order {key}")
         previous = row["host_ns"]
+        require(("fragments" in row) is counting, f"mixed counters and timing {key}")
         check_timer(counts, row, key)
         # Dividing the two durations as f64 seconds can leave one ULP
         # of the integral tick in the fraction. Paired values stay exact.
@@ -174,7 +178,7 @@ def comparisons(arms, indices):
     direct = {}
     for a, b in (("current", "zero"), ("zero", "full"), ("rectangle", "full"),
                  ("wide_rectangle", "wide"), ("wide_rectangle", "rectangle"),
-                 ("wide", "full"), ("upper", "upper_stride"),
+                 ("wide", "full"), ("upper", "upper_stride"), ("full", "play"), ("full", "cadence"),
                  ("full", "upper"), ("full", "ground"), ("ground", "water"),
                  ("upper", "water"), ("water", "empty"), ("full", "weather"),
                  ("weather", "empty"), ("full", "water")):
@@ -300,13 +304,27 @@ def validate_work(arms):
                 require(sum(r["weather"]["work"][name] for r in rows) > 0, f"{arm} no {name}")
         else:
             require(not counts[arm]["cloud trace"], f"Shade in clear arm {arm}")
-        if arm in {"raster", "repeat", "no_mirror", "cadence", "sun"}:
-            keys = {"no_mirror": "water.mirror_view_count", "cadence": "river.flow_band_cadence"}
+        if arm in {"raster", "repeat", "no_mirror", "cadence", "sun", "play"}:
+            keys = {"no_mirror": "water.mirror_view_count", "cadence": "river.flow_band_cadence",
+                    "play": "river.depth_refinement"}
             suffix = keys.get(arm, "#")
             clean = lambda item: {k: v for k, v in item["settings"].items() if not k.endswith(suffix)}
             require(clean(take) == clean(base), f"changed settings {arm}")
             for row, ref in zip(rows, base["rows"], strict=True):
                 require(row["water"]["indices"] == ref["water"]["indices"], f"coverage changed {arm}")
+    for suffix, defaults in (("river.depth_refinement", {"full": 1, "play": 0, "cadence": 1}),
+                             ("river.flow_band_cadence", {"full": 1, "play": 1, "cadence": 2})):
+        for arm, expected in defaults.items():
+            require([v for k, v in arms[arm]["settings"].items() if k.endswith(suffix)] == [expected],
+                    f"setting {arm} {suffix}")
+    for arm in ("full", "play", "cadence", "repeat"):
+        wanted = "Play" if arm == "play" else "Full"
+        for r, ref in zip(arms[arm]["rows"], base["rows"], strict=True):
+            require(r["water"]["depth"] == wanted and r["water"]["mirrors"] == ref["water"]["mirrors"],
+                    f"depth or selected mirrors {arm}")
+            if arm == "play":
+                require(dict(r["water"], depth="Full") == ref["water"] and r["weather"] == ref["weather"],
+                        "depth changed the submitted workload")
     # Ground currently requests per-pixel trace. Show the real
     # fallback and test the same stride change with upper weather
     # alone, where the temporal path is available on stable poses.
