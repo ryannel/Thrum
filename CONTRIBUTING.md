@@ -192,7 +192,8 @@ linking. `gpu-tests` lists and checks target names with device cases and `worksp
 all remaining names, plus shared CPU targets and new or empty targets. Each compares the discovered
 names and ignored flags to the same inventory. `./dev long-tests` lists every feature build with
 a device case and checks the exact device results. The hourly CPU job lists every other feature
-build and all builds with additional CPU cases. The default of eight compiler jobs for scheduled
+build. For mixed builds it lists the targets with additional CPU cases, keeping the complete
+listing if the line specifies no target names. The default of eight compiler jobs for scheduled
 checks can split into five for release soaks and three for debug feature discovery. The device
 tests wait for all release soaks and listings. A merge that needs all packages uses the same
 CPU target names as the hourly listing. This includes a control on a checkout equal to main.

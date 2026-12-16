@@ -3028,6 +3028,7 @@ xtask::bin/xtask	device_tests::tests::shared_render_contract_edits_select_cpu_pr
 xtask::bin/xtask	device_tests::tests::touched_packages_take_direct_owners_including_both_sides_of_a_move	cpu	workspace	tools/xtask/src/device_tests.rs
 xtask::bin/xtask	harness::tests::feature_cpu_cases_follow_package_selection_and_run_once	cpu	workspace	tools/xtask/src/harness.rs
 xtask::bin/xtask	harness::tests::inventory_matches_harness_in_both_directions_including_ignored	cpu	workspace	tools/xtask/src/harness.rs
+xtask::bin/xtask	harness::tests::mixed_feature_lists_the_extra_cpu_binaries_and_keeps_whole_device_discovery	cpu	workspace	tools/xtask/src/harness.rs
 xtask::bin/xtask	load_verdict::tests::load_verdict_judges_a_fault_before_an_unjudged_case	cpu	workspace	tools/xtask/src/load_verdict/tests.rs
 xtask::bin/xtask	load_verdict::tests::load_verdict_measures_the_whole_retry_on_the_fixture_clock	cpu	workspace	tools/xtask/src/load_verdict/tests.rs
 xtask::bin/xtask	load_verdict::tests::load_verdict_reads_one_exact_case_from_the_retry_report	cpu	workspace	tools/xtask/src/load_verdict/tests.rs

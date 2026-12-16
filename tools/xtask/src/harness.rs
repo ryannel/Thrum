@@ -16,6 +16,10 @@ impl FeatureTests {
     }
 
     pub(super) fn targets(&self) -> Vec<String> {
+        self.targets_for(None)
+    }
+
+    fn targets_for(&self, only: Option<&BTreeSet<String>>) -> Vec<String> {
         let mut args = vec![
             "-p".into(),
             self.package.clone(),
@@ -26,6 +30,16 @@ impl FeatureTests {
             args.push("--tests".into());
         }
         for binary in &self.binaries {
+            if let Some(only) = only {
+                let id = if binary == "lib" {
+                    self.package.clone()
+                } else {
+                    format!("{}::{binary}", self.package)
+                };
+                if !only.contains(&id) {
+                    continue;
+                }
+            }
             if binary == "lib" {
                 args.push("--lib".into());
             } else {
@@ -50,6 +64,19 @@ impl FeatureTests {
     /// building the same configuration twice on the scheduled revision.
     fn list_on_cpu(&self, inventory: &Inventory, additional: &[TestCase]) -> bool {
         !additional.is_empty() || self.device_cases(inventory).is_empty()
+    }
+
+    /// The device run checks the full feature line, including CPU siblings
+    /// and ignored flags. In the hourly job link just the named targets that
+    /// add a CPU proof. Keep whole discovery if this is the only listing or
+    /// the feature line uses Cargo's implicit set of targets.
+    fn cpu_binaries(
+        &self,
+        inventory: &Inventory,
+        additional: &[TestCase],
+    ) -> Option<BTreeSet<String>> {
+        (!self.binaries.is_empty() && !self.device_cases(inventory).is_empty())
+            .then(|| additional.iter().map(|case| case.binary.clone()).collect())
     }
 
     fn cpu_cases(
@@ -89,9 +116,10 @@ pub(super) fn run_features(
             )?;
             continue;
         }
-        let targets = entry.targets();
+        let listed = entry.cpu_binaries(inventory, &cases);
+        let targets = entry.targets_for(listed.as_ref());
         let mut args: Vec<_> = targets.iter().map(String::as_str).collect();
-        verify(inventory, &variant, &args)?;
+        verify_scoped(inventory, &variant, &args, listed.as_ref())?;
         writeln!(
             std::io::stdout().lock(),
             "{variant}: {} additional CPU cases",
@@ -110,10 +138,6 @@ pub(super) fn run_features(
         }
     }
     Ok(())
-}
-
-pub(super) fn verify(inventory: &Inventory, variant: &str, args: &[&str]) -> TaskResult {
-    verify_scoped(inventory, variant, args, None)
 }
 
 pub(super) fn verify_scoped(
@@ -280,6 +304,51 @@ mod tests {
         for inventory in [empty, ignored] {
             assert!(mixed.list_on_cpu(&inventory, &[]));
         }
+    }
+
+    #[test]
+    fn mixed_feature_lists_the_extra_cpu_binaries_and_keeps_whole_device_discovery() {
+        let inventory = Inventory::parse(concat!(
+            "sdk\tonly\tcpu\tfeature:sdk:dev\tx.rs\n",
+            "sdk::it\tother\tcpu\tfeature:sdk:dev\tx.rs\n",
+            "sdk::it\tdraw\tdevice\tfeature:sdk:dev\tx.rs\n",
+            "sdk::render\timage\tdevice\tfeature:sdk:dev\tx.rs\n",
+            "sdk::ordinary\tcommon\tcpu\tfeature:sdk:dev, workspace\tx.rs\n",
+        ))
+        .unwrap();
+        let list = crate::main_tier_list("sdk features=dev lib it render ordinary\n").unwrap();
+        let entry = &list.features[0];
+        let mut seen = inventory
+            .select_cases("workspace", false, None)
+            .into_iter()
+            .collect();
+        let cases = entry.cpu_cases(&inventory, &mut seen);
+        let only = entry.cpu_binaries(&inventory, &cases).unwrap();
+        assert_eq!(only, BTreeSet::from(["sdk".into(), "sdk::it".into()]));
+        assert_eq!(
+            entry.targets_for(Some(&only)),
+            ["-p", "sdk", "--features", "dev", "--lib", "--test", "it"]
+        );
+        assert_eq!(
+            entry.targets(),
+            [
+                "-p",
+                "sdk",
+                "--features",
+                "dev",
+                "--lib",
+                "--test",
+                "it",
+                "--test",
+                "render",
+                "--test",
+                "ordinary"
+            ]
+        );
+        let cpu = Inventory::parse("sdk\tone\tcpu\tfeature:sdk:dev\tx.rs\n").unwrap();
+        assert_eq!(entry.cpu_binaries(&cpu, &cases), None);
+        let implicit = crate::main_tier_list("sdk features=dev\n").unwrap();
+        assert_eq!(implicit.features[0].cpu_binaries(&inventory, &cases), None);
     }
 
     #[test]
