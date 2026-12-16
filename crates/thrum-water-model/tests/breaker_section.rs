@@ -108,3 +108,69 @@ fn surf_keeps_the_beach_waterline_closed_form() {
         assert!(((lo + hi) * 0.05 - 5.0 - expected).abs() < 1e-9);
     }
 }
+
+#[test]
+fn shoreline_fallback_preserves_the_full_column_at_both_sides_of_the_waterline() {
+    let bed = grid([44, 32], |x, z| 0.21 * (x - 22.0) + 0.4 * (z * 0.9).sin());
+    let mut sea = body("tide", BodyKind::Sea, 0.);
+    sea.gains = [1.; 4];
+    sea.stage.min = -0.25;
+    sea.stage.max = 0.25;
+    let mut map = Map::prepare(bed, vec![sea], profile()).expect("tide");
+    map.enable_surf(SurfProfile::default()).expect("surf");
+    let mut f = field(0.65);
+    f.layers[0] = thrum_sea_model::LongWaves::new(
+        vec![
+            thrum_sea_model::Component {
+                wave_vector: [TAU / 48., -TAU / 94.],
+                amplitude: 0.73,
+                phase: -1.3,
+            },
+            thrum_sea_model::Component {
+                wave_vector: [TAU / 24., TAU / 50.],
+                amplitude: 0.32,
+                phase: 0.45,
+            },
+        ],
+        0.88,
+    )
+    .expect("cross sea");
+    let mut wet = [0_u32; 2];
+    let mut crossed = false;
+    for stage in [-0.25, 0.0, 0.25] {
+        map.set_stage(0, stage).expect("tide in range");
+        let waves = &f.layers[0];
+        let mut reach = map
+            .surf_throw_reach(waves.components(), waves.choppiness())
+            .expect("surf");
+        let cfg = map.surf_profile().expect("surf").cut;
+        for i in 0..80 {
+            let time = f64::from(i) * 0.197;
+            let sheet = map.surf_sheet(&f, 0, time).expect("ocean");
+            let point = [
+                14.0 + f64::from((i * 37) % 51) * 0.25
+                    + [0.0, 1.0e-10, -1.0e-10][usize::try_from(i % 3).expect("positive offset")],
+                6. + f64::from((i * 17) % 61) * 0.23,
+            ];
+            let Some(row) = map.sample(point) else {
+                continue;
+            };
+            if !reach.at(point).1 {
+                continue;
+            }
+            let full = thrum_water_model::cut(&sheet, point, cfg).expect("complete cut");
+            let water = sheet.surface_on_row(point, row).expect("bounded cut");
+            assert_eq!(
+                water.sample.height.to_bits(),
+                (row.row.level + full.height).to_bits(),
+                "{stage} {point:?}"
+            );
+            wet[usize::from(water.wet)] += 1;
+            crossed |= water.wet && row.depth < 0.;
+        }
+    }
+    assert!(
+        wet[0] > 12 && wet[1] > 12 && crossed,
+        "{wet:?}, crossed {crossed}"
+    );
+}

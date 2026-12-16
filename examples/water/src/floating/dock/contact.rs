@@ -11,7 +11,9 @@ pub(super) fn count(boat: bool) -> u32 {
 fn supports(i: usize) -> bool {
     !(4..15).contains(&i)
 }
-pub(in crate::floating) const NOZZLE: f64 = 0.397;
+// Inside the thinnest part of the punctured stave. The stream
+// continues through the bore to the outside of its curved surface.
+pub(in crate::floating) const NOZZLE: f64 = super::BARREL_RADIUS + 0.021;
 const DX: f64 = 0.16;
 
 pub(super) struct Columns {
@@ -229,7 +231,7 @@ mod tests {
         let mut final_arrival = 0;
         for tick in 0_u64..1100 {
             let time = tick as f64 * dt;
-            dock.step(dt, &[0.0; N], tick < 150, usize::from(tick >= 190), 0.29);
+            dock.step(dt, &[0.0; N], tick < 150, u8::from(tick >= 190), 0.29);
             let parcel = dock.current;
             if parcel.outflow_kg > 0.0 {
                 final_release = tick;
@@ -265,7 +267,7 @@ mod tests {
         let mut previous = crate::floating::dock::Reaction::rest().pressures(dock.current);
         let mut crossed = false;
         for _ in 0..1200 {
-            let net = dock.step(1.0 / 60.0, &[0.0; N], false, 3, 0.32);
+            let net = dock.step(1.0 / 60.0, &[0.0; N], false, 0b111, 0.32);
             let pressure = net.pressures(dock.current);
             let sum = |plates: &[thrum_water::interaction::Waterplane; 6]| {
                 plates.iter().map(|p| p.force).sum::<f64>()

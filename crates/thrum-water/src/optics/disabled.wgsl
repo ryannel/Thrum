@@ -7,6 +7,7 @@ struct OpticalPaths {
     mirror_coverage: f32,
     mirror: i32,
 }
+fn sheet_extinction()->vec3<f32> {return vec3(0.0);}
 fn sheet_transmission(metres:f32) -> vec3<f32> {return vec3(0.0);}
 fn water_optical_paths(
     row: SurfaceRow, world: vec3<f32>, pixel: vec2<u32>, n: vec3<f32>, v: vec3<f32>,

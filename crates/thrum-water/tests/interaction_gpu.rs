@@ -234,9 +234,12 @@ fn impact_is_applied_once_at_the_named_tick_and_scales_with_impulse() {
     fixture.draw(0);
     fixture.mailbox().post_impulse(impact(2, 8, 0.0, 200.0));
     fixture.mailbox().post_impulse(impact(2, 8, 0.0, 5_000.0));
+    let solves = |f: &Fixture| f.report.lock().unwrap().interaction.unwrap().solves;
     fixture.draw(1);
+    assert_eq!(solves(&fixture), [0; 2]);
     assert_eq!(fixture.read().height([0.0; 2]).to_bits(), 0);
     fixture.draw(2);
+    assert!(solves(&fixture)[0] > 0);
     let small = fixture.read();
     assert!(small.height([0.0; 2]) < -0.002);
     fixture.draw(2);
@@ -245,11 +248,13 @@ fn impact_is_applied_once_at_the_named_tick_and_scales_with_impulse() {
         "repeat changed the wake"
     );
     fixture.draw(3);
+    assert!(solves(&fixture)[0] > 0);
     let evolved = fixture.read().height([1.0, 0.0]);
     fixture.timeline(2);
     fixture.draw(4);
     assert_eq!(fixture.read().height([0.0; 2]).to_bits(), 0);
     fixture.draw(5);
+    assert_eq!(solves(&fixture), [0; 2]);
     fixture.mailbox().post_impulse(impact(6, 8, 0.0, 400.0));
     fixture.draw(6);
     assert!((fixture.read().height([0.0; 2]) - 2.0 * small.height([0.0; 2])).abs() < 0.000_001);
@@ -450,6 +455,14 @@ fn a_half_dry_window_absorbs_an_incoming_packet() {
         return;
     };
     fixture.draw(0);
+    // Activate the wave level before replacing its entire near bank
+    // with an incoming packet. The injected bank is invisible to the
+    // CPU until a real source marks that level as live.
+    fixture
+        .mailbox()
+        .post_bodies(1, None, vec![pressure(1, [-9.0, 0.0], 0.0)]);
+    fixture.draw(1);
+    assert!(fixture.report.lock().unwrap().interaction.unwrap().solves[0] > 0);
     let k = std::f64::consts::TAU / 2.5;
     let dispersion = k * (1.8 * k).tanh();
     let potential_amplitude = (9.81 / dispersion).sqrt();
@@ -474,7 +487,7 @@ fn a_half_dry_window_absorbs_an_incoming_packet() {
         .sum();
     let mut returning = 0.0_f64;
     for tick in (8..=1_312).step_by(8) {
-        fixture.draw(tick);
+        fixture.draw(1 + tick);
         if (832..=1_312).contains(&tick) && tick % 32 == 0 {
             let wake = fixture.read();
             let energy = wake

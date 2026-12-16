@@ -37,9 +37,20 @@
     let wake_zz=dot(vec2(wake_dx.y,wake_dy.y),vec2(wake_dx.y,wake_dy.y));
     var covariance=vec3(tail,0.0,tail)+vec3(wake_xx,wake_xz,wake_zz)/12.0;
     if PLUNGING_SURF && use_sheet_normal {
-        let fine=fine_slopes(motion.departure,departure_dx,departure_dy,tail);
-        slope+=fine.slope;
-        covariance-=fine.resolved;
+        // The panel rest grid slides tangentially past material.
+        // Pull the pixel footprint into material coordinates, and the
+        // evaluated high-frequency gradient and variance back to rest.
+        let axis=vec2(water.long_covariance[2].w,water.long_covariance[3].w);
+        let offset_label=input.crest_map;
+        let x=vec2(1.,0.)+axis*offset_label.y;
+        let z=vec2(0.,1.)+axis*offset_label.z;
+        let into_material=mat2x2(x,z);
+        let fine=fine_slopes(motion.departure+axis*offset_label.x,
+            into_material*departure_dx,into_material*departure_dy,tail);
+        let residual=vec3(tail,0.,tail)-fine.resolved;
+        let c=mat2x2(residual.xy,residual.yz);
+        slope+=transpose(into_material)*fine.slope;
+        covariance+=vec3(dot(x,c*x),dot(x,c*z),dot(z,c*z))-vec3(tail,0.,tail);
     }
     var differential=vec3(1.0,0.0,1.0);
     let fade=long_fade(input.rest);

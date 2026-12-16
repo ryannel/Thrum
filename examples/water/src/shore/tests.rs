@@ -5,7 +5,7 @@ use thrum_water_model::{Sheet, SurfProfile, SurfSheet, highest_triangle};
 fn each_walk_builds_with_the_shipping_water_profile() {
     // The full river walk is built in the discharge and storage test so its
     // first run cooks the reach just once.
-    for site in [Site::Lake, Site::Sea, Site::Reef] {
+    for site in [Site::Lake, Site::Sea, Site::Reef(super::Reef::default())] {
         let _scene = build(site, true, None).expect("shore");
     }
 }
@@ -43,7 +43,7 @@ fn crossings(sheet: &SurfSheet<'_>, point: [f64; 2]) -> Vec<f64> {
 
 #[test]
 fn shoaling_opens_an_air_column_and_support_stays_on_the_roof() {
-    let site = Site::Reef;
+    let site = Site::Reef(super::Reef::default());
     let (mut map, _) = bed::prepare(site, None).unwrap();
     let spectrum = super::incoming(&bed::forcing(site)).unwrap();
     let section = super::reef_section(map.bed(), &spectrum).unwrap();

@@ -34,18 +34,21 @@
             let ray = refract(-v,n,1.0/1.333);
             let incidence = dot(exterior,ray);
             let cosine2 = 1.0-1.333*1.333*(1.0-incidence*incidence);
-            if incidence > 0.0 && cosine2 > 0.0 {
-                let air = refract(ray,-exterior,1.333);
-                let separation = 2.0 * input.exit_plane.w / max(0.001,support-input.exit_plane.w);
-                let attenuation = sheet_transmission(separation/incidence);
-                let visible = smoothstep(0.06,0.93,support) * smoothstep(0.0,0.075,air.y);
-                let f2 = water_fresnel(sqrt(cosine2));
-                let sky = environment_sky_radiance(air);
-                // Replace the deep path over this column. The air-water-air
-                // radiance factors cancel. Only the two Fresnel losses remain.
-                let near_light = paths.reflected + (1.0-fresnel)*(
-                    mix(incident*water.scatter.rgb/3.14159265,sky,attenuation*(1.0-f2)));
-                light = mix(light,near_light,visible);
+            if incidence>0.0 && cosine2>0.0 {
+                let air=refract(ray,-exterior,1.333);
+                let separation=2.0*input.exit_plane.w/max(0.001,support-input.exit_plane.w);
+                let distance=separation/incidence;
+                let attenuation=sheet_transmission(distance);
+                let single=jet_scatter(ray,l,exterior,separation,distance,attenuation);
+                let sky=environment_sky_radiance(air);
+                let visibility=smoothstep(0.06,0.93,support)*smoothstep(0.0,0.075,air.y);
+                // Replace a complete path only where the second interface
+                // opens to the sky. At grazing incidence the Fresnel loss
+                // hands the light back to the internal continuation.
+                let visible=visibility*(1.0-water_fresnel(sqrt(cosine2)));
+                let jet=sky_light*water.scatter.rgb/3.14159265*(1.0-attenuation)
+                    +incident_beam*single + sky*attenuation;
+                light=mix(light,paths.reflected+(1.0-fresnel)*jet,visible);
             }
         }
     }

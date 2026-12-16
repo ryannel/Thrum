@@ -1,3 +1,4 @@
+use super::dock_mesh::staves;
 use super::{Geometry, Instance, Vertex, opaque_pipeline, prepare_shadow};
 use crate::floating::dock::Dock;
 use glam::{Mat4, Vec3};
@@ -9,7 +10,7 @@ use thrum_water::{BodyBounds, Cavity, OpticsBodies};
 use wgpu::util::DeviceExt;
 
 // Three tears, two faces, two rings of 24 quads. A closed
-// plate or the single barrel ferrule uses fewer vertices.
+// plate uses fewer vertices. Size the barrel by the actual staves.
 const MAX_DYNAMIC: usize = 3 * 2 * 2 * 24 * 6;
 
 struct Prepared {
@@ -20,6 +21,7 @@ struct Prepared {
     streams: wgpu::Buffer,
     poses: wgpu::Buffer,
     queue: wgpu::Queue,
+    staves: Vec<Vertex>,
     pier: u32,
     end: u32,
     boat: bool,
@@ -30,7 +32,7 @@ pub(in crate::floating) struct DockDraw {
     optics: OpticsBodies,
     prepared: Option<Prepared>,
     effects: Vec<Vertex>,
-    openings: Option<(usize, u64)>,
+    openings: Option<(u8, u64)>,
     previous: Option<Mat4>,
     recorded: Mat4,
 }
@@ -92,6 +94,16 @@ impl SceneContribution for DockDraw {
         let mut mesh = Vec::new();
         let boat = self.state.lock().expect("dock").boat;
         super::dock_mesh::pier(&mut mesh, boat);
+        let staves = if boat {
+            Vec::new()
+        } else {
+            staves::take(&mut mesh)
+        };
+        let capacity = if boat {
+            MAX_DYNAMIC
+        } else {
+            staves::capacity(&staves)
+        };
         let pier = u32::try_from(mesh.len()).expect("bounded pier");
         if boat {
             super::dock_mesh::hull(&mut mesh);
@@ -129,7 +141,8 @@ impl SceneContribution for DockDraw {
                 contents: bytemuck::cast_slice(&mesh),
                 usage: wgpu::BufferUsages::VERTEX,
             }),
-            streams: dynamic("Dock streams", (MAX_DYNAMIC * size_of::<Vertex>()) as u64),
+            streams: dynamic("Dock openings", (capacity * size_of::<Vertex>()) as u64),
+            staves,
             poses: dynamic("Dock transforms", (3 * size_of::<Instance>()) as u64),
             pier,
             end,
@@ -150,6 +163,14 @@ impl SceneContribution for DockDraw {
         let pose = s.pose().as_mat4();
         self.recorded = pose;
         let prior = self.previous.filter(|_| !frame.history_reset);
+        let apertures = (
+            s.breached,
+            if boat || s.breached == 0 {
+                0
+            } else {
+                s.sill.to_bits()
+            },
+        );
         let fixed = Instance {
             model: Mat4::IDENTITY.to_cols_array_2d(),
             previous: Mat4::IDENTITY.to_cols_array_2d(),
@@ -162,17 +183,27 @@ impl SceneContribution for DockDraw {
                 previous: prior.unwrap_or(pose).to_cols_array_2d(),
                 ..fixed
             },
-            Instance { valid: 0, ..fixed },
+            Instance {
+                valid: fixed.valid * u32::from(self.openings == Some(apertures)),
+                ..fixed
+            },
         ];
         p.queue
             .write_buffer(&p.poses, 0, bytemuck::cast_slice(&poses));
-        let apertures = (s.holes, if boat { 0 } else { s.sill.to_bits() });
         if self.openings != Some(apertures) {
             self.openings = Some(apertures);
             self.effects.clear();
-            super::dock_mesh::ports(&mut self.effects, boat, s);
+            if boat {
+                super::dock_mesh::ports(&mut self.effects, s);
+            } else {
+                staves::wall(
+                    &mut self.effects,
+                    &p.staves,
+                    (s.breached > 0).then_some(s.sill),
+                );
+            }
             if !self.effects.is_empty() {
-                assert!(self.effects.len() <= MAX_DYNAMIC);
+                assert!(size_of_val(self.effects.as_slice()) as u64 <= p.streams.size());
                 p.queue
                     .write_buffer(&p.streams, 0, bytemuck::cast_slice(&self.effects));
             }

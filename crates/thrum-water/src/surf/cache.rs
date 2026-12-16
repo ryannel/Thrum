@@ -48,6 +48,8 @@ pub struct SurfWitness {
     /// solved plunging section the first packs both weights and left/right
     /// horizon angles divided by π as four unsigned normalized bytes.
     /// The second packs the exit plane as four signed normalized bytes.
+    /// On that section only, the fourth float packs metres of material
+    /// drift and 1 plus face weight as two half-floats in that order.
     /// Only the prefix with one sample per rest node is part of the mesh witness.
     pub samples: wgpu::Buffer,
     /// World x/z used to place the camera-relative sea nodes.
@@ -267,17 +269,26 @@ impl Cache {
         spectrum: &Spectrum,
         heights: [f32; 4],
         frame: &ContributionFrame,
-        (bounds, show_breaking_index, reduced): (Option<[f32; 3]>, bool, bool),
+        (bounds, reach, show_breaking_index, reduced): (Option<[f32; 3]>, f32, bool, bool),
         [time, dt, chop]: [f64; 3],
     ) {
         let anchor = [frame.camera[0], frame.camera[2]];
         self.recorded_anchor = anchor;
         let matrix = glam::Mat4::from_cols_array_2d(&frame.view_proj);
-        let [x, y, _, w] = std::array::from_fn(|row| matrix.row(row));
-        let camera_planes = [w + x, w - x, w + y, w - y].map(|plane| plane.to_array());
-        let vertical_bounds = bounds.map_or([0.0; 4], |[low, high, horizontal]| {
-            [low, high, 1.0, horizontal]
-        });
+        let (camera_planes, vertical_bounds) = if let Some([low, high, horizontal]) = bounds {
+            let [x, y, _, w] = std::array::from_fn(|row| matrix.row(row));
+            let planes = [w + x, w - x, w + y, w - y].map(|plane| plane.to_array());
+            (planes, [low, high, 1.0, horizontal])
+        } else if reach.is_finite() && reach >= 0.0 {
+            // A wake can change the height of any point. Keep the entire
+            // column at each surviving place, including the lens at the apex.
+            (
+                crate::prepare::support::View::horizontal_planes(matrix),
+                [0.0, 0.0, 2.0, reach],
+            )
+        } else {
+            ([[0.0; 4]; 4], [0.0; 4])
+        };
         let mut active = 0;
         let mut components = [Component::zeroed(); COMPONENT_LIMIT];
         for component in spectrum.long.iter().filter(|wave| wave.amplitude > 0.0) {
@@ -408,6 +419,7 @@ impl Cache {
                 "fn surf_current(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_previous(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_short_weights(_index: u32, _plunge: bool) -> vec2<f32> { return vec2(1.0); }
+                 fn surf_drift(_index:u32)->f32 {return 0.0;}
                  fn surf_horizons(_index: u32) -> vec2<f32> { return vec2(0.0); }
                  fn surf_exit_plane(_index: u32) -> vec4<f32> { return vec4(0.0); }
                  fn surf_shore_face(_point: vec2<f32>) -> f32 { return 0.0; }

@@ -244,6 +244,11 @@ impl Settings {
             .as_deref()
             .and_then(crate::shore::Site::named)
         {
+            let site = if site.reef() {
+                crate::shore::Site::Reef(crate::shore::Reef::read(&get))
+            } else {
+                site
+            };
             return Self::Walk {
                 site,
                 temporal: get(("sampling", "THRUM_WATER_SAMPLING")).as_deref() != Some("spatial"),

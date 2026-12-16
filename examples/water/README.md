@@ -76,12 +76,34 @@ browser reads the same files from its package.
 
 | Native selector | Chrome query | In the panel |
 |---|---|---|
-| `THRUM_WATER_DOCK=barrel` | `?dock=barrel` | Turn off Play sequence. Set Hole height, fill the barrel, stop filling and raise Punctures to one. The opening stays at the selected height. Hold Reset to start over. |
-| `THRUM_WATER_DOCK=boat` | `?dock=boat` | Turn off Play sequence and raise Punctures one step at a time. Orbit to see the openings, water in the hold, list, deck immersion and sinking. |
+| `THRUM_WATER_DOCK=barrel` | `?dock=barrel` | Turn off Play sequence. Set Hole height, fill the barrel, stop filling and choose Pierce stave. The opening stays at the chosen height. Hold Reset to start over. |
+| `THRUM_WATER_DOCK=boat` | `?dock=boat` | Turn off Play sequence. Open the aft, forward or middle plate in any order. Move Look inside and Orbit to see the jets, trim and water in the hold. |
 | `THRUM_WATER_WALK=river` | `?walk=river` | Watch the flood pass, or turn off Flood pulse and vary Inflow. Walk along the bank or choose Wade across. |
 | `THRUM_WATER_WALK=lake` | `?walk=lake` | Wade across the shallows. Toggle Foot contact and lower Eye height to inspect the waterline. |
 | `THRUM_WATER_WALK=sea` | `?walk=sea` | Follow the strand or cross the surf. Change position, eye height, view direction and time of day independently. |
 | `THRUM_WATER_WALK=reef` | `?walk=reef` | The default view watches the break from outside. Choose Ride the barrel to follow the trough. Turn off Ride out of the tube to stay in the break. |
+
+The dock panel reports accepted water in litres, mean depth, net flow, hole count
+and either outlet height or freeboard. ‘Punctures in order’ also opens the plates
+in sequence. Turning a control off leaves the damage in place. Reset clears both
+the damage and the manual requests. Release it to resume.
+
+For the reef, set physical inputs before launch. The fixed section uses the same
+survey and incident train for every camera.
+
+| Native variable | Chrome query key | Default |
+|---|---|---|
+| `THRUM_WATER_SWELL_HEIGHT` | `swell-height` | 5.88 m significant height |
+| `THRUM_WATER_SWELL_PERIOD` | `swell-period` | 8.6 s |
+| `THRUM_WATER_SWELL_ANGLE` | `swell-angle` | About 42.5° from shore normal, positive toward increasing Z |
+| `THRUM_WATER_REEF_SLOPE` | `reef-slope` | 0.22 rise per unit run |
+| `THRUM_WATER_SHELF_DEPTH` | `shelf-depth` | 3.5 m below datum |
+| `THRUM_WATER_WIND_SPEED` | `wind-speed` | 5.4 m/s |
+
+Try `?walk=reef&swell-height=2.94` or `?walk=reef&shelf-depth=9`. Both keep
+the wave from plunging inside this reach. `?walk=reef&swell-angle=-42.5`
+reverses the direction the break travels. An infeasible incident train or an
+unresolved section can fail preparation.
 
 For a comparison with a stationary observer, switch off Walk and set Position.
 This holds the camera while water time continues. Use `sun.elevation` and

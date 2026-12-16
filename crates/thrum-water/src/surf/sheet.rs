@@ -1,8 +1,9 @@
 //! Local plane on the far side of an overturning free boundary.
-//! The corresponding optical path depends on the viewer. Only the exit
-//! plane and the two horizons are prepared.
+//! The viewing direction enters only in shading. Prepare the far plane,
+//! the two horizons and the material coordinate from the solved motion.
 
 mod aperture;
+mod labels;
 
 use glam::{DVec2, DVec3};
 
@@ -19,8 +20,19 @@ pub(super) fn append_run(
     let (wave, _) = run.incident();
     let (_, spacing) = run.grid();
     let delay = wave.wave_vector.map(|k| k / wave.frequency());
-    for (row, vent) in run.rows().zip(run.venting()) {
+    let rows: Vec<_> = run.rows().collect();
+    let drift = labels::offsets(&rows, spacing, std::f64::consts::TAU / wave.frequency());
+    for ((row, vent), labels) in rows
+        .iter()
+        .copied()
+        .zip(run.venting())
+        .zip(drift.chunks_exact(rows[0].len()))
+    {
+        let start = table.len();
         append(table, row, spacing, axis, delay);
+        for (p, offset) in table[start..].iter_mut().zip(labels) {
+            *p = pack(*p, *offset);
+        }
         // Fixed horizontal release coordinates. The upper interface
         // above the gas need not be at the corresponding panel index.
         // Store a seven-point stencil beside the exit data only where
@@ -36,6 +48,23 @@ pub(super) fn append_run(
         let count = if vent[0] > 0.0 { 4 } else { 0 };
         table.resize(table.len() + width - row.len() - count, [0.0; 4]);
     }
+}
+
+// Octahedral normal coordinates leave the third float for material travel.
+// The sentinel is outside the octahedron's square. Decode before interpolation.
+fn pack([x, y, z, opening]: [f32; 4], offset: f32) -> [f32; 4] {
+    let l = x.abs() + y.abs() + z.abs();
+    if l <= 0.0 {
+        return [2., 2., offset, opening];
+    }
+    let mut xy = [x / l, y / l];
+    if z < 0.0 {
+        xy = [
+            (1. - xy[1].abs()) * x.signum(),
+            (1. - xy[0].abs()) * y.signum(),
+        ];
+    }
+    [xy[0], xy[1], offset, opening]
 }
 
 /// Outermost point where an advancing face turns over. Interpolate

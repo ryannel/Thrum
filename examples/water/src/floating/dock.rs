@@ -10,6 +10,7 @@ use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
 use thrum_water_model::{Compartment, GRAVITY, Impulse, Opening, WATER_DENSITY};
 
 pub(super) mod contact;
+mod controls;
 pub(super) mod ends;
 mod froth;
 mod hydrostatics;
@@ -29,7 +30,7 @@ pub(super) const FLOOR: f64 = 0.09;
 pub(super) const BASE: f64 = 0.55;
 pub(super) const BARREL_RADIUS: f64 = 0.33;
 pub(super) const HOLE_X: [f64; 3] = [-0.7125, 0.7125, -0.2375];
-pub(super) const FILL_RATE: f64 = 0.11;
+const FILL_RATE: f64 = 0.11;
 pub(super) const OUTLET_AREA: f64 = 0.012;
 pub(super) const PORT_WIDTH: f64 = 0.36;
 pub(super) const PORT_HEIGHT: f64 = 0.16;
@@ -53,8 +54,8 @@ pub(super) struct Snapshot {
     pub(super) depth: f64,
     pub(super) speeds: [f64; 3],
     pub(super) areas: [f64; 3],
-    pub(super) holes: usize,
-    pub(super) filling: bool,
+    pub(super) breached: u8,
+    pub(super) supply_m3_s: f64,
     pub(super) time: f64,
     pub(super) sill: f64,
     pub(super) sea: f64,
@@ -64,6 +65,10 @@ pub(super) struct Snapshot {
 }
 
 impl Snapshot {
+    pub(super) fn open(self, i: usize) -> bool {
+        i < HOLE_X.len() && self.breached & (1 << i) != 0
+    }
+
     pub(super) fn submerged(self) -> bool {
         self.depth >= SIDE - FLOOR - 1e-8 && self.sea >= self.bottom + SIDE
     }
@@ -75,6 +80,7 @@ pub(super) struct Dock {
     pub(super) current: Snapshot,
     pub(super) history: std::collections::VecDeque<Snapshot>,
     liquid: Compartment,
+    net_litres: f64,
     pub(super) slosh: Option<RectangularSlosh>,
     pub(super) froth: Option<Box<froth::Froth>>,
     velocity: f64,
@@ -100,8 +106,8 @@ impl Dock {
             depth: 0.0,
             speeds: [0.0; 3],
             areas: [0.0; 3],
-            holes: 0,
-            filling: false,
+            breached: 0,
+            supply_m3_s: 0.0,
             time: 0.0,
             sill: 0.32,
             sea: 0.0,
@@ -115,6 +121,7 @@ impl Dock {
             current: initial,
             history: std::collections::VecDeque::with_capacity(64),
             liquid,
+            net_litres: 0.,
             froth: boat.then(Box::default),
             slosh: boat.then(|| RectangularSlosh::new([3.0, 1.4]).expect("hold geometry")),
             velocity: 0.0,
@@ -142,13 +149,13 @@ impl Dock {
         dt: f64,
         heads: &[f64; contact::N],
         fill: bool,
-        hits: usize,
+        mask: u8,
         sill: f64,
     ) -> Reaction {
         self.previous = self.current;
         let s = &mut self.current;
         s.time += dt;
-        if s.holes == 0 {
+        if s.breached == 0 {
             s.sill = sill;
         }
         let level = if self.boat {
@@ -157,13 +164,13 @@ impl Dock {
             heads[0]
         };
         s.sea = level;
-        s.holes = s.holes.max(hits);
+        s.breached |= mask & if self.boat { 0b111 } else { 1 };
         let ports: [Opening; 11] = std::array::from_fn(|i| {
             if !self.boat {
                 return Opening {
                     sill_m: s.sill,
                     outside_m: 0.0,
-                    effective_area_m2: if i < s.holes { OUTLET_AREA } else { 0.0 },
+                    effective_area_m2: if s.open(i) { OUTLET_AREA } else { 0.0 },
                 };
             }
             if i < 3 {
@@ -183,7 +190,7 @@ impl Dock {
                     .slot(
                         sill - inside,
                         PORT_HEIGHT,
-                        if i < s.holes { PORT_WIDTH } else { 0.0 },
+                        if s.open(i) { PORT_WIDTH } else { 0.0 },
                         outside,
                     )
                     .expect("port");
@@ -200,7 +207,9 @@ impl Dock {
             .liquid
             .advance(dt, if fill { FILL_RATE * dt } else { 0.0 }, ports)
             .expect("bounded dock flows");
-        s.filling = receipt.supplied_m3 > 0.0;
+        self.net_litres =
+            (receipt.supplied_m3 + receipt.transferred_m3.into_iter().sum::<f64>()) * 1000.;
+        s.supply_m3_s = receipt.supplied_m3 / dt;
         s.speeds = std::array::from_fn(|i| receipt.speeds_mps[i]);
         s.areas = std::array::from_fn(|i| {
             if s.speeds[i].abs() > 1e-8 {
@@ -281,29 +290,9 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
         super::draw::liquid_mesh(vertices, &dock, frame.time.alpha, elapsed);
     });
     let mut panel = Controls::new();
-    let auto = panel.toggle("dock.demo", "Play sequence", true)?;
-    let fill = (!boat)
-        .then(|| panel.toggle("dock.fill", "Fill barrel", false))
-        .transpose()?;
-    let height = (!boat)
-        .then(|| {
-            panel
-                .slider("dock.sill", "Hole height (m)", 0.08..=0.78)
-                .default(0.32)
-                .step(0.01)
-                .add()
-        })
-        .transpose()?;
-    let hits = panel
-        .slider("dock.hits", "Punctures", 0.0..=if boat { 3.0 } else { 1.0 })
-        .step(1.0)
-        .default(0.0)
-        .add()?;
-    let reset = panel.toggle("dock.reset", "Reset while held", false)?;
-    let orbit = panel
-        .slider("dock.angle", "Orbit", -180.0..=180.0)
-        .default(0.0)
-        .add()?;
+    let read = controls::actions(&mut panel, boat)?;
+    let mut show = controls::gauges(&mut panel, boat)?;
+    let gauges = Arc::clone(&state);
     let sun = panel
         .slider("sun.elevation", "Sun elevation", -12.0..=88.0)
         .default(if boat { 39.0 } else { 19.0 })
@@ -313,32 +302,24 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
         .default(if boat { 159.0 } else { 132.0 })
         .add()?;
     let solar = crate::settings::solar_time(&mut panel)?;
-    let commands = Arc::new(Mutex::new((true, false, 0, false, 0.32)));
-    let angle = Arc::new(Mutex::new((0.0, true)));
-    let heading = Arc::clone(&angle);
+    let commands = Arc::new(Mutex::new(read(&panel)));
     let input = Arc::clone(&commands);
-    let initial = camera(boat, 0.0, 0.0, true);
+    let heading = Arc::clone(&commands);
+    let initial = camera(boat, *commands.lock().expect("initial controls"), 0.0);
     let game = SkyGame::new(panel, initial, move |values, sky| {
-        let n = values.get(hits);
-        let count = usize::from(n >= 1.0) + usize::from(n >= 2.0) + usize::from(n >= 3.0);
-        *input.lock().expect("dock controls") = (
-            values.is_on(auto),
-            fill.is_some_and(|id| values.is_on(id)),
-            count,
-            values.is_on(reset),
-            height.map_or(0.32, |id| f64::from(values.get(id))),
-        );
-        *heading.lock().expect("camera controls") =
-            (values.get(orbit).to_radians(), values.is_on(auto));
+        *input.lock().expect("dock controls") = read(values);
         sky.sun_elevation_degrees = values.get(sun);
         sky.sun_azimuth_degrees = values.get(azimuth);
         solar(values, sky);
         sky.temporal_inputs = true;
     })
     .with_presentation_camera(move |alpha| {
-        let (orbit, demo) = *angle.lock().expect("camera controls");
+        let cmd = *heading.lock().expect("camera controls");
         let s = inspection.lock().expect("dock").display(alpha);
-        camera(boat, orbit, s.time as f32, demo)
+        camera(boat, cmd, s.time as f32)
+    })
+    .with_status_readouts(move |panel| {
+        show(panel, &gauges.lock().expect("dock inventory"));
     })
     .with_ground(None)
     .with_temporal_sampling(true)
@@ -346,9 +327,9 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
     .with_fixed_update_endpoint(move |endpoint, step| {
         let tick = endpoint.tick;
         let mut dock = state.lock().expect("dock state");
-        let (demo, mut filling, mut holes, reset, sill) = *commands.lock().expect("dock controls");
+        let cmd = *commands.lock().expect("dock controls");
         let columns = Columns::new(boat);
-        if tick == 0 || reset {
+        if tick == 0 || cmd.reset {
             *dock = Dock::new(boat);
             generation = generation.wrapping_add(1);
             if boat {
@@ -377,14 +358,6 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
             return;
         }
         let time = dock.current.time;
-        if demo {
-            filling |= time < 2.85;
-            holes = holes.max(if boat {
-                [1.0, 2.85, 4.5].into_iter().filter(|&t| time >= t).count()
-            } else {
-                usize::from(time >= 3.45)
-            });
-        }
         let dt = step.as_secs_f64();
         let answers = mailbox.drain(endpoint, step);
         let answer = answers
@@ -400,7 +373,8 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
         });
         drop(sea);
         mailbox.post(endpoint, vec![columns.request(tick, generation)]);
-        let reaction = dock.step(dt, &heads, !boat && filling, holes, sill);
+        let (fill, mask) = cmd.forcing(boat, time);
+        let reaction = dock.step(dt, &heads, fill, mask, cmd.sill);
         let s = dock.current;
         if boat {
             let afloat = s.bottom + SIDE > s.sea && s.bottom < s.sea;
@@ -432,13 +406,19 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
     Ok((game, report))
 }
 
-fn camera(boat: bool, angle: f32, time: f32, demo: bool) -> Camera {
+fn camera(boat: bool, cmd: controls::Command, time: f32) -> Camera {
+    let controls::Command {
+        demo,
+        angle,
+        inspect,
+        ..
+    } = cmd;
     let ramp = |start: f32, end: f32| {
         let t = ((time - start) / (end - start)).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     };
     let (a, r, y, target, z, fov) = if boat {
-        let back = if demo { ramp(2.4, 8.0) } else { 1.0 };
+        let back = if demo { ramp(2.4, 8.0) } else { 1.0 - inspect };
         (
             0.34 + 0.35 * back,
             1.51 + 3.04 * back,
@@ -451,10 +431,10 @@ fn camera(boat: bool, angle: f32, time: f32, demo: bool) -> Camera {
         let out = if demo {
             ramp(1.7, 3.8) * (1.0 - ramp(12.55, 15.1))
         } else {
-            1.0
+            1.0 - inspect
         };
         (
-            0.94 + 0.25 * out,
+            if demo { 0.94 + 0.25 * out } else { 0.47 },
             0.91 + 2.05 * out,
             3.18 - 1.37 * out,
             1.14 - 0.35 * out,
@@ -492,7 +472,7 @@ mod tests {
         assert!(dock.current.bottom < keel && dock.current.bottom > -SIDE);
         assert!(dock.current.depth > 0.0);
         for _ in 0..900 {
-            dock.step(1.0 / 60.0, &[0.0; contact::N], false, 3, 0.32);
+            dock.step(1.0 / 60.0, &[0.0; contact::N], false, 0b111, 0.32);
         }
         assert!(dock.liquid.mass_kg() + EMPTY_KG > WATER_DENSITY * WATERPLANE * SIDE);
         assert!(dock.current.bottom < -SIDE && dock.velocity < 0.0);
@@ -557,7 +537,7 @@ mod tests {
                 let hits = if i < 80 {
                     0
                 } else if boat {
-                    3
+                    0b111
                 } else {
                     1
                 };

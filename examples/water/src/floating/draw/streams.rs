@@ -1,8 +1,7 @@
 //! The visible skin is built from accepted transfers. Each section of a jet
 //! follows the velocity at release, retaining its tail after the port dries.
 use crate::floating::dock::{
-    BARREL_RADIUS, BASE, Dock, FILL_RATE, FLOOR, HOLE_X, OUTLET_AREA, PORT_WIDTH, RAIL, SIDE,
-    Snapshot,
+    BARREL_RADIUS, BASE, Dock, FLOOR, HOLE_X, PORT_WIDTH, RAIL, SIDE, Snapshot,
 };
 use glam::{Vec3, vec3};
 use std::f32::consts::{PI, TAU};
@@ -189,10 +188,10 @@ fn jet(
         last_time = birth;
         let age = t - birth;
         let (origin, velocity, area) = match index {
-            None if parcel.filling => (
+            None if parcel.supply_m3_s > 0.0 => (
                 vec3(-0.15, 1.74, 0.0),
                 -Vec3::Y * 7.7,
-                FILL_RATE as f32 / 7.7,
+                parcel.supply_m3_s as f32 / 7.7,
             ),
             Some(i) if dock.boat && parcel.speeds[i] > 0.0 && parcel.areas[i] > 1e-8 => (
                 parcel.pose().as_mat4().transform_point3(vec3(
@@ -213,7 +212,7 @@ fn jet(
                     crate::floating::dock::contact::NOZZLE as f32,
                 ),
                 -Vec3::Z * parcel.speeds[0] as f32,
-                OUTLET_AREA as f32,
+                parcel.areas[0] as f32,
             ),
             _ => {
                 previous = None;
@@ -254,11 +253,12 @@ fn jet(
         let area_factor = if dock.boat { PI / 3.708_149_4 } else { 1.0 };
         let axes = [major, area_factor * radius * radius / major];
         let next = section(centre, speed, axes, dock.boat, elapsed, birth, dt);
-        if dock.boat && age == 0.0 {
+        if index.is_some() && age == 0.0 {
             let from = next.map(|mut p| {
-                // Begin at the outer edge, inside the surrounding water.
+                // Extend through the cut to the source water.
+                let throat = if dock.boat { 0.098 } else { 0.028 };
                 p.position =
-                    (Vec3::from_array(p.position) - 0.098 * velocity.normalize()).to_array();
+                    (Vec3::from_array(p.position) - throat * velocity.normalize()).to_array();
                 p
             });
             strip(out, from, next);
@@ -398,7 +398,10 @@ pub(in crate::floating) fn liquid_mesh(out: &mut Vec<Vertex>, dock: &Dock, alpha
     let mut impacts = [None; 3];
     if dock.boat {
         spill(out, s, dt);
-        for (i, hit) in impacts.iter_mut().enumerate().take(s.holes) {
+        for (i, hit) in impacts.iter_mut().enumerate() {
+            if !s.open(i) {
+                continue;
+            }
             let point = [HOLE_X[i], -0.60];
             let column = dock
                 .slosh
@@ -487,6 +490,31 @@ pub(in crate::floating) fn liquid_mesh(out: &mut Vec<Vertex>, dock: &Dock, alpha
             a = b;
         }
     } else {
+        // Below the free surface the cut exposes liquid as well as wood.
+        // Keep the side just inside the polygonal stave on both sides
+        // of a seam. The cut geometry clips this patch in every view.
+        if s.open(0) {
+            let r = BARREL_RADIUS as f32 - 0.004;
+            let lo = (s.sill as f32 - 0.064).max(0.);
+            let hi = (s.sill as f32 + 0.064).min(y);
+            if hi > lo {
+                let edge = |i: usize, h: f32| {
+                    let x = 0.07 * (i as f32 / 4.0 - 1.0);
+                    let z = (r * r - x * x).sqrt();
+                    let p = pose.transform_point3(vec3(x, h, z));
+                    let mut v = point(p, vec3(x / r, 0., z / r), 2. * z, 0., 0.);
+                    v.material = [x, h];
+                    v
+                };
+                for i in 0..8 {
+                    let a = edge(i, lo);
+                    let b = edge(i + 1, lo);
+                    let c = edge(i, hi);
+                    let d = edge(i + 1, hi);
+                    out.extend([a, b, c, c, b, d]);
+                }
+            }
+        }
         let ring = |i: usize| -> [Vertex; 56] {
             let radius = BARREL_RADIUS as f32 * i as f32 / 12.0;
             std::array::from_fn(|j| {

@@ -109,7 +109,7 @@ impl Mesh {
         let trees = match site {
             Site::River => 372,
             Site::Lake => 758,
-            Site::Sea | Site::Reef => 164,
+            Site::Sea | Site::Reef(_) => 164,
         };
         for _ in 0..trees {
             let x = (origin[0] as f32 + step as f32 * w as f32 * seed.next()).min(88.0);

@@ -1683,6 +1683,7 @@ impl SceneContribution for Water {
                 frame,
                 (
                     self.surf_cache_bounds,
+                    (self.offshore_displacement[0] + self.surf_reach).next_up(),
                     self.recorded_overlay == FieldOverlay::Breaking as u32,
                     mesh_density == 1,
                 ),

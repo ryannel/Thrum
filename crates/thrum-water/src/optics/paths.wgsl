@@ -1,3 +1,4 @@
+fn sheet_extinction()->vec3<f32> {return optics.extinction_sight.xyz;}
 fn sheet_transmission(metres:f32) -> vec3<f32> {return exp(-optics.extinction_sight.xyz*metres);}
 const OPTICS_ENABLED: bool = true;
 @group(1) @binding(3) var gathered_radiance: texture_2d<f32>;

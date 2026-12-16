@@ -9,6 +9,8 @@ pub(super) struct Contact {
     pub(super) u: f64,
     pub(super) drop: f64,
     pub(super) span: f64,
+    // Outermost material stations of the two branches at contact.
+    pub(super) stations: [f64; 2],
 }
 // Within one panel spacing the two potential boundaries become poorly
 // conditioned. Sweep the last resolved velocities to contact, solving
@@ -85,6 +87,7 @@ pub(super) fn impact(a: &[Node], v: &[Node], dx: f64, dt: f64) -> Option<(f64, C
                         u: v[k].x,
                         drop,
                         span,
+                        stations: [k as f64 * dx, (j + 1) as f64 * dx],
                     },
                 ));
             }

@@ -4,6 +4,7 @@ use std::{env, fs, path::Path, time::Instant};
 
 pub(crate) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) {
     let (game, report) = proof_game(true);
+    let dock = matches!(settings(), crate::Settings::Dock { .. });
     let extent = [960, 540];
     let mut fixture = support::Fixture::from_game(gpu, extent, game, report);
     let integer = |key, default| {
@@ -62,13 +63,14 @@ pub(crate) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) {
                 .expect("submitted frame");
             fixture.host.disable_submitted_capture();
         }
+        let gauges = (tap && dock).then(|| dock_gauges(&mut fixture));
         let report = fixture.report.lock().expect("water report");
         let mirrors = report
             .submitted_mirrors
             .map(|slots| slots.map(|slot| slot.map(|view| view.level)));
         let counters = profile.then(|| crate::sample_json(&sample));
         let wake = report.interaction.as_ref().map(|r|json!({"solves":r.solves, "regions":r.regions,"labelling_ms":r.labelling_ms,"sums":r.source_sums,"reuses":r.source_reuses,"endpoints":r.endpoints}));
-        log.push(json!({"index":index,"profile":counters,"interaction":wake,"projection":format!("{:?}",report.caustic_projection),"seconds":seconds,"tick":sample.tick,"alpha":sample.presentation_alpha,
+        log.push(json!({"index":index,"gauges":gauges,"profile":counters,"interaction":wake,"projection":format!("{:?}",report.caustic_projection),"seconds":seconds,"tick":sample.tick,"alpha":sample.presentation_alpha,
             "queued":sample.queued_ticks,"advanced":sample.completed_ticks,"history":sample.history_identity,
             "submission":sample.submission_order,"render_extent":sample.render_extent,"mirrors":mirrors,
             "jitter":sample.jitter_phase,"completion_ms":completion_ms,"tick_ms":sample.tick_cpu.as_secs_f64()*1000.0,
@@ -83,4 +85,22 @@ pub(crate) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) {
         "timing_only":timing,"profiled":profile,"controls":inputs,"backend":"Metal","kernel":report.kernel_path,
         "reconstruction":format!("{:?}",fixture.host.reconstruction()),"quality":quality});
     fs::write(directory.join("walk.json"), record.to_string()).expect("walk record");
+}
+
+// Sample the same readouts that a player sees, outside the timed interval.
+// The gauges use the most recently completed simulation tick.
+fn dock_gauges(fixture: &mut support::Fixture) -> serde_json::Value {
+    use thrum_app::Game;
+    drop(fixture.game.poll_status());
+    let descriptor: serde_json::Value =
+        serde_json::from_str(&fixture.game.controls().describe_json()).expect("player controls");
+    let mut values = serde_json::Map::new();
+    for spec in descriptor["controls"].as_array().expect("controls") {
+        let key = spec["key"].as_str().expect("key");
+        if key.starts_with("dock.") && spec["kind"] == "readout" {
+            values.insert(key.to_owned(), spec["value"].clone());
+        }
+    }
+    assert!(values.contains_key("dock.volume"));
+    values.into()
 }

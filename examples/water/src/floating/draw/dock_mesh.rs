@@ -1,5 +1,6 @@
 //! Static dock meshes and moving free surfaces. SI dimensions match the volume model.
 mod ends;
+pub(super) mod staves;
 use super::{Vertex, cap, strip};
 use crate::floating::dock::{
     BARREL_RADIUS, BASE, FLOOR, HOLE_X, PORT_HEIGHT, PORT_WIDTH, SILL, Snapshot,
@@ -82,8 +83,8 @@ pub(super) fn pier(out: &mut Vec<Vertex>, boat: bool) {
     for i in -3..=3 {
         block(
             out,
-            vec3(i as f32 * 0.155, 0.49, -0.305),
-            vec3(0.151, 0.12, 1.53),
+            vec3(i as f32 * 0.155, 0.49, -0.39),
+            vec3(0.151, 0.12, 1.36),
             PINE,
         );
     }
@@ -272,51 +273,39 @@ pub(super) fn hull(out: &mut Vec<Vertex>) {
     }
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "bounded local presentation geometry"
-)]
-pub(super) fn ports(out: &mut Vec<Vertex>, boat: bool, s: Snapshot) {
-    let metal = [0.13, 0.082, 0.033];
-    let shadow = [0.001, 0.003, 0.004];
-    if boat {
-        for i in 0..HOLE_X.len() {
-            let [l, r, b, t] = port_rect(i);
-            if i >= s.holes {
-                plate(out, l, r, b, t);
-                continue;
-            }
-            // Broken fibres and exposed core around both lips. The
-            // cut has no opaque backing across the open area.
-            for face in [-1.0, 1.0] {
-                let centre = vec3(l.midpoint(r), b.midpoint(t), -0.75 + 0.0504 * face);
-                let half = vec3((r - l) * 0.5, (t - b) * 0.5, 0.0);
-                let edge: [Vec3; 24] = std::array::from_fn(|j| {
-                    let (x, y) = (TAU * j as f32 / 24.0).sin_cos();
-                    vec3(x, y, 0.0) * half / x.abs().max(y.abs())
-                });
-                let rim = std::array::from_fn(|j| {
-                    let fibre = (j as f32 * 32.7 + i as f32 * 7.0 + face).sin();
-                    centre + edge[j] * (1.06 + 0.051 * fibre) + Vec3::Z * face * 0.001
-                });
-                let lip = std::array::from_fn(|j| {
-                    let fibre = (j as f32 * 47.73 + i as f32 * 2.7 + face).sin();
-                    centre
-                        + edge[j] * (0.955 + 0.052 * fibre)
-                        + Vec3::Z * face * (0.012 + 0.011 * fibre)
-                });
-                strip::<24>(out, rim, lip, PINE);
-                strip(
-                    out,
-                    lip,
-                    edge.map(|q| centre + q - Vec3::Z * 0.035 * face),
-                    [0.104, 0.048, 0.018],
-                );
-            }
+pub(super) fn ports(out: &mut Vec<Vertex>, s: Snapshot) {
+    for i in 0..HOLE_X.len() {
+        let [l, r, b, t] = port_rect(i);
+        if !s.open(i) {
+            plate(out, l, r, b, t);
+            continue;
         }
-    } else if s.holes > 0 {
-        let origin = vec3(0.0, (BASE + s.sill) as f32, 0.34);
-        tube(out, origin, origin + Vec3::Z * 0.066, 0.070, metal);
-        tube(out, origin, origin + Vec3::Z * 0.068, 0.062, shadow);
+        // Broken fibres and exposed core around both lips. The
+        // cut has no opaque backing across the open area.
+        for face in [-1.0, 1.0] {
+            let centre = vec3(l.midpoint(r), b.midpoint(t), -0.75 + 0.0504 * face);
+            let half = vec3((r - l) * 0.5, (t - b) * 0.5, 0.0);
+            let edge: [Vec3; 24] = std::array::from_fn(|j| {
+                let (x, y) = (TAU * j as f32 / 24.0).sin_cos();
+                vec3(x, y, 0.0) * half / x.abs().max(y.abs())
+            });
+            let rim = std::array::from_fn(|j| {
+                let fibre = (j as f32 * 32.7 + i as f32 * 7.0 + face).sin();
+                centre + edge[j] * (1.06 + 0.051 * fibre) + Vec3::Z * face * 0.001
+            });
+            let lip = std::array::from_fn(|j| {
+                let fibre = (j as f32 * 47.73 + i as f32 * 2.7 + face).sin();
+                centre
+                    + edge[j] * (0.955 + 0.052 * fibre)
+                    + Vec3::Z * face * (0.012 + 0.011 * fibre)
+            });
+            strip::<24>(out, rim, lip, PINE);
+            strip(
+                out,
+                lip,
+                edge.map(|q| centre + q - Vec3::Z * 0.035 * face),
+                [0.104, 0.048, 0.018],
+            );
+        }
     }
 }

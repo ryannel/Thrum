@@ -629,13 +629,15 @@ impl Interaction {
         self.recorded_sample = SampleSettings::zeroed();
         if let Some(accepted) = &self.accepted_sample {
             queue.write_buffer(&self.history_sample, 0, bytemuck::bytes_of(accepted));
-            encoder.copy_buffer_to_buffer(
-                &self.endpoints,
-                0,
-                &self.history_endpoints,
-                0,
-                self.endpoints.size(),
-            );
+            if accepted.clocks[2] != 0.0 {
+                encoder.copy_buffer_to_buffer(
+                    &self.endpoints,
+                    0,
+                    &self.history_endpoints,
+                    0,
+                    self.endpoints.size(),
+                );
+            }
         }
         let time = frame.time;
         if time.capture {
@@ -935,6 +937,16 @@ impl Interaction {
                             },
                         });
                     }
+                }
+                // Until the first admitted nonzero source the homogeneous
+                // wave equation maps rest to rest. Keep the clocks, moving
+                // support and cleared output bank. Do not estimate a decay
+                // timeout: a previously live level must keep evolving.
+                if !track_activity && !next.live[level] && self.candidates.is_empty() {
+                    report.regions[level] = window.depths.len() as u32;
+                    report.solves[level] = 0;
+                    report.carriage[level] = super::CarriageReport::default();
+                    continue;
                 }
                 let priority = window.region(local(origin));
                 self.regions.clear();
@@ -1325,13 +1337,19 @@ impl Interaction {
             [blend, interval * time.tick_duration.as_secs_f32(), 1.0, 0.0]
         };
         let fine = [frame.fine_previous, Self::fine_endpoint(endpoint[1])];
+        let mut clocks = clock(endpoint[0].tick, endpoint[1].tick);
+        // Keep both samples through a transition. A fine scratch bank can
+        // also carry a hit between these two base-level endpoints.
+        if !self.mailbox.fine && endpoint.iter().all(|end| !end.live[NEAR] && !end.live[FAR]) {
+            clocks[2] = 0.0;
+        }
         SampleSettings {
             origins: std::array::from_fn(|i| {
                 let metres = CELL_METRES[i % 2];
                 let [x, z] = endpoint[i / 2].origins[i % 2];
                 [x as f32 * metres, z as f32 * metres, metres, 0.0]
             }),
-            clocks: clock(endpoint[0].tick, endpoint[1].tick),
+            clocks,
             bases: std::array::from_fn(|i| Self::level_base(endpoint[i / 2].bank, i % 2)),
             fine_origins: fine.map(|end| [end.origin[0], end.origin[1], CELL_METRES[FINE], 0.0]),
             fine_clock: if self.mailbox.fine {

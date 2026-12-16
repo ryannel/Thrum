@@ -83,7 +83,17 @@ impl BreakerSection {
                     .ok_or_else(error)
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let run = step::integrate(&floors, step, omega, wave.amplitude, STEPS)?;
+        let mut run = step::integrate(&floors, step, omega, wave.amplitude, STEPS)?;
+        // The numerical tank continues past the survey to absorb
+        // reflected waves. An impact is observable only when both of
+        // its liquid branches lie in the unblended part of the sheet.
+        let guard = G / (omega * omega);
+        if run.impact.is_some_and(|(_, contact)| {
+            contact.stations[0] < run.entry + guard || contact.stations[1] > length - 0.5 * guard
+        }) {
+            run.impact = None;
+            run.vent.fill([0.0; 4]);
+        }
         let reach = run.values.iter().map(|q| q[0].abs()).fold(0.0, f64::max);
         let mut section = Self::first();
         section.run = Some(Box::new(BreakerRun {
@@ -140,7 +150,8 @@ impl BreakerRun {
             .iter()
             .map(<[_; PANELS + 1]>::as_slice)
     }
-    /// First contact in seconds and metres along the transect, elevation,
+    /// First contact within the unblended section. Time in seconds,
+    /// distance in metres along the transect, elevation,
     /// jet speed, relative fall speed and horizontal extent of the hollow.
     pub fn strike(&self) -> Option<[f64; 6]> {
         self.impact.map(|(t, c)| [t, c.x, c.y, c.u, c.drop, c.span])

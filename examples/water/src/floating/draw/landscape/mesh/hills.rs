@@ -25,7 +25,7 @@ fn peak(site: Site, tier: usize, i: u32, j: u32) -> Vec3 {
     let dir = direction(theta);
     let far = j as f32 / DEPTH as f32;
     let a = dir * (0.68 + far * 0.54);
-    let shelf = if site == Site::Reef {
+    let shelf = if site.reef() {
         ((-dir.x - 0.13) * 2.1).clamp(0.0, 1.0)
     } else if site.ocean() {
         1.0 - ((dir.x + 0.08) * 4.6).clamp(0.0, 1.0)

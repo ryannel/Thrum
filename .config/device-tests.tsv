@@ -3589,3 +3589,10 @@ thrum-water	underwater::lens_admission::a_remote_high_lake_does_not_submerge_a_s
 thrum-water	underwater::rest::tests::lens_cells_change_ring_with_the_raster_and_keep_the_row_stride	cpu	workspace	crates/thrum-water/src/underwater/rest.rs
 thrum-water	foam::gpu::tests::held_contacts_survive_discard_and_keep_distinct_spray_slots	cpu	workspace	crates/thrum-water/src/foam/gpu/tests.rs
 thrum-water	interaction::regions::schedule::window_labels::window_labels_full_river_keeps_the_requested_stage_and_deadline	cpu	workspace	crates/thrum-water/src/interaction/regions/schedule/window_labels.rs
+thrum-water-model::it	breaker_section::shoreline_fallback_preserves_the_full_column_at_both_sides_of_the_waterline	cpu	workspace	crates/thrum-water-model/tests/breaker_section.rs
+thrum-water	surf::sheet::labels::tests::capillaries_follow_material_motion_and_ignore_panel_relabelling	cpu	workspace	crates/thrum-water/src/surf/sheet/labels.rs
+water-scene	floating::dock::controls::tests::manual_barrel_resets_supply_and_opening_but_keeps_the_aim	cpu	workspace	examples/water/src/floating/dock/controls.rs
+water-scene	floating::dock::controls::tests::opening_the_middle_plate_does_not_open_the_first_two	cpu	workspace	examples/water/src/floating/dock/controls.rs
+water-scene	floating::draw::dock_mesh::staves::tests::puncture_clears_the_wood_and_any_overlapping_hoop	cpu	workspace	examples/water/src/floating/draw/dock_mesh/staves.rs
+water-scene	shore::reef::tests::only_a_contact_inside_the_survey_can_launch_a_jet	cpu	workspace	examples/water/src/shore/reef.rs
+water-scene	shore::reef::tests::reef_inputs_use_physical_units_on_native_and_web	cpu	workspace	examples/water/src/shore/reef.rs

@@ -61,6 +61,7 @@ struct CachePair {
     before: SurfPoint,
     roof: vec4<f32>,
     horizon: vec2<f32>,
+    drift:f32,
 }
 
 // Decode the compact distance and left/right horizon before filtering.
@@ -68,10 +69,18 @@ struct CachePair {
 struct Aperture {
     plane: vec4<f32>,
     horizon: vec2<f32>,
+    drift:f32,
 }
+fn plane_normal(p:vec2<f32>)->vec3<f32>{
+    if p.x>1.5 {return vec3(0.0);}
+    let z=1.0-abs(p.x)-abs(p.y);
+    let xy=p+select(vec2(1.0),vec2(-1.0),p>=vec2(0.0))*max(-z,0.0);
+    return normalize(vec3(xy,z));
+}
+
 fn exit_plane(point:vec2<f32>,phase:f32) -> Aperture {
     let s = dot(point-surf.transect.xy,surf.transect.zw);
-    if s < 0.0 || s >= surf.reach.z*surf.reach.w {return Aperture(vec4(0.0),vec2(0.0));}
+    if s < 0.0 || s >= surf.reach.z*surf.reach.w {return Aperture(vec4(0.0),vec2(0.0),0.0);}
     let uv=vec2(s/surf.reach.z,(phase-1.0)*surf.coarse.w);
     let at = vec2<i32>(floor(uv)) + vec2(0,i32(surf.jet.w+surf.coarse.w)+1);
     let f = fract(uv);
@@ -84,13 +93,13 @@ fn exit_plane(point:vec2<f32>,phase:f32) -> Aperture {
     let wx=vec2(1.0-f.x,f.x);
     let w=vec4(wx*(1.0-f.y),wx*f.y);
     let data=values*w;
-    let plane=vec4(mix(mix(a.xyz,b.xyz,f.x),mix(c.xyz,d.xyz,f.x),f.y),data.x);
-    return Aperture(plane,data.yz);
+    let normal=mat4x3(plane_normal(a.xy),plane_normal(b.xy),plane_normal(c.xy),plane_normal(d.xy))*w;
+    return Aperture(vec4(normal,data.x),data.yz,dot(vec4(a.z,b.z,c.z,d.z),w));
 }
 
 fn cache_evaluate(column: SurfColumn, point: vec2<f32>, row: MapRow,
     dt: f32, current: bool, both: bool, footprint: u32) -> CachePair {
-    if !column.valid { return CachePair(column.empty, column.empty, vec4(0.0),vec2(0.0)); }
+    if !column.valid { return CachePair(column.empty, column.empty, vec4(0.0),vec2(0.0),0.0); }
     // A separated previous stage still uses the same sum, at its own time.
     let ordinary = cache_moments(column, point, row, dt, current, both, true, footprint);
     var swash: CacheMoments;
@@ -104,6 +113,7 @@ fn cache_evaluate(column: SurfColumn, point: vec2<f32>, row: MapRow,
         let opening = exit_plane(point,ordinary.now.pulse);
         result.roof = opening.plane * result.now.transport.z;
         result.horizon = opening.horizon * result.now.transport.z;
+        result.drift = opening.drift * result.now.transport.z;
     }
     if both {
         result.before = surf_column_result(column, point, row, chop, ordinary.before, swash.before);
@@ -159,7 +169,8 @@ fn visible_shore_face(point: vec2<f32>, halo: vec2<f32>) -> bool {
         let plane = cache_settings.camera_planes[i];
         let extreme = max(lo * plane.xyz, hi * plane.xyz);
         let scale = dot(max(abs(lo), abs(hi)), abs(plane.xyz)) + abs(plane.w) + 1.0;
-        if dot(extreme, vec3(1.0)) + plane.w < -0.000002 * scale { return false; }
+        let guard=select(0.000002*scale,0.01+0.000008*scale,bounds.z==2.0);
+        if dot(extreme, vec3(1.0)) + plane.w < -guard { return false; }
     }
     return true;
 }
@@ -182,7 +193,10 @@ fn cache_shore_face(i: u32) {
         let foam = cache_settings.shore_features.x != 0u &&
             max(distance.x, distance.y) > max(0.0, 80.0 - max(halo.x, halo.y));
         let show_index = cache_settings.shore_features.y != 0u;
-        if (foam || show_index) && visible_shore_face(point, halo) {
+        // The overlay samples rest positions, the distant film samples
+        // displaced points. Keep both supports when both are requested.
+        let margin=select(0.0,cache_settings.vertical_bounds.w,show_index);
+        if (foam || show_index) && visible_shore_face(point, halo+vec2(margin)) {
             let answer = map_sample(point);
             if answer.body != NO_BODY && answer.has_bed {
                 cache_observe(CACHE_LATTICE_NODE, 1u);
@@ -232,7 +246,10 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
     // A drawn vertex is within one grid step of this normal tap. Every
     // vertex of its triangles is within one more. Test their enclosing box
     // with the sheet's complete displacement bound before touching the bed.
-    let halo = 2.0 * vertex.z + cache_settings.vertical_bounds.w;
+    // On the reduced offshore rings patches connect their centre to
+    // perimeter vertices two grid steps away, plus one tap for normals.
+    let steps=select(2.0,3.0,sea && reduced && vertex.z>=8.0);
+    let halo = steps * vertex.z + cache_settings.vertical_bounds.w;
     if visible_shore_face(point, vec2(halo)) && map_cell(point).inside {
         cache_observe(CACHE_MESH_NODE, 1u);
         var pair: CachePair;
@@ -257,6 +274,7 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
                 face = mix(face, rendered_breaking_face(after.now), blend);
                 pair.roof = mix(pair.roof, after.roof, blend);
                 pair.horizon = mix(pair.horizon,after.horizon,blend);
+                pair.drift = mix(pair.drift,after.drift,blend);
                 throw_now = mix(throw_now, unresolved_throw(after.now, coarse_spacing), blend);
                 pair.now.short_weight = mix(pair.now.short_weight, after.now.short_weight, blend);
                 pair.before.displacement = mix(pair.before.displacement, after.before.displacement, blend);
@@ -273,10 +291,12 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
         // byte each for the two [0,1] gains and horizons, keeping 48 B.
         let weights = vec2(pair.now.short_weight, pair.before.short_weight);
         var film = bitcast<vec2<u32>>(weights);
+        var status=1.0+face;
         if surf.coarse.w > 0.0 {
+            status=bitcast<f32>(pack2x16float(vec2(pair.drift,status)));
             film = vec2(pack4x8unorm(vec4(weights,pair.horizon)), pack4x8snorm(pair.roof));
         }
-        result = CacheSample(vec4(pair.now.displacement, 1.0 + face), vec4(pair.before.displacement, pair.now.variance),
+        result = CacheSample(vec4(pair.now.displacement, status), vec4(pair.before.displacement, pair.now.variance),
             film,
             vec2(pack2x16float(throw_now), pack2x16float(throw_before)));
     }

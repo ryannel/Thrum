@@ -88,7 +88,23 @@ pub struct Column {
 /// # Errors
 /// Refuses invalid controls, nonfinite sheet nodes/reach or an uncovered column.
 pub fn cut(sheet: &impl Sheet, point: [f64; 2], config: CutConfig) -> Result<Column, WaterError> {
-    let fine = Bounds::for_column(sheet, point, config)?;
+    cut_cells(
+        sheet,
+        point,
+        config,
+        Bounds::for_column(sheet, point, config)?,
+    )
+}
+
+mod projection;
+pub(crate) use projection::cut_projected;
+
+fn cut_cells(
+    sheet: &impl Sheet,
+    point: [f64; 2],
+    config: CutConfig,
+    fine: Bounds,
+) -> Result<Column, WaterError> {
     let step = i32::try_from(config.coarse_cells)
         .map_err(|_| WaterError::new("surface cut", "invalid coarse cell"))?;
     let coarse = Bounds {
@@ -140,16 +156,19 @@ struct Bounds {
 }
 
 impl Bounds {
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "integer lattice coordinates are range checked before conversion"
-    )]
     fn for_column(
         sheet: &impl Sheet,
         point: [f64; 2],
         config: CutConfig,
     ) -> Result<Self, WaterError> {
-        let reach = sheet.reach(point);
+        Self::for_reach(point, config, sheet.reach(point))
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "integer lattice coordinates are range checked before conversion"
+    )]
+    fn for_reach(point: [f64; 2], config: CutConfig, reach: f64) -> Result<Self, WaterError> {
         if !config.valid() || !reach.is_finite() || reach < 0.0 {
             return Err(WaterError::new(
                 "surface cut",

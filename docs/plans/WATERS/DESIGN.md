@@ -74,6 +74,15 @@ cross equilibrium scale only the dominant transfer direction. The result reports
 supply, volume and speed of each stream. A dry exterior drains to the lowest active sill. Filling
 or sealing an opening is a gameplay action independent of graphics quality.
 
+The barrel uses a single equivalent orifice. Its centre height is the hydraulic sill.
+This point approximation reproduces the chosen stopping height. It omits the gradual
+change of coefficient and residual dripping as the last few centimetres uncover the bore.
+A puncture cuts an equal-area polygon out of the three-dimensional staves and any band
+or stud in the way. Solid, shadow and reflected draws share the cut. Only the affected
+strip changes on opening or reset. Each transfer supplies the jet with its own accepted
+flow rate, including the last partial step of filling. The depth, litres, signed net flow
+and opened plates in the control panel come from the same inventory and commands.
+
 The moored workboat has three independently opened ports and eight rail readings. Four load
 stations sample the hold and six sample each sealed end. The same sections define the raked
 decks and their displaced volume. The barrel uses sixteen readings along the path of its jet.
@@ -117,7 +126,10 @@ lip coordinates are absent. An invalid or unresolved transect fails preparation.
    [Nonlinear free-surface computation](https://digitalcommons.uri.edu/oce_facpubs/207/)
    supplies the physical basis. [Measured plunging profiles](https://www.cambridge.org/core/journals/journal-of-fluid-mechanics/article/plunging-breakers-part-1-analysis-of-an-ensemble-of-wave-profiles/9DA630A5718361A3579618BB022B8F35)
    are a useful check on overturn and first contact.
-3. Detect contact on the descending underside. Integrate the signed column and volume flux,
+3. Detect contact on the descending underside. Solve for a moving point crossing a
+   moving edge within the step. Only a crossing inside the surveyed reach counts.
+   Motion in the absorbing extension cannot create a breaking event on the reef.
+   Integrate the signed column and volume flux,
    subtracting the air gap. Continue the resulting surge with a conservative depth-integrated
    finite-volume step. The short-lived cavity is a vented approximation. There is no compressible
    air, full 3D turbulence or resolved droplet mechanics at impact.
@@ -134,6 +146,18 @@ Auxiliary columns provide volume release, surface position above escaping air an
 the falling rim. Near the lip, refraction through the measured thickness can return to air. The
 section also occludes the sun and the sky seen in reflection. This treatment approximates the
 outgoing light on the far side of the sheet and cannot see unrelated waves beyond the section.
+A ray that exits the lip into open sky can also collect direct in-scattering along its
+path. Use an exponential integral through the local slab, with an approximate phase
+function and absorption at three wavelengths from
+[NASA's seawater table](https://oceandata.sci.gsfc.nasa.gov/files/resources/docs/technical/volivch1err1.pdf#page=3).
+The [single-lobe phase approximation](https://misclab.umeoce.maine.edu/ftp/classes/OO2011/Readings/Mobley_phase_function_AO2002.pdf#page=4)
+does not account for multiple scattering. Exit normals are encoded in two channels.
+The spare channel stores the shift from arclength station to material coordinate.
+Subtract mesh motion from fluid motion, project it onto the tangent and trace paths
+around the periodic solution. Their cycle average removes drift at the wrap. Transport
+the fine slope and its footprint by this map. The material coordinate affects detail
+only and never feeds back into the incident train or the physical query.
+
 The physical query chooses the highest supporting branch, while the lens uses oriented intersections.
 Drawing and contact therefore admit an overhead lip, air underneath and a wet lower surface in the
 same horizontal column. A fixed transect represents locally parallel depth contours. A moving
@@ -161,6 +185,16 @@ trajectories. The bounded water pass supplies contact spray until the shared par
 available. A slower foam setting keeps admitted impacts until the next solve. Each burst
 retains its tick and gets a separate slot. Submission commits the queue, a reset clears it,
 and excess arrivals count toward the dropped-impact report. The outstanding `PARTICLES` dependencies of WP38 and WP40 still apply.
+
+The fallback cut first bounds the maximum horizontal reach of each candidate cell.
+On a constant-level coast the depth cap on wave variance also bounds the sum of absolute
+amplitudes by Cauchy–Schwarz. Add the maximum crest throw, allow for swash above the
+still level and exclude only cells unable to reach the column. The remaining cut uses
+the original triangles and interpolation. Keep the general bound for a moving stage.
+For the view, eliminating height between pairs of frustum planes yields conservative
+horizontal bounds even with unknown vertical motion. This keeps the cache from computing
+columns that cannot reach the image. An unforced wake with zero initial endpoints retains
+its clocks and support but skips spectral integration until the first disturbance.
 
 Water quality uses the existing recipe and settings boundaries. The production paths keep
 their fallbacks. Each optimisation has a separate correctness or comparison question.

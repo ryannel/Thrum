@@ -123,7 +123,7 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let take = match super::settings() {
         super::Settings::Walk { site, .. } => Some((
             format!("{site:?}"),
-            if site == water_scene::shore::Site::Reef {
+            if matches!(site, water_scene::shore::Site::Reef(_)) {
                 12.
             } else {
                 18.5

@@ -11,7 +11,12 @@ fn visible_surf_sample(sample: vec4<f32>, packed_throw: u32) -> vec4<f32> {
 }
 fn surf_current(index: u32) -> vec4<f32> {
     let sample = surf_cache[index];
-    return visible_surf_sample(sample.current, sample.unresolved_throw.x);
+    var value=visible_surf_sample(sample.current, sample.unresolved_throw.x);
+    if PLUNGING_SURF { value.w=unpack2x16float(bitcast<u32>(sample.current.w)).y; }
+    return value;
+}
+fn surf_drift(index:u32)->f32{
+    return unpack2x16float(bitcast<u32>(surf_cache[index].current.w)).x;
 }
 fn surf_previous(index: u32) -> vec4<f32> {
     let sample = surf_cache[index];

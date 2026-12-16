@@ -8,6 +8,7 @@
     var surf_normal = vec3(0.0);
     var surf_variance = 0.0;
     var sheet_plane = vec4(0.0);
+    var crest_map = vec3(1.0,0.0,1.0);
     let transformed = surf_current(index);
     let local=vertex.xy/vertex.z;
     let use_surf = SURF_CACHE_ENABLED && transformed.w > 0.0;
@@ -43,11 +44,12 @@
         surf_variance = previous_sample.w;
         if sea {
             let frame = sea_surf_frame(index, local, vertex.z);
-            surf_normal = frame[1];
+            surf_normal = frame.basis[1];
             if PLUNGING_SURF {
                 sheet_plane = surf_exit_plane(index);
-                tangent_x = frame[0];
-                tangent_z = frame[2];
+                tangent_x = frame.basis[0];
+                tangent_z = frame.basis[2];
+                crest_map=frame.label;
             }
         }
     }
@@ -65,7 +67,6 @@
     if horizon {
         old_world = vec3(world.x, row.previous_level, world.z);
     }
-    var crest_map = vec3(1.0,0.0,1.0);
     // Crest shifts and the section cache are mutually exclusive. Lend
     // this pair to the two horizon angles inside an overturning section.
     var crest_slope = vec2(0.0);

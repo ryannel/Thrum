@@ -2617,6 +2617,7 @@ try {
       const status=await evaluate('game.report()');
       assert(/^Cooked generation [0-9]+ drawn/.test(status),status);
       result.shore={scene:walk||dock,itinerary,params,quality:shoreQuery.get('quality')};
+      if(dock)await evaluate('globalThis.__dockReadings=[]');
     }
     if(shoreWalk){
       const view=Number(process.env.THRUM_WATER_CHANNEL_CAMERA??6);
@@ -2828,6 +2829,11 @@ try {
         if((!${shore}||game.frame_ready())&&elapsed-lastOpportunity>=wait&&(!${galePanHitch}||elapsed<400||elapsed>=700)){
           if(${captureScale!==null}){__waterParameters=null;__lensHistory=null;}
           game.frame(${!shore&&(mirrorMotion||surfInspection||dive||galeTurn||captureScale!==null)?'timestamp':`${now}+elapsed`});__opportunities++;lastOpportunity=elapsed;
+          if(${Boolean(dock)}&&elapsed-(__dockReadings.at(-1)?.elapsed??-250)>=250){
+            game.report();
+            const gauges=JSON.parse(game.controls_json()).controls.filter(c=>c.kind==='readout'&&c.key.startsWith('dock.'));
+            __dockReadings.push({elapsed,frame:game.frame_info(),gauges:Object.fromEntries(gauges.map(c=>[c.key,c.value]))});
+          }
           const edit=__qualityEdits.at(-1);
           if(edit&&!edit.resolved&&presented()>edit.before){
             game.report();
@@ -2851,6 +2857,11 @@ try {
       assert(!observed.length,JSON.stringify(observed));
       return done;
     },'realtime pan');
+    if(dock){
+      const samples=await evaluate('__dockReadings');
+      assert(samples.length>1&&samples.every(s=>Number.isFinite(s.gauges['dock.volume'])),'missing dock readouts');
+      result.shore.readings=samples;
+    }
     if(qualityChanges.length){
       result.quality_changes=await evaluate('__qualityEdits');
       assert(result.quality_changes.length===qualityChanges.length&&result.quality_changes.every(edit=>edit.resolved),

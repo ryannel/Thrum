@@ -91,6 +91,23 @@ impl View {
         view
     }
 
+    /// Reject the same horizontal columns on the GPU even if a wake
+    /// leaves the vertical extent unknown. Of four side planes, n may
+    /// already be horizontal. The remaining planes contribute at most
+    /// floor((4-n)^2/4) pairs with opposite y signs. In total at most
+    /// four planes remain. Pad with an always satisfied inequality.
+    pub(crate) fn horizontal_planes(matrix: Mat4) -> [[f32; 4]; 4] {
+        let view = Self::project(matrix);
+        debug_assert!(view.len <= 4);
+        std::array::from_fn(|i| {
+            if i >= view.len {
+                return [0.0, 0.0, 0.0, 1.0];
+            }
+            let [x, _, z, w] = view.bounds[i].to_array();
+            [x, 0.0, z, w]
+        })
+    }
+
     fn add(&mut self, plane: Vec4) {
         let size = plane.x.abs().max(plane.z.abs());
         if size > 0.00001 && plane.is_finite() {
@@ -173,6 +190,7 @@ mod tests {
                     * Mat4::from_rotation_z(roll)
                     * glam::camera::rh::view::look_to_mat4(eye, direction.normalize(), up);
                 let view = View::project(m);
+                let gpu = View::horizontal_planes(m);
                 for i in -5_i16..=5 {
                     for j in -5_i16..=5 {
                         for depth in [0.0002, 0.004, 0.5] {
@@ -180,12 +198,22 @@ mod tests {
                                 * Vec4::new(f32::from(i) / 5.0, f32::from(j) / 5.0, depth, 1.0);
                             let p = [h.x / h.w, h.z / h.w];
                             assert!(view.intersects(p, p), "{p:?} at {direction:?}, roll {roll}");
+                            for [x, y, z, w] in gpu {
+                                assert_eq!(y.to_bits(), 0);
+                                let slack = 0.01 + 64.0 * f32::EPSILON * (p[0].abs() + p[1].abs());
+                                assert!(x * p[0] + z * p[1] + w >= -slack);
+                            }
                         }
                     }
                 }
             }
         }
         let view = View::project(projection);
+        assert!(
+            View::horizontal_planes(projection)
+                .iter()
+                .any(|[_, _, z, w]| 10.0 * z + w < 0.0)
+        );
         assert!(view.intersects([-1.0, -10.0], [1.0, -9.0]));
         assert!(!view.intersects([-1.0, 9.0], [1.0, 10.0]));
         assert!(!view.intersects([21.0, -2.0], [22.0, -1.0]));

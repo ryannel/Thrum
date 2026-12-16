@@ -1,7 +1,9 @@
 //! An eye-height path through three shore types. The camera, contact and rendered
 //! terrain all use the same metre grid as the water map.
 pub(crate) mod bed;
+mod reef;
 mod stride;
+pub use reef::Reef;
 
 use std::{
     error::Error,
@@ -12,7 +14,7 @@ use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
 use thrum_water_model::{Bed, SurfProfile};
 
 /// Shoreline to explore.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Site {
     /// A graded reach with a variable upstream discharge.
     River,
@@ -21,7 +23,7 @@ pub enum Site {
     /// An exposed strand with a shoaling swell.
     Sea,
     /// An offshore take-off point over a sloping reef.
-    Reef,
+    Reef(Reef),
 }
 
 impl Site {
@@ -30,7 +32,7 @@ impl Site {
             "river" => Some(Self::River),
             "lake" => Some(Self::Lake),
             "sea" => Some(Self::Sea),
-            "reef" => Some(Self::Reef),
+            "reef" => Some(Self::Reef(Reef::default())),
             _ => None,
         }
     }
@@ -40,18 +42,22 @@ impl Site {
             Self::River => "Alder",
             Self::Lake => "Tarn",
             Self::Sea => "Strand",
-            Self::Reef => "Point",
+            Self::Reef(_) => "Point",
         }
     }
 
+    pub(crate) fn reef(self) -> bool {
+        matches!(self, Self::Reef(_))
+    }
+
     pub(crate) fn ocean(self) -> bool {
-        matches!(self, Self::Reef | Self::Sea)
+        matches!(self, Self::Reef(_) | Self::Sea)
     }
     pub(crate) fn bank(self, z: f64) -> f64 {
         match self {
             Self::River => bed::centre(z) - bed::radius(z),
             Self::Lake => bed::lake_edge(z),
-            Self::Sea | Self::Reef => bed::sea_edge(z),
+            Self::Sea | Self::Reef(_) => bed::sea_edge(z),
         }
     }
 }
@@ -249,7 +255,7 @@ impl Walk {
 
     #[expect(clippy::cast_possible_truncation, reason = "metre-scale camera inputs")]
     fn camera(self, site: Site, bed: &Bed, clearance: &crate::floating::Clearance) -> Camera {
-        if site == Site::Reef {
+        if site.reef() {
             let mut eye = self.reef_camera();
             crate::island::pan_camera(&mut eye, self.pan, self.tilt);
             return eye;
@@ -335,7 +341,7 @@ fn water_profile(site: Site, spectrum: &thrum_sea_model::Spectrum) -> thrum_wate
     let (extinction, scatter) = match site {
         Site::River => ([0.63, 0.30, 0.35], [0.012, 0.052, 0.043]),
         Site::Lake => ([0.53, 0.18, 0.20], [0.005, 0.042, 0.048]),
-        Site::Reef => ([0.36, 0.085, 0.043], [0.003, 0.062, 0.083]),
+        Site::Reef(_) => ([0.36, 0.085, 0.043], [0.003, 0.062, 0.083]),
         Site::Sea => ([0.38, 0.11, 0.068], [0.003, 0.036, 0.057]),
     };
     profile.deep_scatter = scatter;
@@ -346,7 +352,7 @@ fn water_profile(site: Site, spectrum: &thrum_sea_model::Spectrum) -> thrum_wate
     });
     profile.scene_mirror = true;
     profile.caustics = true;
-    if site != Site::Reef {
+    if !site.reef() {
         profile.query = Some(thrum_water::query::QueryLimits {
             points: 2,
             max_age: 3,
@@ -400,6 +406,9 @@ fn shore(
     fixed: Option<bool>,
     store: Option<&std::path::Path>,
 ) -> Result<SurveyScene, Box<dyn Error>> {
+    if let Site::Reef(condition) = site {
+        condition.validate()?;
+    }
     let (map, rating) = match fixed {
         None => bed::prepare(site, store),
         Some(_) => bed::prepare_reach(site, fixed, None),
@@ -413,7 +422,7 @@ fn prepare_waves(
     map: &mut thrum_water_model::Map,
     forcing: &thrum_sea_model::Forcing,
 ) -> Result<thrum_sea_model::Spectrum, Box<dyn Error>> {
-    let spectrum = if site == Site::Reef {
+    let spectrum = if site.reef() {
         incoming(forcing)?
     } else if site.ocean() {
         crate::island::travelling_swell(forcing, forcing.swells[0], true, [9.0, 6.0])?
@@ -422,7 +431,7 @@ fn prepare_waves(
     };
     if site.ocean() {
         map.enable_surf(SurfProfile {
-            section: if site == Site::Reef {
+            section: if site.reef() {
                 reef_section(map.bed(), &spectrum)?
             } else {
                 crate::island::island_breaker_section()?
@@ -481,17 +490,18 @@ fn from_map(
         .add()?;
     let across = panel.toggle(
         "walk.across",
-        if site == Site::Reef {
+        if site.reef() {
             "Ride the barrel"
         } else {
             "Wade across"
         },
         false,
     )?;
-    let exit = (site == Site::Reef)
+    let exit = site
+        .reef()
         .then(|| panel.toggle("walk.exit", "Ride out of the tube", true))
         .transpose()?;
-    let rider = if site == Site::Reef {
+    let rider = if site.reef() {
         Some((
             panel
                 .slider("walk.shoreward", "Ride toward shore (m)", -4.0..=7.0)
@@ -505,7 +515,7 @@ fn from_map(
     } else {
         None
     };
-    let contact = (site != Site::Reef)
+    let contact = (!site.reef())
         .then(|| panel.toggle("walk.contact", "Foot contact", true))
         .transpose()?;
     let height = panel
@@ -533,7 +543,7 @@ fn from_map(
         .transpose()?;
     let sun = panel
         .slider("sun.elevation", "Sun elevation", -12.0..=88.0)
-        .default(if site == Site::Reef { 27.0 } else { 29.0 })
+        .default(if site.reef() { 27.0 } else { 29.0 })
         .add()?;
     let azimuth = panel
         .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
@@ -541,7 +551,7 @@ fn from_map(
             Site::River => 332.0,
             Site::Lake => 83.0,
             Site::Sea => 357.0,
-            Site::Reef => 201.0,
+            Site::Reef(_) => 201.0,
         })
         .add()?;
     let solar = crate::settings::solar_time(&mut panel)?;
@@ -577,7 +587,7 @@ fn from_map(
         sky.sun_azimuth_degrees = c.get(azimuth);
         solar(c, sky);
         sky.temporal_inputs = true;
-        if site == Site::Reef {
+        if site.reef() {
             sky.exposure_compensation_ev = 1.25;
         }
     })

@@ -51,6 +51,8 @@ pub(crate) struct Surf {
     profile: SurfProfile,
     transforms: Vec<Option<ShoreTransform>>,
     pyramid: BedPyramid,
+    section_bands: Vec<(f64, f64, f64)>,
+    max_throw: f64,
 }
 
 impl Map {
@@ -158,6 +160,21 @@ impl Map {
             })
             .collect::<Result<Vec<_>, _>>()?;
         self.surf = Some(std::sync::Arc::new(Surf {
+            section_bands: profile
+                .section
+                .rows()
+                .zip(profile.section.rows().skip(1))
+                .map(|((lo, a), (hi, b))| {
+                    let departure = a
+                        .iter()
+                        .chain(b)
+                        .map(|point| point.throw)
+                        .fold(0.0, f64::max);
+                    (lo, hi, departure)
+                })
+                .filter(|&(_, _, departure)| departure > 0.0)
+                .collect(),
+            max_throw: profile.section.maximum_throw(),
             profile,
             transforms,
             pyramid: BedPyramid::new(&self.bed),
@@ -284,11 +301,10 @@ impl Surf {
         if !time.is_finite() || point.iter().any(|v| !v.is_finite()) {
             return Err(WaterError::new("surf", "nonfinite point or time"));
         }
-        let (rest, height) = if sheet.can_throw(point) {
-            let column = prepared.map_or_else(
-                || cut(sheet, point, self.profile.cut),
-                |group| group.column(point),
-            )?;
+        let (overall, throws) = sheet.throw_reach().at(point);
+        let (rest, height) = if throws {
+            let column = prepared
+                .map_or_else(|| sheet.column(point, overall), |group| group.column(point))?;
             (column.rest, column.height)
         } else {
             let mut rest = point;
@@ -472,6 +488,15 @@ impl Surf {
     }
 }
 
+fn swash_fade(depth: f64, swash: f64) -> f64 {
+    if swash > 0.0 {
+        let draw = SWASH_C * swash / (1.0 - SWASH_C);
+        smooth((depth - draw) / (0.5 * swash - draw))
+    } else {
+        f64::from(depth > 0.0)
+    }
+}
+
 fn smooth(x: f64) -> f64 {
     let t = x.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -549,13 +574,25 @@ impl SurfSheet<'_> {
             );
         }
         let contour = self.surf.contour(self.map, body, rest, depth, swash);
-        let draw = SWASH_C * swash / (1.0 - SWASH_C);
-        let fade = if swash > 0.0 {
-            smooth((depth - draw) / (0.5 * swash - draw))
-        } else {
-            f64::from(depth > 0.0)
-        };
         let run = self.surf.profile.section.breaker();
+        if run.is_none()
+            && swash > 0.0
+            && depth <= 0.35 * swash
+            && let Some((reference, coverage)) = contour
+            && coverage >= 1.0
+        {
+            // The inner swash has zero horizontal travel, and its
+            // entire vertical signal comes from the transported contour.
+            let q = self.contour_phase(body, reference, row.gains[0], time, swash);
+            return (
+                SheetPoint {
+                    world: rest,
+                    height: SWASH_C * (depth + swash) * q,
+                },
+                transport,
+            );
+        }
+        let fade = swash_fade(depth, swash);
         let mut driver = None;
         let mut re = 0.0;
         let mut im = 0.0;
@@ -857,20 +894,63 @@ impl SurfSheet<'_> {
             .expect("prepared surf sheet")
     }
 
-    fn can_throw(&self, point: [f64; 2]) -> bool {
-        self.throw_reach().at(point).1
+    fn column(&self, point: [f64; 2], overall: f64) -> Result<crate::Column, WaterError> {
+        let profile = &self.surf.profile;
+        if self.map.bodies.len() != 1
+            || !matches!(
+                self.map.bodies[0].kind,
+                BodyKind::Sea | BodyKind::Basin { .. }
+            )
+            || profile.section.breaker().is_some()
+        {
+            return cut(self, point, profile.cut);
+        }
+        let row = self.map.row(self.body, point);
+        let waves = &self.field.layers[0];
+        let swash = limit(row, 0.0, self.variances, self.map.profile).swash_depth;
+        let chop = waves.choppiness();
+        let throw = self.surf.max_throw;
+        // Sum |a| <= sqrt(2N) sigma. The very same amplitudes
+        // enter the limiter in kinematics, so scale*sum |a| is
+        // bounded even before evaluating shoaling, phase and lag.
+        let count = waves
+            .components()
+            .iter()
+            .filter(|c| c.amplitude != 0.0)
+            .count();
+        let scale = 0.15 * (2.0 * count as f64).sqrt();
+        let bore = 0.5 * profile.breaker_ratio * profile.section.bore_index();
+        let reach = |p| {
+            let Some(bed) = self.map.bed.height(p) else {
+                return f64::INFINITY;
+            };
+            let depth = row.level - bed;
+            if depth + swash <= 0.0 || row.gains[0] == 0.0 {
+                return 0.0;
+            }
+            let amplitude = scale * (depth + swash);
+            // Above the bore index the section has zero throw.
+            let pitching = amplitude.min(bore * depth.max(profile.lag_floor));
+            let radius = amplitude * chop + pitching * throw * swash_fade(depth, swash);
+            if depth < 0.85 * swash
+                && let Some((_, coverage)) = self.surf.contour(self.map, self.body, p, depth, swash)
+            {
+                let ordinary = smooth((depth / swash - 0.35) / (0.85 - 0.35));
+                return radius * (1.0 - smooth(coverage) * (1.0 - ordinary));
+            }
+            radius
+        };
+        cut::cut_projected(self, point, profile.cut, overall, reach)
     }
 }
 
 /// Bounds the horizontal displacement of a surf sheet for the current wave field.
 pub struct ThrowReach<'a> {
     surf: &'a Surf,
-    components: &'a [thrum_sea_model::Component],
     chop: f64,
     minimum_level: f64,
     first: f64,
-    depth_bands: Vec<(f64, f64, f64)>,
-    section_bands: Vec<(f64, f64, f64)>,
+    depth_bands: [(f64, f64, f64); 12],
     depth_scale: f64,
     swash: f64,
     ceilings: HashMap<u64, (f64, bool)>,
@@ -880,47 +960,34 @@ impl Map {
     /// Prepare the reach calculation shared by the model and body-query dispatch.
     pub fn surf_throw_reach<'a>(
         &'a self,
-        components: &'a [thrum_sea_model::Component],
+        components: &[thrum_sea_model::Component],
         chop: f64,
     ) -> Option<ThrowReach<'a>> {
         let surf = self.surf.as_deref()?;
+        let mut bottom = surf.profile.lag_floor;
         let mut reach = ThrowReach {
             surf,
-            components,
             chop,
             minimum_level: self.minimum_level(),
             first: 0.0,
-            depth_bands: Vec::with_capacity(12),
-            section_bands: surf
-                .profile
-                .section
-                .rows()
-                .zip(surf.profile.section.rows().skip(1))
-                .map(|((lo, a), (hi, b))| {
-                    let departure = a
-                        .iter()
-                        .chain(b)
-                        .map(|point| point.throw)
-                        .fold(0.0, f64::max);
-                    (lo, hi, departure)
-                })
-                .filter(|&(_, _, departure)| departure > 0.0)
-                .collect(),
+            depth_bands: std::array::from_fn(|i| {
+                let lower = bottom;
+                bottom = if i == 11 { f64::INFINITY } else { lower * 2.0 };
+                (lower, bottom, 0.0)
+            }),
             depth_scale: 0.15 * (2.0 * components.len() as f64).sqrt(),
             swash: self.profile().margin_height,
             ceilings: HashMap::new(),
         };
-        let mut lower = surf.profile.lag_floor;
-        for _ in 0..11 {
-            let upper = 2.0 * lower;
-            reach
-                .depth_bands
-                .push((lower, upper, reach.amplitude_ceiling(lower)));
-            lower = upper;
+        // A component has one wavenumber across all depth bands.
+        // Keep the summation order within each band. Empty wind slots
+        // need neither dispersion nor a group-speed calculation.
+        for c in components.iter().filter(|c| c.amplitude != 0.0) {
+            let k = c.wave_vector[0].hypot(c.wave_vector[1]);
+            for (lower, _, sum) in &mut reach.depth_bands {
+                *sum += c.amplitude * shoaling(k, *lower).max(1.0);
+            }
         }
-        reach
-            .depth_bands
-            .push((lower, f64::INFINITY, reach.amplitude_ceiling(lower)));
         reach.first = reach.ceiling(surf.profile.lag_floor).0;
         Some(reach)
     }
@@ -941,16 +1008,6 @@ impl Map {
 }
 
 impl ThrowReach<'_> {
-    fn amplitude_ceiling(&self, depth: f64) -> f64 {
-        self.components
-            .iter()
-            .map(|c| {
-                let k0 = c.wave_vector[0].hypot(c.wave_vector[1]);
-                c.amplitude * shoaling(k0, depth).max(1.0)
-            })
-            .sum()
-    }
-
     fn ceiling(&mut self, depth: f64) -> (f64, bool) {
         let key = depth.to_bits();
         if let Some(&bound) = self.ceilings.get(&key) {
@@ -992,7 +1049,7 @@ impl ThrowReach<'_> {
                 amplitude.min(self.depth_scale * (upper + self.swash))
             };
             let mut departure: f64 = 0.0;
-            for &(lo, hi, relative) in &self.section_bands {
+            for &(lo, hi, relative) in &self.surf.section_bands {
                 if amplitude > lo * ratio * lower {
                     throws = true;
                     departure = departure.max(limited.min(hi * ratio * upper) * relative);

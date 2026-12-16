@@ -64,13 +64,15 @@ fn height(site: Site, x: f64, z: f64) -> f64 {
                 (0.0016 + 0.0013 * (x * 0.14 + z * 0.082).sin()) * (rim - 3.0).max(0.0).powi(2);
             basin + rise + noise * (0.65 + 0.1 * rim.max(0.0))
         }
-        Site::Sea | Site::Reef => {
+        Site::Sea | Site::Reef(_) => {
             let land = sea_edge(z) - x;
-            if site == Site::Reef && land < 0.0 {
+            if let Site::Reef(input) = site
+                && land < 0.0
+            {
                 // A straight ledge sheltered by a submerged shelf. The
                 // refracted wave approaches obliquely. The water calculation
                 // samples this exact bed, including the offshore flat.
-                let reef = (0.22 * (x - 22.0)).clamp(3.5, 9.0);
+                let reef = (input.slope * (x - 22.0)).clamp(input.depth, 9.0);
                 return -reef.min((-land * 0.21).max(0.0));
             }
             let promontory = 1.0 + 1.6 * (-0.012 * (z + 34.0).powi(2)).exp();
@@ -112,7 +114,7 @@ pub(crate) fn terrain(site: Site) -> Result<Bed, WaterError> {
     let (origin, size, step) = match site {
         Site::River => ([-29.0, -49.0], [117, 165], 0.5),
         Site::Lake => ([-24.0, -66.0], [213, 249], 0.5),
-        Site::Reef | Site::Sea => ([-32.0, -84.0], [193, 169], 1.0),
+        Site::Reef(_) | Site::Sea => ([-32.0, -84.0], [193, 169], 1.0),
     };
     let samples = (0..size[1])
         .flat_map(|z| {
@@ -283,7 +285,7 @@ pub(super) fn prepare_reach(
     let (kind, fetch, stage) = match site {
         Site::River => (BodyKind::Sea, 24.0, 0.0),
         Site::Lake => (BodyKind::Basin { seed: [12.0, 1.0] }, 71.0, 0.28),
-        Site::Reef | Site::Sea => (BodyKind::Sea, forcing(site).fetch, 0.5),
+        Site::Reef(_) | Site::Sea => (BodyKind::Sea, forcing(site).fetch, 0.5),
     };
     let body = Body {
         name: site.name().into(),
@@ -315,13 +317,13 @@ pub(super) fn forcing(site: Site) -> thrum_sea_model::Forcing {
     let (speed, fetch, swells) = match site {
         Site::River => (3.0, 1600.0, vec![]),
         Site::Lake => (1.92, 1750.0, vec![]),
-        Site::Reef => (
-            5.4,
+        Site::Reef(input) => (
+            input.wind,
             25_000.0,
             vec![Swell {
-                significant_height: 5.88,
-                wavelength: 9.81 * 8.6 * 8.6 / TAU,
-                direction: 2.40,
+                significant_height: input.height,
+                wavelength: 9.81 * input.period * input.period / TAU,
+                direction: input.direction,
             }],
         ),
         Site::Sea => (
@@ -336,7 +338,7 @@ pub(super) fn forcing(site: Site) -> thrum_sea_model::Forcing {
     };
     Forcing {
         wind_speed: speed,
-        wind_direction: if site == Site::Reef { 0.13 } else { 3.34 },
+        wind_direction: if site.reef() { 0.13 } else { 3.34 },
         fetch,
         swells,
     }

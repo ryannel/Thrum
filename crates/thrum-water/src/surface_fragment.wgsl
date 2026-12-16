@@ -1,4 +1,36 @@
 struct Output { @location(0) colour:vec4<f32>,@location(1) motion:vec2<f32>,@location(2) reactive:f32, }
+// Single scattering between the two solved interfaces. Integrate the
+// exponential along the complete refracted sightline. Each sample has
+// a remaining distance to the solar entry plane as well as a distance
+// back to the observer. Their optical depths are linear along that line.
+fn jet_scatter(ray:vec3<f32>, sun:vec3<f32>, exterior:vec3<f32>,
+        thickness:f32, distance:f32, transmission:vec3<f32>)->vec3<f32> {
+    let c=dot(sun,exterior);
+    if c<=0.0 {return vec3(0.);}
+    let n=1.333;
+    let beam=refract(-sun,exterior,1.0/n);
+    let entry=-dot(beam,exterior);
+    let path=thickness/entry;
+    let k=sheet_extinction();
+    let incoming=sheet_transmission(path);
+    let dt=k*abs(path-distance);
+    // The limit at equal path lengths is the common transmission.
+    let mean=select(abs(incoming-transmission)/max(dt,vec3(0.001)),
+        (incoming+transmission)*0.5,dt<vec3(0.003));
+    // Pure seawater at 650, 550 and 460 nm. Bound a spectrally
+    // neutral particle contribution by the remaining extinction.
+    let molecular=min(vec3(0.0007,0.0015,0.0031),k);
+    let available=k-molecular-vec3(0.340,0.0565,0.00979);
+    let particles=max(0.0,min(min(available.r,available.g),available.b));
+    let g=0.9185;
+    let mu=clamp(dot(beam,-ray),-1.0,1.0);
+    let r=inverseSqrt(1.0+g*g-2.0*g*mu);
+    let scatter=(0.75*(1.0+mu*mu)*molecular+particles*(1.0-g*g)*r*r*r)/(4.0*3.14159265);
+    // Flux through the exterior, then water-to-air radiance conversion.
+    let flux=(c/entry)*(1.0-water_fresnel(c))/(n*n);
+    return scatter*(flux*distance)*mean;
+}
+
 struct FilteredLayer { slope:vec2<f32>, second:vec3<f32>, differential:vec3<f32>, }
 fn filtered_layer(t:texture_2d_array<f32>,s:sampler,uv:vec2<f32>,dx:vec2<f32>,dy:vec2<f32>,layer:i32)->FilteredLayer {
     let derivative=sample_field(t,s,uv,layer+1,dx,dy);
