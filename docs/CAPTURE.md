@@ -305,6 +305,13 @@ At zero surface wind the front advances along +Z from Z = −21 km relative to t
 For a held view set `THRUM_CLOUD_INITIAL_TIME` in weather seconds or `initial_time` in the
 Chrome cloud view. Ages 500, 1144 and 1550 sample the approach, shelf and retreat.
 
+For an ocean horizon use `THRUM_WATER_CLOUDS=front THRUM_WATER_FRONT_TIME=320 THRUM_WATER_WEATHER_SPEED=60 ./dev scene examples/water`.
+On the scene's web page use `?clouds=front&front-time=320&weather-speed=60`.
+The trade wind is shared with the sea. The weather clock alone accelerates. It starts at
+320 s by default, at real time unless 8× or 60× is requested. Use `cloud-sun=low` or
+`THRUM_WATER_CLOUD_SUN=low` for the low Sun. The pitch control allows a look up
+through the approaching bank. The sea simulation, wave clock and floating bodies are unchanged.
+
 On Mac set `THRUM_CLOUD_FRONT_QUALITY` to 0, 1 or 2. In Chrome captures select
 `--clouds front` and set `front_quality` in the view. Inspect the submitted trace extent,
 profile, parcel count and upload bytes in `runtime.json`. For capture-off timings, repeat

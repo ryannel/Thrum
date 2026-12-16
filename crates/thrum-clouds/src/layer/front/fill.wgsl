@@ -16,7 +16,8 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     var mixture=vec3(0.0);
     for (var k=bins[i]; k<stop; k++) {
         let p=parcels[bins[k]];
-        let v=(point-p.centre.xyz)*p.inverse.xyz;
+        let centre=p.centre.xyz+p.drift.xyz*clamp(1.0-point.y*p.drift.w,0.0,1.0);
+        let v=(point-centre)*p.inverse.xyz;
         let floor_fade=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
         mixture=max(mixture,p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v))));
     }

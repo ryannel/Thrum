@@ -19,6 +19,22 @@ impl Selection {
             sky.refresh_stride = stride;
         }
         let coverage = match self.weather {
+            Weather::Front { .. } => {
+                let state = self.state(None)?;
+                return self
+                    .install_layers(
+                        game,
+                        None,
+                        config,
+                        sky,
+                        super::Layers {
+                            state,
+                            ground: None,
+                            clock,
+                        },
+                    )
+                    .map(|(game, input, _)| (game, input));
+            }
             Weather::Fair => 0.50,
             Weather::Broken => 0.726,
             Weather::SeaFog => 0.,

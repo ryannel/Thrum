@@ -448,7 +448,8 @@ try {
       const state = await cdp.call('Runtime.evaluate', { expression: 'window.thrumCapture?.waiting', returnByValue: true }, sessionId);
       if (state.result.value === 'destroy-pending') { await destroyActualDevice(cdp, sessionId, undefined, () => {}); destroyed = true; }
     }
-    if (frameCost !== 'off' || exitRecord !== 'off' || forest || args['forest-day'] !== 'off') {
+    if (frameCost !== 'off' || exitRecord !== 'off' || forest || args['forest-day'] !== 'off'
+        || (args.clouds === 'front' && args.mode === 'realtime')) {
       // Long observer receipts can exceed a single DevTools message. Freeze
       // the completed page result and transfer it in bounded chunks.
       const size = await cdp.call('Runtime.evaluate', {

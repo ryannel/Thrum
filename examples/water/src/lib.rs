@@ -205,6 +205,23 @@ pub fn build_optics_shade(
     Ok((game.with_sun_optical_depth(field), report))
 }
 
+fn sea_pitch(
+    controls: &mut Controls,
+    clouds: Option<clouds::Selection>,
+    drop: f32,
+) -> Result<thrum_app::sky::Slider, Box<dyn Error>> {
+    let limits = match clouds {
+        Some(sky) if sky.front() => -55.0..=85.0,
+        Some(_) => -55.0..=0.0,
+        None => -89.99..=0.0,
+    };
+    Ok(controls
+        .slider("camera.pitch", "Camera pitch", limits)
+        .default(-drop.atan2(100.0).to_degrees())
+        .display(Display::plain(1, "°"))
+        .add()?)
+}
+
 pub(crate) fn build_open_sea(
     draw_float: bool,
     draw_water: bool,
@@ -212,6 +229,7 @@ pub(crate) fn build_open_sea(
     clouds: Option<clouds::Selection>,
 ) -> Result<(SkyGame, SharedReport), Box<dyn Error>> {
     let mut controls = Controls::new();
+    let front = clouds.is_some_and(clouds::Selection::front);
     let sun = controls
         .slider("sun.elevation", "Sun elevation", -25.0..=80.0)
         .default(clouds.map_or(60.0, clouds::Selection::sun))
@@ -219,7 +237,7 @@ pub(crate) fn build_open_sea(
         .add()?;
     let azimuth = controls
         .slider("sun.azimuth", "Sun azimuth", 0.0..=360.0)
-        .default(90.0)
+        .default(if front { 58.0 } else { 90.0 })
         .add()?;
     let solar_time = settings::solar_time(&mut controls)?;
     let height = controls
@@ -228,22 +246,16 @@ pub(crate) fn build_open_sea(
         .add()?;
     let bearing = controls
         .slider("camera.bearing", "Camera bearing", 0.0..=360.0)
-        .default(90.0)
+        .default(if front { 0.0 } else { 90.0 })
         .add()?;
     let (initial_drop, fov) = match (clouds, wind) {
+        (Some(_), _) if front => (-12.0, 72.0),
         (Some(selection), _) => (if selection.low_sun { 12.0 } else { 23.0 }, 100.0),
         (None, Some(_)) => (65.0, CAMERA_FOV_DEGREES),
         (None, None) => (CAMERA_LOOK_DROP, CAMERA_FOV_DEGREES),
     };
     let pitch = wind
-        .map(|_| {
-            let minimum = if clouds.is_none() { -89.99 } else { -55.0 };
-            controls
-                .slider("camera.pitch", "Camera pitch", minimum..=0.0)
-                .default(-initial_drop.atan2(100.0).to_degrees())
-                .display(Display::plain(1, "°"))
-                .add()
-        })
+        .map(|_| sea_pitch(&mut controls, clouds, initial_drop))
         .transpose()?;
     let vertical_offset = wind
         .filter(|_| clouds.is_none())

@@ -92,6 +92,10 @@ fn cost(
 fn trace_work(fixture: &super::support::Fixture, weather: &thrum_clouds::WeatherInput) -> Value {
     use thrum_test_support::readback::{self, Mip};
 
+    if let Some(front) = weather.front_report() {
+        return json!({"active_extent":front.extent,"front_quality":front.quality,
+            "parcels":front.parcels,"upload_bytes":front.upload_bytes});
+    }
     let sky = weather.sky_products().expect("submitted sky");
     assert_eq!(sky.trace_stride, 1);
     let pixels = readback::texture(

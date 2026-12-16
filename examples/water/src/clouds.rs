@@ -59,6 +59,13 @@ pub enum Weather {
     Fair,
     /// Broken cloud over the open sea.
     Broken,
+    /// A line of growing storms crossing the trade wind.
+    Front {
+        /// Initial weather time in seconds.
+        start: u16,
+        /// Weather seconds per simulation second.
+        rate: u8,
+    },
     /// A bank approaching the island from offshore.
     SeaFog,
     /// Steam mist over the island lake at dawn.
@@ -140,6 +147,17 @@ impl Selection {
         let weather = match get(("clouds", "THRUM_WATER_CLOUDS")).as_deref()? {
             "fair" => Weather::Fair,
             "broken" => Weather::Broken,
+            "front" => {
+                let start = get(("front-time", "THRUM_WATER_FRONT_TIME"))
+                    .map_or(Some(320), |s| s.parse().ok())?;
+                let rate = match get(("weather-speed", "THRUM_WATER_WEATHER_SPEED")).as_deref() {
+                    None | Some("1") => 1,
+                    Some("8") => 8,
+                    Some("60") => 60,
+                    _ => return None,
+                };
+                Weather::Front { start, rate }
+            }
             "sea-fog" => Weather::SeaFog,
             "dawn-mist" => Weather::DawnMist,
             _ => return None,
@@ -159,6 +177,10 @@ impl Selection {
             bank_view,
             after_sunrise: get(("mist-time", "THRUM_WATER_MIST_TIME")).as_deref() == Some("after"),
         })
+    }
+
+    pub(crate) fn front(self) -> bool {
+        matches!(self.weather, Weather::Front { .. })
     }
 
     pub(crate) fn sun(self) -> f32 {
@@ -193,12 +215,12 @@ impl Selection {
     /// Panics if a rendered lake control encounters a poisoned water map.
     pub fn build(self, draw_craft: bool, enabled: bool) -> Result<Scene, Box<dyn Error>> {
         let (game, report, map) = match self.weather {
-            Weather::Fair | Weather::Broken if self.craft_view => {
+            Weather::Fair | Weather::Broken | Weather::Front { .. } if self.craft_view => {
                 let scene =
                     crate::floating::build(Wind::Trade, false, 1.0, std::f32::consts::PI, false)?;
                 (scene.game, scene.report, None)
             }
-            Weather::Fair | Weather::Broken => {
+            Weather::Fair | Weather::Broken | Weather::Front { .. } => {
                 let (game, report) =
                     crate::build_open_sea(draw_craft, true, Some(Wind::Trade), Some(self))?;
                 (game, report, None)
@@ -273,8 +295,11 @@ impl Selection {
     }
 
     pub(crate) fn over_walk(self, game: SkyGame) -> Result<SkyGame, Box<dyn Error>> {
-        if !matches!(self.weather, Weather::Fair | Weather::Broken) {
-            return Err("a water walk supports clouds=fair or clouds=broken; ground fog requires the island".into());
+        if !matches!(
+            self.weather,
+            Weather::Fair | Weather::Broken | Weather::Front { .. }
+        ) {
+            return Err("a water walk supports fair, broken or front clouds. Ground fog requires the island".into());
         }
         let (config, sky) = Self::walk_quality();
         self.install_sky(game, None, config, sky)
@@ -335,6 +360,11 @@ impl Selection {
         }
         let provider = shade.provider()?;
         let input = shade.input();
+        let contribution: Box<dyn thrum_render::contribution::SceneContribution> = if self.front() {
+            Box::new(shade.into_front(trade_front(&state)?)?)
+        } else {
+            Box::new(shade)
+        };
         let publication = input.publisher();
         let aerosol = ground.as_ref().map(|_| Aerosol::default());
         let radiative = ground
@@ -388,7 +418,7 @@ impl Selection {
                     });
                 }
             })
-            .with_contribution(Box::new(shade), || ContentStatus::Drawn(1));
+            .with_contribution(contribution, || ContentStatus::Drawn(1));
         Ok((game, input, ground))
     }
 
@@ -397,6 +427,17 @@ impl Selection {
     /// Returns invalid model parameters.
     pub fn state(self, ground: Option<&GroundConfig>) -> Result<State, thrum_cloud_model::Error> {
         let (coverage, kind, wind) = match self.weather {
+            Weather::Front { start, rate } => {
+                let forcing = Wind::Trade.forcing();
+                let (s, c) = forcing.wind_direction.sin_cos();
+                let params = Parameters {
+                    coverage: 0.91,
+                    kind: 1.0,
+                    wind: [forcing.wind_speed * c, forcing.wind_speed * s],
+                    time_scale: f64::from(rate),
+                };
+                return State::new(params, 5.0, 0)?.with_initial_time(f64::from(start));
+            }
             Weather::Fair => (0.50, 1.0, [10.0, 1.0]),
             Weather::Broken => (0.726, 0.42, [10.0, 1.0]),
             Weather::SeaFog => (0.0, 1.0, [5.5, 0.0]),
@@ -465,6 +506,30 @@ impl Selection {
             fog: Arc::new(fog),
         })
     }
+}
+
+fn trade_front(state: &State) -> Result<thrum_cloud_model::Front, thrum_cloud_model::Error> {
+    // The trade wind was steady before tick zero. The weather epoch ages
+    // cells but the committed wind integral starts at zero at that tick.
+    let [dx, dz] = state.parameters().wind.map(|v| v * state.time());
+    // Travel across the prevailing sea wind. The west end of the line
+    // advects into view as the downdraft brings the rain towards the deck.
+    thrum_cloud_model::Front::new(
+        73,
+        thrum_cloud_model::Sounding {
+            temperature: 27.5,
+            dew_point: 21.5,
+            lapse_rate: 7.7,
+            cap: 11800.0,
+            shear: [14.0, -4.0],
+        },
+        thrum_cloud_model::ColdPool {
+            origin: [-9500.0 + dx, 0.0, -21000.0 + dz],
+            direction: [0.0, 1.0],
+            depth: 1280.0,
+            deficit: 7.6,
+        },
+    )
 }
 
 fn set_lake_stage(map: &mut Map, stage: f32) {

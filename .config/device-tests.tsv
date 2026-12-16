@@ -475,6 +475,7 @@ thrum-cloud-model::it	field::extreme_finite_coordinates_do_not_overflow_lattice_
 thrum-cloud-model::it	forest_phase::fastest_wraps_the_sun_without_accelerating_wind_or_prediction	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::replay_matches_through_f1_pause_hold_and_jump	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
+thrum-cloud-model::it	front::rain_is_carried_by_the_wind_while_the_cold_pool_advances	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rejects_bad_inputs_and_clear_control_removes_all_constituents	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::sampling_is_repeatable_and_transport_tracks_committed_wind	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
@@ -2872,6 +2873,7 @@ water-scene::clouds_ground_gpu	the_island_ground_keeps_its_shore_and_takes_each_
 water-scene::clouds_sea_gpu	capture_selected_water_weather	device	target:script/cloud_cost.py	examples/water/tests/clouds_sea_gpu.rs
 water-scene::clouds_sea_gpu	capture_selected_water_weather	cpu	workspace	examples/water/tests/clouds_sea_gpu.rs
 water-scene::clouds_sea_gpu	sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport	device	workspace	examples/water/tests/clouds_sea_gpu.rs
+water-scene::clouds_selection_gpu	sea_front_uses_one_clock_and_the_trade_wind_in_both_shells	cpu	workspace	examples/water/tests/clouds_selection_gpu.rs
 water-scene::clouds_selection_gpu	sea_weather_is_opt_in_and_submitted_after_water	device	workspace	examples/water/tests/clouds_selection_gpu.rs
 water-scene::controls	field_overlay_restores_the_same_submitted_water_when_disabled	device	workspace	examples/water/tests/controls.rs
 water-scene::controls	fixed_endpoints_admit_or_coalesce_the_same_high_lake_drag	device	workspace	examples/water/tests/controls.rs

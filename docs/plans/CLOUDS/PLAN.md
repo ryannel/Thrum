@@ -9,9 +9,9 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Weather-front delivery
 
-Qualify the [moving front](DESIGN.md#a-storm-moving-across-the-valley) independently of the
-fair-weather packages below. Compare approaching rain, rolling motion, shadow, reflection and
-breakup on Metal and Chrome, then measure each setting with capture off.
+Qualify [fronts](DESIGN.md#a-storm-moving-across-the-valley) over land and sea. Inspect rain,
+rolling motion, shadow, reflections and breakup. Time every setting on Metal and Chrome with
+capture off.
 
 
 ## Open for the human

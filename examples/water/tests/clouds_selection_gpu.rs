@@ -2,6 +2,31 @@
 #[cfg(target_os = "macos")]
 mod support;
 
+#[test]
+fn sea_front_uses_one_clock_and_the_trade_wind_in_both_shells() {
+    use water_scene::{clouds::Selection, island::Wind};
+    let read = |key: &str| match key {
+        "THRUM_WATER_CLOUDS" => Some("front".into()),
+        "THRUM_WATER_FRONT_TIME" => Some("680".into()),
+        "THRUM_WATER_WEATHER_SPEED" => Some("60".into()),
+        _ => None,
+    };
+    let choice = Selection::from_query("?clouds=front&weather-speed=60&front-time=680").unwrap();
+    assert_eq!(Selection::from_variables(read), Some(choice));
+    for q in [
+        "?clouds=front&weather-speed=61",
+        "?clouds=front&front-time=-1",
+    ] {
+        assert!(Selection::from_query(q).is_none());
+    }
+    let mut state = choice.state(None).unwrap();
+    assert!((state.time() - 680.0).abs() < 1e-10);
+    state.step(1, 1.0 / 60.0).unwrap();
+    let [dx, dz] = state.travel();
+    assert!((state.time() - 681.0).abs() < 1e-10);
+    assert!((dx.hypot(dz) - Wind::Trade.forcing().wind_speed).abs() < 1e-10);
+}
+
 thrum_test_support::macos_gpu_test! {
 fn sea_weather_is_opt_in_and_submitted_after_water() {
     use support::Fixture;
@@ -34,5 +59,23 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
     assert!(tap.weather_columns().is_some());
     assert!(tap.sky_products().is_some());
     assert!(sample.tick > first.tick);
+    let front = Selection::from_query("?clouds=front&front-time=680").unwrap()
+        .build(false,true).expect("frontal sky");
+    let weather = front.weather.expect("storm publication");
+    let mut scene = Fixture::from_game(&gpu,[48,28],front.game,front.report);
+    scene.frame_without_timings(0.0);
+    scene.frame_without_timings(0.05);
+    let report=weather.front_report().expect("submitted front");
+    assert!(report.parcels>0 && report.upload_bytes>0);
+    let graph=scene.host.scene_graph().expect("compiled graph");
+    let names:Vec<_>=graph.pass_names().collect();
+    let index=|label:&str|names.iter().position(|name|name.ends_with(label))
+        .unwrap_or_else(|| panic!("{label}: {names:?}"));
+    assert!(index("cloud front density")<index("cloud front lighting"));
+    assert!(index("cloud front lighting")<index("cloud sky overlay"));
+    assert!(index("cloud sky overlay")<index("water surface"));
+    assert!(index("cloud front shadow")<index("water surface"));
+    assert!(index("water surface")<index("cloud trace"));
+    assert!(index("cloud trace")<index("cloud compose"));
 }
 }

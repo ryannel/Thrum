@@ -59,6 +59,7 @@ struct Cell {
     radius: f64,
     ascent: Ascent,
     phase: f64,
+    descent: [f64; 3],
 }
 
 /// Coarse atmospheric constituents. Rain describes an airborne veil. Its optical
@@ -77,8 +78,12 @@ pub enum Condensate {
 /// along the boundary, altitude above datum, and distance along its normal, in m.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Parcel {
-    /// Centre of the support.
+    /// Centre of the support before the horizontal drift of precipitation.
     pub centre: [f64; 3],
+    /// Local displacement in metres of hydrometeors falling from cloud
+    /// base to the datum. The Y component is negative for a sloping rain
+    /// shaft. Suspended cloud and ice have zero displacement.
+    pub descent: [f64; 3],
     /// Positive semi-axes, in the same order.
     pub radii: [f64; 3],
     /// Condensation floor in metres. Falling precipitation reaches the datum.
@@ -116,6 +121,11 @@ impl Front {
             hi[0] = hi[0].max(cell.along + 2.65 * r + dx.max(0.0));
             lo[2] = lo[2].min(cell.offset - 3.45 * r + dz.min(0.0));
             hi[2] = hi[2].max(cell.offset + 1.6 * r + dz.max(0.0));
+            let [fall_x, _, fall_z] = cell.descent;
+            lo[0] = lo[0].min(cell.along - 1.13 * r + fall_x);
+            hi[0] = hi[0].max(cell.along + 1.13 * r + fall_x);
+            lo[2] = lo[2].min(cell.offset - 2.2 * r + fall_z);
+            hi[2] = hi[2].max(cell.offset + 0.03 * r + fall_z);
             let base = cell.ascent.base.min(cell.ascent.cap);
             hi[1] = hi[1]
                 .max(cell.ascent.cap + 0.4 * r)
@@ -156,13 +166,29 @@ impl Front {
             // Corrugation of the front varies lift and arrival, not just appearance.
             let offset = (hash(2) - 0.5) * 0.8 * SPACING;
             let lift = speed * (0.82 + 0.46 * hash(3));
+            let ascent = Ascent::solve(air, lift);
+            // Falling drops share the mean wind already integrated into
+            // the front origin. In its moving frame only differential
+            // advection and the propagation of the boundary remain.
+            let fraction = 0.5 * ascent.base / air.cap;
+            let travel = ascent.base / parcels::FALL_SPEED;
+            let descent = if ascent.time_at(ascent.base + 2700.0).is_some() {
+                [
+                    shear[0] * fraction * travel,
+                    -ascent.base,
+                    (shear[1] * fraction - speed) * travel,
+                ]
+            } else {
+                [0.0; 3]
+            };
             Cell {
                 along,
                 offset,
                 start: -360.0 + 620.0 * hash(4) + along.abs() / 44.0,
                 supply: 1050.0 + 680.0 * hash(5),
                 radius: SPACING * (0.47 + 0.24 * hash(6)),
-                ascent: Ascent::solve(air, lift),
+                ascent,
+                descent,
                 phase: hash(7) * std::f64::consts::TAU,
             }
         });
@@ -253,7 +279,13 @@ impl FrontFrame {
 }
 
 impl Parcel {
-    fn at(&self, local: [f64; 3]) -> f64 {
+    fn at(&self, mut local: [f64; 3]) -> f64 {
+        let [dx, dy, dz] = self.descent;
+        if dy < 0.0 {
+            let descended = (1.0 + local[1] / dy).clamp(0.0, 1.0);
+            local[0] -= dx * descended;
+            local[2] -= dz * descended;
+        }
         let norm2 = (0..3)
             .map(|i| ((local[i] - self.centre[i]) / self.radii[i]).powi(2))
             .sum::<f64>();

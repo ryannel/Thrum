@@ -231,6 +231,11 @@ most 100 m, switching from dry to moist cooling at the lifting condensation leve
 stalled below that height contributes nothing. Travel times along the resulting trajectory are
 tabulated at construction. The cool upper outflow spreads with shear only if ascent reaches the
 cap. Precipitation requires a deep column, a formation delay and time to fall below the base.
+Drops fall at 7 m/s relative to the air. The shaft tilts from the release point to the landing
+point using the layer mean of a linear wind profile, less the advance of the boundary. The
+committed wind integral already includes the translation of the air. Both the CPU query and
+the volume deposit use this displacement. The sea starts with a steady trade wind, including
+the travel before the chosen inspection time, and uses the ordinary sea reflection path.
 
 This is a finite convective line, with prescribed environmental gradients, eleven seeded
 updrafts, their supply durations and a bounded set of lobes. It has no pressure solve or

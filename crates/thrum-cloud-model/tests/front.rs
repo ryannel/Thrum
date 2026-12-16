@@ -66,6 +66,42 @@ fn the_same_lift_can_produce_clear_air_a_low_bank_or_deep_convection() {
 }
 
 #[test]
+fn rain_is_carried_by_the_wind_while_the_cold_pool_advances() {
+    let source = Front::new(
+        39,
+        Sounding {
+            shear: [0.0; 2],
+            ..AIR
+        },
+        POOL,
+    )
+    .unwrap();
+    let t = 1200.0;
+    let frame = source.frame(&state(t));
+    let p = frame
+        .parcels()
+        .iter()
+        .find(|p| p.phase == Condensate::Rain && p.floor < 0.0)
+        .unwrap();
+    let [dx, dy, dz] = p.descent;
+    assert!(dy < 0.0 && dx.abs() < 1e-10 && dz < 0.0);
+    let at_release = source.frame(&state(t + dy / 7.0));
+    assert!((frame.origin()[2] + dz - at_release.origin()[2]).abs() < 1e-8);
+    let [x, _, z] = frame.origin();
+    let ground = frame
+        .concentrations([x + p.centre[0], 0.0, z + p.centre[2] + dz])
+        .unwrap();
+    assert!(ground[2] > 0.0);
+    assert!(
+        frame
+            .parcels()
+            .iter()
+            .filter(|q| q.phase != Condensate::Rain)
+            .all(|q| q.descent.iter().all(|v| v.abs() < 1e-10))
+    );
+}
+
+#[test]
 fn rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer() {
     let front = Front::new(39, AIR, POOL).unwrap();
     let early = front.frame(&state(180.0));
@@ -77,8 +113,11 @@ fn rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer() {
             .concentrations([0.0, 0.0, z])
             .unwrap()[2]
     };
-    assert!(rain(900.0, -9000.0) > 0.2 && rain(900.0, 0.0) < 1e-8);
-    assert!(rain(1500.0, -9000.0) < 1e-8 && rain(1500.0, 0.0) > 0.2);
+    // The boundary sweeps past the ridge before the falling core.
+    assert!(rain(900.0, -9000.0) < 1e-8);
+    assert!(rain(1020.0, -9000.0) > 0.6 && rain(1020.0, 0.0) < 1e-8);
+    assert!(rain(1260.0, -4500.0) > 0.5 && rain(1260.0, 0.0) < 1e-8);
+    assert!(rain(1560.0, -9000.0) < 1e-8 && rain(1560.0, 0.0) > 0.2);
     assert!(rain(2100.0, 0.0) < 1e-8);
     let late = front.frame(&state(2940.0));
     assert_ne!(late.parcels(), []);
@@ -155,7 +194,16 @@ fn upper_wind_deflects_anvil_and_keeps_surface_position() {
             .iter()
             .zip(right.parcels())
             .filter(|(l, _)| l.phase == Condensate::Rain)
-            .all(|(l, r)| l == r)
+            .all(|(l, r)| {
+                let [dx, dy, dz] = l.descent;
+                // The front and release point agree. Opposite winds
+                // carry the drops to opposite sides beneath cloud base.
+                let reflected = thrum_cloud_model::Parcel {
+                    descent: [-dx, dy, dz],
+                    ..*l
+                };
+                dx < 0.0 && reflected == *r
+            })
     );
 }
 
@@ -256,8 +304,9 @@ fn the_fixed_domain_contains_every_active_support_including_shear_and_fallout() 
             assert!(frame.parcels().len() <= Front::MAX_PARCELS);
             for p in frame.parcels() {
                 for axis in 0..3 {
-                    let bottom = p.centre[axis] - p.radii[axis];
-                    let top = p.centre[axis] + p.radii[axis];
+                    let shift = if axis == 1 { 0.0 } else { p.descent[axis] };
+                    let bottom = p.centre[axis] - p.radii[axis] + shift.min(0.0);
+                    let top = p.centre[axis] + p.radii[axis] + shift.max(0.0);
                     assert!(
                         p.radii[axis] > 0.0 && top <= hi[axis] + 1e-8,
                         "{seed} {axis} {t} {hi:?} {p:?}"

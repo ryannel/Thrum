@@ -11,6 +11,7 @@ struct SourceParcel {
     centre: vec4<f32>,
     inverse: vec4<f32>,
     composition: vec4<f32>,
+    drift: vec4<f32>,   // falling drop travel in XZ and inverse fall height
 }
 fn frontal_direction(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
     let n=field.direction.xy;

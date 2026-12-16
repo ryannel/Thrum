@@ -1,6 +1,9 @@
 use super::{Cell, Condensate, Parcel, smooth};
 use crate::Parameters;
 
+/// Mean terminal speed of the liquid shower in metres per second.
+pub(super) const FALL_SPEED: f64 = 7.0;
+
 /// One feeder, two ribs of the shelf, three pulses with four turrets each,
 /// three lobes of spreading ice and one rain curtain.
 pub(super) const PER_CELL: usize = 1 + 2 + 3 * 4 + 3 + 1;
@@ -34,6 +37,11 @@ impl Cell {
                     centre,
                     radii,
                     floor,
+                    descent: if phase == Condensate::Rain {
+                        self.descent
+                    } else {
+                        [0.0; 3]
+                    },
                     concentration,
                     phase,
                 });
@@ -144,7 +152,7 @@ impl Cell {
         else {
             return;
         };
-        let fall = (7.0 * (age - 200.0 - onset)).max(0.0);
+        let fall = (FALL_SPEED * (age - 200.0 - onset)).max(0.0);
         add(
             Condensate::Rain,
             [self.along, base * 0.73, behind - 0.33 * radius],

@@ -44,7 +44,8 @@ impl Grid {
                     .clamp(0.0, (TILES[i] - 1) as f32) as usize
             };
             let r = 1.0 / p.inverse[i];
-            tile(p.centre[i] - r)..=tile(p.centre[i] + r)
+            tile(p.centre[i] - r + p.drift[i].min(0.0))
+                ..=tile(p.centre[i] + r + p.drift[i].max(0.0))
         };
         for z in range(2) {
             for y in range(1) {
@@ -62,6 +63,7 @@ pub(super) struct SourceParcel {
     centre: [f32; 4],
     inverse: [f32; 4],
     composition: [f32; 4],
+    drift: [f32; 4],
 }
 
 #[repr(C)]
@@ -127,6 +129,12 @@ impl Bins {
                     1.0 / (0.4 * radius[1]).min(350.0),
                 ],
                 composition,
+                drift: [
+                    p.descent[0] as f32,
+                    0.0,
+                    p.descent[2] as f32,
+                    (1.0 / (-p.descent[1]).max(0.001)) as f32,
+                ],
             };
             grid.tiles(&parcel, |tile| self.indices[tile + 1] += 1);
             self.sources.push(parcel);
@@ -212,8 +220,9 @@ mod tests {
                     let spacing = f64::from(grid.span[axis]) / f64::from(TILES[axis]);
                     let lo = f64::from(grid.low[axis])
                         + f64::from(u32::try_from(at[axis]).unwrap()) * spacing;
-                    lo < p.centre[axis] + p.radii[axis]
-                        && lo + spacing > p.centre[axis] - p.radii[axis]
+                    let shift = if axis == 1 { 0.0 } else { p.descent[axis] };
+                    lo < p.centre[axis] + p.radii[axis] + shift.max(0.0)
+                        && lo + spacing > p.centre[axis] - p.radii[axis] + shift.min(0.0)
                 });
                 assert_eq!(
                     list.contains(&u32::try_from(i).unwrap()),
