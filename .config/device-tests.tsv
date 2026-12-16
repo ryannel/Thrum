@@ -3039,6 +3039,7 @@ xtask::bin/xtask	load_verdict_tests::load_verdict_long_tests_case_stopped_again_
 xtask::bin/xtask	load_verdict_tests::load_verdict_long_tests_case_stopped_again_while_quiet_fails	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	load_verdict_tests::load_verdict_long_tests_run_with_no_stop_measures_nothing	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	load_verdict_tests::load_verdict_long_tests_unavailable_device_exits_75	cpu	workspace	tools/xtask/src/main.rs
+xtask::bin/xtask	long_build::tests::only_release_soaks_overlap_discovery_within_the_cargo_budget	cpu	workspace	tools/xtask/src/long_build.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_assertion_fails_even_after_passing_late_batch	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_post_build_checks_wait_for_release_and_join_before_docs	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs
 xtask::bin/xtask	merge_build_overlap::tests::merge_build_overlap_propagates_late_build_failure_after_early_pass	cpu	workspace	tools/xtask/src/merge_build_overlap/tests.rs

@@ -1,6 +1,6 @@
 //! Hold each build's inventory to Nextest discovery, including ignored tests.
 //! Merge builds list directly selected packages. The two hourly checks together
-//! list the whole workspace. workspace-tests also verifies every feature build.
+//! list the whole workspace. The CPU and long commands share feature discovery.
 use std::{collections::BTreeSet, io::Write, path::Path, process::Stdio, time::Instant};
 
 use crate::{
@@ -46,6 +46,12 @@ impl FeatureTests {
         inventory.select_cases(&self.variant(), true, None)
     }
 
+    /// When long-tests owns discovery and no CPU proof remains, avoid
+    /// building the same configuration twice on the scheduled revision.
+    fn list_on_cpu(&self, inventory: &Inventory, additional: &[TestCase]) -> bool {
+        !additional.is_empty() || self.device_cases(inventory).is_empty()
+    }
+
     fn cpu_cases(
         &self,
         inventory: &Inventory,
@@ -72,10 +78,20 @@ pub(super) fn run_features(
             continue;
         }
         let variant = entry.variant();
+        let cases = entry.cpu_cases(inventory, &mut scheduled);
+        // long-tests lists every feature build with a device proof. Keep
+        // discovery here too when it has any additional CPU work or no
+        // device case to ensure that even empty builds are accounted for.
+        if !entry.list_on_cpu(inventory, &cases) {
+            writeln!(
+                std::io::stdout().lock(),
+                "{variant}: 0 additional CPU cases. long-tests verifies this inventory and runs the device cases"
+            )?;
+            continue;
+        }
         let targets = entry.targets();
         let mut args: Vec<_> = targets.iter().map(String::as_str).collect();
         verify(inventory, &variant, &args)?;
-        let cases = entry.cpu_cases(inventory, &mut scheduled);
         writeln!(
             std::io::stdout().lock(),
             "{variant}: {} additional CPU cases",
@@ -248,6 +264,22 @@ mod tests {
             .collect();
         assert_eq!(device.len(), 1);
         assert_eq!(device[0].name, "gpu");
+
+        let mut scheduled = BTreeSet::new();
+        let mixed = &list.features[0];
+        let cases = mixed.cpu_cases(&inventory, &mut scheduled);
+        assert!(mixed.list_on_cpu(&inventory, &cases));
+        let repeated = mixed.cpu_cases(&inventory, &mut scheduled);
+        assert_eq!(repeated, Vec::<TestCase>::new());
+        assert!(!mixed.list_on_cpu(&inventory, &repeated));
+        // A feature line without a runnable device test must be discovered
+        // on CPU, even if its only case is ignored or the inventory is empty.
+        let empty = Inventory::parse("").unwrap();
+        let ignored =
+            Inventory::parse("sdk\tsleeping\tdevice\tignored:feature:sdk:dev\tx.rs\n").unwrap();
+        for inventory in [empty, ignored] {
+            assert!(mixed.list_on_cpu(&inventory, &[]));
+        }
     }
 
     #[test]

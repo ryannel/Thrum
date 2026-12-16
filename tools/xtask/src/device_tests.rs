@@ -739,10 +739,14 @@ pub(crate) fn reconcile_junit(
     xml: &str,
 ) -> PassReconciliation {
     let mut observed: BTreeMap<String, (TestTime, bool)> = BTreeMap::new();
-    for (time, gpu_skipped) in nextest::junit_cases_with_skip(xml) {
-        observed.insert(time.name.clone(), (time, gpu_skipped));
-    }
     let mut result = PassReconciliation::default();
+    for (time, gpu_skipped) in nextest::junit_cases_with_skip(xml) {
+        if let Some((duplicate, _)) = observed.insert(time.name.clone(), (time, gpu_skipped)) {
+            result
+                .unexpected
+                .push(format!("duplicate {}", duplicate.name));
+        }
+    }
     let mut matched = BTreeSet::new();
     for case in expected {
         let full = case.full_name();

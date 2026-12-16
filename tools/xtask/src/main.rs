@@ -13,6 +13,7 @@ mod check_schedule;
 mod device_tests;
 mod harness;
 mod load_verdict;
+mod long_build;
 mod merge_build_overlap;
 // platform-only tests: verify Darwin file lease inheritance and process lifecycle for Mac merge checks.
 #[cfg(target_os = "macos")]
@@ -591,26 +592,10 @@ fn long_tests() -> Result<u8, Box<dyn Error>> {
         return Ok(code);
     }
     let mut failed = Vec::new();
-    for entry in &list.long {
-        let mut args = vec!["test", "--locked", "--offline"];
-        if entry.release {
-            args.push("--release");
-        }
-        args.extend([
-            "-p",
-            &entry.package,
-            "--test",
-            &entry.binary,
-            "--",
-            "--ignored",
-        ]);
-        if !main_tier_cargo().args(args).status()?.success() {
-            failed.push(format!("{} {}", entry.package, entry.binary));
-        }
-    }
+    let inventory = device_tests::Inventory::read(Path::new("."))?;
+    long_build::prepare(&list, &inventory, &mut failed)?;
     let junit = Path::new(NEXTEST_STORE).join("main-tier").join("junit.xml");
     let mut stopped = Vec::new();
-    let inventory = device_tests::Inventory::read(Path::new("."))?;
     for (index, entry) in list.features.iter().enumerate() {
         let cases = entry.device_cases(&inventory);
         if cases.is_empty() {
@@ -626,7 +611,7 @@ fn long_tests() -> Result<u8, Box<dyn Error>> {
             .map(|status| status.code())
             .map_err(|error| error.to_string());
         let report = std::fs::read_to_string(&junit).ok();
-        match feature_line(index, code, report.as_deref()) {
+        match feature_line(index, code, report.as_deref(), &cases) {
             Ok(line) => stopped.extend(line),
             Err(error) => failed.push(format!(
                 "{} with {} ({error})",
@@ -678,35 +663,50 @@ fn feature_line(
     run: usize,
     code: Result<Option<i32>, String>,
     report: Option<&str>,
+    expected: &[device_tests::TestCase],
 ) -> Result<Vec<load_verdict::Stopped>, String> {
     let code = code?;
-    if code == Some(0) {
-        return Ok(Vec::new());
-    }
     let failure = || {
         code.map_or_else(
             || "stopped by a signal".to_owned(),
             |code| format!("exit {code}"),
         )
     };
-    if code != Some(100) {
+    if !matches!(code, Some(0 | 100)) {
         return Err(failure());
     }
-    let times = junit_times(report.ok_or_else(|| format!("{}, no JUnit report", failure()))?);
-    let stopped: Vec<load_verdict::Stopped> = times
-        .iter()
-        .filter(|test| test.timed_out)
-        .map(|test| load_verdict::Stopped {
-            name: test.name.clone(),
-            first: test.seconds,
+    let xml = report.ok_or_else(|| format!("{}, no JUnit report", failure()))?;
+    let result = device_tests::reconcile_junit("feature", expected, xml);
+    if code == Some(0) && result.all_passed() {
+        return Ok(Vec::new());
+    }
+    if code != Some(100)
+        || result.timed_out == 0
+        || result.failed != 0
+        || result.missing != 0
+        || result.skipped != 0
+        || !result.unexpected.is_empty()
+    {
+        return Err(format!(
+            "{}: {} failed, {} missing, {} skipped, {} stopped, unexpected {:?}",
+            failure(),
+            result.failed,
+            result.missing,
+            result.skipped,
+            result.timed_out,
+            result.unexpected
+        ));
+    }
+    Ok(result
+        .verdicts
+        .into_iter()
+        .filter(|case| case.outcome == device_tests::CaseOutcome::Timeout)
+        .map(|case| load_verdict::Stopped {
+            name: case.case.full_name(),
+            first: case.seconds.expect("observed timeout has a duration"),
             run,
         })
-        .collect();
-    let failed = times.iter().filter(|test| test.failed).count();
-    if stopped.is_empty() || failed != stopped.len() {
-        return Err(failure());
-    }
-    Ok(stopped)
+        .collect())
 }
 
 /// The long-test command's verdict: `failed` lines fail it, and each stopped feature-line case
@@ -2337,7 +2337,14 @@ mod load_verdict_tests {
                 .iter()
                 .all(|&(_, _, ended)| matches!(ended, Ended::Pass));
             let code = Ok(Some(if passed { 0 } else { 100 }));
-            match feature_line(index, code, Some(&report(cases))) {
+            let expected: Vec<_> = cases
+                .iter()
+                .map(|(name, _, _)| crate::device_tests::TestCase {
+                    binary: BINARY.into(),
+                    name: (*name).into(),
+                })
+                .collect();
+            match feature_line(index, code, Some(&report(cases)), &expected) {
                 Ok(line) => stopped.extend(line),
                 Err(error) => failed.push(error),
             }
@@ -2439,8 +2446,26 @@ mod load_verdict_tests {
         assert_eq!(probe.samples, 0);
         assert!(lines[0].contains("no case was stopped"));
         // A line that fails with no report, such as a build error, fails without a retry.
-        assert!(feature_line(0, Ok(Some(101)), None).is_err());
-        assert!(feature_line(0, Ok(Some(100)), None).is_err());
+        let expected = [crate::device_tests::TestCase {
+            binary: BINARY.into(),
+            name: PASSING.into(),
+        }];
+        for code in [101, 100, 0] {
+            assert!(feature_line(0, Ok(Some(code)), None, &expected).is_err());
+        }
+        let pass = (PASSING, 1.0, Ended::Pass);
+        let skipped = report(&[pass]).replace(
+            "</testcase>",
+            "<system-out>thrum-gpu-skip: unavailable</system-out></testcase>",
+        );
+        for xml in [
+            report(&[]),
+            report(&[pass, pass]),
+            report(&[(ASSERTED, 1.0, Ended::Pass)]),
+            skipped,
+        ] {
+            assert!(feature_line(0, Ok(Some(0)), Some(&xml), &expected).is_err());
+        }
     }
 
     #[test]

@@ -113,10 +113,15 @@ run-wrapper = "merge-retry"
 # Feature tests have a hang guard. Run every case and report every failure without retries. A case the
 # guard stops runs once more, alone, after every feature line, under the same guard; stopped again on a
 # busy Mac it leaves `./dev long-tests` unjudged (exit 75), on a quiet Mac it fails (GATE-TIME WP37).
-# `./dev long-tests` reads each line's JUnit report, inherited from the default profile.
+# Keep each selected verdict and its output to catch skipped GPU proofs.
 slow-timeout = { period = "120s", terminate-after = 1 }
 fail-fast = false
 retries = 0
+
+[profile.main-tier.junit]
+path = "junit.xml"
+store-success-output = true
+store-failure-output = true
 
 [profile.gpu-tests]
 # Device tests run by `./dev gpu-tests` on main (hourly, under the shared GPU lock) or locally.
