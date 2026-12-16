@@ -808,10 +808,7 @@ fn validate_draw_probe_list(root: &Path, inventory: &Inventory) -> Result<(), St
     Ok(())
 }
 
-fn package_scope_args(workspace_wide: bool, cases: &[TestCase]) -> Vec<String> {
-    if workspace_wide {
-        return vec!["--workspace".to_owned()];
-    }
+fn package_scope_args(cases: &[TestCase]) -> Vec<String> {
     let packages: BTreeSet<&str> = cases.iter().map(TestCase::package).collect();
     let mut args = Vec::with_capacity(packages.len() * 2);
     for package in packages {
@@ -823,14 +820,20 @@ fn package_scope_args(workspace_wide: bool, cases: &[TestCase]) -> Vec<String> {
 
 fn prebuild_manifest(
     manifest: &DispatchManifest,
-    workspace_wide: bool,
-) -> Result<(), Box<dyn Error>> {
+    workspace: Option<&Inventory>,
+) -> Result<Vec<String>, Box<dyn Error>> {
+    let mut args = Vec::new();
     if !manifest.workspace.is_empty() {
-        let mut args = package_scope_args(workspace_wide, &manifest.workspace);
+        args = match workspace {
+            Some(inventory) => crate::scoped::list_workspace_gpu(inventory, &manifest.workspace)?,
+            None => package_scope_args(&manifest.workspace),
+        };
         args.extend(nextest_filter_args(&manifest.workspace));
         args.push("--no-tests=fail".to_owned());
-        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        nextest::build_gpu_nextest(&refs)?;
+        if workspace.is_none() {
+            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            nextest::build_gpu_nextest(&refs)?;
+        }
     }
     if !manifest.draw_probe.is_empty() {
         let mut args = vec![
@@ -848,7 +851,7 @@ fn prebuild_manifest(
     }
     if !manifest.ignored_sdk_sprite.is_empty() {
         short::build_sdk_cooker()?;
-        let mut args = package_scope_args(false, &manifest.ignored_sdk_sprite);
+        let mut args = package_scope_args(&manifest.ignored_sdk_sprite);
         args.push("--lib".to_owned());
         args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
         args.push("--run-ignored".to_owned());
@@ -857,7 +860,7 @@ fn prebuild_manifest(
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
         nextest::build_gpu_nextest(&refs)?;
     }
-    Ok(())
+    Ok(args)
 }
 
 #[derive(Default)]
@@ -987,7 +990,7 @@ fn execute_manifest(
     root: &Path,
     store: &Path,
     manifest: &DispatchManifest,
-    workspace_wide: bool,
+    workspace_args: Vec<String>,
 ) -> Result<Executed, Box<dyn Error>> {
     let exec_started = Instant::now();
     let setup_started = Instant::now();
@@ -1017,14 +1020,11 @@ fn execute_manifest(
     };
 
     if !manifest.workspace.is_empty() {
-        let mut args = package_scope_args(workspace_wide, &manifest.workspace);
-        args.extend(nextest_filter_args(&manifest.workspace));
-        args.push("--no-tests=fail".to_owned());
         execute(
             "workspace",
             &manifest.workspace,
             VariantRun {
-                args,
+                args: workspace_args,
                 env: Vec::new(),
             },
         )?;
@@ -1055,7 +1055,7 @@ fn execute_manifest(
         let output_dir = sprite_output
             .as_ref()
             .ok_or("missing SDK sprite fixture output directory")?;
-        let mut args = package_scope_args(false, &manifest.ignored_sdk_sprite);
+        let mut args = package_scope_args(&manifest.ignored_sdk_sprite);
         args.push("--lib".to_owned());
         args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
         args.push("--run-ignored".to_owned());
@@ -1129,12 +1129,12 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     crate::require_nextest()?;
     let admission_seconds = admission_wait_seconds();
     let build_started = Instant::now();
-    prebuild_manifest(&manifest, options.workspace)?;
+    let args = prebuild_manifest(&manifest, options.workspace.then_some(&inventory))?;
     let build_seconds = build_started.elapsed().as_secs_f64();
 
     let store = root.join(NEXTEST_STORE);
     let (mut totals, runs, setup_seconds, execution_seconds) =
-        execute_manifest(root, &store, &manifest, options.workspace)?;
+        execute_manifest(root, &store, &manifest, args)?;
     let mut rerun = NextestRerun {
         junit: store.join("gpu-tests").join("junit.xml"),
         command: |case: &Stopped| runs[case.run].alone(&store, case),

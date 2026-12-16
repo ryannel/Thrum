@@ -1,6 +1,6 @@
 //! Hold each build's inventory to Nextest discovery, including ignored tests.
-//! Merge builds list directly selected packages. Hourly workspace-tests verifies
-//! the full workspace and every feature build against the same source of truth.
+//! Merge builds list directly selected packages. The two hourly checks together
+//! list the whole workspace. workspace-tests also verifies every feature build.
 use std::{collections::BTreeSet, io::Write, path::Path, process::Stdio, time::Instant};
 
 use crate::{
@@ -106,8 +106,17 @@ pub(super) fn verify_scoped(
     args: &[&str],
     binaries: Option<&BTreeSet<String>>,
 ) -> TaskResult {
+    verify_using(cargo_command(), inventory, variant, args, binaries)
+}
+
+pub(super) fn verify_using(
+    mut command: std::process::Command,
+    inventory: &Inventory,
+    variant: &str,
+    args: &[&str],
+    binaries: Option<&BTreeSet<String>>,
+) -> TaskResult {
     let start = Instant::now();
-    let mut command = cargo_command();
     command.args([
         "nextest",
         "list",

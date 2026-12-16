@@ -214,7 +214,32 @@ fn script_suites(chosen: &selection::suites::Selection, all: bool) -> TaskResult
         let path = format!("scripts/{name}");
         if Path::new(&name).extension().is_some_and(|ext| ext == "py") {
             announce_suite(&name)?;
-            python_suite(&name)?;
+            if !all && name == "test_background_launch.py" {
+                // All scripts may acquire a lease. Keep the site inventory,
+                // policy and handoff regression on merge. The hourly job also
+                // drives the synthetic display host through process failures.
+                writeln!(
+                    std::io::stdout().lock(),
+                    "display lease policy, callers and handoff here. Full host drills run on main in workspace-tests"
+                )?;
+                python_cpu_only(&[
+                    "-m",
+                    "unittest",
+                    "discover",
+                    "-s",
+                    "scripts",
+                    "-p",
+                    &name,
+                    "-k",
+                    "LeaseCallerTests",
+                    "-k",
+                    "VirtualDisplayPolicyTests",
+                    "-k",
+                    "test_host_connection_stays_open_until_the_helper_accepts_the_grant",
+                ])?;
+            } else {
+                python_suite(&name)?;
+            }
         } else if node {
             announce_suite(&name)?;
             run_cpu_only("node", &["--test", &path])?;
@@ -1232,7 +1257,7 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
                 None => select_cpu_cases(&inventory, &selection.rust),
             };
             if !all {
-                cpu_cases.retain(scoped::fast);
+                scoped::retain_fast(&mut cpu_cases)?;
             }
             let mut out = std::io::stdout().lock();
             for line in &selection.lines {
@@ -1342,6 +1367,7 @@ fn workspace_cpu_tests(
     store: &Path,
     cases: &[device_tests::TestCase],
     require_non_empty: bool,
+    mut args: Vec<String>,
 ) -> TaskResult {
     if cases.is_empty() {
         if require_non_empty {
@@ -1353,7 +1379,6 @@ fn workspace_cpu_tests(
             &["--workspace", "-E", "none()", "--no-tests=pass"],
         );
     }
-    let mut args = vec!["--workspace".to_owned()];
     args.extend(device_tests::nextest_filter_args(cases));
     args.push("--no-tests=fail".to_owned());
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -1424,8 +1449,13 @@ fn run_check_step(
             if !all && merge_build_overlap::enabled() {
                 merge_build_overlap::run(record, store, &chosen.rust, cpu_cases, inventory)?;
             } else {
-                harness::verify(inventory, "workspace", &["--workspace"])?;
-                workspace_cpu_tests(record, store, cpu_cases, all)?;
+                let args = if all {
+                    scoped::list_workspace_cpu(inventory)?
+                } else {
+                    harness::verify(inventory, "workspace", &["--workspace"])?;
+                    vec!["--workspace".to_owned()]
+                };
+                workspace_cpu_tests(record, store, cpu_cases, all, args)?;
             }
             scoped::verify_run(
                 cpu_cases,
@@ -2589,6 +2619,21 @@ mod load_verdict_tests {
         .into_iter()
         .map(str::to_owned)
         .collect();
+
+        for suite in [
+            "test_merge_verify.py",
+            "test_module_build_cache.py",
+            "test_verification_admission.py",
+            "test_merge_window.py",
+            "test_exact_baselines.py",
+            "test_game_rules.py",
+        ] {
+            assert!(crate::selection::suites::main_only(suite));
+        }
+        assert!(!crate::selection::suites::main_only(
+            "test_background_launch.py"
+        ));
+        assert!(!crate::selection::suites::main_only("test_repo_check.py"));
 
         // Under Selection::All, test_repo_check.py runs and the two embedded shape suites do not.
         let all = super::selected_script_suites(&runnable, &Selection::All("whole".to_owned()));

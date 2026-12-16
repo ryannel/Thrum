@@ -3503,5 +3503,6 @@ thrum-npc::it	routine_spots::consecutive_claims_claim_and_go_start_before_act_an
 thrum-npc::it	routine_lifetime::start_routine_before_act_keeps_exact_exit_ticks_and_choice_hold_after_done_starts_routine	cpu	workspace	crates/thrum-npc/tests/routine_lifetime.rs
 thrum-npc::it	routine_spots::alongside_claim_transfers_spot_to_enclosing_routine_and_leave_frees_it	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
 thrum-npc::it	routine_nesting::alongside_side_container_timeout_repeat_forever_and_first_tick_goto_no_way	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs
+xtask::bin/xtask	scoped::workspace::tests::hourly_listings_cover_shared_ignored_and_unclassified_targets	cpu	workspace	tools/xtask/src/scoped/workspace.rs
 xtask::bin/xtask	scoped::tests::direct_scope_includes_readers_and_checks_what_ran	cpu	workspace	tools/xtask/src/scoped.rs
 xtask::bin/xtask	scoped::tests::cargo_selects_the_union_of_cpu_target_names_across_packages	cpu	workspace	tools/xtask/src/scoped.rs

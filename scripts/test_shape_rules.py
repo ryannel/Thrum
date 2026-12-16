@@ -41,6 +41,38 @@ class Fixture(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(shapes.check(self.root, rule, [path]), [])
 
+    def test_sdk_setup_follows_nextest_packages_and_unions_without_selecting_unknown_filters(self):
+        inventory = shapes.device_tests
+        self.write(inventory.INVENTORY, "".join(
+            f"{binary}\t{name}\t{kind}\t{variant}\tx.rs\n" for binary, name, kind, variant in [
+                ("cli", "other", "cpu", "workspace"),
+                ("cli::it", "dev_reads::one", "cpu", "workspace"),
+                ("cli::it", "dev_messages::two", "cpu", "workspace"),
+                ("cli::it", "code::match", "cpu", "workspace"),
+                ("cli::it", "code::more", "cpu", "workspace"),
+                ("cli::it", "dev_cost::three", "device", "workspace"),
+                ("cli::it", "dev_cost::four", "cpu", "ignored:workspace"),
+                ("engine", "dev_reads::one", "cpu", "workspace"),
+            ]))
+        self.write(".config/nextest.toml", """
+[[profile.default.scripts]]
+filter = 'package(cli) & (test(/^dev_(reads|cost)::/)|test(/^code::match$/))'
+setup = 'sdk-dev-fixtures'
+[[profile.default.scripts]]
+filter = 'package(cli) & test(/^other$/)'
+setup = 'sdk-match-dev-fixture'
+[[profile.default.scripts]]
+filter = 'package(engine) & test(/^dev/)'
+setup = 'unrelated'
+[[profile.default.scripts]]
+filter = 'package(cli) & !test(/^dev/)'
+setup = 'sdk-match-dev-fixture'
+""")
+        with contextlib.redirect_stderr(io.StringIO()) as warning:
+            self.assertEqual(inventory.sdk_fixtures(self.root),
+                             ["cli other", "cli::it code::match", "cli::it dev_reads::one"])
+        self.assertIn("Keeping unfamiliar SDK setup in merge", warning.getvalue())
+
     def test_device_inventory_uses_case_and_variant_not_binary_names(self):
         inventory = shapes.device_tests
         source = "crates/engine/tests/it.rs"

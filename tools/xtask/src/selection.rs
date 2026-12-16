@@ -919,7 +919,7 @@ pub(crate) struct CheckSelection {
     pub(crate) lines: Vec<String>,
 }
 
-const MAIN_ONLY: &str = "Hourly workspace-tests runs SDK fixtures, feature cases, doctests, refusal controls, external game rules, exact-baseline and merge-cache drills. The reference guard still runs here.";
+const MAIN_ONLY: &str = "Hourly workspace-tests runs SDK fixtures, feature cases, doctests, refusal controls, external game rules, exact-baseline, cache, admission, merge-window and display-host drills. The reference guard still runs here.";
 
 impl CheckSelection {
     pub(crate) fn for_checkout(dir: &Path) -> Self {

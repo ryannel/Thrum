@@ -5,9 +5,11 @@ use crate::selection::Package;
 fn suite_inputs_follow_imports_and_spelled_filenames_with_transitive_declared_links() {
     let dir = std::env::temp_dir().join(format!("xtask-script-inputs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let result = script_input_fixture(&dir);
+    let result = script_input_fixture(&dir, false);
+    let fallback = script_input_fixture(&dir, true);
     std::fs::remove_dir_all(&dir).unwrap();
     let dependencies = result.unwrap();
+    assert_eq!(dependencies, fallback.unwrap());
     let root = "scripts/test_suite.py";
     let paths = dependencies[root].as_ref().unwrap();
     assert_eq!(
@@ -28,7 +30,7 @@ fn suite_inputs_follow_imports_and_spelled_filenames_with_transitive_declared_li
     assert_eq!(dependencies["scripts/broken.py"], None);
 }
 
-fn script_input_fixture(dir: &Path) -> Result<Dependencies, Box<dyn Error>> {
+fn script_input_fixture(dir: &Path, punctuation: bool) -> Result<Dependencies, Box<dyn Error>> {
     let source = [
         (
             "scripts/test_suite.py",
@@ -39,7 +41,7 @@ from scripts import from_import
 Path("scratch").joinpath("deleted.py")
 Path("scripts") / ("assembled" + ".py")
 importlib.import_module("loaded")
-assert "not_more.py and more.py.bak" in message
+assert "not_more.py and more.py.bak and .more.py and more.py..bak" in message
 "#,
         ),
         ("scripts/plain.py", "import test_suite"),
@@ -62,6 +64,9 @@ assert "not_more.py and more.py.bak" in message
         std::fs::create_dir_all(file.parent().unwrap())?;
         std::fs::write(file, contents)?;
         candidates.insert(path.to_owned());
+    }
+    if punctuation {
+        candidates.insert("scripts/name with spaces.py".to_owned());
     }
     std::fs::remove_file(dir.join("scripts/deleted.py"))?;
     read_dependencies(

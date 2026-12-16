@@ -2,6 +2,9 @@
 //! The full reverse dependency closure still drives lint and GPU selection.
 //! Hourly workspace-tests checks the complete unified graph and every feature line.
 
+mod workspace;
+pub(super) use workspace::{list_workspace_cpu, list_workspace_gpu};
+
 use std::{collections::BTreeSet, io::Write, path::Path};
 
 use crate::{
@@ -34,34 +37,22 @@ pub(super) fn packages(graph: &Graph, paths: &[String]) -> Option<BTreeSet<Strin
     Some(names)
 }
 
-/// These integration groups run SDK binaries linked in several configurations
-/// by Nextest setup scripts. Keep them intact in the hourly workspace run.
-pub(super) fn fast(case: &TestCase) -> bool {
-    // Match the package filters in .config/nextest.toml across all of
-    // the package's binaries, including integration and library tests.
-    match case.package() {
-        "thrum-cli" => !matches!(
-            case.name.split("::").next(),
-            Some(
-                "dev_reads"
-                    | "dev_changes"
-                    | "dev_cost"
-                    | "match_dev_authority"
-                    | "match_dev_network"
-                    | "match_dev_reads"
-                    | "match_lobby"
-                    | "match_pause"
-                    | "match_prediction"
-                    | "match_prediction_3d"
-                    | "match_profiles"
-                    | "match_roster"
-                    | "match_saves"
-                    | "match_world"
-            )
-        ),
-        "thrum-engine" => !case.name.starts_with("sound_mix::a_predicted_"),
-        _ => true,
+/// Follow the SDK setup declarations across all the package's binaries.
+/// These cases run in full with their setup scripts in hourly workspace-tests.
+pub(super) fn retain_fast(cases: &mut Vec<TestCase>) -> TaskResult {
+    if cases.is_empty() {
+        return Ok(());
     }
+    let output = crate::command(crate::python_executable())
+        .args(["scripts/device_tests.py", "sdk-fixtures"])
+        .stderr(std::process::Stdio::inherit())
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("cannot identify SDK setup cases: {}", output.status).into());
+    }
+    let fixtures: BTreeSet<String> = serde_json::from_slice(&output.stdout)?;
+    cases.retain(|case| !fixtures.contains(&case.full_name()));
+    Ok(())
 }
 
 /// Keep features enabled on each selected package by other workspace members.
@@ -120,8 +111,17 @@ fn binaries(
     cases: &[TestCase],
     args: &mut Vec<String>,
 ) -> Result<BTreeSet<String>, String> {
-    let targets: BTreeSet<_> = cases.iter().map(target).collect();
-    for suffix in &targets {
+    let targets = cases.iter().map(target).collect();
+    select_binaries(inventory, Some(names), &targets, args)
+}
+
+fn select_binaries(
+    inventory: &Inventory,
+    names: Option<&BTreeSet<String>>,
+    targets: &BTreeSet<Option<&str>>,
+    args: &mut Vec<String>,
+) -> Result<BTreeSet<String>, String> {
+    for suffix in targets {
         match suffix {
             None => args.push("--lib".to_owned()),
             Some(name) => {
@@ -139,7 +139,10 @@ fn binaries(
     Ok(inventory
         .cases("workspace")
         .map(|(case, _)| case)
-        .filter(|case| names.contains(case.package()) && targets.contains(&target(case)))
+        .filter(|case| {
+            names.is_none_or(|names| names.contains(case.package()))
+                && targets.contains(&target(case))
+        })
         .map(|case| case.binary.clone())
         .collect())
 }
@@ -330,23 +333,6 @@ mod tests {
                 "app/feature"
             ]
         );
-        let fixture = TestCase {
-            binary: "thrum-cli::it".into(),
-            name: "dev_reads::input".into(),
-        };
-        assert!(!fast(&fixture));
-        assert!(fast(&TestCase {
-            name: "dev_messages::guide".into(),
-            ..fixture.clone()
-        }));
-        assert!(!fast(&TestCase {
-            binary: "thrum-engine::it".into(),
-            name: "sound_mix::a_predicted_note".into()
-        }));
-        assert!(fast(&TestCase {
-            binary: "other::it".into(),
-            ..fixture
-        }));
         let cases = [TestCase {
             binary: "pkg::it".into(),
             name: "proof".into(),

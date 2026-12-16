@@ -58,8 +58,13 @@ class ScriptInputs:
             self.by_name[PurePosixPath(path).name].add(path)
         # Match complete filename spellings, not prefixes of longer filenames.
         # Ambiguous basenames deliberately link to every matching checkout file.
-        names = "|".join(re.escape(name) for name in sorted(self.by_name, key=lambda n: (-len(n), n)))
-        self.spelling = re.compile(r"(?<![\w.-])(?:" + names + r")(?![\w-]|\.+[\w-])") if names else None
+        # Tokenise ordinary names in one pass. A sentence may end in
+        # "file.py." but "file.py.bak" must not reach file.py. Keep the
+        # literal matcher for filenames with spaces or other punctuation.
+        self.spelling = None
+        if any(not re.fullmatch(r"[\w.-]*[\w-]", name) for name in self.by_name):
+            names = "|".join(re.escape(name) for name in sorted(self.by_name, key=lambda n: (-len(n), n)))
+            self.spelling = re.compile(r"(?<![\w.-])(?:" + names + r")(?![\w-]|\.+[\w-])")
 
     def read_links(self, path):
         source = PurePosixPath(path)
@@ -79,7 +84,11 @@ class ScriptInputs:
             return edges
         except (OSError, SyntaxError, UnicodeError, LookupError, ValueError):
             return None  # The suite's inputs are not established.
-        if self.spelling is not None:
+        if self.spelling is None:
+            for token in re.findall(r"[\w.-]+", text):
+                if matches := self.by_name.get(token.rstrip(".")):
+                    edges.update(matches)
+        else:
             for name in self.spelling.findall(text):
                 edges.update(self.by_name[name])
         return edges

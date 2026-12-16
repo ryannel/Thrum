@@ -18,22 +18,19 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// This checkout's graph and what its suites and guards reach by name, read once per test: a
-/// change of existing files does not alter either.
-fn checkout() -> &'static (Graph, Result<suites::Dependencies, String>) {
-    static CHECKOUT: OnceLock<(Graph, Result<suites::Dependencies, String>)> = OnceLock::new();
-    CHECKOUT.get_or_init(|| {
-        let graph = Graph::read().expect("cargo metadata");
-        let closures = suites::script_closures(&root(), &[], &CheckSelection::script_roots())
-            .map_err(|error| error.to_string());
-        (graph, closures)
-    })
+/// The graph is stable for the simulated changes. Compute each change's
+/// script inputs just as the real selection does, including deleted paths.
+fn checkout() -> &'static Graph {
+    static GRAPH: OnceLock<Graph> = OnceLock::new();
+    GRAPH.get_or_init(|| Graph::read().expect("cargo metadata"))
 }
 
 fn chosen(paths: &[&str]) -> CheckSelection {
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
-    let (graph, closures) = checkout();
-    CheckSelection::with_graph(&root(), graph, &paths, "a test change", || closures.clone())
+    CheckSelection::with_graph(&root(), checkout(), &paths, "a test change", || {
+        suites::script_closures(&root(), &paths, &CheckSelection::script_roots())
+            .map_err(|error| error.to_string())
+    })
 }
 
 fn parts(selection: &CheckSelection) -> Vec<Part> {
@@ -518,7 +515,7 @@ fn assert_proof_reuse_narrow_reach() {
 
 #[test]
 fn narrow_merge_reach_on_workspace_graph_and_proof_reuse() {
-    let (graph, _) = checkout();
+    let graph = checkout();
     assert_dev_dep_reach(graph);
     assert_feature_scoped_guards();
     assert_config_tier_lists();

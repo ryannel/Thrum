@@ -401,7 +401,12 @@ pub(crate) enum Selection {
 pub(crate) fn main_only(name: &str) -> bool {
     matches!(
         name,
-        crate::GAME_RULES_SUITE | "test_exact_baselines.py" | "test_merge_verify.py"
+        crate::GAME_RULES_SUITE
+            | "test_exact_baselines.py"
+            | "test_merge_verify.py"
+            | "test_verification_admission.py"
+            | "test_module_build_cache.py"
+            | "test_merge_window.py"
     )
 }
 
@@ -498,6 +503,20 @@ pub(crate) fn script_closures(
         .filter(|path| path.starts_with("scripts/"))
         .map(String::as_str)
         .collect();
+    // This graph contains only paths under scripts/. With no changed
+    // script, none of its transitive edges can select a guard or a suite.
+    // External reads still go through DECLARED_INPUTS and steps::GUARDS.
+    if changed.is_empty()
+        && INDIRECT_SCRIPT_INPUTS
+            .iter()
+            .flat_map(|(_, paths)| *paths)
+            .all(|p| p.starts_with("scripts/"))
+    {
+        return Ok(roots
+            .iter()
+            .map(|name| (name.clone(), Some(vec![name.clone()])))
+            .collect());
+    }
     script_dependencies(dir, &changed, roots)
 }
 

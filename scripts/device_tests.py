@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import time
+import tomllib
 
 from shape_matchers import mask, main_tier_lines, test_targets
 
@@ -154,6 +155,38 @@ def load(root):
     return entries
 
 
+def sdk_fixtures(root):
+    """The CPU cases for which Nextest runs a separate SDK build.
+
+    Understand the SDK's package-and-test filters, including a union of
+    tests. An unfamiliar filter only costs time: keep it in both tiers.
+    """
+    profiles = tomllib.loads((root / ".config/nextest.toml").read_text())["profile"]
+    cases = select(load(root), "workspace", device=False)
+    fixtures = set()
+    for block in profiles["default"].get("scripts", []):
+        if block.get("setup") not in ("sdk-dev-fixtures", "sdk-match-dev-fixture"):
+            continue
+        expression = block.get("filter", "")
+        match = re.fullmatch(r"package\(([\w-]+)\)\s*&\s*(.+)", expression)
+        tests = match[2] if match else ""
+        if tests.startswith("(") and tests.endswith(")"):
+            tests = tests[1:-1]
+        term = r"test\(/([^/]+)/\)"
+        if not match or not re.fullmatch(rf"{term}(?:\s*\|\s*{term})*", tests):
+            print(f"Keeping unfamiliar SDK setup in merge: {expression}", file=sys.stderr)
+            continue
+        try:
+            patterns = [re.compile(pattern) for pattern in re.findall(term, tests)]
+        except re.error:
+            print(f"Keeping unfamiliar SDK regex in merge: {expression}", file=sys.stderr)
+            continue
+        for binary, case in cases:
+            if binary.partition("::")[0] == match[1] and any(p.search(case) for p in patterns):
+                fixtures.add(f"{binary} {case}")
+    return sorted(fixtures)
+
+
 def compare(entries, suites):
     """Check both directions before a consumer selects any cases."""
     expected = {key for key in entries if not key[0].startswith(OTHER_TARGET)}
@@ -293,10 +326,15 @@ def collected(output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["discover", "verify"])
-    parser.add_argument("output", type=Path)
+    parser.add_argument("command", choices=["discover", "verify", "sdk-fixtures"])
+    parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--only", action="append", default=[], help="configuration prefix (discover only)")
     args = parser.parse_args()
+    if args.command == "sdk-fixtures":
+        print(json.dumps(sdk_fixtures(ROOT)))
+        return 0
+    if not args.output:
+        parser.error("discover and verify require an output path")
     if args.command == "discover":
         collect(args.output.resolve(), args.only)
         return 0
