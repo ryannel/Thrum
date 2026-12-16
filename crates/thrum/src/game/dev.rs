@@ -495,23 +495,33 @@ impl TestGame {
         }
     }
 
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    fn dev_reload_shader(&mut self, id: u64, shaders: BTreeMap<String, String>) -> Result<Reply> {
+        if self.hosted
+            && let Some(link) = &mut self.dev_link
+            && link.pending_shader.is_none()
+        {
+            link.pending_shader = Some((id, shaders));
+            Ok(Reply::Defer)
+        } else {
+            Err(Error::invalid(
+                "shader reload",
+                "reload requires a running renderer with an available request slot",
+            ))
+        }
+    }
+
+    fn dev_take_reload_handoff(&mut self) -> Result<Reply> {
+        let handoff = self.take_reload_handoff()?;
+        let raw = serde_json::to_string(&handoff)
+            .map_err(|error| Error::invalid("code reload", error.to_string()))?;
+        Ok(Reply::Now(json!({ "handoff": raw })))
+    }
+
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
         match request {
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
-            Request::ReloadShader { shaders } => {
-                if self.hosted
-                    && let Some(link) = &mut self.dev_link
-                    && link.pending_shader.is_none()
-                {
-                    link.pending_shader = Some((id, shaders));
-                    Ok(Reply::Defer)
-                } else {
-                    Err(Error::invalid(
-                        "shader reload",
-                        "reload requires a running renderer with an available request slot",
-                    ))
-                }
-            }
+            Request::ReloadShader { shaders } => self.dev_reload_shader(id, shaders),
             Request::Picture => Err(Error::invalid(
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
@@ -538,12 +548,7 @@ impl TestGame {
                 any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
             ))]
             Request::TraceCommit => self.commit_trace().map(Reply::Now),
-            Request::TakeReloadHandoff => {
-                let handoff = self.take_reload_handoff()?;
-                let raw = serde_json::to_string(&handoff)
-                    .map_err(|error| Error::invalid("code reload", error.to_string()))?;
-                Ok(Reply::Now(json!({ "handoff": raw })))
-            }
+            Request::TakeReloadHandoff => self.dev_take_reload_handoff(),
             Request::CodeReload { .. } => Err(Error::invalid(
                 "code reload",
                 "in-place code reload requires a running native host",
