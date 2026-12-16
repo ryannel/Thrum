@@ -245,6 +245,8 @@ records! {
     ExposureSample { values: [f32; 4], metadata: [u32; 4] }
     ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4] }
     LampShadowQuality { ray_limit: u32 }
+    RayHitRecord { color: [f32; 3], normal_offset: u32 }
+    RayHitConfig { view_proj: Matrix, flags: [u32; 4] }
     SpriteView {
         clip_per_world: [f32; 2],
         centre_high: [f32; 2],

@@ -555,6 +555,14 @@ shader_catalog! {
     Cluster => wgsl!("synthetic/cluster.wgsl");
     RayBuild => wgsl!("synthetic/raytrace/build_probe.wgsl");
     RayView => wgsl!("synthetic/raytrace/view.wgsl");
+    RayReflectionView => format!(
+        "{}\n{}\n{}\n{}\n{}",
+        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        wgsl!("records/view_aux.wgsl"),
+        crate::atmosphere::products::library(false),
+        crate::synthetic::HitRadianceProducts::shader_source_for(1, false),
+        wgsl!("synthetic/raytrace/view_reflection.wgsl"),
+    );
     SoftSun => crate::synthetic::soft_sun_shader();
     CombinedVisibility => crate::synthetic::combined_visibility_shader();
     AmbientVisibility => crate::synthetic::ambient_visibility_shader();
@@ -709,6 +717,22 @@ fn compile(
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source),
     })
+}
+
+pub(crate) fn compile_ray_reflection_view(
+    device: &impl ShaderDevice,
+    environment_source: &str,
+    hit_radiance_source: &str,
+) -> PipelineInput<wgpu::ShaderModule> {
+    let source = format!(
+        "{}\n{}\n{}\n{}\n{}",
+        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        wgsl!("records/view_aux.wgsl"),
+        environment_source,
+        hit_radiance_source,
+        wgsl!("synthetic/raytrace/view_reflection.wgsl"),
+    );
+    compile(device, "traced reflection view", source.into())
 }
 
 impl crate::runtime::DeviceSite {

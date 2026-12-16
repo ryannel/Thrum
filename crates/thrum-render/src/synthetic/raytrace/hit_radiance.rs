@@ -8,29 +8,13 @@ use crate::atmosphere::EnvironmentProducts;
 use crate::binding;
 use crate::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 use crate::graph::{CompiledPass, GraphColorAttachment};
+use crate::records::{RayHitConfig, RayHitRecord};
 use crate::runtime::DeviceSite;
 use crate::shaders::wgsl;
 use crate::synthetic::{RenderError, SCENE_FORMAT, SceneContext};
 
 const NO_NORMALS: u32 = u32::MAX;
 const INITIAL_NORMAL_CAPACITY: usize = 4096;
-
-/// One instance's record in the hit table, indexed by `hit.instance_index`.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub(super) struct RayHitRecord {
-    pub(super) color: [f32; 3],
-    pub(super) normal_offset: u32,
-}
-
-/// Per-frame uniform for `ray_hit_radiance`.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub(super) struct RayHitConfig {
-    pub(super) view_proj: [[f32; 4]; 4],
-    /// `x`: trace Sun shadow (`1` or `0`); `y..w`: reserved.
-    pub(super) flags: [u32; 4],
-}
 
 /// Read-only radiance-at-a-hit products lent to an asking contribution.
 ///
@@ -71,7 +55,11 @@ impl HitRadianceProducts {
     /// Expects the scene's [`crate::atmosphere::EnvironmentProducts`] at group 0.
     #[must_use]
     pub fn shader_source(&self, group: u32) -> String {
-        let cloud_helper = if self.sun_optical_depth {
+        Self::shader_source_for(group, self.sun_optical_depth)
+    }
+
+    pub(crate) fn shader_source_for(group: u32, sun_optical_depth: bool) -> String {
+        let cloud_helper = if sun_optical_depth {
             "fn ray_hit_cloud_factor(world_point: vec3<f32>) -> f32 { return cloud_factor(world_point); }\n"
         } else {
             "fn ray_hit_cloud_factor(_world_point: vec3<f32>) -> f32 { return 1.0; }\n"
@@ -346,18 +334,11 @@ impl TracedReflectionView {
             ],
             immediate_size: 0,
         });
-        let source = format!(
-            "{}\n{}\n{}\n{}\n{}",
-            HitRadianceProducts::SHADER_ENABLE,
-            wgsl!("records/view_aux.wgsl"),
-            environment.shader_source,
-            hit_radiance.shader_source(1),
-            wgsl!("synthetic/raytrace/view_reflection.wgsl"),
+        let shader = crate::shaders::compile_ray_reflection_view(
+            device,
+            &environment.shader_source,
+            &hit_radiance.shader_source(1),
         );
-        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("traced reflection view"),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
-        });
         let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
             label: Some("traced reflection view"),
             layout: Some(&pipeline_layout),
