@@ -1032,7 +1032,7 @@
     {
       "id": "WP11",
       "name": "A porter climbs a ladder in the middle of an errand, sets its load down however it is stopped, and glances at a passer-by without stopping work",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness for who moves a body and what a routine holds: on every tick one mover writes each body's place, a load is never lost, and nothing an overlay does ends what the character chose, the same on every device. A print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -1077,7 +1077,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "4 crossing:: tests pass (including declared_crossing_runs_support_and_nested_containers_and_gate_waits_for_at_stop_with_stop_want): all engine steps and nested SubRoutine/FirstThatCan/Alongside containers run inside declared crossings/gates; declared gate routines wait for gate.at_stop and set Want::Stop while active; default crossings/gates, failure/timeout propagation, depth-4+crossing refusal, and exit-in-crossing refusal verified.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
@@ -1099,7 +1099,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "4 carry:: tests pass (including carry_arrival_tick_view_and_doing_put_down_abort_consecutive_and_subroutine): routine-owned carried tracked on ActiveRoutine/FrameExtra so arrival-tick StepView.carried and Doing.running.carried are Some(thing), RoutineEnded.carried is None after PutDown and on pre-arrival abort, consecutive PickUp and SubRoutine exits release cleanly with zero leaks in Holds, plus parallel entity-order ties, despawn, rule API, and world-state encoding.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
@@ -1173,7 +1173,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "4 errand:: tests + `npc_conformance.py errand --target mac-metal` pass (.orchestrate/evidence/NPC/WP11/errand-mac-metal.json, timeline_sha256 21326457eebb0bf1bc8914afda66e608dd782be1938a3bade5a7794ba6852a07, release & debug straight/rewind/parallel match 160 re-retained digests; intent_for_game_moved_ticks=0 with double-mover guard; all earlier traces unchanged). Inspection in .orchestrate/evidence/NPC/WP11/WP11.6-why-errand.txt verifies steady-state (#3 tick 55, #1 tick 45, #7 tick 54) and transition ticks (#0 tick 5 shows carrying load 1, #0 tick 62/63 clean mover handoff, #0 tick 64 Flee has no stale carry).",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
@@ -1253,34 +1253,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "3 held_body:: tests pass (including held_body_wakes_on_release_clears_after_let_go_no_leaks_and_refuses_control_fn_crossing): releasing a held body automatically wakes its Choice on its next off-cadence think pass bypassing old bonus/stay without manual wake, RoutineEnded.held_body is None after LetGo, consecutive/SubRoutine holds leave zero leaks, ControlFunction characters refuse link crossings with NoWay (never MovedByGame), plus parallel ties, Still/Carried/Led reports, despawn/rule release, and SteeringAnswer == EngineWalk Intent.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP11-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Releasing a held body never marks its choice to score at the next think pass, RoutineEnded.held_body stays set after LetGo, consecutive or subroutine holds leak, and ControlFunction characters are not refused link crossings",
-          "item": "WP11.9",
-          "repeat": false
-        },
-        {
-          "name": "Carried things lack routine-owned tracking: arrival-tick follow-on steps and Doing miss carried, RoutineEnded.carried is wrong after PutDown and before PickUp arrival, and consecutive or subroutine pick-ups leak",
-          "item": "WP11.3",
-          "repeat": false
-        },
-        {
-          "name": "Declared crossings treat most engine steps and nested containers as zero-tick no-ops, and declared gate routines start before at_stop without stopping the parent step's forward steering",
-          "item": "WP11.2",
-          "repeat": false
-        },
-        {
-          "name": "The reference errand moves climbing porters twice on the ladder's final tick and prints wrong carried state in why --trace errand on pick-up arrival and alarm interruption ticks",
-          "item": "WP11.6",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP5",

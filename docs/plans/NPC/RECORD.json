@@ -774,7 +774,7 @@
         {
           "verdict": "fail",
           "commit": "3f5494f06800c00f17e39e0cc41dc282fe80e97a",
-          "review": ".orchestrate/evidence/NPC/WP11-review.md",
+          "review": ".orchestrate/evidence/NPC/WP11-review-1.md",
           "items": {
             "WP11.1": "pass",
             "WP11.2": "fail",
@@ -822,6 +822,36 @@
             "turns": 1
           },
           "at": "2026-12-16T20:42:20Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "89d702d7e0ab743337b9f6b98137d50583d8374a",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md",
+          "items": {
+            "WP11.1": "pass",
+            "WP11.2": "pass",
+            "WP11.3": "pass",
+            "WP11.4": "pass",
+            "WP11.5": "pass",
+            "WP11.6": "pass",
+            "WP11.7": "pass",
+            "WP11.8": "pass",
+            "WP11.9": "pass"
+          },
+          "summary": "WP11 passes. All four earlier Must Fix defects across `WP11.9`, `WP11.3`, `WP11.2`, and `WP11.6` (plus Review 1's two Suggestions) are resolved: releasing a held body now wakes its `Choice` on its next think pass regardless of cadence without premature `act_character` restarts, routine-owned `carried` and `held_body` are tracked on `ActiveRoutine` and `SubRoutine` `FrameExtra` (fixing transition-tick `StepView`/`Doing` visibility, `RoutineEnded` payloads, and consecutive or `SubRoutine` releases), declared crossings execute all engine leaf steps and nested containers while declared gate routines wait for `gate.at_stop` with `Want::Stop` and `ControlFunction` characters refuse link crossings, and `climb_ladder_step` hands off cleanly on tick 21 without moving a climbing porter twice on tick 20. All 151 `thrum-npc` and `npc-run` tests, both standalone adversarial CPU probes (`probe.rs` and `probe_r2.rs`), the code-blind `why --trace errand` inspection (`WP11.6`), and three-target determinism (`mac-metal`, `chrome-webgpu`, `ios-sim`) pass with earlier retained digests byte-for-byte untouched.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 17897437,
+            "output": 82995,
+            "turns": 1
+          },
+          "at": "2026-12-16T21:52:24Z"
         }
       ],
       "authorised": {
@@ -850,6 +880,13 @@
           "output": 1166901,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "89d702d7e0ab743337b9f6b98137d50583d8374a",
+        "review": ".orchestrate/evidence/NPC/WP11-review.md",
+        "checked": "2059c54f91d4c789d84f6c2893dfcb5b30d4ae16",
+        "at": "2026-12-16T21:52:24Z"
       }
     },
     "WP12": {
