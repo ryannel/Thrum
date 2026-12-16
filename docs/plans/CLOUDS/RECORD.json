@@ -5140,7 +5140,44 @@
     },
     "WP50": {
       "definitions": "02934c190655d4dc5db20c9ee6d2d96cc4f29ad3fa4a9ecf91dbef6dfc679b53",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "3357e8918ca1acfa93a8898991ff5ee25e75c906",
+          "review": ".orchestrate/evidence/CLOUDS/WP50-review.md",
+          "items": {
+            "WP50.1": "pass",
+            "WP50.2": "fail",
+            "WP50.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Bounded sparse-sky history clamps changed clouds and sky openings to 2x2 lattice boxes and resets age when motion < 0.5",
+              "item": "WP50.2",
+              "repeat": false
+            },
+            {
+              "name": "Overcast-to-fair ramp leaves stride-two cumulus banks overcast-dark with a sweeping light-cache seam against stride-one",
+              "item": "WP50.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP50 fails. The submission-history `RefreshCycle` (`WP50.1`) and its Metal cost and phase-rotation records across steady fair weather, the 5 s ramp to overcast and steady overcast (`WP50.3`) pass, keeping `trace_stride = 2` on every ramp frame and cutting ramp rays by 74.2%. However, `WP50.2` fails on Metal: during both 5 s weather changes, `resolve_sparse_sky` clamps stale history to piecewise-constant `2\u00d72` lattice boxes (`~6\u00d76` output pixels) and resets texel age whenever `motion < 0.5`, breaking thickening and clearing clouds into stair-stepped rectangular blocks and square sky holes where exact-tick stride-one renders smooth cloud banks, while `LightCache` ignores global coverage/type ramps and leaves recovered stride-two cumulus banks overcast-dark with a sweeping vertical lighting seam even 3 s after returning to fair weather.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 43786205,
+            "output": 223158,
+            "turns": 1
+          },
+          "at": "2026-12-16T07:15:08Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its Must Fix findin",
