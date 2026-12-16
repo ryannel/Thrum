@@ -706,7 +706,7 @@
     {
       "id": "WP10",
       "name": "A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for behaviour over time: a begun step ends exactly once and gives back what it took, on every device, and a print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -728,7 +728,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine:: tests pass including start_routine_before_act_runs_first_step_once_and_unbegun_side_never_ends)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_nesting:: tests pass including alongside_runs_nested_subroutine_first_that_can_alongside_and_spot_move_sides)",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -795,7 +795,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_state:: tests pass including consecutive_claims_encode_and_decode_mid_routine_with_per_tick_outbox) and .orchestrate/evidence/NPC/WP10/notes.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
@@ -954,8 +954,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_spots:: tests pass including consecutive_claims_claim_and_go_start_before_act_and_keep_all_four_endings)",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -978,7 +978,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP10/check-r2.log (routine_lifetime:: tests pass including start_routine_before_act_keeps_exact_exit_ticks_and_choice_hold_after_done_starts_routine)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
         {
@@ -1026,32 +1026,19 @@
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "Phase-2 completion into a second claiming step holds the unsettled claim in ActOutbox outside Cursor, breaking mid-routine decode parity",
-          "item": "WP10.4",
-          "repeat": false
-        },
-        {
-          "name": "A claiming step that begins after Phase-2 claim completion or from start_routine before act_character loses its claim and fails with NoSpot or SpotLost",
+          "name": "A claiming step written alongside releases its spot on the tick it succeeds instead of passing the claim to the enclosing routine, and LeaveSpot alongside ignores the routine's spot",
           "item": "WP10.10",
+          "different": "Review 1 failed WP10.10 because Phase-2 claim completion stranded follow-on claims in ActOutbox and start_routine before act_character double-stepped ClaimAndGo into SpotLost; those are fixed, whereas the new side.rs executor stores an Alongside side claim on the popped leaf frame (immediately releasing it) instead of transferring it to the enclosing routine, and LeaveSpot on side never checks the enclosing routine's or character's held spots.",
           "repeat": false
         },
         {
-          "name": "Alongside ignores nested side steps (SubRoutine, FirstThatCan, Alongside) and spot or move side steps admitted up to depth four",
+          "name": "Alongside's side-stack executor misses container time limits once descended, fails Repeat::Forever side subroutines instead of waiting for next think, and fails first-tick GoTo on stale NoWay",
           "item": "WP10.2",
-          "repeat": false
-        },
-        {
-          "name": "An unbegun Alongside side step calls its ending callback, and start_routine before act_character runs the first step twice on that tick",
-          "item": "WP10.1",
-          "repeat": false
-        },
-        {
-          "name": "start_routine before act_character shortens an exit activity by one tick, and Choice::hold after Wake::Done fails to start the held option's routine",
-          "item": "WP10.11",
+          "different": "Review 1 failed WP10.2 because Alongside ignored nested side steps and spot/move side steps altogether; side.rs now runs them, but its duplicated stack executor only checks time_limit on side.frames.last() (missing timed-out SubRoutine/FirstThatCan/Alongside ancestors and failing to interrupt their children), omits Repeat::Forever's wait-for-next-think after failure, and omits !first_tick on GoTo's RouteStatus::NoWay check.",
           "repeat": false
         }
       ]

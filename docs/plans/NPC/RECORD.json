@@ -550,7 +550,7 @@
         {
           "verdict": "fail",
           "commit": "2059ac5693c6c4ca71636849a620f3956f2745fc",
-          "review": ".orchestrate/evidence/NPC/WP10-review.md",
+          "review": ".orchestrate/evidence/NPC/WP10-review-1.md",
           "items": {
             "WP10.1": "fail",
             "WP10.2": "fail",
@@ -607,6 +607,54 @@
             "turns": 1
           },
           "at": "2026-12-15T00:02:32Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "0fc64a432e5a7ca3821ee8a373db695ee994d25e",
+          "review": ".orchestrate/evidence/NPC/WP10-review.md",
+          "items": {
+            "WP10.1": "pass",
+            "WP10.2": "fail",
+            "WP10.3": "pass",
+            "WP10.4": "pass",
+            "WP10.5": "pass",
+            "WP10.6": "pass",
+            "WP10.7": "pass",
+            "WP10.8": "pass",
+            "WP10.9": "pass",
+            "WP10.10": "fail",
+            "WP10.11": "pass",
+            "WP10.12": "pass",
+            "WP10.13": "pass"
+          },
+          "findings": [
+            {
+              "name": "A claiming step written alongside releases its spot on the tick it succeeds instead of passing the claim to the enclosing routine, and LeaveSpot alongside ignores the routine's spot",
+              "item": "WP10.10",
+              "different": "Review 1 failed WP10.10 because Phase-2 claim completion stranded follow-on claims in ActOutbox and start_routine before act_character double-stepped ClaimAndGo into SpotLost; those are fixed, whereas the new side.rs executor stores an Alongside side claim on the popped leaf frame (immediately releasing it) instead of transferring it to the enclosing routine, and LeaveSpot on side never checks the enclosing routine's or character's held spots.",
+              "repeat": false
+            },
+            {
+              "name": "Alongside's side-stack executor misses container time limits once descended, fails Repeat::Forever side subroutines instead of waiting for next think, and fails first-tick GoTo on stale NoWay",
+              "item": "WP10.2",
+              "different": "Review 1 failed WP10.2 because Alongside ignored nested side steps and spot/move side steps altogether; side.rs now runs them, but its duplicated stack executor only checks time_limit on side.frames.last() (missing timed-out SubRoutine/FirstThatCan/Alongside ancestors and failing to interrupt their children), omits Repeat::Forever's wait-for-next-think after failure, and omits !first_tick on GoTo's RouteStatus::NoWay check.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP10 fails review on two new verified Must Fix defects in the newly added `crates/thrum-npc/src/routine/side.rs`, failing items `WP10.10` and `WP10.2` for reasons different from Review 1. All five earlier Must Fix defects are resolved for top-level, `SubRoutine`, `FirstThatCan` and `Alongside.main` execution\u2014so `WP10.1`, `WP10.4` and `WP10.11` now pass alongside `WP10.3`, `WP10.5`\u2013`WP10.9`, `WP10.12` and `WP10.13`\u2014but `side.rs` duplicates `exec.rs`'s frame-stack machine with broken spot-ownership transfer (`ClaimSpot` and `ClaimAndGo` written alongside immediately release their spot on the tick they succeed instead of passing it to the enclosing routine, and `LeaveSpot` alongside leaves the routine's spot held) and incomplete nested side-step lifecycle handling (missing container `time_limit` checks once descended, terminating `Repeat::Forever` side subroutines on inner failure instead of waiting for next think, and failing first-tick `GoTo` on stale `RouteStatus::NoWay`).",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 14227630,
+            "output": 91547,
+            "turns": 1
+          },
+          "at": "2026-12-16T13:19:41Z"
         }
       ],
       "authorised": {
