@@ -298,20 +298,25 @@ impl Panel {
         step: f32,
         unit: &'static str,
     ) -> Result {
+        let min = *range.start();
+        let max = *range.end();
         let mut start_value = value;
-        if let Some(clamps) = &mut self.clamps {
-            let min = *range.start();
-            let max = *range.end();
-            if value < min || value > max {
-                let clamped = value.clamp(min, max);
+        if min.is_finite()
+            && max.is_finite()
+            && min < max
+            && value.is_finite()
+            && (value < min || value > max)
+        {
+            let clamped = value.clamp(min, max);
+            if let Some(clamps) = &mut self.clamps {
                 clamps.push(crate::game::reload::SettingClamp {
                     key: key.to_owned(),
                     old_value: value,
                     new_value: clamped,
                     shared: self.current_shared,
                 });
-                start_value = clamped;
             }
+            start_value = clamped;
         }
         self.controls
             .slider(key, label, range)

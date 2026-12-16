@@ -161,6 +161,7 @@ pub(super) fn build_parts(
         ])
         .arg("--target-dir")
         .arg(&target_dir)
+        .env("CARGO_BUILD_PIPELINING", "false")
         .env("RUSTC_WRAPPER", &wrapper)
         .env("THRUM_CHECKED_RULES_DIGEST", digest);
 
