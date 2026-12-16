@@ -233,3 +233,68 @@ fn losing_focus_cancels_the_button_and_drops_late_releases() {
     );
     assert_eq!(router.close(SCOPE), Some(Routed::Resumed(vec![])));
 }
+
+#[test]
+fn disposition_observes_without_consuming_or_moving_focus() {
+    use thrum_ui::{Button, NodeKind, Routing};
+    let mut disabled = button(11, [160.0; 2], [40.0; 2]);
+    disabled.kind = NodeKind::Button(Button {
+        enabled: false,
+        ..Button::default()
+    });
+    let mut router = Router::default();
+    router.submitted(tree(vec![button(10, [60.0; 2], [40.0; 2]), disabled]).input_layout());
+    let contact = Contact::Touch(4);
+    let touch = |x| press(contact, Some([x; 2]), None);
+    let held = press(Contact::Key(2), None, None);
+    assert_eq!(
+        router.disposition(&held, NOW).routing,
+        Routing::PassedToGame
+    );
+    assert_eq!(router.route(held.clone(), NOW), Some(Routed::Game(held)));
+    router.open(SCOPE, Scope::default(), NOW + NOW);
+    assert_eq!(
+        router.disposition(&touch(80.0), NOW).routing,
+        Routing::DisarmedScope
+    );
+    let now = NOW + NOW;
+    router.advance(now);
+    assert_eq!(
+        router
+            .disposition(&Event::Release(Contact::Key(2), None), now)
+            .routing,
+        Routing::SuspendedContact
+    );
+    assert_eq!(
+        router.disposition(&touch(180.0), now).routing,
+        Routing::DisabledControl
+    );
+    assert_eq!(
+        router.disposition(&touch(400.0), now).routing,
+        Routing::ExclusiveScope
+    );
+    let hit = router.disposition(&touch(59.0), now);
+    assert_eq!(hit.node, Some(10));
+    assert_eq!(hit.drawn, router.bounds(10));
+    assert_eq!(
+        hit.hit.expect("hit").size.map(f64::to_bits),
+        [44.0_f64.to_bits(); 2]
+    );
+    assert_eq!(router.route(touch(59.0), now), None);
+    let release = Event::Release(contact, Some([80.0; 2]));
+    assert_eq!(
+        router.disposition(&release, now).routing,
+        Routing::Activated
+    );
+    assert_eq!(
+        router
+            .disposition(&Event::Move(contact, [400.0; 2]), now)
+            .routing,
+        Routing::SlidOffControl
+    );
+    assert_eq!(router.route(release, now), Some(Routed::Activated(10)));
+    let cancel = press(Contact::Key(3), None, Some(Intent::Cancel));
+    assert_eq!(router.disposition(&cancel, now).routing, Routing::Cancelled);
+    assert_eq!(router.route(cancel, now), Some(Routed::Cancelled(SCOPE)));
+    assert_eq!(router.focus(), Some(10));
+}

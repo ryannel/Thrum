@@ -105,7 +105,11 @@ enum Identity {
     TouchButton(usize, u8),
 }
 
-pub(super) struct Display {
+#[cfg(feature = "dev")]
+pub(in crate::game) mod trace;
+pub(in crate::game) struct Display {
+    #[cfg(feature = "dev")]
+    routes: Option<Vec<serde_json::Value>>,
     font: FontProduct,
     config: InterfaceConfig,
     output: Option<OutputMetrics>,
@@ -187,6 +191,8 @@ impl Display {
             touch_shapes_sheet(),
         ));
         Ok(Self {
+            #[cfg(feature = "dev")]
+            routes: None,
             font,
             config: InterfaceConfig {
                 sheets,
@@ -625,7 +631,7 @@ impl Display {
         self.scale = draft.scale;
     }
 
-    pub(super) fn witness(&self) -> serde_json::Value {
+    pub(in crate::game) fn witness(&self) -> serde_json::Value {
         let focused = self.router.focus();
         let stats = self.tree.as_ref().map(Tree::stats);
         let mut keys: Vec<_> = self
@@ -763,6 +769,12 @@ impl Display {
     }
 
     pub(super) fn route(&mut self, event: Event<KeyCode>, now: Duration, game: &mut TestGame) {
+        if game.recording.is_some()
+            && let Some(raw) =
+                crate::game::screen_events::ScreenEvent::from_interface(&event, super::key)
+        {
+            game.observe_input(|| raw);
+        }
         let raw_key = match &event {
             Event::Press {
                 contact: Contact::Key(code),
@@ -844,6 +856,10 @@ impl Display {
         now: Duration,
         game: &mut TestGame,
     ) {
+        #[cfg(feature = "dev")]
+        if self.routes.is_some() {
+            self.note_route(&event, now, game);
+        }
         match self.router.route(event, now) {
             Some(Routed::Activated(node)) => {
                 self.activation = Some(node);

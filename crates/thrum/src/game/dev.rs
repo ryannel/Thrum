@@ -1239,7 +1239,7 @@ impl TestGame {
         (counts.into_values().collect(), unassigned)
     }
 
-    fn dev_origin(&self, world: &WorldRead<'_>, handle: Handle) -> Option<u128> {
+    pub(super) fn dev_origin(&self, world: &WorldRead<'_>, handle: Handle) -> Option<u128> {
         let program = &self.authority.program;
         if program.prefabs.is_empty() {
             return None;

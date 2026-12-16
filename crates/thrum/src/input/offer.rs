@@ -463,6 +463,10 @@ impl StateEncode for Book {
 }
 
 impl Book {
+    #[cfg(feature = "dev")]
+    pub(crate) fn pending_answers(&self) -> Vec<Reply> {
+        self.waiting.iter().map(|w| w.reply.clone()).collect()
+    }
     pub(crate) fn encode_entries(&self, digest: &mut Digest<'_>) {
         self.next.encode(digest);
         (self.waiting.len() as u64).encode(digest);

@@ -73,6 +73,20 @@ fn read_top<'de, D: serde::Deserializer<'de>>(decoder: D) -> Result<Option<u32>,
 }
 
 impl Sheet {
+    fn metrics(&self) -> ([f32; 2], [f32; 2], f32) {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "PNG dimensions fit texture coordinates"
+        )]
+        let [width, height] = [self.grid.0, self.grid.1].map(|value| value as f32);
+        let pivot = match self.origin {
+            Origin::Center => [width / 2.0, height / 2.0],
+            Origin::BottomCenter => [width / 2.0, height],
+            Origin::TopLeft => [0.0, 0.0],
+        };
+        ([width, height], pivot, self.unit.unwrap_or(width))
+    }
+
     fn image_name(description: &Path) -> Option<String> {
         Some(format!(
             "{}.png",
@@ -108,6 +122,7 @@ impl Sheet {
 
 #[derive(Serialize)]
 struct Record {
+    metrics: ([f32; 2], [f32; 2], f32),
     sheet: String,
     frames: Vec<String>,
     clips: BTreeMap<String, Clip>,
@@ -295,19 +310,10 @@ pub(super) fn prepare<'a>(
     let cols = image.width() / size[0];
     let cells = cols * (image.height() / size[1]);
     let names = sheet.frame_names();
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "PNG dimensions fit texture coordinates"
-    )]
-    let [width, height] = size.map(|value| value as f32);
-    let pivot = match sheet.origin {
-        Origin::Center => [width / 2.0, height / 2.0],
-        Origin::BottomCenter => [width / 2.0, height],
-        Origin::TopLeft => [0.0, 0.0],
-    };
+    let (_, pivot, density) = sheet.metrics();
     let description = Description {
         kind: Sampling::Pixel,
-        density: sheet.unit.unwrap_or(width),
+        density,
         page_size: default_page_size(),
         grids: BTreeMap::new(),
         pivots: names.values().map(|name| (name.clone(), pivot)).collect(),
@@ -363,6 +369,7 @@ pub(crate) fn catalog(root: &Path) -> Result<(String, bool), Box<dyn std::error:
                 let folder = path.parent().expect("asset folder").strip_prefix(root)?;
                 let cells = sheet.frame_names();
                 records.push(Record {
+                    metrics: sheet.metrics(),
                     sheet: folder
                         .to_string_lossy()
                         .replace(std::path::MAIN_SEPARATOR, "/"),

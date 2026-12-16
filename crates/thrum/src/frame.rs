@@ -186,7 +186,13 @@ impl FrameTime for Cooldown {
 /// ```
 /// fn toggle(mut menu: thrum::Screen<bool>) { *menu = !*menu; }
 /// ```
-pub struct Screen<'t, T>(RefMut<'t, T>);
+pub struct Screen<'t, T>(
+    RefMut<'t, T>,
+    #[cfg(feature = "dev")] Option<&'t HandlerTrace>,
+);
+
+#[cfg(feature = "dev")]
+type HandlerTrace = std::sync::Mutex<Vec<serde_json::Value>>;
 
 impl<T> Deref for Screen<'_, T> {
     type Target = T;
@@ -198,6 +204,13 @@ impl<T> Deref for Screen<'_, T> {
 
 impl<T> DerefMut for Screen<'_, T> {
     fn deref_mut(&mut self) -> &mut T {
+        #[cfg(feature = "dev")]
+        if let Some(trace) = self.1 {
+            trace
+                .lock()
+                .expect("frame trace")
+                .push(serde_json::json!({"screen_write":std::any::type_name::<T>()}));
+        }
         &mut self.0
     }
 }
@@ -279,6 +292,8 @@ type FrameCall = dyn FnMut(&FrameContext<'_>, &mut EventCursor) -> Result + Send
 /// let _ = (|_: thrum::Frame| {}).compile();
 /// ```
 pub struct FrameCallback {
+    #[cfg(feature = "dev")]
+    name: &'static str,
     call: Box<FrameCall>,
     screens: Vec<MakeValue>,
     cursor: EventCursor,
@@ -322,6 +337,8 @@ pub trait FrameFunction<M> {
 /// fn view(_: &thrum::__derive::FrameContext<'_>) {}
 /// ```
 pub struct FrameContext<'a> {
+    #[cfg(feature = "dev")]
+    trace: Option<&'a HandlerTrace>,
     pub(crate) frame: Frame,
     pub(crate) world: &'a State,
     pub(crate) events: &'a EventRing,
@@ -588,9 +605,13 @@ impl<T: Default + Send + 'static> FrameArgument for Screen<'_, T> {
             .map_err(|_| {
                 Error::invalid(name, "this frame function already takes this screen value")
             })?;
-        Ok(Screen(RefMut::map(value, |value| {
-            value.downcast_mut().expect("typed screen value")
-        })))
+        Ok(Screen(
+            RefMut::map(value, |value| {
+                value.downcast_mut().expect("typed screen value")
+            }),
+            #[cfg(feature = "dev")]
+            context.trace,
+        ))
     }
 }
 
@@ -683,6 +704,8 @@ impl FrameCallback {
 impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
     fn compile(mut self) -> FrameCallback {
         FrameCallback {
+            #[cfg(feature = "dev")]
+            name: std::any::type_name::<F>(),
             call: Box::new(move |_, _| {
                 self();
                 Ok(())
@@ -717,6 +740,8 @@ macro_rules! functions {
                 let mut touch = Vec::new();
                 $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch);)+
                 FrameCallback {
+                    #[cfg(feature="dev")]
+                    name:std::any::type_name::<F>(),
                     call: Box::new(move |context, cursor| {
                         $(let $v = $p::item(&mut scratch.$i, context, cursor)?;)+
                         self($($v),+);
@@ -852,6 +877,8 @@ impl EventRing {
 
 #[derive(Default)]
 pub(crate) struct ScreenState {
+    #[cfg(feature = "dev")]
+    pub(crate) trace: Option<Box<HandlerTrace>>,
     values: Values,
     pub(crate) input: input::ScreenInput,
     pub(crate) looks: RefCell<look::Looks>,
@@ -1021,7 +1048,17 @@ impl ScreenState {
             for &(kind, make) in &callback.screens {
                 self.values.entry(kind).or_insert_with(make);
             }
+            #[cfg(feature = "dev")]
+            let observation = self.trace.as_ref().map(|trace| {
+                trace
+                    .lock()
+                    .expect("frame trace")
+                    .push(serde_json::json!({"handler":callback.name}));
+                FrameEffects::before(self)
+            });
             let context = FrameContext {
+                #[cfg(feature = "dev")]
+                trace: self.trace.as_deref(),
                 frame,
                 world,
                 events,
@@ -1055,6 +1092,10 @@ impl ScreenState {
                 speaker: &self.speaker,
             };
             (callback.call)(&context, &mut callback.cursor)?;
+            #[cfg(feature = "dev")]
+            if let Some(before) = observation {
+                before.record(self);
+            }
             callback.cursor.last_tick = Some(tick);
             callback.cursor.baseline = None;
         }
@@ -1069,5 +1110,64 @@ impl ScreenState {
         self.interface.get_mut().activation = None;
         self.pending_pose_cuts.clear();
         Ok(())
+    }
+}
+
+#[cfg(feature = "dev")]
+struct FrameEffects {
+    commands: usize,
+    replies: usize,
+    saves: usize,
+    pause: Option<bool>,
+    scene: bool,
+    context: InputContext,
+}
+
+#[cfg(feature = "dev")]
+impl FrameEffects {
+    fn before(screen: &ScreenState) -> Self {
+        Self {
+            commands: screen.outbox.borrow().len(),
+            replies: screen.replies.borrow().len(),
+            saves: screen.save_requests.borrow().len(),
+            pause: screen.requested_pause.get(),
+            scene: screen.requested_scene.borrow().is_some(),
+            context: screen.value::<InputContext>().unwrap_or_default(),
+        }
+    }
+
+    fn record(self, screen: &ScreenState) {
+        use crate::Data;
+        use serde_json::json;
+        let mut rows = screen
+            .trace
+            .as_ref()
+            .expect("tracing")
+            .lock()
+            .expect("frame trace");
+        for msg in screen.outbox.borrow().iter().skip(self.commands) {
+            rows.push(json!({"command":msg.name(),"fields":msg.value.read_fields(),"seat":msg.player.seat()}));
+        }
+        for r in screen.replies.borrow().iter().skip(self.replies) {
+            rows.push(json!({"reply":r.key().1.dev_read(),"choice":r.choice().read_fields(),"seat":r.player.seat()}));
+        }
+        for save in screen.save_requests.borrow().iter().skip(self.saves) {
+            rows.push(json!({"request":"save","type":save.name,"slot":format!("{:?}",save.slot)}));
+        }
+        if let Some(value) = screen.requested_pause.get()
+            && self.pause != Some(value)
+        {
+            rows.push(json!({"request":if value{"pause"}else{"resume"}}));
+        }
+        if !self.scene
+            && let Some(scene) = screen.requested_scene.borrow().as_ref()
+        {
+            rows.push(json!({"request":"scene","scene":scene.name(),"fields":scene.read_fields()}));
+        }
+        if let Some(context) = screen.value::<InputContext>()
+            && context != self.context
+        {
+            rows.push(json!({"request":"context","before":self.context.0,"after":context.0}));
+        }
     }
 }

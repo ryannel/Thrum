@@ -1,0 +1,111 @@
+//! Observations alongside admitted inputs. Never part of the authority, history or packet.
+use super::TestGame;
+use crate::__derive::PadReading;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(super) struct Observation {
+    pub time: f64,
+    pub event: ScreenEvent,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub(super) enum Contact {
+    Pointer(u16),
+    Touch(u64),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub(super) enum ScreenEvent {
+    Key(String, bool),
+    Pad {
+        connected: bool,
+        buttons: u16,
+        axes: [f32; 6],
+    },
+    Down(Contact, [f64; 2]),
+    Move(Contact, [f64; 2]),
+    Up(Contact, Option<[f64; 2]>),
+    Cancel(Contact),
+    Hover([f64; 2]),
+    Motion([f32; 2]),
+    Captured(bool),
+    Interrupted,
+    Activate(u64),
+    Viewport([f32; 2], [f32; 4]),
+    Draw {
+        dt: f32,
+        alpha: Option<f32>,
+        viewport: Option<[f32; 2]>,
+    },
+    Submit,
+}
+
+impl TestGame {
+    pub(super) fn observe_input(&mut self, event: impl FnOnce() -> ScreenEvent) {
+        if self.recording.is_some() {
+            let time = f64::from(self.screen.seconds);
+            #[cfg(all(
+                feature = "play",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            let time = if self.hosted {
+                self.screen.observed.as_secs_f64()
+            } else {
+                time
+            };
+            self.screen_events.push(Observation {
+                time,
+                event: event(),
+            });
+        }
+    }
+
+    pub(super) fn observe_pad(&mut self, reading: PadReading) {
+        if self.screen.input.pad.raw != reading {
+            self.observe_input(|| ScreenEvent::Pad {
+                connected: reading.connected,
+                buttons: reading.buttons,
+                axes: reading.axes,
+            });
+        }
+    }
+}
+
+#[cfg(all(
+    feature = "ui",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+impl ScreenEvent {
+    pub(super) fn from_interface(
+        event: &thrum_ui::Event<thrum_app::KeyCode>,
+        key: impl Fn(thrum_app::KeyCode) -> Option<crate::Key>,
+    ) -> Option<Self> {
+        use thrum_ui::{Contact as C, Event as E};
+        let spatial = |contact: &C<_>| match contact {
+            C::Pointer(id) => Some(Contact::Pointer(*id)),
+            C::Touch(id) => Some(Contact::Touch(*id)),
+            C::Key(_) => None,
+        };
+        Some(match event {
+            E::Press {
+                contact: C::Key(code),
+                ..
+            } => Self::Key(format!("{:?}", key(*code)?), true),
+            E::Release(C::Key(code), _) | E::Cancel(C::Key(code)) => {
+                Self::Key(format!("{:?}", key(*code)?), false)
+            }
+            E::Press {
+                contact,
+                position: Some(at),
+                ..
+            } => Self::Down(spatial(contact)?, *at),
+            E::Move(contact, at) => Self::Move(spatial(contact)?, *at),
+            E::Release(contact, at) => Self::Up(spatial(contact)?, *at),
+            E::Cancel(contact) => Self::Cancel(spatial(contact)?),
+            E::Hover(at) => Self::Hover(*at),
+            E::Interrupted => Self::Interrupted,
+            E::Text(..) | E::Repeat(_) | E::Press { .. } => return None,
+        })
+    }
+}

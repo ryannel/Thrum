@@ -1,6 +1,8 @@
 //! Interface events, focus scopes and contact ownership.
 
+mod disposition;
 mod focus;
+pub use disposition::{Disposition, Routing};
 
 use std::{collections::BTreeMap, time::Duration};
 

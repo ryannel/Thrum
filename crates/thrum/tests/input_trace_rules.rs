@@ -1,0 +1,415 @@
+#[cfg(all(feature = "dev", feature = "ui"))]
+use serde_json::Value;
+use thrum::{RulesModule, prelude::*};
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::A_D)]
+    x: Axis,
+}
+#[derive(Resource, Default)]
+struct Total(u32);
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Phase)]
+enum PhaseId {
+    A,
+    B,
+}
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Resource, Default)]
+struct Pair(Option<(Entity, Entity)>);
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Event)]
+struct Signal(u32);
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Content)]
+struct Room {
+    tiles: Tilemap,
+}
+
+mod rules {
+    use super::*;
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn build(
+        room: Content<'_, Room>,
+        mut level: LevelMut2d<'_>,
+        mut entities: Entities<'_>,
+        mut events: Emit<'_, Signal>,
+    ) {
+        level
+            .add_tiles(&room.get(test_id("room")).tiles, vec2(0, 0))
+            .drawn_with("board");
+        entities.spawn((
+            Transform2d::at(1, 1),
+            Sprite::named("board/man"),
+            Sound::looping(SoundAsset::new("loop")),
+        ));
+        events.send(Signal(1));
+    }
+    pub(super) fn player() -> impl Spawn {
+        (Transform2d::at(0, 0), Shape2d::circle(1))
+    }
+    pub(super) fn walk(at: &mut Transform2d, actions: &Walk) {
+        at.position.x += *actions.x;
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn spawn(mut entities: Entities<'_>, mut pair: ResMut<'_, Pair>) {
+        let a = entities.spawn((Transform2d::at(0, 0), Shape2d::circle(1)));
+        let b = entities.spawn((Transform2d::at(3, 0),));
+        pair.0 = Some((a, b));
+    }
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn attach(
+        mut entities: Entities<'_>,
+        pair: Res<'_, Pair>,
+        mut events: Emit<'_, Signal>,
+    ) {
+        let (a, b) = pair.0.expect("spawned pair");
+        entities.attach(b).to(a).keep_world();
+        entities.disable(b);
+        events.send(Signal(17));
+    }
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn enable(mut entities: Entities<'_>, pair: Res<'_, Pair>) {
+        let (_, b) = pair.0.expect("spawned pair");
+        entities.enable(b);
+    }
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn remove(mut entities: Entities<'_>, pair: Res<'_, Pair>) {
+        let (_, b) = pair.0.expect("spawned pair");
+        entities.despawn(b);
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn solid(mut level: LevelMut2d<'_>) {
+        level.add_rect(Rect::new(vec2(1, 2), vec2(4, 3)), Layer::new("walls"));
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn change(mut phase: PhaseMut<'_, PhaseId>) {
+        phase.go_to(PhaseId::B);
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn no() -> bool {
+        false
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn fast() {}
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn slow() {}
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn late() {}
+    pub(super) fn count(mut total: ResMut<'_, Total>) {
+        total.0 += 1;
+    }
+}
+fn base() -> thrum::NewGame {
+    Game::new("Walk")
+        .add(RulesModule::declared(
+            module_path!(),
+            "crate::input_trace_rules::rules",
+            Some("walk"),
+            None,
+            (None, None, "it", None),
+        ))
+        .component::<Transform2d>()
+        .component::<Shape2d>()
+        .resource(Total::default())
+}
+fn description() -> Game {
+    base().scene(|scene: &mut Scene| {
+        scene.players().spawn(rules::player).control(rules::walk);
+        scene.rules(rules::count);
+    })
+}
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn only_selected_tick_reports_each_write_and_action_reader() -> Result {
+    let mut game = description().test()?;
+    game.start_recording()?;
+    game.step_ticks(3)?;
+    game.screen().key(Key::D, true);
+    game.step()?;
+    let report =
+        description().trace_input(game.finish_recording().unwrap(), 4, None, [640, 480])?;
+    let report: Value = serde_json::from_str(&report).unwrap();
+    assert_eq!(report["digest"], format!("{:016x}", game.digest()));
+    let moved = report["screen"]["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["path"].as_str().unwrap().starts_with("shape/"))
+        .unwrap();
+    assert_ne!(moved["before"]["position"], moved["after"]["position"]);
+    assert_ne!(moved["before"]["bounds"], moved["after"]["bounds"]);
+    assert!(
+        report["routing"]["actions"][0]["after"]["x"].is_object()
+            || report["routing"]["actions"][0]["after"]["x"].is_number(),
+        "{report}"
+    );
+    let rows = report["rules"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{report}");
+    assert_eq!(rows[0]["reads"][0]["kind"], "control", "{report}");
+    assert_eq!(
+        rows[0]["reads"][0]["bound_fields"],
+        serde_json::json!(["x"])
+    );
+    assert!(
+        rows[0]["changes"][0]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("Transform2d")
+    );
+    assert!(
+        rows[1]["changes"][0]["path"]
+            .as_str()
+            .unwrap()
+            .ends_with("Total")
+    );
+    Ok(())
+}
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn probe_matches_an_ordinary_step_and_legacy_input_is_identified() -> Result {
+    for probe in [None, Some("key:D")] {
+        let mut game = description().test()?;
+        game.start_recording()?;
+        game.step()?;
+        let report =
+            description().trace_input(game.finish_recording().unwrap(), 1, probe, [640, 480])?;
+        let report: Value = serde_json::from_str(&report).unwrap();
+        let mut expected = description().test()?;
+        if probe.is_some() {
+            expected.screen().key(Key::D, true);
+        }
+        expected.step()?;
+        assert_eq!(
+            report["digest"],
+            format!("{:016x}", expected.digest()),
+            "{report}"
+        );
+        assert_eq!(
+            report["routing"]["source"],
+            if probe.is_some() {
+                "probe"
+            } else {
+                "admitted_recording"
+            }
+        );
+    }
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+fn structural() -> Game {
+    base().resource(Pair::default()).scene(|scene: &mut Scene| {
+        scene.phases(PhaseId::A);
+        let _phase = scene.phase(PhaseId::B);
+        scene.rules((
+            rules::spawn,
+            rules::attach,
+            rules::enable,
+            rules::remove,
+            rules::solid,
+            rules::change,
+        ));
+    })
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn post_barrier_attribution_covers_structural_edits_level_events_and_phase_change() -> Result {
+    let mut game = structural().test()?;
+    game.start_recording()?;
+    game.step()?;
+    let text = structural().trace_input(game.finish_recording().unwrap(), 1, None, [640, 480])?;
+    let report: Value = serde_json::from_str(&text).unwrap();
+    let rows = report["rules"].as_array().unwrap();
+    for (i, kinds) in [
+        (0, &["spawn", "insert", "write"][..]),
+        (1, &["disable", "set_parent", "event"]),
+        (2, &["enable"]),
+        (3, &["despawn"]),
+        (4, &["level"]),
+        (5, &["transition"]),
+    ] {
+        for kind in kinds {
+            assert!(
+                rows[i]["changes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|c| c["kind"] == *kind),
+                "missing {kind} in {report}"
+            );
+        }
+    }
+    assert_eq!(report["digest"], format!("{:016x}", game.digest()));
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn every_skip_reason_stays_in_written_order() -> Result {
+    fn schedule() -> Game {
+        base().scene(|scene: &mut Scene| {
+            scene.phases(PhaseId::A);
+            let _phase = scene.phase(PhaseId::B);
+            scene.rules((
+                rules::fast.when(rules::no),
+                rules::slow.every(seconds(1)),
+                rules::late.during(PhaseId::B),
+            ));
+        })
+    }
+    for paused in [true, false] {
+        let mut game = schedule().test()?;
+        game.start_recording()?;
+        game.step_ticks(2)?;
+        if paused {
+            game.pause();
+        }
+        game.step()?;
+        let text = schedule().trace_input(game.finish_recording().unwrap(), 3, None, [640, 480])?;
+        let value: Value = serde_json::from_str(&text).unwrap();
+        let rows = value["rules"].as_array().unwrap();
+        for (row, reason) in rows
+            .iter()
+            .zip(["condition_false", "cadence", "inactive_phase"])
+        {
+            assert_eq!(
+                row["skip"],
+                if paused { "paused" } else { reason },
+                "{value}"
+            );
+            assert_eq!(row["ran"], false);
+        }
+        assert_eq!(rows.len(), 3);
+    }
+    Ok(())
+}
+
+#[global_allocator]
+static COUNT: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn uninstrumented_prefix_adds_no_allocations_or_profile_work() -> Result {
+    use thrum_test_support::allocations::count;
+    // Difference out one fixed setup, one observed tick and serialization.
+    // The remaining allocation count must be exactly D1's ordinary playback.
+    fn cost(n: u64) -> Result<i128> {
+        let run = || -> Result<thrum::Recording> {
+            let mut game = description().test()?;
+            game.start_recording()?;
+            game.step_ticks(n)?;
+            Ok(game.finish_recording().expect("recorded"))
+        };
+        let source = run()?;
+        let (ordinary, base) = count(|| description().play_run(source));
+        let source = run()?;
+        let (trace, observed) = count(|| description().trace_input(source, n, None, [640, 480]));
+        let trace: Value = serde_json::from_str(&trace?).expect("JSON trace");
+        assert_eq!(trace["digest"], format!("{:016x}", ordinary?.digest()));
+        assert_eq!(trace["profile_work"], 0);
+        Ok(i128::from(observed.count) - i128::from(base.count))
+    }
+    let _warm = cost(8)?;
+    assert_eq!(cost(193)?, cost(161)?);
+    Ok(())
+}
+
+// The workspace and feature CPU runs execute this same fixture. An extra
+// trace allocation (including a world copy) diverges from the ordinary build.
+#[test]
+fn warmed_ticks_have_the_same_cost_with_and_without_dev() -> Result {
+    use thrum_test_support::allocations::count;
+    let mut game = description().test()?;
+    game.step_ticks(180)?;
+    let (result, alloc) = count(|| game.step_ticks(16));
+    result?;
+    assert_eq!(
+        alloc.count,
+        16 * 15,
+        "same 15 allocations per commit with or without dev"
+    );
+    Ok(())
+}
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests() -> Result {
+    fn board() -> thrum::TestSetup {
+        const SHEET: &str = r#"[{"sheet":"board","metrics":[[24,16],[12,16],8],"frames":["man"],"clips":{},"tiles":{},"cells":{}}]"#;
+        Game::new("Board")
+            .add(RulesModule::declared(
+                module_path!(),
+                "crate::input_trace_rules::rules",
+                Some("board"),
+                None,
+                (Some(SHEET), None, "it", None),
+            ))
+            .component::<Sprite>()
+            .component::<Sound>()
+            .component::<Transform2d>()
+            .scene(|scene: &mut Scene| {
+                scene.tiles(
+                    Tileset::new("board")
+                        .solid('#', Layer::new("walls"))
+                        .draws('#', "wall"),
+                );
+                scene.rules(rules::build);
+                scene.each_frame(
+                    |signals: Events<'_, Signal>,
+                     mut camera: Screen<'_, Camera2d>,
+                     mut audio: Audio<'_>,
+                     mut rumble: Rumble<'_>,
+                     mut ui: Ui<'_>| {
+                        if signals.read().next().is_some() {
+                            *camera = Camera2d::fit_height(12.0).centered_on(vec2(1, 1));
+                            audio.play(SoundAsset::new("coin"));
+                            rumble.pulse(0.7, 0.2);
+                            ui.modal("Found", |ui| {
+                                let _pressed = ui.button("Next").clicked();
+                            });
+                        }
+                    },
+                );
+            })
+            .test_setup()
+            .with_content(
+                "room",
+                Room {
+                    tiles: Tilemap::from_rows(["##"]),
+                },
+            )
+    }
+    let mut game = board().start()?;
+    game.start_recording()?;
+    game.screen().pad_connected(true);
+    game.step()?;
+    let json = board().trace_input(game.finish_recording().unwrap(), 1, None, [640, 480])?;
+    let value: Value = serde_json::from_str(&json).unwrap();
+    let changes = value["screen"]["changes"].as_array().unwrap();
+    for path in [
+        "camera", "controls", "layout", "modal", "focus", "context", "sprite/", "sound/", "sounds",
+        "rumble", "tile/",
+    ] {
+        assert!(
+            changes
+                .iter()
+                .any(|c| c["path"].as_str().unwrap().starts_with(path)),
+            "no {path}: {value}"
+        );
+    }
+    let sprite = changes
+        .iter()
+        .find(|c| c["path"].as_str().unwrap().starts_with("sprite/"))
+        .unwrap();
+    assert_eq!(
+        sprite["after"]["bounds"],
+        serde_json::json!([260.0, 160.0, 120.0, 80.0]),
+        "{value}"
+    );
+    Ok(())
+}

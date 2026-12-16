@@ -79,7 +79,7 @@ impl<T> Clone for SceneState<T> {
 
 mod extraction;
 #[cfg(feature = "ui")]
-mod interface;
+pub(in crate::game) mod interface;
 #[cfg(feature = "dev")]
 mod pictures;
 use extraction::Retained;
@@ -1247,7 +1247,9 @@ impl FrameWorld for World {
                     }
                     game.screen_key(key, pressed);
                 }
-                DeviceEvent::Pointer(PointerEvent::Captured(captured)) => input.captured(captured),
+                DeviceEvent::Pointer(PointerEvent::Captured(captured)) => {
+                    game.screen().pointer_captured(captured);
+                }
                 DeviceEvent::Pointer(PointerEvent::Position(at)) => {
                     #[cfg(all(feature = "ui", target_arch = "wasm32"))]
                     if let Some(interface) = &self.interface {
@@ -1270,9 +1272,15 @@ impl FrameWorld for World {
                         }
                         continue;
                     }
-                    input.pointer(at, 0.0);
+                    game.observe_input(|| {
+                        super::super::screen_events::ScreenEvent::Hover(at.map(f64::from))
+                    });
+                    game.screen.input.pointer(at, 0.0);
                 }
-                DeviceEvent::Pointer(PointerEvent::Motion(delta)) => input.movement(delta),
+                DeviceEvent::Pointer(PointerEvent::Motion(delta)) => {
+                    game.observe_input(|| super::super::screen_events::ScreenEvent::Motion(delta));
+                    game.screen.input.movement(delta);
+                }
                 DeviceEvent::Pointer(PointerEvent::Button(button, pressed)) => {
                     #[cfg(all(feature = "ui", target_arch = "wasm32"))]
                     if let Some(interface) = &self.interface {
@@ -1296,7 +1304,13 @@ impl FrameWorld for World {
                         continue;
                     }
                     if let Some(key) = mouse_key(button) {
-                        input.key(key, pressed);
+                        game.observe_input(|| {
+                            super::super::screen_events::ScreenEvent::Key(
+                                format!("{key:?}"),
+                                pressed,
+                            )
+                        });
+                        game.screen.input.key(key, pressed);
                     }
                 }
                 DeviceEvent::FocusLost => {
@@ -1344,6 +1358,7 @@ impl FrameWorld for World {
             let reading = pad.read();
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
+                game.observe_pad(reading);
                 let intents = game.screen.input.pad(reading);
                 let mut display = interface.borrow_mut();
                 for (intent, down) in intents {

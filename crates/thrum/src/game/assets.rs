@@ -11,8 +11,21 @@ use crate::{
 
 use super::{RulesModule, TestGame};
 
+#[cfg(all(
+    feature = "dev",
+    feature = "ui",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+type FrameMetrics = ([f32; 2], [f32; 2], f32);
+
 #[derive(Default)]
 pub(super) struct Assets {
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) metrics: Vec<Option<FrameMetrics>>,
     pub(super) sheets: Vec<String>,
     pub(super) frames: BTreeMap<u128, Frame>,
     pub(super) clips: BTreeMap<u128, Clip>,
@@ -74,6 +87,25 @@ pub(super) struct Clip {
     pub(super) fps: f32,
 }
 
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+impl Clip {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the elapsed clip loop selects a bounded nonnegative frame"
+    )]
+    pub(super) fn frame(&self, elapsed: f32) -> Option<&Frame> {
+        if self.frames.is_empty() {
+            return None;
+        }
+        let index = (elapsed * self.fps).floor() as usize % self.frames.len();
+        self.frames.get(index)
+    }
+}
+
 pub(super) struct Tile {
     pub(super) fill: Frame,
     pub(super) top: Option<Frame>,
@@ -81,6 +113,12 @@ pub(super) struct Tile {
 
 #[derive(Deserialize)]
 struct SheetDescription {
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    metrics: Option<FrameMetrics>,
     sheet: String,
     frames: Vec<String>,
     clips: BTreeMap<String, ClipDescription>,
@@ -140,6 +178,12 @@ impl Assets {
                     continue;
                 }
             };
+            #[cfg(all(
+                feature = "dev",
+                feature = "ui",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            ))]
+            assets.metrics.push(description.metrics);
             let ordinal = assets.sheets.len();
             let sheet = description.sheet;
             let frame = |name: String| Frame {

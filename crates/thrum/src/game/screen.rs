@@ -1,6 +1,9 @@
 use crate::{Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::EventRing};
 
-use super::TestGame;
+use super::{
+    TestGame,
+    screen_events::{Contact, ScreenEvent as Raw},
+};
 use crate::frame::ui::{Interface, TestActivation, TestTarget};
 
 #[derive(Clone, Copy)]
@@ -77,6 +80,7 @@ impl TestGame {
     }
 
     pub(crate) fn screen_key(&mut self, key: Key, pressed: bool) {
+        self.observe_input(|| Raw::Key(format!("{key:?}"), pressed));
         if self.screen.input.key(key, pressed) {
             self.screen.interface.get_mut().key(key);
         }
@@ -84,6 +88,7 @@ impl TestGame {
 
     /// Take a reading of this screen's pad, and work a modal with its new presses.
     pub(crate) fn screen_pad(&mut self, reading: crate::__derive::PadReading) {
+        self.observe_pad(reading);
         for (intent, down) in self.screen.input.pad(reading) {
             if down {
                 self.screen.interface.get_mut().key(intent.key());
@@ -97,6 +102,7 @@ impl TestGame {
     }
 
     fn submit_screen_interface(&mut self) {
+        self.observe_input(|| Raw::Submit);
         let screen = &mut self.screen;
         let interface = screen.interface.get_mut();
         let pause = interface.draft_pause;
@@ -194,6 +200,11 @@ impl TestGame {
         sample_alpha: Option<f32>,
         viewport: Option<[f32; 2]>,
     ) -> Result {
+        self.observe_input(|| Raw::Draw {
+            dt,
+            alpha: sample_alpha,
+            viewport,
+        });
         self.record_pending_command_waits();
         self.prepare_save_picture();
         self.screen.input.turn_sticks(dt);
@@ -465,6 +476,7 @@ impl TestScreen<'_> {
     /// ```
     pub fn touch_viewport(&mut self, size: [f32; 2], insets: [f32; 4]) {
         self.0.sync_touch_bindings();
+        self.0.observe_input(|| Raw::Viewport(size, insets));
         self.0.screen.input.touch.set_viewport(size, insets);
     }
 
@@ -477,6 +489,8 @@ impl TestScreen<'_> {
     /// ```
     pub fn touch_down(&mut self, id: u64, x: f32, y: f32) {
         self.0.sync_touch_bindings();
+        self.0
+            .observe_input(|| Raw::Down(Contact::Touch(id), [x, y].map(f64::from)));
         self.0.screen.input.touch_down(id, [x, y]);
     }
 
@@ -489,6 +503,8 @@ impl TestScreen<'_> {
     /// game.screen().touch_move(1, 140.0, 500.0);
     /// ```
     pub fn touch_move(&mut self, id: u64, x: f32, y: f32) {
+        self.0
+            .observe_input(|| Raw::Move(Contact::Touch(id), [x, y].map(f64::from)));
         self.0.screen.input.touch_move(id, [x, y]);
     }
 
@@ -501,7 +517,8 @@ impl TestScreen<'_> {
     /// game.screen().touch_up(1, 100.0, 500.0);
     /// ```
     pub fn touch_up(&mut self, id: u64, x: f32, y: f32) {
-        let _ = (x, y);
+        self.0
+            .observe_input(|| Raw::Up(Contact::Touch(id), Some([x, y].map(f64::from))));
         self.0.screen.input.touch_up(id);
     }
 
@@ -514,6 +531,7 @@ impl TestScreen<'_> {
     /// game.screen().touch_cancel(1);
     /// ```
     pub fn touch_cancel(&mut self, id: u64) {
+        self.0.observe_input(|| Raw::Cancel(Contact::Touch(id)));
         self.0.screen.input.touch_cancel(id);
     }
 
@@ -559,6 +577,7 @@ impl TestScreen<'_> {
     /// game.screen().move_pointer(5.0, 0.0);
     /// ```
     pub fn move_pointer(&mut self, dx: f32, dy: f32) {
+        self.0.observe_input(|| Raw::Motion([dx, dy]));
         self.0.screen.input.pointer([dx, dy], dx);
     }
 
@@ -581,6 +600,7 @@ impl TestScreen<'_> {
     /// game.screen().pointer_captured(true);
     /// ```
     pub fn pointer_captured(&mut self, captured: bool) {
+        self.0.observe_input(|| Raw::Captured(captured));
         self.0.screen.input.captured(captured);
     }
 
@@ -593,7 +613,7 @@ impl TestScreen<'_> {
     /// ```
     pub fn pointer_click(&mut self, gesture_capture: bool) {
         if gesture_capture && self.0.capture_request() == Some(PointerCapture::Acquire) {
-            self.0.screen.input.captured(true);
+            self.pointer_captured(true);
         } else {
             self.key(Key::MouseLeft, true);
             self.key(Key::MouseLeft, false);
@@ -851,6 +871,7 @@ impl TestScreen<'_> {
             consumed: false,
         });
 
+        game.observe_input(|| Raw::Activate(id));
         let drawn = game.draw(0.0);
         let interface = game.screen.interface.get_mut();
         let action = interface.test_activation.take().expect("named action");

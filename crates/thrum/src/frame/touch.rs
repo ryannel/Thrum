@@ -152,6 +152,26 @@ impl Default for TouchState {
 }
 
 impl TouchState {
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn widget(&self, id: u64) -> Option<(&'static str, Option<&'static str>)> {
+        if self.stick.is_some_and(|s| s.contact == id) {
+            Some(("Touch::stick", None))
+        } else if let Some((_, index)) = self.button_contacts.iter().find(|(held, _)| *held == id) {
+            Some(("Touch::button", Some(self.buttons[*index].label)))
+        } else if self.drag.is_some_and(|(held, _)| held == id) {
+            Some(("Touch::drag_x", None))
+        } else if self.look.is_some_and(|(held, _)| held == id) {
+            Some(("Touch::look_x", None))
+        } else if self.tap_contact == Some(id) {
+            Some(("Touch::tap", None))
+        } else {
+            None
+        }
+    }
     pub(crate) fn set_viewport(&mut self, viewport: [f32; 2], insets: [f32; 4]) {
         let viewport = [viewport[0].max(1.0), viewport[1].max(1.0)];
         let insets = insets.map(|v| v.max(0.0));

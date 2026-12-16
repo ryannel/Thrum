@@ -30,6 +30,8 @@ use super::{Definition, Duration, Expiry, Landing, Names, SpawnCallback};
 
 #[cfg(feature = "multiplayer")]
 mod prediction;
+#[cfg(feature = "dev")]
+pub(crate) mod trace;
 #[cfg(feature = "multiplayer")]
 pub(crate) use prediction::ControllerRules;
 
@@ -1162,14 +1164,36 @@ impl Program {
         call: &mut Call<'_, '_, '_>,
     ) -> Result {
         if !rule.active(&self.names, &call.candidate.state, elapsed, self.rate) {
+            #[cfg(feature = "dev")]
+            if let Some(trace) = &mut call.candidate.trace {
+                trace.skip(
+                    if !rule.phases.is_empty()
+                        && !rule.allows_phase(call.candidate.state.phase.map(|index| {
+                            self.names.0[call.candidate.state.scene].phase_values[index].any()
+                        }))
+                    {
+                        "inactive_phase"
+                    } else {
+                        "cadence"
+                    },
+                );
+            }
             return Ok(());
         }
         for condition in &rule.conditions {
             if !condition.evaluate(call.candidate.attempt, |invocation| {
                 self.invoke(invocation, stage, call)
             })? {
+                #[cfg(feature = "dev")]
+                if let Some(trace) = &mut call.candidate.trace {
+                    trace.skip("condition_false");
+                }
                 return Ok(());
             }
+        }
+        #[cfg(feature = "dev")]
+        if let Some(trace) = &mut call.candidate.trace {
+            trace.ran(call.player.map(|(p, _)| p.seat()));
         }
         call.marked_reader = rule.even_when_paused;
         #[cfg(feature = "dev")]
@@ -2123,7 +2147,12 @@ fn dispatch(
     {
         profile.begin_tick(candidate.state.scene);
     }
-    authority.program.execute(
+    #[cfg(feature = "dev")]
+    if let Some(mut trace) = candidate.trace.take() {
+        trace.start(&step, slot, &world.read(), candidate);
+        candidate.trace = Some(trace);
+    }
+    let outcome = authority.program.execute(
         authority,
         &mut step,
         &mut Call {
@@ -2139,7 +2168,16 @@ fn dispatch(
             #[cfg(feature = "dev")]
             profile: authority.profile.as_ref().filter(|profile| profile.active),
         },
-    )
+    );
+    #[cfg(feature = "dev")]
+    if let Some(mut trace) = candidate.trace.take() {
+        if matches!(*step, Step::Manual) {
+            trace.actions = candidate.state.input.trace_fields();
+        }
+        trace.after(&world.read(), candidate, &slot.bindings);
+        candidate.trace = Some(trace);
+    }
+    outcome
 }
 
 fn set_phase(candidate: &mut Candidate, phase: Option<usize>) {

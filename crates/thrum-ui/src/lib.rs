@@ -6,8 +6,8 @@ mod input;
 mod text;
 mod tree;
 pub use input::{
-    Button, ButtonState, Contact, Direction, Event, Held, InputLayout, Intent, Routed, Router,
-    Scope, TextSource,
+    Button, ButtonState, Contact, Direction, Disposition, Event, Held, InputLayout, Intent, Routed,
+    Router, Routing, Scope, TextSource,
 };
 pub use text::{Alignment, Elision, RunGlyph, TextError, TextOptions, TextRun};
 pub use tree::{

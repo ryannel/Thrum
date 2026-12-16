@@ -216,7 +216,7 @@ impl Resources {
         self.0.iter().filter(|slot| slot.active)
     }
 
-    #[cfg(feature = "multiplayer")]
+    #[cfg(any(feature = "dev", feature = "multiplayer"))]
     pub(crate) fn value(&self, kind: TypeId) -> Option<&dyn Value> {
         self.active()
             .find(|slot| slot.value.id() == kind)
@@ -309,6 +309,8 @@ impl PartialEq for Resources {
 }
 
 trait EventsBuffer: Send + Sync {
+    #[cfg(feature = "dev")]
+    fn read_new(&self, from: usize) -> Vec<serde_json::Value>;
     fn len(&self) -> usize;
     fn clear(&mut self);
     fn as_any(&self) -> &dyn Any;
@@ -321,6 +323,10 @@ trait EventsBuffer: Send + Sync {
 }
 
 impl<E: Event> EventsBuffer for Vec<E> {
+    #[cfg(feature = "dev")]
+    fn read_new(&self, from: usize) -> Vec<serde_json::Value> {
+        self.iter().skip(from).map(Data::dev_read).collect()
+    }
     fn len(&self) -> usize {
         self.len()
     }
@@ -367,6 +373,13 @@ impl<E: Event> EventsBuffer for Vec<E> {
 pub(crate) struct EventBuffers(Vec<(TypeId, Box<dyn EventsBuffer>)>);
 
 impl EventBuffers {
+    #[cfg(feature = "dev")]
+    pub(crate) fn emitted(&self, kind: TypeId, from: usize) -> Vec<serde_json::Value> {
+        self.0
+            .iter()
+            .find(|(id, _)| *id == kind)
+            .map_or_else(Vec::new, |(_, e)| e.read_new(from))
+    }
     #[cfg(feature = "multiplayer")]
     pub(crate) fn select(&self, mut keep: impl FnMut(TypeId, usize) -> bool) -> Self {
         Self(
@@ -748,6 +761,8 @@ pub(crate) type LiveDirectory = Arc<Vec<(Entity, Handle)>>;
 
 #[derive(Default)]
 pub(crate) struct Candidate {
+    #[cfg(feature = "dev")]
+    pub(crate) trace: Option<Box<crate::scene::RuleTrace>>,
     pub(crate) attempt: u64,
     pub(crate) state: State,
     pub(crate) space: Mutex<crate::space::SpaceRows>,
@@ -899,6 +914,11 @@ impl TickGame for Authority {
         candidate: &mut Candidate,
         tick: u64,
     ) -> Result {
+        #[cfg(feature = "dev")]
+        if let Some(mut trace) = candidate.trace.take() {
+            trace.barrier(world, candidate, self.program.spatial_bindings());
+            candidate.trace = Some(trace);
+        }
         for &entity in &candidate.retired_entities {
             for seat in 0..crate::player::SEAT_COUNT {
                 if let Some(occupant) = candidate.state.roster.occupant(seat)

@@ -939,250 +939,267 @@ thrum-engine	space::path::tests::follow_storage_record	cpu	feature:thrum-engine:
 thrum-engine	space::query::tests::tick_start_nearest_and_sweep_share_layer_selected_candidates	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/space/query.rs
 thrum-engine	transform::rotation::tests::rotation_keeps_the_legacy_yaw_bytes_and_round_trips_tilt_exactly	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/transform/rotation.rs
 thrum-engine	transform::rotation::tests::rotation_refuses_invalid_yaw_and_zero_quaternion	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/transform/rotation.rs
-thrum-engine::it	arrivals::arriving_players_and_bots_land_with_their_children_and_events	cpu	workspace	crates/thrum/tests/arrivals.rs
-thrum-engine::it	arrivals::every_departure_from_the_same_seat_keeps_its_value_for_the_tick	cpu	workspace	crates/thrum/tests/arrivals.rs
-thrum-engine::it	arrivals::expiry_respawn_lands_before_the_next_expiry_rule	cpu	workspace	crates/thrum/tests/arrivals.rs
-thrum-engine::it	arrivals::phase_entry_respawn_lands_before_the_following_rule	cpu	workspace	crates/thrum/tests/arrivals.rs
-thrum-engine::it	carried_rider::carry_and_step_share_one_tick_and_another_origin_starts_over	cpu	workspace	crates/thrum/tests/carried_rider.rs
-thrum-engine::it	content_fields::authored_world_values_reach_a_rule	cpu	workspace	crates/thrum/tests/content_fields.rs
-thrum-engine::it	family::detaching_a_3d_origin_preserves_the_encoding	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	family::detaching_before_retirement_keeps_the_child_eligible_for_despawn	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	family::disable_and_enable_respect_pending_retirement	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	family::keep_world_uses_the_parent_pose_that_commits	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	family::prefab_under_lands_at_the_next_rule	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	family::structure_and_transform_components_follow_call_order	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	family::the_parent_changes_the_digest_with_identical_components	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	family::transforms_and_barriers_replay_bit_for_bit	cpu	workspace	crates/thrum/tests/family.rs
-thrum-engine::it	feature_closure::a_game_without_default_features_has_no_pad_dependency	cpu	workspace	crates/thrum/tests/feature_closure.rs
-thrum-engine::it	feature_closure::multiplayer_is_opt_in_and_does_not_require_a_renderer	cpu	workspace	crates/thrum/tests/feature_closure.rs
-thrum-engine::it	feature_closure::the_dev_feature_uses_no_extra_native_dependency_and_only_a_shared_browser_clock	cpu	workspace	crates/thrum/tests/feature_closure.rs
-thrum-engine::it	feature_closure::the_three_feature_sets_admit_only_their_own_runtime_dependencies	cpu	workspace	crates/thrum/tests/feature_closure.rs
-thrum-engine::it	followed_moves::an_early_stop_keeps_its_rest_for_the_remainder_of_the_tick	cpu	workspace	crates/thrum/tests/followed_moves.rs
-thrum-engine::it	followed_moves::the_slide_hits_only_the_watch_on_its_timed_wall_leg	cpu	workspace	crates/thrum/tests/followed_moves.rs
-thrum-engine::it	frame_events::a_dropped_picture_consumes_events_and_keeps_its_burst_for_submission	cpu	workspace	crates/thrum/tests/frame_events.rs
-thrum-engine::it	frame_events::first_picture_after_a_scene_change_counts_only_that_scenes_missed_events	cpu	workspace	crates/thrum/tests/frame_events.rs
-thrum-engine::it	frame_events::first_picture_after_rewind_counts_overrun_on_the_replacement_branch	cpu	workspace	crates/thrum/tests/frame_events.rs
-thrum-engine::it	frame_events::frame_reads_entry_once_and_receives_replacement_tick_after_rewind	cpu	workspace	crates/thrum/tests/frame_events.rs
-thrum-engine::it	frame_events::the_current_scene_delivers_its_own_arrival_once_on_entry_and_after_stepping	cpu	workspace	crates/thrum/tests/frame_events.rs
-thrum-engine::it	frame_state::drawing_prunes_clip_dressing_for_despawned_entities	cpu	workspace	crates/thrum/tests/frame_state.rs
-thrum-engine::it	frame_state::frame_pose_includes_height_and_the_short_turn_between_committed_poses	cpu	workspace	crates/thrum/tests/frame_state.rs
-thrum-engine::it	frame_state::frame_pose_reports_a_cut_once_without_discarding_interpolation	cpu	workspace	crates/thrum/tests/frame_state.rs
-thrum-engine::it	frame_state::frame_queries_newest_components_and_samples_pose_between_publications	cpu	workspace	crates/thrum/tests/frame_state.rs
-thrum-engine::it	frame_state::frame_time_samples_the_published_game_clock_and_keeps_dressing_local	cpu	workspace	crates/thrum/tests/frame_state.rs
-thrum-engine::it	held_answers::a_held_entry_request_closes_unread_when_the_during_filter_skips_wave	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::a_marked_reader_cannot_take_a_reply_from_a_previous_paused_tick	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::a_marked_reader_gets_only_the_fresh_answer_when_old_and_new_are_pending	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::a_paused_phase_boundary_only_holds_the_player_who_answered	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::a_reader_in_the_ended_phase_misses_the_due_tick_and_reports_the_loss_once	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::a_registered_reader_that_does_not_take_the_reply_cannot_hide_its_notice	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::a_still_open_default_hand_keeps_the_reply_for_the_next_reader_tick	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::an_answer_admitted_under_pause_is_awarded_once_on_resume_at_or_before_its_deadline	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::an_unfiltered_reader_gets_the_held_phase_answer_once_on_resume	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::first_replies_at_or_after_deadline_or_after_phase_end_never_award	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::the_successor_hand_is_dealt_in_the_tick_the_unread_front_closes	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	held_answers::unmarked_phase_entry_runs_without_taking_a_paused_answer	cpu	workspace	crates/thrum/tests/held_answers.rs
-thrum-engine::it	input::a_sent_heading_is_fixed_in_the_action_and_held_through_neutral_frames	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::an_away_seat_can_be_driven_as_a_bot_until_the_person_returns	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::between_tick_bots_cannot_take_a_reserved_players_seat	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::between_tick_bots_use_the_highest_unreserved_free_seat	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::bots_use_high_seats_and_people_can_replace_them	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::characters_control_possession_and_seat_identity_follow_the_roster	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::composed_player_values_follow_joins_departures_and_seat_reuse	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::departed_input_cannot_change_the_new_stays_buttons_or_frame_loss	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::ordered_phase_controls_respawn_and_away_removal	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	input::repeated_neutral_and_returning_frames_count_presses_once	cpu	workspace	crates/thrum/tests/input.rs
-thrum-engine::it	level_contacts::a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::a_move_can_exclude_its_own_collider	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::a_parented_teleport_sweeps_the_composed_path_after_the_cut	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::box_and_circle_land_slide_and_cross_one_way_from_below	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::box_and_circle_report_both_impacts_on_a_simultaneous_landing	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::fixed_segment_and_tile_span_preserve_query_geometry	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::long_drop_ends_at_rest_on_solid_floor	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::ray_and_motion_choose_the_earliest_layer_and_teleport_starts_at_its_destination	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::rays_enter_the_solid_union_at_tile_and_map_joins	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::segment_rays_report_the_entered_face_in_either_endpoint_order	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_contacts::tiled_face_rays_match_the_same_rect_at_a_row_join	cpu	workspace	crates/thrum/tests/level_contacts.rs
-thrum-engine::it	level_content::a_fixture_reaches_a_manual_rule_through_the_same_catalog	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::an_unknown_field_names_its_nearest_declared_field	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::an_unknown_variant_names_its_nearest_declared_variant	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::arrays_tuples_and_sides_load_and_nested_validators_run_after_reference_binding	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::authored_world_values_reach_rules_and_level_queries	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::only_fixture_ids_referenced_by_starting_data_have_to_resolve	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::refuses_raw_float_fields	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_content::validates_types_glyphs_records_and_cross_record_references	cpu	workspace	crates/thrum/tests/level_content.rs
-thrum-engine::it	level_depth::a_level_sweep_distinguishes_arrival_touching_and_starting_inside	cpu	workspace	crates/thrum/tests/level_depth.rs
-thrum-engine::it	level_depth::a_move_inside_a_wall_slides_or_leaves_without_a_push	cpu	workspace	crates/thrum/tests/level_depth.rs
-thrum-engine::it	level_depth::a_tiled_face_uses_the_exterior_for_all_three_contact_kinds	cpu	workspace	crates/thrum/tests/level_depth.rs
-thrum-engine::it	level_depth::correction_at_a_concave_corner_clears_both_tile_runs	cpu	workspace	crates/thrum/tests/level_depth.rs
-thrum-engine::it	level_identity::fields_and_list_entries_have_distinct_wall_positions	cpu	workspace	crates/thrum/tests/level_identity.rs
-thrum-engine::it	level_identity::the_drawing_sheet_changes_the_digest_and_shares_collision	cpu	workspace	crates/thrum/tests/level_identity.rs
-thrum-engine::it	level_pieces::a_resource_keeps_the_level_mark_through_rewind	cpu	workspace	crates/thrum/tests/level_pieces.rs
-thrum-engine::it	level_pieces::edits_land_atomically_and_are_restored_by_rewind	cpu	workspace	crates/thrum/tests/level_pieces.rs
-thrum-engine::it	menu_requests::a_manual_scene_entry_retires_the_previous_screens_pending_request	cpu	workspace	crates/thrum/tests/menu_requests.rs
-thrum-engine::it	menu_requests::a_refused_request_names_the_acceptance_and_keeps_the_world	cpu	workspace	crates/thrum/tests/menu_requests.rs
-thrum-engine::it	menu_requests::the_admitting_tick_enters_the_scene_with_the_values_and_leaves_the_pause	cpu	workspace	crates/thrum/tests/menu_requests.rs
-thrum-engine::it	menu_requests::the_first_request_wins_and_already_pending_activations_do_not_reach_the_destination	cpu	workspace	crates/thrum/tests/menu_requests.rs
-thrum-engine::it	mistakes::compiler_names_forbidden_world_fields_and_missing_first_default	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes::disjoint_queries_can_read_or_write_the_same_component_type	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes::optional_writers_share_empty_cells_and_lend_present_disjoint_rows	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes::runtime_rejects_query_aliasing_when_the_component_set_exists	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes::runtime_reports_unknown_component_capacity_single_scene_and_rule_failure	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes::startup_names_missing_resources_and_repeated_declarations	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes::startup_resource_aliasing_checks_through_parameter_structs	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes::the_registered_runtime_refuses_non_finite_starting_and_entering_values	cpu	workspace	crates/thrum/tests/mistakes.rs
-thrum-engine::it	mistakes_input::activating_a_phase_revalidates_characters_for_its_control	cpu	workspace	crates/thrum/tests/mistakes_input.rs
-thrum-engine::it	mistakes_input::an_insert_making_a_character_match_its_query_refuses_the_tick	cpu	workspace	crates/thrum/tests/mistakes_input.rs
-thrum-engine::it	mistakes_input::compile_time_input_mistakes_name_the_cause_and_repair	cpu	workspace	crates/thrum/tests/mistakes_input.rs
-thrum-engine::it	mistakes_input::filtered_control_keeps_ownership_atomic_on_a_refused_tick	cpu	workspace	crates/thrum/tests/mistakes_input.rs
-thrum-engine::it	mistakes_input::startup_checks_capacity_unique_spawn_and_control_projections	cpu	workspace	crates/thrum/tests/mistakes_input.rs
-thrum-engine::it	mistakes_prefabs::a_missing_named_part_refuses_the_prefab_tick	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::invalid_family_edits_leave_the_tick_and_places_unchanged	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::linked_declaration_from_an_unused_block_is_refused_at_startup	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::linked_declaration_used_as_a_base_is_refused_at_startup	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::linked_declaration_used_as_a_part_is_refused_at_startup	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::linked_declaration_with_a_defined_sibling_is_refused_at_startup	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::other_spawn_overrides_do_not_satisfy_required_inputs	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::prefab_components_are_checked_against_rule_parameters_at_startup	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::required_input_is_a_compile_error	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::startup_overlap_includes_disabled_ancestors	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	mistakes_prefabs::tuple_part_overlap_names_the_owning_prefab	cpu	workspace	crates/thrum/tests/mistakes_prefabs.rs
-thrum-engine::it	modal_input::a_context_free_choice_does_not_take_the_player_walk_stick	cpu	workspace	crates/thrum/tests/modal_input.rs
-thrum-engine::it	modal_input::a_modal_takes_navigation_and_releases_then_restores_the_play_context	cpu	workspace	crates/thrum/tests/modal_input.rs
-thrum-engine::it	modal_input::directional_keys_hold_the_focus_at_both_ends_of_a_modal	cpu	workspace	crates/thrum/tests/modal_input.rs
-thrum-engine::it	numbers::a_float_literal_alone_cannot_initialize_a_num	cpu	workspace	crates/thrum/tests/numbers.rs
-thrum-engine::it	numbers::a_free_angle_scaled_parent_keeps_the_child_within_one_thousandth	cpu	workspace	crates/thrum/tests/numbers.rs
-thrum-engine::it	numbers::angle_and_rotation_agree_with_the_xy_and_xz_axes	cpu	workspace	crates/thrum/tests/numbers.rs
-thrum-engine::it	numbers::keep_world_preserves_pitch_as_well_as_yaw	cpu	workspace	crates/thrum/tests/numbers.rs
-thrum-engine::it	numbers::the_numbers_page_compiles_with_the_written_values	cpu	workspace	crates/thrum/tests/numbers.rs
-thrum-engine::it	numbers::three_dimensional_facing_responds_to_rise_and_fall_and_eases_across_heading_wrap	cpu	workspace	crates/thrum/tests/numbers.rs
-thrum-engine::it	offer_answers::a_person_and_bot_land_in_seat_order_across_a_phase_and_invalid_replies_award_nothing	cpu	workspace	crates/thrum/tests/offer_answers.rs
-thrum-engine::it	offer_answers::a_tied_vote_reports_the_first_listed_choice_and_the_waiting_seat	cpu	workspace	crates/thrum/tests/offer_answers.rs
-thrum-engine::it	offer_answers::expired_at_opening_neither_accepts_a_bot_answer_nor_blocks_the_next_hand	cpu	workspace	crates/thrum/tests/offer_answers.rs
-thrum-engine::it	offer_hands::a_bad_choices_with_does_not_commit_its_tick	cpu	workspace	crates/thrum/tests/offer_hands.rs
-thrum-engine::it	offer_hands::a_joiner_is_dealt_their_own_hand	cpu	workspace	crates/thrum/tests/offer_hands.rs
-thrum-engine::it	offer_hands::a_named_function_is_kept_with_each_queued_offer	cpu	workspace	crates/thrum/tests/offer_hands.rs
-thrum-engine::it	offer_hands::startup_refuses_unnameable_foreign_and_path_colliding_dealers	cpu	workspace	crates/thrum/tests/offer_hands.rs
-thrum-engine::it	pad_input::a_pause_menu_is_walked_by_d_pad_and_stick_while_the_walk_stick_is_suppressed	cpu	workspace	crates/thrum/tests/pad_input.rs
-thrum-engine::it	pad_input::a_remapped_pad_button_is_kept_across_a_restart	cpu	workspace	crates/thrum/tests/pad_input.rs
-thrum-engine::it	pad_input::a_trigger_presses_past_half_travel_and_fills_an_axis_by_its_travel	cpu	workspace	crates/thrum/tests/pad_input.rs
-thrum-engine::it	pad_input::keys_and_pad_bound_to_the_same_actions_give_rules_the_same_values	cpu	workspace	crates/thrum/tests/pad_input.rs
-thrum-engine::it	pad_input::rumble_reaches_a_connected_pad_and_nothing_without_one	cpu	workspace	crates/thrum/tests/pad_input.rs
-thrum-engine::it	pad_input::sensitivity_and_inversion_turn_stick_and_mouse_look_and_are_kept_across_a_restart	cpu	workspace	crates/thrum/tests/pad_input.rs
-thrum-engine::it	pad_input::the_device_and_prompts_follow_the_last_input	cpu	workspace	crates/thrum/tests/pad_input.rs
-thrum-engine::it	one_way_platform::landing_supports_the_next_step	cpu	workspace	crates/thrum/tests/one_way_platform.rs
-thrum-engine::it	ownership::choosing_children_and_querying_their_owner	cpu	workspace	crates/thrum/tests/ownership.rs
-thrum-engine::it	ownership::optional_query_items_and_intersected_visibility	cpu	workspace	crates/thrum/tests/ownership.rs
-thrum-engine::it	ownership::ownership_and_visibility_follow_rank_changes_between_rules	cpu	workspace	crates/thrum/tests/ownership.rs
-thrum-engine::it	ownership::spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch	cpu	workspace	crates/thrum/tests/ownership.rs
-thrum-engine::it	ownership::under_yields_distinct_mutable_rows_in_attachment_order	cpu	workspace	crates/thrum/tests/ownership.rs
-thrum-engine::it	placed_glyphs::a_glyph_callback_can_be_the_only_reader_of_an_action_map	cpu	workspace	crates/thrum/tests/placed_glyphs.rs
-thrum-engine::it	placed_glyphs::typed_glyph_spawns_keep_placement_order_through_replay_and_check_the_rules_module	cpu	workspace	crates/thrum/tests/placed_glyphs.rs
-thrum-engine::it	prefabs::defaults_variants_required_inputs_and_definition_children	cpu	workspace	crates/thrum/tests/prefabs.rs
-thrum-engine::it	prefabs::family_parameters_share_the_live_directory_without_allocating	cpu	workspace	crates/thrum/tests/prefabs.rs
-thrum-engine::it	queued_offers::hands_deal_against_prior_awards_and_rewind_with_the_world	cpu	workspace	crates/thrum/tests/queued_offers.rs
-thrum-engine::it	recorded_ticks::a_sketch_is_refused_with_the_step_to_check_its_rules	cpu	workspace	crates/thrum/tests/recorded_ticks.rs
-thrum-engine::it	recorded_ticks::replay_preserves_which_commands_arrived_together_and_empty_paused_ticks	cpu	workspace	crates/thrum/tests/recorded_ticks.rs
-thrum-engine::it	replay::a_panic_with_live_column_loans_restores_every_mutated_column	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::a_read_on_a_discarded_tick_leaves_the_next_draw_unchanged	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::both_seed_words_influence_named_draws_without_reordering_adjacent_ticks	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::derived_schema_uses_resolved_fields_in_nested_aliases	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::digest_changes_independently_for_world_fields_and_lives	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::digests_and_random_streams_replay	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::later_error_and_panic_abort_the_whole_tick_and_can_retry	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::loot_is_build_stable_and_has_one_stream_through_every_route	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::manual_reads_and_refusals_preserve_authority_and_history	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::named_manual_rules_and_scheduled_condition_have_independent_streams	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::portable_array_components_and_tuple_resources_rewind	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::random_conditions_and_lengths_share_their_harness_draws	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::random_refuses_closures_and_pointers_before_they_run	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::repeated_runs_count_inside_the_tick_and_replay_at_another_tick_and_seed	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::rollback_and_rewind_restore_the_exact_component_encoding	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::same_qualified_random_names_are_refused_at_startup_and_in_the_harness	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	replay::unchanged_component_replacements_keep_history_but_changed_encodings_reset_it	cpu	workspace	crates/thrum/tests/replay.rs
-thrum-engine::it	rules::a_group_reads_its_condition_once_at_its_written_position	cpu	workspace	crates/thrum/tests/rules.rs
-thrum-engine::it	rules::a_parallel_panic_restores_every_chunk_and_can_retry	cpu	workspace	crates/thrum/tests/rules.rs
-thrum-engine::it	rules::cadence_starts_after_the_first_interval	cpu	workspace	crates/thrum/tests/rules.rs
-thrum-engine::it	rules::edits_are_visible_at_the_next_rule_in_written_order	cpu	workspace	crates/thrum/tests/rules.rs
-thrum-engine::it	rules::four_entry_read_only_query_and_entity_single_use_the_reference_spelling	cpu	workspace	crates/thrum/tests/rules.rs
-thrum-engine::it	rules::manual_rule_commits_the_exact_resource_encoding	cpu	workspace	crates/thrum/tests/rules.rs
-thrum-engine::it	rules::parallel_query_matches_the_serial_loop	cpu	workspace	crates/thrum/tests/rules.rs
-thrum-engine::it	save_capture::menu_save_and_its_condition_cannot_change_the_committed_world	cpu	workspace	crates/thrum/tests/save_capture.rs
-thrum-engine::it	save_capture::startup_refuses_a_capture_outside_the_rules_module	cpu	workspace	crates/thrum/tests/save_capture.rs
-thrum-engine::it	save_capture::the_rule_capture_reads_the_committed_tick_and_only_its_type	cpu	workspace	crates/thrum/tests/save_capture.rs
-thrum-engine::it	save_kept::a_kept_type_must_list_the_required_spawn_component	cpu	workspace	crates/thrum/tests/save_kept.rs
-thrum-engine::it	save_kept::round_trip_the_kept_prefab_families_and_record_size	cpu	workspace	crates/thrum/tests/save_kept.rs
-thrum-engine::it	save_level::restored_coin_field_replaces_the_map_coins_but_not_its_other_glyphs_or_floor	cpu	workspace	crates/thrum/tests/save_level.rs
-thrum-engine::it	save_profile::replay_brings_its_own_progress_and_admitted_restore	cpu	workspace	crates/thrum/tests/save_profile.rs
-thrum-engine::it	save_profile::the_confirmed_local_progress_is_loaded_written_and_rewindable	cpu	workspace	crates/thrum/tests/save_profile.rs
-thrum-engine::it	save_restore::old_save_keeps_the_phase_deadline_timer_fractions_and_picture	cpu	workspace	crates/thrum/tests/save_restore.rs
-thrum-engine::it	save_restore::rejected_restores_do_not_escape_the_step_or_change_the_scene	cpu	workspace	crates/thrum/tests/save_restore.rs
-thrum-engine::it	save_restore::spent_and_due_clocks_are_distinct_after_restore	cpu	workspace	crates/thrum/tests/save_restore.rs
-thrum-engine::it	scenes::a_held_phase_request_belongs_to_its_scene_entry	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::computed_length_reads_the_old_phase_exit_before_the_new_phase_enter	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::due_transition_survives_multiple_entries_before_the_first_tick	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::every_phase_clock_capture_route_continues_for_120_ticks	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::first_request_wins_across_both_kinds_before_the_deadline	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::landing_requests_take_precedence_on_the_next_tick_and_replay	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::phase_entry_captures_both_forms_of_deadline_and_restores_both_expiries	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::resume_keeps_fixed_length_and_does_not_call_enter_or_expiry_again	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::resumed_phase_keeps_elapsed_precision_cadence_and_deadline	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::scene_transition_runs_hooks_clears_entities_and_restores_defaults	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::then_run_requests_the_next_scene_after_the_final_rule	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	scenes::timers_and_cooldowns_use_simulated_time	cpu	workspace	crates/thrum/tests/scenes.rs
-thrum-engine::it	screen_actions::a_disabled_modal_match_is_not_replaced_by_an_enabled_background_match	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::a_pending_key_can_remove_the_found_button_or_card_before_the_press	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::discard_does_not_make_a_new_button_searchable	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::discard_preserves_the_submitted_keyed_identity	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::duplicates_in_one_group_press_neither_button	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::escape_then_resume_needs_no_intervening_question	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::focused_enter_survives_a_missing_named_press	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::modal_blocks_a_button_behind_it	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::modal_lookup_distinguishes_blocked_and_absent_labels_and_keys	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::modal_wins_over_the_same_label_behind_it	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_actions::status_button_opens_a_modal_and_succeeds	cpu	workspace	crates/thrum/tests/screen_actions.rs
-thrum-engine::it	screen_commands::a_pausing_modal_admits_the_marked_command_and_the_other_waits	cpu	workspace	crates/thrum/tests/screen_commands.rs
-thrum-engine::it	screen_commands::an_admitted_command_survives_the_scene_request_that_releases_its_pause	cpu	workspace	crates/thrum/tests/screen_commands.rs
-thrum-engine::it	screen_commands::drawing_then_discarding_a_picture_does_not_discard_its_command	cpu	workspace	crates/thrum/tests/screen_commands.rs
-thrum-engine::it	screen_commands::the_command_budget_is_checked_before_the_first_tick	cpu	workspace	crates/thrum/tests/screen_commands.rs
-thrum-engine::it	screen_input::a_paused_tap_does_not_erase_a_pending_play_press	cpu	workspace	crates/thrum/tests/screen_input.rs
-thrum-engine::it	screen_input::a_shop_tap_is_not_counted_again_after_switching_to_play_before_the_tick	cpu	workspace	crates/thrum/tests/screen_input.rs
-thrum-engine::it	screen_input::contexts_suppress_held_keys_and_follow_mouse_capture	cpu	workspace	crates/thrum/tests/screen_input.rs
-thrum-engine::it	screen_input::local_pause_keeps_frames_running_without_leaking_play_edges	cpu	workspace	crates/thrum/tests/screen_input.rs
-thrum-engine::it	screen_input::replayed_pause_gates_shared_presses_before_the_next_step	cpu	workspace	crates/thrum/tests/screen_input.rs
-thrum-engine::it	screen_input::restored_pause_gates_shared_presses_before_the_next_step	cpu	workspace	crates/thrum/tests/screen_input.rs
-thrum-engine::it	screen_input::scene_context_is_active_before_its_first_input_sample	cpu	workspace	crates/thrum/tests/screen_input.rs
-thrum-engine::it	settings_panel::local_panel_frame_and_storage_share_one_value_without_a_world_change	cpu	workspace	crates/thrum/tests/settings_panel.rs
-thrum-engine::it	settings_panel::settings_with_the_same_group_keep_the_owner_of_each_control	cpu	workspace	crates/thrum/tests/settings_panel.rs
-thrum-engine::it	settings_panel::shared_panel_edits_are_tick_inputs_even_under_pause_and_replay	cpu	workspace	crates/thrum/tests/settings_panel.rs
-thrum-engine::it	settings_panel::the_compiler_keeps_screen_state_and_raw_floats_out_of_shared_rules	cpu	workspace	crates/thrum/tests/settings_panel.rs
-thrum-engine::it	solo_pause::empty_paused_ticks_advance_only_the_committed_tick	cpu	workspace	crates/thrum/tests/solo_pause.rs
-thrum-engine::it	solo_pause::paused_admission_runs_marked_rules_with_replayable_draws	cpu	workspace	crates/thrum/tests/solo_pause.rs
-thrum-engine::it	space::cell_size_changes_world_identity	cpu	workspace	crates/thrum/tests/space.rs
-thrum-engine::it	space::circle_queries_match_the_sim2d_owner	cpu	workspace	crates/thrum/tests/space.rs
-thrum-engine::it	space::current_and_tick_start_find_exact_rectangle_vertices	cpu	workspace	crates/thrum/tests/space.rs
-thrum-engine::it	space::failed_layer_rebuild_does_not_leak_positions_into_a_retry	cpu	workspace	crates/thrum/tests/space.rs
-thrum-engine::it	space::previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid	cpu	workspace	crates/thrum/tests/space.rs
-thrum-engine::it	space::spatial_results_use_layers_shapes_and_spawn_order	cpu	workspace	crates/thrum/tests/space.rs
-thrum-engine::it	sweeps::a_stomp_uses_the_remaining_motion_to_leave_the_target_clear	cpu	workspace	crates/thrum/tests/sweeps.rs
-thrum-engine::it	sweeps::contacts_follow_both_paths_and_report_closing_speed	cpu	workspace	crates/thrum/tests/sweeps.rs
-thrum-engine::it	sweeps::explicit_circle_sweep_reports_mover_centre_and_its_remaining_path	cpu	workspace	crates/thrum/tests/sweeps.rs
-thrum-engine::it	sweeps::later_contacts_allow_for_coordinate_and_fraction_rounding	cpu	workspace	crates/thrum/tests/sweeps.rs
-thrum-engine::it	sweeps::starting_contact_and_penetration_hold_towards_or_away	cpu	workspace	crates/thrum/tests/sweeps.rs
-thrum-engine::it	test_screen::an_ambiguous_activation_does_not_send_a_command	cpu	workspace	crates/thrum/tests/test_screen.rs
-thrum-engine::it	test_screen::each_pausing_modal_stops_the_clock_after_reentry_at_the_same_tick	cpu	workspace	crates/thrum/tests/test_screen.rs
-thrum-engine::it	test_screen::frame_params_keyed_activation_and_camera_ease_use_the_screen_clock	cpu	workspace	crates/thrum/tests/test_screen.rs
-thrum-engine::it	test_screen::ordinary_queries_and_actions_observe_local_changes_without_a_world_tick	cpu	workspace	crates/thrum/tests/test_screen.rs
-thrum-engine::it	test_screen::ordinary_queries_and_clicks_see_current_world_but_a_discard_keeps_the_old_submission	cpu	workspace	crates/thrum/tests/test_screen.rs
-thrum-engine::it	test_screen::ui_and_outbox_in_rules_explain_where_they_belong	cpu	workspace	crates/thrum/tests/test_screen.rs
-thrum-engine::it	tiled_geometry::queries_match_the_exterior	cpu	workspace	crates/thrum/tests/tiled_geometry.rs
-thrum-engine::it	touch_controls::drawn_button_presses_action_without_leaking_to_stick_or_look	cpu	workspace	crates/thrum/tests/touch_controls.rs
-thrum-engine::it	touch_controls::second_finger_on_the_stick_half_never_turns_heading	cpu	workspace	crates/thrum/tests/touch_controls.rs
-thrum-engine::it	touch_controls::stick_x_axis_scales_with_horizontal_thumb_drag_and_resets_on_lift	cpu	workspace	crates/thrum/tests/touch_controls.rs
-thrum-engine::it	touch_controls::thumb_places_stick_drags_to_edge_turns_with_second_finger_and_hides_on_lift	cpu	workspace	crates/thrum/tests/touch_controls.rs
-thrum-engine::it	touch_controls::touch_controls_stay_clear_of_safe_areas_across_rotations	cpu	workspace	crates/thrum/tests/touch_controls.rs
-thrum-engine::it	worked_examples::rockfall::the_score_travels_from_play_to_game_over	cpu	workspace	crates/thrum/tests/worked_examples.rs
-thrum-engine::it	worked_examples::swarm::the_wave_drops_a_gem_and_leaves_the_arena_clear	cpu	workspace	crates/thrum/tests/worked_examples.rs
+thrum-engine::it	arrivals::arriving_players_and_bots_land_with_their_children_and_events	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
+thrum-engine::it	arrivals::every_departure_from_the_same_seat_keeps_its_value_for_the_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
+thrum-engine::it	arrivals::expiry_respawn_lands_before_the_next_expiry_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
+thrum-engine::it	arrivals::phase_entry_respawn_lands_before_the_following_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
+thrum-engine::it	carried_rider::carry_and_step_share_one_tick_and_another_origin_starts_over	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/carried_rider.rs
+thrum-engine::it	content_fields::authored_world_values_reach_a_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/content_fields.rs
+thrum-engine::it	family::detaching_a_3d_origin_preserves_the_encoding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	family::detaching_before_retirement_keeps_the_child_eligible_for_despawn	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	family::disable_and_enable_respect_pending_retirement	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	family::keep_world_uses_the_parent_pose_that_commits	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	family::prefab_under_lands_at_the_next_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	family::structure_and_transform_components_follow_call_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	family::the_parent_changes_the_digest_with_identical_components	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	family::transforms_and_barriers_replay_bit_for_bit	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/family.rs
+thrum-engine::it	feature_closure::a_game_without_default_features_has_no_pad_dependency	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/feature_closure.rs
+thrum-engine::it	feature_closure::multiplayer_is_opt_in_and_does_not_require_a_renderer	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/feature_closure.rs
+thrum-engine::it	feature_closure::the_dev_feature_uses_no_extra_native_dependency_and_only_a_shared_browser_clock	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/feature_closure.rs
+thrum-engine::it	feature_closure::the_three_feature_sets_admit_only_their_own_runtime_dependencies	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/feature_closure.rs
+thrum-engine::it	followed_moves::an_early_stop_keeps_its_rest_for_the_remainder_of_the_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/followed_moves.rs
+thrum-engine::it	followed_moves::the_slide_hits_only_the_watch_on_its_timed_wall_leg	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/followed_moves.rs
+thrum-engine::it	frame_events::a_dropped_picture_consumes_events_and_keeps_its_burst_for_submission	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_events.rs
+thrum-engine::it	frame_events::first_picture_after_a_scene_change_counts_only_that_scenes_missed_events	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_events.rs
+thrum-engine::it	frame_events::first_picture_after_rewind_counts_overrun_on_the_replacement_branch	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_events.rs
+thrum-engine::it	frame_events::frame_reads_entry_once_and_receives_replacement_tick_after_rewind	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_events.rs
+thrum-engine::it	frame_events::the_current_scene_delivers_its_own_arrival_once_on_entry_and_after_stepping	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_events.rs
+thrum-engine::it	frame_state::drawing_prunes_clip_dressing_for_despawned_entities	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_state.rs
+thrum-engine::it	frame_state::frame_pose_includes_height_and_the_short_turn_between_committed_poses	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_state.rs
+thrum-engine::it	frame_state::frame_pose_reports_a_cut_once_without_discarding_interpolation	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_state.rs
+thrum-engine::it	frame_state::frame_queries_newest_components_and_samples_pose_between_publications	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_state.rs
+thrum-engine::it	frame_state::frame_time_samples_the_published_game_clock_and_keeps_dressing_local	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/frame_state.rs
+thrum-engine::it	held_answers::a_held_entry_request_closes_unread_when_the_during_filter_skips_wave	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::a_marked_reader_cannot_take_a_reply_from_a_previous_paused_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::a_marked_reader_gets_only_the_fresh_answer_when_old_and_new_are_pending	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::a_paused_phase_boundary_only_holds_the_player_who_answered	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::a_reader_in_the_ended_phase_misses_the_due_tick_and_reports_the_loss_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::a_registered_reader_that_does_not_take_the_reply_cannot_hide_its_notice	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::a_still_open_default_hand_keeps_the_reply_for_the_next_reader_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::an_answer_admitted_under_pause_is_awarded_once_on_resume_at_or_before_its_deadline	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::an_unfiltered_reader_gets_the_held_phase_answer_once_on_resume	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::first_replies_at_or_after_deadline_or_after_phase_end_never_award	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::the_successor_hand_is_dealt_in_the_tick_the_unread_front_closes	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	held_answers::unmarked_phase_entry_runs_without_taking_a_paused_answer	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/held_answers.rs
+thrum-engine::it	input::a_sent_heading_is_fixed_in_the_action_and_held_through_neutral_frames	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::an_away_seat_can_be_driven_as_a_bot_until_the_person_returns	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::between_tick_bots_cannot_take_a_reserved_players_seat	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::between_tick_bots_use_the_highest_unreserved_free_seat	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::bots_use_high_seats_and_people_can_replace_them	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::characters_control_possession_and_seat_identity_follow_the_roster	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::composed_player_values_follow_joins_departures_and_seat_reuse	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::departed_input_cannot_change_the_new_stays_buttons_or_frame_loss	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::ordered_phase_controls_respawn_and_away_removal	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input::repeated_neutral_and_returning_frames_count_presses_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input_trace_routing::an_older_held_contact_stays_suspended_through_the_opening_frame	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::disabled_and_slid_off_contacts_stay_with_the_modal	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::gameplay_suppression_explains_the_active_context_pause_and_mouse_gesture	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::key_and_local_write_do_not_change_recorded_authority	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::legacy_format_one_without_screen_events_preserves_every_digest	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::malformed_probe_and_wrong_tick_refuse	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::modal_offer_reply_is_attributed_to_the_accepting_rule	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::multi_touch_button_stick_heading_and_actual_inputs_reads	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::recorded_filter_keeps_other_actions_authoritative_and_pad_probe_admits_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::routes_a_modal_contact_after_reconstructing_the_frame_local_write	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_rules::every_skip_reason_stays_in_written_order	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::only_selected_tick_reports_each_write_and_action_reader	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::post_barrier_attribution_covers_structural_edits_level_events_and_phase_change	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::probe_matches_an_ordinary_step_and_legacy_input_is_identified	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::uninstrumented_prefix_adds_no_allocations_or_profile_work	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::warmed_ticks_have_the_same_cost_with_and_without_dev	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	level_contacts::a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::a_move_can_exclude_its_own_collider	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::a_parented_teleport_sweeps_the_composed_path_after_the_cut	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::box_and_circle_land_slide_and_cross_one_way_from_below	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::box_and_circle_report_both_impacts_on_a_simultaneous_landing	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::fixed_segment_and_tile_span_preserve_query_geometry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::long_drop_ends_at_rest_on_solid_floor	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::ray_and_motion_choose_the_earliest_layer_and_teleport_starts_at_its_destination	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::rays_enter_the_solid_union_at_tile_and_map_joins	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::segment_rays_report_the_entered_face_in_either_endpoint_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_contacts::tiled_face_rays_match_the_same_rect_at_a_row_join	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
+thrum-engine::it	level_content::a_fixture_reaches_a_manual_rule_through_the_same_catalog	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::an_unknown_field_names_its_nearest_declared_field	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::an_unknown_variant_names_its_nearest_declared_variant	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::arrays_tuples_and_sides_load_and_nested_validators_run_after_reference_binding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::authored_world_values_reach_rules_and_level_queries	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::only_fixture_ids_referenced_by_starting_data_have_to_resolve	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::refuses_raw_float_fields	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::validates_types_glyphs_records_and_cross_record_references	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_depth::a_level_sweep_distinguishes_arrival_touching_and_starting_inside	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_depth.rs
+thrum-engine::it	level_depth::a_move_inside_a_wall_slides_or_leaves_without_a_push	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_depth.rs
+thrum-engine::it	level_depth::a_tiled_face_uses_the_exterior_for_all_three_contact_kinds	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_depth.rs
+thrum-engine::it	level_depth::correction_at_a_concave_corner_clears_both_tile_runs	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_depth.rs
+thrum-engine::it	level_identity::fields_and_list_entries_have_distinct_wall_positions	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_identity.rs
+thrum-engine::it	level_identity::the_drawing_sheet_changes_the_digest_and_shares_collision	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_identity.rs
+thrum-engine::it	level_pieces::a_resource_keeps_the_level_mark_through_rewind	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_pieces.rs
+thrum-engine::it	level_pieces::edits_land_atomically_and_are_restored_by_rewind	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_pieces.rs
+thrum-engine::it	menu_requests::a_manual_scene_entry_retires_the_previous_screens_pending_request	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/menu_requests.rs
+thrum-engine::it	menu_requests::a_refused_request_names_the_acceptance_and_keeps_the_world	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/menu_requests.rs
+thrum-engine::it	menu_requests::the_admitting_tick_enters_the_scene_with_the_values_and_leaves_the_pause	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/menu_requests.rs
+thrum-engine::it	menu_requests::the_first_request_wins_and_already_pending_activations_do_not_reach_the_destination	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/menu_requests.rs
+thrum-engine::it	mistakes::compiler_names_forbidden_world_fields_and_missing_first_default	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes::disjoint_queries_can_read_or_write_the_same_component_type	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes::optional_writers_share_empty_cells_and_lend_present_disjoint_rows	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes::runtime_rejects_query_aliasing_when_the_component_set_exists	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes::runtime_reports_unknown_component_capacity_single_scene_and_rule_failure	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes::startup_names_missing_resources_and_repeated_declarations	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes::startup_resource_aliasing_checks_through_parameter_structs	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes::the_registered_runtime_refuses_non_finite_starting_and_entering_values	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes.rs
+thrum-engine::it	mistakes_input::activating_a_phase_revalidates_characters_for_its_control	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_input.rs
+thrum-engine::it	mistakes_input::an_insert_making_a_character_match_its_query_refuses_the_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_input.rs
+thrum-engine::it	mistakes_input::compile_time_input_mistakes_name_the_cause_and_repair	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_input.rs
+thrum-engine::it	mistakes_input::filtered_control_keeps_ownership_atomic_on_a_refused_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_input.rs
+thrum-engine::it	mistakes_input::startup_checks_capacity_unique_spawn_and_control_projections	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_input.rs
+thrum-engine::it	mistakes_prefabs::a_missing_named_part_refuses_the_prefab_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::invalid_family_edits_leave_the_tick_and_places_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::linked_declaration_from_an_unused_block_is_refused_at_startup	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::linked_declaration_used_as_a_base_is_refused_at_startup	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::linked_declaration_used_as_a_part_is_refused_at_startup	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::linked_declaration_with_a_defined_sibling_is_refused_at_startup	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::other_spawn_overrides_do_not_satisfy_required_inputs	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::prefab_components_are_checked_against_rule_parameters_at_startup	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::required_input_is_a_compile_error	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::startup_overlap_includes_disabled_ancestors	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	mistakes_prefabs::tuple_part_overlap_names_the_owning_prefab	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/mistakes_prefabs.rs
+thrum-engine::it	modal_input::a_context_free_choice_does_not_take_the_player_walk_stick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/modal_input.rs
+thrum-engine::it	modal_input::a_modal_takes_navigation_and_releases_then_restores_the_play_context	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/modal_input.rs
+thrum-engine::it	modal_input::directional_keys_hold_the_focus_at_both_ends_of_a_modal	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/modal_input.rs
+thrum-engine::it	numbers::a_float_literal_alone_cannot_initialize_a_num	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/numbers.rs
+thrum-engine::it	numbers::a_free_angle_scaled_parent_keeps_the_child_within_one_thousandth	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/numbers.rs
+thrum-engine::it	numbers::angle_and_rotation_agree_with_the_xy_and_xz_axes	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/numbers.rs
+thrum-engine::it	numbers::keep_world_preserves_pitch_as_well_as_yaw	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/numbers.rs
+thrum-engine::it	numbers::the_numbers_page_compiles_with_the_written_values	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/numbers.rs
+thrum-engine::it	numbers::three_dimensional_facing_responds_to_rise_and_fall_and_eases_across_heading_wrap	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/numbers.rs
+thrum-engine::it	offer_answers::a_person_and_bot_land_in_seat_order_across_a_phase_and_invalid_replies_award_nothing	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/offer_answers.rs
+thrum-engine::it	offer_answers::a_tied_vote_reports_the_first_listed_choice_and_the_waiting_seat	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/offer_answers.rs
+thrum-engine::it	offer_answers::expired_at_opening_neither_accepts_a_bot_answer_nor_blocks_the_next_hand	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/offer_answers.rs
+thrum-engine::it	offer_hands::a_bad_choices_with_does_not_commit_its_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/offer_hands.rs
+thrum-engine::it	offer_hands::a_joiner_is_dealt_their_own_hand	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/offer_hands.rs
+thrum-engine::it	offer_hands::a_named_function_is_kept_with_each_queued_offer	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/offer_hands.rs
+thrum-engine::it	offer_hands::startup_refuses_unnameable_foreign_and_path_colliding_dealers	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/offer_hands.rs
+thrum-engine::it	pad_input::a_pause_menu_is_walked_by_d_pad_and_stick_while_the_walk_stick_is_suppressed	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pad_input.rs
+thrum-engine::it	pad_input::a_remapped_pad_button_is_kept_across_a_restart	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pad_input.rs
+thrum-engine::it	pad_input::a_trigger_presses_past_half_travel_and_fills_an_axis_by_its_travel	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pad_input.rs
+thrum-engine::it	pad_input::keys_and_pad_bound_to_the_same_actions_give_rules_the_same_values	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pad_input.rs
+thrum-engine::it	pad_input::rumble_reaches_a_connected_pad_and_nothing_without_one	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pad_input.rs
+thrum-engine::it	pad_input::sensitivity_and_inversion_turn_stick_and_mouse_look_and_are_kept_across_a_restart	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pad_input.rs
+thrum-engine::it	pad_input::the_device_and_prompts_follow_the_last_input	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/pad_input.rs
+thrum-engine::it	one_way_platform::landing_supports_the_next_step	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/one_way_platform.rs
+thrum-engine::it	ownership::choosing_children_and_querying_their_owner	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ownership.rs
+thrum-engine::it	ownership::optional_query_items_and_intersected_visibility	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ownership.rs
+thrum-engine::it	ownership::ownership_and_visibility_follow_rank_changes_between_rules	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ownership.rs
+thrum-engine::it	ownership::spawning_under_a_parent_retired_in_the_same_rule_refuses_the_batch	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ownership.rs
+thrum-engine::it	ownership::under_yields_distinct_mutable_rows_in_attachment_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/ownership.rs
+thrum-engine::it	placed_glyphs::a_glyph_callback_can_be_the_only_reader_of_an_action_map	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/placed_glyphs.rs
+thrum-engine::it	placed_glyphs::typed_glyph_spawns_keep_placement_order_through_replay_and_check_the_rules_module	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/placed_glyphs.rs
+thrum-engine::it	prefabs::defaults_variants_required_inputs_and_definition_children	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/prefabs.rs
+thrum-engine::it	prefabs::family_parameters_share_the_live_directory_without_allocating	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/prefabs.rs
+thrum-engine::it	queued_offers::hands_deal_against_prior_awards_and_rewind_with_the_world	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/queued_offers.rs
+thrum-engine::it	recorded_ticks::a_sketch_is_refused_with_the_step_to_check_its_rules	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/recorded_ticks.rs
+thrum-engine::it	recorded_ticks::replay_preserves_which_commands_arrived_together_and_empty_paused_ticks	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/recorded_ticks.rs
+thrum-engine::it	replay::a_panic_with_live_column_loans_restores_every_mutated_column	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::a_read_on_a_discarded_tick_leaves_the_next_draw_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::both_seed_words_influence_named_draws_without_reordering_adjacent_ticks	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::derived_schema_uses_resolved_fields_in_nested_aliases	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::digest_changes_independently_for_world_fields_and_lives	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::digests_and_random_streams_replay	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::later_error_and_panic_abort_the_whole_tick_and_can_retry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::loot_is_build_stable_and_has_one_stream_through_every_route	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::manual_reads_and_refusals_preserve_authority_and_history	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::named_manual_rules_and_scheduled_condition_have_independent_streams	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::portable_array_components_and_tuple_resources_rewind	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::random_conditions_and_lengths_share_their_harness_draws	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::random_refuses_closures_and_pointers_before_they_run	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::repeated_runs_count_inside_the_tick_and_replay_at_another_tick_and_seed	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::rollback_and_rewind_restore_the_exact_component_encoding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::same_qualified_random_names_are_refused_at_startup_and_in_the_harness	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	replay::unchanged_component_replacements_keep_history_but_changed_encodings_reset_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/replay.rs
+thrum-engine::it	rules::a_group_reads_its_condition_once_at_its_written_position	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/rules.rs
+thrum-engine::it	rules::a_parallel_panic_restores_every_chunk_and_can_retry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/rules.rs
+thrum-engine::it	rules::cadence_starts_after_the_first_interval	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/rules.rs
+thrum-engine::it	rules::edits_are_visible_at_the_next_rule_in_written_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/rules.rs
+thrum-engine::it	rules::four_entry_read_only_query_and_entity_single_use_the_reference_spelling	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/rules.rs
+thrum-engine::it	rules::manual_rule_commits_the_exact_resource_encoding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/rules.rs
+thrum-engine::it	rules::parallel_query_matches_the_serial_loop	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/rules.rs
+thrum-engine::it	save_capture::menu_save_and_its_condition_cannot_change_the_committed_world	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_capture.rs
+thrum-engine::it	save_capture::startup_refuses_a_capture_outside_the_rules_module	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_capture.rs
+thrum-engine::it	save_capture::the_rule_capture_reads_the_committed_tick_and_only_its_type	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_capture.rs
+thrum-engine::it	save_kept::a_kept_type_must_list_the_required_spawn_component	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_kept.rs
+thrum-engine::it	save_kept::round_trip_the_kept_prefab_families_and_record_size	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_kept.rs
+thrum-engine::it	save_level::restored_coin_field_replaces_the_map_coins_but_not_its_other_glyphs_or_floor	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_level.rs
+thrum-engine::it	save_profile::replay_brings_its_own_progress_and_admitted_restore	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_profile.rs
+thrum-engine::it	save_profile::the_confirmed_local_progress_is_loaded_written_and_rewindable	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_profile.rs
+thrum-engine::it	save_restore::old_save_keeps_the_phase_deadline_timer_fractions_and_picture	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_restore.rs
+thrum-engine::it	save_restore::rejected_restores_do_not_escape_the_step_or_change_the_scene	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_restore.rs
+thrum-engine::it	save_restore::spent_and_due_clocks_are_distinct_after_restore	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/save_restore.rs
+thrum-engine::it	scenes::a_held_phase_request_belongs_to_its_scene_entry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::computed_length_reads_the_old_phase_exit_before_the_new_phase_enter	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::due_transition_survives_multiple_entries_before_the_first_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::every_phase_clock_capture_route_continues_for_120_ticks	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::first_request_wins_across_both_kinds_before_the_deadline	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::landing_requests_take_precedence_on_the_next_tick_and_replay	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::phase_entry_captures_both_forms_of_deadline_and_restores_both_expiries	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::resume_keeps_fixed_length_and_does_not_call_enter_or_expiry_again	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::resumed_phase_keeps_elapsed_precision_cadence_and_deadline	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::scene_transition_runs_hooks_clears_entities_and_restores_defaults	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::then_run_requests_the_next_scene_after_the_final_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	scenes::timers_and_cooldowns_use_simulated_time	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes.rs
+thrum-engine::it	screen_actions::a_disabled_modal_match_is_not_replaced_by_an_enabled_background_match	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::a_pending_key_can_remove_the_found_button_or_card_before_the_press	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::discard_does_not_make_a_new_button_searchable	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::discard_preserves_the_submitted_keyed_identity	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::duplicates_in_one_group_press_neither_button	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::escape_then_resume_needs_no_intervening_question	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::focused_enter_survives_a_missing_named_press	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::modal_blocks_a_button_behind_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::modal_lookup_distinguishes_blocked_and_absent_labels_and_keys	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::modal_wins_over_the_same_label_behind_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_actions::status_button_opens_a_modal_and_succeeds	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_actions.rs
+thrum-engine::it	screen_commands::a_pausing_modal_admits_the_marked_command_and_the_other_waits	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_commands.rs
+thrum-engine::it	screen_commands::an_admitted_command_survives_the_scene_request_that_releases_its_pause	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_commands.rs
+thrum-engine::it	screen_commands::drawing_then_discarding_a_picture_does_not_discard_its_command	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_commands.rs
+thrum-engine::it	screen_commands::the_command_budget_is_checked_before_the_first_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_commands.rs
+thrum-engine::it	screen_input::a_paused_tap_does_not_erase_a_pending_play_press	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	screen_input::a_shop_tap_is_not_counted_again_after_switching_to_play_before_the_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	screen_input::contexts_suppress_held_keys_and_follow_mouse_capture	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	screen_input::local_pause_keeps_frames_running_without_leaking_play_edges	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	screen_input::replayed_pause_gates_shared_presses_before_the_next_step	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	screen_input::restored_pause_gates_shared_presses_before_the_next_step	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	screen_input::scene_context_is_active_before_its_first_input_sample	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/screen_input.rs
+thrum-engine::it	settings_panel::local_panel_frame_and_storage_share_one_value_without_a_world_change	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/settings_panel.rs
+thrum-engine::it	settings_panel::settings_with_the_same_group_keep_the_owner_of_each_control	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/settings_panel.rs
+thrum-engine::it	settings_panel::shared_panel_edits_are_tick_inputs_even_under_pause_and_replay	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/settings_panel.rs
+thrum-engine::it	settings_panel::the_compiler_keeps_screen_state_and_raw_floats_out_of_shared_rules	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/settings_panel.rs
+thrum-engine::it	solo_pause::empty_paused_ticks_advance_only_the_committed_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/solo_pause.rs
+thrum-engine::it	solo_pause::paused_admission_runs_marked_rules_with_replayable_draws	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/solo_pause.rs
+thrum-engine::it	space::cell_size_changes_world_identity	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
+thrum-engine::it	space::circle_queries_match_the_sim2d_owner	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
+thrum-engine::it	space::current_and_tick_start_find_exact_rectangle_vertices	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
+thrum-engine::it	space::failed_layer_rebuild_does_not_leak_positions_into_a_retry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
+thrum-engine::it	space::previous_edits_and_tick_start_are_visible_and_unchanged_layers_share_the_grid	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
+thrum-engine::it	space::spatial_results_use_layers_shapes_and_spawn_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space.rs
+thrum-engine::it	sweeps::a_stomp_uses_the_remaining_motion_to_leave_the_target_clear	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs
+thrum-engine::it	sweeps::contacts_follow_both_paths_and_report_closing_speed	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs
+thrum-engine::it	sweeps::explicit_circle_sweep_reports_mover_centre_and_its_remaining_path	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs
+thrum-engine::it	sweeps::later_contacts_allow_for_coordinate_and_fraction_rounding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs
+thrum-engine::it	sweeps::starting_contact_and_penetration_hold_towards_or_away	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sweeps.rs
+thrum-engine::it	test_screen::an_ambiguous_activation_does_not_send_a_command	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
+thrum-engine::it	test_screen::each_pausing_modal_stops_the_clock_after_reentry_at_the_same_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
+thrum-engine::it	test_screen::frame_params_keyed_activation_and_camera_ease_use_the_screen_clock	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
+thrum-engine::it	test_screen::ordinary_queries_and_actions_observe_local_changes_without_a_world_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
+thrum-engine::it	test_screen::ordinary_queries_and_clicks_see_current_world_but_a_discard_keeps_the_old_submission	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
+thrum-engine::it	test_screen::ui_and_outbox_in_rules_explain_where_they_belong	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/test_screen.rs
+thrum-engine::it	tiled_geometry::queries_match_the_exterior	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/tiled_geometry.rs
+thrum-engine::it	touch_controls::drawn_button_presses_action_without_leaking_to_stick_or_look	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
+thrum-engine::it	touch_controls::second_finger_on_the_stick_half_never_turns_heading	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
+thrum-engine::it	touch_controls::stick_x_axis_scales_with_horizontal_thumb_drag_and_resets_on_lift	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
+thrum-engine::it	touch_controls::thumb_places_stick_drags_to_edge_turns_with_second_finger_and_hides_on_lift	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
+thrum-engine::it	touch_controls::touch_controls_stay_clear_of_safe_areas_across_rotations	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/touch_controls.rs
+thrum-engine::it	worked_examples::rockfall::the_score_travels_from_play_to_game_over	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/worked_examples.rs
+thrum-engine::it	worked_examples::swarm::the_wave_drops_a_gem_and_leaves_the_arena_clear	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/worked_examples.rs
 thrum-fixtures	mixed_field::day_cycle::tests::authored_rendered_hour_does_not_move_with_tick_fraction	cpu	workspace	crates/thrum-fixtures/src/mixed_field/day_cycle.rs
 thrum-fixtures	mixed_field::day_cycle::tests::committed_day_has_continuous_sunrise_noon_sunset_and_night	cpu	workspace	crates/thrum-fixtures/src/mixed_field/day_cycle.rs
 thrum-fixtures	mixed_field::day_cycle::tests::equatorial_basis_follows_sun_and_preserves_the_pole_across_wrap	cpu	workspace	crates/thrum-fixtures/src/mixed_field/day_cycle.rs
@@ -2309,6 +2326,7 @@ thrum-ui::layout_properties	nested_boxes_are_deterministic_contained_and_never_o
 thrum-ui::layout_properties	random_edits_match_fresh_layout_and_rebuild_only_what_is_dirty	cpu	workspace	crates/thrum-ui/tests/layout_properties.rs
 thrum-ui::routing	a_direction_pressed_before_arming_is_handed_back_if_still_down	cpu	workspace	crates/thrum-ui/tests/routing.rs
 thrum-ui::routing	direction_and_stick_resume_but_the_choice_contact_does_not	cpu	workspace	crates/thrum-ui/tests/routing.rs
+thrum-ui::routing	disposition_observes_without_consuming_or_moving_focus	cpu	workspace	crates/thrum-ui/tests/routing.rs
 thrum-ui::routing	generated_interleavings_match_the_game_contacts_after_every_event	cpu	workspace	crates/thrum-ui/tests/routing.rs
 thrum-ui::routing	losing_focus_cancels_the_button_and_drops_late_releases	cpu	workspace	crates/thrum-ui/tests/routing.rs
 thrum-ui::stage_display_modes	interface_white_is_sdr_white_at_every_admitted_headroom	device	workspace	crates/thrum-ui/tests/stage_display_modes.rs
@@ -3127,18 +3145,18 @@ thrum-cli::it	sound_catalog::a_store_cooked_with_other_layers_refuses_startup	cp
 thrum-cli::it	sound_catalog::wav_and_ogg_sounds_and_a_four_layer_track_are_typed_constants	cpu	workspace	tools/thrum-cli/tests/sound_catalog.rs
 thrum-engine	game::assets::tests::a_catalog_with_a_tiled_sheet_sounds_and_music_reads_whole	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/assets.rs
 thrum-engine	game::multiplayer::harness::tests::sound::a_predicted_hit_sound_plays_once_through_confirmation	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/sound.rs
-thrum-engine::it	feature_closure::sound_is_on_by_default_and_a_game_without_it_links_no_audio_crate	cpu	workspace	crates/thrum/tests/feature_closure.rs
-thrum-engine::it	sound_mix::a_layer_comes_in_a_minute_after_the_start_from_the_minute_frame_and_fades_on_time	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::a_placed_sound_is_louder_near_the_camera_and_panned_to_its_side	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::a_predicted_event_sound_is_not_played_again_on_host_confirmation	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::a_voice_limit_keeps_four_and_drops_the_rest_until_a_voice_ends	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::an_entity_sound_follows_spawn_despawn_disable_enable_shown_and_pause	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::an_event_sound_is_heard_once	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::forty_short_plays_are_all_heard_without_overlapping	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::mix_is_a_local_setting_that_reaches_the_mix_in_the_same_picture_and_persists	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::mix_starts_at_its_defaults_with_empty_storage	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::music_cross_fades_and_the_same_track_again_does_not_restart	cpu	workspace	crates/thrum/tests/sound_mix.rs
-thrum-engine::it	sound_mix::the_compiler_keeps_the_mix_out_of_rules	cpu	workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	feature_closure::sound_is_on_by_default_and_a_game_without_it_links_no_audio_crate	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/feature_closure.rs
+thrum-engine::it	sound_mix::a_layer_comes_in_a_minute_after_the_start_from_the_minute_frame_and_fades_on_time	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::a_placed_sound_is_louder_near_the_camera_and_panned_to_its_side	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::a_predicted_event_sound_is_not_played_again_on_host_confirmation	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::a_voice_limit_keeps_four_and_drops_the_rest_until_a_voice_ends	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::an_entity_sound_follows_spawn_despawn_disable_enable_shown_and_pause	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::an_event_sound_is_heard_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::forty_short_plays_are_all_heard_without_overlapping	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::mix_is_a_local_setting_that_reaches_the_mix_in_the_same_picture_and_persists	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::mix_starts_at_its_defaults_with_empty_storage	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::music_cross_fades_and_the_same_track_again_does_not_restart	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
+thrum-engine::it	sound_mix::the_compiler_keeps_the_mix_out_of_rules	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
 thrum-nav::it	change::a_gate_a_fifth_of_the_radius_inside_a_tile_edge_changes_it_and_its_neighbour	cpu	workspace	crates/thrum-nav/tests/change.rs
 thrum-nav::it	change::a_gate_in_the_middle_of_a_tile_changes_that_tile_alone	cpu	workspace	crates/thrum-nav/tests/change.rs
 thrum-nav::it	change::the_tiles_of_a_level_cover_the_gates	cpu	workspace	crates/thrum-nav/tests/change.rs

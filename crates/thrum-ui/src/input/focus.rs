@@ -181,11 +181,16 @@ pub(super) fn contains(layout: &InputLayout, id: NodeId, point: [f64; 2]) -> boo
         .any(|control| control.id == id && in_hit_box(control, point))
 }
 
+pub(super) fn hit_edges(control: &Control, axis: usize) -> [f64; 2] {
+    let padding = (44.0 - control.bounds.size[axis]).max(0.0) * 0.5;
+    let start = control.bounds.origin[axis] - padding;
+    let end = control.bounds.origin[axis] + control.bounds.size[axis] + padding;
+    [start, end]
+}
+
 fn in_hit_box(control: &Control, point: [f64; 2]) -> bool {
     (0..2).all(|axis| {
-        let padding = (44.0 - control.bounds.size[axis]).max(0.0) * 0.5;
-        let start = control.bounds.origin[axis] - padding;
-        let end = control.bounds.origin[axis] + control.bounds.size[axis] + padding;
+        let [start, end] = hit_edges(control, axis);
         (start..=end).contains(&point[axis])
     })
 }

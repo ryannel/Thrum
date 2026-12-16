@@ -11,7 +11,7 @@ use super::{EventCursor, FrameArgument, FrameContext, MakeValue};
 /// assert_ne!(SHOP, thrum::InputContext::PLAY);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct InputContext(&'static str);
+pub struct InputContext(pub(crate) &'static str);
 
 impl InputContext {
     /// The initial context for a shared action map.
@@ -172,7 +172,7 @@ pub(crate) struct ScreenInput {
     look_raw: f64,
     pub(crate) touch: super::touch::TouchState,
     pub(crate) physical: bool,
-    context: InputContext,
+    pub(crate) context: InputContext,
     epoch: u64,
     paused: bool,
     captured: bool,
@@ -739,7 +739,7 @@ impl<'a> DeviceInput<'a> {
         self.with_field::<A>(name, bindings, |field| value.restore_device(field, self));
     }
 
-    fn with_field<A: 'static>(
+    pub(crate) fn with_field<A: 'static>(
         &self,
         name: &'static str,
         bindings: &[&str],
@@ -913,6 +913,15 @@ pub trait BoundField {
     }
 }
 
+pub(crate) fn button_key(binding: &str) -> &str {
+    match binding {
+        "Mouse :: LEFT" | "Mouse::LEFT" => "MouseLeft",
+        "Mouse :: RIGHT" | "Mouse::RIGHT" => "MouseRight",
+        "Mouse :: MIDDLE" | "Mouse::MIDDLE" => "MouseMiddle",
+        key => key.rsplit_once("::").map_or("", |(_, key)| key.trim()),
+    }
+}
+
 impl BoundField for Button {
     #[cfg(feature = "dev")]
     fn restore_device(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
@@ -935,13 +944,7 @@ impl BoundField for Button {
             } else if let Some(pad) = super::pad::Pad::parse(binding) {
                 input.pad_button(pad)
             } else {
-                let name = match *binding {
-                    "Mouse :: LEFT" | "Mouse::LEFT" => "MouseLeft",
-                    "Mouse :: RIGHT" | "Mouse::RIGHT" => "MouseRight",
-                    "Mouse :: MIDDLE" | "Mouse::MIDDLE" => "MouseMiddle",
-                    key => key.rsplit_once("::").map_or("", |(_, key)| key.trim()),
-                };
-                input.key(name)
+                input.key(button_key(binding))
             };
             count += if input.at_tick {
                 state.ticks
@@ -963,6 +966,18 @@ impl BoundField for Button {
     }
 }
 
+pub(crate) fn axis_keys(binding: &str) -> Option<[&'static str; 2]> {
+    Some(
+        match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
+            Some("A_D") => ["A", "D"],
+            Some("LEFT_RIGHT") => ["Left", "Right"],
+            Some("W_S") => ["S", "W"],
+            Some("UP_DOWN") => ["Down", "Up"],
+            _ => return None,
+        },
+    )
+}
+
 impl BoundField for Axis {
     fn sample(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
         let mut value = Num::ZERO;
@@ -979,17 +994,23 @@ impl BoundField for Axis {
                 value += input.pad_axis(pad);
                 continue;
             }
-            let pair = match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
-                Some("A_D") => ["A", "D"],
-                Some("LEFT_RIGHT") => ["Left", "Right"],
-                Some("W_S") => ["S", "W"],
-                Some("UP_DOWN") => ["Down", "Up"],
-                _ => continue,
+            let Some(pair) = axis_keys(binding) else {
+                continue;
             };
             value += input.axis(pair[0], pair[1]);
         }
         *self = Self::of(value);
     }
+}
+
+pub(crate) fn stick_keys(binding: &str) -> Option<[&'static str; 4]> {
+    Some(
+        match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
+            Some("WASD") => ["A", "D", "S", "W"],
+            Some("ARROWS") => ["Left", "Right", "Down", "Up"],
+            _ => return None,
+        },
+    )
 }
 
 impl BoundField for Stick {
@@ -1004,10 +1025,8 @@ impl BoundField for Stick {
                 value += input.pad_stick(pad);
                 continue;
             }
-            let axes = match binding.rsplit_once("::").map(|(_, name)| name.trim()) {
-                Some("WASD") => ["A", "D", "S", "W"],
-                Some("ARROWS") => ["Left", "Right", "Down", "Up"],
-                _ => continue,
+            let Some(axes) = stick_keys(binding) else {
+                continue;
             };
             value += crate::vec2(input.axis(axes[0], axes[1]), input.axis(axes[2], axes[3]));
         }
@@ -1032,7 +1051,11 @@ impl BoundField for Heading {
 /// #[derive(LocalActions)] struct Menu { #[bind(Key::Escape)] pub close: Button }
 /// fn closes(menu: MyInput<Menu>) -> bool { menu.close.pressed }
 /// ```
-pub struct MyInput<'a, A>(&'a A, super::pad::Device);
+pub struct MyInput<'a, A>(
+    &'a A,
+    super::pad::Device,
+    #[cfg(feature = "dev")] Option<&'a super::HandlerTrace>,
+);
 
 impl<A> MyInput<'_, A> {
     /// The kind of device this player last used: keys, a pad or touch.
@@ -1051,6 +1074,13 @@ impl<A> Deref for MyInput<'_, A> {
     type Target = A;
 
     fn deref(&self) -> &A {
+        #[cfg(feature = "dev")]
+        if let Some(trace) = self.2 {
+            trace
+                .lock()
+                .expect("frame trace")
+                .push(serde_json::json!({"input_read":std::any::type_name::<A>()}));
+        }
         self.0
     }
 }
@@ -1075,7 +1105,12 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
         _: &EventCursor,
     ) -> crate::Result<Self::Item<'a>> {
         scratch.sample(&DeviceInput::frame::<A>(context.input));
-        Ok(MyInput(scratch, context.input.device))
+        Ok(MyInput(
+            scratch,
+            context.input.device,
+            #[cfg(feature = "dev")]
+            context.trace,
+        ))
     }
 }
 

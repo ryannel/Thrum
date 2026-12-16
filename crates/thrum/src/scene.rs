@@ -19,6 +19,8 @@ pub use players::{PlayerLine, PlayerSpawn, SpawnCallback};
 #[cfg(feature = "multiplayer")]
 pub(crate) use program::ControllerRules;
 pub(crate) use program::Program;
+#[cfg(feature = "dev")]
+pub(crate) use program::trace::RuleTrace;
 
 macro_rules! example {
     ($description:literal, $($code:literal),+ $(,)?) => {

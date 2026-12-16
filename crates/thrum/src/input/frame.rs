@@ -217,7 +217,7 @@ impl OfferedFrame {
 #[derive(Clone, Copy)]
 pub(crate) struct Map {
     id: TypeId,
-    name: &'static str,
+    pub(crate) name: &'static str,
     bits: usize,
     bytes: usize,
     #[cfg(feature = "multiplayer")]
@@ -288,6 +288,42 @@ impl PartialEq for Maps {
 }
 
 impl Maps {
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn trace_bindings(
+        &self,
+        screen: &ScreenInput,
+        matches: impl Fn(&str) -> bool,
+    ) -> Vec<serde_json::Value> {
+        let mut rows = Vec::new();
+        for (map, values) in &self.maps {
+            values.bindings(screen, &mut |field, source| {
+                if matches(source) {
+                    rows.push(
+                        serde_json::json!({"map":map.name,"field":field,"source":source,
+                        "active":screen.context.0,"required":map.capture.0.map(|ctx|ctx.0),
+                        "enabled": screen.binding_epoch(map.capture.0).is_some()}),
+                    );
+                }
+            });
+        }
+        rows
+    }
+    #[cfg(feature = "dev")]
+    pub(crate) fn trace_fields(&self) -> serde_json::Value {
+        let mut rows = serde_json::Map::new();
+        for (map, values) in &self.maps {
+            for (seat, player) in self.players.iter().enumerate() {
+                if player.is_some() {
+                    rows.insert(format!("{seat}/{}", map.name), values.fields(seat));
+                }
+            }
+        }
+        rows.into()
+    }
     #[cfg(feature = "multiplayer")]
     pub(crate) fn controller(&self, player: Player) -> Self {
         let seat = player.seat();
@@ -566,6 +602,14 @@ impl Maps {
 }
 
 trait MapValues: Send + Sync {
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    fn bindings(&self, screen: &ScreenInput, visit: &mut dyn FnMut(&str, &str));
+    #[cfg(feature = "dev")]
+    fn fields(&self, seat: usize) -> serde_json::Value;
     #[cfg(feature = "dev")]
     fn dev_control(
         &mut self,
@@ -613,6 +657,25 @@ impl<A: Actions> Default for Values<A> {
 }
 
 impl<A: Actions> MapValues for Values<A> {
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    fn bindings(&self, screen: &ScreenInput, visit: &mut dyn FnMut(&str, &str)) {
+        let device = DeviceInput::tick::<A>(screen);
+        for field in A::FIELDS {
+            device.with_field::<A>(field.name, field.bindings, |effective| {
+                for source in effective.bindings {
+                    visit(field.name, source);
+                }
+            });
+        }
+    }
+    #[cfg(feature = "dev")]
+    fn fields(&self, seat: usize) -> serde_json::Value {
+        self.admitted[seat].dev_read()
+    }
     #[cfg(feature = "dev")]
     fn dev_control(
         &mut self,

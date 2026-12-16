@@ -11,6 +11,13 @@ use crate::{
     runtime::{State, Value, ValueRef},
 };
 
+#[cfg(all(
+    feature = "dev",
+    feature = "ui",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+mod trace;
+
 const FORMAT: u32 = 1;
 const STREAM: &[u8] = b"THRUM RUN 1\n";
 
@@ -101,6 +108,8 @@ struct Committed {
     tick: u64,
     digest: u64,
     input: Input,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    screen_events: Vec<super::screen_events::Observation>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -489,6 +498,7 @@ impl TestGame {
                 "start recording before changing the game",
             ));
         }
+        self.screen_events.clear();
         self.recording = Some(Recording(RecordedRun {
             format: FORMAT,
             rules: rules.into(),
@@ -536,6 +546,7 @@ impl TestGame {
     )]
     pub(super) fn record_commit(&mut self, input: Input) -> Result {
         let entry = Committed {
+            screen_events: std::mem::take(&mut self.screen_events),
             tick: self.runtime.tick(),
             digest: self.digest(),
             input,

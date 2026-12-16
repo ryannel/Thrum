@@ -685,6 +685,8 @@ pub struct Inputs<'a, A: Actions> {
     roster: &'a Roster,
     values: &'a [A; SEAT_COUNT],
     idle: &'a A,
+    #[cfg(feature = "dev")]
+    read: Option<&'a std::sync::atomic::AtomicU8>,
 }
 
 impl<A: Actions> Inputs<'_, A> {
@@ -697,6 +699,10 @@ impl<A: Actions> Inputs<'_, A> {
     /// ```
     pub fn of(&self, player: Player) -> &A {
         if self.roster.get(player).is_some() {
+            #[cfg(feature = "dev")]
+            if let Some(read) = self.read {
+                read.fetch_or(1 << player.seat(), std::sync::atomic::Ordering::Relaxed);
+            }
             &self.values[player.seat()]
         } else {
             self.idle
@@ -738,6 +744,8 @@ impl<A: Actions> Inputs<'_, A> {
 /// let _: <Inputs<'static, Controls> as Param>::State = Default::default();
 /// ```
 pub struct InputRead<A> {
+    #[cfg(feature = "dev")]
+    read: Option<std::sync::atomic::AtomicU8>,
     values: [A; SEAT_COUNT],
     idle: A,
     roster: Roster,
@@ -748,6 +756,8 @@ impl<A: Default> Default for InputRead<A> {
         Self {
             values: std::array::from_fn(|_| A::default()),
             idle: A::default(),
+            #[cfg(feature = "dev")]
+            read: None,
             roster: Roster::default(),
         }
     }
@@ -768,6 +778,15 @@ unsafe impl<A: Actions> Param for Inputs<'_, A> {
     }
 
     fn read(state: &mut Self::State, context: &ReadContext<'_>) -> Result {
+        #[cfg(feature = "dev")]
+        {
+            state.read = context
+                .candidate
+                .trace
+                .as_ref()
+                .filter(|_| !context.candidate.state.paused())
+                .map(|_| std::sync::atomic::AtomicU8::new(0));
+        }
         state.roster.clone_from(&context.candidate.state.roster);
         for (seat, value) in state.values.iter_mut().enumerate() {
             if context.candidate.state.paused() {
@@ -784,7 +803,21 @@ unsafe impl<A: Actions> Param for Inputs<'_, A> {
             roster: &state.roster,
             values: &state.values,
             idle: &state.idle,
+            #[cfg(feature = "dev")]
+            read: state.read.as_ref(),
         }
+    }
+
+    #[cfg(feature = "dev")]
+    fn write(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
+        if let (Some(read), Some(trace)) = (state.read.take(), &mut context.candidate.trace) {
+            for seat in 0..SEAT_COUNT {
+                if read.load(std::sync::atomic::Ordering::Relaxed) & (1 << seat) != 0 {
+                    trace.read(std::any::type_name::<A>(), seat);
+                }
+            }
+        }
+        Ok(())
     }
 }
 

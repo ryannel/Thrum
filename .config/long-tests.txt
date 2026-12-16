@@ -61,4 +61,4 @@ thrum-clouds features=thrum-render/creation-counters capabilities_gpu
 
 thrum-transport features=native,conditioner lib it # Conditioner timing and loss, and ticket pinning on loopback.
 
-thrum-engine features=multiplayer,dev lib
+thrum-engine features=multiplayer,dev lib it

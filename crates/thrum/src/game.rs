@@ -50,6 +50,7 @@ pub(crate) mod restart;
 mod rules_module;
 pub(crate) mod save;
 mod screen;
+mod screen_events;
 mod settings;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
@@ -568,6 +569,7 @@ impl Game {
         let sampler = input::Sampler::new(authority.program.input.clone());
         let mut game = TestGame {
             restart_warning,
+            screen_events: Vec::new(),
             recording: None,
             #[cfg(all(feature = "play", target_os = "macos"))]
             recorded_file: None,
@@ -875,6 +877,7 @@ impl TestSetup {
 #[doc = harness_example!("The headless game harness, stepped by a test without a window.", "let _: &mut thrum::TestGame = &mut game;", "game.step().unwrap();")]
 pub struct TestGame {
     pub(crate) restart_warning: Option<String>,
+    screen_events: Vec<screen_events::Observation>,
     recording: Option<Recording>,
     #[cfg(all(feature = "play", target_os = "macos"))]
     recorded_file: Option<recording::Stream>,

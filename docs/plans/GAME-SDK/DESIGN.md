@@ -9007,12 +9007,15 @@ rule-set identity, world digest or `SESSION` wire packets:
   `#[serde(default, skip_serializing_if = "Vec::is_empty")] screen_events: Vec<RecordedScreenEvent>`, capturing
   timestamped raw screen inputs (key press/release, pad button/axis/stick, pointer move/down/up, touch
   down/move/up with `(x, y)` and viewport size) observed prior to that committed tick during `dev`, `--record`
-  and `TestScreen` runs.
+  and `TestScreen` runs. The ordered observations also include frame samples, viewport and safe-area changes,
+  and submission boundaries. A skipped picture still runs local handlers. Only a submitted picture replaces
+  the interface used for hit testing. Multiple pictures can precede one tick, and a tick can have no picture.
+  Reconstructing one artificial picture per tick would change focus, held contacts and local writes.
 - Existing Format 1 recordings without `screen_events` load unchanged, and `screen_events` never participate in
   world digests or multiplayer packets.
 - In addition, `thrum trace` and `thrum mcp`'s `trace_input` accept an optional `--input <spec>` probe (for
   example `key:Space`, `pad:South`, `click:420,260` or `touch:180,640` with viewport dimensions) that either
-  filters the recorded `screen_events` at tick `T` or evaluates that raw probe against the exact reconstructed
+  follows a matching press and its contact in the recorded `screen_events` at tick `T` or evaluates that raw probe against the exact reconstructed
   interface and world state at the start of tick `T` on *any* D1 recording (including headless input-only
   recordings and WP30/WP90 image-rooted reload recordings).
 - Every `dev` session also retains a bounded in-memory recording buffer from launch (or from the latest reload's
@@ -9062,7 +9065,10 @@ The trace produces one structured JSON report (and concise human summary on the 
    - Walks `Program`'s flat schedule at tick `T` in written order, recording for every rule whether it **ran**
      or was **skipped** (`paused`, `inactive_phase`, `cadence`, `condition_false`) and whether it **read the
      traced input** (`Inputs<A>`, `control` function `&A`, `Commands<C>` or `Offers::accept` matching Stage 1's
-     seat, action, command or offer reply).
+     seat, action, command or offer reply). A rule receives a typed Rust map. Tracing observes each seat
+     borrowed through `Inputs::of` (including iterator reads) or supplied to a control function and identifies
+     the selected contact's effective bindings on that map. It cannot observe an arbitrary Rust field load.
+     Command and offer readers are identified from the messages taken at that rule.
    - Across `Program`'s post-rule barrier, diffs only the components and resources in that rule's `Signature`
      write set plus its staged structural `Changes` (`spawn`, `despawn`, `insert`, `remove`, `enable`/`disable`,
      `set_parent`, `Events<E>`, phase/scene transitions, `LevelMut2d` piece and tile edits in WP91, and
@@ -9073,9 +9079,10 @@ The trace produces one structured JSON report (and concise human summary on the 
    - Always computes a deterministic CPU **semantic screen diff** comparing frame extraction at `T - 1` and `T`
      (at interpolation fraction `1.0`): in WP91 over the 2D/UI/audio surface (`Camera2d` pose/projection
      `before -> after`; extracted sprites, 2D shapes and tiles added, removed or moved with entity, prefab,
-     asset/frame, world position and projected screen bounds; interface tree diffs for modals opened/closed,
+     asset/frame, world position and projected screen bounds using the cook's grid, pivot and units),
+     interface tree diffs for modals opened/closed,
      focused node, control text/enabled changes and active `InputContext`; and emitted `Shown<Sound>`, `Audio`
-     or pad rumble requests), extended in WP4 to 3D scenes (`Camera3d` pose/projection and moving entity or
+     or pad rumble requests, extended in WP4 to 3D scenes (`Camera3d` pose/projection and moving entity or
      stationary `scene.place` `Model`s with world and projected screen bounds) and in WP16 to `Level3d` pieces.
    - When `--pictures <dir>` (CLI) or `pictures: true` (`thrum mcp` `trace_input`) is requested on Mac
      (`offscreen` Metal) or Chrome (`chrome-webgpu`), renders and captures tick `T - 1` and tick `T` at

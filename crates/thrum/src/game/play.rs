@@ -1,6 +1,6 @@
 // platform-only tests: the allocation comparison submits frames on Metal.
 #[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]
-mod hosted;
+pub(super) mod hosted;
 #[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]
 mod hosted_assets;
 #[cfg(target_os = "ios")]

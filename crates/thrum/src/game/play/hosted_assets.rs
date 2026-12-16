@@ -67,22 +67,12 @@ impl AssetReader {
         Some(row)
     }
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "the elapsed clip loop selects a bounded nonnegative frame"
-    )]
     pub(super) fn clip_frame(
         &self,
         asset: crate::ClipAsset,
         elapsed: f32,
     ) -> Option<SpriteFrameSelection> {
-        let clip = self.catalog.clips.get(&asset.id)?;
-        if clip.frames.is_empty() {
-            return None;
-        }
-        let index = (elapsed * clip.fps).floor() as usize % clip.frames.len();
-        self.selection(&clip.frames[index])
+        self.selection(self.catalog.clips.get(&asset.id)?.frame(elapsed)?)
     }
 }
 

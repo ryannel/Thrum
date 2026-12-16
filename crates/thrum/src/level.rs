@@ -52,6 +52,18 @@ pub(crate) struct Recipe {
 }
 
 impl Recipe {
+    #[cfg(feature = "dev")]
+    pub(crate) fn trace_pieces(&self) -> serde_json::Value {
+        self.pieces
+            .iter()
+            .map(|p| {
+                (
+                    p.id.0.to_string(),
+                    serde_json::json!({"solid":p.solid.dev_read(),"sheet":p.sheet.as_deref()}),
+                )
+            })
+            .collect()
+    }
     #[cfg(any(
         all(test, feature = "multiplayer"),
         all(

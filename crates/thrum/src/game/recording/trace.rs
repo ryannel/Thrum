@@ -1,0 +1,423 @@
+//! Reconstruct local presentation independently of authoritative tick admission.
+mod picture;
+mod probe;
+use super::{Game, Recording, TestGame, TickInputs, verify};
+use crate::{
+    Error, Result,
+    game::{
+        play::hosted::interface::Display,
+        screen_events::{Observation, ScreenEvent as Raw},
+    },
+    scene::RuleTrace,
+};
+use serde_json::{Value, json};
+use std::time::Duration;
+
+struct Screen {
+    assets: crate::game::assets::Assets,
+    display: Display,
+    extent: [u32; 2],
+    now: Duration,
+    routes: Vec<Value>,
+}
+
+fn invalid_tick(tick: u64) -> Error {
+    Error::refused(
+        "T0901",
+        format!("tick {tick}"),
+        "outside the committed recording",
+        "Select a committed tick after the recording root.",
+    )
+}
+
+fn incompatible() -> Error {
+    Error::refused(
+        "T0902",
+        "recording",
+        "incompatible rules digest",
+        "Trace with the matching game build.",
+    )
+}
+
+impl Game {
+    /// Explain a recorded tick as JSON. An unmatched probe replaces the local
+    /// device sample in an isolated replay. The original recording is unchanged.
+    ///
+    /// ```
+    /// fn inspect(game: thrum::Game, run: thrum::Recording) -> thrum::Result<String> {
+    ///     game.trace_input(run, 1, Some("key:Space"), [960, 540])
+    /// }
+    /// ```
+    /// # Errors
+    /// The recording, requested tick, viewport or probe is invalid, or the game refused the step.
+    pub fn trace_input(
+        self,
+        run: Recording,
+        tick: u64,
+        input: Option<&str>,
+        viewport: [u32; 2],
+    ) -> Result<String> {
+        let report = self.trace_report(run, tick, input, viewport)?;
+        Ok(report.to_string())
+    }
+
+    pub(in crate::game) fn trace_report(
+        self,
+        run: Recording,
+        tick: u64,
+        input: Option<&str>,
+        viewport: [u32; 2],
+    ) -> Result<Value> {
+        if self.__rules_digest() != Some(run.0.rules.as_str()) {
+            return Err(incompatible());
+        }
+        if !run.0.ticks.iter().any(|entry| entry.tick == tick) {
+            return Err(invalid_tick(tick));
+        }
+        let assets = self
+            .description
+            .rules_module
+            .map(crate::game::assets::Assets::load)
+            .transpose()?
+            .unwrap_or_default();
+        let mut game = self.open_recording(run)?;
+        let replay = game.playback.take().ok_or_else(|| invalid_tick(tick))?;
+        Prepared::new(&mut game, replay, assets, tick, input, viewport)?.finish(&mut game)
+    }
+}
+
+/// A trace pauses here for an optional submission of T - 1. The input and
+/// original digest belong to the same entry in the ordinary D1 replay.
+pub(in crate::game) struct Prepared {
+    screen: Screen,
+    input: TickInputs,
+    expected: u64,
+    events: Vec<Observation>,
+    split: usize,
+    probe: Option<Vec<Raw>>,
+    before: Value,
+}
+
+impl Prepared {
+    pub(in crate::game) fn finish(mut self, game: &mut TestGame) -> Result<Value> {
+        self.screen.target(
+            game,
+            self.input,
+            self.expected,
+            &self.events[self.split..],
+            self.probe.as_deref(),
+            &self.before,
+        )
+    }
+
+    pub(in crate::game) fn new(
+        game: &mut TestGame,
+        replay: super::Playback,
+        assets: crate::game::assets::Assets,
+        tick: u64,
+        input: Option<&str>,
+        viewport: [u32; 2],
+    ) -> Result<Self> {
+        if !replay.compare {
+            return Err(incompatible());
+        }
+        let probe = input.map(|s| probe::parse(s, viewport)).transpose()?;
+        let mut screen = Screen::new(viewport, assets)?;
+        game.screen()
+            .touch_viewport(viewport.map(|n| n as f32), [0.0; 4]);
+        for entry in replay.remaining {
+            if game.committed_tick().checked_add(1) != Some(entry.tick) {
+                return Err(invalid_tick(entry.tick));
+            }
+            let admitted = entry.input.decode(game)?;
+            if entry.tick == tick {
+                let events = entry.screen_events;
+                let split = screen.before(game, &events)?;
+                return Ok(Prepared {
+                    before: screen.snapshot(game),
+                    screen,
+                    input: admitted,
+                    expected: entry.digest,
+                    events,
+                    split,
+                    probe,
+                });
+            }
+            screen.events(game, &entry.screen_events, false, None)?;
+            game.step_admitted(&admitted)?;
+            verify(game, true, entry.tick, entry.digest)?;
+            game.sampler.resume(&game.authority.state.input);
+            if !game.authority.state.paused() || admitted.time_step {
+                game.screen.input.finish_tick();
+            }
+            if game
+                .screen
+                .outbox
+                .get_mut()
+                .front()
+                .is_some_and(|m| admitted.frames[m.player.seat()].fresh())
+            {
+                game.screen.outbox.get_mut().pop_front();
+            }
+            game.screen.replies.get_mut().clear();
+            game.inputs.pause = None;
+        }
+        Err(invalid_tick(tick))
+    }
+}
+
+impl Screen {
+    fn new(extent: [u32; 2], assets: crate::game::assets::Assets) -> Result<Self> {
+        if !extent.iter().all(|n| (1..=16384).contains(n)) {
+            return Err(probe::bad());
+        }
+        Ok(Self {
+            assets,
+            display: Display::replay()?,
+            extent,
+            now: Duration::ZERO,
+            routes: Vec::new(),
+        })
+    }
+
+    fn draw(&mut self, game: &mut TestGame, dt: f32, alpha: Option<f32>) -> Result {
+        if !game.publish_screen_page() {
+            return Err(Error::invalid("trace", "missing publication"));
+        }
+        let entering = game.shown_scene != Some(game.authority.state.scene_entry);
+        game.draw_sample(dt, alpha, Some(self.extent.map(|v| v as f32)))?;
+        Self::follow(game, dt, entering);
+        self.display.draw_layout(game, self.extent)
+    }
+
+    fn picture(&mut self, game: &mut TestGame) -> Result {
+        self.draw(game, 0.0, Some(1.0))?;
+        self.display.submit_layout(game, self.now);
+        Ok(())
+    }
+
+    fn events(
+        &mut self,
+        game: &mut TestGame,
+        events: &[Observation],
+        observe: bool,
+        selected: Option<&Raw>,
+    ) -> Result {
+        for event in events {
+            self.now = Duration::try_from_secs_f64(event.time).map_err(|_| probe::bad())?;
+            match &event.event {
+                Raw::Draw {
+                    dt,
+                    alpha,
+                    viewport,
+                } => {
+                    if let Some(size) = viewport {
+                        self.resize(*size)?;
+                    }
+                    self.draw(game, *dt, *alpha)?;
+                }
+                Raw::Submit => self.display.submit_layout(game, self.now),
+                Raw::Viewport(size, insets) => {
+                    self.resize(*size)?;
+                    game.screen().touch_viewport(*size, *insets);
+                }
+                raw => self.routes.extend(self.display.route_recorded(
+                    game,
+                    raw,
+                    self.now,
+                    observe && selected.is_none_or(|first| probe::same_contact(first, raw)),
+                )?),
+            }
+        }
+        Ok(())
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "finite viewport bounded before conversion"
+    )]
+    fn resize(&mut self, size: [f32; 2]) -> Result {
+        if !size.iter().all(|n| (1.0..=16384.0).contains(n)) {
+            return Err(probe::bad());
+        }
+        self.extent = size.map(|v| v as u32);
+        Ok(())
+    }
+
+    fn before(&mut self, game: &mut TestGame, events: &[Observation]) -> Result<usize> {
+        let split = events
+            .iter()
+            .position(|o| !matches!(o.event, Raw::Draw { .. } | Raw::Submit | Raw::Viewport(..)))
+            .unwrap_or(events.len());
+        self.events(game, &events[..split], false, None)?;
+        if !events[..split]
+            .iter()
+            .any(|o| matches!(o.event, Raw::Submit))
+        {
+            self.picture(game)?;
+        }
+        Ok(split)
+    }
+
+    fn target(
+        &mut self,
+        game: &mut TestGame,
+        mut input: TickInputs,
+        expected: u64,
+        recorded: &[Observation],
+        probe: Option<&[Raw]>,
+        before: &Value,
+    ) -> Result<Value> {
+        game.screen.trace = Some(Box::default());
+        let selected = probe
+            .and_then(|p| recorded.iter().find(|o| probe::matches(&p[0], &o.event)))
+            .map(|o| &o.event);
+        let injected = probe.is_some() && selected.is_none();
+        if !injected {
+            self.events(game, recorded, true, selected)?;
+        }
+        let source = if injected {
+            let captured = [Raw::Captured(true)];
+            let events = if matches!(
+                probe,
+                Some([
+                    Raw::Down(crate::game::screen_events::Contact::Pointer(0), _),
+                    ..
+                ])
+            ) && game.capture_request() == Some(crate::PointerCapture::Acquire)
+            {
+                captured.as_slice()
+            } else {
+                probe.unwrap_or_default()
+            };
+            for event in events {
+                self.routes
+                    .extend(self.display.route_recorded(game, event, self.now, true)?);
+            }
+            self.picture(game)?;
+            Self::inject(game, &mut input);
+            "probe"
+        } else if recorded.is_empty() {
+            "admitted_recording"
+        } else {
+            "screen_events"
+        };
+        let handlers = game
+            .screen
+            .trace
+            .take()
+            .expect("frame trace")
+            .into_inner()
+            .expect("frame trace");
+        let commands = input
+            .commands
+            .iter()
+            .map(|m| json!({"seat":m.player.seat(),"type":m.name(),"fields":m.value.read_fields()}))
+            .collect::<Vec<_>>();
+        let mut replies=input.replies.iter().map(|r|{
+            use crate::Data;
+            json!({"seat":r.player.seat(),"offer":r.key().1.dev_read(),"choice":r.choice().read_fields(),
+                "choice_key":self.routes.iter().rev().find(|row| row["disposition"]=="activated").map(|row|&row["choice_key"])})
+        }).collect::<Vec<_>>();
+        let previous = game.authority.state.input.trace_fields();
+        let mut trace = Box::<RuleTrace>::default();
+        trace.previous = previous;
+        game.candidate.trace = Some(trace);
+        let tick = game.committed_tick() + 1;
+        game.step_admitted(&input)?;
+        if !injected {
+            verify(game, true, tick, expected)?;
+        }
+        let mut trace = game.candidate.trace.take().expect("rule observation");
+        if probe.is_some() || !self.routes.is_empty() {
+            self.match_readers(&mut trace.rows);
+        }
+        let waiting = game.authority.state.offers.pending_answers();
+        for (row, offered) in replies.iter_mut().zip(&input.replies) {
+            row["state"] = json!(if waiting.contains(offered) {
+                "waiting"
+            } else {
+                "immediate"
+            });
+        }
+        let actions = picture::changes(&trace.previous, &trace.actions);
+        self.picture(game)?;
+        let after = self.snapshot(game);
+        Ok(json!({
+            "profile_work":game.authority.profile.as_ref().map_or(0,crate::dev::Profile::work),
+            "tick":tick,"digest":format!("{:016x}",game.digest()),"recorded_digest":format!("{expected:016x}"),
+            "routing":{"source":source,"events":self.routes,"handlers":handlers,"commands":commands,"replies":replies,
+                "pause":input.pause,"scene":input.scene.as_ref().map(|s|s.name()),"actions":actions},
+            "rules":trace.rows,"screen":{"fraction":1.0,"extent":self.extent,"changes":picture::changes(before,&after)}
+        }))
+    }
+
+    // A parameter reads an entire typed action map. Expose which of its fields
+    // the selected physical contact can drive, without claiming Rust field access.
+    fn match_readers(&self, rows: &mut [Value]) {
+        for row in rows {
+            for read in row["reads"].as_array_mut().expect("read list") {
+                if read["map"].is_null() {
+                    continue;
+                }
+                let fields = self
+                    .routes
+                    .iter()
+                    .filter(|event| event["sampling"] == "sampled")
+                    .flat_map(|event| event["bindings"].as_array().into_iter().flatten())
+                    .filter(|binding| {
+                        read["seat"] == 0
+                            && read["map"] == binding["map"]
+                            && binding["enabled"] == true
+                    })
+                    .filter_map(|binding| binding["field"].as_str())
+                    .collect::<std::collections::BTreeSet<_>>();
+                read["bound_fields"] = json!(fields);
+            }
+        }
+    }
+
+    fn inject(game: &mut TestGame, input: &mut TickInputs) {
+        if game.screen.input.physical
+            && (input.time_step
+                || !game
+                    .inputs
+                    .pause
+                    .or(input.pause)
+                    .unwrap_or_else(|| game.authority.state.paused()))
+        {
+            game.sampler.poll_devices(&game.screen.input);
+            input.frames[0] = game.sampler.frames(&game.input_roster())[0];
+        }
+        if let Some(command) = game.screen.outbox.get_mut().pop_front() {
+            input.commands.push(command);
+        }
+        input.replies.append(game.screen.replies.get_mut());
+        input.pause = game.inputs.pause.or(input.pause);
+        if let Some(scene) = game.screen.requested_scene.get_mut().take() {
+            input.scene = Some(scene);
+        }
+    }
+}
+
+impl crate::TestSetup {
+    /// Trace a recorded input with this test setup's in-memory content fixtures.
+    ///
+    /// ```
+    /// fn inspect(setup: thrum::TestSetup, run: thrum::Recording) -> thrum::Result<String> {
+    ///     setup.trace_input(run, 1, None, [640, 480])
+    /// }
+    /// ```
+    /// # Errors
+    /// The game cannot replay the recording or the tick or probe is invalid.
+    pub fn trace_input(
+        self,
+        run: Recording,
+        tick: u64,
+        input: Option<&str>,
+        viewport: [u32; 2],
+    ) -> Result<String> {
+        self.game.trace_input(run, tick, input, viewport)
+    }
+}
