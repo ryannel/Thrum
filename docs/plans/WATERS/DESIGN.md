@@ -169,7 +169,10 @@ The physical query chooses the highest supporting branch, while the lens uses or
 Drawing and contact therefore admit an overhead lip, air underneath and a wet lower surface in the
 same horizontal column. A fixed transect represents locally parallel depth contours. A moving
 sandbar, a changing sea level, multiple oblique swells or a laterally varying reef need a new
-response or a more general solver. The ordinary coast retains its cheaper shore transform.
+response or a more general solver. Both the reef and the sandy beach walk use the transect
+solver. At the beach the section runs from 80 to 3 metres offshore on a one-in-twelve
+slope, with one incoming component of 2.10 m significant height and 6.4 s period.
+Other coastlines can use the cheaper shore transform.
 
 The ride follows the first contact point and the travel of its incident phase along the reef.
 With alongshore wavenumber k and angular frequency ω, that intersection moves at ω/k. This is
@@ -183,7 +186,12 @@ the discharge from the collapsing cavity. These three sources share wind and gra
 parcel sizes, duration of breakup and drag are approximations. The treatment separates
 [jet impact and air release](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2019GL082831).
 
-The reef also reads the air still under the film. The simulated stock fixes column amount.
+A section with a resolved impact uses its rim as the sole source of airborne crest spray.
+The coarser sheet still supplies the strike and vent. Its one writer per four-by-four
+block is a deterministic function of the world block, so the grid no longer sprays a
+regular row of droplets as the break passes. The parcel budget stays fixed.
+
+A plunging section also reads the air still under the film. The simulated stock fixes column amount.
 One unit of collapse discharge corresponds to 12 cm of air. The depth distribution is an
 exponential closure using the stock lifetime and rise speed of a representative 2.5 mm bubble.
 [Observed void fractions and sizes](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2009JC005614)
@@ -199,6 +207,51 @@ precision as a check on the shader constant. The incident diffuse field loses li
 depth using a [diffusion approximation](https://www.spiedigitallibrary.org/journals/journal-of-biomedical-optics/volume-13/issue-4/041302/Tutorial-on-diffuse-light-transport/10.1117/1.2967535.pdf#page=2).
 Higher facet orders resolve individual bubbles close to the eye in the same air fraction,
 bounded to a short traversal. A proven dry lens bypasses this work.
+
+### Wind and light on the walks
+
+The four walks keep SEA's phase lattice. Wind speed and the body's fetch set short-wave
+power through the [Elfouhaily spectrum](https://archimer.ifremer.fr/doc/00091/20226/17877.pdf)
+with a neutral [COARE drag estimate](https://journals.ametsoc.org/doi/full/10.1175/JPO-D-12-0173.1).
+The local spectrum is built once. The walks extrapolate the wind model to sheltered,
+short reaches. There is no local air-flow solve around individual trees. A test compares
+the lattice and unresolved tail with a separate radial integral. The long component
+and its shoaling solution remain separate from this wind chop.
+
+Above the lowest surface detail setting the optics pass resolves the visible part of
+the 1–7 cm tail in 24 directions. It subtracts the corresponding slope variance from
+the statistical reflection. A renewing current can need two sets of phases. Low keeps
+that power in the distribution. A folding sheet retains its material-coordinate detail
+at every setting. These are optical slopes with no additional physical height.
+
+The direct solar reflection uses the same two-dimensional slope covariance as the sky.
+Use a [Gaussian slope density](https://userpages.umbc.edu/~martins/PHYS650/Cox%20and%20Munk%20Glint%20paper.pdf)
+at the half-vector, broadened by the projected disc from the environment. The
+[Smith projected-area factor](https://jcgt.org/published/0003/02/03/paper.pdf) uses
+[Walter et al.'s approximation](https://www.cs.cornell.edu/~srm/publications/EGSR07-btdf.pdf#page=7).
+When the view leaves the last visible quadrature node, the projected area tends
+to zero. Continue its grazing limit with unit Fresnel and the same sky window,
+including occlusion by an overturning sheet. The six solved river stations
+exercise this case with an opaque panel against the near plane.
+A peak bound limits isolated flashes in the half-float scene. Hollow puddles keep the
+wider contact response. Foam sees directional irradiance on the oriented film. A wet
+shore blends out the air-side highlight across the shallow layer.
+
+For the unregistered bed, shift the perspective copy by the difference in bottom
+intersections between the local and level Snell rays. Keep the actual sampled distance
+for attenuation and the incident pixel for contact. Submerged bodies use their own
+traced intersections. The differential is an approximation that preserves the visible
+bed at grazing angles. It cannot reveal geometry hidden from the camera.
+
+The walks can share the cloud sky and its Sun shadows. At preparation, first try the
+ordinary water layout and packed mirror depth. On a constrained mapped draw, the three
+lens mesh buffers are needed only by the separate compute pipelines. Their fragment
+slots can read the existing water, map and optics records as read-only storage. Compute
+keeps its original layout. A receiver without a lent foam texture can omit its placeholder.
+A registered lease retains its binding even before residency. Validate the final layout
+against device limits. This case adds neither copies of the records nor another pass.
+Cloud cost remains separate from the water quality comparison. Compare dry, clear and
+cloud-lit runs at identical clocks and camera poses.
 
 ### Interaction, light and cost
 

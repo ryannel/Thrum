@@ -240,10 +240,48 @@ impl Selection {
         }
     }
 
+    pub(crate) fn over_walk(self, game: SkyGame) -> Result<SkyGame, Box<dyn Error>> {
+        use thrum_water::quality::Preset;
+        if !matches!(self.weather, Weather::Fair | Weather::Broken) {
+            return Err("a water walk supports clouds=fair or clouds=broken; ground fog requires the island".into());
+        }
+        let (divisor, refresh_stride, light_samples) =
+            match crate::quality::launch().preset().unwrap_or_default() {
+                Preset::Low => (4, 4, 1),
+                Preset::Medium => (2, 4, 2),
+                Preset::High => (2, 2, 3),
+                Preset::Ultra => (1, 1, 3),
+            };
+        let mut config = profile();
+        // Keep the angular domain, including the penumbra, at every rung.
+        config.sun.size /= divisor;
+        config.sun.ground_size /= divisor;
+        for level in &mut config.sun.levels {
+            level.texel *= f64::from(divisor);
+        }
+        let sky = SkyProfile {
+            refresh_stride,
+            light_samples,
+            ..sky_profile()
+        };
+        self.install_sky(game, None, config, sky)
+            .map(|(game, _, _)| game)
+    }
+
     fn install(
         self,
         game: SkyGame,
         map: Option<&SharedMap>,
+    ) -> Result<(SkyGame, WeatherInput, Option<GroundConfig>), Box<dyn Error>> {
+        self.install_sky(game, map, profile(), sky_profile())
+    }
+
+    fn install_sky(
+        self,
+        game: SkyGame,
+        map: Option<&SharedMap>,
+        config: ShadeConfig,
+        sky: SkyProfile,
     ) -> Result<(SkyGame, WeatherInput, Option<GroundConfig>), Box<dyn Error>> {
         let ground = map
             .map(|map| {
@@ -252,12 +290,7 @@ impl Selection {
             })
             .transpose()?;
         let mut state = self.state(ground.as_ref())?;
-        let mut shade = Shade::new(profile())?.with_sky_following_extent(SkyProfile {
-            extent: [64, 36],
-            step: 15.0,
-            light_samples: 3,
-            refresh_stride: 1,
-        })?;
+        let mut shade = Shade::new(config)?.with_sky_following_extent(sky)?;
         if let Some(ground) = &ground {
             shade = shade.with_ground(ground.clone());
         }
@@ -404,6 +437,15 @@ fn surface(map: &Map) -> Result<Surface, thrum_cloud_model::Error> {
         })
         .collect::<Vec<_>>();
     Surface::new(origin, size, spacing, 3000.0, &nodes)
+}
+
+fn sky_profile() -> SkyProfile {
+    SkyProfile {
+        extent: [64, 36],
+        step: 15.0,
+        light_samples: 3,
+        refresh_stride: 1,
+    }
 }
 
 fn profile() -> ShadeConfig {

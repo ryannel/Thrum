@@ -77,8 +77,13 @@ fn height(site: Site, x: f64, z: f64) -> f64 {
             }
             let promontory = 1.0 + 1.6 * (-0.012 * (z + 34.0).powi(2)).exp();
             let dune = 0.013 * (land - 5.0).max(0.0).powi(2);
-            let shelf = (-land * 0.07).clamp(0.0, 1.0);
-            land * 0.105 + dune * promontory + noise * (0.32 + 0.2 * shelf + 0.10 * land.max(0.0))
+            // The incident train sees a plane sandy beach (1 in 12)
+            // across the surveyed transect. Near the upper swash, let
+            // the water meet the measured dune toes and irregular sand.
+            let strand = (3.0 - x).clamp(0.0, 1.0);
+            let dry = land * 0.105 + dune * promontory + noise * (0.32 + 0.10 * land.max(0.0));
+            let wet = -x / 12.0;
+            wet + (dry - wet) * strand
         }
     }
 }
@@ -282,11 +287,14 @@ pub(super) fn prepare_reach(
     store: Option<&std::path::Path>,
 ) -> Result<(Map, Option<RiverRouting>), WaterError> {
     let bed = terrain(site)?;
-    let (kind, fetch, stage) = match site {
-        Site::River => (BodyKind::Sea, 24.0, 0.0),
-        Site::Lake => (BodyKind::Basin { seed: [12.0, 1.0] }, 71.0, 0.28),
-        Site::Reef(_) | Site::Sea => (BodyKind::Sea, forcing(site).fetch, 0.5),
+    let (kind, stage) = match site {
+        Site::River => (BodyKind::Sea, 0.0),
+        Site::Lake => (BodyKind::Basin { seed: [12.0, 1.0] }, 0.28),
+        Site::Reef(_) | Site::Sea => (BodyKind::Sea, 0.5),
     };
+    // These are single-body walks. Generate the spectrum at the
+    // declared fetch once, including the unresolved slope tail.
+    let wind = forcing(site);
     let body = Body {
         name: site.name().into(),
         kind,
@@ -296,7 +304,7 @@ pub(super) fn prepare_reach(
             max: stage,
             value: 0.0,
         },
-        fetch,
+        fetch: wind.fetch,
         gains: [1.0; 4],
     };
     let profile = Profile {
@@ -308,15 +316,15 @@ pub(super) fn prepare_reach(
     } else {
         (Map::prepare(bed, vec![body], profile)?, None)
     };
-    map.set_forcing(&forcing(site))?;
+    map.set_forcing(&wind)?;
     Ok((map, rating))
 }
 
 pub(super) fn forcing(site: Site) -> thrum_sea_model::Forcing {
     use thrum_sea_model::{Forcing, Swell};
     let (speed, fetch, swells) = match site {
-        Site::River => (3.0, 1600.0, vec![]),
-        Site::Lake => (1.92, 1750.0, vec![]),
+        Site::River => (3.0, 24.0, vec![]),
+        Site::Lake => (1.92, 71.0, vec![]),
         Site::Reef(input) => (
             input.wind,
             25_000.0,
@@ -374,11 +382,14 @@ mod tests {
                     "an exposed sea must admit the travelling swell"
                 );
             } else {
-                assert!(body.fetch < forcing(site).fetch);
-                assert_eq!(
-                    body.gains,
-                    thrum_water_model::shelter(&forcing(site), body.fetch).unwrap()
-                );
+                assert_eq!(body.fetch.to_bits(), forcing(site).fetch.to_bits());
+                let spectrum = super::super::wind::spectrum(&forcing(site)).unwrap();
+                for (gain, energy) in body.gains.into_iter().zip(spectrum.band_variances()) {
+                    assert!(
+                        energy < 1e-14 || gain.to_bits() == 1.0_f64.to_bits(),
+                        "double shelter at {site:?}"
+                    );
+                }
             }
             assert!(
                 map.sample([if site == Site::River { 0.0 } else { 10.0 }, 0.0])

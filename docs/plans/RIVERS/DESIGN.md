@@ -31,6 +31,11 @@ Each step within a sample then runs serially. The collected results and errors r
 order and the file key excludes worker count. Preparation uses the existing keyed river store.
 The browser reads a prepared product. There is no per-frame iteration to steady state.
 
+The Alder scene builds the wind spectrum at its own 24 m fetch. The chart supplies
+the independent current-driven bands. Turning off chart registration leaves that
+local wind field in place. The [surface lighting](../WATERS/DESIGN.md#wind-and-light-on-the-walks)
+carries the short slopes with the flow and filters them over the pixel footprint.
+
 ### Storage, inflow and recession
 
 `RiverRouting::prepare` accepts an independent stage with discharges over its complete gauge

@@ -24,11 +24,18 @@ fn vent_roof(j:i32, s:f32, spacing:f32)->vec3<f32>{
 fn emit_shore_spray(level: u32, local: vec2<i32>, point: vec2<f32>,
     sample: SurfPoint, level_m: f32, current: vec2<f32>, discharge:vec2<f32>) {
     let cell = foam_settings.origins[level].xy + local;
-    if any((bitcast<vec2<u32>>(cell) & vec2(3u)) != vec2(0u)) { return; }
+    // One writer in each four-by-four stratum, stable in world space.
+    // Always choosing its first column imprints a lattice on the crest.
+    let bits=bitcast<vec2<u32>>(cell);
+    let block=bits >> vec2(2u);
+    let sample_id=u32(noise_hash(vec2<f32>(cell >> vec2(2u))) * 16.0);
+    if any((bits & vec2(3u)) != (vec2(sample_id,sample_id>>2u)&vec2(3u))) {return;}
     let distance = abs(point - foam_settings.camera.xy);
     let far = smoothstep(25.0, 31.0, max(distance.x, distance.y));
     let coverage = select(1.0 - far, far, level == 1u);
-    let crown = sample.jet.z;
+    // The overturning edge already has its own release positions.
+    // Avoid a second source of spray sampled on the foam grid.
+    let crown = select(sample.jet.z,0.0,surf.jet.x>0.0);
     let vent=1.0-exp(-discharge.x/max(0.1,discharge.y));
     let through_air=vent>sample.jet.w;
     let strike = max(sample.jet.w,vent);
@@ -36,7 +43,7 @@ fn emit_shore_spray(level: u32, local: vec2<i32>, point: vec2<f32>,
     let density = coverage * sample.section_weight * max(crown, strike);
     if density < 0.045 { return; }
     let width = u32(FOAM_SIDE) / 4u;
-    let key = (bitcast<vec2<u32>>(cell) >> vec2(2u)) & vec2(width - 1u);
+    let key = block & vec2(width - 1u);
     let slot = (level * width + key.y) * width + key.x;
     let time = foam_settings.hold.y;
     let old = foam_stocks.spray[slot];

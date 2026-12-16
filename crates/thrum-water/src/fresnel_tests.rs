@@ -63,13 +63,14 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
     });
     let output = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("Fresnel results"),
-        size: 64,
+        size: 144,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let source = format!(
-        "{}\n{}\n{}",
+        "{}\n{}\n{}\n{}",
         include_str!("fresnel.wgsl"),
+        include_str!("surface/glitter.wgsl"),
         include_str!("underwater/bubbles.wgsl"),
         r"
 @group(0) @binding(0) var<storage,read> inputs:array<vec4<f32>>;
@@ -81,6 +82,25 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
     let light=cloud_light(depth,column,vec3(0.18));
     results[id.x]=vec4(water_fresnel(p.x),water_mean_fresnel(vec2(0.0),p.yzw,v),
         bubble_transport(depth,column),light.x);
+    let beam=vec3(-v.x,v.y,0.);
+    let r=0.00465;
+    let s=vec2(0.06,0.04);
+    let up=vec3(0.,1.,0.);
+    results[id.x+4u]=vec4(
+        solar_glitter(vec2(0.),p.yzw,v,beam,r),
+        solar_glitter(s,p.yzw,up,up,r),
+        solar_glitter(s.yx,p.wzy,up,up,r),
+        solar_glitter(s,p.yzw,up,-up,r));
+    if id.x==0u {
+        // The entire quadrature can lie on the hidden side of a
+        // locally tilted patch. Its last visible facet is tangent.
+        let eye=normalize(vec3(1.,0.04,0.));
+        let tilted=vec2(0.20,0.);
+        let moment=vec3(0.001,0.,0.001);
+        let edge=vec2(0.04+2.334414218*sqrt(moment.x)-1e-5,0.);
+        results[8]=vec4(water_mean_fresnel(tilted,moment,eye),
+                        water_mean_fresnel(edge,moment,eye),0.,0.);
+    }
 }"
     );
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -118,11 +138,14 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
         pass.dispatch_workgroups(1, 1, 1);
     }
     let readback =
-        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..64);
+        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, 0..144);
     let submission = queue.submit([encoder.finish()]);
     let mapped = readback.wait(&device, submission);
     let values: &[f32] = bytemuck::cast_slice(&mapped);
-    check_bubbles(values);
+    check_bubbles(&values[..16]);
+    check_glitter(&values[16..32], &inputs);
+    assert!((values[32] - 1.0).abs() < 1e-6);
+    assert!((values[33] - values[32]).abs() < 1e-4);
     for (index, (input, value)) in inputs
         .into_iter()
         .zip(values.as_chunks::<4>().0)
@@ -198,5 +221,39 @@ fn check_bubbles(values: &[f32]) {
         }
         assert!(pair[1][3] < pair[0][3]);
         assert!((f64::from(pair[1][3]) - expected_light).abs() < 0.0001);
+    }
+}
+
+// Look straight into the reflected disc. Integrate the visible area for
+// each direction independently of the rational shader approximation.
+fn check_glitter(values: &[f32], inputs: &[[f32; 4]]) {
+    let radius = 0.00465_f64;
+    let pi = std::f64::consts::PI;
+    for (p, glint) in inputs.iter().zip(values.as_chunks::<4>().0) {
+        let [mu, x, b, z] = p.map(f64::from);
+        let std = ((1. - mu * mu) * x).sqrt();
+        let dt = 16.0 / 8192.;
+        let area = (0..8192)
+            .map(|i| {
+                let t = dt * (f64::from(i) + 0.5) - 8.;
+                (mu + t * std).max(0.) * (-0.5 * t * t).exp() * dt / (2. * pi).sqrt()
+            })
+            .sum::<f64>();
+        // Reflection halves angular width in the plane of incidence.
+        // Transverse angular width also scales by the grazing secant.
+        let disc = (radius / 4.).powi(2);
+        let determinant = (x + disc) * (z + disc / (mu * mu)) - b * b;
+        let density = 1. / (2. * pi * determinant.sqrt());
+        let target = dielectric(mu) * density * mu / (4. * area * area);
+        let actual = f64::from(glint[0]);
+        assert!(
+            (actual / target - 1.).abs() < 0.008,
+            "{p:?} {actual} vs {target}"
+        );
+        assert!(
+            (glint[1] - glint[2]).abs() < 1e-5,
+            "axis exchange changed the glint"
+        );
+        assert_eq!(glint[3].to_bits(), 0);
     }
 }

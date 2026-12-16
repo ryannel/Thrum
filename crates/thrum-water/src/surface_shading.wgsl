@@ -76,6 +76,22 @@
         covariance+=row.gains.x*row.gains.x*(long_second-fade*fade*vec3(long_mean.x*long_mean.x,long_mean.x*long_mean.y,long_mean.y*long_mean.y));
         differential+=row.gains.x*fade*long_differential;
     }
+    // Transfer only resolved tail power out of the statistical lobe.
+    // Includes ripples carried by a current on either side of its
+    // periodic renewal. The folded sheet uses its own material map.
+    // At the lowest Surface detail setting this band stays entirely
+    // in the covariance, with no change to total slope energy.
+    if !(PLUNGING_SURF && use_sheet_normal) && OPTICS_ENABLED && tail>0.0 && water.overlay.w>=3u {
+        var fine=fine_slopes(motion.departure,departure_dx,departure_dy,tail);
+        if motion.blend<1.0 {
+            let other=fine_slopes(motion.second,second_dx,second_dy,tail);
+            let f=motion.blend;
+            fine.slope=mix(other.slope,fine.slope,f);
+            fine.resolved=other.resolved*(1.0-f)*(1.0-f)+fine.resolved*f*f;
+        }
+        slope+=fine.slope;
+        covariance-=fine.resolved;
+    }
     slope+=wake_slope;
     let storm = select(crest_weight(input.rest, row.level - row.bed, row.gains.x, water.crest_now),
         0.0, SURF_CACHE_ENABLED) * smoothstep(0.62, 1.0, water.crest_now.anchor_gain.w);

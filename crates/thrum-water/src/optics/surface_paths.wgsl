@@ -119,16 +119,22 @@ fn water_optical_paths(
     if SEE_THROUGH_WATER && !body_hit && (mask & GATHER_SHALLOW) != 0u
         && depth < optics.extinction_sight.w {
         if straight.distance > 0.0 {
-            through = straight;
-            let d = max(0.0, world.y - straight.point.y);
-            // Distort the opaque lookup by the resolved slope and optical depth.
-            // The unrefracted lookup remains the stable fallback at screen edges.
-            let shift = n.xz * min(d, 4.0) * 0.35;
-            let shifted = optics_project(straight.point + vec3(shift.x, 0.0, shift.y));
-            let candidate = gather_at(shifted.xy);
-            if candidate.distance > surface_distance && candidate.point.y <= world.y + 0.005
-                && !registered_source(candidate) {
-                moved = candidate;
+            through=straight;
+            // Keep the gathered perspective as the reference for a plane.
+            // Move the lookup by the change of the intersection of two
+            // Snell rays with the local bottom. A normal tilted to +X
+            // bends light travelling into the water toward -X.
+            let flat = refract(-v, vec3(0.,1.,0.), 1.0/1.333);
+            let d=max(0.0,world.y-straight.point.y);
+            let down=-refracted_ray.y;
+            let bent=refracted_ray.xz/max(0.1,down);
+            let delta=bent-flat.xz/max(0.1,-flat.y);
+            let shift=d*delta*smoothstep(0.12,0.54,down);
+            let uv=optics_project(straight.point + vec3(shift.x,0.,shift.y)).xy;
+            let candidate=gather_at(uv);
+            if candidate.distance>surface_distance && candidate.point.y<=world.y+0.005 &&
+                !registered_source(candidate) {
+                moved=candidate;
             }
         }
     }
@@ -138,8 +144,8 @@ fn water_optical_paths(
         if body_hit { edge_depth = min(edge_depth, down); }
         behind = hit_light(through) * exp(-optics.downwelling_mirror.xyz * down);
         if moved.distance > 0.0 && any(moved.pixel != through.pixel) {
-            let separation = abs(moved.point.y - through.point.y);
-            let weight = moved.edge * (1.0 - smoothstep(0.02, 0.18, separation));
+            let separation=abs(moved.point.y-through.point.y);
+            let weight=moved.edge*(1.0-smoothstep(0.02,0.18,separation));
             let moved_down = max(0.0, world.y - moved.point.y);
             let moved_light = hit_light(moved) * exp(-optics.downwelling_mirror.xyz * moved_down);
             behind = mix(behind, moved_light, weight);

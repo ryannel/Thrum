@@ -3596,3 +3596,4 @@ water-scene	floating::dock::controls::tests::opening_the_middle_plate_does_not_o
 water-scene	floating::draw::dock_mesh::staves::tests::puncture_clears_the_wood_and_any_overlapping_hoop	cpu	workspace	examples/water/src/floating/draw/dock_mesh/staves.rs
 water-scene	shore::reef::tests::only_a_contact_inside_the_survey_can_launch_a_jet	cpu	workspace	examples/water/src/shore/reef.rs
 water-scene	shore::reef::tests::reef_inputs_use_physical_units_on_native_and_web	cpu	workspace	examples/water/src/shore/reef.rs
+water-scene	shore::wind::tests::short_waves_keep_the_phase_lattice_and_integrated_slope	cpu	workspace	examples/water/src/shore/wind.rs

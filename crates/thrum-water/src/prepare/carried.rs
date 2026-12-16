@@ -75,7 +75,9 @@ pub(super) fn parameters(carried: Option<wgpu::Buffer>, device: &wgpu::Device) -
         device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("water parameters"),
             size: size_of::<Parameters>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         })
     })

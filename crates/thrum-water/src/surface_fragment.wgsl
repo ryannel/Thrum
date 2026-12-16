@@ -148,6 +148,26 @@ struct SkyPassage {
     water_light:vec3<f32>,
     attenuation:vec3<f32>,
 }
+fn facet_environment(ray:vec3<f32>, passage:SkyPassage)->vec3<f32> {
+    let across=PLUNGING_SURF && passage.width>0.0;
+    let elevation=select(ray.y,abs(ray.y),across);
+    let direction=normalize(vec3(ray.x,max(0.001,elevation),ray.z));
+    var sky=environment_sky_radiance(direction);
+    if across {
+        // Integrate the visible part of each facet, not the mean
+        // direction. Approximate the opposing patch by a horizontal
+        // interface and the roof by a locally parallel water sheet.
+        let opening=sky_fraction(passage.window,ray,passage.width);
+        let r=water_fresnel(abs(ray.y));
+        let bent=sqrt(1.0-(1.0-ray.y*ray.y)/(1.333*1.333));
+        let through=pow(passage.attenuation,vec3(1.0/bent))*((1.0-r)*(1.0-r));
+        let weight=mix(vec3(r),through,smoothstep(-passage.width,passage.width,ray.y));
+        let opposite=mix(passage.water_light,sky,weight);
+        sky=mix(opposite,sky,opening);
+    }
+    return sky;
+}
+
 fn sample_facet_rule(order:u32, slope: vec2<f32>, covariance: vec3<f32>, v: vec3<f32>, frame: mat3x3<f32>, passage: SkyPassage) -> vec4<f32> {
     // Integrate visible unresolved facets, clamping each reflected direction
     // before the lent sky lookup. A prefiltered cube at the horizon would
@@ -175,25 +195,15 @@ fn sample_facet_rule(order:u32, slope: vec2<f32>, covariance: vec3<f32>, v: vec3
         let n=normalize(vec3(-s.x,1.0,-s.y));
         let ray=frame*reflect(-v,n);
         let f=water_fresnel(dot(n,v));
-        let across=PLUNGING_SURF && passage.width>0.0;
-        let elevation=select(ray.y,abs(ray.y),across);
-        let direction=normalize(vec3(ray.x,max(0.001,elevation),ray.z));
-        var sky=environment_sky_radiance(direction);
-        if across {
-            // Integrate the visible part of each facet, not the mean
-            // direction. Approximate the opposing patch by a horizontal
-            // interface and the roof by a locally parallel water sheet.
-            let opening=sky_fraction(passage.window,ray,passage.width);
-            let r=water_fresnel(abs(ray.y));
-            let bent=sqrt(1.0-(1.0-ray.y*ray.y)/(1.333*1.333));
-            let through=pow(passage.attenuation,vec3(1.0/bent))*((1.0-r)*(1.0-r));
-            let weight=mix(vec3(r),through,smoothstep(-passage.width,passage.width,ray.y));
-            let opposite=mix(passage.water_light,sky,weight);
-            sky=mix(opposite,sky,opening);
-        }
+        let sky=facet_environment(ray,passage);
         result+=weight*vec4(sky*f,f);visible+=weight;
     }}
-    return result/max(visible,0.0000001);
+    // Every quadrature node can fall behind the eye's horizon, even
+    // on a visible triangle. As the last projected area vanishes, its
+    // Fresnel factor tends to one and its reflection tends to -v.
+    // Continue that limit through the same sky window and opposing lip.
+    if visible<=0.0 {return vec4(facet_environment(-(frame*v),passage),1.0);}
+    return result/visible;
 }
 
 // Each view has one order. Give the compiler constant loop bounds

@@ -122,7 +122,9 @@ fn launch(settings: Settings) {
     run_water(
         thrum_app::Config::new("water-scene", "Thrum water"),
         move || {
-            if let Some(selection) = weather {
+            if let Some(selection) = weather
+                && !matches!(settings, Settings::Walk { .. })
+            {
                 return selection
                     .build(draw_float, clouds_enabled)
                     .map(|scene| presentation(scene.game))
@@ -140,9 +142,13 @@ fn launch(settings: Settings) {
             #[cfg(target_arch = "wasm32")]
             let directory = None;
             let built = match settings {
-                Settings::Walk { site, temporal } => {
-                    water_scene::shore::build(site, temporal, directory).map(|(game, _)| game)
-                }
+                Settings::Walk { site, temporal } => water_scene::shore::build(
+                    site,
+                    temporal,
+                    directory,
+                    weather.filter(|_| clouds_enabled),
+                )
+                .map(|(game, _)| game),
                 Settings::Dock { boat } => {
                     water_scene::floating::dock::build(boat).map(|(game, _)| game)
                 }

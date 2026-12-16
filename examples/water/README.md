@@ -115,6 +115,13 @@ a separate comparison of Full and Play depth refinement.
 for caustics where supported. `sheets` selects the triangle projection.
 `auto` uses the measured choice for the scene.
 
+Use `THRUM_WATER_CLOUDS=fair` or `&clouds=fair` to add clouds to a walk.
+`broken` selects heavier cover. The walk retains its own camera and Sun controls.
+The launch preset sets cloud shadow resolution and sky update stride. Changing
+water quality during play leaves that weather configuration alone. Leave clouds
+unset for the clear control. Ground fog presets require the island.
+Both the reef and beach use their measured cross-shore bed for the break.
+
 The native `proof_gpu` harness and browser `realtime` case take the same scene
 variables. Use `THRUM_WATER_ROUTE=ride` or `outside` for the reef,
 `along` or `cross` for a shoreline and `dock` for the vessel sequence.

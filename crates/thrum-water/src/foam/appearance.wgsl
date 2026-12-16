@@ -4,11 +4,11 @@ fn pattern_patch(point: vec2<f32>, tile: vec2<f32>, footprint: f32) -> f32 {
     let local = point - tile * 3.2;
     let uv = vec2(dot(local, sc), dot(local, vec2(-sc.y, sc.x))) * 1.08
         + vec2(noise_hash(tile + 7.0), noise_hash(tile - 29.0));
-    let mip = max(0.0, log2(max(1.0, 1.08 * footprint * f32(textureDimensions(foam_pattern).x))));
-    return textureSampleLevel(foam_pattern, periodic, uv, mip).a;
+    let mip = max(0.0, log2(max(1.0, 1.08 * footprint * f32(pattern_side()))));
+    return pattern_value(uv, mip);
 }
 fn pattern_rank(point: vec2<f32>, footprint: f32) -> f32 {
-    if textureDimensions(foam_pattern).x <= 1u {
+    if pattern_side() <= 1u {
         // The procedural path has the same metre scale as the ranked
         // photograph. Ridges split into filaments and grains close to the eye.
         let coarse=foam_noise(point*2.7);
@@ -43,12 +43,12 @@ fn ranked_cover(stocks: vec4<f32>, point: vec2<f32>, footprint: f32) -> f32 {
     if gale_weight > 0.0 {
         let q = point * 0.65;
         let r = vec2(0.6 * q.x + 0.8 * q.y, 0.6 * q.y - 0.8 * q.x) * 1.61;
-        let texels = f32(textureDimensions(foam_pattern).x);
+        let texels = f32(pattern_side());
         let mip = log2(max(1.0, 0.65 * footprint * texels));
         var rank = 0.6 * foam_noise(q * 3.2) + 0.4 * foam_noise(r * 5.3);
-        if textureDimensions(foam_pattern).x > 1u {
-            rank = 0.61 * textureSampleLevel(foam_pattern, periodic, q, mip).a
-                + 0.39 * textureSampleLevel(foam_pattern, periodic, r, mip + 0.69).a;
+        if pattern_side() > 1u {
+            rank = 0.61 * pattern_value(q, mip)
+                + 0.39 * pattern_value(r, mip + 0.69);
         }
         let breaks = 0.70 * foam_noise(vec2(0.39 * point.x - 0.33 * point.y,
             0.31 * point.x + 0.49 * point.y)) + 0.30 * rank;

@@ -1,6 +1,7 @@
 mod carried;
 pub(crate) mod hollow_tiles;
 mod mesh;
+mod portable;
 pub(super) mod support;
 pub(super) use carried::Carried;
 #[cfg(not(target_arch = "wasm32"))]
@@ -619,7 +620,7 @@ pub(super) fn new(
     whitewater: Option<(foam::Whitewater, foam::Report)>,
     (measure_surf_work, lens_tap): (bool, Option<&super::LensTap>),
     (falls, gather_tap): (Option<&falls::Falls>, Option<&optics::GatherTap>),
-    (thrown_water, carried): (bool, Option<Carried>),
+    (thrown_water, carried, lent_pattern): (bool, Option<Carried>, bool),
 ) -> Result<Prepared, String> {
     let device = surface.device;
     let carried = carried.unwrap_or_default();
@@ -976,6 +977,7 @@ pub(super) fn new(
     // A mapped river with local disturbances, caustics and both mirror planes can
     // use one more sampled texture than WebGPU provides. Store the same f32 depth
     // samples after the existing mirror records. The colour array gives the layer stride.
+    let mut lens_entries = None;
     let mirrors = if profile.scene_mirror {
         let inputs = declaration(gathers).input_entries();
         let counts = binding::StageBindings::count(
@@ -991,19 +993,38 @@ pub(super) fn new(
             counts.sampled_textures > surface.limits.max_sampled_textures_per_shader_stage;
         if buffered {
             Mirrors::pack_depth(&mut entries);
-            if !binding::StageBindings::fit_every_stage(
+        }
+        let fits = |entries: &[wgpu::BindGroupLayoutEntry]| {
+            binding::StageBindings::fit_every_stage(
                 &[
                     surface.view_entries,
                     environment.layout_entries(),
                     &inputs,
-                    &entries,
+                    entries,
                 ],
                 &surface.limits,
-            ) {
-                return Err(
-                    "water mirror exceeds the device's binding budget after packing depth".into(),
-                );
+            )
+        };
+        let can_repack = mapped
+            && lens_buffers.is_some()
+            && profile.optics.is_some()
+            && rain.is_none()
+            && !standing_film;
+        if !fits(&entries) && can_repack {
+            // Lens geometry is consumed in separate compute pipelines.
+            // Its three fragment slots can read existing draw records
+            // as storage on a receiver with both cloud charts bound.
+            if !lent_pattern && foam.is_some() {
+                entries.retain(|entry| entry.binding != 12);
+                bindings.retain(|entry| entry.binding != 12);
             }
+            lens_entries = Some(entries.clone());
+            portable::draw_layout(&mut entries);
+        }
+        if !fits(&entries) {
+            return Err(
+                "water mirror exceeds the device's binding budget after packing depth".into(),
+            );
         }
         Some(Mirrors::new(surface, buffered)?)
     } else {
@@ -1129,6 +1150,7 @@ pub(super) fn new(
             rain_streaks_resources.as_ref().map(|(layout, _)| layout),
         ),
     )?;
+    let lens_entries = lens_entries.as_deref().unwrap_or(&entries);
     let lens_cut = lens_buffers
         .as_ref()
         .zip(pipelines.lens_shader.as_ref())
@@ -1138,7 +1160,7 @@ pub(super) fn new(
                 surface,
                 shader,
                 buffers.clone(),
-                &entries,
+                lens_entries,
                 &bindings,
                 history,
             )
@@ -1155,7 +1177,7 @@ pub(super) fn new(
                 image,
                 &environment,
                 gather.buffer(),
-                (&entries, &bindings),
+                (lens_entries, &bindings),
                 field,
             )
         });
@@ -1166,14 +1188,17 @@ pub(super) fn new(
     let film_mirror_bindings = film_resources
         .as_ref()
         .map(|(layout, entries)| Bindings::new(device, layout, entries));
-    let pattern = foam.as_ref().map(|_| Pattern {
-        device: device.clone(),
-        layout: layout.into_raw(),
-        samplers: samplers.expect("foam sampler").clone(),
-        shaft_image,
-        bound: None,
-        submitted: None,
-    });
+    let pattern = foam
+        .as_ref()
+        .filter(|_| entries.iter().any(|e| e.binding == 12))
+        .map(|_| Pattern {
+            device: device.clone(),
+            layout: layout.into_raw(),
+            samplers: samplers.expect("foam sampler").clone(),
+            shaft_image,
+            bound: None,
+            submitted: None,
+        });
     let surface_indices = [false, true].map(|reduced| {
         geometry
             .draws
@@ -1434,6 +1459,7 @@ fn surface_pipelines(
     let mirror = entries
         .iter()
         .any(|entry| entry.binding == optics::mirror::FIRST_BINDING);
+    let pattern = entries.iter().any(|e| e.binding == 12);
     let assemble = |optics, track_history| {
         let mut source = format!(
             "const PLUNGING_SURF: bool = {plunging};\nconst HOLLOW_MIRROR_ENABLED: bool = {mirror};\n"
@@ -1445,7 +1471,7 @@ fn surface_pipelines(
             interaction.is_some(),
             foam,
             optics,
-            (waves, track_history),
+            (waves, track_history, pattern),
             flow.is_some(),
             falls,
         ));
@@ -1548,7 +1574,7 @@ fn surface_pipelines(
     } else {
         "\nfn mouth_reflection_weight(_slot: u32, _point: vec2<f32>) -> f32 { return 0.0; }"
     });
-    let source = assemble(optics, true) + &suffix;
+    let source = portable::draw_shader(assemble(optics, true) + &suffix, entries);
     let module = |source: String| {
         surface
             .device
@@ -1783,7 +1809,7 @@ fn shader_source(
     wake: bool,
     foam: Option<&Foam>,
     optics: ShaderOptics,
-    (waves, track_history): (SurfaceWaves, bool),
+    (waves, track_history, pattern): (SurfaceWaves, bool, bool),
     flow: bool,
     falls: Option<&falls::Falls>,
 ) -> String {
@@ -1888,6 +1914,7 @@ fn shader_source(
             + "    return VertexOut(clip,world,rest,"
             + vertex_output
             + include_str!("surface_vertex_return.wgsl")
+            + include_str!("surface/glitter.wgsl")
             + include_str!("surface_fragment.wgsl")
             + fragment_entry
             + include_str!("surface_fragment_derivatives.wgsl")
@@ -1963,7 +1990,8 @@ fn shader_source(
             } else {
                 include_str!("foam/lace.wgsl").into()
             };
-            foam.sample_source() + concat!(include_str!("foam/appearance_bindings.wgsl"), include_str!("foam/noise.wgsl"), include_str!("foam/appearance.wgsl"))
+            foam.sample_source() + if pattern {include_str!("foam/appearance_bindings.wgsl")} else {include_str!("foam/procedural.wgsl")}
+                + concat!(include_str!("foam/noise.wgsl"), include_str!("foam/appearance.wgsl"))
                 + &lace
                 + include_str!("foam/film.wgsl")
                 + if flow { include_str!("foam/river_appearance.wgsl") } else { "" }

@@ -441,7 +441,9 @@ impl Gather {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("water gather regions"),
             size: size_of::<Inputs>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            usage: wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let witness = tap.filter(|_| falls).and_then(|tap| tap.prepare(surface));

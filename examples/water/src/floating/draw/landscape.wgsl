@@ -169,9 +169,18 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     n=normalize(n+v*max(0.055-dot(n,v),0.0));
     let path=receiver_sun(p,n,input.position);
     let sun=sun_irradiance(p)*path.factor;
-    // Submerged stone has no separate air/water film on top of it.
-    if path.depth>0.0 && (ground || stone) { roughness=0.81; }
-    let direct=receiver_direct(base,0.0,roughness,n,l,v,sun,p,path.depth);
+    // The light field measures mean depth. A whole sand or gravel
+    // pixel doesn't lose its air-side highlights at the instant that
+    // mean crosses zero. Match the shallow interface's coverage.
+    let bed=ground || stone;
+    let submerged=smoothstep(0.,0.095,path.depth);
+    let coat=roughness;
+    if bed {roughness=mix(coat,0.81,submerged);}
+    var direct=receiver_direct(base,0.0,roughness,n,l,v,sun,p,path.depth);
+    if bed && path.depth>0. && submerged<1. {
+        let film=receiver_direct(base,0.,coat,n,l,v,sun,p,0.);
+        direct=mix(film,direct,submerged);
+    }
     let indirect=indirect_radiance(base,0.0,roughness,n,v,occlusion,p,input.position);
     let back=select(vec3(0.0),base*sun*0.15*max(0.0,dot(-n,l)),leaf);
     return aerial_colour(direct+indirect+back,p,input.position)*scene_storage_scale();

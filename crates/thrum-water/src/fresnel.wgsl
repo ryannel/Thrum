@@ -30,5 +30,6 @@ fn water_mean_fresnel(slope:vec2<f32>,covariance:vec3<f32>,v:vec3<f32>)->f32 {
         visible+=weight;
         reflected+=weight*water_fresnel(nv);
     }}
-    return clamp(reflected/max(visible,0.0000001),0.0,1.0);
+    if visible<=0.0 {return 1.0;}
+    return clamp(reflected/visible,0.0,1.0);
 }

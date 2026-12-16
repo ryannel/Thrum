@@ -3,6 +3,7 @@
 pub(crate) mod bed;
 mod reef;
 mod stride;
+mod wind;
 pub use reef::Reef;
 
 use std::{
@@ -304,7 +305,7 @@ fn incoming(
     // The local wind spectrum remains independent of the incoming packet.
     let mut wind = forcing.clone();
     wind.swells.clear();
-    let mut spectrum = thrum_sea_model::Spectrum::build(&wind)?;
+    let mut spectrum = wind::spectrum(&wind)?;
     let swell = forcing.swells[0];
     let (z, x) = swell.direction.sin_cos();
     let k = std::f64::consts::TAU / swell.wavelength;
@@ -366,7 +367,7 @@ fn water_profile(site: Site, spectrum: &thrum_sea_model::Spectrum) -> thrum_wate
 /// Walk along a waterline or wade out across it.
 ///
 /// # Errors
-/// Returns invalid survey, spectrum or presentation settings.
+/// Returns invalid survey, spectrum, cloud or presentation settings.
 ///
 /// # Panics
 /// The running scene expects unpoisoned shared state and a validated gauge range.
@@ -374,9 +375,14 @@ pub fn build(
     site: Site,
     temporal: bool,
     store: Option<&std::path::Path>,
+    clouds: Option<crate::clouds::Selection>,
 ) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error>> {
     let scene = shore(site, temporal, None, store)?;
-    Ok((scene.game, scene.report))
+    let game = match clouds {
+        Some(sky) => sky.over_walk(scene.game)?,
+        None => scene.game,
+    };
+    Ok((game, scene.report))
 }
 
 /// Water and the matching survey for on-demand point inspection.
@@ -422,19 +428,24 @@ fn prepare_waves(
     map: &mut thrum_water_model::Map,
     forcing: &thrum_sea_model::Forcing,
 ) -> Result<thrum_sea_model::Spectrum, Box<dyn Error>> {
-    let spectrum = if site.reef() {
+    let spectrum = if site.ocean() {
         incoming(forcing)?
-    } else if site.ocean() {
-        crate::island::travelling_swell(forcing, forcing.swells[0], true, [9.0, 6.0])?
     } else {
-        thrum_sea_model::Spectrum::build(forcing)?
+        wind::spectrum(forcing)?
     };
     if site.ocean() {
         map.enable_surf(SurfProfile {
             section: if site.reef() {
                 reef_section(map.bed(), &spectrum)?
             } else {
-                crate::island::island_breaker_section()?
+                thrum_water_model::BreakerSection::from_swell(
+                    map.bed(),
+                    0.0,
+                    [80.0, 0.0],
+                    [3.0, 0.0],
+                    spectrum.long[0],
+                )
+                .map_err(|e| format!("{e:?}"))?
             },
             ..Default::default()
         })
@@ -587,9 +598,9 @@ fn from_map(
         sky.sun_azimuth_degrees = c.get(azimuth);
         solar(c, sky);
         sky.temporal_inputs = true;
-        if site.reef() {
-            sky.exposure_compensation_ev = 1.25;
-        }
+        // One camera response across every walk. Follow the shared incident
+        // meter through day and night, including a turn away from the Sun.
+        sky.exposure_compensation_ev = 1.25;
     })
     .with_presentation_camera(move |alpha| {
         let mut walk = *path.lock().expect("walk");

@@ -1301,7 +1301,9 @@ fn map_buffer(
     device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("water map records"),
         contents: &info_bytes,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        usage: wgpu::BufferUsages::UNIFORM
+            | wgpu::BufferUsages::STORAGE
+            | wgpu::BufferUsages::COPY_DST,
     })
 }
 

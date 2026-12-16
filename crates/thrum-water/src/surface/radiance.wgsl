@@ -52,13 +52,19 @@
             }
         }
     }
-    let h=normalize(l+v);let nh=max(dot(n,h),0.0);let nl=max(dot(n,l),0.0);
-    let a2=pow(roughness,4.0);let d=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));
-    let gv=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv));
-    let gl=2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl));
-    let fh=water_fresnel(max(dot(v,h),0.0));
-    var glint = d*gv*gl*fh/(4.0*nv+0.00001);
-    if hollow_surface {
+    if !hollow_surface {
+        let local=transpose(frame);
+        let sun_glint=solar_glitter(slope,covariance,local*v,local*l,water.long_covariance[5].w);
+        // Preserve the solar trail but bound unresolved sub-pixel
+        // flashes before they reach the half-float scene and history.
+        light+=sunlight*min(48.,sun_glint);
+    } else {
+        let h=normalize(l+v);let nh=max(dot(n,h),0.0);let nl=max(dot(n,l),0.0);
+        let a2=pow(roughness,4.0);let d=a2/(3.14159265*pow(nh*nh*(a2-1.0)+1.0,2.0));
+        let gv=2.0*nv/(nv+sqrt(a2+(1.0-a2)*nv*nv));
+        let gl=2.0*nl/(nl+sqrt(a2+(1.0-a2)*nl*nl));
+        let fh=water_fresnel(max(dot(v,h),0.0));
+        var glint = d*gv*gl*fh/(4.0*nv+0.00001);
         // Broaden the capillary lobe at grazing illumination so it
         // resolves the curved front over several pixels.
         let wide = max(a2, mix(0.0169, 0.0324, low_sun));
@@ -66,16 +72,19 @@
         let wg_v = 2.0*nv / (nv + sqrt(wide + (1.0-wide)*nv*nv));
         let wg_l = 2.0*nl / (nl + sqrt(wide + (1.0-wide)*nl*nl));
         glint = mix(glint, wd*wg_v*wg_l*fh/(4.0*nv+0.00001), mix(0.36, 0.70, low_sun));
+        let peak=mix(0.25,0.0065,low_sun);
+        light += sunlight * (glint / (1.0 + glint / peak));
     }
-    // The unresolved solar lobe keeps a graded peak even on glassy water.
-    // Limit its response before lent irradiance so cloud shade stays linear.
-    let peak = select(0.55, mix(0.25, 0.0065, low_sun), hollow_surface);
-    light += sunlight * (glint / (1.0 + glint / peak));
     let uv=input.clip.xy*view_aux.viewport_inv_viewport.zw;
     if FOAM_ENABLED {
         // Air beneath the interface scatters the incident irradiance
         // through a short water column, preserving the reflected sky.
         let cloud=incident*vec3(0.18,0.41,0.44)/3.14159265;
         light=mix(light,cloud,0.62*whitewater.x*(1.0-fresnel));
-        light=mix(light,incident*vec3(0.86,0.90,0.89)/3.14159265,whitewater.y);
+        // The film is on the oriented free surface. Its sky view and
+        // projected sunlight differ from the irradiance in a deep column.
+        if whitewater.y>0.0 {
+            let film=environment_diffuse(n)+sunlight*max(0.,dot(n,l));
+            light=mix(light,film*vec3(0.86,0.90,0.89)/3.14159265,whitewater.y);
+        }
     }

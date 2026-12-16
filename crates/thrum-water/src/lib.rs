@@ -296,7 +296,7 @@ pub struct Water {
     lens_tap: Option<LensTap>,
     shaft_tap: Option<ShaftTap>,
     gather_tap: Option<GatherTap>,
-    foam_pattern: thrum_asset_gpu::ProductLease,
+    foam_pattern: Option<thrum_asset_gpu::ProductLease>,
     opaque: OpticsBodies,
     underwater: Option<underwater::Underwater>,
     prepared: Option<prepare::Prepared>,
@@ -734,7 +734,7 @@ impl Water {
             lens_tap: None,
             shaft_tap: None,
             gather_tap: None,
-            foam_pattern: thrum_asset_gpu::ProductLease::default(),
+            foam_pattern: None,
             opaque: OpticsBodies::default(),
             prepared: None,
             rain_quality,
@@ -883,8 +883,10 @@ impl Water {
         tap.clone()
     }
     /// Lend one cooked ranked 2D texture to the whitewater pass.
+    /// Attach the lease before preparation so a compact WebGPU draw
+    /// reserves a texture slot. Its product can become ready later.
     pub fn lend_foam_pattern(&mut self, pattern: thrum_asset_gpu::ProductLease) {
-        self.foam_pattern = pattern;
+        self.foam_pattern = Some(pattern);
     }
     /// Actual submitted mesh vertices (including the horizon skirt).
     pub fn vertices(&self) -> u32 {
@@ -1194,7 +1196,7 @@ impl SceneContribution for Water {
                     self.lens_tap.as_ref(),
                 ),
                 (self.falls.as_ref(), self.gather_tap.as_ref()),
-                (self.spray(), carried),
+                (self.spray(), carried, self.foam_pattern.is_some()),
             )
             .map_err(thrum_render::runtime::FrameError::Scene)?,
         );
@@ -1717,7 +1719,9 @@ impl SceneContribution for Water {
                 foam::Budget::read(self.foam_quality.as_ref().expect("foam quality settings")),
             );
         }
-        self.invalid |= p.record_pattern(&self.foam_pattern, frame.generation);
+        if let Some(pattern) = &self.foam_pattern {
+            self.invalid |= p.record_pattern(pattern, frame.generation);
+        }
         if let Some(query) = &mut p.query {
             query.record_frame(frame.time, &map);
         }
@@ -1778,6 +1782,11 @@ impl SceneContribution for Water {
             parameters.heights = live.heights;
             parameters.long_covariance = live.covariance;
         }
+        // The extra lane holds the geometric disc radius. The shader
+        // folds it into the covariance of the sun-reflecting normals.
+        parameters.long_covariance[5][3] = frame
+            .environment
+            .map_or(0.0, |e| e.true_sun.angular_radius_radians);
         parameters.set_cache_budget(
             cache_levels,
             live.as_ref()
