@@ -105,8 +105,13 @@ pub(crate) fn tidy(value: f64) -> f64 {
     if value == 0.0 || !value.is_finite() {
         return value;
     }
-    let shown = format!("{value:.5e}");
-    shown.parse().unwrap_or(value)
+    let exp = value.abs().log10().floor();
+    let scale = 10_f64.powf(5.0 - exp);
+    if scale.is_finite() && scale > 0.0 {
+        (value * scale).round() / scale
+    } else {
+        value
+    }
 }
 
 fn display_json(display: crate::Display) -> Json {
