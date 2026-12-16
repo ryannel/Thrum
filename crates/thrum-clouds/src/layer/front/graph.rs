@@ -46,6 +46,8 @@ impl Gpu {
         };
         let bank = texture(&self.density);
         let lit = texture(&self.lighting);
+        let shallow = texture(&self.shallow_density);
+        let bright = texture(&self.shallow_lighting);
         let ground = texture(&self.ground);
         let cube = texture(&self.overlay);
         let transport = texture(&self.transport[0]);
@@ -78,14 +80,22 @@ impl Gpu {
                 bins,
                 self.noise.read(noise),
                 write(bank),
+                write(shallow),
             ],
         ));
-        graph
-            .passes
-            .push(compute(LIGHT, vec![params.clone(), read(bank), write(lit)]));
+        graph.passes.push(compute(
+            LIGHT,
+            vec![
+                params.clone(),
+                read(bank),
+                read(shallow),
+                write(lit),
+                write(bright),
+            ],
+        ));
         graph.passes.push(compute(
             SHADOW,
-            vec![params.clone(), read(bank), write(ground)],
+            vec![params.clone(), read(bank), read(shallow), write(ground)],
         ));
         graph.sun_paths.push(SunPathResources {
             optical_depth: ground,
@@ -98,6 +108,7 @@ impl Gpu {
             vec![
                 params.clone(),
                 read(lit),
+                read(bright),
                 read(bank),
                 self.noise.read(noise),
                 access(cube, A::StorageWrite, 6),
@@ -110,6 +121,7 @@ impl Gpu {
                 params,
                 view.clone(),
                 read(lit),
+                read(bright),
                 read(bank),
                 self.noise.read(noise),
                 write(transport),

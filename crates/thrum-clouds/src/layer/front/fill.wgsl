@@ -5,9 +5,43 @@
 @group(0) @binding(4) var billows: texture_3d<f32>;
 @group(0) @binding(5) var periodic_filter: sampler;
 
+@group(0) @binding(6) var air_mass: texture_storage_3d<rgba8unorm, write>;
+
+fn thermal(id:vec3<u32>,size:vec3<u32>){
+    let tile=id/FRONT_TILE;
+    let grid=size/FRONT_TILE;
+    let i=BANK_TILES+tile.x+grid.x*(tile.y+grid.y*tile.z);
+    let stop=bins[i+1u];
+    let point=air_point((vec3<f32>(id)+0.5)/vec3<f32>(size),storm);
+    var amount=0.0;
+    for (var k=bins[i]; k<stop; k++){
+        let p=parcels[bins[k]];
+        let raw=point-p.centre.xyz;
+        let delta=raw.xz-AIR_WIDTH*round(raw.xz/AIR_WIDTH);
+        let v=vec3(delta.x,raw.y,delta.y)*p.inverse.xyz;
+        let base=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
+        amount=max(amount,p.composition.x*base*max(0.0,1.0-dot(v,v)));
+    }
+    if amount>0.0 {
+        // Both horizontal erosion wavelengths divide the period exactly.
+        let flow=point-vec3(0.0,storm.lift.z,0.0);
+        let head=textureSampleLevel(billows,periodic_filter,flow*(3.0/AIR_WIDTH),0.0);
+        let tuft=textureSampleLevel(billows,periodic_filter,(flow+690.0*(head.agb-0.5))*(6.0/AIR_WIDTH),0.0);
+        let curl=0.52*head.r+0.48*tuft.a;
+        amount=clamp(amount+smoothstep(0.0,0.21,amount)*(curl-0.50)*0.82,0.0,1.0);
+    }
+    textureStore(air_mass,id,vec4(amount,0.0,0.0,0.0));
+}
+
 @compute @workgroup_size(8,4,4)
 fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     let size=textureDimensions(coarse);
+    if id.z>=size.z {
+        let small=textureDimensions(air_mass);
+        let here=air_id(id,size,small);
+        if here.z<small.z { thermal(here,small); }
+        return;
+    }
     let grid=size/FRONT_TILE;
     let tile=id/FRONT_TILE;
     let i=tile.x + grid.x*(tile.y+grid.y*tile.z);

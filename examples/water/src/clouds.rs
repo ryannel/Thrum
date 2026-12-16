@@ -529,7 +529,8 @@ fn trade_front(state: &State) -> Result<thrum_cloud_model::Front, thrum_cloud_mo
             depth: 1280.0,
             deficit: 7.6,
         },
-    )
+    )?
+    .with_mixed_layer(1700.0, 0.0028)
 }
 
 fn set_lake_stage(map: &mut Map, stage: f32) {

@@ -478,6 +478,9 @@ thrum-cloud-model::it	forest_phase::fastest_wraps_the_sun_without_accelerating_w
 thrum-cloud-model::it	forest_phase::refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::replay_matches_through_f1_pause_hold_and_jump	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	front::a_warm_inversion_can_stop_ascent_without_freezing_the_outflow	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::the_mixed_layer_requires_heat_and_reaches_the_common_dew_point	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::turning_over_twice_as_fast_preserves_the_thermal_cycle_and_tracks_the_air	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::shallow_cloud_is_continuous_across_a_repeating_region_in_world_space	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::detached_cloud_stays_with_the_air_as_the_line_runs_ahead	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rain_is_carried_by_the_wind_while_the_cold_pool_advances	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs

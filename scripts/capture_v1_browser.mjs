@@ -263,7 +263,10 @@ if (downloadSpool || args.scene === 'exit' || spoolRaw) {
     : 270;
   // A suspended request still owns its image. Give the 720p motion take a
   // bounded backlog without increasing the larger or fixed capture profiles.
-  manifest.export_slots = spriteField ? 32 : exitSpool ? 64 : spoolRaw && frameBytes <= 1280 * 720 * 4
+  // A front take uses the file worker, so it otherwise misses the
+  // motion allowance during a long write. The failure check stays strict.
+  const stormSpool = cloudSpool && args.clouds === 'front';
+  manifest.export_slots = spriteField ? 32 : exitSpool ? 64 : (spoolRaw || stormSpool) && frameBytes <= 1280 * 720 * 4
     ? (args.atmosphere !== 'off' || chartTake !== 'off' || cloudMotion ? 128 : 64)
     : routeSpool ? 64 : 24;
   if (spriteField) manifest.admission_policy = 'wait';

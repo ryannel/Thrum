@@ -21,8 +21,11 @@ fn buffer(device: &DeviceSite, name: &str, size: u64, usage: wgpu::BufferUsages)
     })
 }
 
-fn volume(device: &DeviceSite, label: &str) -> wgpu::Texture {
-    let [width, height, depth_or_array_layers] = SIZE;
+fn volume(
+    device: &DeviceSite,
+    label: &str,
+    [width, height, depth_or_array_layers]: [u32; 3],
+) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: Some(label),
         size: wgpu::Extent3d {
@@ -132,7 +135,9 @@ fn propagate(
     params: &wgpu::Buffer,
     mid: &wgpu::TextureView,
     lit: &wgpu::TextureView,
+    shallow: [&wgpu::TextureView; 2],
     filter: &wgpu::Sampler,
+    repeat: &wgpu::Sampler,
     ground: &wgpu::Texture,
 ) -> (Kernel, Kernel) {
     let light_source = grid::shader() + include_str!("light.wgsl");
@@ -142,7 +147,15 @@ fn propagate(
         "illuminate",
         &light_source,
         &[],
-        &[buf(0, params), tex(1, mid), sampler(2, filter), tex(3, lit)],
+        &[
+            buf(0, params),
+            tex(1, mid),
+            sampler(2, filter),
+            tex(3, lit),
+            tex(5, shallow[0]),
+            sampler(6, repeat),
+            tex(7, shallow[1]),
+        ],
     );
     let shadow = kernel(
         device,
@@ -154,6 +167,8 @@ fn propagate(
             buf(0, params),
             tex(1, mid),
             sampler(2, filter),
+            tex(5, shallow[0]),
+            sampler(6, repeat),
             tex(
                 4,
                 &ground.create_view(&wgpu::TextureViewDescriptor::default()),
@@ -162,6 +177,54 @@ fn propagate(
     );
 
     (light, shadow)
+}
+
+fn field_kernels(
+    device: &DeviceSite,
+    params: &wgpu::Buffer,
+    parcels: &wgpu::Buffer,
+    indices: &wgpu::Buffer,
+    field: [&wgpu::TextureView; 2],
+    air: [&wgpu::TextureView; 2],
+    noise: &Noise,
+    ground: &wgpu::Texture,
+) -> (Kernel, Kernel, Kernel, wgpu::Sampler) {
+    let [mid, lit] = field;
+    let [shallow, bright] = air;
+    let filter = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("cloud field"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    let fill = kernel(
+        device,
+        FILL,
+        "deposit",
+        &(grid::shader() + include_str!("fill.wgsl")),
+        &[],
+        &[
+            buf(0, params),
+            buf(1, parcels),
+            buf(2, indices),
+            tex(3, mid),
+            noise.bind(4),
+            sampler(5, &noise.sampler),
+            tex(6, shallow),
+        ],
+    );
+    let (light, shadow) = propagate(
+        device,
+        params,
+        mid,
+        lit,
+        [shallow, bright],
+        &filter,
+        &noise.sampler,
+        ground,
+    );
+
+    (fill, light, shadow, filter)
 }
 
 impl Sky {
@@ -213,32 +276,24 @@ impl Sky {
         );
         let view = layer::parameter_buffer(device);
         let transport = layer::prepare::transport_textures(device, capacity, false);
-        let density = volume(device, "frontal condensate");
-        let lighting = volume(device, "frontal lighting");
+        let density = volume(device, "frontal condensate", SIZE);
+        let lighting = volume(device, "frontal lighting", SIZE);
+        let shallow_density = volume(device, "mixed layer condensate", grid::MIXED);
+        let shallow_lighting = volume(device, "mixed layer light", grid::MIXED);
+        let shallow = shallow_density.create_view(&wgpu::TextureViewDescriptor::default());
+        let bright = shallow_lighting.create_view(&wgpu::TextureViewDescriptor::default());
         let mid = density.create_view(&wgpu::TextureViewDescriptor::default());
         let lit = lighting.create_view(&wgpu::TextureViewDescriptor::default());
-        let filter = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("cloud field"),
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            ..Default::default()
-        });
-        let fill = kernel(
+        let (fill, light, shadow, filter) = field_kernels(
             device,
-            FILL,
-            "deposit",
-            &(grid::shader() + include_str!("fill.wgsl")),
-            &[],
-            &[
-                buf(0, &params),
-                buf(1, &parcels),
-                buf(2, &indices),
-                tex(3, &mid),
-                noise.bind(4),
-                sampler(5, &noise.sampler),
-            ],
+            &params,
+            &parcels,
+            &indices,
+            [&mid, &lit],
+            [&shallow, &bright],
+            &noise,
+            &ground,
         );
-        let (light, shadow) = propagate(device, &params, &mid, &lit, &filter, &ground);
         let input = layer::declaration(layer::TRACE, AfterOpaqueKind::Compute, Vec::new())
             .input_layout(device);
         let shared_view = |index| {
@@ -261,6 +316,7 @@ impl Sky {
             shared_filter(4),
             binding::uniform(5, Stage::COMPUTE, view.size()),
             shared_view(8),
+            shared_view(9),
             texture_slot(6, View::D2Array, format),
             texture_slot(7, View::D2Array, format),
         ];
@@ -270,7 +326,7 @@ impl Sky {
         });
         let reflect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("front sky light"),
-            entries: &slots[..7],
+            entries: &slots[..8],
         });
         let targets = transport.each_ref().map(layer::stop_view);
         let entries = [
@@ -281,6 +337,7 @@ impl Sky {
             sampler(4, &noise.sampler),
             buf(5, &view),
             tex(8, &mid),
+            tex(9, &bright),
             tex(6, &targets[0]),
             tex(7, &targets[1]),
         ];
@@ -314,7 +371,7 @@ impl Sky {
                 Some(&cube_layout),
                 Some(&reflect_layout),
             ],
-            &entries[..7],
+            &entries[..8],
         );
         let (compose, blend, _) = layer::prepare::compose(
             surface,
@@ -348,6 +405,8 @@ impl Sky {
                 overlay,
                 density,
                 lighting,
+                shallow_density,
+                shallow_lighting,
                 fill,
                 light,
                 shadow,

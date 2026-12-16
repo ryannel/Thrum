@@ -278,6 +278,40 @@ coarse concentration of each phase in overlapping supports at that instant. Empt
 clear. A value is dimensionless and independent of a viewer. The visible fine structure and
 precipitation extinction require separate qualification.
 
+### The air surrounding the storm
+
+An isolated storm should be possible. It should also be possible to have ordinary
+convective cloud on either side of the line, including after the last shower.
+The missing inputs are mixed-layer depth and surface buoyancy flux. These are
+prescribed alongside the sounding. The condensation level comes from the same
+humidity deficit as the deep towers. The undisturbed inversion limits shallow
+ascent. Forced ascent at the gust front can reach the upper cap. A dry layer or
+one without a surface heat source contributes nothing.
+
+Use the [convective velocity scale](https://journals.ametsoc.org/view/journals/atsc/80/3/JAS-D-22-0079.1.xml)
+`w* = (B₀ h)^(1/3)` and the turnover time `h / w*`. Advection uses the integrated
+lower wind and the shear at the middle of the saturated layer. Thermal lifetimes,
+organisation and widths are a seeded approximation to patchy convection. A broad
+shoulder and two staggered rising heads share a base. The clouds expire smoothly
+between pulses. This is a periodic 36.864 km air mass, independent of the
+camera, with up to 121 active sites. The horizon can expose repetition. It is
+a way to test an approaching front over land and sea with changing surroundings.
+The prescribed heat flux does not yet respond to the ground's temperature or
+to cloud shadow.
+
+The valley profile uses 1950 m with a buoyancy flux of 0.004 m²/s³. The sea
+profile uses 1700 m and 0.0028 m²/s³. These are authored boundary conditions.
+Use the nearest period of shallow light around the observer. Fade the distant
+end from 14 to 18.4 km to avoid wrapping a storm shadow onto the opposite
+horizon. The point query continues periodically. Keep one shallow 128 × 16 × 128
+volume for each of density and light, a total
+of 2 MiB at four bytes per texel plus bounded parcel and tile data. The
+deep storm can retain its original sampling density. Deposit and light both
+fields together, including their mutual shading. Merge their contributions
+in one traversal of occupied height intervals before aerial perspective and
+composition. Test for double lighting, seams, disconnected low cloud and false
+shadows. Check cost by repeating the isolated bank camera path.
+
 ### Cost and ownership
 
 Use a bounded parcel model and a fixed working set in the moving air frame. Evaluate the inexpensive
@@ -289,7 +323,7 @@ and reserve small-scale, filtered erosion for occupied samples.
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The CPU bins up to 352 supports into 8³ tiles in
+including shear and the full fall to the datum. The CPU bins up to 352 storm supports and 363 mixed-layer supports into 8³ tiles in
 two linear passes. The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.

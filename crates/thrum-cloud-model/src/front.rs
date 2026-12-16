@@ -2,7 +2,10 @@
 //! Integrate buoyant ascent in height once, then evaluate the resulting trajectories
 //! at the committed weather time. There is no view-dependent simulation or GPU readback.
 mod ascent;
+mod mixed;
 mod outflow;
+
+pub use mixed::MixedLayer;
 mod parcels;
 
 use crate::{Error, State, smooth};
@@ -44,6 +47,8 @@ const SPACING: f64 = 4_800.0;
 /// selected cloud recipe. Wind travel and time always come from the supplied state.
 #[derive(Clone, Debug)]
 pub struct Front {
+    seed: u32,
+    supply: Option<mixed::Supply>,
     origin: [f64; 3],
     normal: [f64; 2],
     speed: f64,
@@ -106,6 +111,7 @@ pub struct Parcel {
 /// storage when sampling repeatedly. No reference is kept to a mutable world.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrontFrame {
+    layer: MixedLayer,
     origin: [f64; 3],
     normal: [f64; 2],
     parcels: Vec<Parcel>,
@@ -235,6 +241,8 @@ impl Front {
             cell
         });
         Ok(Self {
+            seed,
+            supply: None,
             origin: pool.origin,
             normal,
             speed,
@@ -258,6 +266,7 @@ impl Front {
     /// The geometry and concentrations implied by the committed weather.
     pub fn frame(&self, state: &State) -> FrontFrame {
         let mut frame = FrontFrame {
+            layer: MixedLayer::default(),
             origin: self.origin,
             normal: self.normal,
             parcels: Vec::with_capacity(CELLS * parcels::PER_CELL),
@@ -278,6 +287,7 @@ impl Front {
             z + dz + nz * self.speed * time,
         ];
         frame.normal = self.normal;
+        self.sample_layer(state, &mut frame.layer);
         frame.parcels.clear();
         let controls = state.parameters();
         for cell in &self.cells {
@@ -298,7 +308,12 @@ impl FrontFrame {
         self.normal
     }
 
-    /// Active supports only. A clear or expired front has none.
+    /// Shallow cloud in the surrounding air, when present.
+    pub fn mixed_layer(&self) -> Option<&MixedLayer> {
+        (!self.layer.parcels().is_empty()).then_some(&self.layer)
+    }
+
+    /// Active supports in the deep front only. A clear or expired line has none.
     pub fn parcels(&self) -> &[Parcel] {
         &self.parcels
     }
@@ -316,6 +331,11 @@ impl FrontFrame {
         let [x, y, z] = std::array::from_fn(|i| world[i] - self.origin[i]);
         let local = [nz * x - nx * z, y, nx * x + nz * z];
         let mut out = [0.0_f64; 3];
+        if let Some(layer) = self.mixed_layer() {
+            let origin = layer.origin();
+            let [u, h, v] = std::array::from_fn(|i| world[i] - origin[i]);
+            out[0] = layer.concentration([nz * u - nx * v, h, nx * u + nz * v]);
+        }
         for parcel in &self.parcels {
             let density = parcel.at(local);
             let value = &mut out[parcel.phase as usize];
@@ -332,6 +352,9 @@ impl Parcel {
             let descended = (1.0 + local[1] / dy).clamp(0.0, 1.0);
             local[0] -= dx * descended;
             local[2] -= dz * descended;
+        }
+        if local[1] <= self.floor || self.concentration == 0.0 {
+            return 0.0;
         }
         let norm2 = (0..3)
             .map(|i| ((local[i] - self.centre[i]) / self.radii[i]).powi(2))

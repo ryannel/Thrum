@@ -304,6 +304,11 @@ inspection at solar hour 15. Use the time-lapse control at 1× to walk underneat
 At zero surface wind the front advances along +Z from Z = −21 km relative to the valley centre. Face -Z, then turn around after the passage to see the trailing rain and ice.
 For a held view set `THRUM_CLOUD_INITIAL_TIME` in weather seconds or `initial_time` in the
 Chrome cloud view. Ages 500, 1144 and 1550 sample the approach, shelf and retreat.
+At 2350 seconds look back down the valley. At 4000 seconds the front has gone.
+The shallow clouds should keep forming, casting shadows and breaking up.
+The browser's front motion capture at or below 1280 × 720 has 128 export slots.
+The file worker may hold these while storage catches up. Count every submitted image
+and reject the whole take for any renderer or export omission.
 
 For an ocean horizon use `THRUM_WATER_CLOUDS=front THRUM_WATER_FRONT_TIME=320 THRUM_WATER_WEATHER_SPEED=60 ./dev scene examples/water`.
 On the scene's web page use `?clouds=front&front-time=320&weather-speed=60`.

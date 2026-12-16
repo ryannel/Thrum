@@ -66,6 +66,8 @@ struct Gpu {
     overlay: wgpu::Texture,
     density: wgpu::Texture,
     lighting: wgpu::Texture,
+    shallow_density: wgpu::Texture,
+    shallow_lighting: wgpu::Texture,
     fill: Kernel,
     light: Kernel,
     shadow: Kernel,
@@ -201,9 +203,10 @@ impl SceneContribution for Sky {
     ) {
         let Some(gpu) = &self.gpu else { return };
         let [w, h, d] = grid::SIZE;
+        let groups = [w / 8, h / 4, d / 4 + grid::EXTRA_GROUPS];
         let (kernel, groups) = match index {
-            0 => (&gpu.fill, [w / 8, h / 4, d / 4]),
-            1 => (&gpu.light, [w / 8, h / 4, d / 4]),
+            0 => (&gpu.fill, groups),
+            1 => (&gpu.light, groups),
             2 => (
                 &gpu.shadow,
                 [
@@ -278,6 +281,10 @@ impl Gpu {
         vec![
             ("front condensate".into(), bytes(&self.density, 4)),
             ("front lighting".into(), bytes(&self.lighting, 4)),
+            (
+                "mixed layer".into(),
+                bytes(&self.shallow_density, 4) + bytes(&self.shallow_lighting, 4),
+            ),
             ("front noise".into(), self.noise.bytes()),
             (
                 "front view transport and depth".into(),
@@ -357,19 +364,41 @@ impl Gpu {
             width,
             y + 580.0,
         ];
-        let [along, lift, normal] = source.detail_velocity().map(|v| v as f32);
+        let [along, ascent, normal] = source.detail_velocity().map(|v| v as f32);
         let [u, v] = source.outflow_velocity().map(|v| v as f32);
         // Stretch the ice along its trajectory by the distance it
         // travels over one spreading time, relative to a 2 km lobe.
         let speed = u.hypot(v);
         let stretch = 1.0 + speed * 540.0 / 2000.0;
         let scale = (1.0 - 1.0 / stretch).sqrt() / speed.max(1e-6);
+        let mut air = [0.0; 4];
+        let mut lift = [0.0; 4];
+        if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {
+            let [base, top] = layer.limits();
+            // The first and last two rows are clear. A periodic sampler
+            // wraps only horizontal coordinates inside the height test.
+            let step = (top - base) / f64::from(grid::MIXED[1] - 4);
+            let [ax, _, az] = layer.origin();
+            let shift_x = x - ax as f32;
+            let shift_z = z - az as f32;
+            air = [
+                nz * shift_x - nx * shift_z,
+                nx * shift_x + nz * shift_z,
+                (base - 2.0 * step) as f32,
+                (1.0 / (top - base + 4.0 * step)) as f32,
+            ];
+            let u = frame.camera[0] - x;
+            let v = frame.camera[2] - z;
+            lift = [nz * u - nx * v, nx * u + nz * v, layer.rise() as f32, 0.0];
+        }
         let params = Parameters {
+            air,
+            lift,
             origin: [x, y, z, time * Front::RAIN_FALL_SPEED as f32],
             outflow: [u * scale, v * scale, time * u, time * v],
             phases: self.bins.phases,
             direction: [nx, nz, step, 340.0],
-            minimum: [lx, ly, lz, f32::from(u8::from(active))],
+            minimum: [lx, ly, lz, f32::from(u8::from(self.bins.line_count > 0))],
             span: [dx, dy, dz, 90000.0],
             sun: [
                 nz * sx - nx * sz,
@@ -380,7 +409,7 @@ impl Gpu {
             receiver,
             detail: [
                 time * along * 0.4,
-                time * lift * 0.31,
+                time * ascent * 0.31,
                 time * normal * 0.4,
                 0.84,
             ],

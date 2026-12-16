@@ -433,3 +433,122 @@ fn the_fixed_domain_contains_every_active_support_including_shear_and_fallout() 
         assert!(occupied);
     }
 }
+
+#[test]
+fn the_mixed_layer_requires_heat_and_reaches_the_common_dew_point() {
+    let source = Front::new(39, AIR, POOL).unwrap();
+    let after = state(6000.0);
+    for (depth, flux) in [(400.0, 0.004), (750.0, 0.004), (1800.0, 0.0)] {
+        let field = source
+            .clone()
+            .with_mixed_layer(depth, flux)
+            .unwrap()
+            .frame(&after);
+        assert!(field.mixed_layer().is_none() && field.parcels().is_empty());
+    }
+    for (depth, flux) in [
+        (399.0, 0.004),
+        (3700.0, 0.004),
+        (1800.0, -0.1),
+        (f64::NAN, 0.01),
+        (1800.0, f64::INFINITY),
+    ] {
+        assert!(source.clone().with_mixed_layer(depth, flux).is_err());
+    }
+    let warm = source.clone().with_mixed_layer(1800.0, 0.004).unwrap();
+    let mut field = warm.frame(&after);
+    assert_eq!(field.parcels(), &[]);
+    let layer = field.mixed_layer().unwrap();
+    assert_eq!(layer.limits(), [750.0, 1800.0]);
+    assert!(layer.parcels().len() > 40);
+    for p in layer.parcels() {
+        assert_eq!(p.phase, Condensate::Cloud);
+        assert!((p.floor - 750.0).abs() < 1e-10);
+        assert!(p.centre[1] + p.radii[1] <= 1800.0 + 1e-10);
+        assert!((0.0..=1.0).contains(&p.concentration));
+    }
+    source.sample_into(&after, &mut field);
+    assert_eq!(source.frame(&after), field);
+    warm.sample_into(&after, &mut field);
+    assert_eq!(warm.frame(&after), field);
+}
+
+#[test]
+fn turning_over_twice_as_fast_preserves_the_thermal_cycle_and_tracks_the_air() {
+    let pool = ColdPool {
+        direction: [-3.0, 4.0],
+        ..POOL
+    };
+    let line = Front::new(31, AIR, pool).unwrap();
+    let slow = line.clone().with_mixed_layer(2000.0, 0.001).unwrap();
+    let fast = line.with_mixed_layer(2000.0, 0.008).unwrap();
+    let mut blown = State::new(
+        Parameters {
+            wind: [7.0, -3.0],
+            ..state(0.0).parameters()
+        },
+        2.0,
+        0,
+    )
+    .unwrap();
+    blown.step(1, 240.0).unwrap();
+    let a = slow.frame(&blown);
+    let b = fast.frame(&state(120.0));
+    let low = a.mixed_layer().unwrap();
+    let high = b.mixed_layer().unwrap();
+    assert!((low.rise() - high.rise()).abs() < 1e-8);
+    assert_eq!(low.parcels().len(), high.parcels().len());
+    for (x, y) in low.parcels().iter().zip(high.parcels()) {
+        assert!((x.concentration - y.concentration).abs() < 1e-10);
+        assert!((x.centre[1] - y.centre[1]).abs() < 1e-8);
+    }
+    for (j, i) in [0, 2].into_iter().enumerate() {
+        let drift = blown.travel()[j] + 240.0 * AIR.shear[j] * 1375.0 / AIR.cap;
+        assert!((low.origin()[i] - pool.origin[i] - drift).abs() < 1e-8);
+    }
+    assert_ne!(low.origin(), a.origin());
+}
+
+#[test]
+fn shallow_cloud_is_continuous_across_a_repeating_region_in_world_space() {
+    use thrum_cloud_model::MixedLayer;
+    let line = Front::new(39, AIR, POOL)
+        .unwrap()
+        .with_mixed_layer(2000.0, 0.004)
+        .unwrap();
+    let field = line.frame(&state(4600.0));
+    let layer = field.mixed_layer().unwrap();
+    let [x, y, z] = layer.origin();
+    let mut crossed = 0;
+    for p in layer.parcels() {
+        if p.concentration < 0.18 {
+            continue;
+        }
+        let [u, h, v] = p.centre;
+        let point = [x + u, y + h, z + v];
+        let value = field.concentrations(point).unwrap();
+        assert!(value[0] > 0.0 && value[1] + value[2] == 0.0);
+        let shifted = field
+            .concentrations([
+                point[0] + MixedLayer::PERIOD,
+                point[1],
+                point[2] - MixedLayer::PERIOD,
+            ])
+            .unwrap();
+        assert!((value[0] - shifted[0]).abs() < 1e-8);
+        for j in [0, 2] {
+            let d = p.centre[j].min(MixedLayer::PERIOD - p.centre[j]);
+            if d < p.radii[j] * 0.75 {
+                let mut left = point;
+                left[j] = layer.origin()[j] - 0.0001;
+                let mut right = left;
+                right[j] += 0.0002;
+                let a = field.concentrations(left).unwrap()[0];
+                let b = field.concentrations(right).unwrap()[0];
+                assert!(a > 0.0 && (a - b).abs() < 1e-5);
+                crossed += 1;
+            }
+        }
+    }
+    assert!(crossed > 0);
+}

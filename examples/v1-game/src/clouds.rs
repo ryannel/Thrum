@@ -521,6 +521,7 @@ pub(crate) fn front_sky(
             deficit: 7.0,
         },
     )
+    .and_then(|line| line.with_mixed_layer(1950.0, 0.004))
     .map_err(|e| e.to_string())?;
     let sky = shade.into_front(front).map_err(|e| e.to_string())?;
     Ok(Box::new(sky))

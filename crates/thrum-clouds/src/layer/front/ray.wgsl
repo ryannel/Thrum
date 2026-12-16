@@ -7,6 +7,7 @@
 @group(2) @binding(4) var periodic_filter: sampler;
 @group(2) @binding(5) var<uniform> cloud: CloudParams;
 @group(2) @binding(8) var phases: texture_3d<f32>;
+@group(2) @binding(9) var air_light: texture_3d<f32>;
 
 struct Passage {
     light: vec3<f32>,
@@ -47,10 +48,10 @@ fn sky_incident()->vec3<f32>{
 fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coarse:bool) -> Passage {
     let origin=frontal_position(camera,storm);
     let ray=frontal_direction(direction,storm);
-    let bounds=front_interval(origin,ray,storm);
+    let bounds=intervals(origin,ray,storm);
     let end=min(limit,bounds.y);
     var total=Passage(vec3(0.0),1.0,0.0);
-    if end<=bounds.x || storm.minimum.w==0.0 {return total;}
+    if end<=bounds.x {return total;}
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
     // Scattering orders broaden and photons find shorter paths as
     // directionality is lost. Evaluate each normalised phase once per ray.
@@ -72,26 +73,44 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     var distance=bounds.x;
     var weight=0.0;
     for (var i=0u;i<step_limit && distance<end && total.transmission>cutoff;i++) {
+        if distance>=bounds.z && distance<bounds.w {
+            distance=bounds.w;
+            if distance>=end {break;}
+        }
         // A continuous step avoids visible layer boundaries as the
         // advancing cloud base crosses an integration interval.
         let stride=max(base_step, distance*select(0.0048,0.022,coarse));
         let span=min(max(stride,(end-distance)/f32(step_limit-i)),end-distance);
         let at=distance+span*offset;
         let p=origin+ray*at;
-        let field=sample_bank(p);
+        var field=sample_bank(p);
+        let air=air_uv(p,storm);
+        var thermal=false;
+        if air.y>0.0 && air.y<1.0 {
+            let other=textureSampleLevel(air_light,periodic_filter,air,0.0)*fading(p,storm);
+            if other.r>field.r {
+                // Both volumes contain water. Keep the denser parcel,
+                // plus the fraction of falling rain still visible through it.
+                let rain=(1.0-other.r)*field.a/max(1e-6,1.0-field.r);
+                let paths=field.gb*(rain/max(1e-6,field.r+field.a));
+                field=vec4(other.r,other.gb+paths,rain);
+                thermal=true;
+            }
+        }
         let support=field.r+field.a;
         let advance=mix(max(span,158.0),span,smoothstep(0.0,0.025,support));
         distance+=advance;
         if support<0.0005 {continue;}
         let altitude=clamp(p.y/10500.0,0.0,1.0);
-        let flow=advect_billows(p,storm);
+        let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
+        let flow=select(advect_billows(p,storm),eddy,thermal);
         let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,0.0);
         let uvw=flow+380.0*(large.agb-0.5);
         let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,
                                       max(0.0,log2(max(1.0,at*0.0016)/24.0)));
         var breakup=0.58*large.r+0.42*small.r;
         var ice=0.0;
-        if p.y>storm.phases.w && field.r>0.0 {
+        if !thermal && p.y>storm.phases.w && field.r>0.0 {
             // Liquid towers can protrude through the spreading ice.
             // Only use the stretched texture in the exposed anvil.
             let parts=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0);

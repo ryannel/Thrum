@@ -1,13 +1,27 @@
 //! Exact tile overlap for smooth supports. Fine erosion is evaluated inside
 //! the interpolated coarse support, never during the authoritative query.
 use bytemuck::{Pod, Zeroable};
-use thrum_cloud_model::{Condensate, FrontFrame};
+use thrum_cloud_model::{Condensate, FrontFrame, MixedLayer};
 
 pub(super) const SIZE: [u32; 3] = [224, 80, 96];
 const TILE: u32 = 8;
 const TILES: [u32; 3] = [SIZE[0] / TILE, SIZE[1] / TILE, SIZE[2] / TILE];
-const COUNT: usize = (TILES[0] * TILES[1] * TILES[2]) as usize;
-const MAX_PARCELS: usize = thrum_cloud_model::Front::MAX_PARCELS;
+const BANK_COUNT: usize = (TILES[0] * TILES[1] * TILES[2]) as usize;
+pub(super) const MIXED: [u32; 3] = [128, 16, 128];
+const SHALLOW_TILES: [u32; 3] = [MIXED[0] / TILE, MIXED[1] / TILE, MIXED[2] / TILE];
+const COUNT: usize = BANK_COUNT + (SHALLOW_TILES[0] * SHALLOW_TILES[1] * SHALLOW_TILES[2]) as usize;
+const MAX_PARCELS: usize = thrum_cloud_model::Front::MAX_PARCELS + MixedLayer::MAX_PARCELS;
+// A shallow support fits inside a diameter of two site spacings, less
+// than three horizontal tiles. The two vertical tiles cover every height.
+const PER_HEAD: usize = 4 * 4 * SHALLOW_TILES[1] as usize;
+const INDEX_CAPACITY: usize = COUNT
+    + 1
+    + thrum_cloud_model::Front::MAX_PARCELS * BANK_COUNT
+    + MixedLayer::MAX_PARCELS * PER_HEAD;
+/// Pack the small volume behind the bank in the same dispatch. The
+/// shader unwraps this tail to its own 3D coordinates.
+pub(super) const EXTRA_GROUPS: u32 =
+    (MIXED[0] * MIXED[1] * MIXED[2]).div_ceil(SIZE[0] * SIZE[1] * 4);
 
 /// Clamp the grid to the selected source's domain at setup, never to the
 /// camera. The filtering apron falls outside all parcel bounds.
@@ -29,6 +43,39 @@ impl Grid {
         Self {
             low: std::array::from_fn(|i| (lo[i] - padding[i]) as f32),
             span: std::array::from_fn(|i| (hi[i] - lo[i] + 2.0 * padding[i]) as f32),
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a bounded shallow support crosses at most one periodic seam per axis"
+    )]
+    fn shallow_tiles(p: &SourceParcel, mut visit: impl FnMut(usize)) {
+        let range = |axis: usize| {
+            let width = SHALLOW_TILES[axis].cast_signed();
+            let unit = width as f32 / MixedLayer::PERIOD as f32;
+            let radius = 1.0 / p.inverse[axis];
+            let begin = ((p.centre[axis] - radius) * unit).floor() as i32;
+            let end = ((p.centre[axis] + radius) * unit).floor() as i32;
+            debug_assert!(end - begin < 4);
+            (begin..=end).map(move |i| i.rem_euclid(width).cast_unsigned())
+        };
+        for z in range(2) {
+            for y in 0..SHALLOW_TILES[1] {
+                for x in range(0) {
+                    visit(
+                        BANK_COUNT + (x + SHALLOW_TILES[0] * (y + SHALLOW_TILES[1] * z)) as usize,
+                    );
+                }
+            }
+        }
+    }
+
+    fn visit(&self, p: &SourceParcel, shallow: bool, visit: impl FnMut(usize)) {
+        if shallow {
+            Self::shallow_tiles(p, visit);
+        } else {
+            self.tiles(p, visit);
         }
     }
 
@@ -78,6 +125,8 @@ pub(super) struct Parameters {
     pub detail: [f32; 4],
     pub outflow: [f32; 4],
     pub phases: [f32; 4],
+    pub air: [f32; 4],
+    pub lift: [f32; 4],
 }
 
 /// Prefix offsets, a final sentinel, then parcel indices. Keep one allocation
@@ -85,19 +134,20 @@ pub(super) struct Parameters {
 pub(super) struct Bins {
     pub sources: Vec<SourceParcel>,
     pub indices: Vec<u32>,
+    pub line_count: usize,
     offsets: Vec<u32>,
     pub phases: [f32; 4],
 }
 
 impl Bins {
     pub(super) const SOURCE_BYTES: u64 = (MAX_PARCELS * size_of::<SourceParcel>()) as u64;
-    pub(super) const INDEX_BYTES: u64 =
-        ((COUNT + 1 + MAX_PARCELS * COUNT) * size_of::<u32>()) as u64;
+    pub(super) const INDEX_BYTES: u64 = (INDEX_CAPACITY * size_of::<u32>()) as u64;
 
     pub(super) fn new() -> Self {
         Self {
             sources: Vec::with_capacity(MAX_PARCELS),
-            indices: Vec::with_capacity(COUNT + 1 + MAX_PARCELS * COUNT),
+            indices: Vec::with_capacity(INDEX_CAPACITY),
+            line_count: 0,
             offsets: vec![0; COUNT],
             phases: [0.0; 4],
         }
@@ -113,7 +163,12 @@ impl Bins {
         // One sounding supplies a common condensation height and fall
         // vector. Leave the ice path disabled above the entire domain.
         self.phases = [0.0, 0.0, 0.0, grid.low[1] + grid.span[1]];
-        for p in frame.map_or(&[][..], FrontFrame::parcels) {
+        let line = frame.map_or(&[][..], FrontFrame::parcels);
+        self.line_count = line.len();
+        let other = frame
+            .and_then(FrontFrame::mixed_layer)
+            .map_or(&[][..], MixedLayer::parcels);
+        for p in line.iter().chain(other) {
             let mut composition = [0.0; 4];
             let slot = match p.phase {
                 Condensate::Cloud => 0,
@@ -155,7 +210,9 @@ impl Bins {
                     self.phases[2] = parcel.drift[3];
                 }
             }
-            grid.tiles(&parcel, |tile| self.indices[tile + 1] += 1);
+            grid.visit(&parcel, self.sources.len() >= self.line_count, |tile| {
+                self.indices[tile + 1] += 1;
+            });
             self.sources.push(parcel);
         }
         self.indices[0] = (COUNT + 1) as u32;
@@ -163,9 +220,10 @@ impl Bins {
             self.indices[i + 1] += self.indices[i];
             self.offsets[i] = self.indices[i];
         }
+        debug_assert!(self.indices[COUNT] as usize <= INDEX_CAPACITY);
         self.indices.resize(self.indices[COUNT] as usize, 0);
         for (i, p) in self.sources.iter().enumerate() {
-            grid.tiles(p, |tile| {
+            grid.visit(p, i >= self.line_count, |tile| {
                 self.indices[self.offsets[tile] as usize] = i as u32;
                 self.offsets[tile] += 1;
             });
@@ -175,7 +233,8 @@ impl Bins {
 
 pub(super) fn shader() -> String {
     format!(
-        "const FRONT_TILE:u32={TILE}u;\n{}",
+        "const FRONT_TILE:u32={TILE}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}",
+        MixedLayer::PERIOD,
         include_str!("params.wgsl")
     )
 }
@@ -226,7 +285,7 @@ mod tests {
             bins.indices.len() > COUNT + 1
                 && size_of_val(&bins.indices[..]) as u64 <= Bins::INDEX_BYTES
         );
-        for tile in 0..COUNT {
+        for tile in 0..BANK_COUNT {
             let at = [
                 tile % TILES[0] as usize,
                 tile / TILES[0] as usize % TILES[1] as usize,
@@ -250,6 +309,43 @@ mod tests {
                 );
             }
         }
+        let regional = source
+            .with_mixed_layer(2200.0, 0.004)
+            .unwrap()
+            .frame(&state);
+        bins.fill(grid, Some(&regional));
+        let n = regional.parcels().len();
+        let air = regional.mixed_layer().unwrap();
+        assert_eq!(n + air.parcels().len(), bins.sources.len());
+        let mut seam = 0;
+        for id in 0..COUNT - BANK_COUNT {
+            let at = [
+                id % SHALLOW_TILES[0] as usize,
+                0,
+                id / (SHALLOW_TILES[0] * SHALLOW_TILES[1]) as usize,
+            ];
+            let tile = BANK_COUNT + id;
+            let list = &bins.indices[bins.indices[tile] as usize..bins.indices[tile + 1] as usize];
+            assert!(list.windows(2).all(|pair| pair[0] < pair[1]));
+            for (i, p) in air.parcels().iter().enumerate() {
+                let hit = [0, 2].into_iter().all(|axis| {
+                    let step = MixedLayer::PERIOD / f64::from(SHALLOW_TILES[axis]);
+                    let lo = f64::from(u32::try_from(at[axis]).unwrap()) * step;
+                    [-MixedLayer::PERIOD, 0.0, MixedLayer::PERIOD]
+                        .into_iter()
+                        .any(|shift| {
+                            let c = p.centre[axis] + shift;
+                            let inside = c + p.radii[axis] >= lo && c - p.radii[axis] < lo + step;
+                            if inside && shift != 0.0 {
+                                seam += 1;
+                            }
+                            inside
+                        })
+                });
+                assert_eq!(list.contains(&u32::try_from(i + n).unwrap()), hit);
+            }
+        }
+        assert!(seam > 0);
         bins.fill(grid, None);
         assert!(bins.sources.is_empty());
         assert_eq!(bins.indices.len(), COUNT + 1);
