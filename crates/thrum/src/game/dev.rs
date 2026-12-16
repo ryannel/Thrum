@@ -540,9 +540,9 @@ impl TestGame {
             Request::TraceCommit => self.commit_trace().map(Reply::Now),
             Request::TakeReloadHandoff => {
                 let handoff = self.take_reload_handoff()?;
-                let value = serde_json::to_value(&handoff)
+                let raw = serde_json::to_string(&handoff)
                     .map_err(|error| Error::invalid("code reload", error.to_string()))?;
-                Ok(Reply::Now(json!({ "handoff": value })))
+                Ok(Reply::Now(json!({ "handoff": raw })))
             }
             Request::CodeReload { .. } => Err(Error::invalid(
                 "code reload",

@@ -485,7 +485,7 @@ pub(super) fn run(
                             reply
                                 .get("result")
                                 .and_then(|r| r.get("handoff"))
-                                .and_then(|h| serde_json::to_string(h).ok())
+                                .and_then(|h| h.as_str().map(str::to_owned))
                         })
                         .and_then(|json| {
                             let path = session.0.join(format!("handoff-{generation}.json"));
