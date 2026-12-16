@@ -3373,6 +3373,28 @@
         "by": "plan",
         "task": "APPLE-PRESENTATION WP29 needs something no plan provides yet. The builder wrote: ATMOSPHERE must fix `prepare_governed_c",
         "at": "2026-12-15T16:48:18Z"
+      },
+      "ready_for_review": {
+        "commit": "2b91a1ff3b82cd4eaeba34398b23ce24c3ed9611",
+        "checked": "2b91a1ff3b82cd4eaeba34398b23ce24c3ed9611",
+        "at": "2026-12-16T16:05:15Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 3576485,
+          "output": 23573,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 3576485,
+          "output": 23573,
+          "turns": 1
+        }
       }
     },
     "WP30": {

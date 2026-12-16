@@ -1685,7 +1685,7 @@
     {
       "id": "WP29",
       "name": "A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "ATMOSPHERE:WP31"
       ],
