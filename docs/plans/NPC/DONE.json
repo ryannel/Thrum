@@ -1446,8 +1446,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
@@ -1610,8 +1610,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
@@ -1848,8 +1848,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
@@ -2057,8 +2057,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
@@ -2201,8 +2201,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
@@ -2265,8 +2265,8 @@
           "statement": "On the Mac and in hardware Chrome the swarm's cost is on record from two separate release runs on each, with the source revision and the machine's load: the frame's time with no swarm, with 2,000 instances and with 10,000, and for each swarm the time of its simulation pass and of its draw apart, and the CPU time spent on it in a frame. The figures are taken while other builders work, under the lock each run needs. They are a record and claim nothing about speed. The command fails on a missing row, target, revision or load, and never on a time. Record: the ambient swarm's cost record.",
           "check": "python3 scripts/npc_conformance.py costs --check .orchestrate/evidence/NPC/WP9/costs.json",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
