@@ -328,7 +328,50 @@
     },
     "WP4": {
       "definitions": "72947a99a5fd02fa81884c5b3f31b7c477e96959bbfa47c0371421da3703747f",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "73f3c0e70a1b25df4e4a7636348b47ec4531350a",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "pass",
+            "WP4.4": "pass",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass",
+            "WP4.8": "fail",
+            "WP4.9": "pass",
+            "WP4.10": "pass"
+          },
+          "findings": [
+            {
+              "name": "Stale tile across a held route link emits an off-mesh Corner into the gap",
+              "repeat": false
+            },
+            {
+              "name": "Ladder and drop link arcs tunnel into the opaque platform and hide direction and landing",
+              "item": "WP4.8",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails on two verified defects: one in the route pass when a nav tile changes or goes absent across a held nav link, and one in the navigation overlay's drawing of vertical links (`WP4.8`). When a route holds a path across a nav link and the tile at or beyond the link's far end changes generation or goes absent before the character crosses, `NavMesh::cut` intersects the off-mesh link chord with the changed tile's square and emits `Next::Corner` inside the unwalkable chasm or floating past a ledge, driving a `SIM-3D` mover off the mesh. In the proving ground (`WP4.8`), the overlay lifts link arcs from horizontal span alone (`arc_height = (horiz * 0.24).clamp(0.45, 2.2)` added to the straight 3D chord), so both vertical links tunnel into the opaque platform box, hiding the ladder's upward chevron at walking height and hiding the one-way drop's arc and landing marker behind the platform from above.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24931109,
+            "output": 215134,
+            "turns": 1
+          },
+          "at": "2026-12-16T09:40:14Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module NAVIGATION, up to WP7: write their items in its done-when file. Its plan names the",

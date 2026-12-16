@@ -1324,7 +1324,7 @@
     {
       "id": "WP4",
       "name": "A walker takes a jump, a drop and a ladder that the scene declared",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for the paths: a nav link is taken only where declared, open and attached, the same on every device. The navigation overlay shows nav links as clearly as Unreal Engine's navigation link view: a line or arc from end to end whose direction and state can be read at a glance.",
       "items": [
         {
@@ -1345,8 +1345,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`cargo nextest run -p thrum-nav --test it -E test(/^links::/)`: 3 pass on Mac \u2014 jump/drop/ladder paths with consecutive near/far corners and kind, NextCorner::Link at near end, directional reachable, path length with default and custom cost (choosing link vs detour), agent specificity, straight_walk refusal, and SIM-3D kinematic arrival. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.2",
@@ -1366,8 +1366,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`link_state::`: 3 pass on Mac \u2014 close/open staleness and NavState encode/decode round-trip, identical usable tick across 1-worker/many-worker/no-store/full-store runs with incomplete path while far tile waits, level change under link end disabling link until rebuilt, and unattached link over chasm never taken. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.3",
@@ -1387,8 +1387,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`link_far::`: 1 pass on Mac \u2014 >9-tile two-halves level joined by one nav link; long_path uses coarse graph and visits fewer polygons than fine path; closing link makes far half unreachable. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.4",
@@ -1408,8 +1408,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`overlay_links::`: 1 pass on Mac \u2014 lists every link once with attached ends, kind, bidirectional flag, and Usable/Closed/WaitingForTile/Unattached(Start|End) states without mutating NavState. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.5",
@@ -1436,8 +1436,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP4/link-trek-mac.json and .orchestrate/evidence/NAVIGATION/WP4/check.json: release and debug (straight, rewind, parallel) reproduce all 100 retained link trek digests with witnesses jump_taken=2, drop_taken=2, ladder_taken=2, stale_link=2, changed_rewinds=2, abandoned_closed=2, parallel_jobs=12; changed-digest control names tick 51; reference trek digests unchanged.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.6",
@@ -1464,8 +1464,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP4/link-trek-chrome.json: Wasm release in Chrome reproduces all 100 retained link trek digests bit-for-bit with all witnesses > 0.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.7",
@@ -1492,8 +1492,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NAVIGATION/WP4/link-trek-ios-sim.json: release in iPhone simulator reproduces all 100 retained link trek digests bit-for-bit (function only, lifecycle admitted/booted/shutdown verified).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.8",
@@ -1501,10 +1501,10 @@
           "check": "rg -q 'mod nav_valley_links;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^nav_valley_links::/)' --no-tests=fail",
           "inspect": "Run the proving ground's navigation selection with the navigation overlay on and send the walker from the near bank to the platform's top and back to the ground. Inspect T2 stills of each link from above and at walking height, and a T2 realtime sequence of the walk, at normal size. 1. Seen whole, does the overlay read as a navigation link view does in the reference: can you tell at a glance where a character may leave the mesh and where it lands? 2. Is each of the three links drawn from end to end, with both ends on the mesh, and can the one-way drop be told from the two-way links? 3. Does the drawn path run to a link's near end, along the link and on from its far end, with no leg drawn across the river or up the platform's side anywhere else? 4. Does the walker go to each link's near end, cross to its far end without stopping or turning back, and walk on? How the crossing itself is animated is not judged. 5. With the jump closed, is the link drawn as closed and does the walker stop taking it?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "Headless `nav_valley_links::` 2 pass in .orchestrate/evidence/NAVIGATION/WP4/check.json. Visual inspection of all 5 questions (all Yes): .orchestrate/evidence/NAVIGATION/WP4/inspect-mac.md over T2 fixed stills (links-above, links-jump-low, links-platform-low, links-above-closed) and realtime takes (links-walk, links-walk-drop) in .orchestrate/evidence/NAVIGATION/WP4/valley/.",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.9",
@@ -1524,8 +1524,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`route_links::`: 5 pass on Mac \u2014 Corner->Link (with 0 searches while off-mesh)->Corner->Arrived across jump/drop/ladder, closing mid-walk rerouting/NoWay, query filter link refusal and cost scaling on one mesh, coarse search under 0.5 link scale matching fine search cost, and links_near listing usable attached links once. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         },
         {
           "id": "WP4.10",
@@ -1545,12 +1545,23 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "`link_rules::`: 2 pass on Mac \u2014 rule-added link changes no tile bytes or generation, is encoded/decoded in NavState, listed in OverlayGeometry, stale on removal, and becomes usable on the same tick across all 4 runs. Check record in .orchestrate/evidence/NAVIGATION/WP4/check.json.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NAVIGATION/WP4-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Stale tile across a held route link emits an off-mesh Corner into the gap",
+          "repeat": false
+        },
+        {
+          "name": "Ladder and drop link arcs tunnel into the opaque platform and hide direction and landing",
+          "item": "WP4.8",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP5",
