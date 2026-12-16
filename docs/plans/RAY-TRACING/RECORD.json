@@ -1100,7 +1100,7 @@
         {
           "verdict": "fail",
           "commit": "613ee065c83d3e4565090e1386197a447863a441",
-          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review-1.md",
           "items": {
             "WP8.1": "pass",
             "WP8.2": "pass",
@@ -1129,6 +1129,32 @@
             "turns": 1
           },
           "at": "2026-12-16T18:46:58Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "7bd0344d09ebfa564e9b3f5b8d45a713d92be481",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md",
+          "items": {
+            "WP8.1": "pass",
+            "WP8.2": "pass",
+            "WP8.3": "pass",
+            "WP8.4": "pass",
+            "WP8.5": "pass"
+          },
+          "summary": "`WP8` passes review (`WP8.1`\u2013`WP8.5` all `pass`). Commit `3e60c62bebe9` resolves the earlier `WP8.5` Must Fix by documenting and linking the required cloud-aware group-0 pairing (`SceneSurface::environment_products_with_cloud` / `environment_products_for_receiver`), fixing the broken `HitRadianceProducts::group` rustdoc reference and the `## Limits` scope bullet, and proving the documented contribution pattern on Metal with an active `SunOpticalDepth` provider. Independent Metal T2 captures built from commit `7bd0344d09eb` across noon, low-Sun, dusk, overcast (`world-light`), realtime mover and fast-yaw scenarios confirm that the traced reflection view reads as a Lumen-style surface-cache reflection of the drawn valley under this frame's Sun, shadow, cloud attenuation, sky and aerial haze with zero missing geometry, leaks, false-shadow speckle or frame lag.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 19413960,
+            "output": 64575,
+            "turns": 1
+          },
+          "at": "2026-12-16T20:09:45Z"
         }
       ],
       "authorised": {
@@ -1157,6 +1183,13 @@
           "output": 108430,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "7bd0344d09ebfa564e9b3f5b8d45a713d92be481",
+        "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md",
+        "checked": "3e60c62bebe97bee338b4f8198c6f75ee0980095",
+        "at": "2026-12-16T20:09:45Z"
       }
     },
     "WP9": {

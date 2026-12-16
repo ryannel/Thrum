@@ -644,7 +644,7 @@
     {
       "id": "WP8",
       "name": "A ray sent by another module's pass comes back with the lit colour of what it hit: a view of the valley made only of such rays shows its ridges, props and movers under this frame's Sun, shadow and sky",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "The world a shipped game's ray-traced reflection shows on its default setting, as Unreal's Lumen reflections do from their surface cache: recognisably the same scene under the same Sun, shadow and sky, with flat surface colour in place of texture, and nothing black, missing, leaking or a frame late.",
       "items": [
@@ -699,19 +699,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP8/WP8.5-review-fix.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RAY-TRACING/WP8-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "documented environment_products call fails WGSL compilation on scenes with sun_optical_depth",
-          "item": "WP8.5",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP9",
