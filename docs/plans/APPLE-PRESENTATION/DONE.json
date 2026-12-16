@@ -1685,7 +1685,7 @@
     {
       "id": "WP29",
       "name": "A pipeline missing from the Mac's saved pipeline archive is always compiled, whatever Metal's error message says",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP31"
       ],
@@ -1697,8 +1697,8 @@
           "check": "python3 scripts/apple_presentation.py wgpu-pin --crate wgpu-hal --crate wgpu-core && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --features creation-counters --test pipeline_archive --no-tests=fail -E \"test(archive_miss)\" && THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --features creation-counters --test pipeline_archive --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1707,8 +1707,8 @@
           "statement": "Under the fallback and repair policies, nothing the archive patch's pipeline creation decides depends on the text of Metal's error. Whether the pipeline is created again without the archive, whether it is added to the archive under repair, and which result is returned follow only from whether each attempt succeeded. An error is reported only when the attempt without the archive also fails, and the error returned is that attempt's.",
           "ask": "Read `create_pipeline` in `vendor/wgpu-hal-30.0.1/src/metal/archive.rs` and the archive patch file. Under Fallback and Repair, is every failure of the attempt with the archive followed by an attempt with no archive attached and without the fail-on-miss option? Is any reading of the error's description confined to naming the outcome under Strict? When the second attempt fails, is its error returned, the outcome Error, and the launch's archive left unsaved? When it succeeds under Repair, is the pipeline added once and are the archive's existing entries kept? Do Thrum's second attempt after a failed cooked stage and a pipeline with no cooked stage both reach Metal only through this function?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md",
           "verdict": "",
           "review": ""
         },
@@ -1718,8 +1718,8 @@
           "check": "python3 scripts/apple_presentation.py archive-faults --target mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md",
           "verdict": "",
           "review": ""
         }

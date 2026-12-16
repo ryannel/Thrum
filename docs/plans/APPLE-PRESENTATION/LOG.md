@@ -1096,3 +1096,12 @@ layer profile change. [Metal controls](../../../.orchestrate/evidence/CLOUDS/WP9
   stage key for `"atmosphere governed specular prefilter"`). Planned `ATMOSPHERE` WP31 immediately after running `ATMOSPHERE` WP29 and added `ATMOSPHERE:WP31` to WP29's
   `depends_on`, keeping `67340f34e714` (`build/apple-presentation`) linked in `PLAN.md` for reuse once `ATMOSPHERE` WP31 lands.
   [Builder handoff](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP29-handoff.md)
+- 2026-12-16 WP29 updates `create_pipeline` in `vendor/wgpu-hal-30.0.1/src/metal/archive.rs` and `vendor/wgpu-hal-patches/0002-metal-pipeline-archive.patch` so any failure
+  of an archived creation under `Policy::Fallback` or `Policy::Repair` unconditionally retries `create(MTLPipelineOption::empty())` without attaching the archive or reading
+  Metal's error text (`error.localizedDescription()` is read only under `Policy::Strict`), returns the retry error and sets `repair_failed` on retry failure, and adds the
+  pipeline once under `Policy::Repair` only after the retry succeeds while keeping `archive.source` intact. Extended `crates/thrum-render/tests/pipeline_archive.rs`
+  (`metal_pipeline_cache_round_trip_and_archive_miss`) to prove omitted render and compute pipelines under strict, fallback, repair and fresh-process strict post-repair.
+  Verified on `mac-metal` (`d49111269`): `WP29.1` (`wgpu-pin`, `archive_miss` `PASS [0.566s]`, full `pipeline_archive` `PASS [0.457s]`), `WP29.2`, `WP29.3` (`archive-faults`:
+  `stale`, `corrupt`, and `miss` all repaired once before readiness with 0 post-ready compilations and 37/37 strict hits on next launch), `./dev gpu-tests --short`
+  (`PASS [4.804s]`), `cargo fmt --all --check`, and workspace Clippy.
+  [Evidence](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP29/README.md)
