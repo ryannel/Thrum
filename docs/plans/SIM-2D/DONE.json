@@ -581,7 +581,7 @@
     {
       "id": "WP8",
       "name": "Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "NPC:WP13"
       ],
