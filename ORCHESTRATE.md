@@ -284,7 +284,10 @@ before. The two rules for how a test is written need nothing built: they bind a 
   already exercised in the workspace run once. The hourly jobs both use workspace Cargo features.
   `gpu-tests` lists and checks target names with runnable device cases. `workspace-tests` lists and
   checks all other names plus those with runnable CPU cases, including new and empty targets.
-  Device cases on feature lines stay in `./dev long-tests`.
+  `./dev long-tests` lists and checks each feature build with a device case and runs those cases.
+  The hourly CPU job lists every other feature build and every build adding CPU cases, including
+  mixed CPU and device configurations. The five SDK dependency tests still run in both CPU tiers.
+  Resolve their common Cargo queries in Nextest setup before starting their case timers.
   The docs check rejects a feature-gated test without a line in `.config/long-tests.txt`.
 - **The risk the selection accepts.** A path assembled at run time, an undeclared guard or script input,
   a downstream behaviour change or another feature combination can escape a merge. The next hourly CPU

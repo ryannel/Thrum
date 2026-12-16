@@ -175,12 +175,18 @@ additional CPU cases on all feature lines, the 2D and SDK refusal controls, and 
 `test_game_rules.py`, `test_exact_baselines.py`, `test_merge_verify.py`, `test_module_build_cache.py`,
 `test_merge_window.py` and `test_verification_admission.py`. It runs the whole synthetic display suite.
 Merge keeps its lease caller, policy and handoff cases. The exact-reference guard runs before every
-merge. Run `python3 scripts/device_tests.py sdk-fixtures` to see which CPU cases invoke SDK setup.
+merge. Run `python3 scripts/device_tests.py sdk-fixtures` to see which CPU cases require the
+main-only SDK application fixtures. Nextest prepares the five dependency graph checks separately
+so they stay on both CPU paths.
 
 The hourly jobs share Cargo's workspace feature graph. They select test targets by name before
 linking. `gpu-tests` lists and checks target names with device cases and `workspace-tests` covers
 all remaining names, plus shared CPU targets and new or empty targets. Each compares the discovered
-names and ignored flags to the same inventory. Feature device cases remain in `./dev long-tests`.
+names and ignored flags to the same inventory. `./dev long-tests` lists every feature build with
+a device case and checks the exact device results. The hourly CPU job lists every other feature
+build and all builds with additional CPU cases. The default of eight compiler jobs for scheduled
+checks can split into five for release soaks and three for debug feature discovery. The device
+tests wait for all release soaks and listings.
 
 [The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
 test names. When adding, renaming or moving a test or changing where it runs, update its inventory row.
@@ -199,14 +205,14 @@ normal `target/` there. The cache holds an exclusive lease through the check and
 at a time. Every check reruns its guards and selected tests. Cargo decides which builds are fresh.
 
 Admission reserves 14 GiB for build growth above a 30 GB free-space floor, with room for a measured full-debug
-check alongside any retained artifacts. When the cache exceeds 8 GiB, cleanup
+check alongside any retained artifacts. When the cache exceeds 18 GiB, cleanup
 first drops expendable outputs and retains common Cargo products where they fit. An interrupted run or
 disk pressure can still require a reset. The command logs the candidate, merge base, disk accounting and
 the reason for cleanup or fallback. A busy cache, insufficient space, local changes or different checkout
 inputs send verification to the caller's worktree. Both routes use line tables when neither the dev nor the test
 profile sets a debug level. An explicit setting leaves Cargo to resolve the debug levels and their inheritance.
-Set `THRUM_MERGE_CACHE=0` in the orchestrate runner's environment to bypass reuse. Plain `./dev check` and
-scheduled main-branch checks keep their usual build directories and profiles.
+Set `THRUM_MERGE_CACHE=0` in the orchestrate runner's environment to bypass reuse. Plain `./dev check` uses its checkout's build directory. Scheduled checks
+use separate dependency caches as described above, with incremental builds and debug symbols off by default.
 
 **Retained Mac merge verification.** The configured launcher streams the check output to orchestrate and to the
 shared `.orchestrate/evidence/GATE-TIME/merge-verification/` archive. The archive keeps compressed stdout and stderr,
@@ -215,12 +221,11 @@ timed row while its log paths exist and retains the push, merge and success memo
 remains incomplete. Routine compressed output is retained for up to 28 days or 512 MiB, with recent active runs
 excluded from eviction.
 
-For the GATE-TIME acceptance window, save the activation push's full commit, UTC Unix timestamp in `pushed_s`,
-and configured command in `.orchestrate/evidence/GATE-TIME/WP5/post-WP21/activation.json`. Keep that marker through
-WP5 review to protect the window's evidence. Run
-`python3 .orchestrate/evidence/GATE-TIME/WP18/verify_window.py .orchestrate/evidence/GATE-TIME/WP5/post-WP21`
-from the checkout. The reader uses the ledger's wall time, reports unresolved pushes and remaining observations,
-and counts each timed invocation once. A missing or ambiguous binding prevents the window from passing.
+For current performance, read the rolling day of `flow.checks.test_command` and `flow.merges` with
+`python3 "$ORCHESTRATE_SCRIPT" flow --worktree .`. Inspect failures and successful Rust runs separately.
+The original WP5 audit uses `scripts/verify_merge_window.py` with the `WP5/post-WP32` evidence folder
+and `--archive .orchestrate/evidence/GATE-TIME/merge-verification`. A gap leaves that window incomplete.
+Keep its activation marker intact.
 
 **How it selects.** The change is every path that differs from the merge base with `origin/main`, including
 uncommitted and untracked paths. A changed file in a package, including Markdown, selects that package's
@@ -249,12 +254,11 @@ workspace run covers it, so allow one interval plus admission and runtime for de
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with
 another test, and a mutex in a test file no longer makes tests take turns. A test that needs a device to itself
 joins a test group in `.config/nextest.toml`, and one that starts a thread pool is given `threads-required`
-there, in the landing that adds it. A failed test is never run again, so a test that fails one time in ten
-fails the check.
+there, in the landing that adds it. An assertion failure fails the check. Only a timeout qualifies for the isolated retry.
 
 **Overlapping Mac merge checks share 14 slots during their first test passes.** The configured
-merge command uses the same admission on the shared-cache and caller-local routes, for package,
-whole-workspace and draw-probe tests. Nextest keeps its groups and local thread count. Each test
+merge command uses the same admission on the shared-cache and caller-local routes, for package
+and whole-workspace CPU tests. Nextest keeps its groups and local thread count. Each test
 waits for its configured weight before it starts, and a wait for a heavier case may leave slots
 idle until enough are free. Admission counts toward the command's wall time. The ten-second
 limit starts at launch. Serial retries, standalone checks and scheduled main-branch checks use
@@ -344,21 +348,21 @@ even if the driver exits. Admission time counts toward the command's elapsed tim
 execution limit. If a queued checkout's inputs change or cannot be verified, the command returns 75
 without starting the check. Focused replays keep their existing scheduling.
 
-**Reading the times the check prints.** The exact-baseline guard and repository guards run first, so a failed guard stops before
-the expensive lanes start. rustfmt then starts before any step that compiles. Script suites run beside the workspace Cargo steps. On main the external game rules suite runs in parallel
-with its own build directory. Your own `./dev check` lets every lane finish and names every failed step; a merge's check
-(`THRUM_MERGE_VERIFY=1`) stops at its first failed step, stops the steps still running with every process they started,
-and names that step alone, so fix it and run your own check for the full list. Step times can
-overlap, so use the reported total for elapsed wall time. The check prints these figures on every run.
+**Reading the check times.** The exact-baseline and repository guards run first. After rustfmt,
+script suites run beside the workspace Cargo steps. On main the external game rules suite also runs
+in parallel with its own build directory. A local `./dev check` lets every lane finish and reports
+every failed step. A queue check (`THRUM_MERGE_VERIFY=1`) stops the other processes at the first
+failure. Fix that step and rerun the check locally to see the rest.
 
-- `./dev check step times (wall)`: each step's wall time and the total. The tests step includes building and
-  listing the test binaries as well as running them, so it is the longest, and it is the step to read first;
-- the ten slowest tests, each timed side by side, where a test can take up to about twice its time alone;
-- how many tests ran over ten seconds, and each test stopped at ten seconds with its time side by side and alone;
-- the tests' summed time, and the share of it in tests classified as device-requiring in `.config/device-tests.tsv` (zero on CPU-only `./dev check` and `./dev check-all`).
+- Read the total for elapsed wall time. Individual steps overlap. The tests step includes building,
+  listing and running the binaries.
+- The report lists the ten slowest tests and shows the first attempt and isolated retry for every
+  test stopped at ten seconds.
+- The sum of individual test times measures work across cases. The device share is zero in both CPU
+  commands, `./dev check` and `./dev check-all`.
 
-The per-attempt limits are the only times that can fail a check. A check's length follows the load other work puts
-on the machine, so compare a step with the same step in other checks rather than reading one total on its own.
+The check imposes limits on individual attempts. The scheduler can also impose an outer deadline.
+Compare the same step across checks under similar builder load.
 
 ## Review and evidence
 
