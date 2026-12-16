@@ -39,6 +39,28 @@ mod macos {
     use thrum_water_model::{Bed, Body, BodyKind, Map, Stage};
     type Failure = Box<dyn Error>;
 
+    fn push_crossing_trunks(meshes: &mut Vec<MeshPlacement>) {
+        // Place a slender near pine trunk + overhanging branches (z = -6.5 m)
+        // and a mid pine (z = -15 m) inside live ground fog flanking the open
+        // gap at x = 76, leaving the misty inlet and distant wooded ridge visible.
+        for (pos, scale, yaw, tint) in [
+            ([73.6_f32, 1.2, -6.5], 1.6_f32, 25.0_f32, 0.25_f32),
+            ([79.5, 0.4, -15.0], 2.6, 145.0, 0.22),
+        ] {
+            meshes.push(
+                MeshPlacement::new("pine", "white")
+                    .at(pos)
+                    .scale(scale)
+                    .yaw_degrees(yaw)
+                    .material(CookedMaterial {
+                        base_colour: [0.05 * tint, 0.105 * tint, 0.056 * tint, 1.],
+                        roughness: 0.95,
+                        metalness: 0.,
+                    }),
+            );
+        }
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "bounded terrain coordinates submitted as f32"
@@ -140,25 +162,7 @@ mod macos {
             );
         }
         if crossing {
-            // Place a slender near pine trunk + overhanging branches (z = -6.5 m)
-            // and a mid pine (z = -15 m) inside live ground fog flanking the open
-            // gap at x = 76, leaving the misty inlet and distant wooded ridge visible.
-            for (pos, scale, yaw, tint) in [
-                ([73.6_f32, 1.2, -6.5], 1.6_f32, 25.0_f32, 0.25_f32),
-                ([79.5, 0.4, -15.0], 2.6, 145.0, 0.22),
-            ] {
-                meshes.push(
-                    MeshPlacement::new("pine", "white")
-                        .at(pos)
-                        .scale(scale)
-                        .yaw_degrees(yaw)
-                        .material(CookedMaterial {
-                            base_colour: [0.05 * tint, 0.105 * tint, 0.056 * tint, 1.],
-                            roughness: 0.95,
-                            metalness: 0.,
-                        }),
-                );
-            }
+            push_crossing_trunks(&mut meshes);
         }
         let fog = Ground::new(
             GroundProfile {

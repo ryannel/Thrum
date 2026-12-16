@@ -363,7 +363,10 @@ impl AtmospherePrepared {
                 exposure_samples,
                 [
                     frame.view_volume().then_some(&aerial_base_views[0]),
-                    frame.medium_epoch.is_some().then_some(&aerial_base_views[1]),
+                    frame
+                        .medium_epoch
+                        .is_some()
+                        .then_some(&aerial_base_views[1]),
                 ],
             ),
         );

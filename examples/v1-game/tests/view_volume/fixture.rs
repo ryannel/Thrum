@@ -209,8 +209,10 @@ pub(crate) fn render(
         .view_volume_witness()
         .map(|([scatter, transmission], _, base_layers)| {
             let dimensions = [scatter.width(), scatter.height(), base_layers];
-            let base_bytes =
-                u64::from(scatter.width()) * u64::from(scatter.height()) * u64::from(base_layers) * 8;
+            let base_bytes = u64::from(scatter.width())
+                * u64::from(scatter.height())
+                * u64::from(base_layers)
+                * 8;
             let reads = [scatter, transmission].map(|texture| {
                 Readback::texture(
                     &gpu.device,

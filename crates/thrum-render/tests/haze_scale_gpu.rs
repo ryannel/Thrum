@@ -350,6 +350,27 @@ fn fill_crossing_diffuse_only(surface: &thrum_render::contribution::SceneSurface
     fill_uniform_fog(surface, 0.0);
 }
 
+struct CrossingFill(fn(&thrum_render::contribution::SceneSurface<'_>));
+
+impl thrum_render::contribution::SceneContribution for CrossingFill {
+    fn passes(&self) -> thrum_render::contribution::ContributionPasses {
+        thrum_render::contribution::ContributionPasses::default()
+    }
+    fn rebuild(
+        &mut self,
+        surface: &thrum_render::contribution::SceneSurface<'_>,
+    ) -> Result<(), thrum_render::runtime::FrameError> {
+        (self.0)(surface);
+        Ok(())
+    }
+    fn encode_upload(
+        &mut self,
+        _: &mut wgpu::CommandEncoder,
+        _: &thrum_render::contribution::ContributionFrame,
+    ) {
+    }
+}
+
 async fn render_crossing_linear(
     gpu: &thrum_test_support::Opened,
     mut scene: thrum_render::synthetic::SyntheticScene,
@@ -415,26 +436,7 @@ async fn render_crossing_linear(
         },
     )
     .await;
-    struct Fill(fn(&thrum_render::contribution::SceneSurface<'_>));
-    impl thrum_render::contribution::SceneContribution for Fill {
-        fn passes(&self) -> thrum_render::contribution::ContributionPasses {
-            thrum_render::contribution::ContributionPasses::default()
-        }
-        fn rebuild(
-            &mut self,
-            surface: &thrum_render::contribution::SceneSurface<'_>,
-        ) -> Result<(), thrum_render::runtime::FrameError> {
-            (self.0)(surface);
-            Ok(())
-        }
-        fn encode_upload(
-            &mut self,
-            _: &mut wgpu::CommandEncoder,
-            _: &thrum_render::contribution::ContributionFrame,
-        ) {
-        }
-    }
-    host.set_scene_contribution(Box::new(Fill(fill)))
+    host.set_scene_contribution(Box::new(CrossingFill(fill)))
         .expect("attach fog fill");
     host.enable_submitted_capture_from(1, CaptureLimits::default(), CaptureSource::SceneLinear)
         .expect("scene-linear capture");
@@ -449,19 +451,21 @@ async fn render_crossing_linear(
         .expect("submit crossing frame")
         .submitted
     );
-    let image = thrum_test_support::wait::until("crossing linear readback", Duration::from_secs(10), || {
-        gpu.device.poll(wgpu::PollType::Poll).expect("poll Metal");
-        host.try_submitted_image().expect("read submitted pixels")
-    });
+    let image = thrum_test_support::wait::until(
+        "crossing linear readback",
+        Duration::from_secs(10),
+        || {
+            gpu.device.poll(wgpu::PollType::Poll).expect("poll Metal");
+            host.try_submitted_image().expect("read submitted pixels")
+        },
+    );
     image
         .rgba
         .as_chunks::<8>()
         .0
         .iter()
         .map(|px| {
-            std::array::from_fn(|c| {
-                half::f16::from_le_bytes([px[c * 2], px[c * 2 + 1]]).to_f32()
-            })
+            std::array::from_fn(|c| half::f16::from_le_bytes([px[c * 2], px[c * 2 + 1]]).to_f32())
         })
         .collect()
 }
@@ -501,14 +505,14 @@ async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
         let gap = px(&direct, gap_x, 32);
         let ctrl_centre = px(&control, 32, 32);
         let ctrl_flank = px(&control, flank_x, 32);
-        println!(
-            "thin blocker d={depth}: centre={centre:?} flank={flank:?} ctrl={ctrl_centre:?} gap={gap:?}"
-        );
         assert!(
             ctrl_centre[0] > 1e-4,
             "diffuse fog must be visible at d={depth}"
         );
-        for (label, sample, ctrl) in [("centre", centre, ctrl_centre), ("flank", flank, ctrl_flank)] {
+        for (label, sample, ctrl) in [
+            ("centre", centre, ctrl_centre),
+            ("flank", flank, ctrl_flank),
+        ] {
             assert!(
                 sample[0] >= ctrl[0] * 0.8 && sample[0] <= ctrl[0] * 1.2 + 2e-4,
                 "d={depth} {label} leaked direct Sun peak: {sample:?} vs diffuse-only {ctrl:?}"
@@ -542,7 +546,6 @@ async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
     );
     let fg_px = px(&fg_lit, 32, 32);
     let ctrl_px = px(&fg_ctrl, 32, 32);
-    println!("lit foreground: fg={fg_px:?} ctrl={ctrl_px:?} open={open_px:?}");
     assert!(
         fg_px[0] > ctrl_px[0] * 1.5,
         "lit foreground interval must contribute: {fg_px:?} vs diffuse-only {ctrl_px:?}"

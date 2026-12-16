@@ -1404,6 +1404,9 @@ thrum-render	atmosphere::gpu::tests::sky_probe::shipping_spectral_twilight_match
 thrum-render	atmosphere::gpu::tests::transmittance::near_ground_sun_lookup_and_producer_endpoints_agree_with_cpu_authority	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/tests/transmittance.rs
 thrum-render	atmosphere::gpu::tests::transmittance::surface_sun_uses_receiver_height_and_local_horizon_not_camera_transmission	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/tests/transmittance.rs
 thrum-render	atmosphere::gpu::uniform::tests::observer_record_matches_the_transport_shader_and_previous_bytes	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/uniform.rs
+thrum-render	atmosphere::gpu::view_volume::tests::view_volume_receiver_sun_forward_wgsl_validates	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/view_volume.rs
+thrum-render	atmosphere::gpu::view_volume::tests::view_volume_receiver_sun_layers_and_indexing	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/view_volume.rs
+thrum-render	atmosphere::gpu::view_volume::tests::view_volume_receiver_sun_resolve_telescopes_blocks_thin_and_keeps_foreground	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/view_volume.rs
 thrum-render	atmosphere::gpu::view_volume::tests::volume_history_layout_and_portable_sources_validate	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/view_volume.rs
 thrum-render	atmosphere::gpu::view_volume::twilight_history_tests::skips_stale_twilight_volume_light_without_resetting_fixed_or_dark_samples	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/gpu/view_volume.rs
 thrum-render	atmosphere::model::tests::shipping_atmosphere_shader_layouts_keep_mapping_and_view_aux_separate	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/model/tests.rs
@@ -3424,6 +3427,7 @@ thrum-cook::it	leg_geometry::the_foot_with_an_unsolvable_leg_is_named	cpu	worksp
 thrum-cook::it	leg_geometry::empty_rig_has_no_root	cpu	workspace	crates/thrum-cook/tests/leg_geometry.rs
 thrum-render	synthetic::preparation::light_group_binding::collision_names_both_owners	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
 thrum-render	synthetic::preparation::light_group_binding::layout_and_shaders_match_table	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
+thrum-render	synthetic::preparation::light_group_binding::view_volume_with_all_providers_stays_within_webgpu_texture_limit	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
 thrum-npc::it	pass_order::standard_order_lists_all_nine_passes_with_needs_and_reasons	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
 thrum-npc::it	pass_order::standard_order_and_valid_subsets_are_accepted	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
 thrum-npc::it	pass_order::every_swapped_neighbouring_pair_is_refused_unless_marked_on_purpose	cpu	workspace	crates/thrum-npc/tests/pass_order.rs

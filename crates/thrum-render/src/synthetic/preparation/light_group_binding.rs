@@ -167,21 +167,24 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
         .position(|ep| ep.name == "shadowed_fragment")
         .expect("shadowed_fragment");
     let ep_info = info.get_entry_point(entry);
-    let sampled_textures = module
-        .global_variables
-        .iter()
-        .filter(|&(handle, var)| {
-            !ep_info[handle].is_empty()
-                && matches!(
-                    module.types[var.ty].inner,
-                    wgpu::naga::TypeInner::Image {
-                        class: wgpu::naga::ImageClass::Sampled { .. }
-                            | wgpu::naga::ImageClass::Depth { .. },
-                        ..
-                    }
-                )
-        })
-        .count() as u32;
+    let sampled_textures = u32::try_from(
+        module
+            .global_variables
+            .iter()
+            .filter(|&(handle, var)| {
+                !ep_info[handle].is_empty()
+                    && matches!(
+                        module.types[var.ty].inner,
+                        wgpu::naga::TypeInner::Image {
+                            class: wgpu::naga::ImageClass::Sampled { .. }
+                                | wgpu::naga::ImageClass::Depth { .. },
+                            ..
+                        }
+                    )
+            })
+            .count(),
+    )
+    .expect("texture count fits u32");
     assert!(
         sampled_textures <= WEBGPU_MAX_SAMPLED_TEXTURES,
         "fragment sampled textures {sampled_textures} exceeds WebGPU limit {WEBGPU_MAX_SAMPLED_TEXTURES}"
@@ -194,5 +197,8 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     // 9 (material + atmosphere) + 2 (shadow) + 1 (cloud) + 1 (ground band) + 1 (wetness) + 2 (sun_path) = 16.
     let admitted = 9 + 2 + 1 + 1 + 1 + 2;
     assert_eq!(admitted, WEBGPU_MAX_SAMPLED_TEXTURES);
-    assert!(super::admit_forward_textures(&limits, admitted, AmbientOcclusionSelection::default()).is_ok());
+    assert!(
+        super::admit_forward_textures(&limits, admitted, AmbientOcclusionSelection::default())
+            .is_ok()
+    );
 }

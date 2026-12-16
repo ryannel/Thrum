@@ -22,7 +22,11 @@ pub(crate) fn base_layers(depth_factor: u8) -> u32 {
 }
 
 pub(super) fn extent(depth_factor: u8) -> [u32; 3] {
-    [WIDTH, HEIGHT, base_layers(depth_factor) + RESOLVE_BANK_LAYERS]
+    [
+        WIDTH,
+        HEIGHT,
+        base_layers(depth_factor) + RESOLVE_BANK_LAYERS,
+    ]
 }
 
 pub(crate) fn grid_source() -> String {
@@ -798,7 +802,13 @@ mod tests {
     fn view_volume_receiver_sun_layers_and_indexing() {
         const WEBGPU_MAX_ARRAY_LAYERS: u32 = 256;
         let base_intervals = |total: u32| {
-            total - 2 - if (total & 1) != 0 { RESOLVE_BANK_LAYERS } else { 0 }
+            total
+                - 2
+                - if (total & 1) != 0 {
+                    RESOLVE_BANK_LAYERS
+                } else {
+                    0
+                }
         };
         for (factor, expected_intervals, expected_base, expected_full) in
             [(1u8, 80u32, 82u32, 163u32), (2u8, 160u32, 162u32, 243u32)]
@@ -858,15 +868,23 @@ mod tests {
                 cool.map(|c| c * amp)
             })
             .collect();
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "non-negative volume slice coordinate clamped below 80"
+        )]
+        let floor_slice = |coord: f32| (coord.floor() as u32).min(RESOLVE_INTERVALS - 1);
         let sample_bank = |bank: &[[f32; 3]], distance: f32| -> [f32; 3] {
             let d = distance.min(32000.0);
             let coord = grid_coordinate(d, RESOLVE_INTERVALS);
-            let low = (coord.floor() as u32).min(RESOLVE_INTERVALS - 1);
+            let low = floor_slice(coord);
             let high = low + 1;
             let d0 = grid_distance(low, RESOLVE_INTERVALS);
             let d1 = grid_distance(high, RESOLVE_INTERVALS);
             let blend = ((d - d0) / (d1 - d0).max(0.001)).clamp(0.0, 1.0);
-            std::array::from_fn(|c| bank[low as usize][c] + (bank[high as usize][c] - bank[low as usize][c]) * blend)
+            std::array::from_fn(|c| {
+                bank[low as usize][c] + (bank[high as usize][c] - bank[low as usize][c]) * blend
+            })
         };
         let resolve = |distance: f32, vis: &dyn Fn(f32) -> f32| -> [f32; 3] {
             let m_end = sample_bank(&m_bank, distance);
@@ -886,8 +904,11 @@ mod tests {
                 } else {
                     sample_bank(&u_bank, next_d)
                 };
-                let tau = 0.5 * (prev_d + next_d);
-                assert!(tau > 0.0 && tau < distance, "sample {tau} must lie strictly in (0, {distance})");
+                let tau = f32::midpoint(prev_d, next_d);
+                assert!(
+                    tau > 0.0 && tau < distance,
+                    "sample {tau} must lie strictly in (0, {distance})"
+                );
                 let v = vis(tau);
                 for c in 0..3 {
                     direct[c] += (u_cur[c] - u_prev[c]) * v;
@@ -920,8 +941,7 @@ mod tests {
             let d = 1.4 + step as f32 * 0.4; // spans slices [1.25, 2.81], [2.81, 5.00], [5.00, 7.81]
             let d_back = d + 0.35;
             let vis = |t: f32| if t < d_back { 0.0 } else { 1.0 };
-            let slice_low = (grid_coordinate(d, RESOLVE_INTERVALS).floor() as u32)
-                .min(RESOLVE_INTERVALS - 1);
+            let slice_low = floor_slice(grid_coordinate(d, RESOLVE_INTERVALS));
             let z0 = grid_distance(slice_low, RESOLVE_INTERVALS);
             let z1 = grid_distance(slice_low + 1, RESOLVE_INTERVALS);
             let gl_c = z0 + (z1 - z0) * 0.887_298_34;
@@ -930,7 +950,10 @@ mod tests {
             }
             let blocked = resolve(d, &vis);
             let m = sample_bank(&m_bank, d);
-            assert_eq!(blocked, m, "occluded thin blocker at {d} m must return pure M(d)");
+            assert_eq!(
+                blocked, m,
+                "occluded thin blocker at {d} m must return pure M(d)"
+            );
             // Zero warm direct-Sun chromaticity leak: R/B ratio matches cool M(d).
             assert!((blocked[0] / blocked[2] - cool[0] / cool[2]).abs() <= 1e-5);
         }
