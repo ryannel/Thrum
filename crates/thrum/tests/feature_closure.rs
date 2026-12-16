@@ -1,6 +1,20 @@
 use std::process::Command;
 
 fn closure(features: &[&str]) -> String {
+    // Nextest resolves shared queries before starting any case. Match
+    // every flag, including the target, projection and feature set. Plain
+    // cargo test and new queries still use Cargo directly.
+    if let Some(path) = std::env::var_os("THRUM_SDK_FEATURE_TREES") {
+        let data = std::fs::read(path).expect("read SDK dependency queries");
+        let queries: Vec<(Vec<String>, String)> =
+            serde_json::from_slice(&data).expect("parse SDK dependency queries");
+        if let Some((_, tree)) = queries
+            .into_iter()
+            .find(|(args, _)| args.as_slice() == features)
+        {
+            return tree;
+        }
+    }
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let resolved = Command::new(cargo)
         .current_dir(env!("CARGO_MANIFEST_DIR"))

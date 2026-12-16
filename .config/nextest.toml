@@ -36,6 +36,15 @@ final-status-level = "slow"
 # `./dev check` reads this report for its ten slowest tests and the tests it stopped.
 path = "junit.xml"
 
+# Resolve the SDK dependency graphs before starting the five CPU proofs.
+# These tests remain on both the merge and hourly CPU paths.
+[scripts.setup.sdk-feature-trees]
+command = ["python3", "crates/thrum/tests/resolve_feature_trees.py"]
+
+[[profile.default.scripts]]
+filter = 'package(thrum-engine) & test(/^feature_closure::/)'
+setup = "sdk-feature-trees"
+
 # The dev-link cases drive separately compiled SDK feature closures. Build
 # their fixtures at admission, so a cold Cargo cache is not part of a tick proof.
 [scripts.setup.sdk-dev-fixtures]
