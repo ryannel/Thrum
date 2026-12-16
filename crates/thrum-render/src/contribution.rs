@@ -397,6 +397,13 @@ impl SceneSurface<'_> {
     /// Borrow the scene's radiance-at-a-hit bindings and WGSL library when the
     /// scene resolved radiance at a hit. Returns `None` when not requested or
     /// when the device, recipe or contribution list did not admit rays.
+    ///
+    /// Pair the returned [`HitRadianceProducts`] at group 0 with cloud-aware
+    /// [`crate::atmosphere::EnvironmentProducts`] from
+    /// [`Self::environment_products_with_cloud`] or
+    /// [`Self::environment_products_for_receiver`], because
+    /// [`HitRadianceProducts::shader_source`] calls `cloud_factor(world_point)`
+    /// whenever the scene has a `sun_optical_depth` provider.
     #[must_use]
     pub fn ray_hit_radiance(&self) -> Option<HitRadianceProducts> {
         self.hit_radiance.clone()
@@ -787,9 +794,12 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// Whether this contribution asks the scene to prepare radiance at a hit.
     ///
     /// When admitted, [`SceneSurface::ray_hit_radiance`] returns the layout and
-    /// WGSL library, and after-opaque passes receive the current frame's group
-    /// via [`ContributionFrame::ray_hit_radiance_group`]. Where rays cannot run,
-    /// the request resolves to off and this contribution is still prepared without it.
+    /// WGSL library (paired at group 0 with
+    /// [`SceneSurface::environment_products_with_cloud`] or
+    /// [`SceneSurface::environment_products_for_receiver`]), and after-opaque
+    /// passes read the current frame's bind group from
+    /// [`HitRadianceProducts::group`]. Where rays cannot run, the request
+    /// resolves to off and this contribution is still prepared without it.
     fn requests_ray_hit_radiance(&self) -> bool {
         false
     }

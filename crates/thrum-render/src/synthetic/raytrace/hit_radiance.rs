@@ -19,7 +19,9 @@ const INITIAL_NORMAL_CAPACITY: usize = 4096;
 /// Read-only radiance-at-a-hit products lent to an asking contribution.
 ///
 /// The contribution composes [`Self::SHADER_ENABLE`] at the top of its shader,
-/// includes [`crate::atmosphere::EnvironmentProducts::shader_source`] at group 0,
+/// includes cloud-aware [`crate::atmosphere::EnvironmentProducts::shader_source`]
+/// at group 0 (from [`crate::contribution::SceneSurface::environment_products_with_cloud`]
+/// or [`crate::contribution::SceneSurface::environment_products_for_receiver`]),
 /// appends [`Self::shader_source`] at a group index of its choice, and binds the
 /// current frame's group from [`Self::group`] against [`Self::layout`].
 #[derive(Clone, Debug)]
@@ -52,7 +54,11 @@ impl HitRadianceProducts {
     /// WGSL library defining `RayHitRadiance`, `ray_hit_origin_lift` and
     /// `ray_hit_radiance(origin, direction, reach)` bound at `@group(group)`.
     ///
-    /// Expects the scene's [`crate::atmosphere::EnvironmentProducts`] at group 0.
+    /// Expects cloud-aware [`crate::atmosphere::EnvironmentProducts`] at group 0
+    /// (from [`crate::contribution::SceneSurface::environment_products_with_cloud`]
+    /// or [`crate::contribution::SceneSurface::environment_products_for_receiver`])
+    /// so `cloud_factor(world_point)` is in scope whenever the scene has a
+    /// `sun_optical_depth` provider.
     #[must_use]
     pub fn shader_source(&self, group: u32) -> String {
         Self::shader_source_for(group, self.sun_optical_depth)

@@ -923,11 +923,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             return Ok(());
         }
         let contribution_hit_radiance = contribution.requests_ray_hit_radiance();
-        #[cfg(not(target_arch = "wasm32"))]
         let previous_ray_hit_radiance = self.scene.ray_hit_radiance;
-        if contribution_hit_radiance {
-            self.scene.ray_hit_radiance = true;
-        }
+        self.scene.ray_hit_radiance = contribution_hit_radiance;
         #[cfg(not(target_arch = "wasm32"))]
         if self.scene.ray_admission(self.prepared.capabilities())
             == crate::capabilities::RayStructureSelection::Enabled
@@ -938,13 +935,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     self.scene.ray_hit_radiance = previous_ray_hit_radiance;
                 });
         }
-        if contribution_hit_radiance {
-            let admission = self.scene.ray_admission(self.prepared.capabilities());
-            let selection = crate::capabilities::HitRadianceSelection::resolve(true, admission);
-            if let Some(scene) = self.prepared.three_d_mut() {
-                scene.set_hit_radiance_selection(selection);
-            }
-        }
         let slots = preparation::rebuild_3d_contribution(
             &mut self.prepared,
             contribution.as_mut(),
@@ -954,7 +944,24 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             self.presenter.as_ref(),
             true,
         );
-        if let Some(slots) = slots? {
+        let slots = match slots {
+            Ok(slots) => slots,
+            Err(err) => {
+                self.scene.ray_hit_radiance = previous_ray_hit_radiance;
+                return Err(err);
+            }
+        };
+        if contribution_hit_radiance || previous_ray_hit_radiance {
+            let admission = self.scene.ray_admission(self.prepared.capabilities());
+            let selection = crate::capabilities::HitRadianceSelection::resolve(
+                contribution_hit_radiance,
+                admission,
+            );
+            if let Some(scene) = self.prepared.three_d_mut() {
+                scene.set_hit_radiance_selection(selection);
+            }
+        }
+        if let Some(slots) = slots {
             self.slots = slots;
             self.visual_owner = Arc::new(());
             self.reset_replacement_history();

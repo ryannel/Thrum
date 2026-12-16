@@ -192,15 +192,19 @@ geometry without writing hit shading of its own:
    and opt into candidate preparation (`supports_candidate_preparation() == true`). It needs no
    other ray effect — a scene on `SunShadowMethod::Maps` can ask for radiance at a hit alone.
 2. **Composing and calling it:** During preparation, call `surface.ray_hit_radiance()` to borrow
-   `HitRadianceProducts` alongside `surface.environment_products()` (bound at group 0). Prepend
-   `HitRadianceProducts::SHADER_ENABLE` (`enable wgpu_ray_query;`) at the top of the shader,
-   append `hit_radiance.shader_source(group)` for your chosen bind group index, and bind the
-   current frame's group from `hit_radiance.group()` against `hit_radiance.layout`. Call
-   `ray_hit_radiance(origin, direction, reach) -> RayHitRadiance` (using `ray_hit_origin_lift`
-   to lift an origin off a surface drawn after opaque geometry). On a hit, `radiance` is already
-   hazed by the air along the ray and encoded in the scene target's storage units; on a miss,
-   `hit` is `false` and `radiance` is zero so the caller falls back to the environment reflection
-   product.
+   `HitRadianceProducts` alongside cloud-aware environment products at group 0 —
+   `surface.environment_products_with_cloud()`, or `surface.environment_products_for_receiver(...)`
+   when sharing per-stage binding budgets with `view_entries` under Ground weather. Do not pair
+   `HitRadianceProducts` with `surface.environment_products()`, because that variant omits
+   `cloud_factor(world_point)`, which `hit_radiance.shader_source(group)` calls whenever the scene
+   has a `sun_optical_depth` provider. Prepend `HitRadianceProducts::SHADER_ENABLE`
+   (`enable wgpu_ray_query;`) at the top of the shader, append `hit_radiance.shader_source(group)`
+   for your chosen bind group index, and bind the current frame's group from `hit_radiance.group()`
+   against `hit_radiance.layout`. Call `ray_hit_radiance(origin, direction, reach) -> RayHitRadiance`
+   (using `ray_hit_origin_lift` to lift an origin off a surface drawn after opaque geometry). On a
+   hit, `radiance` is already hazed by the air along the ray and encoded in the scene target's
+   storage units; on a miss, `hit` is `false` and `radiance` is zero so the caller falls back to
+   the environment reflection product.
 3. **What a hit is shaded with — and what it leaves out:** Each hit reads only its instance's
    linear **reflection colour** and its triangle's own world-space normal, lit as a matte surface
    by this frame's Sun (through the Sun-path optical depth and one any-hit shadow ray against
@@ -276,8 +280,10 @@ Sun shadow cascade passes. Hard-edged `Traced` (`6.210 ms`) sits below the `Maps
 
 ## Limits
 
-- **Scope:** shadows (Sun and lamps) and ambient occlusion only. Ray-traced reflections and global
-  illumination are not implemented.
+- **Scope:** shadows (Sun and lamps), ambient occlusion, and single-bounce radiance at a hit for
+  after-opaque reflection callers (shaded from per-instance reflection colour and triangle normals,
+  with no textures or bindless material table). Full-material hit shading and global illumination
+  are not implemented.
 - **Opt-in only:** uses `wgpu`'s experimental ray-query feature. Not a default on any target and not
   performance-qualified under C12.
 - **Scene-wide structure:** the ray structure holds every active entity and every opaque cooked

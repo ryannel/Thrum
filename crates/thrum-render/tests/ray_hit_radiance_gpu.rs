@@ -17,7 +17,7 @@ fn radiance_at_a_hit_matches_scene_geometry_lighting_motion_edits_and_mask() {
         sim::{SnapshotId, WorldAdvance, WorldPublication},
     };
     use thrum_render::{
-        atmosphere::{AtmosphereFrame, EnvironmentProducts},
+        atmosphere::{AtmosphereFrame, EnvironmentProducts, SunOpticalDepth},
         contribution::{
             AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, ContributionCandidate,
             ContributionFrame, ContributionPasses, EffectAccess, EffectCadence, EffectGraph,
@@ -384,7 +384,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     impl RadianceProbe {
         fn build_resources(&mut self, surface: &SceneSurface<'_>) -> (wgpu::Buffer, wgpu::Buffer) {
             let env = surface
-                .environment_products()
+                .environment_products_with_cloud()
                 .expect("physical atmosphere required");
             let hit = surface
                 .ray_hit_radiance()
@@ -687,6 +687,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         .unwrap(),
         lighting: FrameLighting::Atmosphere(atmo_up),
     };
+    let mut cloud_scene = scene.clone();
+    cloud_scene.sun_optical_depth = Some(
+        SunOpticalDepth::new([2, 2], &[4.0; 4], 10.0, [-100.0, -100.0, 100.0, 100.0], 0.1, 1)
+            .expect("cloud optical depth"),
+    );
+
     let mut host = pollster::block_on(FrameHost::new(
         &caps,
         &queue,
@@ -892,6 +898,96 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     assert_eq!(
         cleared[0].hit, 0,
         "instance with reflected bit cleared must not be hit"
+    );
+
+    // 7. Cloud-enabled scene: the documented environment_products_with_cloud() +
+    //    ray_hit_radiance() pattern compiles and attenuates direct sunlight via cloud_factor.
+    let cloud_source = Source {
+        instances: vec![
+            ([0.0, 0.0, 0.0], 0),
+            ([0.0, -200.0, 0.0], 1),
+            ([-10.0, 0.0, 0.0], 2),
+            ([0.0, 20.0, 0.0], 3),
+        ],
+        lights: Vec::new(),
+        view: SyntheticView::perspective(
+            [0.0, 2.0, 12.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            50.0_f32.to_radians(),
+            1.0,
+            0.1,
+            500.0,
+        )
+        .unwrap(),
+        lighting: FrameLighting::Atmosphere(atmo_up),
+    };
+    let mut host_cloud = pollster::block_on(FrameHost::new(
+        &caps,
+        &queue,
+        FrameConfig {
+            render_extent: extent,
+            surface: Some(surface),
+        },
+        SteppingWorld { tick: 0 },
+        cloud_source,
+        cloud_scene,
+        1.0,
+    ))
+    .expect("cloud host");
+    let shared_cloud = Arc::new(Mutex::new(SharedProbe {
+        panel_mask: RAY_MASK_CAST_SHADOW | RAY_MASK_OCCLUDE_AMBIENT | RAY_MASK_REFLECTED,
+        panel_color: [0.2, 0.9, 0.2],
+        ray_buf: None,
+        readback: None,
+    }));
+    host_cloud
+        .attach_scene_contribution(Box::new(RadianceProbe::new(Arc::clone(&shared_cloud))))
+        .expect("attach cloud probe");
+    host_cloud.finish_preparation();
+    assert!(
+        host_cloud.hit_radiance_selection().enabled,
+        "cloud-enabled scene must admit ray hit radiance without PreparationFailed: {:?}",
+        host_cloud.hit_radiance_selection()
+    );
+    let mut padded_cloud = vec![
+        ProbeRay {
+            origin: [0.0, 1000.0, 0.0],
+            reach: 1.0,
+            direction: [0.0, 1.0, 0.0],
+            _pad: 0.0,
+        };
+        MAX_RAYS
+    ];
+    padded_cloud[0] = rays_1[0];
+    let (cloud_ray_buf, cloud_out_buf) = {
+        let guard = shared_cloud.lock().unwrap();
+        (
+            guard.ray_buf.as_ref().unwrap().clone(),
+            guard.readback.as_ref().unwrap().clone(),
+        )
+    };
+    queue.write_buffer(&cloud_ray_buf, 0, bytemuck::cast_slice(&padded_cloud));
+    frame_ms += 17;
+    assert!(
+        host_cloud
+            .drive(
+                Duration::from_millis(frame_ms),
+                Some(&SurfaceOutput {
+                    view: &output_view,
+                    extent,
+                }),
+            )
+            .expect("drive cloud host")
+            .submitted
+    );
+    let cloud_data = thrum_test_support::readback::buffer(&device, &queue, &cloud_out_buf, ..);
+    let cloud_hit = bytemuck::cast_slice::<u8, ProbeAnswer>(&cloud_data)[0];
+    assert_eq!(cloud_hit.hit, 1, "cloud scene must hit red panel");
+    let cloud_lum: f32 = cloud_hit.radiance.iter().sum();
+    assert!(
+        cloud_lum > 0.0 && cloud_lum < lit_lum * 0.6,
+        "cloud optical depth 4.0 must attenuate sunlit panel ({cloud_lum} vs clear {lit_lum}) while keeping sky diffuse > 0"
     );
 }
 }

@@ -311,3 +311,9 @@
   and docs/maturity/decision updates.
   [WP8 evidence](../../../.orchestrate/evidence/RAY-TRACING/WP8/README.md) ·
   [WP8.4 captures](../../../.orchestrate/evidence/RAY-TRACING/WP8/captures/README.md)
+- 2026-12-16 WP8 review fix: updated `docs/RAY-TRACING.md` and `HitRadianceProducts` / `SceneSurface` /
+  `SceneContribution` rustdoc to pair `ray_hit_radiance()` with cloud-aware `environment_products_with_cloud()`
+  (or `environment_products_for_receiver`), fixed the broken `HitRadianceProducts::group` doc link and `## Limits`
+  scope line, rolled back `scene.ray_hit_radiance` on failed/replaced attachment in `runtime.rs`, and added a
+  cloud-enabled `sun_optical_depth` Metal case to `ray_hit_radiance_gpu` (verified on Apple M3 Max Metal).
+  [WP8.5 review fix](../../../.orchestrate/evidence/RAY-TRACING/WP8/WP8.5-review-fix.md)
