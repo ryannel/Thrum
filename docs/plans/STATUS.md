@@ -538,7 +538,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A saved change to a game's code is in the running game within seconds, with the world as it was (GAME-SDK WP30): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - VEGETATION's design: Design Ready for Review · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
-- A walker takes a jump, a drop and a ladder that the scene declared (NAVIGATION WP4): In Progress · [plan](NAVIGATION/PLAN.md) · [latest review](../../.orchestrate/evidence/NAVIGATION/WP4-review.md)
+- A walker takes a jump, a drop and a ladder that the scene declared (NAVIGATION WP4): Ready for Review · [plan](NAVIGATION/PLAN.md) · [latest review](../../.orchestrate/evidence/NAVIGATION/WP4-review.md)
 - A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted (NPC WP10): In Progress · [plan](NPC/PLAN.md) · [latest review](../../.orchestrate/evidence/NPC/WP10-review.md)
 
 ### Recently done
@@ -627,9 +627,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - The showcase game lives in `thrum-games`, builds against the engine through its public API alone, and passes the V1 exit check from there (GAME-SPLIT WP4), 9 Dec · review `.orchestrate/evidence/GAME-SPLIT/WP4-review.md` (cleared)
 - Sunlight picks out crowns, rims and sheltered cores over the valley (CLOUDS WP39), 9 Dec · review `.orchestrate/evidence/CLOUDS/WP39-review.md` (cleared)
 - A game's tools work in a match, and set its network conditions (GAME-SDK WP31), 9 Dec · review `.orchestrate/evidence/GAME-SDK/WP31-review.md` (cleared)
-- Banks, clearings and wisps keep their shape as the player turns and walks (CLOUDS WP38), 9 Dec · review `.orchestrate/evidence/CLOUDS/WP38-review.md` (cleared)
-- Follow a small running river through the dressed valley (TERRAIN WP2), 9 Dec · review `.orchestrate/evidence/TERRAIN/WP2-review.md` (cleared)
-- Control forest weather, hour and time-lapse from either viewer (CREATOR WP6), 9 Dec · review `.orchestrate/evidence/CREATOR/WP6-review.md` (cleared)
 
 ## All modules
 
@@ -681,7 +678,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 | WP3 of 4 · Parked |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP7 of 8 · Parked |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
-| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP4 of 10 · In Progress |
+| 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | WP4 of 10 · Ready for Review |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | WP10 of 13 · In Progress |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | WP5 of 11 · Waiting: Held On Purpose |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Waiting: Held On Purpose |
