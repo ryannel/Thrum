@@ -482,8 +482,10 @@ thrum-cloud-model::it	front::rainfall_lags_initial_growth_and_passes_the_far_rid
 thrum-cloud-model::it	front::rejects_bad_inputs_and_clear_control_removes_all_constituents	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::sampling_is_repeatable_and_transport_tracks_committed_wind	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_fixed_domain_contains_every_active_support_including_shear_and_fallout	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::the_formation_and_decay_of_the_bank_are_continuous_across_a_tick	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_same_lift_can_produce_clear_air_a_low_bank_or_deep_convection	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::upper_wind_deflects_anvil_and_keeps_surface_position	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::wind_turns_a_rising_head_more_than_its_attached_feeder	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	ground_absent::absent_and_zero_are_bit_identical_for_cells_deck_and_placed	cpu	workspace	crates/thrum-cloud-model/tests/ground_absent.rs
 thrum-cloud-model::it	ground_day::invalid_day_and_targets_preserve_state	cpu	workspace	crates/thrum-cloud-model/tests/ground_day.rs
 thrum-cloud-model::it	ground_day::radiative_day_is_deterministic_suppressed_and_tick_continuous	cpu	workspace	crates/thrum-cloud-model/tests/ground_day.rs

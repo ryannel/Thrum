@@ -228,9 +228,22 @@ A game constructs a `Front` with a seed, a `Sounding` and a `ColdPool`. The curr
 the world's wind integral plus its reduced-gravity speed along the supplied horizontal normal.
 Height is above the supplied datum. The solver integrates vertical kinetic energy in steps of at
 most 100 m, switching from dry to moist cooling at the lifting condensation level. A parcel
-stalled below that height contributes nothing. Travel times along the resulting trajectory are
-tabulated at construction. The cool upper outflow spreads with shear only if ascent reaches the
-cap. Precipitation requires a deep column, a formation delay and time to fall below the base.
+stalled below that height contributes nothing. A narrow core mixes with its surroundings more
+rapidly. Use fractional mixing of 0.25 divided by the seeded core radius in metres. Integrate
+the temperature difference from the surrounding air analytically within each step. After
+saturation, approximate evaporative cooling of the entrained air using 0.22 times the surface
+dew-point depression. Drag includes a contribution proportional to mixing. The closures are
+game approximations. The [entraining plume literature](https://journals.ametsoc.org/view/journals/atsc/74/11/jas-d-16-0169.1.xml)
+motivates the radius dependence, without validating those coefficients.
+
+Tabulate ascent time and the integral of height divided by cap height over time. Subtract their
+values at cloud base to find how far shear and inflow have carried an ascending head away from
+its feeder. The inflow relative to the moving boundary is half its reduced-gravity speed.
+The interval between heads scales with feeder radius divided by lift speed. A shallow lip
+leads a deeper roll over each cold pool, with lower torn fragments near falling rain. The
+[NWS shelf cloud description](https://www.weather.gov/ddc/glossary) guides that shape.
+The cool upper outflow spreads with shear only if ascent reaches the cap. Precipitation requires
+a deep column, a formation delay and time to fall below the base.
 Drops fall at 7 m/s relative to the air. The shaft tilts from the release point to the landing
 point using the layer mean of a linear wind profile, less the advance of the boundary. The
 committed wind integral already includes the translation of the air. Both the CPU query and
@@ -257,7 +270,7 @@ and reserve small-scale, filtered erosion for occupied samples.
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The CPU bins up to 209 supports into 8³ tiles in
+including shear and the full fall to the datum. The CPU bins up to 297 supports into 8³ tiles in
 two linear passes. The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.

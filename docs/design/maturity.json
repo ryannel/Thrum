@@ -3638,8 +3638,8 @@
       "platform_performance": "not_run",
       "front_evidence": {
         "implementation": "A prescribed cold pool and sounding drive a convective line at the committed weather tick. The valley and sea profiles build cloud, sloping rain, Sun depth, sky light and the visible layer from that sample. Airborne precipitation has no mass delivery in this profile.",
-        "correctness": "The front tests cover dry and stable air, no lift, moist convection, the lag and passage of rain, decay, shear, rotated wind transport, repeat queries and invalid input. CPU tests check the swept bounds, tile membership, shader validation and storage record sizes.",
-        "visuals": "Development views of the first storm on Metal and Chrome show the two towers. A Metal time lapse shows the moving shadow. Over the sea the first bank is too uniform and the low Sun washes it out. Inspect the underside, trailing rain and sustained breakup before qualification.",
+        "correctness": "The front tests cover dry and stable air, no lift, moist convection, the lag and passage of rain, decay, changes in total support over a tick, height-dependent drift, rotated wind transport, repeat queries and invalid input. CPU tests check the swept bounds, tile membership, shader validation and storage record sizes.",
+        "visuals": "Development views of the first storm on Metal and Chrome show the two towers. Metal and Chrome time lapses show the shadow reaching the viewer. The new rising heads lean with shear. Low Sun washes out the sea bank and the shaded underside loses relief. Breakup and play-speed motion need inspection.",
         "device": "Apple M3 Max development captures only. No cost, cadence or route qualification claim."
       },
       "puff_form_evidence": {

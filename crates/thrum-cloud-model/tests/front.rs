@@ -256,6 +256,64 @@ fn rejects_bad_inputs_and_clear_control_removes_all_constituents() {
 }
 
 #[test]
+fn wind_turns_a_rising_head_more_than_its_attached_feeder() {
+    let line = |shear| {
+        Front::new(73, Sounding { shear, ..AIR }, POOL)
+            .unwrap()
+            .frame(&state(720.0))
+    };
+    let west = line([-10.0, 0.0]);
+    let east = line([10.0, 0.0]);
+    assert_eq!(west.parcels().len(), east.parcels().len());
+    let mut carried = 0;
+    let mut anchored = 0;
+    for (a, b) in west.parcels().iter().zip(east.parcels()) {
+        if a.phase != Condensate::Cloud {
+            continue;
+        }
+        let delta = b.centre[0] - a.centre[0];
+        assert!((a.centre[1] - b.centre[1]).abs() < 1e-10);
+        assert!(delta >= -1e-8);
+        if a.centre[1] < 1800.0 && delta.abs() < 1e-8 {
+            anchored += 1;
+        }
+        if a.centre[1] > 8000.0 && delta > 2500.0 {
+            carried += 1;
+        }
+    }
+    assert!(anchored > 0 && carried > 0);
+}
+
+#[test]
+fn the_formation_and_decay_of_the_bank_are_continuous_across_a_tick() {
+    let front = Front::new(73, AIR, POOL).unwrap();
+    // A cut may skip ticks, but replaying a sample directly must not
+    // pop in a new support with a finite share of the column.
+    let mut volume = [0.0_f64; 3];
+    for second in (-400..3800).step_by(17) {
+        let age = f64::from(second);
+        let amount = |t| {
+            let mut weight = [0.0_f64; 3];
+            for parcel in front.frame(&state(t)).parcels() {
+                let km3 = parcel.radii.iter().product::<f64>() * 1e-9;
+                weight[parcel.phase as usize] += km3 * parcel.concentration;
+            }
+            weight
+        };
+        let before = amount(age);
+        let after = amount(age + 1.0 / 60.0);
+        for i in 0..3 {
+            volume[i] = volume[i].max(before[i]);
+            assert!(
+                (after[i] - before[i]).abs() < 0.002 * (1.0 + before[i]),
+                "{age}: {before:?} -> {after:?}"
+            );
+        }
+    }
+    assert!(volume.iter().all(|v| *v > 0.0));
+}
+
+#[test]
 fn the_fixed_domain_contains_every_active_support_including_shear_and_fallout() {
     for (seed, air) in [
         (39, AIR),

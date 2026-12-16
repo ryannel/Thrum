@@ -59,6 +59,11 @@ struct Cell {
     radius: f64,
     ascent: Ascent,
     phase: f64,
+    // Source size and transit time through the head of the cold pool.
+    depth: f64,
+    inflow: f64,
+    turnover: f64,
+    organisation: f64,
     descent: [f64; 3],
 }
 
@@ -115,11 +120,20 @@ impl Front {
         let mut hi = [f64::NEG_INFINITY, 0.0, f64::NEG_INFINITY];
         for cell in &self.cells {
             let r = cell.radius;
-            let drift = 0.4 * cell.ascent.duration().min(cell.supply + 1050.0) + 720.0;
-            let [dx, dz] = self.shear.map(|v| v * drift);
-            lo[0] = lo[0].min(cell.along - 2.65 * r + dx.min(0.0));
-            hi[0] = hi[0].max(cell.along + 2.65 * r + dx.max(0.0));
-            lo[2] = lo[2].min(cell.offset - 3.45 * r + dz.min(0.0));
+            let [duration, steering] = cell.ascent.drift_at(cell.ascent.cap);
+            let limit = cell.supply + 1050.0;
+            // Keep the entire wind path even where it reverses. Add
+            // the maximum age of ice transported beyond the last thermal.
+            let spread = if cell.ascent.cap_time().is_some() {
+                parcels::ICE_TRAVEL
+            } else {
+                0.0
+            };
+            let [dx, dz] = self.shear.map(|v| v * (steering.min(limit) + spread));
+            let rear = cell.inflow * (duration.min(limit) + spread);
+            lo[0] = lo[0].min(cell.along - 2.95 * r + dx.min(0.0));
+            hi[0] = hi[0].max(cell.along + 2.95 * r + dx.max(0.0));
+            lo[2] = lo[2].min(cell.offset - 3.85 * r + dz.min(0.0) - rear);
             hi[2] = hi[2].max(cell.offset + 1.6 * r + dz.max(0.0));
             let [fall_x, _, fall_z] = cell.descent;
             lo[0] = lo[0].min(cell.along - 1.13 * r + fall_x);
@@ -129,6 +143,10 @@ impl Front {
             let base = cell.ascent.base.min(cell.ascent.cap);
             hi[1] = hi[1]
                 .max(cell.ascent.cap + 0.4 * r)
+                .max(
+                    base + 1.19
+                        * (cell.ascent.cap - base).min(cell.depth * (1.75 + cell.organisation)),
+                )
                 .max(2.23 * base + 550.0);
         }
         [lo, hi]
@@ -166,7 +184,11 @@ impl Front {
             // Corrugation of the front varies lift and arrival, not just appearance.
             let offset = (hash(2) - 0.5) * 0.8 * SPACING;
             let lift = speed * (0.82 + 0.46 * hash(3));
-            let ascent = Ascent::solve(air, lift);
+            let radius = SPACING * (0.47 + 0.24 * hash(6));
+            let organisation = hash(8);
+            // The core of unsaturated inflow is narrower than its cloud.
+            let core = radius * (0.15 + 0.55 * organisation);
+            let ascent = Ascent::solve(air, lift, core);
             // Falling drops share the mean wind already integrated into
             // the front origin. In its moving frame only differential
             // advection and the propagation of the boundary remain.
@@ -186,7 +208,13 @@ impl Front {
                 offset,
                 start: -360.0 + 620.0 * hash(4) + along.abs() / 44.0,
                 supply: 1050.0 + 680.0 * hash(5),
-                radius: SPACING * (0.47 + 0.24 * hash(6)),
+                radius,
+                depth: pool.depth,
+                // Approximate mixing of air accelerated by the gust
+                // with incoming warm air in the frame of the boundary.
+                inflow: 0.5 * speed,
+                turnover: radius / lift.max(1.0),
+                organisation,
                 ascent,
                 descent,
                 phase: hash(7) * std::f64::consts::TAU,
