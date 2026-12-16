@@ -10,7 +10,8 @@ Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 
 1. Review WP41 first. Preserve every dependent module and disposition.
 2. Compare dock receipts, jet contact, hull motion and visible cut-outs on both devices
-   through asymmetric flooding, immersion and drains at several heights.
+   through asymmetric flooding, immersion and drains at several heights. Check the
+   moving reflection and the submerged parts of the pilings during a slow pan.
 3. Inspect the walks through contact, cloud shadows and recession. WP53 covers rocks,
    WP49 graded reflections. For WP20 vary physical inputs independently and follow
    approach, overturn, contact and spray from shore and inside. Compare both optical

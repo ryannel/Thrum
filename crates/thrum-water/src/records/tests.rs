@@ -49,7 +49,8 @@ fn gpu_parameter_size_and_member_offsets_match_the_actual_shader() {
                 crest_now,
                 crest_before,
                 recovery,
-                cavity
+                cavity,
+                ripples
             ),
         ],
     );

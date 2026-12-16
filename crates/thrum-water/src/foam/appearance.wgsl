@@ -228,7 +228,7 @@ fn foam_surface(point: vec3<f32>, rest: vec2<f32>, material:vec3<f32>, row: Surf
         // Unresolved caps concentrate into travelling groups until the
         // footprint covers a whole group. Symmetric rank weights have
         // unit mean, so the held age-stock match still drives the haze.
-        let advected = point.xz - 0.23 * wind_velocity * view.camera_xyz_time.w;
+        let advected = point.xz - 0.23 * wind_velocity * water.carriage.w;
         let axis = vec2(-heading.y, heading.x);
         let chart = vec2(dot(advected, heading) / 36.0, dot(advected, axis) / 64.0);
         let bent = chart + 0.28 * vec2(sin(chart.y * 2.31), cos(chart.x * 1.87));

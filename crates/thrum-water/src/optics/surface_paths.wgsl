@@ -1,6 +1,6 @@
 fn water_optical_paths(
     row: SurfaceRow, world: vec3<f32>, pixel: vec2<u32>, n: vec3<f32>, v: vec3<f32>,
-    covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool, body_slot: u32,
+    covariance: vec3<f32>, sky: vec3<f32>, fresnel: f32, hollow_surface: bool, body_slot: u32, bent_n:vec3f,
 ) -> OpticalPaths {
     let mask = optics_mask(pixel);
     let reach = optics.reach_slope_scene.x;
@@ -126,8 +126,9 @@ fn water_optical_paths(
             // bends light travelling into the water toward -X.
             let flat = refract(-v, vec3(0.,1.,0.), 1.0/1.333);
             let d=max(0.0,world.y-straight.point.y);
-            let down=-refracted_ray.y;
-            let bent=refracted_ray.xz/max(0.1,down);
+            let bent_ray=refract(-v,bent_n,1.0/1.333);
+            let down=-bent_ray.y;
+            let bent=bent_ray.xz/max(0.1,down);
             let delta=bent-flat.xz/max(0.1,-flat.y);
             let shift=d*delta*smoothstep(0.12,0.54,down);
             let uv=optics_project(straight.point + vec3(shift.x,0.,shift.y)).xy;
@@ -135,6 +136,28 @@ fn water_optical_paths(
             if candidate.distance>surface_distance && candidate.point.y<=world.y+0.005 &&
                 !registered_source(candidate) {
                 moved=candidate;
+                // The displacement at the bottom may land on the side
+                // of a post much nearer the surface. Project the same
+                // ray to that depth before taking anything from the post.
+                let y=world.y-candidate.point.y;
+                let gap=abs(d-y);
+                if optics.trace_budget.y!=1u {
+                    moved.edge*=1.-smoothstep(0.02,0.18,gap);
+                } else if gap>0.02 && d>0.001 && v.y>0.01 && y>0.0 {
+                    let end=straight.point+vec3(shift.x,0.,shift.y);
+                    let retry=gather_at(optics_project(world+(end-world)*(y/d)).xy);
+                    if retry.distance>surface_distance && retry.point.y<=world.y+0.005
+                        && !registered_source(retry) {
+                        let error=abs(retry.point.y-candidate.point.y);
+                        let support=1.-smoothstep(0.25,0.75,error/gap);
+                        if y<d {
+                            moved.edge*=support;
+                        } else {
+                            moved=retry;
+                            moved.edge*=support;
+                        }
+                    } else { moved.edge=0.; }
+                }
             }
         }
     }
@@ -144,8 +167,7 @@ fn water_optical_paths(
         if body_hit { edge_depth = min(edge_depth, down); }
         behind = hit_light(through) * exp(-optics.downwelling_mirror.xyz * down);
         if moved.distance > 0.0 && any(moved.pixel != through.pixel) {
-            let separation=abs(moved.point.y-through.point.y);
-            let weight=moved.edge*(1.0-smoothstep(0.02,0.18,separation));
+            let weight=moved.edge;
             let moved_down = max(0.0, world.y - moved.point.y);
             let moved_light = hit_light(moved) * exp(-optics.downwelling_mirror.xyz * moved_down);
             behind = mix(behind, moved_light, weight);

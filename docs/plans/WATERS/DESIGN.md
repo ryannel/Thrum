@@ -224,6 +224,14 @@ the statistical reflection. A renewing current can need two sets of phases. Low 
 that power in the distribution. A folding sheet retains its material-coordinate detail
 at every setting. These are optical slopes with no additional physical height.
 
+The presentation time used by the rest of the sea sets the phase. For each of
+the 24 wave numbers k, evaluate the angular frequency √(9.80665k + 0.0000728k³)
+and reduce the phase modulo one turn in double precision. An exposure filter
+attenuates motion and a smooth cutoff from half to all of the temporal Nyquist
+frequency sends the unresolved energy back to the distribution. Upload the
+wave vectors, phases and gains once per view (384 bytes). This saves a separate
+dispersion calculation in every nearby fragment. No extra clock is integrated.
+
 The direct solar reflection uses the same two-dimensional slope covariance as the sky.
 Use a [Gaussian slope density](https://userpages.umbc.edu/~martins/PHYS650/Cox%20and%20Munk%20Glint%20paper.pdf)
 at the half-vector, broadened by the projected disc from the environment. The
@@ -283,6 +291,18 @@ the cheaper exit plane and sky window available. Two uniform rows carry the tran
 The floor seen through the incident pixel stays valid right to the viewport boundary.
 Only the offset lookup can leave the frame. The Metal check uses all four edges of
 a 257 × 145 view of a level submerged panel.
+
+A short wave can throw the sampled floor across a piling. For the refraction
+direction, estimate the radius of the patch being averaged at the bed as a
+quarter of the depth times the unresolved slope deviation. The quarter is
+the near-vertical Snell derivative for water. Filter the mean slope in each
+band by the Gaussian transfer at that radius. The lighting normal still uses
+the full slope. Overturning sheets use their oriented normal for both.
+This approximates [rough refraction](https://www-sop.inria.fr/reves/Basilic/2012/DBSHR12/tvcg.pdf)
+with an existing depth buffer. At the higher see-through settings a disagreement
+in depth can trigger one further projected gather at the candidate's depth.
+Accept it only on a consistent surface behind the water. Disoccluded scenery
+outside that buffer still falls back to the original view.
 
 The table also stores the material coordinate of the nearest panel in signed
 16-bit pairs. This costs a further 1.17 MiB per impact chart. At the second hit,

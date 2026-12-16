@@ -7,6 +7,8 @@
         slope += crest_weight * input.crest_slope;
     }
     slope=vec2(slope.x*differential.z-slope.y*differential.y,slope.y*differential.x-slope.x*differential.y)/determinant;
+    let reduced=vec2(decorrelated.x*differential.z-decorrelated.y*differential.y,
+        decorrelated.y*differential.x-decorrelated.x*differential.y)/determinant;
     let a=differential.z;let b=-differential.y;let c=differential.x;
     covariance=vec3(
         a*a*covariance.x+2.0*a*b*covariance.y+b*b*covariance.z,
@@ -164,4 +166,5 @@
     }
     // A dielectric interface splits the reflected and transmitted paths by R.
     // The environment lends its filtered radiance; its opaque-material DFG is not R.
-    let paths=water_optical_paths(row,input.world,vec2<u32>(input.clip.xy),n,v,covariance,reflected.rgb,fresnel,hollow_surface,input.body);
+    let bent_n=select(normalize(vec3(-slope.x+reduced.x,1.,-slope.y+reduced.y)),n,use_sheet_normal||hollow_surface);
+    let paths=water_optical_paths(row,input.world,vec2<u32>(input.clip.xy),n,v,covariance,reflected.rgb,fresnel,hollow_surface,input.body,bent_n);

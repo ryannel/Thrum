@@ -1849,6 +1849,11 @@ impl SceneContribution for Water {
             parameters.heights = live.heights;
             parameters.long_covariance = live.covariance;
         }
+        // An overturning sheet resolves material detail even at Low.
+        if parameters.lengths[3] > 0. && (parameters.overlay[3] > 2 || p.surf_cache.is_some()) {
+            parameters.ripples =
+                records::ripples::frame(self.spectrum.cascades[2].length(), now, now - previous);
+        }
         parameters.recovery = live
             .as_ref()
             .map_or(self.recovery, |sample| sample.recovery);

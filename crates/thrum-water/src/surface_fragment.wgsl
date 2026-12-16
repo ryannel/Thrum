@@ -110,49 +110,21 @@ fn fine_slopes(position: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, tail: f32) -> 
     if tail <= 0.0 || k0>=k1 || k0*area > 4.443*sqrt(dot(dx,dx)+dot(dy,dy)) {
         return fine;
     }
-    let modes = array<vec4<f32>,24>(
-        vec4(0.9927573,0.1201368,2.206026,0.0208333),
-        vec4(-0.3729878,0.9278363,4.228018,0.0625000),
-        vec4(-0.7996847,-0.6004202,0.844460,0.1041667),
-        vec4(0.7869350,-0.6170359,4.621723,0.1458333),
-        vec4(0.3923371,0.9198215,2.993435,0.1875000),
-        vec4(-0.9900237,0.1409012,2.242783,0.2291667),
-        vec4(0.1201368,-0.9927573,2.369766,0.2708333),
-        vec4(0.9278363,0.3729878,3.374385,0.3125000),
-        vec4(-0.6004202,0.7996847,5.256638,0.3541667),
-        vec4(-0.6170359,-0.7869350,1.733342,0.3958333),
-        vec4(0.9198215,-0.3923371,5.370867,0.4375000),
-        vec4(0.1409012,0.9900237,3.602841,0.4791667),
-        vec4(-0.9927573,-0.1201368,2.712451,0.5208333),
-        vec4(0.3729878,-0.9278363,2.699696,0.5625000),
-        vec4(0.7996847,0.6004202,3.564577,0.6041667),
-        vec4(-0.7869350,0.6170359,5.307092,0.6458333),
-        vec4(-0.3923371,-0.9198215,1.644058,0.6875000),
-        vec4(0.9900237,-0.1409012,5.141845,0.7291667),
-        vec4(-0.1201368,0.9927573,3.234081,0.7708333),
-        vec4(-0.9278363,-0.3729878,2.203953,0.8125000),
-        vec4(0.6004202,-0.7996847,2.051460,0.8541667),
-        vec4(0.6170359,0.7869350,2.776602,0.8958333),
-        vec4(-0.9198215,0.3923371,4.379380,0.9375000),
-        vec4(-0.1409012,-0.9900237,0.576608,0.9791667)
-    );
+    // The clock, capillary dispersion and shutter transfer are common
+    // to the entire submission. Only the phase at this material point
+    // and the footprint vary per fragment.
     let variance = tail / 12.0;
-    let amplitude = sqrt(2.0*variance);
-    let advance = exp2(log2(k1/k0)/24.0);
-    var k=k0*sqrt(advance);
     for (var i=0u;i<24u;i++) {
-        let q = modes[i];
-        let dir = q.xy;
-        let omega=sqrt(k*(9.80665 + 0.0000728*k*k));
-        let phase=k*dot(position,dir)+q.z-omega*view.camera_xyz_time.w;
-        let width=k*vec2(dot(dx,dir),dot(dy,dir));
+        let q = water.ripples[i];
+        let width=vec2(dot(dx,q.xy),dot(dy,q.xy));
         let cutoff=1.0-smoothstep(1.5708,3.14159,max(abs(width.x),abs(width.y)));
-        let exposure=0.5*omega*water.level_dt_reset.y;
-        let f=cutoff*exp(-(dot(width,width)+exposure*exposure)/24.0);
-        fine.slope+=(amplitude*f*sin(phase))*dir;
-        fine.resolved+=variance*f*f*vec3(dir.x*dir.x,dir.x*dir.y,dir.y*dir.y);
-        k*=advance;
+        let f=cutoff*exp(-dot(width,width)/24.0);
+        let direction=(f*q.w)*q.xy;
+        fine.slope+=direction*sin(dot(position,q.xy)+q.z);
+        fine.resolved+=direction.xxy*direction.xyy;
     }
+    fine.slope*=sqrt(2.0*variance);
+    fine.resolved*=variance;
     return fine;
 }
 

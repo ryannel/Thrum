@@ -5,6 +5,7 @@
     let film_rest = input.rest;
     let film_dx = dx;
     let film_dy = dy;
+    let decorrelated=vec2(0.);
     var slope = wake_slope;
     let wake_xx = dot(vec2(wake_dx.x, wake_dy.x), vec2(wake_dx.x, wake_dy.x));
     let wake_xz = dot(vec2(wake_dx.x, wake_dy.x), vec2(wake_dx.y, wake_dy.y));

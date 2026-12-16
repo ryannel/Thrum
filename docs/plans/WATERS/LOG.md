@@ -2991,3 +2991,9 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   fed by mechanical losses. The visible wave and the queried section relax into
   the incident sea at both open ends. Check the sunlit edge of the lip and foam
   patches on the wall in motion. Those still fall short of the target.
+
+- 16 December 2026. Found that the view field used for short-wave phase was
+  zero. The sea's presentation time now moves those slopes. Inspected motion
+  around the pier and compared the light through the sheet with the light
+  reflected off it. Repeat at all presets with the final scene. The extra
+  projected gather is conditional and its cost depends on the view.

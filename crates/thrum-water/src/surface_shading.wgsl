@@ -82,6 +82,13 @@
         covariance+=row.gains.x*row.gains.x*(long_second-fade*fade*vec3(long_mean.x*long_mean.x,long_mean.x*long_mean.y,long_mean.y*long_mean.y));
         differential+=row.gains.x*fade*long_differential;
     }
+    // Plane gather only. At normal incidence the transmitted direction
+    // turns by (1 - 1/1.333) times the facet slope. Project the angular
+    // variance to the bed and filter its displacement by each band's
+    // geometric mean wave number. Keep the full slope for lighting.
+    var decorrelated=vec2(0.);
+    let spread=0.25*max(0.,row.level-row.bed);
+    let refraction_variance=spread*spread*max(0.,0.5*(covariance.x+covariance.z));
     // Transfer only resolved tail power out of the statistical lobe.
     // Includes ripples carried by a current on either side of its
     // periodic renewal. The folded sheet uses its own material map.
@@ -95,12 +102,15 @@
             fine.slope=mix(other.slope,fine.slope,f);
             fine.resolved=other.resolved*(1.0-f)*(1.0-f)+fine.resolved*f*f;
         }
+        let k_tail=256.*3.14159265/water.lengths.z;
+        decorrelated+=fine.slope*(1.-exp(-.5*refraction_variance*k_tail*k_tail));
         slope+=fine.slope;
         covariance-=fine.resolved;
     }
     slope+=wake_slope;
     let storm = select(crest_weight(input.rest, row.level - row.bed, row.gains.x, water.crest_now),
         0.0, SURF_CACHE_ENABLED) * smoothstep(0.62, 1.0, water.crest_now.anchor_gain.w);
+    var lower_k=0.314159265; // TAU / the 20 m long-wave split.
     for(var band=0u;band<3u;band++) {
         let scale=water.lengths[band];
         let layer=i32(band*5u);
@@ -117,6 +127,9 @@
         // BRDF's unresolved slopes so it doesn't dominate the face normal.
         let resolved_share = 1.0 - storm * select(select(0.0, 0.32, band == 1u), 0.82, band == 2u);
         let mean = resolved_share * m.slope;
+        let upper_k=256.*3.14159265/scale;
+        decorrelated+=gain*mean*(1.-exp(-.5*refraction_variance*lower_k*upper_k));
+        lower_k=upper_k;
         slope += gain * mean;
         covariance += gain * gain * (m.second - vec3(mean.x * mean.x, mean.x * mean.y, mean.y * mean.y));
         differential+=gain*m.differential;
