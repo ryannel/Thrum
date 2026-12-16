@@ -57,13 +57,16 @@ pub(crate) fn load_game_library(path: &Path) -> Result<Game> {
         unsafe { dlopen(c_path.as_ptr(), RTLD_NOW | RTLD_LOCAL) }
     };
     if handle.is_null() {
-        let message = unsafe {
-            let err = dlerror();
-            if err.is_null() {
-                "dlopen returned null".to_owned()
-            } else {
-                CStr::from_ptr(err).to_string_lossy().into_owned()
-            }
+        // SAFETY: `dlerror` returns a thread-local NUL-terminated error string (or null)
+        // describing the immediately preceding failed `dlopen` call on this thread.
+        let err = unsafe { dlerror() };
+        let message = if err.is_null() {
+            "dlopen returned null".to_owned()
+        } else {
+            // SAFETY: `err` is non-null and points to a NUL-terminated C string owned by dyld
+            // until the next `dl*` call on this thread.
+            let c_err = unsafe { CStr::from_ptr(err) };
+            c_err.to_string_lossy().into_owned()
         };
         return Err(Error::invalid(
             raw,

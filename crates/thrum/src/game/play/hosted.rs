@@ -2359,7 +2359,7 @@ fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), 
                 source.reload_generation = source.reload_generation.saturating_add(1);
                 #[cfg(feature = "ui")]
                 {
-                    source.interface = new_interface_display.clone();
+                    source.interface.clone_from(&new_interface_display);
                 }
             }
             {
