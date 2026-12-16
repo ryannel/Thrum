@@ -706,7 +706,7 @@
     {
       "id": "WP10",
       "name": "A character carries out what it chose as steps over time: an animal walks to the water, drinks, lifts its head and leaves, a guard searches and gives up, and each gives back what it took when interrupted",
-      "status": "blocked",
+      "status": "in_progress",
       "quality_bar": "Correctness for behaviour over time: a begun step ends exactly once and gives back what it took, on every device, and a print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -1054,17 +1054,7 @@
           "item": "WP10.11",
           "repeat": false
         }
-      ],
-      "blocked": {
-        "reason": "needs_access",
-        "what": "Run `sudo xcodebuild -runFirstLaunch` (or open Xcode once) on this Mac so `xcodebuild -checkFirstLaunchStatus` exits 0 and `xcrun simctl` stops hanging on WP10.9.",
-        "work": {
-          "commit": "57d5986225c8abc96e85383f856157c02a39c646",
-          "branch": "build/npc-4ccd5aa8",
-          "pushed": false
-        },
-        "handoff": ".orchestrate/evidence/NPC/WP10-handoff.md"
-      }
+      ]
     },
     {
       "id": "WP11",
