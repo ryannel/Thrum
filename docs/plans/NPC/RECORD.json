@@ -770,7 +770,60 @@
     },
     "WP11": {
       "definitions": "a8e5c52a3dcb1eda7d5abcb08035cc1586ebe32130007cecf302a0cb9ace093b",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "3f5494f06800c00f17e39e0cc41dc282fe80e97a",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md",
+          "items": {
+            "WP11.1": "pass",
+            "WP11.2": "fail",
+            "WP11.3": "fail",
+            "WP11.4": "pass",
+            "WP11.5": "pass",
+            "WP11.6": "fail",
+            "WP11.7": "pass",
+            "WP11.8": "pass",
+            "WP11.9": "fail"
+          },
+          "findings": [
+            {
+              "name": "Releasing a held body never marks its choice to score at the next think pass, RoutineEnded.held_body stays set after LetGo, consecutive or subroutine holds leak, and ControlFunction characters are not refused link crossings",
+              "item": "WP11.9",
+              "repeat": false
+            },
+            {
+              "name": "Carried things lack routine-owned tracking: arrival-tick follow-on steps and Doing miss carried, RoutineEnded.carried is wrong after PutDown and before PickUp arrival, and consecutive or subroutine pick-ups leak",
+              "item": "WP11.3",
+              "repeat": false
+            },
+            {
+              "name": "Declared crossings treat most engine steps and nested containers as zero-tick no-ops, and declared gate routines start before at_stop without stopping the parent step's forward steering",
+              "item": "WP11.2",
+              "repeat": false
+            },
+            {
+              "name": "The reference errand moves climbing porters twice on the ladder's final tick and prints wrong carried state in why --trace errand on pick-up arrival and alarm interruption ticks",
+              "item": "WP11.6",
+              "repeat": false
+            }
+          ],
+          "summary": "WP11 fails on four Must Fix defects across `WP11.9`, `WP11.3`, `WP11.2`, and `WP11.6`. Releasing a held body never marks the released character's `Choice` to think at its next think pass (`tests/held_body.rs:415` hand-poked `chv.wake = Some(Wake::LetGo)` in the test), routine-owned carried things and held bodies read the stale start-of-tick `&Holds` snapshot instead of tracking ownership on the routine/frame (causing wrong `RoutineEnded.carried` / `held_body` payloads, missing or stale `StepView` / `Doing` carried state on transition ticks, and permanent leaks in `Holds` across consecutive claims or `SubRoutine` exits), declared crossings treat most engine steps and all nested containers as zero-tick no-ops while declared gate routines start before `at_stop` without stopping forward steering, and the reference `errand` scene moves climbing porters twice on the ladder's final tick. Single-authority movers (`WP11.1`), independent three-level overlays (`WP11.4`), pass ties (`WP11.5`), and Chrome/simulator digest parity for the current retained trace (`WP11.7`\u2013`WP11.8`) pass.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12405500,
+            "output": 137390,
+            "turns": 1
+          },
+          "at": "2026-12-16T20:42:20Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",

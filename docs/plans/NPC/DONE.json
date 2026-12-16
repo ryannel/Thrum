@@ -1032,7 +1032,7 @@
     {
       "id": "WP11",
       "name": "A porter climbs a ladder in the middle of an errand, sets its load down however it is stopped, and glances at a passer-by without stopping work",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for who moves a body and what a routine holds: on every tick one mover writes each body's place, a load is never lost, and nothing an overlay does ends what the character chose, the same on every device. A print of what a character is doing explains it without the code, as Unreal's StateTree debugger shows the active state, its running task and why the last one ended.",
       "items": [
         {
@@ -1055,8 +1055,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "4 mover:: tests pass in ./dev check (single authority decide_mover in crates/thrum-npc/src/mover.rs read by steer_body, AvoidancePass::solve_with_movers, host_report, and Doing; world-state round-trip; serial == parallel); ask answered in .orchestrate/evidence/NPC/WP11/notes.md.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.2",
@@ -1075,10 +1075,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "3 crossing:: tests pass in ./dev check (declared crossings, default crossings, declared & default gates on GoTo/ClaimAndGo/Pursue; failure/timeout propagation; depth-4+crossing refusal; exit-in-crossing refusal with exit-on-GoTo admitted).",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.3",
@@ -1097,10 +1097,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "3 carry:: tests pass in ./dev check (PickUp claim/attach, Taken refusal, parallel entity-order tie, failed/timed-out release before arrival, PutDown at carrier & held spot, automatic release on all 4 endings + despawn, rule pick-up/put-down, Holds world-state round-trip).",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.4",
@@ -1121,8 +1121,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "2 overlay:: tests pass in ./dev check (declare_overlay refuses disallowed steps naming routine & step, admits allowed steps, CharacterOverlay refuses second overlay; independent cadence/bonus/stay without ending main; 3-level overlay > step > rule resolution for look/gesture/reach; world-state round-trip; overlay printed under main in record).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.5",
@@ -1143,8 +1143,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "5 pass_ties:: tests pass in ./dev check (build_pass_schedule / check_pass_schedule accept rules directly after Senses/Think and before Steer, accept omitted unused passes with ties intact, refuse missing tied pass and misplaced tied rule naming both; all WP10.6 pass_order:: cases unchanged).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.6",
@@ -1171,10 +1171,10 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "4 errand:: tests + `npc_conformance.py errand --target mac-metal` pass (.orchestrate/evidence/NPC/WP11/errand-mac-metal.json, timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6, release & debug straight/rewind/parallel match 160 retained digests; all earlier traces unchanged). Inspection of 3 prints in .orchestrate/evidence/NPC/WP11/WP11.6-why-errand.txt and notes.md: all 5 questions pass.",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.7",
@@ -1202,8 +1202,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": "`npc_conformance.py errand --target chrome-webgpu` passes (.orchestrate/evidence/NPC/WP11/errand-chrome-webgpu.json): Wasm release straight and rewind runs reproduce all 160 retained digests bit for bit (timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.8",
@@ -1231,8 +1231,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": "`npc_conformance.py errand --target ios-sim` passes (.orchestrate/evidence/NPC/WP11/errand-ios-sim.json): simulator release straight and rewind runs reproduce all 160 retained digests bit for bit (timeline_sha256 550c50fbd070477f4f8b51328d2b78ee26264aa4b23141a7cf9844ab65be4fc6). Function only.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         },
         {
           "id": "WP11.9",
@@ -1251,14 +1251,36 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "2 held_body:: tests pass in ./dev check (HoldBody claim/Taken/parallel entity-order tie, victim interrupted + choice held with HeldByHolder + StartRefused::Held, Still/Carried/Led mover reports, release on LetGo/all 4 endings/rule/despawn with BodyReleased + RoutineEnded.held_body + wake, Holds world-state round-trip; ControlFunction routine steps, SteeringAnswer == EngineWalk Intent around obstacle, moves_body routine refused).",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP11-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Releasing a held body never marks its choice to score at the next think pass, RoutineEnded.held_body stays set after LetGo, consecutive or subroutine holds leak, and ControlFunction characters are not refused link crossings",
+          "item": "WP11.9",
+          "repeat": false
+        },
+        {
+          "name": "Carried things lack routine-owned tracking: arrival-tick follow-on steps and Doing miss carried, RoutineEnded.carried is wrong after PutDown and before PickUp arrival, and consecutive or subroutine pick-ups leak",
+          "item": "WP11.3",
+          "repeat": false
+        },
+        {
+          "name": "Declared crossings treat most engine steps and nested containers as zero-tick no-ops, and declared gate routines start before at_stop without stopping the parent step's forward steering",
+          "item": "WP11.2",
+          "repeat": false
+        },
+        {
+          "name": "The reference errand moves climbing porters twice on the ladder's final tick and prints wrong carried state in why --trace errand on pick-up arrival and alarm interruption ticks",
+          "item": "WP11.6",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP5",
