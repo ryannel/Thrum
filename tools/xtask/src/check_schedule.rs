@@ -67,13 +67,15 @@ const GAME_RULES: &[Step] = &[Step::GameRulesSuite];
 // Keep workspace Cargo writers ordered, including the profile and SDK guards. The profile
 // controls reuse their private workspaces. SDK rustdoc JSON and the Nextest JUnit store
 // both live under the workspace target, and each Nextest pass reads its report before reuse.
+// Wasm accounted for 17 of 20 recorded lint failures in the 16 December
+// sample. Refuse those before linking a game to check its rules declaration.
 const RUST: &[Step] = &[
+    Step::ClippyWasm,
+    Step::ClippyWorkspace,
+    Step::ClippyFeatureTests,
     Step::Profile2d,
     Step::SdkSurface,
     Step::SdkGuides,
-    Step::ClippyWorkspace,
-    Step::ClippyWasm,
-    Step::ClippyFeatureTests,
     Step::WorkspaceTests,
     Step::DocTests,
 ];
@@ -83,12 +85,12 @@ const RUST: &[Step] = &[
 // existing cache paths and wait for the native test build to release the target.
 // Cargo subprocesses of the overlapping Nextest passes use separate output paths.
 const AFTER_TEST_BUILD: &[Step] = &[
-    Step::Profile2d,
-    Step::SdkSurface,
-    Step::SdkGuides,
     Step::ClippyWasm,
     Step::ClippyWorkspace,
     Step::ClippyFeatureTests,
+    Step::Profile2d,
+    Step::SdkSurface,
+    Step::SdkGuides,
 ];
 
 /// What a failed step does to the rest of the check.

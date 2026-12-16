@@ -31,12 +31,12 @@ const INDEPENDENT_NAMES: &[&str] = &["script suites"];
 const GAME_RULES_NAMES: &[&str] = &["external game rules suite"];
 const FORMAT_NAMES: &[&str] = &["rustfmt"];
 const RUST_NAMES: &[&str] = &[
+    "Clippy, wasm",
+    "Clippy, workspace",
+    "Clippy, tests behind a feature",
     "2D profile guard",
     "game SDK surface guard",
     "SDK guide examples",
-    "Clippy, workspace",
-    "Clippy, wasm",
-    "Clippy, tests behind a feature",
     "tests, side by side",
     "doc tests",
 ];
@@ -49,6 +49,7 @@ fn compiles(step: Step) -> bool {
 
 #[test]
 fn merge_check_step_schedule_dispatches_each_selection() {
+    assert_eq!(AFTER_TEST_BUILD, &RUST[..AFTER_TEST_BUILD.len()]);
     for on_failure in MODES {
         for draw_probe in [false, true] {
             let mut rust = RUST_NAMES.to_vec();
@@ -75,7 +76,7 @@ fn merge_check_step_schedule_propagates_either_lanes_failure() {
         mode,
         true,
         Some(Step::ClippyWasm),
-        &RUST_NAMES[..5],
+        &RUST_NAMES[..1],
         INDEPENDENT_NAMES,
     );
     exercise(
@@ -204,7 +205,7 @@ fn first_failure_of_rustfmt_dispatches_no_step_that_had_not_started() {
         let first_rust = if overlap {
             Step::WorkspaceTests
         } else {
-            Step::Profile2d
+            Step::ClippyWasm
         };
         // rustfmt fails at once: at most the first step of each other lane may have begun.
         let fixture = Fixture::default();
@@ -270,7 +271,7 @@ fn first_failure_in_one_lane_stops_the_steps_running_in_two_others() {
         let first_rust = if overlap {
             Step::WorkspaceTests
         } else {
-            Step::Profile2d
+            Step::ClippyWasm
         };
         let fixture = Fixture::default();
         let (running, on_running) = mpsc::channel();
@@ -565,7 +566,7 @@ fn exercise(
         // The workspace lane waits for both workers to start. A serial
         // scheduler fails a bounded wait even if it later runs every lane.
         match step {
-            Step::Profile2d => {
+            Step::ClippyWasm => {
                 rust_started.send(())?;
                 on_independent_start
                     .lock()
