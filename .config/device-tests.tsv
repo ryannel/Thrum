@@ -3501,3 +3501,5 @@ thrum-npc::it	routine_nesting::alongside_runs_nested_subroutine_first_that_can_a
 thrum-npc::it	routine_state::consecutive_claims_encode_and_decode_mid_routine_with_per_tick_outbox	cpu	workspace	crates/thrum-npc/tests/routine_state.rs
 thrum-npc::it	routine_spots::consecutive_claims_claim_and_go_start_before_act_and_keep_all_four_endings	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
 thrum-npc::it	routine_lifetime::start_routine_before_act_keeps_exact_exit_ticks_and_choice_hold_after_done_starts_routine	cpu	workspace	crates/thrum-npc/tests/routine_lifetime.rs
+thrum-npc::it	routine_spots::alongside_claim_transfers_spot_to_enclosing_routine_and_leave_frees_it	cpu	workspace	crates/thrum-npc/tests/routine_spots.rs
+thrum-npc::it	routine_nesting::alongside_side_container_timeout_repeat_forever_and_first_tick_goto_no_way	cpu	workspace	crates/thrum-npc/tests/routine_nesting.rs

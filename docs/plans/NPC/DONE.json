@@ -748,8 +748,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r3.log (routine_nesting:: tests pass including alongside_side_container_timeout_repeat_forever_and_first_tick_goto_no_way)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },
@@ -954,8 +954,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP10/check-r3.log (routine_spots:: tests pass including alongside_claim_transfers_spot_to_enclosing_routine_and_leave_frees_it)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP10-review.md"
         },

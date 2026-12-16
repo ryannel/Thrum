@@ -4,7 +4,7 @@
 
 use thrum_npc::{
     About, ActInput, ActOutbox, ActState, Arg, CharacterWants, ClaimEnd, ClaimTarget, Cursor,
-    CustomStepCtx, Ending, Entity, FailReason, Owner, Pose, Repeat, RouteStatus, Routine,
+    CustomStepCtx, Ending, Entity, FailReason, GoTarget, Owner, Pose, Repeat, RouteStatus, Routine,
     RoutineId, RoutineSet, Spot, SpotRef, SpotTag, Spots, Step, StepKind, StepOutcome, StepView,
     act_character, finish_character_claim, settle_act_pass, start_routine,
 };
@@ -1209,4 +1209,198 @@ fn consecutive_claims_claim_and_go_start_before_act_and_keep_all_four_endings() 
         spots.release(s1, Entity(1));
         spots.release(s2, Entity(1));
     }
+}
+
+fn build_alongside_spot_set(tag: SpotTag) -> RoutineSet {
+    let mut set: RoutineSet = RoutineSet::new();
+    // B1: Alongside { Wait(3), ClaimSpot(Piece 1) } -> GoTo(HeldSpot)
+    set.declare(Routine::named(
+        1,
+        "along_claim_then_go",
+        vec![
+            Step::new(
+                "along_claim",
+                StepKind::Alongside {
+                    main: Box::new(Step::new(
+                        "wait_main",
+                        StepKind::Wait {
+                            duration: Arg::Value(3),
+                        },
+                    )),
+                    side: Box::new(Step::new(
+                        "claim_side",
+                        StepKind::ClaimSpot {
+                            target: ClaimTarget::Nearest {
+                                tag: Arg::Value(tag),
+                                radius: n(20),
+                                least: n(0),
+                                owner: Some(Owner::Piece(1)),
+                                refuse: None,
+                            },
+                            keep: false,
+                        },
+                    )),
+                },
+            ),
+            Step::new(
+                "go_held",
+                StepKind::GoTo {
+                    target: GoTarget::HeldSpot,
+                    arrival: n(1),
+                    pace: None,
+                    filter: None,
+                    succeed_when_gone: false,
+                },
+            ),
+        ],
+    ))
+    .expect("declare along_claim_then_go");
+    // B2: Alongside { Wait(4), ClaimAndGo(Piece 1) } -> Wait(2)
+    set.declare(Routine::named(
+        2,
+        "along_claim_and_go",
+        vec![
+            Step::new(
+                "along_go",
+                StepKind::Alongside {
+                    main: Box::new(Step::new(
+                        "wait_main",
+                        StepKind::Wait {
+                            duration: Arg::Value(4),
+                        },
+                    )),
+                    side: Box::new(Step::new(
+                        "claim_go_side",
+                        StepKind::ClaimAndGo {
+                            target: ClaimTarget::Nearest {
+                                tag: Arg::Value(tag),
+                                radius: n(20),
+                                least: n(0),
+                                owner: Some(Owner::Piece(1)),
+                                refuse: None,
+                            },
+                            arrival: n(1),
+                            pace: None,
+                            filter: None,
+                            keep: false,
+                        },
+                    )),
+                },
+            ),
+            Step::new(
+                "use_spot",
+                StepKind::Wait {
+                    duration: Arg::Value(2),
+                },
+            ),
+        ],
+    ))
+    .expect("declare along_claim_and_go");
+    // B3: ClaimSpot(Piece 1) -> Alongside { Wait(3), LeaveSpot }
+    set.declare(Routine::named(
+        3,
+        "claim_then_along_leave",
+        vec![
+            Step::new(
+                "claim",
+                StepKind::ClaimSpot {
+                    target: ClaimTarget::Nearest {
+                        tag: Arg::Value(tag),
+                        radius: n(20),
+                        least: n(0),
+                        owner: Some(Owner::Piece(1)),
+                        refuse: None,
+                    },
+                    keep: false,
+                },
+            ),
+            Step::new(
+                "along_leave",
+                StepKind::Alongside {
+                    main: Box::new(Step::new(
+                        "wait_main",
+                        StepKind::Wait {
+                            duration: Arg::Value(3),
+                        },
+                    )),
+                    side: Box::new(Step::new("leave_side", StepKind::LeaveSpot)),
+                },
+            ),
+        ],
+    ))
+    .expect("declare claim_then_along_leave");
+    set
+}
+
+#[test]
+fn alongside_claim_transfers_spot_to_enclosing_routine_and_leave_frees_it() {
+    let tag = DRINK;
+    let set = build_alongside_spot_set(tag);
+    let mut spots = Spots::new();
+    spots
+        .place(
+            Owner::Piece(1),
+            Pose::at(V::ZERO),
+            &[Spot::at(V::ZERO, tag)],
+        )
+        .unwrap();
+    let s1 = SpotRef {
+        owner: Owner::Piece(1),
+        index: 0,
+    };
+
+    // B1: ClaimSpot alongside transfers s1 to the enclosing routine; GoTo(HeldSpot) arrives.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    for tick in 1..=4 {
+        let start = (tick == 1).then_some(RoutineId::Named(1));
+        let ob = step_claim_tick(&set, &mut spots, &mut cur, &mut w, V::ZERO, tick, start);
+        if tick <= 3 {
+            assert!(cur.is_running(), "B1 tick {tick}");
+            assert_eq!(spots.holder(s1), Some(Entity(1)), "B1 holder tick {tick}");
+            assert_eq!(cur.held_spot(), Some(s1), "B1 cursor spot tick {tick}");
+        } else {
+            assert!(!cur.is_running(), "B1 finishes on tick 4");
+            assert_eq!(ob.ended[0].ending, Ending::Succeeded);
+            assert_eq!(spots.holder(s1), None, "B1 frees s1 at routine end");
+        }
+    }
+
+    // B2: ClaimAndGo alongside transfers s1 to the enclosing routine through Wait(2).
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    for tick in 10..=16 {
+        let start = (tick == 10).then_some(RoutineId::Named(2));
+        let ob = step_claim_tick(&set, &mut spots, &mut cur, &mut w, V::ZERO, tick, start);
+        if tick < 16 {
+            assert!(cur.is_running(), "B2 tick {tick}");
+            assert_eq!(spots.holder(s1), Some(Entity(1)), "B2 holder tick {tick}");
+            assert_eq!(cur.held_spot(), Some(s1), "B2 cursor spot tick {tick}");
+        } else {
+            assert!(!cur.is_running(), "B2 finishes on tick 16");
+            assert_eq!(ob.ended[0].ending, Ending::Succeeded);
+            assert_eq!(spots.holder(s1), None, "B2 frees s1 at routine end");
+        }
+    }
+
+    // B3: LeaveSpot alongside frees the enclosing routine's spot immediately.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let ob20 = step_claim_tick(
+        &set,
+        &mut spots,
+        &mut cur,
+        &mut w,
+        V::ZERO,
+        20,
+        Some(RoutineId::Named(3)),
+    );
+    assert_eq!(ob20.ended.len(), 0);
+    assert!(cur.is_running());
+    assert_eq!(
+        spots.holder(s1),
+        None,
+        "B3 LeaveSpot alongside must free s1"
+    );
+    assert_eq!(cur.held_spot(), None, "B3 cursor held_spot must clear");
 }

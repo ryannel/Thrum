@@ -3,7 +3,7 @@
 
 use thrum_npc::{
     About, ActInput, ActOutbox, ActState, ActivityId, Arg, CharacterWants, ClaimTarget, Cursor,
-    CustomStepCtx, Ending, Entity, FailReason, GestureId, GoTarget, LookTarget, Owner, Pose,
+    CustomStepCtx, Doing, Ending, Entity, FailReason, GestureId, GoTarget, LookTarget, Owner, Pose,
     Repeat, RouteStatus, Routine, RoutineError, RoutineId, RoutineSet, Spot, SpotRef, SpotTag,
     Spots, Step, StepKind, StepOutcome, act_character, finish_character_claim, settle_act_pass,
     start_routine,
@@ -888,4 +888,305 @@ fn alongside_runs_nested_subroutine_first_that_can_alongside_and_spot_move_sides
     }
     assert_eq!(w.steering(), None);
     assert_eq!(w.route(), None);
+}
+
+#[derive(Default)]
+struct SideLog {
+    calls: u32,
+}
+
+fn build_side_lifecycle_set(look_a: LookTarget) -> RoutineSet<(), SideLog, (), ()> {
+    fn fail_once_then_look(
+        ctx: &mut CustomStepCtx<'_, (), SideLog, (), ()>,
+        _state: &mut (),
+        _ticks_since: u64,
+    ) -> StepOutcome {
+        ctx.character_data.calls += 1;
+        if ctx.character_data.calls == 1 {
+            StepOutcome::Failed(FailReason::NoWay)
+        } else {
+            ctx.set_look(LookTarget::Point(V::new(n(9), n(0), n(0))));
+            StepOutcome::Running
+        }
+    }
+
+    let mut set: RoutineSet<(), SideLog, (), ()> = RoutineSet::new();
+    set.declare(Routine::named(
+        1,
+        "side_timed_sub",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(5),
+                    },
+                )),
+                side: Box::new(
+                    Step::new(
+                        "timed_sub",
+                        StepKind::SubRoutine {
+                            steps: vec![Step::new(
+                                "inner_look",
+                                StepKind::Look {
+                                    target: Arg::Value(look_a),
+                                    duration: Some(Arg::Value(10)),
+                                },
+                            )],
+                            repeat: Repeat::Times(1),
+                        },
+                    )
+                    .with_time_limit(1),
+                ),
+            },
+        )],
+    ))
+    .expect("declare side_timed_sub");
+    set.declare(Routine::named(
+        2,
+        "side_forever",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(5),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "loop_side",
+                    StepKind::SubRoutine {
+                        steps: vec![Step::new(
+                            "try_look",
+                            StepKind::Custom {
+                                run: fail_once_then_look,
+                                end: None,
+                            },
+                        )],
+                        repeat: Repeat::Forever,
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare side_forever");
+    set.declare(Routine::named(
+        3,
+        "side_goto_stale",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(4),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "side_go",
+                    StepKind::GoTo {
+                        target: GoTarget::Point(V::new(n(10), n(0), n(0))),
+                        arrival: n(1),
+                        pace: None,
+                        filter: None,
+                        succeed_when_gone: false,
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare side_goto_stale");
+    set.declare(Routine::named(
+        4,
+        "side_goto_missing_spot",
+        vec![Step::new(
+            "along",
+            StepKind::Alongside {
+                main: Box::new(Step::new(
+                    "wait_main",
+                    StepKind::Wait {
+                        duration: Arg::Value(3),
+                    },
+                )),
+                side: Box::new(Step::new(
+                    "go_missing",
+                    StepKind::GoTo {
+                        target: GoTarget::HeldSpot,
+                        arrival: n(1),
+                        pace: None,
+                        filter: None,
+                        succeed_when_gone: false,
+                    },
+                )),
+            },
+        )],
+    ))
+    .expect("declare side_goto_missing_spot");
+    set
+}
+
+#[test]
+fn alongside_side_container_timeout_repeat_forever_and_first_tick_goto_no_way() {
+    let look_a = LookTarget::Point(V::new(n(1), n(0), n(0)));
+    let set = build_side_lifecycle_set(look_a);
+    let spots = Spots::new();
+
+    // B4: timed_sub times out on tick 3 (elapsed = 2 > 1), clearing wants.look().
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let mut log = SideLog::default();
+    let mut ob = ActOutbox::default();
+    for tick in 1..=4 {
+        let inp = crate::support::act_input(
+            Entity(1),
+            V::ZERO,
+            tick,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &crate::support::no_entity,
+        );
+        if tick == 1 {
+            start_routine(
+                &set,
+                &inp,
+                &mut ActState::new(&mut cur, &mut w, &mut log, &mut ob),
+                RoutineId::Named(1),
+                About::Nothing,
+                (),
+            )
+            .unwrap();
+        }
+        act_character(
+            &set,
+            &inp,
+            &mut ActState::new(&mut cur, &mut w, &mut log, &mut ob),
+        );
+        if tick <= 2 {
+            assert_eq!(w.look(), Some(look_a), "B4 tick {tick}");
+        } else {
+            assert_eq!(w.look(), None, "B4 timed_sub must time out by tick {tick}");
+        }
+    }
+
+    // B5: Repeat::Forever on side waits until last_think_tick > fail_tick, then restarts.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let mut log = SideLog::default();
+    let mut ob = ActOutbox::default();
+    for tick in 1..=3 {
+        if tick == 3 {
+            cur.last_think_tick = 3;
+        }
+        let inp = crate::support::act_input(
+            Entity(1),
+            V::ZERO,
+            tick,
+            RouteStatus::None,
+            &spots,
+            &(),
+            &crate::support::no_entity,
+        );
+        if tick == 1 {
+            start_routine(
+                &set,
+                &inp,
+                &mut ActState::new(&mut cur, &mut w, &mut log, &mut ob),
+                RoutineId::Named(2),
+                About::Nothing,
+                (),
+            )
+            .unwrap();
+        }
+        act_character(
+            &set,
+            &inp,
+            &mut ActState::new(&mut cur, &mut w, &mut log, &mut ob),
+        );
+        if tick <= 2 {
+            assert_eq!(log.calls, 1, "B5 waits for next think on tick {tick}");
+            assert_eq!(w.look(), None);
+        } else {
+            assert_eq!(log.calls, 2, "B5 restarts after think on tick 3");
+            assert_eq!(w.look(), Some(LookTarget::Point(V::new(n(9), n(0), n(0)))));
+        }
+    }
+
+    // B6: First-tick GoTo on side ignores stale RouteStatus::NoWay, then fails on tick 2.
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let mut log = SideLog::default();
+    let mut ob = ActOutbox::default();
+    let inp1 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        1,
+        RouteStatus::NoWay,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    start_routine(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cur, &mut w, &mut log, &mut ob),
+        RoutineId::Named(3),
+        About::Nothing,
+        (),
+    )
+    .unwrap();
+    assert!(
+        w.route().is_some(),
+        "B6 first-tick GoTo on side must ignore stale NoWay"
+    );
+    let inp2 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        2,
+        RouteStatus::NoWay,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    act_character(
+        &set,
+        &inp2,
+        &mut ActState::new(&mut cur, &mut w, &mut log, &mut ob),
+    );
+    assert_eq!(w.route(), None, "B6 tick 2 NoWay ends GoTo on side");
+
+    // B6b: GoTo(HeldSpot) with no held spot fails with SpotLost (not Gone).
+    let mut cur = Cursor::new();
+    let mut w = CharacterWants::default();
+    let mut log = SideLog::default();
+    let mut ob = ActOutbox::default();
+    let mut doing = Doing::default();
+    let inp1 = crate::support::act_input(
+        Entity(1),
+        V::ZERO,
+        1,
+        RouteStatus::None,
+        &spots,
+        &(),
+        &crate::support::no_entity,
+    );
+    start_routine(
+        &set,
+        &inp1,
+        &mut ActState::new(&mut cur, &mut w, &mut log, &mut ob).with_doing(Some(&mut doing)),
+        RoutineId::Named(4),
+        About::Nothing,
+        (),
+    )
+    .unwrap();
+    assert!(
+        doing
+            .recent_steps
+            .iter()
+            .any(|r| r.name == "go_missing" && r.ending == Ending::Failed(FailReason::SpotLost)),
+        "expected SpotLost in Doing: {:?}",
+        doing.recent_steps
+    );
 }

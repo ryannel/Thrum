@@ -19,6 +19,9 @@ use super::{
 struct SideRun<'a, Ctx, Char, Val, Evt> {
     input: &'a ActInput<'a, Ctx>,
     ectx: &'a EndingContext,
+    enclosing_spot: &'a mut Option<SpotRef>,
+    outer_spot: Option<SpotRef>,
+    last_think_tick: u64,
     value: &'a mut Val,
     char_data: &'a mut Char,
     outbox: &'a mut ActOutbox<Evt>,
@@ -39,10 +42,12 @@ fn side_effective_spot<State>(
 
 fn side_ending_context<Ctx, State>(
     frames: &[FrameState<State>],
+    enclosing_spot: Option<SpotRef>,
+    outer_spot: Option<SpotRef>,
     ectx: &EndingContext,
     input: &ActInput<'_, Ctx>,
 ) -> EndingContext {
-    let spot = side_effective_spot(frames, ectx.spot);
+    let spot = side_effective_spot(frames, enclosing_spot.or(outer_spot));
     EndingContext {
         about: ectx.about,
         about_pos: ectx.about_pos,
@@ -54,6 +59,7 @@ fn side_ending_context<Ctx, State>(
 fn transfer_side_spot<Ctx, Char, State, Val, Evt>(
     side_root: &Step<Ctx, Char, State, Val, Evt>,
     frames: &mut [FrameState<State>],
+    enclosing_spot: &mut Option<SpotRef>,
     character: Entity,
     spot: SpotRef,
     outbox: &mut ActOutbox<Evt>,
@@ -70,8 +76,7 @@ fn transfer_side_spot<Ctx, Char, State, Val, Evt>(
             return;
         }
     }
-    if let Some(first) = frames.first_mut()
-        && let Some(old) = first.held_spot.replace(spot)
+    if let Some(old) = enclosing_spot.replace(spot)
         && old != spot
     {
         outbox.releases.push((character, old));
@@ -85,6 +90,7 @@ pub(super) fn run_side_steps<Ctx, Char, State, Val, Evt>(
 ) where
     State: Default,
 {
+    let last_think_tick = state.cursor.last_think_tick;
     let Some(active) = state.cursor.active.as_mut() else {
         return;
     };
@@ -104,11 +110,26 @@ pub(super) fn run_side_steps<Ctx, Char, State, Val, Evt>(
         else {
             continue;
         };
+        let enclosing_sub = (0..depth).rev().find(|&d| {
+            let s = resolve_step_at(routines, active.routine, &active.frames, d);
+            matches!(s.kind, StepKind::SubRoutine { .. })
+        });
+        let outer_spot = match enclosing_sub {
+            Some(d) => side_effective_spot(&active.frames[..d], active.held_spot),
+            None => None,
+        };
         let ectx = ending_context(active, input);
         let mut side_stack = active.frames[depth].side.take().expect("side");
+        let enclosing_spot = match enclosing_sub {
+            Some(d) => &mut active.frames[d].held_spot,
+            None => &mut active.held_spot,
+        };
         let mut ctx = SideRun {
             input,
             ectx: &ectx,
+            enclosing_spot,
+            outer_spot,
+            last_think_tick,
             value: &mut active.value,
             char_data: state.char_data,
             outbox: state.outbox,
@@ -168,20 +189,40 @@ where
         if side.ended || side.frames.is_empty() {
             return false;
         }
-        let step = resolve_step_from(side_root, &side.frames);
-        let last = side.frames.last_mut().expect("non-empty side stack");
-        if last.begun
-            && let Some(limit) = step.time_limit
-            && ctx.input.tick.saturating_sub(last.started_tick) > limit
-        {
+        let mut timed_out_depth = None;
+        for depth in 0..side.frames.len() {
+            let step = resolve_step_from(side_root, &side.frames[..=depth]);
+            let frame = &side.frames[depth];
+            if frame.begun
+                && let Some(limit) = step.time_limit
+                && ctx.input.tick.saturating_sub(frame.started_tick) > limit
+            {
+                timed_out_depth = Some(depth);
+                break;
+            }
+        }
+        if let Some(depth) = timed_out_depth {
+            interrupt_side_below(side_root, side, depth, ctx);
             finish_side_leaf(side_root, side, Ending::TimedOut, ctx);
+            if side.ended || side.frames.is_empty() {
+                return false;
+            }
             continue;
         }
+
+        let step = resolve_step_from(side_root, &side.frames);
+        let last = side.frames.last_mut().expect("non-empty side stack");
         match &step.kind {
             StepKind::SubRoutine { steps, repeat } => {
                 if !last.begun {
                     last.begun = true;
                     last.started_tick = ctx.input.tick;
+                }
+                if let Some(fail_tick) = last.waiting_think_after_fail {
+                    if ctx.last_think_tick <= fail_tick {
+                        return false;
+                    }
+                    last.waiting_think_after_fail = None;
                 }
                 if steps.is_empty() || *repeat == Repeat::Times(0) {
                     finish_side_leaf(side_root, side, Ending::Succeeded, ctx);
@@ -241,11 +282,34 @@ fn run_nested_sides<Ctx, Char, State, Val, Evt>(
         else {
             continue;
         };
-        let nested_ectx = side_ending_context(&side.frames[..=depth], ctx.ectx, ctx.input);
+        let nested_sub = (0..depth).rev().find(|&d| {
+            let s = resolve_step_from(side_root, &side.frames[..=d]);
+            matches!(s.kind, StepKind::SubRoutine { .. })
+        });
+        let outer_spot = match nested_sub {
+            Some(d) => {
+                side_effective_spot(&side.frames[..d], (*ctx.enclosing_spot).or(ctx.outer_spot))
+            }
+            None => ctx.outer_spot,
+        };
+        let nested_ectx = side_ending_context(
+            &side.frames[..=depth],
+            *ctx.enclosing_spot,
+            ctx.outer_spot,
+            ctx.ectx,
+            ctx.input,
+        );
         let mut nested = side.frames[depth].side.take().expect("nested side");
+        let nested_enclosing = match nested_sub {
+            Some(d) => &mut side.frames[d].held_spot,
+            None => ctx.enclosing_spot,
+        };
         let mut nested_ctx = SideRun {
             input: ctx.input,
             ectx: &nested_ectx,
+            enclosing_spot: nested_enclosing,
+            outer_spot,
+            last_think_tick: ctx.last_think_tick,
             value: ctx.value,
             char_data: ctx.char_data,
             outbox: ctx.outbox,
@@ -262,7 +326,13 @@ fn run_side_leaf<Ctx, Char, State, Val, Evt>(
     ctx: &mut SideRun<'_, Ctx, Char, Val, Evt>,
 ) -> LeafTick {
     let step = resolve_step_from(side_root, &side.frames);
-    let leaf_ectx = side_ending_context(&side.frames, ctx.ectx, ctx.input);
+    let leaf_ectx = side_ending_context(
+        &side.frames,
+        *ctx.enclosing_spot,
+        ctx.outer_spot,
+        ctx.ectx,
+        ctx.input,
+    );
     let leaf = side.frames.last_mut().expect("side leaf");
     let first_tick = !leaf.begun;
     if first_tick {
@@ -280,10 +350,21 @@ fn run_side_leaf<Ctx, Char, State, Val, Evt>(
             run_side_move_or_claim_leaf(side_root, side, first_tick, started_tick, &leaf_ectx, ctx)
         }
         StepKind::LeaveSpot => {
+            let mut released = None;
             for frame in side.frames.iter_mut().rev() {
                 if let Some(spot) = frame.held_spot.take() {
-                    ctx.outbox.releases.push((ctx.input.character, spot));
+                    released = Some(spot);
                     break;
+                }
+            }
+            if released.is_none() {
+                released = ctx.enclosing_spot.take();
+            }
+            if let Some(spot) = released {
+                ctx.outbox.releases.push((ctx.input.character, spot));
+            } else {
+                for spot in ctx.input.spots.held_by(ctx.input.character) {
+                    ctx.outbox.releases.push((ctx.input.character, spot));
                 }
             }
             LeafTick::Ended(Ending::Succeeded)
@@ -355,13 +436,16 @@ fn run_side_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
                 GoTarget::HeldSpot => ectx.spot_place,
             };
             let Some(dest) = dest else {
-                return if *succeed_when_gone {
-                    LeafTick::Ended(Ending::Succeeded)
-                } else {
-                    LeafTick::Ended(Ending::Failed(FailReason::Gone))
+                if *succeed_when_gone {
+                    return LeafTick::Ended(Ending::Succeeded);
+                }
+                let reason = match target {
+                    GoTarget::HeldSpot | GoTarget::Spot(_) => FailReason::SpotLost,
+                    _ => FailReason::Gone,
                 };
+                return LeafTick::Ended(Ending::Failed(reason));
             };
-            if ctx.input.route_status == RouteStatus::NoWay {
+            if !first_tick && ctx.input.route_status == RouteStatus::NoWay {
                 return LeafTick::Ended(Ending::Failed(FailReason::NoWay));
             }
             if (ctx.input.position - dest).length() <= *arrival
@@ -456,6 +540,7 @@ fn run_side_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
                     transfer_side_spot(
                         side_root,
                         &mut side.frames,
+                        ctx.enclosing_spot,
                         ctx.input.character,
                         spot,
                         ctx.outbox,
@@ -489,7 +574,13 @@ fn interrupt_side_below<Ctx, Char, State, Val, Evt>(
     ctx: &mut SideRun<'_, Ctx, Char, Val, Evt>,
 ) {
     while side.frames.len() > keep_depth + 1 {
-        let leaf_ectx = side_ending_context(&side.frames, ctx.ectx, ctx.input);
+        let leaf_ectx = side_ending_context(
+            &side.frames,
+            *ctx.enclosing_spot,
+            ctx.outer_spot,
+            ctx.ectx,
+            ctx.input,
+        );
         let step = resolve_step_from(side_root, &side.frames);
         let frame = side.frames.pop().expect("frame");
         if let StepKind::Alongside {
@@ -535,13 +626,23 @@ fn finish_side_leaf<Ctx, Char, State, Val, Evt>(
 ) where
     State: Default,
 {
+    let mut failing_step_name: Option<&'static str> = None;
     loop {
         if side.frames.is_empty() {
             side.ended = true;
             return;
         }
-        let leaf_ectx = side_ending_context(&side.frames, ctx.ectx, ctx.input);
+        let leaf_ectx = side_ending_context(
+            &side.frames,
+            *ctx.enclosing_spot,
+            ctx.outer_spot,
+            ctx.ectx,
+            ctx.input,
+        );
         let step = resolve_step_from(side_root, &side.frames);
+        if failing_step_name.is_none() {
+            failing_step_name = Some(step.name);
+        }
         let frame = side.frames.pop().expect("frame");
         if let StepKind::Alongside {
             side: nested_root, ..
@@ -590,6 +691,9 @@ fn finish_side_leaf<Ctx, Char, State, Val, Evt>(
                         return;
                     }
                     let parent = side.frames.last_mut().expect("parent");
+                    if let Some(s) = parent.held_spot.take() {
+                        ctx.outbox.releases.push((ctx.input.character, s));
+                    }
                     parent.repeats_done += 1;
                     let more = match *repeat {
                         Repeat::Times(n) => parent.repeats_done < n,
@@ -600,10 +704,31 @@ fn finish_side_leaf<Ctx, Char, State, Val, Evt>(
                         return;
                     }
                     ending = Ending::Succeeded;
-                } else if *repeat == Repeat::UntilFails
-                    && matches!(ending, Ending::Failed(_) | Ending::TimedOut)
-                {
-                    ending = Ending::Succeeded;
+                } else {
+                    let parent = side.frames.last_mut().expect("parent");
+                    if let Some(s) = parent.held_spot.take() {
+                        ctx.outbox.releases.push((ctx.input.character, s));
+                    }
+                    match *repeat {
+                        Repeat::Times(_) => {}
+                        Repeat::UntilFails => {
+                            if matches!(ending, Ending::Failed(_) | Ending::TimedOut) {
+                                ending = Ending::Succeeded;
+                            }
+                        }
+                        Repeat::Forever => {
+                            if let Some(d) = ctx.doing.as_deref_mut() {
+                                d.push_routine(EndedRecord {
+                                    name: parent_step.name,
+                                    at_step: failing_step_name,
+                                    ending,
+                                    tick: ctx.input.tick,
+                                });
+                            }
+                            parent.waiting_think_after_fail = Some(ctx.input.tick);
+                            return;
+                        }
+                    }
                 }
             }
             StepKind::FirstThatCan { alternatives } => {
@@ -628,6 +753,7 @@ pub(super) fn finish_side_claims<Ctx, Char, State, Val, Evt>(
 where
     State: Default,
 {
+    let last_think_tick = state.cursor.last_think_tick;
     let Some(active) = state.cursor.active.as_mut() else {
         return false;
     };
@@ -648,11 +774,26 @@ where
         else {
             continue;
         };
+        let enclosing_sub = (0..depth).rev().find(|&d| {
+            let s = resolve_step_at(routines, active.routine, &active.frames, d);
+            matches!(s.kind, StepKind::SubRoutine { .. })
+        });
+        let outer_spot = match enclosing_sub {
+            Some(d) => side_effective_spot(&active.frames[..d], active.held_spot),
+            None => None,
+        };
         let ectx = ending_context(active, input);
         let mut side_stack = active.frames[depth].side.take().expect("side");
+        let enclosing_spot = match enclosing_sub {
+            Some(d) => &mut active.frames[d].held_spot,
+            None => &mut active.held_spot,
+        };
         let mut ctx = SideRun {
             input,
             ectx: &ectx,
+            enclosing_spot,
+            outer_spot,
+            last_think_tick,
             value: &mut active.value,
             char_data: state.char_data,
             outbox: state.outbox,
@@ -691,11 +832,34 @@ where
         else {
             continue;
         };
-        let nested_ectx = side_ending_context(&side.frames[..=depth], ctx.ectx, ctx.input);
+        let nested_sub = (0..depth).rev().find(|&d| {
+            let s = resolve_step_from(side_root, &side.frames[..=d]);
+            matches!(s.kind, StepKind::SubRoutine { .. })
+        });
+        let outer_spot = match nested_sub {
+            Some(d) => {
+                side_effective_spot(&side.frames[..d], (*ctx.enclosing_spot).or(ctx.outer_spot))
+            }
+            None => ctx.outer_spot,
+        };
+        let nested_ectx = side_ending_context(
+            &side.frames[..=depth],
+            *ctx.enclosing_spot,
+            ctx.outer_spot,
+            ctx.ectx,
+            ctx.input,
+        );
         let mut nested = side.frames[depth].side.take().expect("nested");
+        let nested_enclosing = match nested_sub {
+            Some(d) => &mut side.frames[d].held_spot,
+            None => ctx.enclosing_spot,
+        };
         let mut nested_ctx = SideRun {
             input: ctx.input,
             ectx: &nested_ectx,
+            enclosing_spot: nested_enclosing,
+            outer_spot,
+            last_think_tick: ctx.last_think_tick,
             value: ctx.value,
             char_data: ctx.char_data,
             outbox: ctx.outbox,
@@ -753,6 +917,7 @@ where
             transfer_side_spot(
                 side_root,
                 &mut side.frames,
+                ctx.enclosing_spot,
                 ctx.input.character,
                 spot,
                 ctx.outbox,
@@ -928,7 +1093,13 @@ fn close_side_stack<Ctx, Char, State, Val, Evt>(
     for depth in (0..side.frames.len()).rev() {
         let s_step = resolve_step_from(side_root, &side.frames[..=depth]);
         let sf = &side.frames[depth];
-        let leaf_ectx = side_ending_context(&side.frames[..=depth], outer_ectx, ctx.input);
+        let leaf_ectx = side_ending_context(
+            &side.frames[..=depth],
+            *ctx.enclosing_spot,
+            ctx.outer_spot,
+            outer_ectx,
+            ctx.input,
+        );
         if let StepKind::Alongside {
             side: nested_root, ..
         } = &s_step.kind
@@ -978,9 +1149,13 @@ pub(super) fn close_side_if_active<Ctx, Char, State, Val, Evt>(
             side: side_root, ..
         } = &step.kind
     {
+        let mut closing_spot = ectx.spot;
         let mut ctx = SideRun {
             input,
             ectx,
+            enclosing_spot: &mut closing_spot,
+            outer_spot: None,
+            last_think_tick: 0,
             value,
             char_data: state.char_data,
             outbox: state.outbox,
