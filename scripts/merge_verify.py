@@ -76,8 +76,11 @@ def check_environment(root, env):
     # search path can also resolve a different tool after changing directories.
     git_overrides = git(root, "rev-parse", "--local-env-vars").decode().splitlines()
     output_overrides = ("CARGO_TARGET_DIR", "CARGO_BUILD_TARGET_DIR", "CARGO_BUILD_BUILD_DIR")
-    if any(key in env for key in (*git_overrides, *output_overrides)):
-        raise Unavailable("explicit Git or Cargo output override")
+    overrides = [key for key in (*git_overrides, *output_overrides) if key in env]
+    if overrides:
+        # The key identifies a caller setting that prevents reuse. Its value
+        # can contain private paths or Git configuration and stays out of logs.
+        raise Unavailable(f"explicit Git or Cargo output override {', '.join(overrides)}")
     for key in ("PATH", "PYTHONPATH", "RUST_TARGET_PATH"):
         if key in env and any(not Path(value).is_absolute() for value in env[key].split(os.pathsep)):
             raise Unavailable(f"checkout-relative {key}")

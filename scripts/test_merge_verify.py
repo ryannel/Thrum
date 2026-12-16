@@ -532,6 +532,14 @@ os.kill(os.getppid(), signal.SIGKILL)
                 config.unlink()
         self.assert_check(self.run_check(root=caller), 0, "warm", f"check cwd={self.checkout}")
 
+    def test_override_diagnostic_names_the_settings_and_never_their_values(self):
+        env = {"GIT_INDEX_FILE": "private/index", "CARGO_TARGET_DIR": "private/output"}
+        with self.assertRaises(verify.Unavailable) as refused:
+            verify.check_environment(self.root, env)
+        self.assertIn("GIT_INDEX_FILE", str(refused.exception))
+        self.assertIn("CARGO_TARGET_DIR", str(refused.exception))
+        self.assertNotIn("private", str(refused.exception))
+
     def test_checkout_dependent_tools_take_fallback(self):
         self.assert_check(self.run_check(), 0, "cold")
         overrides = {
