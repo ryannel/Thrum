@@ -3091,6 +3091,7 @@ xtask::bin/xtask	selection::steps::tests::step_selection_reads_the_registered_ru
 xtask::bin/xtask	selection::steps::tests::step_selection_runs_every_step_for_a_path_with_no_rule	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	selection::steps::tests::step_selection_runs_every_step_for_each_shared_input	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	selection::steps::tests::step_selection_runs_every_step_when_the_change_cannot_be_computed	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
+xtask::bin/xtask	tests::cargo_commands_strip_the_parent_package_identity	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::check_pool_width_is_one_for_both_passes_of_dev_check_and_the_merge_check	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::check_pool_width_is_the_machine_s_for_check_all_long_tests_and_gpu_tests	cpu	workspace	tools/xtask/src/main.rs
 xtask::bin/xtask	tests::excluded_script_suites_are_reported_once_and_not_dispatched	cpu	workspace	tools/xtask/src/main.rs

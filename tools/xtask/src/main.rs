@@ -33,14 +33,21 @@ type TaskResult = Result<(), Box<dyn Error>>;
 /// partition (GATE-TIME WP32). `./dev gpu-tests` covers device cases on main and before review.
 const CPU_ONLY_CHECK_DEFAULT: bool = true;
 
-/// A command that does not inherit the manifest variables `cargo run` gives xtask. A nested Cargo passes
-/// them on, and a build script that tracks one (ring's tracks CARGO_MANIFEST_DIR) would rerun in every new
-/// worktree of a module build cache, with everything built on it (GATE-TIME WP34).
+/// Keep xtask's own manifest and package identity out of nested Cargo.
+/// The ring build script tracks these inputs. A leaked path invalidates a
+/// transferred cache, and a leaked name or version rebuilds the network
+/// stack and its consumers when switching between Cargo and `./dev`.
 pub(crate) fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut command = Command::new(program);
     command
         .env_remove("CARGO_MANIFEST_DIR")
-        .env_remove("CARGO_MANIFEST_PATH");
+        .env_remove("CARGO_MANIFEST_PATH")
+        .env_remove("CARGO_PKG_NAME")
+        .env_remove("CARGO_PKG_VERSION")
+        .env_remove("CARGO_PKG_VERSION_MAJOR")
+        .env_remove("CARGO_PKG_VERSION_MINOR")
+        .env_remove("CARGO_PKG_VERSION_PATCH")
+        .env_remove("CARGO_PKG_VERSION_PRE");
     command
 }
 
@@ -1797,6 +1804,29 @@ mod tests {
                     )
                 },
             )
+    }
+
+    #[test]
+    fn cargo_commands_strip_the_parent_package_identity() {
+        for command in [super::cargo_command(), main_tier_cargo()] {
+            for name in [
+                "CARGO_MANIFEST_DIR",
+                "CARGO_MANIFEST_PATH",
+                "CARGO_PKG_NAME",
+                "CARGO_PKG_VERSION",
+                "CARGO_PKG_VERSION_MAJOR",
+                "CARGO_PKG_VERSION_MINOR",
+                "CARGO_PKG_VERSION_PATCH",
+                "CARGO_PKG_VERSION_PRE",
+            ] {
+                assert!(
+                    command
+                        .get_envs()
+                        .any(|(key, value)| key == name && value.is_none()),
+                    "{name} still inherited"
+                );
+            }
+        }
     }
 
     #[test]
