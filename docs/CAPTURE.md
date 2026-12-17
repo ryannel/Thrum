@@ -322,7 +322,8 @@ The [weather comparison](plans/CLOUDS/DESIGN.md#cloud-and-weather-transition-tes
 gives the inspection list. Choose `tower` (50 minutes at the lake),
 `squall` (30 minutes at the coast), `veil` (90 minutes at the coast),
 `winds` (40 minutes on the high pass), `closing` (six hours at the coast),
-`lifting` (two hours at the lake), or `streets` (90 minutes at the coast).
+`lifting` (two hours at the lake), `streets` (90 minutes at the coast) or
+`ridge` (45 minutes on the high pass).
 `clear` and `overcast` keep the coastal lookout for the lighting references.
 Use `lifting.solar` to start 15 minutes before dawn and `streets.solar`
 to cross sunset and twilight.
@@ -340,7 +341,9 @@ For motion comparisons use the existing Metal test or browser tap through
 need FFmpeg with libx264 and ffprobe. The Mac driver pipes one submitted image
 at a time to the encoder. Check the movie and its tick record alongside each
 other. A take includes both endpoints. These fixed-clock sequences measure no
-live frame times.
+live frame times. Chrome holds the timestamp while a drawable is unavailable.
+The per-frame `deferrals` count records these attempts. A missing submitted
+image or change of device ends the take.
 
 ```sh
 python3 scripts/capture_weather.py tower --target metal --seconds 50 --output tmp/weather/tower

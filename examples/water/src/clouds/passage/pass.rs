@@ -7,6 +7,9 @@ use thrum_app::sky::{Camera, Controls, SkyGame};
 pub(crate) const SUMMIT: [f32; 2] = [880.0, -1680.0];
 pub(crate) const HALF_WIDTH: f32 = 860.0;
 pub(crate) const RELIEF: f32 = 1060.0;
+pub(crate) const FOOT: f32 = 870.;
+// A shoulder east of the spine with a view along the standing wave.
+pub(crate) const TRAIL: [f32; 2] = [1840., 1340.];
 
 fn ridges(mut x: f32, mut z: f32) -> f32 {
     let mut height = 0.0;
@@ -32,7 +35,7 @@ pub(crate) fn elevation(x: f32, z: f32) -> f32 {
     let far = ((x.hypot(z) - 1850.) / 3420.0).clamp(0., 1.);
     let side = ridges(0.00112 * x + 3.03, 0.00126 * z - 1.18);
     let cut = ridges(0.0045 * x + 0.7, 0.004 * z - 0.9);
-    let mountains = 870.0
+    let mountains = FOOT
         + RELIEF * spine
         + 610.0 * pinnacle
         + 790.0 * far
@@ -44,9 +47,10 @@ pub(crate) fn elevation(x: f32, z: f32) -> f32 {
         - 0.00078 * (x * x + z * z)
         + 32.0 * cut;
     let raw = mountains.max(spur);
+    let (x, z) = (x - TRAIL[0], z - TRAIL[1]);
     let distance = (x.hypot(z) - 19.0).max(0.0);
     let blend = (distance / 98.0).min(1.0);
-    let ledge = 1930.0 + 0.047 * x - 0.027 * z - 0.11 * (z + 0.31 * x + 12.0).abs()
+    let ledge = 1834.0 + 0.047 * x - 0.027 * z - 0.11 * (z + 0.31 * x + 12.0).abs()
         + 0.26 * ridges(0.32 * x, 0.47 * z)
         + 0.042 * ridges(3.41 * x, 3.8 * z);
     ledge + (raw - ledge) * blend * blend * (3.0 - 2.0 * blend)
@@ -54,7 +58,7 @@ pub(crate) fn elevation(x: f32, z: f32) -> f32 {
 
 fn eye(seconds: f32) -> [f32; 3] {
     let along = (seconds.clamp(0.0, 20.0) - 10.0) * 1.12;
-    let (x, z) = (along, -0.75 * along);
+    let (x, z) = (TRAIL[0] + along, TRAIL[1] - 0.75 * along);
     [x, elevation(x, z) + 1.62, z]
 }
 

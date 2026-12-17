@@ -874,6 +874,33 @@ place of 67 m. Scale the lighting probes, erosion lengths and reflected
 view steps with it. These shallow frames can spend much longer inside
 cloud. Measure them separately.
 
+### Ridge and standing wave
+
+The high pass and weather share the position, relief and half width of
+the main ridge. The atmosphere sees the smooth barrier. The terrain adds
+the pinnacles and smaller spurs. Stable air crosses the ridge at speed
+*U* normal to the crest. Its buoyancy frequency *N* follows the difference
+between dry adiabatic and environmental lapse rates. Use the
+[stationary gravity wave relation](https://www.weather.gov.hk/en/aviat/articles/files/r290.pdf#page=2)
+*k² + m² = N²/U²*, retaining one vertical mode *m = π/(2H)* with maximum
+displacement at the moist level *H*. A non-positive *k²* gives no lee
+wave. So does flow along the ridge.
+
+Use a bell profile with half width *a* for the low cap. The upper response
+is weighted by *ka exp(1−ka)*. Reduce displacement when the flow is too
+weak to cross the barrier and damp the response downstream. The single
+mode, damping, partial blocking and parabolic moisture profiles are model
+choices. This is a reduced model of [standing waves](https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/wind/lee-waves).
+It does not resolve rotors or compute trapping from an evolving vertical
+sounding. Changes in wind are instantaneous in the wave solution.
+
+Parcel travel advects variations in moisture and the trailing edge of
+the supply. The air can pass through a stationary lens. Drying first
+removes its thin edges. Two horizontal grids describe the cap and the
+elevated lens. This raises the upload from 144 to 288 KiB and uses 64
+vertical samples in the existing lighting field. Empty air in between
+remains empty in the point query and deposit.
+
 ### Three places to return to
 
 Use Thrum-owned proving scenes. Keep the same horizon, lens and landmarks

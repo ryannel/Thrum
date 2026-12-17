@@ -9,10 +9,10 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Next comparison across weather types
 
-The [first seven passages](../../CAPTURE.md#weather-passages) and two
-lighting controls share the passage runner. Complete the [ridge wave](DESIGN.md#cloud-and-weather-transition-tests)
-on the high pass. Record the control and a
-second seed for each, plus walks and the solar comparisons. Check the
+All [eight passages](../../CAPTURE.md#weather-passages) and two lighting
+controls share the runner. Complete the [motion comparisons](DESIGN.md#what-counts-as-a-pass)
+for each control, second seed, walk and solar replay. Add the survey of
+light, layers and precipitation to each recording. Check the
 shelf under the isolated tower, the diffuse detached ice, bands near
 the obscured Sun and the sharp change in light at the coast. Check the
 scale and spacing of the high cloudlets, the sparse middle clumps and the
@@ -20,7 +20,8 @@ visibility of the solar disc through thin ice. The first warm front
 shows bright distant summits and repeated steps in the bright underside.
 Qualify receiving surfaces within and above a bank before treating a
 single projection plane as sufficient. Inspect the near-white dawn over
-the lake and the straight marine rolls at sunset. Record
+the lake and the straight marine rolls at sunset. Compare the motion of the
+ridge lens edge with the much faster flow through the crest. Record
 missing capabilities before tuning. These scenes alone cannot qualify
 the existing work packages.
 

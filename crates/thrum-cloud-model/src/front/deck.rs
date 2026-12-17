@@ -6,7 +6,9 @@ use crate::{Error, State, field::lattice_random};
 use std::sync::Arc;
 
 mod boundary;
+mod ridge;
 pub use boundary::{Inversion, Marine};
+pub use ridge::Ridge;
 
 const SIDE: usize = 96;
 const AREA: usize = SIDE * SIDE;
@@ -36,6 +38,7 @@ enum Lift {
     Overrun(Overrun),
     Inversion(Inversion),
     Marine(Marine),
+    Ridge(Ridge),
 }
 
 #[derive(Clone, Debug)]
@@ -87,7 +90,8 @@ impl Deck {
     }
 
     /// Cloud base, top (metres), peak liquid and rain at base (fractions).
-    /// Row major in world X then Z. The samples lie at cell centres.
+    /// One horizontal grid per layer, lowest first. Row major in world X then Z.
+    /// Samples lie at cell centres.
     pub fn columns(&self) -> &[[f32; 4]] {
         &self.columns
     }
@@ -117,7 +121,15 @@ impl Deck {
             let falling = rain * area * area.sqrt() * smooth(1.0 - 6.0 * t);
             [liquid, falling]
         };
-        let [a, b, c, d] = [at, at + 1, at + SIDE, at + SIDE + 1].map(sample);
+        let union = |i| {
+            let a = sample(i);
+            if self.columns.len() == AREA {
+                return a;
+            }
+            let b = sample(i + AREA);
+            [a[0].max(b[0]), a[1].max(b[1])]
+        };
+        let [a, b, c, d] = [at, at + 1, at + SIDE, at + SIDE + 1].map(union);
         let mix = |i: usize| {
             let top = a[i] + (b[i] - a[i]) * u.fract();
             let bottom = c[i] + (d[i] - c[i]) * u.fract();
@@ -199,6 +211,15 @@ impl Front {
         Ok(self)
     }
 
+    /// Number of horizontal grids per field sample for the lifted layers.
+    pub fn deck_layers(&self) -> u8 {
+        match self.deck.as_ref().map(|s| s.lift) {
+            Some(Lift::Ridge(_)) => 2,
+            Some(_) => 1,
+            None => 0,
+        }
+    }
+
     /// True when a lifted layer supplies cloud in place of a convective line.
     pub fn has_deck(&self) -> bool {
         self.deck.is_some()
@@ -229,6 +250,13 @@ impl Front {
                 deck.mixing = smooth(w / 1.1);
                 deck.scale = layer.depth;
                 return layer.columns(supply, deck, state, base);
+            }
+            Lift::Ridge(ridge) => {
+                deck.scale = ridge.height;
+                // Shear and supply vary at fixed locations. Laminar
+                // displacement has less turbulent erosion than a roll.
+                deck.mixing = 0.19;
+                return ridge.columns(supply, deck, state, self.air);
             }
             Lift::Overrun(f) => f,
         };
@@ -265,6 +293,7 @@ impl Supply {
     fn width(&self) -> f64 {
         match self.lift {
             Lift::Overrun(_) => 96000.,
+            Lift::Ridge(f) => (f.width * 32.).clamp(24000., 72000.),
             Lift::Inversion(f) => (f.depth * 64.).clamp(1600., 10000.),
             Lift::Marine(f) => (f.depth * 32.).clamp(12000., 56000.),
         }
@@ -273,6 +302,10 @@ impl Supply {
         let w = self.width() * 0.5;
         let [lo, hi] = match self.lift {
             Lift::Overrun(f) => [-420., f.ceiling + 450.],
+            Lift::Ridge(f) => [
+                f.elevation - 0.25 * f.height,
+                f.elevation + f.level + 2.0 * f.height,
+            ],
             Lift::Inversion(f) => [-0.45 * f.depth, 2.1 * f.depth],
             Lift::Marine(f) => [-0.12 * f.depth, 1.9 * f.depth],
         };
@@ -290,7 +323,8 @@ impl Supply {
         let [u, v] = deck.travel.map(|a| (-a / step).rem_euclid(side));
         let coord = |i: usize| (f64::from(i as u32) + 0.5 - side * 0.5) * step;
         let field = &self.patches;
-        deck.columns.resize(AREA, [0.; 4]);
+        let base = deck.columns.len();
+        deck.columns.resize(base + AREA, [0.; 4]);
         for j in 0..SIDE {
             let z = coord(j);
             let near = ((j + v as usize) % SIDE) * SIDE;
@@ -311,7 +345,7 @@ impl Supply {
                 let fade = smooth(f64::from(border as u32) / 5.);
                 value[2] *= fade;
                 value[3] *= fade;
-                deck.columns[i + SIDE * j] = value.map(|p| p as f32);
+                deck.columns[base + i + SIDE * j] = value.map(|p| p as f32);
             }
         }
     }

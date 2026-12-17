@@ -13,7 +13,7 @@ struct FrontParams {
     lag: vec4<f32>,       // trailing ice offset XZ, peak optical depth, inverse period
     plume: vec4<f32>,     // upper supply centre XZ, inverse radius, mixing fraction
     deck: vec4<f32>, // material travel XZ, evaporation per metre, deck depth scale
-    overturn: vec4<f32>,  // mixed period and deck turbulence
+    overturn: vec4<f32>,  // mixed period, deck turbulence and layer count
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
 }

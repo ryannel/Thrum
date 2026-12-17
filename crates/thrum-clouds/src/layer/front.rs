@@ -537,6 +537,7 @@ impl Gpu {
         let scale = (1.0 / (lag + 490.0) / lag.max(1e-6)).sqrt();
         let mut overturn = [thrum_cloud_model::MixedLayer::PERIOD as f32, 0.0, 0.0, 0.0];
         overturn[1] = sheet.map_or(1.0, |layer| layer.mixing() as f32);
+        overturn[2] = f32::from(source.deck_layers());
         let mut air = [0.0; 4];
         let mut lift = [0.0; 4];
         if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {

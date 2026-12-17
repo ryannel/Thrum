@@ -232,3 +232,45 @@ fn the_two_lighting_references_are_stationary_at_fixed_sun() {
         }
     }
 }
+
+#[test]
+fn the_downwind_lens_holds_while_air_flows_through_and_the_cap_drives_off_first() {
+    let take = |name: &str| name.parse::<Passage>().unwrap().forcing();
+    let mut cross = take("ridge");
+    let along = take("ridge.control");
+    assert_eq!(cross.parameters.wind[0], along.parameters.wind[1]);
+    cross.parameters.wind = along.parameters.wind;
+    assert_eq!(cross, along);
+    let n = thrum_cloud_model::Deck::SIDE;
+    for seed in [33, 39] {
+        let field = |time| at(&format!("ridge.at{time}.seed{seed}"));
+        let start = field(0);
+        let wet = field(900);
+        let clearing = field(1530);
+        let dry = field(2700);
+        let across = at(&format!("ridge.control.at900.seed{seed}"));
+        let liquid = |f: &FrontFrame, x, y| f.concentrations([x, y, -1680.0]).unwrap()[0];
+        let counts = |f: &FrontFrame| {
+            let cols = f.deck().unwrap().columns();
+            assert_eq!(cols.len(), n * n * 2);
+            let (low, high) = cols.split_at(n * n);
+            [low, high].map(|cells| cells.iter().filter(|c| c[2] > 0.112).count())
+        };
+        for frame in [&start, &wet] {
+            assert!(liquid(frame, 880., 2170.) > 0.38);
+            assert!(liquid(frame, 6450., 4430.) > 0.27);
+            assert_eq!(liquid(frame, -4600., 4430.), 0.);
+            assert_eq!(liquid(frame, 6450., 3100.), 0.);
+        }
+        assert_eq!(wet.deck().unwrap().travel(), [12600., 0.]);
+        assert_ne!(
+            start.deck().unwrap().columns(),
+            wet.deck().unwrap().columns()
+        );
+        assert_eq!(counts(&clearing)[0], 0);
+        assert!(counts(&clearing)[1] > 20);
+        for f in [dry, across] {
+            assert_eq!(counts(&f), [0, 0]);
+        }
+    }
+}

@@ -16,8 +16,8 @@ impl Mesh {
         let coord: [_; SIDE] = std::array::from_fn(coordinate);
         let grid: Vec<_> = (0..SIDE * SIDE)
             .map(|i| {
-                let x = coord[i % SIDE];
-                let z = coord[i / SIDE];
+                let x = pass::TRAIL[0] + coord[i % SIDE];
+                let z = pass::TRAIL[1] + coord[i / SIDE];
                 Vec3::new(x, pass::elevation(x, z), z)
             })
             .collect();

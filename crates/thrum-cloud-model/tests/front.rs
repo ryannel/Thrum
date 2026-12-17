@@ -1079,3 +1079,99 @@ fn a_surface_layer_validates_its_heat_budget_and_stays_out_of_the_cold_pool() {
     assert_eq!(sample, bank.frame(&state(450.)));
     assert_eq!(sample.deck().unwrap().depth_scale(), fog.depth);
 }
+
+#[test]
+fn the_wave_requires_a_moist_stable_layer_and_a_finite_barrier() {
+    use thrum_cloud_model::Ridge;
+    let ridge = Ridge {
+        summit: [0., 0.],
+        across: [1., 0.],
+        elevation: 560.,
+        height: 1240.,
+        width: 1000.,
+        length: 6000.,
+        level: 3200.,
+        supply: 17000.,
+    };
+    let air = Sounding {
+        dew_point: 24.,
+        lapse_rate: 4.2,
+        ..AIR
+    };
+    let unit = Front::stratified(33, air).unwrap();
+    for bad in [
+        Ridge {
+            across: [0., 0.],
+            ..ridge
+        },
+        Ridge {
+            summit: [0., f64::NAN],
+            ..ridge
+        },
+        Ridge {
+            height: 0.,
+            ..ridge
+        },
+        Ridge {
+            width: f64::INFINITY,
+            ..ridge
+        },
+        Ridge {
+            elevation: -10.,
+            ..ridge
+        },
+        Ridge {
+            length: 0.,
+            ..ridge
+        },
+        Ridge {
+            level: 9000.,
+            ..ridge
+        },
+        Ridge {
+            supply: 0.,
+            ..ridge
+        },
+    ] {
+        assert!(unit.clone().with_ridge(bad).is_err());
+    }
+    assert!(
+        Front::new(33, air, POOL)
+            .unwrap()
+            .with_ridge(ridge)
+            .is_err()
+    );
+    let flow = |u| {
+        State::new(
+            Parameters {
+                coverage: 1.,
+                wind: [u, 0.],
+                kind: 1.,
+                time_scale: 1.,
+            },
+            2.,
+            0,
+        )
+        .unwrap()
+    };
+    let source = unit.clone().with_ridge(ridge).unwrap();
+    assert_eq!(source.deck_layers(), 2);
+    let mut f = source.frame(&flow(-16.));
+    let wet = |x: &thrum_cloud_model::FrontFrame| {
+        x.deck()
+            .unwrap()
+            .columns()
+            .as_chunks::<{ thrum_cloud_model::Deck::SIDE.pow(2) }>()
+            .0
+            .iter()
+            .filter(|grid| grid.iter().any(|c| c[2] > 0.2))
+            .count()
+    };
+    assert_eq!(wet(&f), 2);
+    source.sample_into(&flow(-16.), &mut f);
+    assert_eq!(source.frame(&flow(-16.)), f);
+    source.sample_into(&state(0.), &mut f);
+    assert_eq!(wet(&f), 0);
+    unit.sample_into(&state(0.), &mut f);
+    assert!(f.deck().is_none());
+}

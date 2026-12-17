@@ -337,7 +337,7 @@ fn source_buffers(
         wgpu::BufferUsages::STORAGE,
     );
     let count = if source.has_deck() {
-        u64::from(cells[0]) * u64::from(cells[2])
+        u64::from(cells[0]) * u64::from(cells[2]) * u64::from(source.deck_layers())
     } else {
         1
     };

@@ -33,7 +33,7 @@ pub(super) fn volume(source: &thrum_cloud_model::Front) -> [u32; 3] {
         SIZE
     } else if source.has_deck() {
         let n = thrum_cloud_model::Deck::SIDE as u32;
-        [n, 40, n]
+        [n, if source.deck_layers() > 1 { 64 } else { 40 }, n]
     } else {
         [64, 8, 8]
     }

@@ -8,8 +8,8 @@ pub(crate) mod pass;
 use std::{error::Error, str::FromStr, sync::Arc};
 use thrum_app::sky::{Camera, ContentStatus, Sky};
 use thrum_cloud_model::{
-    ColdPool, ElevatedLayer, Front, IceFeed, Inversion, Marine, Overrun, Parameters, Sounding,
-    State,
+    ColdPool, ElevatedLayer, Front, IceFeed, Inversion, Marine, Overrun, Parameters, Ridge,
+    Sounding, State,
 };
 use thrum_clouds::Shade;
 
@@ -30,6 +30,7 @@ enum Event {
     Streets,
     Clear,
     Overcast,
+    Ridge,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -60,6 +61,7 @@ impl FromStr for Passage {
             Some("streets") => Event::Streets,
             Some("clear") => Event::Clear,
             Some("overcast") => Event::Overcast,
+            Some("ridge") => Event::Ridge,
             _ => return Err("unknown weather passage"),
         };
         let (mut seed, mut start, mut rate) = (None, None, None);
@@ -120,6 +122,8 @@ pub struct Forcing {
     pub inversion: Option<Inversion>,
     /// Shallow convective layer crossing a coast.
     pub marine: Option<Marine>,
+    /// A finite mountain barrier with a moist layer above it.
+    pub ridge: Option<Ridge>,
     /// Trigger time in weather seconds relative to the start.
     pub trigger: f64,
     /// Transport, coverage and clock ratio.
@@ -138,6 +142,7 @@ impl Passage {
             Event::Winds => 2400,
             Event::Closing => 21600,
             Event::Lifting => 7200,
+            Event::Ridge => 2700,
             Event::Veil | Event::Streets | Event::Clear | Event::Overcast => 5400,
         }
     }
@@ -151,7 +156,7 @@ impl Passage {
             | Event::Streets
             | Event::Clear
             | Event::Overcast => Some(Site::Sea),
-            Event::Winds => None,
+            Event::Winds | Event::Ridge => None,
         }
     }
 
@@ -195,6 +200,7 @@ impl Passage {
             wedge: None,
             inversion: None,
             marine: None,
+            ridge: None,
         };
         match self.event {
             Event::Tower | Event::Squall => {
@@ -235,6 +241,22 @@ impl Passage {
                 });
             }
             Event::Clear => {}
+            Event::Ridge => {
+                forcing.air.temperature = 9.;
+                forcing.air.dew_point = 6.;
+                forcing.air.lapse_rate = 4.2;
+                forcing.parameters.wind = if self.control { [0., 14.] } else { [14., 0.] };
+                forcing.ridge = Some(Ridge {
+                    summit: pass::SUMMIT.map(f64::from),
+                    across: [1., 0.],
+                    elevation: f64::from(pass::FOOT),
+                    height: f64::from(pass::RELIEF),
+                    width: f64::from(pass::HALF_WIDTH),
+                    length: 4100.,
+                    level: 3000.,
+                    supply: 29500.,
+                });
+            }
             Event::Lifting => {
                 forcing.air.temperature = 8.;
                 forcing.air.dew_point = 8.;
@@ -328,6 +350,9 @@ impl Passage {
         } else {
             Front::stratified(self.seed, forcing.air)?
         };
+        if let Some(ridge) = forcing.ridge {
+            source = source.with_ridge(ridge)?;
+        }
         if let Some(layer) = forcing.inversion {
             source = source.with_inversion(layer)?;
         }
@@ -357,8 +382,9 @@ impl Passage {
             Event::Tower => (57.0, 13.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
             Event::Veil => (55.0, 24.0, 15.0, 67.0, 16.9),
-            Event::Winds => (44.0, 32.0, 32.0, 118.0, 15.3),
+            Event::Winds => (23.0, 32.0, 32.0, 118.0, 15.3),
             Event::Closing => (55., 17., 23., 68., 9.2),
+            Event::Ridge => (23., 14., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
             Event::Streets | Event::Overcast | Event::Clear => (28., 18., 18., 82., 17.43),
         };
@@ -385,7 +411,7 @@ impl Passage {
         let [a, b, c] = eye;
         let fov = match self.event {
             Event::Winds => 78.0,
-            Event::Veil => 71.0,
+            Event::Veil | Event::Ridge => 71.0,
             _ => 59.0,
         };
         sky.camera = Camera::look_at(eye, [a + x * 128.0, b + y * 128.0, c - z * 128.0], fov);
