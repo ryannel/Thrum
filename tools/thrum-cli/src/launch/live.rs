@@ -202,6 +202,13 @@ fn promote_code(
         )?));
         *fingerprint = engine;
         connected(&host.tools.bridge)?;
+        {
+            use std::io::Write as _;
+            let _reported = writeln!(
+                std::io::stderr().lock(),
+                "code reload: the engine, Cargo features or toolchain changed; the game opens again in a new window"
+            );
+        }
         json!({"restart":true,"diagnostic":"the engine, Cargo features or toolchain changed"})
     };
     if reply["restart"] != true {

@@ -1587,6 +1587,7 @@ impl<G: WindowGame + 'static> App<G> {
         let frame_cpu = percentile(&presented, |sample| {
             (sample.upload_cpu + sample.encode_cpu).as_secs_f64() * 1e6
         });
+        let cost = frame_cost(&presented);
         let gpu = if presented
             .iter()
             .all(|sample| sample.gpu_present_ns.is_some())
@@ -1617,6 +1618,7 @@ impl<G: WindowGame + 'static> App<G> {
         } else {
             "GPU timing off".to_owned()
         };
+        let gpu = format!("{cost}; {gpu}");
         // The renderer's culling mode and read-back counts, over the frames
         // whose count had settled when they retired; Direct has none.
         let mode = presented.last().map(|sample| sample.culling_mode);
@@ -1808,6 +1810,33 @@ fn profiler_title(
         sample.extract_cpu.as_secs_f64() * 1e3,
         sample.upload_cpu.as_secs_f64() * 1e3,
         sample.encode_cpu.as_secs_f64() * 1e3,
+    )
+}
+
+/// What one committed update and one presented frame cost: the simulation CPU of the frames
+/// that ran updates divided by their update count (so frames that only drew, and catch-up
+/// frames, don't skew it), and each frame's drive wall, render-owner CPU and extraction CPU.
+fn frame_cost(presented: &[&FrameSample]) -> String {
+    let updating: Vec<f64> = presented
+        .iter()
+        .filter(|sample| sample.completed_ticks > 0)
+        .map(|sample| sample.tick_cpu.as_secs_f64() * 1e6 / f64::from(sample.completed_ticks))
+        .collect();
+    let per_update = percentile(&updating, |value| *value);
+    let wall = percentile(presented, |sample| sample.wall.as_secs_f64() * 1e3);
+    let render = percentile(presented, |sample| sample.render_cpu.as_secs_f64() * 1e3);
+    let extract = percentile(presented, |sample| sample.extract_cpu.as_secs_f64() * 1e6);
+    format!(
+        "tick CPU per update p50/p95={:.3}/{:.3} us over {} updating frames; frame wall p50/p95={:.3}/{:.3} ms; render CPU p50/p95={:.3}/{:.3} ms; extract CPU p50/p95={:.3}/{:.3} us",
+        per_update.0,
+        per_update.1,
+        updating.len(),
+        wall.0,
+        wall.1,
+        render.0,
+        render.1,
+        extract.0,
+        extract.1,
     )
 }
 
