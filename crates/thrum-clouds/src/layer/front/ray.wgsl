@@ -288,10 +288,15 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
         let source=ice_origin(origin+ray*distance,storm);
         let wet=ice_density(source,distance,storm,ice_heads,periodic_filter);
         if wet<=0.0 {continue;}
-        // Wind shear stretches the smaller eddies in the direction
-        // of the trail. The broad generating region stays coherent.
-        let swirl=textureSampleLevel(billows,periodic_filter,vec3(source.xy/35000.0,0.14*source.z),0.0);
-        let drift=source.xy+1750.0*(swirl.gb-0.5);
+        // The fall streak bends across the shear. Use the broad
+        // eight-cell octave for this displacement, the twenty-cell
+        // octave for small changes along the trail. The Worley ramp
+        // spans 0.68 cell. Keep the two displacement gradients below
+        // one in combination even after bilinear interpolation.
+        let swirl=textureSampleLevel(billows,periodic_filter,vec3(source.xy/35000.0,0.055*source.z),0.0);
+        let cells=35000.0/vec2(8.0,20.0);
+        let curl=(swirl.ag-0.5)*cells*(0.68*vec2(0.52,0.24));
+        let drift=source.xy+vec2(-axis.y,axis.x)*curl.x+axis*curl.y;
         let filament=drift-axis*dot(drift,axis)*stretch;
         let fine=textureSampleLevel(billows,periodic_filter,vec3(filament/4450.0,0.08*source.z),mip);
         let clumps=smoothstep(0.28,0.83,0.63*swirl.r+0.37*fine.r);

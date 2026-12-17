@@ -432,7 +432,13 @@ There is no water delivery to the ground.
 A separate height interval avoids extending the bank march through the gap
 between low and high clouds. Sample the Sun path three times, the sky cube
 four times and the player view four, five or seven times with increasing
-quality. The view and cube stretch small eddies along the shear. The Sun path
+quality. The view and cube stretch small eddies along the shear. Bend the
+trails across the shear with the 8-cell octave of the 35 km tile and along it
+with the 20-cell octave. In each direction scale the displacement by the cell
+width and the 0.68-cell ramp, then by 0.52 and 0.24 respectively. Before
+texture quantisation the bound on the norm of the horizontal displacement
+gradient is √(2 × (0.52² + 0.24²)), about 0.81. A fixed metre displacement
+applied to fine noise instead folded the trails into rings. The Sun path
 uses the shared coarse field. Fade the last 30 percent of the 90 km range.
 Integrate the high cloud and the lower volumes separately and composite them
 by splitting the upper optical depth at the opacity-weighted distance of the
