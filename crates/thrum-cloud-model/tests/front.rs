@@ -821,3 +821,104 @@ fn cirrus_respects_its_inputs_and_resets_the_frame() {
         .unwrap();
     assert!(air.frame(&state(0.)).cirrus().is_none());
 }
+
+#[test]
+fn layer_profiles_reject_bad_bounds_and_do_not_create_water_in_dry_or_warm_air() {
+    use thrum_cloud_model::{ElevatedLayer, IceFeed};
+    let unit = Front::stratified(33, AIR).unwrap();
+    let layer = ElevatedLayer {
+        altitude: 3000.,
+        depth: 790.,
+        deficit: 2.,
+        buoyancy: 0.004,
+        wind: [-4., 5.],
+    };
+    let patch = IceFeed {
+        centre: [0.; 2],
+        radius: 23000.,
+        depth: 1500.,
+        water_path: 10.,
+        shear: [3., -4.],
+        buoyancy: 0.,
+    };
+    for bad in [
+        ElevatedLayer {
+            altitude: 9800.,
+            ..layer
+        },
+        ElevatedLayer {
+            deficit: -1.,
+            ..layer
+        },
+        ElevatedLayer {
+            wind: [f64::INFINITY, 1.],
+            ..layer
+        },
+        ElevatedLayer {
+            depth: f64::NAN,
+            ..layer
+        },
+    ] {
+        assert!(unit.clone().with_elevated_layer(bad).is_err());
+    }
+    for bad in [
+        IceFeed {
+            centre: [0., f64::NAN],
+            ..patch
+        },
+        IceFeed {
+            shear: [100., 0.],
+            ..patch
+        },
+        IceFeed {
+            water_path: 25.,
+            ..patch
+        },
+        IceFeed {
+            radius: 0.,
+            ..patch
+        },
+        IceFeed {
+            buoyancy: -1.,
+            ..patch
+        },
+    ] {
+        assert!(unit.clone().with_ice_feed(bad).is_err());
+    }
+    assert!(
+        Front::new(33, AIR, POOL)
+            .unwrap()
+            .with_ice_feed(patch)
+            .is_err()
+    );
+    let wet = unit
+        .clone()
+        .with_ice_feed(patch)
+        .unwrap()
+        .with_elevated_layer(layer)
+        .unwrap();
+    let mut sample = wet.frame(&state(90.));
+    assert!(
+        sample.parcels().is_empty() && sample.cirrus().is_some() && sample.mixed_layer().is_some()
+    );
+    let dry = Front::stratified(
+        33,
+        Sounding {
+            cap: 4000.,
+            lapse_rate: 5.,
+            ..AIR
+        },
+    )
+    .unwrap()
+    .with_ice_feed(patch)
+    .unwrap()
+    .with_elevated_layer(ElevatedLayer {
+        deficit: 8.,
+        ..layer
+    })
+    .unwrap();
+    dry.sample_into(&state(90.), &mut sample);
+    assert!(sample.cirrus().is_none() && sample.mixed_layer().is_none());
+    assert_eq!(sample.concentrations([0., 3500., 0.]).unwrap(), [0.; 3]);
+    assert_eq!(sample, dry.frame(&state(90.)));
+}

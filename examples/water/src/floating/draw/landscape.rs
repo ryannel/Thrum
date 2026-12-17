@@ -56,11 +56,25 @@ struct Prepared {
     mirrors: Vec<Option<Matrix>>,
 }
 
-pub(crate) struct Landscape {
+struct Shore {
     site: Site,
     bed: Bed,
     film: Arc<Mutex<BankFilm>>,
     stones: mesh::Mesh,
+}
+
+impl Shore {
+    fn pose(this: Option<&Self>, valid: bool) -> ShorePose {
+        ShorePose {
+            words: this.map_or([0; 32], |s| s.film.lock().expect("bank film").words()),
+            valid: u32::from(valid)
+                | (u32::from(this.is_some_and(|s| matches!(s.site, Site::Valley(_)))) << 1),
+        }
+    }
+}
+
+pub(crate) struct Landscape {
+    shore: Option<Shore>,
     prepared: Option<Prepared>,
 }
 
@@ -69,10 +83,12 @@ impl Landscape {
         let (stones, clearance) = mesh::Mesh::prepare_stones(site, &bed);
         (
             Self {
-                site,
-                bed,
-                film,
-                stones,
+                shore: Some(Shore {
+                    site,
+                    bed,
+                    film,
+                    stones,
+                }),
                 prepared: None,
             },
             clearance,
@@ -80,7 +96,16 @@ impl Landscape {
     }
 
     pub(crate) fn weather_trail(&mut self) {
-        self.stones.weather_trail = true;
+        if let Some(shore) = &mut self.shore {
+            shore.stones.weather_trail = true;
+        }
+    }
+
+    pub(crate) fn pass() -> Self {
+        Self {
+            shore: None,
+            prepared: None,
+        }
     }
 
     fn solid(
@@ -109,11 +134,7 @@ impl SceneContribution for Landscape {
     ) {
         if let Some(p) = &mut self.prepared {
             p.main = Some(frame.view_proj);
-            let pose = ShorePose {
-                words: self.film.lock().expect("bank film").words(),
-                valid: u32::from(!frame.history_reset)
-                    | (u32::from(matches!(self.site, Site::Valley(_))) << 1),
-            };
+            let pose = Shore::pose(self.shore.as_ref(), !frame.history_reset);
             let valid = pose.valid & 1;
             if p.records[0].valid & 1 != valid {
                 // Invalidate all motion vectors on the same frame.
@@ -181,16 +202,17 @@ impl SceneContribution for Landscape {
         surface: &SceneSurface<'_>,
     ) -> Result<(), thrum_render::runtime::FrameError> {
         let device = surface.device;
-        let pose = ShorePose {
-            words: self.film.lock().expect("bank film").words(),
-            valid: 1 | (u32::from(matches!(self.site, Site::Valley(_))) << 1),
-        };
+        let pose = Shore::pose(self.shore.as_ref(), true);
         let mesh::Baked {
             vertices,
             indices,
             groups,
             records,
-        } = self.stones.clone().build(self.site, &self.bed, pose);
+        } = if let Some(shore) = &self.shore {
+            shore.stones.clone().build(shore.site, &shore.bed, pose)
+        } else {
+            mesh::Mesh::high_pass(pose)
+        };
         let upload = |label, contents, usage| {
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some(label),

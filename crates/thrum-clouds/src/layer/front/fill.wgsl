@@ -17,7 +17,7 @@ fn thermal(id:vec3<u32>,size:vec3<u32>){
     for (var k=bins[i]; k<stop; k++){
         let p=parcels[bins[k]];
         let raw=point-p.centre.xyz;
-        let delta=raw.xz-AIR_WIDTH*round(raw.xz/AIR_WIDTH);
+        let delta=raw.xz-storm.overturn.x*round(raw.xz/storm.overturn.x);
         let v=vec3(delta.x,raw.y,delta.y)*p.inverse.xyz;
         let base=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
         amount=max(amount,p.composition.x*base*max(0.0,1.0-dot(v,v)));
@@ -25,8 +25,8 @@ fn thermal(id:vec3<u32>,size:vec3<u32>){
     if amount>0.0 {
         // Both horizontal erosion wavelengths divide the period exactly.
         let flow=point-vec3(0.0,storm.lift.z,0.0);
-        let head=textureSampleLevel(billows,periodic_filter,flow*(3.0/AIR_WIDTH),0.0);
-        let tuft=textureSampleLevel(billows,periodic_filter,(flow+690.0*(head.agb-0.5))*(6.0/AIR_WIDTH),0.0);
+        let head=textureSampleLevel(billows,periodic_filter,flow*(3.0/storm.overturn.x),0.0);
+        let tuft=textureSampleLevel(billows,periodic_filter,(flow+690.0*(storm.overturn.x/AIR_WIDTH)*(head.agb-0.5))*(6.0/storm.overturn.x),0.0);
         let curl=0.52*head.r+0.48*tuft.a;
         amount=clamp(amount+smoothstep(0.0,0.21,amount)*(curl-0.50)*0.82,0.0,1.0);
     }

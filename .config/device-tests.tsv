@@ -508,6 +508,7 @@ thrum-cloud-model::it	front::cirrus_ages_along_the_falling_crystals_and_tracks_t
 thrum-cloud-model::it	front::high_ice_queries_follow_a_quadratic_trail_and_wrap	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::cirrus_respects_its_inputs_and_resets_the_frame	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::isolated_lift_keeps_the_central_feeder_and_its_wind_history	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::layer_profiles_reject_bad_bounds_and_do_not_create_water_in_dry_or_warm_air	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rain_is_carried_by_the_wind_while_the_cold_pool_advances	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rejects_bad_inputs_and_clear_control_removes_all_constituents	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
@@ -2891,7 +2892,9 @@ v1-game::view_volume_sky_gpu	metal_medium_corrects_sky_and_sun_and_attenuates_ad
 v1-game::view_volume_sky_gpu	metal_sky_applies_the_sampled_terminal_pair_exactly_once	device	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/tests/view_volume/view_volume_sky_gpu.rs
 v1-game::wet_provider_gpu	registered_dry_wetness_preserves_default_game_pixels	device	workspace	examples/v1-game/tests/wet_provider_gpu.rs
 water-scene	channel::tests::chart_connects_the_authored_island	cpu	workspace	examples/water/src/channel.rs
+water-scene	clouds::passage::tests::reversing_the_middle_wind_leaves_the_ice_and_local_overturning_alone	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_cap_alone_arrests_development_and_the_upper_ice_outlives_the_shower	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_passage_is_unambiguous_and_the_walk_runs_in_real_time	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_same_shower_reaches_only_one_station	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	floating::dock::barrel::film::tests::swept_bubbles_cross_the_seam_and_centre_without_gaining_area	cpu	workspace	examples/water/src/floating/dock/barrel/film.rs

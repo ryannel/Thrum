@@ -789,6 +789,26 @@ coastal line the control observes the same front from a station 2.25 km
 alongshore. Both stations use the same local coastal survey. A shaft can
 remain in view while the air around the camera is dry.
 
+A stratified column can carry both a finite source of upper ice and an
+elevated mixed layer. No gust front is required. Shear across the ice
+puts the crystal heads half a wind difference ahead of the mean and
+the oldest crystals behind them. Integrate the linear wind profile
+during the fall. For fall fraction *f*, fall time *T* and wind
+difference *s*, the release lies *sTf²/2* upwind in the moving frame.
+At release the moist supply was closer to the heads by *sTf/2*. Both
+the point query and shader evaluate that moving boundary. Removing the
+shear preserves the mean wind, water supply and release history. A
+finite patch arriving and leaving supplies the rise and fall in ice water
+path at the observer. The 40 µm equivalent radius and 0.4 m/s settling
+speed are bulk approximations. Fine structure remains a visual estimate.
+
+In the middle layer the temperature to dew point spread sets the lift
+needed for condensation. Layer depth and buoyancy flux set the overturn
+speed and renewal time. The same thermal supports and tiled volume as
+the surface layer use the new base, horizontal period and steering wind.
+The pass trail and mesh share one height function. Camera altitude
+feeds the same atmosphere as the coast and lake.
+
 ### Three places to return to
 
 Use Thrum-owned proving scenes. Keep the same horizon, lens and landmarks

@@ -370,6 +370,59 @@ impl Gpu {
         clippy::cast_possible_truncation,
         reason = "bounded active front and wrapped noise offsets fit the GPU view"
     )]
+    fn upload_ice(
+        queue: &wgpu::Queue,
+        texture: &wgpu::Texture,
+        ice: Option<&Cirrus>,
+        [x, y, z]: [f32; 3],
+        [nx, nz]: [f32; 2],
+    ) -> [[f32; 4]; 3] {
+        let mut plume = [0.0; 4];
+        let mut upper = [0.0; 4];
+        let mut lag = [0.0; 4];
+        if let Some(layer) = ice {
+            if let Some(p) = layer.plume() {
+                plume = [
+                    p.centre[0] as f32,
+                    p.centre[1] as f32,
+                    1.0 / p.radius as f32,
+                    p.mixing as f32,
+                ];
+            }
+            let [ax, top, az] = layer.origin();
+            let u = x - ax as f32;
+            let v = z - az as f32;
+            upper = [
+                nz * u - nx * v,
+                nx * u + nz * v,
+                top as f32 - y,
+                layer.depth() as f32,
+            ];
+            let [lx, lz] = layer.lag();
+            lag = [
+                lx as f32,
+                lz as f32,
+                layer.optical_depth() as f32,
+                1.0 / Cirrus::PERIOD as f32,
+            ];
+            queue.write_texture(
+                texture.as_image_copy(),
+                bytemuck::cast_slice(layer.releases()),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(Cirrus::SIDE * 4),
+                    rows_per_image: Some(Cirrus::SIDE),
+                },
+                texture.size(),
+            );
+        }
+        [upper, lag, plume]
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded active front and wrapped noise offsets fit the GPU view"
+    )]
     fn upload(
         &mut self,
         frame: &ContributionFrame,
@@ -433,10 +486,12 @@ impl Gpu {
         let [ix, iz] = source.outflow_shear().map(|v| v as f32);
         let lag = ix.hypot(iz);
         let scale = (1.0 / (lag + 490.0) / lag.max(1e-6)).sqrt();
+        let mut overturn = [thrum_cloud_model::MixedLayer::PERIOD as f32, 0.0, 0.0, 0.0];
         let mut air = [0.0; 4];
         let mut lift = [0.0; 4];
         if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {
             let [base, top] = layer.limits();
+            overturn[0] = layer.period() as f32;
             // The first and last two rows are clear. A periodic sampler
             // wraps only horizontal coordinates inside the height test.
             let step = (top - base) / f64::from(grid::MIXED[1] - 4);
@@ -454,37 +509,11 @@ impl Gpu {
             lift = [nz * u - nx * v, nx * u + nz * v, layer.rise() as f32, 0.0];
         }
         lift[3] = self.bins.rain_top;
-        let mut upper = [0.0; 4];
-        let mut lag = [0.0; 4];
-        if let Some(layer) = ice {
-            let [ax, top, az] = layer.origin();
-            let u = x - ax as f32;
-            let v = z - az as f32;
-            upper = [
-                nz * u - nx * v,
-                nx * u + nz * v,
-                top as f32 - y,
-                layer.depth() as f32,
-            ];
-            let [lx, lz] = layer.lag();
-            lag = [
-                lx as f32,
-                lz as f32,
-                layer.optical_depth() as f32,
-                1.0 / Cirrus::PERIOD as f32,
-            ];
-            self.queue.write_texture(
-                self.ice.as_image_copy(),
-                bytemuck::cast_slice(layer.releases()),
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(Cirrus::SIDE * 4),
-                    rows_per_image: Some(Cirrus::SIDE),
-                },
-                self.ice.size(),
-            );
-        }
+        let [upper, lag, plume] =
+            Self::upload_ice(&self.queue, &self.ice, ice, [x, y, z], [nx, nz]);
         let params = Parameters {
+            plume,
+            overturn,
             upper,
             lag,
             occupied: self.bins.occupied,

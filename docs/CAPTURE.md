@@ -319,14 +319,15 @@ Use `THRUM_WEATHER_PASSAGE=tower ./dev scene examples/water` on Mac.
 On `./dev scene examples/water --web` open `?passage=tower&quality=high`.
 Each passage selects a site, weather source and camera. Omit other scene selectors.
 The [weather comparison](plans/CLOUDS/DESIGN.md#cloud-and-weather-transition-tests)
-gives the inspection list. The first two cases are `tower` (50 minutes at
-the lake) and `squall` (30 minutes at the coast).
+gives the inspection list. Choose `tower` (50 minutes at the lake),
+`squall` (30 minutes at the coast), `veil` (90 minutes at the coast) or
+`winds` (40 minutes on the high pass).
 
 The default is a fixed lookout at 60×, seed 33, with the Sun held.
 Append `.control` for the one change in the comparison table, `.seed39`
 to change the seed, `.solar` to run the Sun, `.at1270` for elapsed weather
 seconds or `.rate8` to advance at 8× (integer rates 1 through 60).
-Append `.walk` for a 20-second turn on the descending trail at 1×.
+Append `.walk` for a 20-second walk at 1×. The ice cases turn overhead.
 The observer moves in real time. Seeking sets the atmospheric age and
 steady wind integral. Waves and exposure history start afresh.
 

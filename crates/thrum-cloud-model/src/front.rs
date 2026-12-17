@@ -7,9 +7,9 @@ mod ice;
 mod mixed;
 mod outflow;
 
-pub use cirrus::Cirrus;
+pub use cirrus::{Cirrus, IceFeed, IcePlume};
 pub use ice::IceSpread;
-pub use mixed::MixedLayer;
+pub use mixed::{ElevatedLayer, MixedLayer};
 mod parcels;
 mod roll;
 
@@ -30,6 +30,26 @@ pub struct Sounding {
     pub cap: f64,
     /// Upper minus lower horizontal wind in world X/Z, metres per weather second.
     pub shear: [f64; 2],
+}
+
+impl Sounding {
+    fn valid(self) -> bool {
+        (-20.0..=45.0).contains(&self.temperature)
+            && (-60.0..=self.temperature).contains(&self.dew_point)
+            && (0.0..=10.0).contains(&self.lapse_rate)
+            && (1_000.0..=16_000.0).contains(&self.cap)
+            && self.shear.iter().all(|v| v.abs() <= 60.0)
+    }
+
+    fn base(self) -> f64 {
+        (self.temperature - self.dew_point) * ascent::METRES_PER_K
+    }
+
+    fn frozen_cap(self) -> f64 {
+        // A warm inversion can stop ascent without producing ice.
+        // Use a continuous mixed-phase range down to -38 C.
+        smooth((self.lapse_rate * self.cap * 0.001 - self.temperature) / 38.0)
+    }
 }
 
 /// A game-supplied cold pool with its leading edge at weather time zero.
@@ -53,6 +73,7 @@ const SPACING: f64 = 4_800.0;
 #[derive(Clone, Debug)]
 pub struct Front {
     seed: u32,
+    air: Sounding,
     supply: Option<mixed::Supply>,
     ice: Option<cirrus::Source>,
     origin: [f64; 3],
@@ -163,6 +184,11 @@ impl Front {
     /// metres). Reserve a fixed volume in this box even when most cells are
     /// dry. Include lateral outflow at the cap and the last pulse of a cell.
     pub fn bounds(&self) -> [[f64; 3]; 2] {
+        if self.cells.is_empty() {
+            // The independent layers have their own vertical bounds.
+            // Keep the unused deep grid's transform invertible.
+            return [[-1.0; 3], [1.0; 3]];
+        }
         let mut lo = [f64::INFINITY, -350.0, f64::INFINITY];
         let mut hi = [f64::NEG_INFINITY, 0.0, f64::NEG_INFINITY];
         for cell in &self.cells {
@@ -214,6 +240,28 @@ impl Front {
         [lo, hi]
     }
 
+    /// Start with a stratified column and no cold pool. X and Z are
+    /// world axes. Add the moist layers present in this air mass.
+    ///
+    /// # Errors
+    /// Refuses unsupported soundings.
+    pub fn stratified(seed: u32, air: Sounding) -> Result<Self, Error> {
+        if !air.valid() {
+            return Err(Error::Invalid);
+        }
+        Ok(Self {
+            seed,
+            air,
+            supply: None,
+            ice: None,
+            origin: [0.0; 3],
+            normal: [0.0, 1.0],
+            speed: 0.0,
+            shear: air.shear,
+            cells: Box::default(),
+        })
+    }
+
     /// Prepare a cold pool and the ascent of each column along its leading edge.
     ///
     /// # Errors
@@ -235,11 +283,7 @@ impl Front {
     fn prepare(seed: u32, air: Sounding, pool: ColdPool, isolated: bool) -> Result<Self, Error> {
         let [nx, nz] = pool.direction;
         let length = nx.hypot(nz);
-        if !(-20.0..=45.0).contains(&air.temperature)
-            || !(-60.0..=air.temperature).contains(&air.dew_point)
-            || !(0.0..=10.0).contains(&air.lapse_rate)
-            || !(1_000.0..=16_000.0).contains(&air.cap)
-            || !air.shear.iter().all(|v| v.abs() <= 60.0)
+        if !air.valid()
             || !pool.origin.iter().all(|v| v.abs() <= 1.0e8)
             || !length.is_finite()
             || length < 1e-6
@@ -313,9 +357,7 @@ impl Front {
                 descent,
                 phase: hash(7) * std::f64::consts::TAU,
                 trail: Vec::new(),
-                // A warm inversion can stop ascent without producing ice.
-                // Use a continuous mixed-phase range down to -38 C.
-                frozen_cap: smooth((air.lapse_rate * air.cap * 0.001 - air.temperature) / 38.0),
+                frozen_cap: air.frozen_cap(),
             };
             cell.trail = outflow::Fragment::from_cell(&cell, shear, speed);
             cell
@@ -329,6 +371,7 @@ impl Front {
         };
         Ok(Self {
             seed,
+            air,
             supply: None,
             ice: None,
             origin: pool.origin,
@@ -378,8 +421,11 @@ impl Front {
     /// Use the mean initial thickness of the feeders and half the maximum
     /// residence time. Uniform translation contributes no strain.
     pub fn outflow_shear(&self) -> [f64; 2] {
+        if self.cells.is_empty() {
+            return [0.0; 2];
+        }
         let mean = self.cells.iter().map(|c| c.radius).sum::<f64>() / self.cells.len() as f64;
-        let fraction = parcels::ICE_DEPTH * mean / self.cells[0].ascent.cap;
+        let fraction = parcels::ICE_DEPTH * mean / self.air.cap;
         self.shear
             .map(|v| v * fraction * (0.5 * parcels::ICE_TRAVEL))
     }

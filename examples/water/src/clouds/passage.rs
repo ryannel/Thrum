@@ -4,9 +4,10 @@
 
 use super::{Scene, Selection, front_contribution};
 use crate::shore::Site;
+pub(crate) mod pass;
 use std::{error::Error, str::FromStr, sync::Arc};
 use thrum_app::sky::{Camera, ContentStatus, Sky};
-use thrum_cloud_model::{ColdPool, Front, Parameters, Sounding, State};
+use thrum_cloud_model::{ColdPool, ElevatedLayer, Front, IceFeed, Parameters, Sounding, State};
 use thrum_clouds::Shade;
 
 /// The window takes the same value as the page's `passage` parameter.
@@ -19,6 +20,8 @@ mod tests;
 enum Event {
     Tower,
     Squall,
+    Veil,
+    Winds,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -42,6 +45,8 @@ impl FromStr for Passage {
         let event = match parts.next() {
             Some("tower") => Event::Tower,
             Some("squall") => Event::Squall,
+            Some("veil") => Event::Veil,
+            Some("winds") => Event::Winds,
             _ => return Err("unknown weather passage"),
         };
         let (mut seed, mut start, mut rate) = (None, None, None);
@@ -91,7 +96,11 @@ pub struct Forcing {
     /// Initial sounding of the incoming air.
     pub air: Sounding,
     /// Leading edge at time zero in absolute metres.
-    pub pool: ColdPool,
+    pub pool: Option<ColdPool>,
+    /// Bounded upper supply. The squall has ambient cirrus.
+    pub ice: Option<IceFeed>,
+    /// Independently moving elevated convection.
+    pub middle: Option<ElevatedLayer>,
     /// Trigger time in weather seconds relative to the start.
     pub trigger: f64,
     /// Transport, coverage and clock ratio.
@@ -107,13 +116,16 @@ impl Passage {
         match self.event {
             Event::Tower => 3000,
             Event::Squall => 1800,
+            Event::Veil => 5400,
+            Event::Winds => 2400,
         }
     }
 
-    pub(crate) fn site(self) -> Site {
+    fn site(self) -> Option<Site> {
         match self.event {
-            Event::Tower => Site::Lake,
-            Event::Squall => Site::Sea,
+            Event::Tower => Some(Site::Lake),
+            Event::Squall | Event::Veil => Some(Site::Sea),
+            Event::Winds => None,
         }
     }
 
@@ -130,46 +142,86 @@ impl Passage {
     /// Prescribed inputs before translating into the observer's coordinates.
     #[must_use]
     pub fn forcing(self) -> Forcing {
-        let tower = self.event == Event::Tower;
-        // The inflow opposes the gust at the lake. On the coast the
-        // current moves inland (-X) and upper air blows alongshore.
-        let (normal, wind, shear) = if tower {
-            ([-0.8, 0.6], [8.8, -6.6], [-1.6, 9.8])
-        } else {
-            ([-1.0, 0.0], [0.0, 0.0], [4.0, 13.0])
-        };
-        Forcing {
+        let mut forcing = Forcing {
             seed: self.seed,
             air: Sounding {
                 temperature: 25.0,
                 dew_point: 19.0,
                 lapse_rate: 7.6,
-                cap: if tower && self.control {
-                    2100.0
-                } else {
-                    10200.0
-                },
-                shear,
+                cap: 10200.0,
+                shear: [0.0; 2],
             },
-            pool: ColdPool {
-                origin: [-21000.0 * normal[0], 0.0, -21000.0 * normal[1]],
-                direction: normal,
-                depth: 1200.0,
-                deficit: 7.0,
-            },
-            station: if !tower && self.control {
-                [0.0, 2250.0]
-            } else {
-                [0.0; 2]
-            },
-            trigger: if tower { 0.0 } else { -300.0 },
+            pool: None,
+            station: [0.0; 2],
+            trigger: 0.0,
             parameters: Parameters {
-                wind,
+                wind: [0.0; 2],
                 coverage: 0.9,
                 kind: 1.0,
                 time_scale: f64::from(self.rate),
             },
+            ice: None,
+            middle: None,
+        };
+        match self.event {
+            Event::Tower | Event::Squall => {
+                let tower = self.event == Event::Tower;
+                // The inflow opposes the gust at the lake. On the coast the
+                // current moves inland (-X) and upper air blows alongshore.
+                let normal = if tower {
+                    forcing.parameters.wind = [8.8, -6.6];
+                    forcing.air.shear = [-1.6, 9.8];
+                    if self.control {
+                        forcing.air.cap = 2100.0;
+                    }
+                    [-0.8, 0.6]
+                } else {
+                    forcing.air.shear = [4.0, 13.0];
+                    forcing.trigger = -300.0;
+                    if self.control {
+                        forcing.station = [0.0, 2250.0];
+                    }
+                    [-1.0, 0.0]
+                };
+                forcing.pool = Some(ColdPool {
+                    origin: [-21000.0 * normal[0], 0.0, -21000.0 * normal[1]],
+                    direction: normal,
+                    depth: 1200.0,
+                    deficit: 7.0,
+                });
+            }
+            Event::Veil => {
+                forcing.air.shear = [-3.0, 17.0];
+                forcing.ice = Some(IceFeed {
+                    centre: [13300.0, -47000.0],
+                    radius: 44800.0,
+                    depth: 1420.0,
+                    water_path: 19.0,
+                    shear: if self.control { [0.0; 2] } else { [9.0, 4.0] },
+                    buoyancy: 0.0,
+                });
+            }
+            Event::Winds => {
+                forcing.air.shear = [-13.0, 2.0];
+                forcing.ice = Some(IceFeed {
+                    centre: [16400.0, -4000.0],
+                    radius: 22500.0,
+                    depth: 185.0,
+                    water_path: 19.0,
+                    shear: [0.38, 0.08],
+                    buoyancy: 0.0075,
+                });
+                let direction = if self.control { -1.0 } else { 1.0 };
+                forcing.middle = Some(ElevatedLayer {
+                    altitude: 4200.0,
+                    depth: 690.0,
+                    deficit: 2.8,
+                    buoyancy: 0.0032,
+                    wind: [1.7 * direction, 8.0 * direction],
+                });
+            }
         }
+        forcing
     }
 
     /// The same local weather source for headless queries and the renderer.
@@ -177,27 +229,30 @@ impl Passage {
     /// # Errors
     /// Reports an invalid sounding or an unsupported epoch.
     pub fn weather(self) -> Result<(Front, State), thrum_cloud_model::Error> {
-        let Forcing {
-            seed,
-            air,
-            mut pool,
-            trigger,
-            parameters,
-            station,
-        } = self.forcing();
-        pool.origin[0] -= station[0];
-        pool.origin[2] -= station[1];
-        let source = match self.event {
-            Event::Tower => Front::isolated(seed, air, pool)?,
-            Event::Squall => Front::new(seed, air, pool)?
-                .with_mixed_layer(1950.0, 0.004)?
-                .with_cirrus(1600.0, 0.38)?,
+        let forcing = self.forcing();
+        let mut source = if let Some(mut pool) = forcing.pool {
+            pool.origin[0] -= forcing.station[0];
+            pool.origin[2] -= forcing.station[1];
+            let storm = if self.event == Event::Tower {
+                Front::isolated(self.seed, forcing.air, pool)?
+            } else {
+                Front::new(self.seed, forcing.air, pool)?
+                    .with_mixed_layer(1950.0, 0.004)?
+                    .with_cirrus(1600.0, 0.38)?
+            };
+            storm.with_local_trigger(forcing.trigger)?
+        } else {
+            Front::stratified(self.seed, forcing.air)?
+        };
+        if let Some(ice) = forcing.ice {
+            source = source.with_ice_feed(ice)?;
         }
-        .with_local_trigger(trigger)?;
-        Ok((
-            source,
-            State::new(parameters, 2.0, 0)?.with_steady_history(f64::from(self.start))?,
-        ))
+        if let Some(layer) = forcing.middle {
+            source = source.with_elevated_layer(layer)?;
+        }
+        let state =
+            State::new(forcing.parameters, 2.0, 0)?.with_steady_history(f64::from(self.start))?;
+        Ok((source, state))
     }
 
     #[expect(
@@ -208,6 +263,8 @@ impl Passage {
         let (bearing, pitch, sun, azimuth, hour) = match self.event {
             Event::Tower => (57.0, 13.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
+            Event::Veil => (55.0, 24.0, 15.0, 67.0, 16.9),
+            Event::Winds => (44.0, 32.0, 32.0, 118.0, 15.3),
         };
         let (pan, tilt) = if self.walk {
             let ease = |at: f64, over: f64| {
@@ -215,13 +272,25 @@ impl Passage {
                 t * t * (3.0 - 2.0 * t)
             };
             let turn = ease(3.0, 5.5) - ease(11.0, 6.0);
-            (-119.0 * turn, 13.0 * ease(0.0, 3.0) - 27.0 * turn)
+            if matches!(self.event, Event::Veil | Event::Winds) {
+                (-80.0 * turn, (78.0 - pitch) * turn)
+            } else {
+                (-119.0 * turn, 13.0 * ease(0.0, 3.0) - 27.0 * turn)
+            }
         } else {
             (0.0, 0.0)
         };
         let (x, z) = (bearing + pan).to_radians().sin_cos();
         let y = (pitch + tilt).to_radians().tan();
-        sky.camera = Camera::look_at(eye, [eye[0] + x, eye[1] + y, eye[2] - z], 59.0);
+        // Use a long sight line so that the angular precision is retained
+        // at the pass, two kilometres above the datum.
+        let [a, b, c] = eye;
+        let fov = match self.event {
+            Event::Winds => 78.0,
+            Event::Veil => 71.0,
+            _ => 59.0,
+        };
+        sky.camera = Camera::look_at(eye, [a + x * 128.0, b + y * 128.0, c - z * 128.0], fov);
         sky.sun_elevation_degrees = sun;
         sky.sun_azimuth_degrees = azimuth;
         if self.solar {
@@ -239,10 +308,15 @@ impl Passage {
     /// # Panics
     /// The fixed update expects a consecutive world clock and an available mailbox.
     pub fn build(self, enabled: bool) -> Result<Scene, Box<dyn Error>> {
-        let shore = crate::shore::weather_walk(self)?;
+        let (game, report) = if let Some(site) = self.site() {
+            let shore = crate::shore::weather_walk(site, self)?;
+            (shore.game, shore.report)
+        } else {
+            (pass::game(self)?, crate::SharedReport::default())
+        };
         let mut scene = Scene {
-            game: shore.game.with_nightglow(),
-            report: shore.report,
+            game: game.with_nightglow(),
+            report,
             weather: None,
             ground: None,
         };

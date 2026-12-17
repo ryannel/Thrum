@@ -78,3 +78,51 @@ fn the_same_shower_reaches_only_one_station() {
     assert!(peak > 0.5);
     assert_eq!(rain(&wet, 0., 0.), 0.);
 }
+
+#[test]
+fn the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear() {
+    let stationary = at("veil.control.at2700");
+    let sheared = at("veil.at2700");
+    let supply = |f: &FrontFrame| {
+        assert!(f.parcels().is_empty() && f.mixed_layer().is_none());
+        let ice = f.cirrus().unwrap();
+        let [x, _, z] = ice.origin();
+        let [a, b] = ice.plume().unwrap().centre;
+        [x + a, z + b]
+    };
+    assert_eq!(supply(&stationary), supply(&sheared));
+    assert_eq!(supply(&sheared), [5200., -1100.]);
+    let straight = stationary.cirrus().unwrap();
+    let trail = sheared.cirrus().unwrap();
+    assert_eq!(straight.releases(), trail.releases());
+    assert_eq!(straight.lag(), [0., 0.]);
+    assert_eq!(trail.lag(), [15975., 7100.]);
+    let overhead = |f: &FrontFrame| f.concentrations([0., 9490., 0.]).unwrap()[1];
+    assert!(overhead(&sheared) > 0.1);
+    assert_eq!(overhead(&at("veil")), 0.);
+    assert_eq!(overhead(&at("veil.at5400")), 0.);
+}
+
+#[test]
+fn reversing_the_middle_wind_leaves_the_ice_and_local_overturning_alone() {
+    let across = at("winds.at1000");
+    let reverse = at("winds.control.at1000");
+    assert_eq!(across.cirrus(), reverse.cirrus());
+    assert!(across.cirrus().unwrap().plume().unwrap().mixing > 0.5);
+    let mid = across.mixed_layer().unwrap();
+    let other = reverse.mixed_layer().unwrap();
+    assert_eq!(mid.limits(), [4550., 4890.]);
+    assert_eq!(mid.parcels(), other.parcels());
+    assert_eq!(mid.origin(), [1700., 0., 8000.]);
+    assert_eq!(other.origin(), [-1700., 0., -8000.]);
+    let p = mid
+        .parcels()
+        .iter()
+        .max_by(|a, b| a.concentration.total_cmp(&b.concentration))
+        .unwrap();
+    let [x, y, z] = p.centre;
+    let a = across.concentrations([x + 1700., y, z + 8000.]).unwrap();
+    let b = reverse.concentrations([x - 1700., y, z - 8000.]).unwrap();
+    assert!(a[0] > 0.05 && (a[0] - b[0]).abs() < 1e-10);
+    assert_eq!(a[1..], [0.; 2]);
+}

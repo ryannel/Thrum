@@ -11,6 +11,8 @@ struct FrontParams {
     air: vec4<f32>,       // local air minus line XZ, bottom and inverse depth
     upper: vec4<f32>,     // shift to cap wind frame XZ, top and depth
     lag: vec4<f32>,       // trailing ice offset XZ, peak optical depth, inverse period
+    plume: vec4<f32>,     // upper supply centre XZ, inverse radius, mixing fraction
+    overturn: vec4<f32>,  // period of the liquid layer
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
 }
@@ -34,7 +36,9 @@ fn ice_density(source:vec3<f32>, distance:f32, field: FrontParams,
     let weights=max(vec4(0.0),1.0-abs(vec4(0.0,1.0,2.0,3.0)-age));
     let horizon=1.0-smoothstep(0.70*field.span.w,field.span.w,distance);
     // 6 f(1-f) integrates to one through the depth of a full column.
-    return dot(ages,weights)*6.0*f*(1.0-f)*horizon;
+    let radius_xy=(source.xy-field.plume.xy-f*field.lag.xy)*field.plume.z;
+    let supply=smoothstep(0.0,1.0,1.0-dot(radius_xy,radius_xy));
+    return dot(ages,weights)*6.0*f*(1.0-f)*horizon*supply;
 }
 
 struct SourceParcel {
@@ -74,11 +78,11 @@ fn air_id(id:vec3<u32>,deep:vec3<u32>,size:vec3<u32>)->vec3<u32>{
     return vec3(linear%size.x,(linear/size.x)%size.y,linear/(size.x*size.y));
 }
 fn air_uv(p:vec3<f32>,field:FrontParams)->vec3<f32>{
-    let xz=(p.xz+field.air.xy)/AIR_WIDTH;
+    let xz=(p.xz+field.air.xy)/field.overturn.x;
     return vec3(xz.x,(p.y-field.air.z)*field.air.w,xz.y);
 }
 fn air_point(uv:vec3<f32>,field:FrontParams)->vec3<f32>{
-    let xz=uv.xz*AIR_WIDTH;
+    let xz=uv.xz*field.overturn.x;
     return vec3(xz.x,field.air.z+uv.y/max(1e-8,field.air.w),xz.y);
 }
 fn air_segment(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams,limit:f32)->vec2<f32>{
@@ -91,7 +95,7 @@ fn air_segment(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams,limit:f32)->vec2
 fn intervals(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams)->vec4<f32>{
     var deep=front_interval(origin,ray,field);
     if field.minimum.w==0.0 || deep.x>=deep.y {deep=vec2(field.span.w,0.0);}
-    var air=air_segment(origin,ray,field,0.5*AIR_WIDTH);
+    var air=air_segment(origin,ray,field,0.5*field.overturn.x);
     if air.x>=air.y {air=vec2(field.span.w,0.0);}
     // First hit, final exit, and the empty interval between the two
     // ranges if disjoint. A single interval has no gap before its end.
@@ -101,7 +105,7 @@ fn intervals(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams)->vec4<f32>{
 }
 fn fading(p:vec3<f32>, field:FrontParams)->f32{
     // Use the nearest period of shallow light around the observer.
-    let radius=length(p.xz-field.lift.xy)/AIR_WIDTH;
+    let radius=length(p.xz-field.lift.xy)/field.overturn.x;
     return 1.0-smoothstep(0.38,0.5,radius);
 }
 

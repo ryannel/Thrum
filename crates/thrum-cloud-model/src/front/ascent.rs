@@ -31,7 +31,7 @@ impl Ascent {
         // Dry parcel cooling relative to its dew point is about 8 K/km.
         // On saturation latent heating reduces the lapse rate. Assume a
         // fixed moist rate here, and mix out the anomaly over a finite depth.
-        let base = (air.temperature - air.dew_point) * METRES_PER_K;
+        let base = air.base();
         // A narrow updraft mixes in a larger fraction of its surroundings
         // per metre. Approximate the evaporative cooling of that air from
         // the humidity deficit. These are closure coefficients, not a

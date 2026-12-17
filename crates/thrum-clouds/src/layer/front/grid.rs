@@ -32,6 +32,7 @@ pub(super) const EXTRA_GROUPS: u32 =
 pub(super) struct Grid {
     pub low: [f32; 3],
     pub span: [f32; 3],
+    period: f32,
 }
 
 impl Grid {
@@ -45,6 +46,7 @@ impl Grid {
             std::array::from_fn(|i| (hi[i] - lo[i]) * 2.0 / f64::from(SIZE[i] - 4));
         Self {
             low: std::array::from_fn(|i| (lo[i] - padding[i]) as f32),
+            period: MixedLayer::PERIOD as f32,
             span: std::array::from_fn(|i| (hi[i] - lo[i] + 2.0 * padding[i]) as f32),
         }
     }
@@ -53,10 +55,10 @@ impl Grid {
         clippy::cast_possible_truncation,
         reason = "a bounded shallow support crosses at most one periodic seam per axis"
     )]
-    fn shallow_tiles(p: &SourceParcel, mut visit: impl FnMut(usize)) {
+    fn shallow_tiles(&self, p: &SourceParcel, mut visit: impl FnMut(usize)) {
         let range = |axis: usize| {
             let width = SHALLOW_TILES[axis].cast_signed();
-            let unit = width as f32 / MixedLayer::PERIOD as f32;
+            let unit = width as f32 / self.period;
             let radius = 1.0 / p.inverse[axis];
             let begin = ((p.centre[axis] - radius) * unit).floor() as i32;
             let end = ((p.centre[axis] + radius) * unit).floor() as i32;
@@ -76,7 +78,7 @@ impl Grid {
 
     fn visit(&self, p: &SourceParcel, shallow: bool, visit: impl FnMut(usize)) {
         if shallow {
-            Self::shallow_tiles(p, visit);
+            self.shallow_tiles(p, visit);
         } else {
             self.tiles(p, visit);
         }
@@ -131,6 +133,8 @@ pub(super) struct Parameters {
     pub air: [f32; 4],
     pub upper: [f32; 4],
     pub lag: [f32; 4],
+    pub plume: [f32; 4],
+    pub overturn: [f32; 4],
     pub lift: [f32; 4],
     pub occupied: [[f32; 4]; 2],
 }
@@ -166,7 +170,10 @@ impl Bins {
         clippy::cast_possible_truncation,
         reason = "caps bound the radii, tile count and source count below u32::MAX"
     )]
-    pub(super) fn fill(&mut self, grid: Grid, frame: Option<&FrontFrame>) {
+    pub(super) fn fill(&mut self, mut grid: Grid, frame: Option<&FrontFrame>) {
+        if let Some(layer) = frame.and_then(FrontFrame::mixed_layer) {
+            grid.period = layer.period() as f32;
+        }
         self.sources.clear();
         // One sounding supplies a common condensation height and fall
         // vector. Leave the ice path disabled above the entire domain.

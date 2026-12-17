@@ -8,9 +8,27 @@ const SITES: usize = (LANES * LANES) as usize;
 const HEADS: usize = 3;
 const PERIOD: f64 = 36_864.0;
 
+/// A moist, convecting layer lifted above the surface inversion.
+/// Dry air below need not share its humidity or steering wind.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ElevatedLayer {
+    /// Lower edge of the mixed air above the ground datum, metres.
+    pub altitude: f64,
+    /// Height from that edge to its inversion, metres.
+    pub depth: f64,
+    /// Temperature minus dew point at the lower edge, kelvins.
+    pub deficit: f64,
+    /// Kinematic buoyancy flux, m²/s³.
+    pub buoyancy: f64,
+    /// Mean wind relative to the advected column, local horizontal m/s.
+    pub wind: [f64; 2],
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Supply {
-    depth: f64,
+    limits: [f64; 2],
+    period: f64,
+    moisture: f64,
     velocity: f64,
     steering: [f64; 2],
     thermals: Vec<Thermal>,
@@ -35,11 +53,12 @@ pub struct MixedLayer {
     origin: [f64; 3],
     limits: [f64; 2],
     rise: f64,
+    period: f64,
     parcels: Vec<Parcel>,
 }
 
 impl MixedLayer {
-    /// Horizontal period in each local axis, metres.
+    /// Maximum horizontal period in each local axis, metres.
     pub const PERIOD: f64 = PERIOD;
     /// Maximum simultaneous supports in a period, before wrapping.
     pub const MAX_PARCELS: usize = SITES * HEADS;
@@ -54,13 +73,18 @@ impl MixedLayer {
         self.limits
     }
 
+    /// Horizontal extent of this repeating layer, metres.
+    pub fn period(&self) -> f64 {
+        self.period
+    }
+
     /// Characteristic upward travel of the fine structure since the weather epoch, metres.
     pub fn rise(&self) -> f64 {
         self.rise
     }
 
     /// Active supports in local coordinates. Each horizontal centre lies
-    /// in [0, PERIOD). The support may extend through a periodic boundary.
+    /// within one period. The support may extend through a periodic boundary.
     pub fn parcels(&self) -> &[Parcel] {
         &self.parcels
     }
@@ -73,7 +97,7 @@ impl MixedLayer {
         for p in &self.parcels {
             let mut point = local;
             for i in [0, 2] {
-                point[i] -= PERIOD * ((point[i] - p.centre[i]) / PERIOD).round();
+                point[i] -= self.period * ((point[i] - p.centre[i]) / self.period).round();
             }
             peak = peak.max(p.at(point));
         }
@@ -90,23 +114,62 @@ impl Front {
     /// Refuses depths outside 400..=3600 m or above the sounding cap, and
     /// buoyancy fluxes outside 0..=0.04 m²/s³.
     pub fn with_mixed_layer(mut self, depth: f64, flux: f64) -> Result<Self, Error> {
-        let ascent = &self.cells[0].ascent;
-        if !(400.0..=3600.0).contains(&depth) || depth > ascent.cap || !(0.0..=0.04).contains(&flux)
+        let base = self.air.base();
+        if !(400.0..=3600.0).contains(&depth)
+            || depth > self.air.cap
+            || !(0.0..=0.04).contains(&flux)
         {
             return Err(Error::Invalid);
         }
         self.supply = None;
-        if flux == 0.0 || depth <= ascent.base {
+        if flux == 0.0 || depth <= base {
             return Ok(self);
         }
         // Deardorff velocity and convective turnover time. The depth
         // is the inversion of the undisturbed mixed layer. The front
         // can force deeper ascent to the sounding's separate upper cap.
+        let fraction = f64::midpoint(base, depth) / self.air.cap;
+        let steering = self.shear.map(|v| v * fraction);
+        Ok(self.convection([base, depth], depth, flux, steering, PERIOD))
+    }
+
+    /// Mix an elevated layer. Replaces surface mixing and preserves the
+    /// independently advected ice and convective line.
+    ///
+    /// # Errors
+    /// Rejects an inverted layer, unsupported wind, humidity, depth or flux.
+    pub fn with_elevated_layer(mut self, air: ElevatedLayer) -> Result<Self, Error> {
+        let top = air.altitude + air.depth;
+        if !(0.0..self.air.cap).contains(&air.altitude)
+            || top > self.air.cap
+            || !(200.0..=3600.0).contains(&air.depth)
+            || !(0.0..=60.0).contains(&air.deficit)
+            || !(0.0..=0.04).contains(&air.buoyancy)
+            || !air.wind.iter().all(|v| v.abs() <= 60.0)
+        {
+            return Err(Error::Invalid);
+        }
+        self.supply = None;
+        let base = air.altitude + air.deficit * super::ascent::METRES_PER_K;
+        if base >= top || air.buoyancy == 0.0 {
+            return Ok(self);
+        }
+        // Typical cell separation scales with the depth of the overturning air.
+        let period = (2.1 * f64::from(LANES) * air.depth).clamp(12288.0, PERIOD);
+        Ok(self.convection([base, top], air.depth, air.buoyancy, air.wind, period))
+    }
+
+    fn convection(
+        mut self,
+        limits: [f64; 2],
+        depth: f64,
+        flux: f64,
+        steering: [f64; 2],
+        period: f64,
+    ) -> Self {
         let velocity = (depth * flux).cbrt();
         let turnover = depth / velocity;
-        let fraction = f64::midpoint(ascent.base, depth) / ascent.cap;
-        let steering = self.shear.map(|v| v * fraction);
-        let separation = PERIOD / f64::from(LANES);
+        let separation = period / f64::from(LANES);
         let mut thermals = Vec::with_capacity(SITES);
         for i in 0..LANES * LANES {
             let rand = |stream: u32| random(self.seed, i as usize, stream + 110);
@@ -123,7 +186,7 @@ impl Front {
             let bearing = tau * rand(4);
             let (s, c) = bearing.sin_cos();
             thermals.push(Thermal {
-                centre: [u * PERIOD, v * PERIOD],
+                centre: [u * period, v * period],
                 radius,
                 vigour,
                 phase: rand(5),
@@ -132,12 +195,14 @@ impl Front {
             });
         }
         self.supply = Some(Supply {
-            depth,
+            limits,
+            period,
+            moisture: smooth((limits[1] - limits[0]) / depth * 2.0),
             velocity,
             steering,
             thermals,
         });
-        Ok(self)
+        self
     }
 
     pub(super) fn sample_layer(&self, state: &State, layer: &mut MixedLayer) {
@@ -146,22 +211,24 @@ impl Front {
             layer.origin = [0.0; 3];
             layer.limits = [0.0; 2];
             layer.rise = 0.0;
+            layer.period = 0.0;
             return;
         };
         let time = state.time();
         let [nx, nz] = self.normal;
         let [u, v] = supply.steering;
         let [dx, dz] = state.travel();
-        let base = self.cells[0].ascent.base;
-        let column = supply.depth - base;
+        let [base, top] = supply.limits;
+        let column = top - base;
         layer.origin = [
             self.origin[0] + dx + (nz * u + nx * v) * time,
             self.origin[1],
             self.origin[2] + dz + (nz * v - nx * u) * time,
         ];
-        layer.limits = [base, supply.depth];
+        layer.limits = supply.limits;
+        layer.period = supply.period;
         layer.rise = supply.velocity * time;
-        let moisture = smooth(column / supply.depth * 2.0) * smooth(state.parameters().coverage);
+        let moisture = supply.moisture * smooth(state.parameters().coverage);
         if moisture == 0.0 {
             return;
         }
@@ -190,7 +257,7 @@ impl Front {
                 }
                 let r = site.radius * width * (0.48 + 0.52 * lift);
                 let [x, z] = std::array::from_fn(|j| {
-                    (site.centre[j] + side * site.offset[j]).rem_euclid(PERIOD)
+                    (site.centre[j] + side * site.offset[j]).rem_euclid(supply.period)
                 });
                 let ry = 0.77 * height;
                 layer.parcels.push(Parcel {

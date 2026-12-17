@@ -151,7 +151,7 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
         // storm at this world position in the nearest period.
         let local=air_point((vec3<f32>(at)+0.5)/vec3<f32>(other),storm);
         let xz=local.xz-storm.air.xy;
-        let here=xz+AIR_WIDTH*round((storm.lift.xy-xz)/AIR_WIDTH);
+        let here=xz+storm.overturn.x*round((storm.lift.xy-xz)/storm.overturn.x);
         point=vec3(here.x,local.y,here.y);
     } else {
         c=textureLoad(bank,id,0).rgb;

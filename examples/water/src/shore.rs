@@ -673,9 +673,9 @@ fn walk_controls(
 }
 
 pub(crate) fn weather_walk(
+    site: Site,
     pass: crate::clouds::passage::Passage,
 ) -> Result<SurveyScene, Box<dyn Error>> {
-    let site = pass.site();
     let (map, rating) = bed::prepare(site, None).map_err(|e| format!("{e:?}"))?;
     from_map(
         site,

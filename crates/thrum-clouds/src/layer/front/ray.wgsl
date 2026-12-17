@@ -346,7 +346,20 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
         let drift=source.xy+vec2(-axis.y,axis.x)*curl.x+axis*curl.y;
         let filament=drift-axis*dot(drift,axis)*stretch;
         let fine=textureSampleLevel(billows,periodic_filter,vec3(filament/4450.0,0.08*source.z),mip);
-        let clumps=smoothstep(0.28,0.83,0.63*swirl.r+0.37*fine.r);
+        var clumps=smoothstep(0.28,0.83,0.63*swirl.r+0.37*fine.r);
+        if storm.plume.w>0.0 {
+            // Small convection within a thin cold layer. The energy
+            // bearing rolls scale with depth, and the fall streak still
+            // follows the integrated shear. Filter below one sample.
+            let cell=storm.upper.w*1.6;
+            let turn=source.xy+(swirl.ag-0.5)*cell;
+            let uv=vec3(turn/(8.0*cell),0.041*source.z);
+            let level=max(0.0,log2(max(1.0,width)*f32(textureDimensions(billows,0).x)/(8.0*cell)));
+            let head=textureSampleLevel(billows,periodic_filter,uv,level);
+            let crest=smoothstep(0.45,0.72,0.62*head.a+0.38*head.r);
+            let visible=1.0-smoothstep(0.3,1.2,width/cell);
+            clumps=mix(clumps,2.1*crest,visible*storm.plume.w);
+        }
         let contribution=wet*mix(2.0*clumps,1.0,smoothstep(1200.0,4000.0,step_h));
         total+=contribution;
         moment+=distance*contribution;

@@ -9,6 +9,7 @@ use super::{Bed, Site};
 use glam::Vec3;
 mod forest;
 mod hills;
+mod pass;
 mod stand;
 mod stones;
 
@@ -112,6 +113,16 @@ impl Mesh {
         self.land(site, bed);
         self.woodland(site, bed);
         self.horizon(site);
+        self.finish(pose)
+    }
+
+    pub(super) fn high_pass(pose: super::ShorePose) -> Baked {
+        let mut mesh = Self::default();
+        mesh.massif();
+        mesh.finish(pose)
+    }
+
+    fn finish(mut self, pose: super::ShorePose) -> Baked {
         let mut groups = super::groups::groups(&self.vertices, &mut self.indices);
         let mut records = vec![pose];
         self.append_stand(&mut records, &mut groups);

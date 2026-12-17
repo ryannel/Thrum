@@ -10,11 +10,42 @@ const BANDS: usize = 4;
 const SINK: f64 = 0.4;
 type Modes = [[f64; 2]; BANDS];
 
+/// An upper moist patch carried by the mean wind of the ice layer.
+/// Coordinates and shear are in the column's horizontal axes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IceFeed {
+    /// Centre relative to the column at time zero, metres.
+    pub centre: [f64; 2],
+    /// Distance from the centre to dry air, metres.
+    pub radius: f64,
+    /// Depth through which ice can survive before sublimating, metres.
+    pub depth: f64,
+    /// Potential ice water path at the centre, grams per square metre.
+    pub water_path: f64,
+    /// Top minus bottom wind across this layer, metres per second.
+    /// The sounding specifies the wind at the middle of this layer.
+    pub shear: [f64; 2],
+    /// Kinematic buoyancy flux within the layer, m²/s³.
+    pub buoyancy: f64,
+}
+
+/// Instantaneous source region in the moving frame of the crystal heads.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct IcePlume {
+    /// Current centre in horizontal metres, relative to the top wind.
+    pub centre: [f64; 2],
+    /// Radius of the advected supply, metres.
+    pub radius: f64,
+    /// Overturning speed as a fraction of overturning plus fall speeds.
+    pub mixing: f64,
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Source {
     depth: f64,
     peak: f64,
     modes: Arc<[Modes]>,
+    feed: Option<IceFeed>,
 }
 
 /// A field of ice falling from the cap into the drier air beneath it.
@@ -26,6 +57,7 @@ pub struct Cirrus {
     depth: f64,
     peak: f64,
     lag: [f64; 2],
+    plume: Option<IcePlume>,
     releases: Vec<[u8; 4]>,
 }
 
@@ -56,6 +88,11 @@ impl Cirrus {
         self.lag
     }
 
+    /// Finite moisture source, if the upper air is horizontally bounded.
+    pub fn plume(&self) -> Option<IcePlume> {
+        self.plume
+    }
+
     /// Periodic source strengths at 1/8, 3/8, 5/8 and 7/8 of a fall
     /// time ago, in that order. Row-major, X first, 255 is saturated.
     pub fn releases(&self) -> &[[u8; 4]] {
@@ -70,6 +107,15 @@ impl Cirrus {
     pub(super) fn concentration(&self, [x, y, z]: [f64; 3]) -> f64 {
         let f = -y / self.depth;
         if !(0.0..1.0).contains(&f) || self.releases.is_empty() {
+            return 0.0;
+        }
+        // At release the centre was closer to the top wind by half
+        // the shear times the age. Subtract that from the f² lag.
+        let supply = self.plume.map_or(1.0, |p| {
+            let at = |v: f64, i: usize| (v - p.centre[i] + self.lag[i] * f * (f - 1.0)) / p.radius;
+            smooth(1.0 - at(x, 0).powi(2) - at(z, 1).powi(2))
+        });
+        if supply == 0.0 {
             return 0.0;
         }
         let locate = |p: f64, lag: f64| {
@@ -88,7 +134,7 @@ impl Cirrus {
         };
         let a = mix(sample(ix, iz), sample(ix + 1, iz), u);
         let b = mix(sample(ix, iz + 1), sample(ix + 1, iz + 1), u);
-        4.0 * f * (1.0 - f) * mix(a, b, v) / 255.0
+        supply * 4.0 * f * (1.0 - f) * mix(a, b, v) / 255.0
     }
 }
 
@@ -123,13 +169,12 @@ impl Front {
     /// Refuses layers thicker than 3 km or half the sounding, depths below
     /// 100 m, and optical depths outside the thin-cloud range (0 to 1).
     pub fn with_cirrus(mut self, depth: f64, optical_depth: f64) -> Result<Self, Error> {
-        let cell = &self.cells[0];
-        if !(100.0..=3000.0_f64.min(cell.ascent.cap * 0.5)).contains(&depth)
+        if !(100.0..=3000.0_f64.min(self.air.cap * 0.5)).contains(&depth)
             || !(0.0..=1.0).contains(&optical_depth)
         {
             return Err(Error::Invalid);
         }
-        let peak = optical_depth * cell.frozen_cap;
+        let peak = optical_depth * self.air.frozen_cap();
         self.ice = (peak > 0.0).then(|| {
             let modes = (0..SIDE * SIDE)
                 .map(|id| {
@@ -138,8 +183,39 @@ impl Front {
                     })
                 })
                 .collect();
-            Source { depth, peak, modes }
+            Source {
+                depth,
+                peak,
+                modes,
+                feed: None,
+            }
         });
+        Ok(self)
+    }
+
+    /// Feed a finite ice layer with a prescribed water path. A warm cap
+    /// leaves the upper air clear. Replaces any ambient cirrus.
+    ///
+    /// # Errors
+    /// Requires a stratified column. Refuses unsupported profiles. Accepts up to 24 g/m²
+    /// of ice, a 1 to 500 km radius and the depth range of [Self::with_cirrus].
+    pub fn with_ice_feed(mut self, feed: IceFeed) -> Result<Self, Error> {
+        if !self.cells.is_empty()
+            || !(1_000.0..=500_000.0).contains(&feed.radius)
+            || !(0.0..=24.0).contains(&feed.water_path)
+            || !(0.0..=0.04).contains(&feed.buoyancy)
+            || !feed.centre.iter().all(|v| v.abs() <= 1e6)
+            || !feed.shear.iter().all(|v| v.abs() <= 40.0)
+        {
+            return Err(Error::Invalid);
+        }
+        // Equivalent spherical ice radius of 40 microns, density
+        // 917 kg/m³ and geometric optics efficiency of two.
+        let optical_depth = 3.0 * 0.001 * feed.water_path / (2.0 * 917.0 * 40e-6);
+        self = self.with_cirrus(feed.depth, optical_depth)?;
+        if let Some(source) = &mut self.ice {
+            source.feed = Some(feed);
+        }
         Ok(self)
     }
 
@@ -152,9 +228,11 @@ impl Front {
         ice.releases.clear();
         // Detrained ice travels with this air even when there is no
         // surrounding layer of cirrus.
-        let cap = self.cells[0].ascent.cap;
+        let cap = self.air.cap;
         let [nx, nz] = self.normal;
-        let [u, v] = self.shear;
+        let feed = self.ice.as_ref().and_then(|s| s.feed);
+        let half = feed.map_or([0.0; 2], |m| m.shear.map(|v| 0.5 * v));
+        let [u, v] = [self.shear[0] + half[0], self.shear[1] + half[1]];
         let [dx, dz] = state.travel();
         let t = state.time();
         ice.origin = [
@@ -162,6 +240,14 @@ impl Front {
             self.origin[1] + cap,
             self.origin[2] + dz + t * (nz * v - nx * u),
         ];
+        ice.plume = feed.map(|m| {
+            let speed = (m.buoyancy * m.depth).cbrt();
+            IcePlume {
+                centre: std::array::from_fn(|i| m.centre[i] - half[i] * t),
+                radius: m.radius,
+                mixing: speed / (speed + SINK),
+            }
+        });
         let Some(source) = &self.ice else {
             ice.depth = 0.0;
             ice.peak = 0.0;
@@ -173,7 +259,11 @@ impl Front {
         ice.peak = source.peak;
         let coverage = smooth(state.parameters().coverage);
         // Integral of the velocity deficit in a linear shear profile.
-        ice.lag = self.shear.map(|s| s * 0.5 * source.depth * fall / cap);
+        ice.lag = if feed.is_some() {
+            half.map(|s| s * fall)
+        } else {
+            self.shear.map(|s| s * 0.5 * source.depth * fall / cap)
+        };
         if coverage == 0.0 {
             return;
         }
@@ -191,7 +281,14 @@ impl Front {
                 for ([a, b], [s, c]) in modes.iter().zip(phase) {
                     lift += a * s + b * c;
                 }
-                (255.0 * coverage * smooth((lift + 0.05) / 0.47)).round() as u8
+                let deposit = if feed.is_some() {
+                    // A saturated core feeds ice over the intervening
+                    // downdrafts too. Subsidence still opens holes.
+                    smooth((lift + 0.42) / 0.57)
+                } else {
+                    smooth((lift + 0.05) / 0.47)
+                };
+                (255.0 * coverage * deposit).round() as u8
             })
         }));
     }

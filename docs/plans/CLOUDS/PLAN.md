@@ -9,12 +9,14 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Next comparison across weather types
 
-The [tower and squall](../../CAPTURE.md#weather-passages) run on Metal and
-Chrome. Complete [passages 3 to 8](DESIGN.md#cloud-and-weather-transition-tests)
+The [tower, squall, veil and crossing winds](../../CAPTURE.md#weather-passages)
+share the passage runner. Complete [passages 5 to 8](DESIGN.md#cloud-and-weather-transition-tests)
 on the coast, in the valley and at the high pass. Record the control and a
 second seed for each, plus walks and the solar comparisons. Check the
 shelf under the isolated tower, the diffuse detached ice, bands near
-the obscured Sun and the sharp change in light at the coast. Record
+the obscured Sun and the sharp change in light at the coast. Check the
+scale and spacing of the high cloudlets, the sparse middle clumps and the
+visibility of the solar disc through thin ice. Record
 missing capabilities before tuning. These scenes alone cannot qualify
 the existing work packages.
 
