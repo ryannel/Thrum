@@ -769,8 +769,8 @@
           "ask": "Is each case launched through the Mac window's host as a person would launch it, with only the adapter's offer of ray queries, the device request's failure and the adapter's recipe facts injected, and do the first two cases differ in `THRUM_RECIPE` alone?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/WP6.2-launch.json",
           "verdict": "",
           "review": ""
         },
@@ -780,7 +780,7 @@
           "inspect": "From the same capture session as WP6.4, frames captured with the opt-in selection as the record's launch line gives it: no recipe named and no other ray selection. The capture's own report is beside them and reads the Apple tile recipe, `ray-query` enabled, `Traced` with the penumbra, lamp shadows off and ambient occlusion by the screen-space method; frames under any other report are not judged. `fixed` stills at the route's noon and low-Sun stops, whole and as native-size crops of a contact point, a grazing slope, a prop's base and a balloon's shadow edge. Consecutive `realtime` frames at rest at one stop, as native-size crops of the widest penumbra. The numbered `realtime` frames WP4.4 asks for around a moving balloon's shadow.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md#wp63--opt-in-as-launched-wp63-opt-in",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md#wp63-opt-in-as-launched-wp63-opt-in",
           "verdict": "",
           "review": ""
         },
@@ -790,7 +790,7 @@
           "inspect": "One capture pass on the final build, shared with WP6.3, with the capture's own report of the resolved recipe, of every ray request and of the occlusion method, and the names of the frame's passes, beside the frames: `fixed` stills at the route's stops at noon, at a low Sun, at dusk and at night, and `realtime` sequences of the route with the numbered frames WP4.4 and WP5.5 ask for, judged by those items' lists. The report names traced as the occlusion method, and the frame's pass names hold none of the screen-space occlusion passes that WP6.3's session records. How dark a contact is beside WP6.3's frames is not judged.",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md#wp64--every-effect-together-wp64-every-effect",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md#wp64-every-effect-together-wp64-every-effect",
           "verdict": "",
           "review": ""
         },

@@ -460,6 +460,7 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
                  ("route-passes", "realtime", None, None, exit_store)]
         if config == "wp64-every-effect":
             takes[2:2] = [("dusk-contact", "fixed", 17.9, contact, exit_store),
+                          ("night-contact", "fixed", 0, contact, exit_store),
                           ("night-lamps", "fixed", 0, lamp_eye, lamp_store)]
         reports = {}
         for name, mode, solar, pose, store in takes:

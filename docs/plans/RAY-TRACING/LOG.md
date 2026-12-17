@@ -326,3 +326,17 @@
   Extended `ray_admission_gpu` with `QueryLimits` and a dropped candidate (`resize_scene_surface_if(..., || false)`)
   preserving accepted GPU query answers, and added a `float1` probe ray to `ray_instances_gpu`; both passed on Metal.
   [WP9 evidence](../../../.orchestrate/evidence/RAY-TRACING/WP9/README.md#review-fix)
+- 2026-12-17 WP6 on the final build `e8ed2a3145`, Apple M3 Max Metal. Verified: the cross-target fix for
+  `ray_lamp_shadow_gpu` (lead's task, landed `6157e1ddb`); WP6.2's six window launches all pass, after
+  `resolve_ray_structure` was changed to name `MissingRayQuery` before the recipe (a Mac that cannot trace
+  had reported `UnsupportedRecipe`, against `docs/RAY-TRACING.md`); WP6.1's record was retaken and passes
+  `ray_tracing_cost.py check`; WP6.3 and WP6.4 were recaptured in one session; WP6.6 passes. Found and fixed:
+  traced occlusion at the half extent lit contact pixels with no same-surface history tap as bright speckles
+  (also present in the `e2df3ab888` captures). Fixed captures now wait for a settled history, after one
+  still was taken before the terrain was installed. Probably true, not proven: every paired difference trips
+  the tripwire, the penumbra carries it, and its span grew from the `e2df3ab888` record while `Maps` stayed
+  level; the cause needs a Metal system trace. WP6.5 still needs the awake built-in display.
+  [WP6.1 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md) ·
+  [WP6.2](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.2-launch.json) ·
+  [WP6.3 & WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md) ·
+  [handoff](../../../.orchestrate/evidence/RAY-TRACING/WP6-handoff.md)
