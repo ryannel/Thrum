@@ -489,8 +489,18 @@ The four-byte texture upload per
 site also applies to the lowest quality setting. This adds one filtered
 texture and uses the existing dispatches and transport attachments.
 
+Convert the liquid fraction into visible extinction with
+[the droplet cross section](https://repository.library.noaa.gov/view/noaa/51447/noaa_51447_DS2.pdf#page=2)
+3 L / (2 ρ rₑ). Use 1000 kg/m³ for water density, 0.20 g/m³ for liquid
+water content at the dense end of the filtered volume and 10 µm for
+effective radius. The resulting coefficient is 0.030 per metre. These
+are representative values for the reduced model. [Measurements in
+trade-wind cumulus](https://doi.org/10.1029/2009GL038257) show how radius
+and dilution vary within real clouds. The parcel model does not resolve
+the droplet spectrum. Keep the assumed water content out of the rain budget.
+
 In the separate anvil volume use an extinction coefficient of
-0.009 × 0.45 × *q* × (0.12 + 0.88 × *q*) per metre for ice fraction *q*. Take
+0.00405 × *q* × (0.12 + 0.88 × *q*) per metre for ice fraction *q*. Take
 the greater of liquid and ice extinction where they overlap. This reduced
 model leaves a thin tail as the anvil spreads. In the previous version, using
 the liquid threshold for sparse ice and adding noise to its concentration
@@ -561,10 +571,14 @@ approximation](https://gmd.copernicus.org/preprints/3/99/2010/gmdd-3-99-2010.pdf
 Use its third and eighth powers to broaden two further terms. These effective
 orders, their path factors and weights are approximations. The phase functions
 are evaluated once per ray. In a thin liquid margin some photons escape before
-another scattering event. Estimate the chance of interaction over a 340 m
-segment from the mean of the local amount and resolved density. Weight the
-higher orders by this probability. This adds one exponential per occupied
-sample and uses the existing reads. Keep direct light at the rim.
+another scattering event. Estimate a local optical depth τ over a 340 m
+chord from the mean of the liquid fraction and resolved density. For a
+uniform Poisson path, the probability of at least two earlier collisions
+is 1 − (1 + τ) exp(−τ). Apply it to the third order. Each collision retains
+a fraction *g* of the first angular moment on average. Summing this
+persistence over the same Poisson distribution gives exp(−(1 − *g*) τ).
+Weight the diffuse lobe by the fraction lost. Ice keeps its own full
+higher orders. Neither bound dims the unscattered incident beam.
 
 The volume and the view use the same smooth liquid extinction curve. A perturbation
 by broad billows opens pockets before computing light. Warp the small-scale texture
@@ -576,9 +590,23 @@ lobe. A bright strip in backlight and rounded tops still need attention.
 
 The shortest segment also sees the variation inside a filtered cell. At a view
 sample compare the extinction here with that along the Sun, up and down.
-Apply the change in optical depth to the cached beam, and a ratio of diffuse
-transmissions to the two hemispheres. The latter uses the mean of the filtered
-density and the current fine density as the reference for the short segment.
+Use the mean of the filtered density and the fine density as the
+reference. Fill the 55 m before the first cached solar segment with local
+extinction and apply the exponential change in optical depth along the beam.
+The diffuse probes use reciprocal transmission T = 1 / (1 + k τ).
+A change Δτ therefore gives T / (1 + k T Δτ), bounded above by one. For
+the sky blend match the slope at zero optical depth. Applying an exponential
+to these paths instead produces bright holes below dense cloud.
+
+These changes use the same textures and probes. The local solar interval
+and the additional scattering order each cost one exponential in the
+cloud. Two reciprocal corrections replace two exponentials. Denser
+cloud can end the ray sooner. The [paired Metal timings](../../../.orchestrate/evidence/CLOUDS/sky-16/optics-31.md)
+include a run in which the full timed span still exceeded 33.3 ms.
+Compare [the turn towards the shelf in Chrome](../../../.orchestrate/evidence/CLOUDS/sky-16/chrome-sunset-31h.mp4)
+with [the descending Sun on Metal](../../../.orchestrate/evidence/CLOUDS/sky-16/metal-dusk-31i.mp4).
+The two takes use different weather speeds and camera paths.
+
 After separating rain, bound the largest positive perturbation possible in
 the filtered liquid. For a liquid fraction at most 0.06 the detail ramp
 is at most 3 × (0.05 / 0.33)². Even with maximum noise the perturbed

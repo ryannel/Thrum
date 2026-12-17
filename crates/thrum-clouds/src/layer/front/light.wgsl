@@ -28,7 +28,7 @@ fn ice_shadow(point:vec3<f32>) -> f32 {
 fn coarse_sigma(sample: vec3<f32>) -> f32 {
     let amount = max(sample.r, sample.g*0.68);
     let cloud=max(liquid_extinction(sample.r),ice_extinction(sample.g));
-    return 0.009 * cloud + sample.b * (1.0-amount) * RAIN_SIGMA;
+    return WATER_SIGMA * cloud + sample.b * (1.0-amount) * RAIN_SIGMA;
 }
 
 // Both the deep and shallow source are water. In a shared cell use
@@ -46,8 +46,8 @@ fn field_sigma(point:vec3<f32>)->f32{
 
 fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
     var depth = 0.0;
-    var step = 190.0;
-    var distance = 55.0;
+    var step = SUN_STEP;
+    var distance = SUN_OFFSET;
     for (var i=0u;i<13u && depth<42.0;i++) {
         depth += field_sigma(point + ray*(distance+0.5*step))*step;
         distance += step;
@@ -62,7 +62,7 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
 // decays more slowly than the unscattered beam.
 fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
     var path=0.0;
-    var stride=235.0;
+    var stride=SKY_STEP;
     var distance=0.0;
     var near=0.0;
     for(var i=0u;i<7u && path<33.0;i++){
@@ -71,7 +71,8 @@ fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
         distance+=stride;
         stride*=1.53;
     }
-    return 0.74/(1.0+0.21*path)+0.26/(1.0+0.67*near);
+    return SKY_LONG_WEIGHT/(1.0+DIFFUSE_LONG*path)
+          +(1.0-SKY_LONG_WEIGHT)/(1.0+DIFFUSE_SHORT*near);
 }
 
 fn sky_access(point:vec3<f32>)->f32 {
@@ -106,7 +107,7 @@ fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
     let down=normalize(direction);
     var depth=0.0;
     var distance=0.0;
-    var step=168.0;
+    var step=GROUND_STEP;
     for(var i=0u;i<5u && distance<path && depth<8.0;i++){
         let span=min(step,path-distance);
         depth+=field_sigma(point+down*(distance+0.5*span))*span;
@@ -119,8 +120,8 @@ fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
     let uv=(world-storm.receiver.xy)/storm.receiver.z;
     let edge=max(abs(uv.x-0.5),abs(uv.y-0.5));
     let tau=textureSampleLevel(ground_depth,linear_clamp,uv,0.0).r;
-    let reflected=mix(1.0/(1.0+0.21*tau),sky,smoothstep(0.40,0.5,edge));
-    return reflected/(1.0+0.67*depth);
+    let reflected=mix(1.0/(1.0+DIFFUSE_LONG*tau),sky,smoothstep(0.40,0.5,edge));
+    return reflected/(1.0+DIFFUSE_SHORT*depth);
 }
 
 fn ground_access(point:vec3<f32>,sky:f32)->f32 {
@@ -166,7 +167,7 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
         let tau=towards_light(point,storm.sun.xyz);
         var high=0.0;
         if tau<42.0 {high=ice_shadow(point);}
-        beam=exp(-0.15*(tau+high));
+        beam=exp(-BEAM_RATE*(tau+high));
         access=sky_access(point);
     }
     // Filter the light weighted by the local mass. Clear neighbours must

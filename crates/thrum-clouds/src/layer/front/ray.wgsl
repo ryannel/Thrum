@@ -23,6 +23,12 @@ fn sample_bank(p:vec3<f32>) -> vec4<f32> {
     return textureSampleLevel(lit,field_filter,frontal_uv(p,storm),0.0);
 }
 
+// Invert T = 1 / (1 + k*tau), add k*delta to its denominator
+// and clamp the corrected depth at zero. At T=0 this stays zero.
+fn diffuse_path(t:f32, correction:f32)->f32{
+    return t/max(t,1.0+t*correction);
+}
+
 fn phase_hg(g:f32, mu:f32) -> f32 {
     let v=max(0.001,1.0+g*g-2.0*g*mu);
     return 0.07957747*(1.0-g*g)*inverseSqrt(v*v*v);
@@ -104,6 +110,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     // directionality is lost. Evaluate each normalised phase once per ray.
     // Two lobes with a shortwave mean cosine of 0.8505. Use the
     // third and eighth powers of that moment for broader orders.
+    let cosine=0.955*0.90+0.045*(-0.20);
     let phase=0.955*phase_hg(0.90,mu)+0.045*phase_hg(-0.20,mu);
     let secondary=0.74*phase_hg(0.615,mu);
     let diffuse=0.48*phase_hg(0.274,mu);
@@ -225,30 +232,37 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 // The broad calculation already includes the local column.
                 // Replace its optical thickness by the directed neighbour's
                 // value. This ratio is one in a homogeneous medium.
-                let sigma=0.009*(1.0-ice);
+                let sigma=WATER_SIGMA*(1.0-ice);
                 // Estimate unresolved diffuse attenuation about the mean of
                 // the filtered path density and the local water sample.
                 let broad=0.5*(liquid_extinction(liquid)+water_mass);
                 if direct>0.01 {
-                    let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,liquid,detail,large.r,lod);
-                    let delta=190.0*sigma*(toward-cloud_mass);
-                    beam_path=min(1.0,direct*exp(-0.15*delta));
+                    let toward=neighbor_mass(flow,uvw,storm.sun.xyz*(SUN_OFFSET+0.5*SUN_STEP),liquid,detail,large.r,lod);
+                    let delta=SUN_STEP*sigma*(toward-broad);
+                    beam_path=min(1.0,direct*exp(-BEAM_RATE*delta));
                 }
-                let up=neighbor_mass(flow,uvw,vec3(0.0,117.5,0.0),liquid,detail,large.r,lod);
-                let down=neighbor_mass(flow,uvw,vec3(0.0,-84.0,0.0),liquid,detail,large.r,lod);
-                let top=0.67*235.0*sigma;
-                let bottom=0.67*168.0*sigma;
-                skylight=min(1.0,sky_view*exp(top*(broad-up)));
-                bounce=min(1.0,bounce*exp(bottom*(broad-down)));
+                let up=neighbor_mass(flow,uvw,vec3(0.0,0.5*SKY_STEP,0.0),liquid,detail,large.r,lod);
+                let down=neighbor_mass(flow,uvw,vec3(0.0,-0.5*GROUND_STEP,0.0),liquid,detail,large.r,lod);
+                // The sky stores a blend of short and long paths.
+                // Match its first derivative at zero optical depth.
+                let sky_rate=SKY_LONG_WEIGHT*DIFFUSE_LONG+(1.0-SKY_LONG_WEIGHT)*DIFFUSE_SHORT;
+                skylight=diffuse_path(sky_view,sky_rate*SKY_STEP*sigma*(up-broad));
+                bounce=diffuse_path(bounce,DIFFUSE_SHORT*GROUND_STEP*sigma*(down-broad));
             }
-            let beam=pow(beam_path,6.66667);
-            // Higher orders need a second scattering event before a
-            // photon escapes the thinning edge. Estimate that probability
-            // across a short path in the surrounding condensed water.
-            let escape=exp(-0.009*340.0*mix(liquid,water_mass,0.50));
-            let retention=1.0-escape*(1.0-ice);
-            let scattered=retention*(secondary*pow(beam_path,3.8)+diffuse*beam_path)
-                        +0.014*sqrt(beam_path);
+            // Fill the interval before the cached Sun path with
+            // the local extinction. It affects every scattering order.
+            beam_path*=exp(-BEAM_RATE*WATER_SIGMA*SUN_OFFSET*cloud_mass);
+            let beam=pow(beam_path,1.0/BEAM_RATE);
+            // The third-order lobe needs two earlier collisions.
+            // Approximate that probability on a short uniform chord.
+            // Near-forward events deflect little. For the diffuse tail
+            // use the probability of losing directional memory instead.
+            let tau=WATER_SIGMA*340.0*mix(liquid,water_mass,0.50);
+            let liquid_share=1.0-ice;
+            let twice=1.0-liquid_share*(1.0+tau)*exp(-tau);
+            let retention=1.0-liquid_share*exp(-(1.0-cosine)*tau);
+            let scattered=twice*secondary*pow(beam_path,3.8)
+                         +retention*diffuse*beam_path+0.014*sqrt(beam_path);
             lit_cloud=solar*(beam*phase+scattered)
                         +ambient*(0.038+(0.48+0.34*retention)*skylight*sqrt(skylight)+0.035*altitude)
                         +lower*(backscatter*bounce);
@@ -273,7 +287,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let replaced=resolved_length(bounds.x+span)-resolved_length(bounds.x);
             rain*=max(0.0,1.0-replaced/span);
         }
-        let sigma=0.009*cloud_mass+RAIN_SIGMA*rain;
+        let sigma=WATER_SIGMA*cloud_mass+RAIN_SIGMA*rain;
         if sigma<=0.0 { continue; }
         let lit_rain=ambient*(0.18+0.55*sky_view)+solar*phase*direct*0.42;
         let rain_share=clamp(RAIN_SIGMA*rain/sigma,0.0,1.0);
