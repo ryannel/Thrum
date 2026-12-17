@@ -80,10 +80,13 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     if mixture.y>0.0 {
         let swept=ice_coordinates(point,storm);
-        let tuft=textureSampleLevel(billows,periodic_filter,swept/13300.0,0.0);
-        let fibres=textureSampleLevel(billows,periodic_filter,(swept+480.0*(tuft.agb-0.5))/6100.0,0.0);
+        let cell=storm.span.xyz/vec3<f32>(size);
+        let width=length(cell*vec3(1.0,1.65,1.0))*f32(textureDimensions(billows,0).x)/3.0;
+        let lod=max(vec2(0.0),log2(width/vec2(13300.0,6100.0)));
+        let tuft=textureSampleLevel(billows,periodic_filter,swept/13300.0,lod.x);
+        let fibres=textureSampleLevel(billows,periodic_filter,(swept+480.0*(tuft.agb-0.5))/6100.0,lod.y);
         let broken=0.63*tuft.r+0.37*fibres.r;
-        mixture.y=clamp(mixture.y+0.74*smoothstep(0.0,0.26,mixture.y)*(broken-0.55),0.0,1.0);
+        mixture.y=clamp(mixture.y*(1.0+1.45*(broken-0.52)),0.0,1.0);
     }
     // Reserve room for the lower light path in the lighting volume.
     // Interpolate the rain fraction after accounting for occupied water.

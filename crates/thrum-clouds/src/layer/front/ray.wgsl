@@ -9,11 +9,14 @@
 @group(2) @binding(8) var phases: texture_3d<f32>;
 @group(2) @binding(9) var air_light: texture_3d<f32>;
 
+@group(2) @binding(10) var ice_heads: texture_2d<f32>;
+
 struct Passage {
     light: vec3<f32>,
     transmission: f32,
     distance: f32,
     thermal: f32,
+    ice: f32,
 }
 
 fn sample_bank(p:vec3<f32>) -> vec4<f32> {
@@ -74,7 +77,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let ray=frontal_direction(direction,storm);
     let bounds=intervals(origin,ray,storm);
     let end=min(limit,bounds.y);
-    var total=Passage(vec3(0.0),1.0,0.0,0.0);
+    var total=Passage(vec3(0.0),1.0,0.0,0.0,0.0);
     if end<=bounds.x {return total;}
     let bank=box_interval(origin,ray,storm.occupied[0].xyz,storm.occupied[1].xyz,end);
     let valid=storm.minimum.w>0.0 && bank.x<bank.y;
@@ -170,22 +173,25 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
         let uvw=flow+vec3(380.0,152.0,60.8)*(large.agb-0.5);
         let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
-        var breakup=liquid_variation(large.r,small);
-        var ice=0.0;
+        let breakup=liquid_variation(large.r,small);
+        var liquid=field.r;
+        var frozen=0.0;
         if !thermal && p.y>storm.phases.w && field.r>0.0 {
             // Liquid towers can protrude through the spreading ice.
-            // Only use the stretched texture in the exposed anvil.
             let parts=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0);
-            ice=clamp((0.68*parts.g-parts.r)/field.r,0.0,1.0);
-            if ice>0.001 {
-                let strand=textureSampleLevel(billows,periodic_filter,ice_coordinates(p,storm)/3900.0,0.0);
-                breakup=mix(breakup,strand.r,ice);
+            liquid=min(liquid,parts.r);
+            if parts.g>0.0 {
+                let extent=length(ice_axes(ray,storm.outflow.xy))*span;
+                let coverage=sqrt(extent*extent+2.0*width*width)/3.0;
+                let level=max(0.0,log2(coverage*texels_per_metre.y*(3120.0/3900.0)));
+                let strand=textureSampleLevel(billows,periodic_filter,ice_coordinates(p,storm)/3900.0,level);
+                frozen=ice_extinction(parts.g)*(1.0+1.3*(strand.r-0.52));
             }
         }
-        // A larger water core mixes across a smaller fraction of its
-        // width. Keep the highest contrast on the partially mixed edge.
-        let detail=(0.84+0.42*(1.0-ice)*(1.0-field.r))*smoothstep(0.0,0.26,field.r);
-        let cloud_mass=cloud_density(field.r,breakup,detail);
+        let detail=(0.84+0.42*(1.0-liquid))*smoothstep(0.0,0.26,liquid);
+        let water_mass=cloud_density(liquid,breakup,detail);
+        let cloud_mass=max(water_mass,frozen);
+        let ice=frozen/max(1e-6,cloud_mass);
         if rain>0.001 {
             // Follow the same sloping characteristic as the deposited
             // shaft. At every height recover the point of release.
@@ -216,14 +222,14 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let sigma=0.009*(1.0-ice);
             // Estimate unresolved diffuse attenuation about the mean of
             // the filtered path density and the local water sample.
-            let broad=0.5*(smoothstep(0.072,0.73,field.r)+cloud_mass);
+            let broad=0.5*(smoothstep(0.072,0.73,liquid)+water_mass);
             if direct>0.01 {
-                let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,field.r,detail,large.r,lod);
+                let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,liquid,detail,large.r,lod);
                 let delta=190.0*sigma*(toward-cloud_mass);
                 beam_path=min(1.0,direct*exp(-0.15*delta));
             }
-            let up=neighbor_mass(flow,uvw,vec3(0.0,117.5,0.0),field.r,detail,large.r,lod);
-            let down=neighbor_mass(flow,uvw,vec3(0.0,-84.0,0.0),field.r,detail,large.r,lod);
+            let up=neighbor_mass(flow,uvw,vec3(0.0,117.5,0.0),liquid,detail,large.r,lod);
+            let down=neighbor_mass(flow,uvw,vec3(0.0,-84.0,0.0),liquid,detail,large.r,lod);
             let top=0.67*235.0*sigma;
             let bottom=0.67*168.0*sigma;
             skylight=min(1.0,sky_view*exp(top*(broad-up)));
@@ -245,4 +251,62 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     }
     total.distance=weight/max(1e-8,1.0-total.transmission);
     return total;
+}
+
+// Sheet of fall streaks. The coarse source evolves on the CPU. Short
+// waves along the characteristic are filtered out as the footprint grows.
+fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank:Passage)->Passage{
+    if storm.lag.z<=0.0 {return bank;}
+    let origin=frontal_position(camera,storm);
+    let ray=frontal_direction(direction,storm);
+    let clip=ice_interval(origin,ray,storm,min(limit,storm.span.w));
+    if clip.x>=clip.y || (bank.transmission<=0.0001 && clip.x>bank.distance) {return bank;}
+    let count=select(3u+u32(storm.detail.w),4u,coarse);
+    let step=(clip.y-clip.x)/f32(count);
+    let step_h=step*length(ray.xz);
+    let radius=length(storm.lag.xy);
+    let axis=storm.lag.xy/max(1.0,radius);
+    let stretch=radius/(radius+910.0);
+    let width=select(clip.y/f32(max(1u,cloud.active_extent.y)),0.022*clip.y,coarse);
+    let mip=max(0.0,log2(max(1.0,width)*f32(textureDimensions(billows,0).x)/6200.0));
+    var total=0.0;
+    var moment=0.0;
+    for(var i=0u;i<count;i++){
+        let distance=clip.x+(f32(i)+0.5)*step;
+        let source=ice_origin(origin+ray*distance,storm);
+        let wet=ice_density(source,distance,storm,ice_heads,periodic_filter);
+        if wet<=0.0 {continue;}
+        // Wind shear stretches the smaller eddies in the direction
+        // of the trail. The broad generating region stays coherent.
+        let swirl=textureSampleLevel(billows,periodic_filter,vec3(source.xy/35000.0,0.14*source.z),0.0);
+        let drift=source.xy+1750.0*(swirl.gb-0.5);
+        let filament=drift-axis*dot(drift,axis)*stretch;
+        let fine=textureSampleLevel(billows,periodic_filter,vec3(filament/4450.0,0.08*source.z),mip);
+        let clumps=smoothstep(0.28,0.83,0.63*swirl.r+0.37*fine.r);
+        let contribution=wet*mix(2.0*clumps,1.0,smoothstep(1200.0,4000.0,step_h));
+        total+=contribution;
+        moment+=distance*contribution;
+    }
+    if total<=0.0 {return bank;}
+    let distance=moment/total;
+    let depth=total*step*storm.lag.z/storm.upper.w;
+    let through=exp(-depth);
+    let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
+    let phase=0.74*phase_hg(0.78,mu)+0.26*phase_hg(-0.15,mu);
+    let beam=exp(-0.5*depth*abs(ray.y)/max(0.04,storm.sun.y));
+    let direct=sun_irradiance(camera+direction*distance);
+    let ice=direct*(beam*phase+0.009)+0.60*sky_incident();
+
+    // Split the high layer around the bank's opacity-weighted
+    // distance. Retain the same combined optical depth as they cross.
+    let bank_scale=exp(-depth*clamp((bank.distance-clip.x)/(clip.y-clip.x),0.0,1.0));
+    let weight=(1.0-bank_scale)+bank.transmission*(bank_scale-through);
+    let transmitted=bank.transmission*through;
+    let range=(bank_scale*(1.0-bank.transmission)*bank.distance+weight*distance)/max(1e-8,1.0-transmitted);
+    return Passage(bank_scale*bank.light+weight*ice,transmitted,range,bank_scale*bank.thermal,weight);
+}
+
+fn weather_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool)->Passage{
+    let bank=storm_trace(camera,direction,limit,0.5,coarse);
+    return ice_trace(camera,direction,limit,coarse,bank);
 }

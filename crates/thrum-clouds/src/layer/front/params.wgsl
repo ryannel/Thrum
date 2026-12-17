@@ -9,9 +9,34 @@ struct FrontParams {
     outflow: vec4<f32>,   // weighted stretch axis and relative ice travel
     phases: vec4<f32>,    // rain drift XZ, inverse fall height, ice lower bound
     air: vec4<f32>,       // local air minus line XZ, bottom and inverse depth
+    upper: vec4<f32>,     // shift to cap wind frame XZ, top and depth
+    lag: vec4<f32>,       // trailing ice offset XZ, peak optical depth, inverse period
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
 }
+// The same sheared column is used for viewing and for attenuation of
+// sunlight. Sample a crystal's release point at its earlier release time.
+fn ice_interval(origin: vec3<f32>, ray: vec3<f32>, field: FrontParams, limit:f32) -> vec2<f32> {
+    let inv=select(-1.0,1.0,ray.y>=0.0)/max(abs(ray.y),1e-7);
+    let at=(field.upper.z-origin.y)*inv;
+    let leave=(field.upper.z-field.upper.w-origin.y)*inv;
+    return vec2(max(0.0,min(at,leave)),min(limit,max(at,leave)));
+}
+fn ice_origin(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
+    let f=clamp((field.upper.z-point.y)/max(1.0,field.upper.w),0.0,1.0);
+    return vec3(point.xz+field.upper.xy+field.lag.xy*(f*f),f);
+}
+fn ice_density(source:vec3<f32>, distance:f32, field: FrontParams,
+               heads:texture_2d<f32>, filtering:sampler) -> f32 {
+    let ages=textureSampleLevel(heads,filtering,source.xy*field.lag.w,0.0);
+    let f=source.z;
+    let age=clamp(f*4.0-0.5,0.0,3.0);
+    let weights=max(vec4(0.0),1.0-abs(vec4(0.0,1.0,2.0,3.0)-age));
+    let horizon=1.0-smoothstep(0.70*field.span.w,field.span.w,distance);
+    // 6 f(1-f) integrates to one through the depth of a full column.
+    return dot(ages,weights)*6.0*f*(1.0-f)*horizon;
+}
+
 struct SourceParcel {
     centre: vec4<f32>,
     inverse: vec4<f32>,
@@ -82,11 +107,20 @@ fn fading(p:vec3<f32>, field:FrontParams)->f32{
 
 // The same wind moves the ice lobe and combs its filaments. Projecting
 // onto the weighted axis scales only the along-wind coordinate.
-fn ice_coordinates(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
-    let wind=field.outflow.xy;
-    let air=point.xz-field.outflow.zw;
-    let fibres=air-wind*dot(air,wind);
+fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
+    let fibres=point.xz-wind*dot(point.xz,wind);
     return vec3(fibres.x,point.y*1.65,fibres.y);
+}
+
+// Represent ice in units of the dense liquid optical coefficient.
+// Retain a continuous thin tail as the anvil spreads and dries out.
+fn ice_extinction(ice:f32)->f32{
+    return 0.45*ice*(0.12+0.88*ice);
+}
+
+fn ice_coordinates(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
+    let shift=field.outflow.zw;
+    return ice_axes(point-vec3(shift.x,0.0,shift.y),field.outflow.xy);
 }
 
 // Advection in the local frame. Shear varies across the column. Vertical

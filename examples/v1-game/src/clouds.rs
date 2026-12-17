@@ -522,6 +522,7 @@ pub(crate) fn front_sky(
         },
     )
     .and_then(|line| line.with_mixed_layer(1950.0, 0.004))
+    .and_then(|line| line.with_cirrus(1600.0, 0.38))
     .map_err(|e| e.to_string())?;
     let sky = shade.into_front(front).map_err(|e| e.to_string())?;
     Ok(Box::new(sky))

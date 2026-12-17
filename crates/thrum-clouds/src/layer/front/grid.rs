@@ -129,6 +129,8 @@ pub(super) struct Parameters {
     pub outflow: [f32; 4],
     pub phases: [f32; 4],
     pub air: [f32; 4],
+    pub upper: [f32; 4],
+    pub lag: [f32; 4],
     pub lift: [f32; 4],
     pub occupied: [[f32; 4]; 2],
 }

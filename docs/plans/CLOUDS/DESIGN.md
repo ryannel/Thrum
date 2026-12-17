@@ -333,6 +333,59 @@ in one traversal of occupied height intervals before aerial perspective and
 composition. Test for double lighting, seams, disconnected low cloud and false
 shadows. Check cost by repeating the isolated bank camera path.
 
+### High cloud before and after the crossing
+
+`Front::with_cirrus` adds an upper source of ice. It can occupy otherwise clear
+air after the line has passed. The inputs are a layer depth *D* below the cap
+and the peak vertical optical depth of a continuously full column. Use the same
+temperature response as the anvil and the committed coverage. A warm cap, zero
+coverage or zero optical depth supplies no ice. The valley uses 1600 m and
+0.38, the sea 1850 m and 0.42. These are prescribed atmospheric conditions.
+
+The [WMO account of wind shear](https://cloudatlas.wmo.int/en/identifying-clouds.html)
+describes trails that lag their heads as the wind decreases with height.
+For cap height *H*, change in horizontal velocity *U* between surface and cap,
+and constant settling speed *v*, a crystal at fraction *f* of the descent was
+released *fD/v* seconds earlier. The velocity deficit grows linearly from zero.
+Its integral is *U(fD)²/(2Hv)* metres. Subtract the accumulated surface wind
+and the cap flow, then add this lag to find the point of release. Reversing
+the shear reverses the trail. The model uses a representative 0.4 m/s. Real
+[terminal speeds vary with the ice](https://journals.ametsoc.org/view/journals/atsc/57/7/1520-0469_2000_057_0916_cctv_2.0.co_2.xml).
+
+A seeded field with four spatial scales describes regions of ascent. Each
+scale has its own cycle in units of fall time. Precompute the two coefficients
+of each cycle at the 32 × 32 sites of a periodic 131.072 km region. This uses
+64 KiB shared across copies of a front. Each sample evaluates four ages,
+the midpoints of equal intervals across the fall. The CPU query and GPU use
+the same 4096 bytes of source strengths. Interpolate in age and across
+neighbouring sites. The query returns the coarse ice fraction with vertical
+profile 4 × *f* × (1 − *f*). Multiplying by 1.5 normalises the profile's integral
+for optical depth. These sources approximate ice generation and sublimation.
+There is no water delivery to the ground.
+
+A separate height interval avoids extending the bank march through the gap
+between low and high clouds. Sample the Sun path three times, the sky cube
+four times and the player view four, five or seven times with increasing
+quality. The view and cube stretch small eddies along the shear. The Sun path
+uses the shared coarse field. Fade the last 30 percent of the 90 km range.
+Integrate the high cloud and the lower volumes separately and composite them
+by splitting the upper optical depth at the opacity-weighted distance of the
+other volumes. This approximates a ray where the anvil overlaps cirrus. Only the player view applies aerial perspective.
+Retain transmission and the opacity-weighted depth and contributions of the
+mixed layer and upper ice. One motion vector blends the travel of all three
+air masses according to the removed light. The four-byte texture upload per
+site also applies to the lowest quality setting. This adds one filtered
+texture and uses the existing dispatches and transport attachments.
+
+In the separate anvil volume use an extinction coefficient of
+0.009 × 0.45 × *q* × (0.12 + 0.88 × *q*) per metre for ice fraction *q*. Take
+the greater of liquid and ice extinction where they overlap. This reduced
+model leaves a thin tail as the anvil spreads. In the previous version, using
+the liquid threshold for sparse ice and adding noise to its concentration
+left a bright, regularly interrupted fringe on decaying lobes. Multiply
+the ice concentration by the filtered variation. Filter at the grid spacing
+during deposition and along the wind-stretched ray in the view.
+
 ### Cost and ownership
 
 Use a bounded parcel model and a fixed working set in the moving air frame. Evaluate the inexpensive
@@ -406,13 +459,13 @@ display how much of the upper hemisphere remains open.
 A separate ground projection writes the existing Sun optical-depth product. The sky-light cube
 and the depth-limited player view read the same filtered field. Only the player view takes the
 camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.
-The camera trace also records distance and the share of extinction due to
-shallow convection. Accumulate both as opacity-weighted moments so filtering with
+The camera trace also records distance and the shares of extinction due to
+shallow convection and cirrus. Accumulate opacity-weighted moments so filtering with
 an empty ray preserves the correct depth and drift. The compositor uses hardware
 linear filtering for continuous sky. A stopped neighbour switches it to a
 four-tap gather that excludes foreground stops. Over geometry use the nearest
-trace and test its depth against the full-resolution surface. The two travel
-vectors come from the last submitted origins of the mixed layer and the line.
+trace and test its depth against the full-resolution surface. The three travel
+vectors come from the last submitted origins of the mixed layer, upper wind and the line.
 A front can sweep across slower-moving air. A single vector per pixel still
 approximates vertical motion, shear and overlapping layers.
 

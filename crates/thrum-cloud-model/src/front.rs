@@ -2,9 +2,11 @@
 //! Integrate buoyant ascent in height once, then evaluate the resulting trajectories
 //! at the committed weather time. There is no view-dependent simulation or GPU readback.
 mod ascent;
+mod cirrus;
 mod mixed;
 mod outflow;
 
+pub use cirrus::Cirrus;
 pub use mixed::MixedLayer;
 mod parcels;
 mod roll;
@@ -50,6 +52,7 @@ const SPACING: f64 = 4_800.0;
 pub struct Front {
     seed: u32,
     supply: Option<mixed::Supply>,
+    ice: Option<cirrus::Source>,
     origin: [f64; 3],
     normal: [f64; 2],
     speed: f64,
@@ -114,6 +117,7 @@ pub struct Parcel {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrontFrame {
     layer: MixedLayer,
+    ice: Cirrus,
     origin: [f64; 3],
     normal: [f64; 2],
     parcels: Vec<Parcel>,
@@ -246,6 +250,7 @@ impl Front {
         Ok(Self {
             seed,
             supply: None,
+            ice: None,
             origin: pool.origin,
             normal,
             speed,
@@ -270,6 +275,7 @@ impl Front {
     pub fn frame(&self, state: &State) -> FrontFrame {
         let mut frame = FrontFrame {
             layer: MixedLayer::default(),
+            ice: Cirrus::default(),
             origin: self.origin,
             normal: self.normal,
             parcels: Vec::with_capacity(CELLS * parcels::PER_CELL),
@@ -291,6 +297,7 @@ impl Front {
         ];
         frame.normal = self.normal;
         self.sample_layer(state, &mut frame.layer);
+        self.sample_ice(state, &mut frame.ice);
         frame.parcels.clear();
         let controls = state.parameters();
         for cell in &self.cells {
@@ -316,6 +323,11 @@ impl FrontFrame {
         (!self.layer.parcels().is_empty()).then_some(&self.layer)
     }
 
+    /// Sheared upper ice, when present.
+    pub fn cirrus(&self) -> Option<&Cirrus> {
+        (!self.ice.releases().is_empty()).then_some(&self.ice)
+    }
+
     /// Active supports in the deep front only. A clear or expired line has none.
     pub fn parcels(&self) -> &[Parcel] {
         &self.parcels
@@ -338,6 +350,11 @@ impl FrontFrame {
             let origin = layer.origin();
             let [u, h, v] = std::array::from_fn(|i| world[i] - origin[i]);
             out[0] = layer.concentration([nz * u - nx * v, h, nx * u + nz * v]);
+        }
+        if let Some(ice) = self.cirrus() {
+            let origin = ice.origin();
+            let [u, h, v] = std::array::from_fn(|i| world[i] - origin[i]);
+            out[1] = ice.concentration([nz * u - nx * v, h, nx * u + nz * v]);
         }
         for parcel in &self.parcels {
             let density = parcel.at(local);

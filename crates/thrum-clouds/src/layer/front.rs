@@ -8,7 +8,7 @@ use super::{EnvironmentProducts, Uniform};
 use crate::{WeatherInput, noise::Noise};
 use bytemuck::Zeroable as _;
 use grid::{Bins, Grid, Parameters};
-use thrum_cloud_model::{Front, FrontFrame, State};
+use thrum_cloud_model::{Cirrus, Front, FrontFrame, State};
 use thrum_render::{
     atmosphere::GpuSunMapping,
     contribution::{
@@ -55,9 +55,16 @@ struct Kernel {
 struct Origins {
     line: [f32; 2],
     air: Option<[f32; 2]>,
+    ice: Option<[f32; 2]>,
 }
 
 impl Origins {
+    fn upper_drift(self, prior: Option<Self>) -> [f32; 4] {
+        self.ice
+            .zip(prior.and_then(|p| p.ice))
+            .map_or([0.; 4], |(a, b)| [a[0] - b[0], a[1] - b[1], 0., 0.])
+    }
+
     fn drift(self, prior: Option<Self>) -> [f32; 4] {
         let past = prior.unwrap_or(self);
         let [dx, dz] = self
@@ -90,6 +97,7 @@ struct Gpu {
     lighting: wgpu::Texture,
     shallow_density: wgpu::Texture,
     shallow_lighting: wgpu::Texture,
+    ice: wgpu::Texture,
     fill: Kernel,
     light: Kernel,
     shadow: Kernel,
@@ -302,6 +310,7 @@ impl Gpu {
         };
         vec![
             ("front condensate".into(), bytes(&self.density, 4)),
+            ("cirrus releases".into(), bytes(&self.ice, 4)),
             ("front lighting".into(), bytes(&self.lighting, 4)),
             (
                 "mixed layer".into(),
@@ -347,8 +356,9 @@ impl Gpu {
             self.field.as_ref().expect("sampled this state")
         });
         self.bins.fill(self.grid, sample);
-        let active = !self.bins.sources.is_empty();
-        if active {
+        let ice = sample.and_then(FrontFrame::cirrus);
+        let active = !self.bins.sources.is_empty() || ice.is_some();
+        if !self.bins.sources.is_empty() {
             self.queue
                 .write_buffer(&self.parcels, 0, bytemuck::cast_slice(&self.bins.sources));
         }
@@ -414,7 +424,39 @@ impl Gpu {
             lift = [nz * u - nx * v, nx * u + nz * v, layer.rise() as f32, 0.0];
         }
         lift[3] = self.bins.rain_top;
+        let mut upper = [0.0; 4];
+        let mut lag = [0.0; 4];
+        if let Some(layer) = ice {
+            let [ax, top, az] = layer.origin();
+            let u = x - ax as f32;
+            let v = z - az as f32;
+            upper = [
+                nz * u - nx * v,
+                nx * u + nz * v,
+                top as f32 - y,
+                layer.depth() as f32,
+            ];
+            let [lx, lz] = layer.lag();
+            lag = [
+                lx as f32,
+                lz as f32,
+                layer.optical_depth() as f32,
+                1.0 / Cirrus::PERIOD as f32,
+            ];
+            self.queue.write_texture(
+                self.ice.as_image_copy(),
+                bytemuck::cast_slice(layer.releases()),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(Cirrus::SIDE * 4),
+                    rows_per_image: Some(Cirrus::SIDE),
+                },
+                self.ice.size(),
+            );
+        }
         let params = Parameters {
+            upper,
+            lag,
             occupied: self.bins.occupied,
             air,
             lift,
@@ -462,10 +504,15 @@ impl Gpu {
                 + self.view.size()
                 + self.mapping.size()
                 + size_of_val(&self.bins.sources[..]) as u64
-                + size_of_val(&self.bins.indices[..]) as u64,
+                + size_of_val(&self.bins.indices[..]) as u64
+                + ice.map_or(0, |a| size_of_val(a.releases()) as u64),
         };
         let now = Origins {
             line: [x, z],
+            ice: ice.map(|a| {
+                let [u, _, v] = a.origin();
+                [u as f32, v as f32]
+            }),
             air: sample.and_then(FrontFrame::mixed_layer).map(|a| {
                 let [u, _, v] = a.origin();
                 [u as f32, v as f32]
@@ -474,6 +521,7 @@ impl Gpu {
         self.pending = active.then_some(now);
         let view = Uniform {
             drift: now.drift(self.previous),
+            heights: now.upper_drift(self.previous),
             temporal: [
                 u32::from(!frame.history_reset && self.previous.is_some()),
                 0,
@@ -505,12 +553,16 @@ mod tests {
         let a = Origins {
             line: [20.0, -60.0],
             air: Some([10.0, -10.0]),
+            ice: Some([-30., 5.]),
         };
         let b = Origins {
             line: [26.0, -42.0],
             air: Some([17.0, -11.0]),
+            ice: Some([-10., -4.]),
         };
         assert_eq!(a.drift(None), [0.0; 4]);
+        assert_eq!(b.upper_drift(Some(a)), [20., -9., 0., 0.]);
+        assert_eq!(b.upper_drift(Some(Origins { ice: None, ..a })), [0.; 4]);
         assert_eq!(b.drift(Some(a)), [7.0, -1.0, 6.0, 18.0]);
         assert_eq!(b.drift(Some(b)), [0.0; 4]);
         assert_eq!(

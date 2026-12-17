@@ -9,9 +9,26 @@
 @group(0) @binding(7) var air_light: texture_storage_3d<rgba8unorm, write>;
 @group(0) @binding(8) var ground_depth: texture_2d<f32>;
 
+@group(0) @binding(9) var ice_heads: texture_2d<f32>;
+
+fn ice_shadow(point:vec3<f32>) -> f32 {
+    if storm.lag.z<=0.0 || storm.sun.y<=0.0 {return 0.0;}
+    let clip=ice_interval(point,storm.sun.xyz,storm,storm.span.w);
+    if clip.x>=clip.y {return 0.0;}
+    let step=(clip.y-clip.x)/3.0;
+    var weight=0.0;
+    for(var i=0u;i<3u;i++){
+        let at=clip.x+(f32(i)+0.5)*step;
+        let release=ice_origin(point+storm.sun.xyz*at,storm);
+        weight+=ice_density(release,at,storm,ice_heads,periodic_filter);
+    }
+    return weight*step*storm.lag.z/storm.upper.w;
+}
+
 fn coarse_sigma(sample: vec3<f32>) -> f32 {
     let amount = max(sample.r, sample.g*0.68);
-    return 0.009 * smoothstep(0.072,0.73,amount) + sample.b * (1.0-amount) * 0.00067;
+    let cloud=max(smoothstep(0.072,0.73,sample.r),ice_extinction(sample.g));
+    return 0.009 * cloud + sample.b * (1.0-amount) * 0.00067;
 }
 
 // Both the deep and shallow source are water. In a shared cell use
@@ -146,7 +163,10 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     let rain=c.z*(1.0-water);
     let mass=water+rain;
     if mass>0.0 {
-        beam=exp(-0.15*towards_light(point,storm.sun.xyz));
+        let tau=towards_light(point,storm.sun.xyz);
+        var high=0.0;
+        if tau<42.0 {high=ice_shadow(point);}
+        beam=exp(-0.15*(tau+high));
         access=sky_access(point);
     }
     // Filter the light weighted by the local mass. Clear neighbours must
@@ -175,5 +195,6 @@ fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
             tau+=field_sigma(position)*step;
         }
     }
+    if tau<12.0 {tau+=ice_shadow(origin);}
     textureStore(shadow_field,id.xy,vec4(tau*storm.sun.w,0.0,0.0,0.0));
 }

@@ -52,6 +52,10 @@ impl Gpu {
         let cube = texture(&self.overlay);
         let transport = texture(&self.transport[0]);
         let depth = texture(&self.transport[1]);
+        let ice = graph.resources.len();
+        graph
+            .resources
+            .push((D::of_texture(&self.ice), S::Imported { initialized: true }));
         let noise = graph.resources.len();
         graph.resources.push(self.noise.resource());
         let mut buffer = |b: &wgpu::Buffer, kind| {
@@ -85,7 +89,13 @@ impl Gpu {
         ));
         graph.passes.push(compute(
             SHADOW,
-            vec![params.clone(), read(bank), read(shallow), write(ground)],
+            vec![
+                params.clone(),
+                read(bank),
+                read(shallow),
+                read(ice),
+                write(ground),
+            ],
         ));
         graph.passes.push(compute(
             LIGHT,
@@ -94,6 +104,7 @@ impl Gpu {
                 read(bank),
                 read(shallow),
                 read(ground),
+                read(ice),
                 write(lit),
                 write(bright),
             ],
@@ -112,6 +123,7 @@ impl Gpu {
                 read(bright),
                 read(bank),
                 self.noise.read(noise),
+                read(ice),
                 access(cube, A::StorageWrite, 6),
             ],
         ));
@@ -125,6 +137,7 @@ impl Gpu {
                 read(bright),
                 read(bank),
                 self.noise.read(noise),
+                read(ice),
                 write(transport),
                 write(depth),
             ],

@@ -15,7 +15,7 @@ fn weather_view(@builtin(global_invocation_id) id: vec3<u32>) {
         let surface=cloud.inverse_raster*vec4(screen,depth,1.0);
         end=distance(surface.xyz/surface.w,camera);
     }
-    let trace=storm_trace(camera,direction,end,0.5,false);
+    let trace=weather_trace(camera,direction,end,false);
     let opacity=1.0-trace.transmission;
     var light=trace.light;
     if opacity>0.0 {
@@ -23,8 +23,8 @@ fn weather_view(@builtin(global_invocation_id) id: vec3<u32>) {
         light=light*air.transmission+air.scatter*opacity;
     }
     textureStore(output_light,id.xy,0,vec4(light*environment_storage_scale(),trace.transmission));
-    // Opacity-weighted position and share of shallow convection stay
+    // Opacity-weighted position and separate shares of both layers stay
     // meaningful after linear filtering across neighbouring clear rays.
     let marker=select(0.0,1.0,depth>0.0);
-    textureStore(output_front,id.xy,0,vec4(trace.distance*0.001*opacity,opacity,trace.thermal,marker));
+    textureStore(output_front,id.xy,0,vec4(trace.distance*0.001*opacity,trace.ice,trace.thermal,marker));
 }

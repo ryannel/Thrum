@@ -21,6 +21,23 @@ fn buffer(device: &DeviceSite, name: &str, size: u64, usage: wgpu::BufferUsages)
     })
 }
 
+fn cirrus_texture(device: &DeviceSite) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("cirrus releases"),
+        size: wgpu::Extent3d {
+            width: super::Cirrus::SIDE,
+            height: super::Cirrus::SIDE,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    })
+}
+
 fn volume(
     device: &DeviceSite,
     label: &str,
@@ -135,7 +152,7 @@ fn propagate(
     params: &wgpu::Buffer,
     mid: &wgpu::TextureView,
     lit: &wgpu::TextureView,
-    shallow: [&wgpu::TextureView; 2],
+    layers: [&wgpu::TextureView; 3],
     filter: &wgpu::Sampler,
     repeat: &wgpu::Sampler,
     ground: &wgpu::Texture,
@@ -153,10 +170,11 @@ fn propagate(
             tex(1, mid),
             sampler(2, filter),
             tex(3, lit),
-            tex(5, shallow[0]),
+            tex(5, layers[0]),
             sampler(6, repeat),
-            tex(7, shallow[1]),
+            tex(7, layers[1]),
             tex(8, &ground),
+            tex(9, layers[2]),
         ],
     );
     let shadow = kernel(
@@ -169,8 +187,9 @@ fn propagate(
             buf(0, params),
             tex(1, mid),
             sampler(2, filter),
-            tex(5, shallow[0]),
+            tex(5, layers[0]),
             sampler(6, repeat),
+            tex(9, layers[2]),
             tex(4, &ground),
         ],
     );
@@ -238,12 +257,12 @@ fn field_kernels(
     parcels: &wgpu::Buffer,
     indices: &wgpu::Buffer,
     field: [&wgpu::TextureView; 2],
-    air: [&wgpu::TextureView; 2],
+    air: [&wgpu::TextureView; 3],
     noise: &Noise,
     ground: &wgpu::Texture,
 ) -> (Kernel, Kernel, Kernel, wgpu::Sampler) {
     let [mid, lit] = field;
-    let [shallow, bright] = air;
+    let [shallow, bright, ice] = air;
     let filter = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("cloud field"),
         mag_filter: wgpu::FilterMode::Linear,
@@ -271,7 +290,7 @@ fn field_kernels(
         params,
         mid,
         lit,
-        [shallow, bright],
+        [shallow, bright, ice],
         &filter,
         &noise.sampler,
         ground,
@@ -331,6 +350,8 @@ impl Sky {
         let transport = layer::prepare::transport_textures(device, capacity, false);
         let density = volume(device, "frontal condensate", SIZE);
         let lighting = volume(device, "frontal lighting", SIZE);
+        let ice = cirrus_texture(device);
+        let releases = ice.create_view(&wgpu::TextureViewDescriptor::default());
         let shallow_density = volume(device, "mixed layer condensate", grid::MIXED);
         let shallow_lighting = volume(device, "mixed layer light", grid::MIXED);
         let shallow = shallow_density.create_view(&wgpu::TextureViewDescriptor::default());
@@ -343,7 +364,7 @@ impl Sky {
             &parcels,
             &indices,
             [&mid, &lit],
-            [&shallow, &bright],
+            [&shallow, &bright, &releases],
             &noise,
             &ground,
         );
@@ -369,6 +390,12 @@ impl Sky {
             binding::uniform(5, Stage::COMPUTE, view.size()),
             shared_view(8),
             shared_view(9),
+            binding::texture(
+                10,
+                Stage::COMPUTE,
+                wgpu::TextureSampleType::Float { filterable: true },
+                View::D2,
+            ),
             texture_slot(6, View::D2Array, format),
             texture_slot(7, View::D2Array, format),
         ];
@@ -378,7 +405,7 @@ impl Sky {
         });
         let reflect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("front sky light"),
-            entries: &slots[..8],
+            entries: &slots[..9],
         });
         let targets = transport.each_ref().map(layer::stop_view);
         let entries = [
@@ -390,6 +417,7 @@ impl Sky {
             buf(5, &view),
             tex(8, &mid),
             tex(9, &bright),
+            tex(10, &releases),
             tex(6, &targets[0]),
             tex(7, &targets[1]),
         ];
@@ -423,7 +451,7 @@ impl Sky {
                 Some(&cube_layout),
                 Some(&reflect_layout),
             ],
-            &entries[..8],
+            &entries[..9],
         );
         let (compose, blend) = compose(surface, &view, &targets, &filter, &input);
         Ok((
@@ -444,6 +472,7 @@ impl Sky {
                 lighting,
                 shallow_density,
                 shallow_lighting,
+                ice,
                 fill,
                 light,
                 shadow,

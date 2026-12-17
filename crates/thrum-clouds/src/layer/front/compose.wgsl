@@ -39,7 +39,8 @@ fn sky_edge(grid:vec2<f32>)->Transport{
         light+=w*textureLoad(transport,at,0,0);
         total+=w;
     }
-    let norm=1.0/max(total,1e-6);
+    if total<=0.0 {return Transport(vec4(0.0,0.0,0.0,1.0),vec4(0.0));}
+    let norm=1.0/total;
     return Transport(light*norm,weights*norm);
 }
 
@@ -59,7 +60,7 @@ fn sky_edge(grid:vec2<f32>)->Transport{
         layer.weights=textureLoad(front,vec2<i32>(at),0,0);
         layer.light=textureLoad(transport,vec2<i32>(at),0,0);
     }
-    let opacity=layer.weights.y;
+    let opacity=1.0-layer.light.a;
     if opacity<=0.0 {discard;}
     let far=cloud.inverse_raster*vec4(uv*vec2(2.0,-2.0)+vec2(-1.0,1.0),0.0,1.0);
     let ray=normalize(far.xyz/far.w-view.camera.xyz);
@@ -72,8 +73,9 @@ fn sky_edge(grid:vec2<f32>)->Transport{
     if cloud.temporal.x!=0u {
         // The storm runs ahead of the surrounding air. Each occupied
         // part of the ray votes by its share of removed light.
-        let fraction=clamp(layer.weights.z/opacity,0.0,1.0);
-        let drift=mix(cloud.drift.zw,cloud.drift.xy,fraction);
+        let air=clamp(layer.weights.z/opacity,0.0,1.0);
+        let ice=clamp(layer.weights.y/opacity,0.0,1.0-air);
+        let drift=cloud.drift.zw*(1.0-air-ice)+cloud.drift.xy*air+cloud.heights.xy*ice;
         let previous=view.previous*vec4(point-vec3(drift.x,0.0,drift.y),1.0);
         let current=view.unjittered*vec4(point,1.0);
         if previous.w>0.0 && current.w>0.0 {

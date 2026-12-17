@@ -552,3 +552,148 @@ fn shallow_cloud_is_continuous_across_a_repeating_region_in_world_space() {
     }
     assert!(crossed > 0);
 }
+
+#[test]
+fn cirrus_ages_along_the_falling_crystals_and_tracks_the_upper_wind() {
+    let source = Front::new(
+        73,
+        AIR,
+        ColdPool {
+            direction: [-3.0, 4.0],
+            ..POOL
+        },
+    )
+    .unwrap()
+    .with_cirrus(1600., 0.4)
+    .unwrap();
+    let mut blown = State::new(
+        Parameters {
+            wind: [7., -3.],
+            ..state(0.).parameters()
+        },
+        2.,
+        0,
+    )
+    .unwrap();
+    blown.step(1, 1000.).unwrap();
+    let early = source.frame(&state(0.));
+    let later = source.frame(&blown);
+    let ice = later.cirrus().unwrap();
+    let head = early.cirrus().unwrap();
+    // In a quarter transit (1000 seconds, 400 m down), the
+    // earlier channel must describe the very same releases.
+    assert!(head.releases().iter().any(|a| a[0] != a[1]));
+    for (a, b) in head.releases().iter().zip(ice.releases()) {
+        assert_eq!(a[..3], b[1..]);
+    }
+    for (axis, component) in [0, 2].into_iter().enumerate() {
+        let travel = blown.travel()[axis] + 1000. * AIR.shear[axis];
+        assert!((ice.origin()[component] - head.origin()[component] - travel).abs() < 1e-8);
+    }
+    assert_eq!(later, source.frame(&blown));
+}
+
+#[test]
+fn high_ice_queries_follow_a_quadratic_trail_and_wrap() {
+    use thrum_cloud_model::Cirrus;
+    let line = Front::new(13, AIR, POOL)
+        .unwrap()
+        .with_cirrus(1600., 0.5)
+        .unwrap();
+    let field = line.frame(&state(6100.));
+    assert_eq!(field.parcels(), []);
+    let ice = field.cirrus().unwrap();
+    for (lag, velocity) in ice.lag().into_iter().zip(AIR.shear) {
+        assert!((lag - velocity * 1600. * 2000. / AIR.cap).abs() < 1e-8);
+    }
+    let size = f64::from(Cirrus::SIDE);
+    let step = Cirrus::PERIOD / size;
+    let [x, y, z] = ice.origin();
+    let [dx, dz] = ice.lag();
+    let mut occupied = 0;
+    for (index, row) in ice.releases().iter().enumerate().step_by(7) {
+        let id = u32::try_from(index).unwrap();
+        let px = x + (f64::from(id % Cirrus::SIDE) + 0.5) * step;
+        let pz = z + (f64::from(id / Cirrus::SIDE) + 0.5) * step;
+        for (f, &amount) in [0.125, 0.375, 0.625, 0.875].into_iter().zip(row) {
+            let at = [px - dx * f * f, y - ice.depth() * f, pz - dz * f * f];
+            let expected = 4. * f * (1. - f) * f64::from(amount) / 255.;
+            occupied += usize::from(amount > 0);
+            let even = field.concentrations(at).unwrap()[1];
+            let other = field
+                .concentrations([at[0] - Cirrus::PERIOD, at[1], at[2] + Cirrus::PERIOD])
+                .unwrap()[1];
+            assert!((even - expected).abs() < 1e-8 && (other - expected).abs() < 1e-8);
+        }
+    }
+    assert!(occupied > 20);
+    for altitude in [y + 0.01, y, y - ice.depth(), y - ice.depth() - 0.01] {
+        assert!(field.concentrations([x, altitude, z]).unwrap()[1].abs() < f64::EPSILON);
+    }
+}
+
+#[test]
+fn cirrus_respects_its_inputs_and_resets_the_frame() {
+    let line = Front::new(31, AIR, POOL).unwrap();
+    for (depth, tau) in [
+        (0., 1.),
+        (4000., 0.2),
+        (f64::NAN, 0.2),
+        (1400., 1.2),
+        (1400., -0.1),
+        (1400., f64::NAN),
+    ] {
+        assert!(line.clone().with_cirrus(depth, tau).is_err());
+    }
+    let source = line.clone().with_cirrus(1500., 0.25).unwrap();
+    let clear = State::new(
+        Parameters {
+            coverage: 0.,
+            ..state(0.).parameters()
+        },
+        2.,
+        0,
+    )
+    .unwrap();
+    let mut frame = source.frame(&state(500.));
+    let layer = frame.cirrus().unwrap();
+    assert!(layer.optical_depth() > 0. && layer.optical_depth() <= 0.25);
+    let half = State::new(
+        Parameters {
+            coverage: 0.5,
+            ..state(0.).parameters()
+        },
+        2.,
+        0,
+    )
+    .unwrap()
+    .with_initial_time(500.)
+    .unwrap();
+    let reduced = source.frame(&half);
+    let reduced = reduced.cirrus().unwrap();
+    assert_eq!(layer.origin(), reduced.origin());
+    assert!(layer.releases().iter().flatten().any(|&a| a > 128));
+    for (a, b) in layer
+        .releases()
+        .iter()
+        .flatten()
+        .zip(reduced.releases().iter().flatten())
+    {
+        assert!(b <= a && *b <= 128);
+    }
+    source.sample_into(&clear, &mut frame);
+    assert!(frame.cirrus().is_none());
+    source.sample_into(&state(500.), &mut frame);
+    assert_eq!(frame, source.frame(&state(500.)));
+    line.sample_into(&state(500.), &mut frame);
+    assert_eq!(frame, line.frame(&state(500.)));
+    let warm = Sounding {
+        lapse_rate: 1.0,
+        ..AIR
+    };
+    let air = Front::new(31, warm, POOL)
+        .unwrap()
+        .with_cirrus(1500., 0.25)
+        .unwrap();
+    assert!(air.frame(&state(0.)).cirrus().is_none());
+}
