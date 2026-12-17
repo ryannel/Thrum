@@ -9089,6 +9089,9 @@ rule-set identity, world digest or `SESSION` wire packets:
   and reported bounds remain in physical pixels. Without those metrics a 1600 × 900 replay of a 2× Mac
   window drew a half-size panel and routed a touch inside the button to the modal scrim. Older draws default
   to one pixel per point and zero insets.
+  The private renderer uses the immutable paint rows from each replay submission. Repainting the same
+  controls against a fresh router lost the focus highlight on a submitted button even with correct bounds.
+  A discarded draw can update the draft, while the previous submission still supplies the T−1 picture.
   At the selected tick reflow the most recently submitted controls if the requested viewport changed.
   Synthesize an initial interface only for headless histories. In a dropped-picture fixture an extra
   draw incorrectly routed Enter to the next button. A separate teleport fixture exposed a drift of

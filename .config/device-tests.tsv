@@ -979,6 +979,7 @@ thrum-engine	game::play::hosted::pictures::tests::png_wire_encoding_keeps_the_st
 thrum-engine	game::recording::live::active_assets::inspect_replays_the_running_catalog_after_a_refused_save	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::clock_control::only_a_profile_subscription_reads_the_rule_clock	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::retention::a_query_just_after_rotation_still_routes_against_the_submitted_menu	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
+thrum-engine	game::recording::live::retention::frozen_paint_keeps_the_submitted_focus_through_a_discarded_draw	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::reload::tests::removing_the_last_prefab_names_the_game_declaration	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/reload.rs
 thrum-engine	game::restart::tests::a_carried_offer_id_stays_dead_through_tool_restore	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/restart.rs
 thrum-engine	game::restart::tests::another_scene_with_the_same_short_name_is_not_the_entry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/restart.rs

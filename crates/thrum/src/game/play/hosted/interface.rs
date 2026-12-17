@@ -283,7 +283,7 @@ impl Display {
         clippy::cast_possible_truncation,
         reason = "record the same point-space insets as the touch sampler"
     )]
-    pub(in crate::game) fn recorded_layout(&self) -> Option<crate::game::screen_events::Layout> {
+    pub(super) fn recorded_layout(&self) -> Option<crate::game::screen_events::Layout> {
         let (scale, insets) = self.scale_and_insets();
         (scale != 1 || insets.iter().any(|&v| v != 0.0)).then(|| {
             crate::game::screen_events::Layout {

@@ -7,7 +7,7 @@ use crate::{
     Error, Result,
     game::{
         play::hosted::interface::Display,
-        screen_events::{Layout, Observation, ScreenEvent as Raw},
+        screen_events::{Observation, ScreenEvent as Raw},
     },
     scene::RuleTrace,
 };
@@ -21,7 +21,8 @@ struct Screen {
     endpoint: Option<[u32; 2]>,
     drew: bool,
     followed_character: Option<crate::Entity>,
-    submitted: Option<[u32; 2]>,
+    draft: Option<thrum_ui::PaintList>,
+    submitted: Option<thrum_ui::PaintList>,
     now: Duration,
     routes: Vec<Value>,
 }
@@ -113,8 +114,8 @@ impl Prepared {
             self.probe.as_deref(),
             &self.before,
         );
-        if let Some(Session::Frozen(layout)) = &mut game.trace_session {
-            *layout = self.screen.display.recorded_layout();
+        if let Some(Session::Frozen(paint)) = &mut game.trace_session {
+            *paint = self.screen.submitted.map(Box::new);
         }
         report
     }
@@ -195,6 +196,7 @@ impl Screen {
             endpoint: None,
             drew: false,
             followed_character: None,
+            draft: None,
             submitted: None,
             now: Duration::ZERO,
             routes: Vec::new(),
@@ -216,7 +218,8 @@ impl Screen {
         let page = game.runtime.latest().expect("published trace page");
         self.followed_character = game.camera_for_picture(&page, sample, dt, entering).1;
         self.drew = true;
-        self.display.draw_layout(game, self.extent, false)
+        self.draft = Some(self.display.draw_layout(game, self.extent, false)?);
+        Ok(())
     }
 
     fn picture(&mut self, game: &mut TestGame) -> Result {
@@ -234,7 +237,9 @@ impl Screen {
             game.submit_screen_interface();
         }
         self.display.submit_layout(self.now);
-        self.submitted = Some(self.extent);
+        if let Some(paint) = self.draft.take() {
+            self.submitted = Some(paint);
+        }
     }
 
     fn events(
@@ -332,8 +337,13 @@ impl Screen {
         if !self.drew {
             self.picture(game)?;
             Self::clear_requests(game);
-        } else if self.submitted.is_some_and(|size| size != self.extent) {
-            self.display.draw_layout(game, self.extent, true)?;
+        } else if self
+            .submitted
+            .as_ref()
+            .is_some_and(|paint| paint.extent != self.extent)
+        {
+            self.draft = None;
+            self.submitted = Some(self.display.draw_layout(game, self.extent, true)?);
             self.display.submit_layout(self.now);
         }
         Ok(split)
@@ -519,7 +529,7 @@ impl crate::TestSetup {
 pub(in crate::game) enum Session {
     Waiting(Box<(Option<Playback>, Assets)>),
     Before(Box<Prepared>),
-    Frozen(Option<Layout>),
+    Frozen(Option<Box<thrum_ui::PaintList>>),
 }
 
 fn unavailable() -> Error {
@@ -532,10 +542,10 @@ fn unavailable() -> Error {
 }
 
 impl TestGame {
-    pub(in crate::game) fn trace_layout(&self) -> Option<Layout> {
+    pub(in crate::game) fn trace_paint(&self) -> Option<&thrum_ui::PaintList> {
         match self.trace_session.as_ref()? {
-            Session::Before(query) => query.screen.display.recorded_layout(),
-            Session::Frozen(layout) => *layout,
+            Session::Before(query) => query.screen.submitted.as_ref(),
+            Session::Frozen(paint) => paint.as_deref(),
             Session::Waiting(_) => None,
         }
     }

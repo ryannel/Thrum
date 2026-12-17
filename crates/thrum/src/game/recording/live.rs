@@ -292,6 +292,56 @@ mod retention {
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     #[test]
+    fn frozen_paint_keeps_the_submitted_focus_through_a_discarded_draw() -> crate::Result {
+        use crate::{Game, RulesModule, Scene, Ui};
+        fn menu() -> Game {
+            Game::new("Focus")
+                .add(RulesModule::declared(
+                    module_path!(),
+                    "crate::game::recording::live::retention",
+                    Some("menu"),
+                    None,
+                    (None, None, "thrum", None),
+                ))
+                .scene(|scene: &mut Scene| {
+                    scene.each_frame(|mut ui: Ui<'_>| {
+                        ui.modal("Counter", |ui| {
+                            let _clicked = ui.button("Pick").clicked();
+                        });
+                    });
+                })
+        }
+        let mut game = menu().test()?;
+        game.start_recording()?;
+        game.screen().picture(true)?;
+        // Submitting the modal opens a focus scope. The next paint shows
+        // the highlight, but that picture never reaches the screen.
+        game.screen().picture(false)?;
+        game.step()?;
+        let mut replay = menu().open_recording(game.finish_recording().expect("recorded tick"))?;
+        replay.park_trace(crate::game::assets::Assets::default());
+        replay.prepare_trace(1, None, [640, 480])?;
+        let tints = |game: &crate::TestGame| {
+            game.trace_paint()
+                .expect("submitted rows")
+                .rows
+                .iter()
+                .map(|row| row.tint.map(f32::to_bits))
+                .collect::<Vec<_>>()
+        };
+        let before = tints(&replay);
+        replay.commit_trace()?;
+        let after = tints(&replay);
+        assert_eq!(before.len(), after.len());
+        assert_eq!(before.iter().zip(&after).filter(|(a, b)| a != b).count(), 1);
+        Ok(())
+    }
+
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    #[test]
     fn a_query_just_after_rotation_still_routes_against_the_submitted_menu() -> crate::Result {
         use crate::{Game, Recording, RulesModule, Scene, Screen, Ui};
         fn menu() -> Game {

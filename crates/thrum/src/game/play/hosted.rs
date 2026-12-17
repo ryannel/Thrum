@@ -1762,11 +1762,13 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn paint_list(&mut self, extent: [u32; 2]) -> Option<thrum_ui::PaintList> {
         let interface = self.interface.as_ref()?;
         let mut game = self.game.borrow_mut();
-        let mut interface = interface.borrow_mut();
         #[cfg(feature = "dev")]
         if game.frozen_trace() {
-            interface.replay_layout(extent, game.trace_layout());
+            // Only the replay's router saw these contacts. Repainting here
+            // would erase focus and pressed feedback, including at T-1.
+            return game.trace_paint().cloned();
         }
+        let mut interface = interface.borrow_mut();
         if game.recording.is_some()
             && let Some(layout) = interface.recorded_layout()
         {
@@ -1779,11 +1781,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
             .set_viewport(viewport_pts, insets_pts);
         game.sync_touch_bindings();
         let draft = game.screen.interface.borrow();
-        let groups = if game.frozen_trace() {
-            &draft.submitted
-        } else {
-            &draft.draft
-        };
+        let groups = &draft.draft;
         let modal = groups
             .iter()
             .any(|group| group.place == crate::frame::ui::Place::Modal);
