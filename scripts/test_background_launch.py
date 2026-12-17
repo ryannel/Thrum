@@ -1885,6 +1885,28 @@ for name in ("dep", "game"):
         env = dict(os.environ, THRUM_LEASE_BUILD_RUSTC=str(toolchain / "rustc"), FAKE_FRESH="0")
         return tmp, env, [sys.executable, "-c", self.FAKE_TOOL]
 
+    def test_switching_to_a_lease_keeps_cargos_compiler_input(self):
+        import lease_build
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, env, _ = self._lease_build_rig(tmp)
+            compiler = env[lease_build.REAL_RUSTC]
+            cargo = Path(compiler).with_name("cargo")
+            cargo.write_text('#!/usr/bin/env python3\nimport os\nprint(os.environ["RUSTC"])\n')
+            log = tmp / "builds.jsonl"
+            for mode in ("prebuild", "lease"):
+                client = lease_build.shim_env(env, mode, log)
+                self.assertNotEqual(client["RUSTC"], compiler)
+                # The tool resolves Cargo beside its compiler. Both a monitored
+                # build and the isolated rules lint must see the real compiler.
+                shim = Path(client["RUSTC"]).with_name("cargo")
+                for sub in ("build", "clippy"):
+                    observed = subprocess.check_output([shim, sub], env=client, text=True)
+                    self.assertEqual(observed.strip(), compiler)
+                selected = dict(client, RUSTC=str(tmp / "other-compiler"))
+                observed = subprocess.check_output([shim, "check"], env=selected, text=True)
+                self.assertEqual(observed.strip(), selected["RUSTC"])
+            self.assertEqual([row["subcommand"] for row in lease_build.rows(log)], ["build", "check"] * 2)
+
     def test_prebuild_stops_the_tool_after_its_build_and_the_guard_refuses_a_build_in_a_lease(self):
         import lease_build
         with tempfile.TemporaryDirectory() as tmp:

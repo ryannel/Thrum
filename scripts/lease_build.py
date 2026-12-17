@@ -16,7 +16,8 @@ build-only command. So:
 
 Both work through cargo and rustc shims in a folder under /private/tmp. The tool runs cargo from the folder of
 the compiler named by `RUSTC`, so pointing `RUSTC` at the rustc shim puts the cargo shim first. Every cargo
-invocation appends one row to the log the caller names.
+build appends one row to the log the caller names. Cargo itself sees the same compiler path as it would
+without a lease, so switching between a window and an offscreen game keeps the build warm.
 """
 
 import hashlib
@@ -165,6 +166,11 @@ def _append(log, row):
 def cargo(args):
     """The cargo shim: run the real cargo, and record, stop or refuse its build."""
     real, mode, log = os.environ[REAL_CARGO], os.environ.get(MODE), os.environ.get(LOG)
+    # The shim beside this script has served its purpose once Cargo reaches us.
+    # thrum-build-id tracks RUSTC. Passing our forwarding path would invalidate
+    # the simulation crates on every switch between a window and offscreen.
+    if os.environ.get("RUSTC") == str(Path(__file__).with_name("rustc")):
+        os.environ["RUSTC"] = os.environ[REAL_RUSTC]
     sub = _subcommand(args)
     if sub not in BUILDS or not log:
         os.execv(real, [real, *args])
