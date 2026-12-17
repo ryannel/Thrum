@@ -18,6 +18,7 @@ mod routine;
 mod senses;
 mod smart;
 mod steering;
+mod tiers;
 
 pub use avoidance::{
     AvoidCounts, AvoidRequest, AvoidScratch, AvoidSettings, AvoidancePass, Avoided, Avoider, avoid,
@@ -25,6 +26,7 @@ pub use avoidance::{
 pub use choice::{
     About, Cadence, Candidate, Choice, Commitment, Consideration, Curve, Mind, Names, OptionId,
     Reason, Scored, Scoring, Shape, ThinkCounter, ThinkView, Wake, Why, compensate, think,
+    think_tiered,
 };
 pub use edges::{Edge, EdgeKind, EdgeList, EdgeSource, edge_distance};
 pub use error::NpcError;
@@ -50,11 +52,12 @@ pub use routine::{
     NavGateKind, NavLink, NavLinkKind, NoiseRequest, OpenGateRequest, Overlay, OverlayWants,
     OwnerRefuseFn, PendingStart, QueryFilter, ReachTarget, Repeat, ResolvedArgs, RouteStatus,
     RouteWant, Routine, RoutineEnded, RoutineError, RoutineFailure, RoutineId, RoutineNames,
-    RoutineSet, RunningRecord, SideStack, StanceId, StartRefused, Step, StepKind, StepOutcome,
-    StepView, SupportId, WantSet, act_character, act_overlay, default_entity_label,
-    despawn_character, despawn_character_with_holds, finish_character_claim, finish_character_hold,
-    interrupt_held_body, settle_act_pass, settle_act_pass_with_holds, start_routine, think_overlay,
-    think_with_routine, think_with_routine_and_holds, think_with_routine_and_memory,
+    RoutineSet, RunningRecord, SideStack, SleepRequest, SleepUntil, StanceId, StartRefused, Step,
+    StepKind, StepOutcome, StepView, SupportId, WantSet, act_character, act_character_tiered,
+    act_overlay, default_entity_label, despawn_character, despawn_character_with_holds,
+    finish_character_claim, finish_character_hold, interrupt_held_body, settle_act_pass,
+    settle_act_pass_with_holds, start_routine, think_overlay, think_with_routine,
+    think_with_routine_and_holds, think_with_routine_and_memory, think_with_routine_tiered,
     why_and_doing_lines, why_and_doing_with_overlay_lines,
 };
 pub use senses::{
@@ -70,7 +73,12 @@ pub use smart::{
 pub use steering::{
     Band, Intent, Limits, Mover, PACES, Pace, Region, SteeringWant, Want, Weighted, altitude_band,
     arrive, combine, evade, flee, follow_leader, keep_apart, keep_together, match_heading, pursue,
-    seek, stay_inside, wander,
+    seek, stay_inside, steer_tiered, wander,
+};
+pub use tiers::{
+    DayClock, DormantGrid, DormantPlace, ForceDormant, Itinerary, ItineraryCursor, ItineraryStop,
+    ItineraryWait, KeepAwake, Tier, TierConfig, TierCounts, TierEvent, TierInput, TierPass,
+    TierState, TierTick, WakeReason, evaluate_itinerary, step_itinerary_one_tick,
 };
 
 use thrum_core::profile::{Number, StateEncode};

@@ -7,7 +7,7 @@ use thrum_core::{
 use thrum_sim2d::CircleIndex;
 use thrum_sim3d::{ColliderIndex, Vector3};
 
-use crate::NpcError;
+use crate::{NpcError, Tier, TierConfig, TierCounts};
 
 /// What a scene declares for the neighbour pass: how far a member looks and how many it keeps.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,6 +58,8 @@ struct Row {
     slot: u32,
     centre: Vector3,
     plane: Vector,
+    cap: usize,
+    skip: bool,
     list: Vec<Neighbour>,
     found3: Vec<thrum_sim3d::Neighbor>,
     found2: Vec<(Number, u32)>,
@@ -85,15 +87,19 @@ impl Row {
 
     /// Merge the layers' answers into one order and cut it to the count. A group that names no
     /// layer keeps its own index's order, which is already this one.
-    fn merge(&mut self, group: Group, layers: usize) {
+    fn merge(&mut self, cap: usize, layers: usize) {
         if layers > 0 {
             self.list.sort_unstable_by_key(order);
-            self.list.truncate(group.count);
+            self.list.truncate(cap);
         }
     }
 
     fn gather_3d(&mut self, group: Group, own: &ColliderIndex, layers: &[&ColliderIndex]) {
         self.begin(layers.len() + 1);
+        if self.skip || self.cap == 0 {
+            return;
+        }
+        let cap = self.cap;
         for (layer, index) in std::iter::once(own)
             .chain(layers.iter().copied())
             .enumerate()
@@ -101,13 +107,7 @@ impl Row {
             // Counted beside the call, so a second query for a row would show in the sums.
             self.queries[layer] += 1;
             let leave_out = (layer == 0).then_some(self.slot);
-            match index.nearest(
-                self.centre,
-                group.radius,
-                group.count,
-                leave_out,
-                &mut self.found3,
-            ) {
+            match index.nearest(self.centre, group.radius, cap, leave_out, &mut self.found3) {
                 Ok(counts) => {
                     self.boxes_examined += counts.boxes_examined;
                     self.pair_tests += counts.pair_tests;
@@ -124,11 +124,15 @@ impl Row {
                 }
             }
         }
-        self.merge(group, layers.len());
+        self.merge(cap, layers.len());
     }
 
     fn gather_2d(&mut self, group: Group, own: &CircleIndex, layers: &[&CircleIndex]) {
         self.begin(layers.len() + 1);
+        if self.skip || self.cap == 0 {
+            return;
+        }
+        let cap = self.cap;
         for (layer, index) in std::iter::once(own)
             .chain(layers.iter().copied())
             .enumerate()
@@ -139,7 +143,7 @@ impl Row {
             // count + 1 unless more than count bodies at distance zero precede it by slot, when
             // the cut removes it anyway. It is in no other layer's index.
             let own_index = layer == 0;
-            let asked = group.count.saturating_add(usize::from(own_index));
+            let asked = cap.saturating_add(usize::from(own_index));
             if let Err(error) = index.nearest(self.plane, group.radius, asked, &mut self.found2) {
                 self.error = Some(NpcError::Member2d(error));
                 return;
@@ -150,7 +154,7 @@ impl Row {
                 self.found2
                     .iter()
                     .filter(|&&(_, found)| !own_index || found != slot)
-                    .take(group.count)
+                    .take(cap)
                     .map(|&(distance_squared, slot)| Neighbour {
                         layer,
                         slot,
@@ -158,7 +162,7 @@ impl Row {
                     }),
             );
         }
-        self.merge(group, layers.len());
+        self.merge(cap, layers.len());
     }
 }
 
@@ -214,11 +218,52 @@ impl NeighbourPass {
         for (row, &(slot, centre)) in self.rows.iter_mut().zip(members) {
             row.slot = slot;
             row.centre = centre;
+            row.cap = group.count;
+            row.skip = false;
         }
         executor.for_each_query_row(&mut self.rows, |row| row.gather_3d(group, index, layers));
         let mut counts = self.sum(layers.len())?;
         counts.boxes_examined = Some(self.rows.iter().map(|row| row.boxes_examined as u64).sum());
         counts.pair_tests = Some(self.rows.iter().map(|row| row.pair_tests as u64).sum());
+        Ok(counts)
+    }
+
+    /// Tier-aware 3D neighbour gather: cuts each member's list to its tier's neighbour cap,
+    /// skips [`Tier::Dormant`] members (empty list, zero queries), and records per-tier query
+    /// counts in `tier_counts`.
+    ///
+    /// # Errors
+    /// Refuses an invalid group, mismatched `tiers.len()`, or a refused index query.
+    pub fn gather_3d_tiered(
+        &mut self,
+        group: Group,
+        indexes: (&ColliderIndex, &[&ColliderIndex]),
+        members: &[(u32, Vector3)],
+        tiered: (&[Tier], &TierConfig, &mut TierCounts),
+        executor: Executor,
+    ) -> Result<GatherCounts, NpcError> {
+        let (index, layers) = indexes;
+        let (tiers, config, tier_counts) = tiered;
+        group.validate()?;
+        if tiers.len() != members.len() {
+            return Err(NpcError::Tiers);
+        }
+        self.prepare(members.len());
+        for ((row, &(slot, centre)), &tier) in self.rows.iter_mut().zip(members).zip(tiers) {
+            row.slot = slot;
+            row.centre = centre;
+            row.cap = config.neighbour_count(tier, group.count);
+            row.skip = tier == Tier::Dormant;
+        }
+        executor.for_each_query_row(&mut self.rows, |row| row.gather_3d(group, index, layers));
+        let mut counts = self.sum(layers.len())?;
+        counts.boxes_examined = Some(self.rows.iter().map(|row| row.boxes_examined as u64).sum());
+        counts.pair_tests = Some(self.rows.iter().map(|row| row.pair_tests as u64).sum());
+        for (row, &tier) in self.rows.iter().zip(tiers) {
+            if !row.skip && row.cap > 0 {
+                tier_counts.neighbours[tier.index()] += 1;
+            }
+        }
         Ok(counts)
     }
 
@@ -257,9 +302,48 @@ impl NeighbourPass {
         for (row, &(slot, plane)) in self.rows.iter_mut().zip(members) {
             row.slot = slot;
             row.plane = plane;
+            row.cap = group.count;
+            row.skip = false;
         }
         executor.for_each_query_row(&mut self.rows, |row| row.gather_2d(group, index, layers));
         self.sum(layers.len())
+    }
+
+    /// Tier-aware 2D neighbour gather: cuts each member's list to its tier's neighbour cap,
+    /// skips [`Tier::Dormant`] members (empty list, zero queries), and records per-tier query
+    /// counts in `tier_counts`.
+    ///
+    /// # Errors
+    /// Refuses an invalid group, mismatched `tiers.len()`, or a refused index query.
+    pub fn gather_2d_tiered(
+        &mut self,
+        group: Group,
+        indexes: (&CircleIndex, &[&CircleIndex]),
+        members: &[(u32, Vector)],
+        tiered: (&[Tier], &TierConfig, &mut TierCounts),
+        executor: Executor,
+    ) -> Result<GatherCounts, NpcError> {
+        let (index, layers) = indexes;
+        let (tiers, config, tier_counts) = tiered;
+        group.validate()?;
+        if tiers.len() != members.len() {
+            return Err(NpcError::Tiers);
+        }
+        self.prepare(members.len());
+        for ((row, &(slot, plane)), &tier) in self.rows.iter_mut().zip(members).zip(tiers) {
+            row.slot = slot;
+            row.plane = plane;
+            row.cap = config.neighbour_count(tier, group.count);
+            row.skip = tier == Tier::Dormant;
+        }
+        executor.for_each_query_row(&mut self.rows, |row| row.gather_2d(group, index, layers));
+        let counts = self.sum(layers.len())?;
+        for (row, &tier) in self.rows.iter().zip(tiers) {
+            if !row.skip && row.cap > 0 {
+                tier_counts.neighbours[tier.index()] += 1;
+            }
+        }
+        Ok(counts)
     }
 
     /// Members in the last gather.

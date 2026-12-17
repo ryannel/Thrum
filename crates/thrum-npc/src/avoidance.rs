@@ -815,6 +815,97 @@ impl AvoidancePass {
         Ok(counts)
     }
 
+    /// Solve every request under simulation level of detail.
+    ///
+    /// Local avoidance runs only for [`crate::Tier::Full`] and [`crate::Tier::Reduced`].
+    /// [`crate::Tier::Far`] bodies skip avoidance and keep their steered `wanted` velocity
+    /// unchanged. [`crate::Tier::Dormant`] bodies skip avoidance and receive zero velocity.
+    /// Records per-tier solve counts in `tier_counts.avoidance`.
+    ///
+    /// # Errors
+    /// Refuses mismatched lengths, or a speed or radius that is negative or not finite.
+    pub fn solve_tiered(
+        &mut self,
+        requests: &[AvoidRequest],
+        tiered: (&[crate::Tier], &crate::TierConfig, &mut crate::TierCounts),
+        lists: &NeighbourPass,
+        neighbour: impl Fn(Neighbour) -> Avoider + Sync,
+        source: &dyn EdgeSource,
+        settings: AvoidSettings,
+        executor: Executor,
+    ) -> Result<AvoidCounts, NpcError> {
+        let (tiers, _config, tier_counts) = tiered;
+        if requests.len() != lists.len() || tiers.len() != lists.len() {
+            return Err(NpcError::Avoidance);
+        }
+        let valid = |value: Number| value.is_finite() && value >= Number::ZERO;
+        if requests
+            .iter()
+            .any(|request| !valid(request.speed) || !valid(request.me.radius))
+        {
+            return Err(NpcError::Avoidance);
+        }
+        self.rows.truncate(requests.len());
+        self.rows.resize_with(requests.len(), Row::default);
+        for (member, ((row, request), &tier)) in
+            self.rows.iter_mut().zip(requests).zip(tiers).enumerate()
+        {
+            row.member = member;
+            row.request = *request;
+            if !crate::TierConfig::runs_avoidance(tier) {
+                row.request.me.avoids = false;
+                if tier == crate::Tier::Dormant {
+                    row.request.wanted = Vector {
+                        x: Number::ZERO,
+                        y: Number::ZERO,
+                    };
+                }
+            }
+        }
+        let kind = source.kind();
+        executor.for_each_query_row(&mut self.rows, |row| {
+            let request = row.request;
+            row.asked = false;
+            row.neighbours.clear();
+            row.edges.clear();
+            if !request.me.avoids {
+                row.answer = Avoided {
+                    velocity: request.wanted,
+                    ..Avoided::default()
+                };
+                return;
+            }
+            row.neighbours
+                .extend(lists.list(row.member).iter().map(|&entry| neighbour(entry)));
+            source.edges_near(
+                request.me.position,
+                settings.edge_reach(request.speed, request.me.radius),
+                &mut row.edges,
+            );
+            row.asked = true;
+            row.answer = avoid(
+                request,
+                &row.neighbours,
+                (&row.edges, kind),
+                settings,
+                &mut row.scratch,
+            );
+        });
+        let mut counts = AvoidCounts::default();
+        for (row, &tier) in self.rows.iter().zip(tiers) {
+            let solved = row.request.me.avoids;
+            if solved {
+                tier_counts.avoidance[tier.index()] += 1;
+            }
+            counts.solved += u64::from(solved);
+            counts.sources_asked += u64::from(row.asked);
+            counts.neighbours += u64::from(row.answer.neighbours);
+            counts.edges += u64::from(row.answer.edges);
+            counts.steps += u64::from(row.answer.steps);
+        }
+        Ok(counts)
+    }
+
     /// Solve every request using the single mover decision ([`BodyMover`]) for each member and
     /// each neighbour.
     ///

@@ -14,7 +14,7 @@ use thrum_core::profile::{
 use thrum_sim3d::Vector3;
 
 use crate::{
-    NpcError, n,
+    NpcError, Tier, TierConfig, TierCounts, n,
     senses::{Memory, Percept, PerceptId},
     smart::{Entity, SpotRef, Spots},
 };
@@ -948,6 +948,35 @@ impl StateDecode for Choice {
             held: bool::decode(reader)?,
         })
     }
+}
+
+/// Run one character's turn of the think pass under simulation level of detail.
+///
+/// Dormant characters are never scored. Full, Reduced and Far characters are scored at their
+/// tier's cadence (or immediately when marked to think now, such as on waking), and the scoring
+/// function receives the exact ticks since the last scoring in [`ThinkView::elapsed`]. Records
+/// the run in `tier_counts.think`.
+pub fn think_tiered(
+    character: Entity,
+    choice: &mut Choice,
+    tiered: (Tier, &TierConfig, &mut TierCounts),
+    tick: u64,
+    mind: &Mind<'_>,
+    scoring: (&mut Scoring, Option<&mut Why>),
+    score: impl FnOnce(&ThinkView, &mut Scoring),
+) -> bool {
+    let (tier, config, tier_counts) = tiered;
+    let (scoring, why) = scoring;
+    let Some(cadence) = config.think_cadence(tier, mind.cadence) else {
+        choice.changed = false;
+        return false;
+    };
+    let tiered_mind = Mind { cadence, ..*mind };
+    let ran = think(character, choice, tick, &tiered_mind, scoring, score, why);
+    if ran {
+        tier_counts.think[tier.index()] += 1;
+    }
+    ran
 }
 
 impl StateEncode for ThinkCounter {

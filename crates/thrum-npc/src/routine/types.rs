@@ -152,6 +152,13 @@ pub enum RoutineError {
     },
     /// A character already has an overlay attached; at most one is permitted.
     SecondOverlay,
+    /// A routine step waits until a moment of the day clock, but the scene has no day clock.
+    MissingDayClock {
+        /// The routine's name.
+        routine: &'static str,
+        /// The offending step's name.
+        step: &'static str,
+    },
 }
 
 impl fmt::Display for RoutineError {
@@ -172,6 +179,11 @@ impl fmt::Display for RoutineError {
                 "overlay routine \"{routine}\" step \"{step}\" is not allowed in an overlay"
             ),
             Self::SecondOverlay => f.write_str("a character may have at most one overlay"),
+            Self::MissingDayClock { routine, step } => write!(
+                f,
+                "routine \"{routine}\" step \"{step}\" waits on the day clock, but no day clock \
+                 was provided"
+            ),
         }
     }
 }
@@ -528,6 +540,14 @@ pub enum ClaimTarget<Ctx, Val> {
     AboutSpot,
 }
 
+/// Target for [`StepKind::AsleepUntil`]: sleep until a simulation tick or a day-clock moment.
+pub enum SleepUntil<Ctx, Val> {
+    /// Sleep until this simulation tick.
+    Tick(Arg<u64, Ctx, Val>),
+    /// Sleep until the host's [`crate::DayClock`] reaches this moment.
+    Moment(Arg<Number, Ctx, Val>),
+}
+
 /// The kind of one step in a routine.
 pub enum StepKind<Ctx = (), Char = (), State = (), Val = (), Evt = ()> {
     /// Walk to a target within `arrival` distance.
@@ -569,6 +589,16 @@ pub enum StepKind<Ctx = (), Char = (), State = (), Val = (), Evt = ()> {
     Wait {
         /// Length in ticks.
         duration: Arg<u64, Ctx, Val>,
+    },
+    /// Wait until the host's [`crate::DayClock`] reaches at least `moment`.
+    WaitUntilMoment {
+        /// Target day-clock moment.
+        moment: Arg<Number, Ctx, Val>,
+    },
+    /// Make the character Dormant until a tick or day-clock moment; succeeds on the tick it wakes.
+    AsleepUntil {
+        /// Tick or day-clock moment until which the character sleeps.
+        until: SleepUntil<Ctx, Val>,
     },
     /// Perform an activity for a number of ticks.
     ActivityFor {
@@ -881,11 +911,31 @@ impl<Ctx, Char, State, Val, Evt> Step<Ctx, Char, State, Val, Evt> {
             | StepKind::HoldBody { .. }
             | StepKind::LetGo
             | StepKind::ForgetTarget
+            | StepKind::WaitUntilMoment { .. }
+            | StepKind::AsleepUntil { .. }
             | StepKind::ActivityFor { .. }
             | StepKind::ActivityUntil { .. }
             | StepKind::Stance { .. }
             | StepKind::Support { .. }
             | StepKind::Steer { .. } => Some(self.name),
+        }
+    }
+
+    /// First step that waits on the day clock, if any.
+    pub(crate) fn first_day_clock_step(&self) -> Option<&'static str> {
+        match &self.kind {
+            StepKind::WaitUntilMoment { .. }
+            | StepKind::AsleepUntil {
+                until: SleepUntil::Moment(_),
+            } => Some(self.name),
+            StepKind::SubRoutine { steps, .. } => steps.iter().find_map(Self::first_day_clock_step),
+            StepKind::FirstThatCan { alternatives } => {
+                alternatives.iter().find_map(Self::first_day_clock_step)
+            }
+            StepKind::Alongside { main, side } => main
+                .first_day_clock_step()
+                .or_else(|| side.first_day_clock_step()),
+            _ => None,
         }
     }
 
@@ -1045,6 +1095,25 @@ impl<Ctx, Char, State, Val, Evt> RoutineSet<Ctx, Char, State, Val, Evt> {
             routines: Vec::new(),
             step_names: Vec::new(),
         }
+    }
+
+    /// Validate that no declared routine uses a day-clock wait when `has_day_clock` is false.
+    ///
+    /// # Errors
+    /// [`RoutineError::MissingDayClock`] naming the first offending routine and step.
+    pub fn validate_clock(&self, has_day_clock: bool) -> Result<(), RoutineError> {
+        if has_day_clock {
+            return Ok(());
+        }
+        for routine in &self.routines {
+            if let Some(step) = routine.steps.iter().find_map(Step::first_day_clock_step) {
+                return Err(RoutineError::MissingDayClock {
+                    routine: routine.name,
+                    step,
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Declare a routine in the set.

@@ -271,6 +271,38 @@ pub fn chase(straight: bool, parallel: bool) -> String {
     .to_string()
 }
 
+/// Run the recorded range and return per-tick world digests and witness counts.
+///
+/// # Panics
+/// If the runtime refuses the trace or its history.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn range(straight: bool, parallel: bool) -> String {
+    let result = herd_3d::run_range(straight, parallel);
+    let timeline: Vec<String> = result
+        .timeline
+        .iter()
+        .map(|digest| format!("{digest:016x}"))
+        .collect();
+    json!({
+        "timeline": timeline,
+        "characters": result.characters,
+        "tier_character_ticks": result.tier_character_ticks,
+        "moved_nearer": result.moved_nearer,
+        "moved_farther": result.moved_farther,
+        "woken_by_poi": result.woken_by_poi,
+        "woken_at_itinerary_mismatch": result.woken_at_itinerary_mismatch,
+        "made_dormant_beside_poi_and_woken": result.made_dormant_beside_poi_and_woken,
+        "kept_awake_scored_beyond_far": result.kept_awake_scored_beyond_far,
+        "steering_runs": result.steering_runs,
+        "full_only_steering_runs": result.full_only_steering_runs,
+        "rewind_abandoned_tier_change_prevented": result.rewind_abandoned_tier_change_prevented,
+        "changed_rewinds": result.changed_rewinds,
+        "stepped": result.stepped,
+        "parallel_jobs": result.parallel_jobs,
+    })
+    .to_string()
+}
+
 /// The record of why a character of the recorded visit chose what it did and what its routine is
 /// doing, at or before `tick` (or the end of the trace when none is named).
 ///

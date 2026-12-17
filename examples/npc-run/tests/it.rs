@@ -5,5 +5,6 @@ mod chase;
 mod crowd;
 mod errand;
 mod herd;
+mod range;
 mod visit;
 mod watch;

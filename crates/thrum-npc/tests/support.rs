@@ -101,6 +101,14 @@ pub(crate) fn dt() -> N {
     N::ONE / n(10)
 }
 
+pub(crate) fn tt(tick: u64, day_clock: Option<&thrum_npc::DayClock>) -> thrum_npc::TierTick<'_> {
+    thrum_npc::TierTick {
+        tick,
+        dt: dt(),
+        day_clock,
+    }
+}
+
 pub(crate) fn no_entity(_: thrum_npc::Entity) -> Option<V> {
     None
 }

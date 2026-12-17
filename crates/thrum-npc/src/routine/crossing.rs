@@ -727,6 +727,9 @@ fn run_crossing_leaf_step<Ctx, Char, State, Val, Evt>(
             }
             duration_done(cframe.resolved.duration)
         }
+        StepKind::WaitUntilMoment { .. } | StepKind::AsleepUntil { .. } => {
+            LeafTick::Ended(Ending::Failed(FailReason::NoWay))
+        }
         StepKind::ActivityFor { activity, duration } => {
             if first_tick {
                 let view = crossing_view(input, active, holds, memory, started_tick, link, gate);

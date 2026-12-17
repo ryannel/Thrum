@@ -11,6 +11,8 @@ mod crowd_trace;
 mod errand;
 mod errand_trace;
 mod level;
+mod range;
+mod range_trace;
 mod rules;
 mod trace;
 mod visit;
@@ -28,6 +30,8 @@ pub use errand::{
     format_errand_why,
 };
 pub use errand_trace::{ERRAND_TICKS, ErrandResult, run_errand};
+pub use range::{CHIEF_SLOT, RANGE_CHARACTERS, SLEEPER_SLOT};
+pub use range_trace::{RANGE_TICKS, RangeResult, run_range};
 pub use trace::{FLOCK, HERD, SPREAD, TICKS, TraceResult, run};
 pub use visit::{
     GUARD_SLOT, VISIT_ACTIVITIES, VISIT_CHARACTERS, VISIT_DEER, VISIT_DEER_OPTIONS,

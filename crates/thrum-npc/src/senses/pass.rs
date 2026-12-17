@@ -12,7 +12,8 @@ use thrum_sim2d::{
 use thrum_sim3d::{ColliderIndex, FixedHit, FixedLevel, RayHit, RayMode, Vector3};
 
 use crate::{
-    Cadence, Choice, Entity, Neighbour, NpcError,
+    Cadence, Choice, DormantGrid, Entity, Neighbour, NpcError, Tier, TierConfig, TierCounts,
+    TierEvent, TierState, TierTick, WakeReason,
     plane::P,
     senses::{Memory, Noise, PerceptNote, SenseKind, Senses},
     unit,
@@ -92,6 +93,10 @@ pub struct SenseCounts {
     pub renewed: u64,
     /// Percepts forgotten by ageing out this tick.
     pub forgotten: u64,
+    /// Dormant characters examined in grid cells reached by noises this tick.
+    pub dormant_examined: u64,
+    /// Dormant characters woken by noises this tick.
+    pub dormant_woken: u64,
 }
 
 /// One target that can be seen or sensed by custom senses in a 3D level.
@@ -225,6 +230,7 @@ struct RayCandidate {
 #[derive(Default)]
 struct ObserverScratch {
     observer_idx: usize,
+    ran: bool,
     sight_ran: bool,
     found3: Vec<thrum_sim3d::Neighbor>,
     found2: Vec<(Number, u32)>,
@@ -239,6 +245,7 @@ struct ObserverScratch {
 impl ObserverScratch {
     fn clear(&mut self, observer_idx: usize) {
         self.observer_idx = observer_idx;
+        self.ran = false;
         self.sight_ran = false;
         self.found3.clear();
         self.found2.clear();
@@ -264,6 +271,7 @@ pub struct SensePass {
     hearing_hits: Vec<Vec<PerceptNote>>,
     told_hits: Vec<Vec<PerceptNote>>,
     sensed_this_tick: Vec<Entity>,
+    dormant_query_buf: Vec<Entity>,
 }
 
 fn to_3d(v: Vector) -> Vector3 {
@@ -318,7 +326,7 @@ impl SensePass {
         self.prepare_rows(observers.len());
         executor.for_each_query_row(&mut self.rows, |row| {
             let obs = &observers[row.observer_idx];
-            eval_observer_3d(row, obs, world, max_vis);
+            eval_observer_3d(row, obs, world, max_vis, None);
         });
         self.check_row_errors()?;
 
@@ -352,7 +360,13 @@ impl SensePass {
         });
 
         // Hearing: query observer index or scan observers.
-        self.gather_hearing_3d(world.tick, world.observer_index, world.noises, observers)?;
+        self.gather_hearing_3d(
+            world.tick,
+            world.observer_index,
+            world.noises,
+            observers,
+            None,
+        )?;
 
         Ok(self.apply_results(
             world.tick,
@@ -362,6 +376,124 @@ impl SensePass {
             memories,
             choices,
         ))
+    }
+
+    /// Run one tick of the 3D sense pass under simulation level of detail.
+    ///
+    /// Dormant observers never run sight, proximity or custom senses and claim no rays. Reduced
+    /// and Far observers run at their tier's sense interval. Noises query `dormant_grid` to wake
+    /// only Dormant characters in reached grid cells whose senses mark that noise kind as waking.
+    ///
+    /// # Errors
+    /// Refuses invalid sense declarations, invalid noises, mismatched slice lengths, or a refused
+    /// spatial query.
+    pub fn step_3d_tiered(
+        &mut self,
+        world: &SenseWorld3d<'_>,
+        state: &mut SenseState,
+        observers: &[Observer3d<'_>],
+        io: (&mut [Memory], &mut [Option<&mut Choice>]),
+        tiered: (&mut [TierState], &TierConfig, &DormantGrid, TierTick<'_>),
+        out: (&mut Vec<TierEvent>, &mut TierCounts),
+        executor: Executor,
+    ) -> Result<SenseCounts, NpcError> {
+        let (memories, choices) = io;
+        let (tier_states, tier_config, dormant_grid, time) = tiered;
+        let (wake_events, tier_counts) = out;
+        if tier_states.len() != observers.len() {
+            return Err(NpcError::Tiers);
+        }
+        validate_inputs(
+            observers.len(),
+            memories.len(),
+            choices.len(),
+            observers.iter().map(|o| o.senses),
+            world.noises,
+        )?;
+        let pre_tiers: Vec<Tier> = tier_states.iter().map(TierState::tier).collect();
+        let max_vis = world
+            .targets
+            .iter()
+            .map(|t| t.visibility)
+            .filter(|v| v.is_finite() && *v > Number::ZERO)
+            .fold(Number::ONE, Number::max);
+
+        self.prepare_rows(observers.len());
+        executor.for_each_query_row(&mut self.rows, |row| {
+            let obs = &observers[row.observer_idx];
+            let tier = pre_tiers[row.observer_idx];
+            eval_observer_3d(row, obs, world, max_vis, Some((tier_config, tier)));
+        });
+        self.check_row_errors()?;
+
+        for (row, &tier) in self.rows.iter().zip(&pre_tiers) {
+            if row.ran {
+                tier_counts.senses[tier.index()] += 1;
+            }
+        }
+
+        let counts_ray = self.schedule_rays(world.ray_allowance, state);
+
+        self.ray_hits_3d
+            .resize_with(self.selected_rays.len(), Vec::new);
+        let mut ray_jobs: Vec<(&mut RayCandidate, &mut Vec<FixedHit<RayHit>>)> = self
+            .selected_rays
+            .iter_mut()
+            .zip(self.ray_hits_3d.iter_mut())
+            .collect();
+        executor.for_each_query_row(&mut ray_jobs, |(cand, hits)| {
+            hits.clear();
+            let motion = cand.target_pos - cand.origin;
+            match world.fixed.ray(
+                cand.origin,
+                motion,
+                cand.blocking_layers,
+                RayMode::First,
+                hits,
+            ) {
+                Ok(_) => {
+                    cand.blocked = !hits.is_empty();
+                }
+                Err(_) => {
+                    cand.blocked = true;
+                }
+            }
+        });
+
+        self.gather_hearing_3d(
+            world.tick,
+            world.observer_index,
+            world.noises,
+            observers,
+            Some(&pre_tiers),
+        )?;
+
+        let mut counts = self.apply_results(
+            world.tick,
+            counts_ray,
+            observers.len(),
+            |i| observers[i].senses,
+            memories,
+            choices,
+        );
+
+        let (examined, woken) = self.wake_dormant_by_noises(
+            world.noises,
+            dormant_grid,
+            observers.len(),
+            |i| {
+                (
+                    observers[i].entity,
+                    observers[i].position,
+                    observers[i].senses,
+                )
+            },
+            (tier_states, tier_config, time),
+            (memories, choices, wake_events),
+        );
+        counts.dormant_examined = examined;
+        counts.dormant_woken = woken;
+        Ok(counts)
     }
 
     /// Run one tick of the sense pass on a 2D level.
@@ -395,7 +527,7 @@ impl SensePass {
         self.prepare_rows(observers.len());
         executor.for_each_query_row(&mut self.rows, |row| {
             let obs = &observers[row.observer_idx];
-            eval_observer_2d(row, obs, world, max_vis);
+            eval_observer_2d(row, obs, world, max_vis, None);
         });
         self.check_row_errors()?;
 
@@ -445,7 +577,13 @@ impl SensePass {
         });
 
         // Hearing: query observer index or scan observers.
-        self.gather_hearing_2d(world.tick, world.observer_index, world.noises, observers)?;
+        self.gather_hearing_2d(
+            world.tick,
+            world.observer_index,
+            world.noises,
+            observers,
+            None,
+        )?;
 
         Ok(self.apply_results(
             world.tick,
@@ -455,6 +593,218 @@ impl SensePass {
             memories,
             choices,
         ))
+    }
+
+    /// Run one tick of the 2D sense pass under simulation level of detail.
+    ///
+    /// # Errors
+    /// Refuses invalid sense declarations, invalid noises, mismatched slice lengths, or a refused
+    /// spatial query.
+    pub fn step_2d_tiered(
+        &mut self,
+        world: &SenseWorld2d<'_>,
+        state: &mut SenseState,
+        observers: &[Observer2d<'_>],
+        io: (&mut [Memory], &mut [Option<&mut Choice>]),
+        tiered: (&mut [TierState], &TierConfig, &DormantGrid, TierTick<'_>),
+        out: (&mut Vec<TierEvent>, &mut TierCounts),
+        executor: Executor,
+    ) -> Result<SenseCounts, NpcError> {
+        let (memories, choices) = io;
+        let (tier_states, tier_config, dormant_grid, time) = tiered;
+        let (wake_events, tier_counts) = out;
+        if tier_states.len() != observers.len() {
+            return Err(NpcError::Tiers);
+        }
+        validate_inputs(
+            observers.len(),
+            memories.len(),
+            choices.len(),
+            observers.iter().map(|o| o.senses),
+            world.noises,
+        )?;
+        let pre_tiers: Vec<Tier> = tier_states.iter().map(TierState::tier).collect();
+        let max_vis = world
+            .targets
+            .iter()
+            .map(|t| t.visibility)
+            .filter(|v| v.is_finite() && *v > Number::ZERO)
+            .fold(Number::ONE, Number::max);
+
+        self.prepare_rows(observers.len());
+        executor.for_each_query_row(&mut self.rows, |row| {
+            let obs = &observers[row.observer_idx];
+            let tier = pre_tiers[row.observer_idx];
+            eval_observer_2d(row, obs, world, max_vis, Some((tier_config, tier)));
+        });
+        self.check_row_errors()?;
+
+        for (row, &tier) in self.rows.iter().zip(&pre_tiers) {
+            if row.ran {
+                tier_counts.senses[tier.index()] += 1;
+            }
+        }
+
+        let counts_ray = self.schedule_rays(world.ray_allowance, state);
+
+        executor.for_each_query_row(&mut self.selected_rays, |cand| {
+            if cand.blocking_layers == 0 {
+                cand.blocked = false;
+                return;
+            }
+            let from = to_2d(cand.origin);
+            let to = to_2d(cand.target_pos);
+            let min = Vector {
+                x: from.x.min(to.x),
+                y: from.y.min(to.y),
+            };
+            let max = Vector {
+                x: from.x.max(to.x),
+                y: from.y.max(to.y),
+            };
+            let motion = CircleMotion {
+                from,
+                to,
+                radius: Number::ZERO,
+            };
+            let mut blocked = false;
+            world.fixed.visit(min, max, |shape_idx| {
+                if !blocked
+                    && let Some(&shape) = world.fixed_shapes.get(shape_idx)
+                    && matches!(
+                        sweep_circle_shape(
+                            motion,
+                            shape,
+                            Vector {
+                                x: Number::ZERO,
+                                y: Number::ZERO,
+                            },
+                        ),
+                        Ok(Some(_))
+                    )
+                {
+                    blocked = true;
+                }
+            });
+            cand.blocked = blocked;
+        });
+
+        self.gather_hearing_2d(
+            world.tick,
+            world.observer_index,
+            world.noises,
+            observers,
+            Some(&pre_tiers),
+        )?;
+
+        let mut counts = self.apply_results(
+            world.tick,
+            counts_ray,
+            observers.len(),
+            |i| observers[i].senses,
+            memories,
+            choices,
+        );
+
+        let (examined, woken) = self.wake_dormant_by_noises(
+            world.noises,
+            dormant_grid,
+            observers.len(),
+            |i| {
+                (
+                    observers[i].entity,
+                    to_3d(observers[i].position),
+                    observers[i].senses,
+                )
+            },
+            (tier_states, tier_config, time),
+            (memories, choices, wake_events),
+        );
+        counts.dormant_examined = examined;
+        counts.dormant_woken = woken;
+        Ok(counts)
+    }
+
+    fn wake_dormant_by_noises<'a>(
+        &mut self,
+        noises: &[Noise],
+        dormant_grid: &DormantGrid,
+        observer_count: usize,
+        obs_info: impl Fn(usize) -> (Entity, Vector3, &'a Senses),
+        tiered: (&mut [TierState], &TierConfig, TierTick<'_>),
+        io: (
+            &mut [Memory],
+            &mut [Option<&mut Choice>],
+            &mut Vec<TierEvent>,
+        ),
+    ) -> (u64, u64) {
+        let (tier_states, tier_config, time) = tiered;
+        let (memories, choices, wake_events) = io;
+        let tick = time.tick;
+        if noises.is_empty() || dormant_grid.is_empty() || observer_count == 0 {
+            return (0, 0);
+        }
+        // Build sorted (Entity, observer_idx) lookup once for O(log N) resolution.
+        let mut by_entity: Vec<(Entity, usize)> =
+            (0..observer_count).map(|i| (obs_info(i).0, i)).collect();
+        by_entity.sort_unstable_by_key(|&(e, _)| e);
+
+        let mut total_examined: u64 = 0;
+        let mut total_woken: u64 = 0;
+
+        for noise in noises {
+            let examined = dormant_grid.within_radius(
+                noise.position,
+                noise.radius,
+                &mut self.dormant_query_buf,
+            );
+            total_examined += examined;
+            for &entity in &self.dormant_query_buf {
+                if noise.maker == Some(entity) {
+                    continue;
+                }
+                let Ok(pos_idx) = by_entity.binary_search_by_key(&entity, |&(e, _)| e) else {
+                    continue;
+                };
+                let obs_idx = by_entity[pos_idx].1;
+                let (_, fallback_pos, senses) = obs_info(obs_idx);
+                let Some(entry) = senses.hearing_entry(noise.kind) else {
+                    continue;
+                };
+                if !entry.wakes_dormant {
+                    continue;
+                }
+                if tier_states[obs_idx].tier() != Tier::Dormant {
+                    continue;
+                }
+                if let Some(ev) = tier_states[obs_idx].wake_now(
+                    entity,
+                    WakeReason::Noise,
+                    time,
+                    tier_config,
+                    fallback_pos,
+                    choices[obs_idx].as_deref_mut(),
+                ) {
+                    wake_events.push(ev);
+                    total_woken += 1;
+                    let dist = (fallback_pos - noise.position).length();
+                    let strength = strength_linear(dist, noise.radius);
+                    memories[obs_idx].note(
+                        PerceptNote {
+                            subject: noise.maker,
+                            place: noise.position,
+                            tick,
+                            sense: SenseKind::Noise(noise.kind),
+                            strength,
+                            think_now: entry.think_now,
+                        },
+                        &senses.memory,
+                        choices[obs_idx].as_deref_mut(),
+                    );
+                }
+            }
+        }
+        (total_examined, total_woken)
     }
 
     fn prepare_rows(&mut self, count: usize) {
@@ -546,6 +896,7 @@ impl SensePass {
         observer_index: Option<&ColliderIndex>,
         noises: &[Noise],
         observers: &[Observer3d<'_>],
+        tiers: Option<&[Tier]>,
     ) -> Result<(), NpcError> {
         if noises.is_empty() || observers.is_empty() {
             return Ok(());
@@ -565,6 +916,9 @@ impl SensePass {
                 self.hearing_found3.sort_unstable_by_key(|n| n.slot);
                 for found in &self.hearing_found3 {
                     let obs_idx = found.slot as usize;
+                    if tiers.is_some_and(|t| t[obs_idx] == Tier::Dormant) {
+                        continue;
+                    }
                     let Some(obs) = observers.get(obs_idx) else {
                         continue;
                     };
@@ -601,6 +955,9 @@ impl SensePass {
                 }
             } else {
                 for (obs_idx, obs) in observers.iter().enumerate() {
+                    if tiers.is_some_and(|t| t[obs_idx] == Tier::Dormant) {
+                        continue;
+                    }
                     if noise.maker == Some(obs.entity) {
                         continue;
                     }
@@ -643,6 +1000,7 @@ impl SensePass {
         observer_index: Option<&CircleIndex>,
         noises: &[Noise],
         observers: &[Observer2d<'_>],
+        tiers: Option<&[Tier]>,
     ) -> Result<(), NpcError> {
         if noises.is_empty() || observers.is_empty() {
             return Ok(());
@@ -662,6 +1020,9 @@ impl SensePass {
                 self.hearing_found2.sort_unstable_by_key(|&(_, slot)| slot);
                 for &(dist_sq, slot) in &self.hearing_found2 {
                     let obs_idx = slot as usize;
+                    if tiers.is_some_and(|t| t[obs_idx] == Tier::Dormant) {
+                        continue;
+                    }
                     let Some(obs) = observers.get(obs_idx) else {
                         continue;
                     };
@@ -698,6 +1059,9 @@ impl SensePass {
                 }
             } else {
                 for (obs_idx, obs) in observers.iter().enumerate() {
+                    if tiers.is_some_and(|t| t[obs_idx] == Tier::Dormant) {
+                        continue;
+                    }
                     if noise.maker == Some(obs.entity) {
                         continue;
                     }
@@ -943,11 +1307,20 @@ fn eval_observer_3d(
     obs: &Observer3d<'_>,
     world: &SenseWorld3d<'_>,
     max_vis: Number,
+    tiered: Option<(&TierConfig, Tier)>,
 ) {
-    let cadence = obs.senses.interval.unwrap_or(world.think_cadence);
+    let base_cadence = obs.senses.interval.unwrap_or(world.think_cadence);
+    let cadence = match tiered {
+        None => base_cadence,
+        Some((cfg, tier)) => match cfg.sense_cadence(tier, base_cadence) {
+            Some(c) => c,
+            None => return,
+        },
+    };
     if !cadence.turn(obs.number, world.tick) {
         return;
     }
+    row.ran = true;
 
     // Proximity over the character's neighbour list.
     if let (Some(prox), Some(resolve)) = (obs.senses.proximity, world.resolve_neighbour) {
@@ -1086,11 +1459,20 @@ fn eval_observer_2d(
     obs: &Observer2d<'_>,
     world: &SenseWorld2d<'_>,
     max_vis: Number,
+    tiered: Option<(&TierConfig, Tier)>,
 ) {
-    let cadence = obs.senses.interval.unwrap_or(world.think_cadence);
+    let base_cadence = obs.senses.interval.unwrap_or(world.think_cadence);
+    let cadence = match tiered {
+        None => base_cadence,
+        Some((cfg, tier)) => match cfg.sense_cadence(tier, base_cadence) {
+            Some(c) => c,
+            None => return,
+        },
+    };
     if !cadence.turn(obs.number, world.tick) {
         return;
     }
+    row.ran = true;
 
     // Proximity over the character's neighbour list.
     if let (Some(prox), Some(resolve)) = (obs.senses.proximity, world.resolve_neighbour) {

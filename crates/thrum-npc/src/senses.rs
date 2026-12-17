@@ -78,13 +78,15 @@ impl Sight {
 }
 
 /// One kind of noise a character listens for, and whether hearing it marks the character to think
-/// now with the given event number.
+/// now with the given event number or wakes it from [`crate::Tier::Dormant`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct HearingEntry {
     /// The game's number for this kind of noise.
     pub kind: u16,
     /// If set, hearing this noise marks the listener's choice to think now with this event number.
     pub think_now: Option<u16>,
+    /// If true, this noise wakes the character when it is [`crate::Tier::Dormant`].
+    pub wakes_dormant: bool,
 }
 
 impl HearingEntry {
@@ -93,6 +95,7 @@ impl HearingEntry {
         Self {
             kind,
             think_now: None,
+            wakes_dormant: false,
         }
     }
 
@@ -101,7 +104,15 @@ impl HearingEntry {
         Self {
             kind,
             think_now: Some(event),
+            wakes_dormant: false,
         }
+    }
+
+    /// Mark that this noise kind wakes a [`crate::Tier::Dormant`] character inside its radius.
+    #[must_use]
+    pub const fn waking_dormant(mut self) -> Self {
+        self.wakes_dormant = true;
+        self
     }
 }
 

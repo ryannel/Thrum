@@ -19,7 +19,7 @@ from sim2d_conformance import ROOT, command, device_command, identity, load_cost
 import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/npc"
-RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit", "errand", "watch", "chase")}
+RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit", "errand", "watch", "chase", "range")}
 SIM2D_COSTS = ROOT / "tests/fixtures/sim-2d/costs-mac-metal.json"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
@@ -307,6 +307,46 @@ def validate_chase(report, mode, target):
         raise ValueError(f"{target} chase {mode}: " + "; ".join(problems))
 
 
+def validate_range(report, mode, target):
+    """The range's witnesses (WP6.3): all four tiers, transitions, POI wake at itinerary place,
+    sleeper rule wake, kept-awake scoring beyond far, steering savings, and rewind."""
+    problems = []
+    if report["characters"] < 200:
+        problems.append(f"characters {report['characters']} < 200")
+    tier_ticks = report.get("tier_character_ticks") or []
+    if len(tier_ticks) != 4 or any(c <= 0 for c in tier_ticks):
+        problems.append(f"tier_character_ticks {tier_ticks}")
+    if report["woken_at_itinerary_mismatch"]:
+        problems.append(f"woken_at_itinerary_mismatch = {report['woken_at_itinerary_mismatch']}")
+    if not report["made_dormant_beside_poi_and_woken"]:
+        problems.append("made_dormant_beside_poi_and_woken was false")
+    for pos_field in (
+        "moved_nearer",
+        "moved_farther",
+        "woken_by_poi",
+        "kept_awake_scored_beyond_far",
+        "stepped",
+    ):
+        if report[pos_field] <= 0:
+            problems.append(f"{pos_field} = {report[pos_field]}")
+    if report["steering_runs"] >= report["full_only_steering_runs"]:
+        problems.append(
+            f"steering_runs {report['steering_runs']} >= full_only {report['full_only_steering_runs']}"
+        )
+    rewound = mode != "straight"
+    if (report["changed_rewinds"] > 0) != rewound:
+        problems.append(f"changed rewinds {report['changed_rewinds']}")
+    if (report["rewind_abandoned_tier_change_prevented"] > 0) != rewound:
+        problems.append(
+            f"rewind_abandoned_tier_change_prevented {report['rewind_abandoned_tier_change_prevented']}"
+        )
+    native = target != "chrome-webgpu"
+    if (report["parallel_jobs"] > 0) != (mode == "parallel" and native):
+        problems.append(f"parallel jobs {report['parallel_jobs']}")
+    if problems:
+        raise ValueError(f"{target} range {mode}: " + "; ".join(problems))
+
+
 VALIDATE = {
     "herd": validate,
     "crowd": validate_crowd,
@@ -315,6 +355,7 @@ VALIDATE = {
     "errand": validate_errand,
     "watch": validate_watch,
     "chase": validate_chase,
+    "range": validate_range,
 }
 
 
@@ -434,7 +475,13 @@ def performance_cores():
 def measure(output, work_package="WP1"):
     cores = performance_cores()
     artifact = build_wildlife_cost() if work_package == "WP3" else build("mac-metal", "release", costs=True)
-    rows_argument = [] if work_package == "WP1" else ["avoidance"]
+    rows_argument = (
+        []
+        if work_package == "WP1"
+        else ["population"]
+        if work_package == "WP6"
+        else ["avoidance"]
+    )
     environment = dict(os.environ, RAYON_NUM_THREADS=str(cores))
     record_runs = []
     for repeat in REPEATS:
@@ -511,6 +558,53 @@ def check_avoidance_rows(label, rows_):
                 raise ValueError(f"{where}: ticks until through {ticks}, locked {locked}, passed {passed}")
 
 
+POPULATION_MODES = ("full", "tiered")
+POPULATION_MS_KERNELS = ("tiers", "neighbours", "senses", "scoring", "steering", "avoidance")
+POPULATION_RUN_KERNELS = ("neighbours", "senses", "scoring", "steering", "avoidance")
+
+
+def check_population_rows(label, rows_):
+    """WP6's rows: 2,000 in 3D and 10,000 in 2D, Full-only and four-tier, one and all workers."""
+    keys = {(row.get("level"), row.get("mode"), row.get("workers")) for row in rows_}
+    wanted = set(itertools.product(LEVELS, POPULATION_MODES, WORKERS))
+    if keys != wanted or len(rows_) != len(wanted):
+        raise ValueError(
+            f"{label}: population rows missing {sorted(wanted - keys)}, unexpected {sorted(keys - wanted)}"
+        )
+    for row in rows_:
+        where = f"{label} {row['level']} {row['mode']} {row['workers']}"
+        if row.get("bodies") != LEVELS[row["level"]]:
+            raise ValueError(f"{where}: expected {LEVELS[row['level']]} bodies")
+        ms = row.get("ms") or {}
+        for k in POPULATION_MS_KERNELS:
+            v = ms.get(k)
+            if not (isinstance(v, (int, float)) and math.isfinite(v)):
+                raise ValueError(f"{where}: missing ms.{k}")
+        chars = row.get("characters_in_tier")
+        if (
+            not isinstance(chars, list)
+            or len(chars) != 4
+            or not all(isinstance(x, int) and x >= 0 for x in chars)
+            or sum(chars) != row["bodies"]
+        ):
+            raise ValueError(f"{where}: invalid characters_in_tier {chars}")
+        if row["mode"] == "full" and chars[0] != row["bodies"]:
+            raise ValueError(f"{where}: full mode must have all bodies in Full tier, got {chars}")
+        if row["mode"] == "tiered" and any(x <= 0 for x in chars):
+            raise ValueError(f"{where}: tiered mode must populate all four tiers, got {chars}")
+        kruns = row.get("kernel_runs") or {}
+        for k in POPULATION_RUN_KERNELS:
+            arr = kruns.get(k)
+            if (
+                not isinstance(arr, list)
+                or len(arr) != 4
+                or not all(isinstance(x, int) and x >= 0 for x in arr)
+            ):
+                raise ValueError(f"{where}: missing kernel_runs.{k}")
+        if not (isinstance(row.get("rays_cast"), int) and row["rays_cast"] >= 0):
+            raise ValueError(f"{where}: missing rays_cast")
+
+
 def check_costs(record):
     """Fail on a missing row, count, revision or load; never on a time or a moved checkout."""
     if record.get("target") != "mac-metal":
@@ -533,6 +627,9 @@ def check_costs(record):
             continue
         if record.get("work_package", "WP1") == "WP3":
             check_wildlife_rows(label, run.get("rows"))
+            continue
+        if record.get("work_package", "WP1") == "WP6":
+            check_population_rows(label, run.get("rows", []))
             continue
         if record.get("work_package", "WP1") != "WP1":
             raise ValueError(f"no cost rows are defined for {record['work_package']}")
@@ -571,7 +668,7 @@ def main():
     for scene, what in (("herd", "the recorded herd and flock"), ("crowd", "the recorded crowd"),
                         ("bank", "the recorded bank"), ("visit", "the recorded visit"),
                         ("errand", "the recorded errand"), ("watch", "the recorded watch"),
-                        ("chase", "the recorded chase")):
+                        ("chase", "the recorded chase"), ("range", "the recorded range")):
         run = commands.add_parser(scene, help=f"compare {what} with the retained digests")
         run.add_argument("--target", required=True, choices=TARGETS)
         run.add_argument("--reference", default=RETAINED[scene], type=Path)
@@ -587,9 +684,9 @@ def main():
     mode = costs.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="measure and write the record here")
     mode.add_argument("--check", type=Path, help="check a retained record")
-    costs.add_argument("--work-package", default="WP1", choices=("WP1", "WP2", "WP3"),
+    costs.add_argument("--work-package", default="WP1", choices=("WP1", "WP2", "WP3", "WP6"),
                        help="the rows to measure: WP1's neighbour pass and steering, WP2's avoidance, "
-                            "or WP3's valley herd")
+                            "WP3's valley herd, or WP6's large population")
     args = parser.parse_args()
     if args.command == "why":
         try:

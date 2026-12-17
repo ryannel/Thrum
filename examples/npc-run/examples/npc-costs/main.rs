@@ -6,6 +6,8 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 mod avoidance;
+#[cfg(not(target_arch = "wasm32"))]
+mod population;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
@@ -271,6 +273,7 @@ fn main() -> std::io::Result<()> {
     let rows = match std::env::args().nth(1).as_deref() {
         None => native::costs(),
         Some("avoidance") => avoidance::costs(),
+        Some("population") => population::costs(),
         Some(other) => {
             return Err(std::io::Error::other(format!("unknown cost rows {other}")));
         }

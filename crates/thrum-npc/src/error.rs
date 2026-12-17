@@ -19,6 +19,10 @@ pub enum NpcError {
     Choice,
     /// A sense declaration has an invalid range, cone cosine, or noise radius.
     Senses,
+    /// A tier configuration, itinerary, or day clock has invalid radii, intervals, speeds, or no enabled tier.
+    Tiers,
+    /// A wait or dormant limit names a moment of the day clock, but no day clock was provided.
+    MissingDayClock,
 }
 
 impl fmt::Display for NpcError {
@@ -46,6 +50,13 @@ impl fmt::Display for NpcError {
             Self::Senses => f.write_str(
                 "sense ranges and noise radii must be finite and not negative, and a sight \
                  half-angle cosine must lie between -1 and 1",
+            ),
+            Self::Tiers => f.write_str(
+                "tier radii must be finite, non-negative and rising, intervals and speeds must be \
+                 positive, cell size must be positive, and at least one tier must be enabled",
+            ),
+            Self::MissingDayClock => f.write_str(
+                "a wait or dormant limit until a moment of the day clock requires a day clock",
             ),
         }
     }

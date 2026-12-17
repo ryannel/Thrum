@@ -755,6 +755,42 @@ pub fn stay_inside(position: Vector3, region: Region, margin: Number, speed: Num
     clamp_length(push * speed, speed)
 }
 
+/// Evaluate steering under simulation level of detail.
+///
+/// - [`crate::Tier::Dormant`]: never runs, returns a zero [`Intent`].
+/// - [`crate::Tier::Full`]: runs `compute` every tick and stores its result.
+/// - [`crate::Tier::Reduced`] and [`crate::Tier::Far`]: runs `compute` on its tier's staggered
+///   interval (or on the tick the character woke), stores its result on `tier_state`, and returns
+///   the exact held [`Intent`] on every tick between.
+///
+/// Increments `tier_counts.steering` when `compute` runs.
+pub fn steer_tiered(
+    tier_state: &mut crate::TierState,
+    config: &crate::TierConfig,
+    number: u32,
+    tick: u64,
+    tier_counts: &mut crate::TierCounts,
+    compute: impl FnOnce() -> Intent,
+) -> Intent {
+    let tier = tier_state.tier();
+    if tier == crate::Tier::Dormant {
+        return Intent::default();
+    }
+    let due = tier_state.woke_this_tick || config.steer_due(tier, number, tick);
+    if due {
+        let intent = compute();
+        tier_state.held_velocity = intent.velocity;
+        tier_state.held_facing = intent.facing;
+        tier_counts.steering[tier.index()] += 1;
+        intent
+    } else {
+        Intent {
+            velocity: tier_state.held_velocity,
+            facing: tier_state.held_facing,
+        }
+    }
+}
+
 /// Heights above the ground a flyer keeps between.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {

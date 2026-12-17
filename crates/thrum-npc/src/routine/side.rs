@@ -1001,6 +1001,9 @@ fn run_simple_side_leaf<Ctx, Char, State, Val, Evt>(
             (input.tick.saturating_sub(started_tick) >= frame.resolved.duration.unwrap_or(0))
                 .then_some(Ending::Succeeded)
         }
+        StepKind::WaitUntilMoment { .. } | StepKind::AsleepUntil { .. } => {
+            Some(Ending::Failed(FailReason::NoWay))
+        }
         StepKind::Look { target, duration } => {
             if first_tick {
                 let t = target.resolve(&view);

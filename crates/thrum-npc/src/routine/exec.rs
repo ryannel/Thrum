@@ -5,9 +5,10 @@ use thrum_core::profile::Number;
 use thrum_sim3d::Vector3;
 
 use crate::{
-    About, BaseMover, BodyReleased, CarryCommand, Choice, ClaimEnded, ClaimRequests, Entity,
-    HoldRefused, HoldRequests, Holds, Memory, Mind, Noise, NpcError, Reason, Scoring, SpotRef,
-    Spots, SteeringWant, ThinkView, ToldPercept, Wake, Want, Why, decide_mover, n, think,
+    About, BaseMover, BodyReleased, CarryCommand, Choice, ClaimEnded, ClaimRequests, DayClock,
+    Entity, ForceDormant, HoldRefused, HoldRequests, Holds, Memory, Mind, Noise, NpcError, Reason,
+    Scoring, SpotRef, Spots, SteeringWant, ThinkView, Tier, TierConfig, TierCounts, ToldPercept,
+    Wake, Want, Why, decide_mover, n, think,
 };
 
 pub(super) use super::steps::find_claim_target;
@@ -23,7 +24,7 @@ use super::{
     steps::{enclosing_subroutine_depth, run_move_or_claim_leaf},
     types::{
         CustomStepCtx, EndStepCtx, Ending, ExitActivity, FailReason, Repeat, RoutineFailure,
-        RoutineId, RoutineSet, StartRefused, Step, StepKind, StepOutcome, StepView,
+        RoutineId, RoutineSet, SleepUntil, StartRefused, Step, StepKind, StepOutcome, StepView,
     },
     wants::{ActivityId, CharacterWants, NavGate, NavLink, RouteStatus, WantSet},
 };
@@ -56,6 +57,15 @@ impl NoiseRequest {
         }
         Ok(noise)
     }
+}
+
+/// Sleep request emitted by `StepKind::AsleepUntil` so the host marks the character Dormant.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SleepRequest {
+    /// Character requesting dormancy.
+    pub character: Entity,
+    /// Until-tick or until-moment dormant limit.
+    pub until: ForceDormant,
 }
 
 /// Event emitted by the act pass when a routine ends.
@@ -104,6 +114,8 @@ pub struct ActOutbox<Evt = ()> {
     pub open_gates: Vec<OpenGateRequest>,
     /// Noise requests emitted by `StepKind::Noise`.
     pub noises: Vec<NoiseRequest>,
+    /// Sleep requests emitted by `StepKind::AsleepUntil`.
+    pub sleep_requests: Vec<SleepRequest>,
     /// Game events sent by `SendEvent` or `Custom` steps and their ending functions.
     pub step_events: Vec<(Entity, Evt)>,
     /// One event for each routine that ended this pass.
@@ -123,6 +135,7 @@ impl<Evt> Default for ActOutbox<Evt> {
             default_crossings: Vec::new(),
             open_gates: Vec::new(),
             noises: Vec::new(),
+            sleep_requests: Vec::new(),
             step_events: Vec::new(),
             ended: Vec::new(),
         }
@@ -142,6 +155,7 @@ impl<Evt> ActOutbox<Evt> {
         self.default_crossings.append(&mut other.default_crossings);
         self.open_gates.append(&mut other.open_gates);
         self.noises.append(&mut other.noises);
+        self.sleep_requests.append(&mut other.sleep_requests);
         self.step_events.append(&mut other.step_events);
         self.ended.append(&mut other.ended);
     }
@@ -157,6 +171,7 @@ impl<Evt> ActOutbox<Evt> {
         self.default_crossings.clear();
         self.open_gates.clear();
         self.noises.clear();
+        self.sleep_requests.clear();
         self.step_events.clear();
         self.ended.clear();
     }
@@ -205,6 +220,8 @@ pub struct ActState<'a, Char = (), State = (), Val = (), Evt = ()> {
     pub memory: Option<&'a mut Memory>,
     /// Base mover for this character (engine walk or control function).
     pub base_mover: BaseMover,
+    /// Optional host day clock for day-clock waits (`WaitUntilMoment`, `AsleepUntil`).
+    pub day_clock: Option<&'a DayClock>,
 }
 
 impl<'a, Char, State, Val, Evt> ActState<'a, Char, State, Val, Evt> {
@@ -226,6 +243,7 @@ impl<'a, Char, State, Val, Evt> ActState<'a, Char, State, Val, Evt> {
             holds: None,
             memory: None,
             base_mover: BaseMover::EngineWalk,
+            day_clock: None,
         }
     }
 
@@ -263,6 +281,85 @@ impl<'a, Char, State, Val, Evt> ActState<'a, Char, State, Val, Evt> {
         self.base_mover = base_mover;
         self
     }
+
+    /// Attach the host's [`DayClock`] for day-clock wait steps.
+    #[must_use]
+    pub fn with_day_clock(mut self, day_clock: Option<&'a DayClock>) -> Self {
+        self.day_clock = day_clock;
+        self
+    }
+}
+
+/// Run the think pass for a character with a routine under simulation level of detail.
+///
+/// Dormant characters are never scored. Full, Reduced and Far characters are scored at their
+/// tier's cadence (or immediately when marked to think now), recording the run in
+/// `tier_counts.think`.
+pub fn think_with_routine_tiered<Ctx, Char, State, Val, Evt>(
+    character: Entity,
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    target: (&mut Choice, &mut Cursor<State, Val>),
+    context: (Option<&Holds>, Option<&Memory>),
+    tiered: (Tier, &TierConfig, &mut TierCounts),
+    tick_mind: (u64, &Mind<'_>),
+    scoring: (
+        &mut Scoring,
+        Option<&mut Why>,
+        impl FnOnce(&ThinkView, &mut Scoring),
+    ),
+) -> bool {
+    let (tier, config, tier_counts) = tiered;
+    let (tick, mind) = tick_mind;
+    let (scoring, why, score) = scoring;
+    let Some(cadence) = config.think_cadence(tier, mind.cadence) else {
+        target.0.changed = false;
+        return false;
+    };
+    let tiered_mind = Mind { cadence, ..*mind };
+    let ran = think_with_routine_and_memory(
+        character,
+        routines,
+        target,
+        context,
+        tick,
+        &tiered_mind,
+        scoring,
+        score,
+        why,
+    );
+    if ran {
+        tier_counts.think[tier.index()] += 1;
+    }
+    ran
+}
+
+/// Run the act pass for one character under simulation level of detail.
+///
+/// - [`Tier::Dormant`]: no step runs.
+/// - [`Tier::Full`]: runs every tick.
+/// - [`Tier::Reduced`] and [`Tier::Far`]: runs on the tier's interval (or on the tick the
+///   character woke from Dormant), with custom steps told the exact ticks since they last ran.
+///
+/// Records the run in `tier_counts.act`. Returns whether the act pass ran this tick.
+pub fn act_character_tiered<Ctx, Char, State, Val, Evt>(
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    input: &ActInput<'_, Ctx>,
+    state: &mut ActState<'_, Char, State, Val, Evt>,
+    tiered: (Tier, &TierConfig, &mut TierCounts),
+    number: u32,
+    woke_this_tick: bool,
+) -> bool
+where
+    State: Default,
+    Val: Default,
+{
+    let (tier, config, tier_counts) = tiered;
+    if !config.act_due(tier, number, input.tick, woke_this_tick) {
+        return false;
+    }
+    act_character(routines, input, state);
+    tier_counts.act[tier.index()] += 1;
+    true
 }
 
 /// Run the think pass for a character that may have a running routine or be held by another
@@ -1834,10 +1931,80 @@ where
             active,
             (leaf_idx, first_tick),
             input,
-            (holds, state.memory.as_deref()),
+            (holds, state.memory.as_deref(), state.day_clock),
             state.outbox,
         ),
     }
+}
+
+fn run_wait_until_moment<Ctx, State, Val>(
+    moment: &super::types::Arg<Number, Ctx, Val>,
+    active: &mut ActiveRoutine<State, Val>,
+    leaf_info: (usize, bool),
+    input: &ActInput<'_, Ctx>,
+    ctx: (Option<&Holds>, Option<&Memory>, Option<&DayClock>),
+) -> LeafTick {
+    let (leaf_idx, first_tick) = leaf_info;
+    let (holds, memory, day_clock) = ctx;
+    let started_tick = active.frames[leaf_idx].started_tick;
+    if first_tick {
+        let view = make_view(input, active, holds, memory, started_tick);
+        let target = moment.resolve(&view);
+        active.frames[leaf_idx].resolved.place =
+            Some(Vector3::new(target, Number::ZERO, Number::ZERO));
+    }
+    let target = active.frames[leaf_idx]
+        .resolved
+        .place
+        .map_or(Number::ZERO, |p| p.x);
+    if day_clock.is_some_and(|c| c.reached(target)) {
+        LeafTick::Ended(Ending::Succeeded)
+    } else {
+        LeafTick::Running
+    }
+}
+
+fn run_asleep_until<Ctx, State, Val, Evt>(
+    until: &SleepUntil<Ctx, Val>,
+    active: &mut ActiveRoutine<State, Val>,
+    leaf_info: (usize, bool),
+    input: &ActInput<'_, Ctx>,
+    ctx: (Option<&Holds>, Option<&Memory>, Option<&DayClock>),
+    outbox: &mut ActOutbox<Evt>,
+) -> LeafTick {
+    let (leaf_idx, first_tick) = leaf_info;
+    let (holds, memory, day_clock) = ctx;
+    let started_tick = active.frames[leaf_idx].started_tick;
+    if !first_tick {
+        return LeafTick::Ended(Ending::Succeeded);
+    }
+    let view = make_view(input, active, holds, memory, started_tick);
+    match until {
+        SleepUntil::Tick(arg) => {
+            let target_tick = arg.resolve(&view);
+            active.frames[leaf_idx].resolved.duration = Some(target_tick);
+            if input.tick >= target_tick {
+                return LeafTick::Ended(Ending::Succeeded);
+            }
+            outbox.sleep_requests.push(SleepRequest {
+                character: input.character,
+                until: ForceDormant::Tick(target_tick),
+            });
+        }
+        SleepUntil::Moment(arg) => {
+            let target_moment = arg.resolve(&view);
+            active.frames[leaf_idx].resolved.place =
+                Some(Vector3::new(target_moment, Number::ZERO, Number::ZERO));
+            if day_clock.is_some_and(|c| c.reached(target_moment)) {
+                return LeafTick::Ended(Ending::Succeeded);
+            }
+            outbox.sleep_requests.push(SleepRequest {
+                character: input.character,
+                until: ForceDormant::Moment(target_moment),
+            });
+        }
+    }
+    LeafTick::Running
 }
 
 fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
@@ -1845,11 +2012,11 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
     active: &mut ActiveRoutine<State, Val>,
     leaf_info: (usize, bool),
     input: &ActInput<'_, Ctx>,
-    ctx: (Option<&Holds>, Option<&Memory>),
+    ctx: (Option<&Holds>, Option<&Memory>, Option<&DayClock>),
     outbox: &mut ActOutbox<Evt>,
 ) -> LeafTick {
     let (leaf_idx, first_tick) = leaf_info;
-    let (holds, memory) = ctx;
+    let (holds, memory, _day_clock) = ctx;
     let started_tick = active.frames[leaf_idx].started_tick;
     match &step.kind {
         StepKind::Wait { duration } => {
@@ -1864,6 +2031,12 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
             } else {
                 LeafTick::Running
             }
+        }
+        StepKind::WaitUntilMoment { moment } => {
+            run_wait_until_moment(moment, active, leaf_info, input, ctx)
+        }
+        StepKind::AsleepUntil { until } => {
+            run_asleep_until(until, active, leaf_info, input, ctx, outbox)
         }
         StepKind::ActivityFor { activity, duration } => {
             if first_tick {
