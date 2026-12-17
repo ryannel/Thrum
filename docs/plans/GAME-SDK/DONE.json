@@ -1895,7 +1895,7 @@
     {
       "id": "WP30",
       "name": "A saved change to a game's code is in the running game within seconds, with the world as it was",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Flutter stateful hot reload and Tomorrow Corporation's live gameplay loop: saving a rule or frame-function change updates the running game in seconds inside the same native AppKit window with entity places, phase clocks and queued hands intact, while incompatible world edits re-enter deterministically with a clear diagnostic and replayable recording.",
       "items": [
         {
@@ -2066,7 +2066,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": "Hardware Chrome WebGPU matched Metal for stage 1 routing, stage 2 changes, committed digests and both PNGs of each query. .orchestrate/evidence/GAME-SDK/WP92/chrome-trace.log and window/cross-device.log compare the 960 × 540 and 1600 × 900 recordings across devices.",
+          "evidence": "Hardware Chrome WebGPU matched Metal for stage 1 routing, stage 2 changes, committed digests and both PNGs of each query. .orchestrate/evidence/GAME-SDK/WP92/chrome-trace.log and window/cross-device.log compare the 960 \u00d7 540 and 1600 \u00d7 900 recordings across devices.",
           "verdict": "",
           "review": ""
         }
