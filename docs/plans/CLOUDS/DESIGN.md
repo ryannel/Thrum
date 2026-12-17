@@ -784,6 +784,23 @@ sampling origin and spacing when the active bound moves, so an emerging
 tower does not change the sampling phase of its neighbours. The extra bounds
 cost 32 bytes per update. They help most when the bank is distant or sparse.
 
+For a lifted field scan the existing columns once for the lowest
+condensation level and highest top, across both layers when present.
+Keep the entire lower path if any column can rain. Expand the two
+heights by one cell of the actual filtered texture. Intersect ascending
+rays with the curved height surfaces on a broad field. Keep a descending
+curved ray intact because it can rise into the layer again.
+
+A clear point gave too little information to lengthen a step. Thin
+bases showed concentric arcs around the viewer. Keep the agreed stride
+in both the view and the sky cube. In a clear prefix skip only whole
+steps of the uniform part of that stride, before either distance rule
+starts to increase it. End each segment where the next one starts.
+An empty region inside the occupied bounds can now take more samples.
+Time the trace separately at the ridge, under clouds and inside fog.
+The scan reuses the bounding box, with one visit per column and no
+extra texture or upload.
+
 Estimate the filter footprint from the stride and the transverse width of a pixel.
 Share the resulting mip levels across the density and directional lighting samples.
 The texture warp scales with the wavelength of each octave. These filters limit

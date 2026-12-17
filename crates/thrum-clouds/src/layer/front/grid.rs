@@ -280,6 +280,29 @@ pub(super) struct Bins {
 }
 
 impl Bins {
+    // The column includes falling water all the way down to the
+    // lower boundary. A dry column only occupies its liquid layer.
+    // The shader adds one vertical cell for linear filtering.
+    fn cover_deck(&mut self, grid: Grid, columns: &[[f32; 4]]) {
+        let ceiling = grid.low[1] + grid.span[1];
+        let [mut bottom, mut top] = [ceiling, grid.low[1]];
+        let mut wet = false;
+        for &[base, limit, liquid, rain] in columns {
+            if liquid > 0.0 || rain > 0.0 {
+                bottom = bottom.min(base);
+                top = top.max(limit);
+                wet |= rain > 0.0;
+            }
+        }
+        self.rain_top = if wet { ceiling } else { grid.low[1] };
+        self.occupied[0][..3].copy_from_slice(&grid.low);
+        for i in [0, 2] {
+            self.occupied[1][i] = grid.low[i] + grid.span[i];
+        }
+        self.occupied[0][1] = if wet { grid.low[1] } else { bottom };
+        self.occupied[1][1] = top;
+    }
+
     pub(super) fn new(capacity: Capacity) -> Self {
         Self {
             sources: Vec::with_capacity(capacity.sources),
@@ -308,7 +331,9 @@ impl Bins {
         self.line_count = line.len();
         self.occupied = [[0.0; 4]; 2];
         let apron: [f32; 3] = std::array::from_fn(|i| grid.span[i] * 1.25 / SIZE[i] as f32);
-        if !line.is_empty() {
+        if let Some(deck) = frame.and_then(FrontFrame::deck) {
+            self.cover_deck(grid, deck.columns());
+        } else if !line.is_empty() {
             for i in 0..3 {
                 self.occupied[0][i] = grid.low[i] + grid.span[i];
                 self.occupied[1][i] = grid.low[i];
@@ -665,6 +690,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn deck_bounds_include_all_layers_falling_water_and_the_last_clear_frame() {
+        let grid = Grid {
+            low: [-100., -40., -500.],
+            span: [200., 3040., 1000.],
+            period: 0.,
+        };
+        let mut bins = Bins::new(Capacity {
+            sources: 1,
+            indices: 1,
+        });
+        let empty = [0.; 4];
+        let stratus = [412., 620., 0.38, 0.];
+        let lens = [2000., 2480., 0.31, 0.];
+        bins.cover_deck(grid, &[empty, stratus, empty, lens]);
+        assert_eq!(bins.occupied[0][..3], [-100., 412., -500.]);
+        assert_eq!(bins.occupied[1][..3], [100., 2480., 500.]);
+        assert_eq!(bins.rain_top, grid.low[1]);
+        bins.cover_deck(grid, &[stratus, [800., 1200., 0., 0.2]]);
+        assert_eq!(bins.occupied[0][1], grid.low[1]);
+        assert_eq!(bins.occupied[1][1], 1200.);
+        assert!(bins.rain_top >= 1200.);
+        bins.cover_deck(grid, &[empty; 2]);
+        assert!(bins.occupied[0][1] > bins.occupied[1][1]);
+        assert_eq!(bins.rain_top, grid.low[1]);
     }
 
     #[test]

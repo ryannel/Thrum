@@ -91,6 +91,35 @@ fn neighbor_mass(flow:vec3<f32>, uvw:vec3<f32>, offset:vec3<f32>,
     return cloud_density(amount,liquid_variation(a,b),detail);
 }
 
+// A lifted field can extend over the horizon. Bound its filtered
+// density before marching. For a descending ray that can turn upwards
+// again, keep the full interval.
+fn bank_interval(origin:vec3<f32>,ray:vec3<f32>,bend:f32,end:f32)->vec2<f32>{
+    var lo=storm.occupied[0].xyz;
+    var hi=storm.occupied[1].xyz;
+    if storm.deck.w>0.0 {
+        if hi.y<lo.y {return vec2(end,0.0);}
+        let cell=storm.span.y/f32(textureDimensions(lit,0).y);
+        lo.y-=cell;
+        hi.y+=cell;
+        if bend>0.0 {
+            if ray.y<0.0 {return vec2(0.0,end);}
+            let h=max(vec2(0.0),vec2(lo.y,hi.y)-origin.y);
+            let d=2.0*h/max(vec2(1e-8),ray.y+sqrt(ray.y*ray.y+4.0*bend*h));
+            return vec2(d.x,min(d.y,end));
+        }
+    }
+    return box_interval(origin,ray,lo,hi,end);
+}
+
+// Leave each occupied sample on its original step. Cropping a ray
+// directly to a moving cloud base would shift the sampling of all
+// later clouds whenever the height of a distant cell changed.
+fn clear_steps(first:f32,start:f32,step:f32,initial:f32,slope:f32,angular:f32)->f32{
+    let span=min((step-initial)/slope,step/angular-start);
+    return floor(max(0.0,min(first-start,span))/step)*step;
+}
+
 fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coarse:bool) -> Passage {
     let origin=frontal_position(camera,storm);
     let ray=frontal_direction(direction,storm);
@@ -99,7 +128,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let end=min(limit,bounds.y);
     var total=Passage(vec3(0.0),1.0,0.0,0.0,0.0);
     if end<=bounds.x {return total;}
-    let bank=box_interval(origin,ray,storm.occupied[0].xyz,storm.occupied[1].xyz,end);
+    let bank=bank_interval(origin,ray,bend,end);
     let valid=storm.minimum.w>0.0 && bank.x<bank.y;
     // Skip the empty tail whenever only the shallow layer remains.
     let air_span=air_segment(origin,ray,storm,end);
@@ -146,7 +175,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let initial=(end-bounds.x)*slope/(pow(1.0+slope,f32(step_limit))-1.0);
     let width_per_metre=select(1.0/f32(max(1u,cloud.active_extent.y)),0.022,coarse);
     let texels_per_metre=f32(textureDimensions(billows,0).x)/vec2(7600.0,3120.0);
-    var distance=bounds.x;
+    let first=min(select(end,bank.x,valid),select(end,air_span.x,air_span.x<air_span.y));
+    let angular=select(0.0048,0.022,coarse);
+    var distance=bounds.x+clear_steps(first,bounds.x,base_step,initial,slope,angular);
     var weight=0.0;
     for (var i=0u;i<step_limit && distance<min(stop,end) && total.transmission>cutoff;i++) {
         if distance>=bounds.z && distance<bounds.w {
@@ -155,7 +186,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         }
         // A continuous step avoids visible layer boundaries as the
         // advancing cloud base crosses an integration interval.
-        let stride=max(base_step, distance*select(0.0048,0.022,coarse));
+        let stride=max(base_step, distance*angular);
         let required=initial+slope*(distance-bounds.x);
         // Absorb any accumulated floating point error on the last tap.
         let span=select(min(max(stride,required),end-distance),end-distance,i+1u==step_limit);
@@ -190,8 +221,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             }
         }
         let support=field.r+rain;
-        let advance=mix(max(span,158.0*scale),span,smoothstep(0.0,0.025,support));
-        distance+=advance;
+        // A clear point says nothing about the next interval.
+        // Keep the stride through a thin, nearly horizontal edge.
+        distance+=span;
         if support<0.0005 {continue;}
         let solar=mix(mix(low_sun,mid_sun,clamp((p.y-low_height)/(3700.0-low_height),0.0,1.0)),
                       top_sun,clamp((p.y-3700.0)/7600.0,0.0,1.0));
@@ -312,7 +344,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let lit_rain=rain_sky*sky_view+solar*phase*direct*0.42;
         let rain_share=clamp(RAIN_SIGMA*rain/sigma,0.0,1.0);
         let source=mix(lit_cloud,lit_rain,rain_share);
-        let opacity=1.0-exp(-sigma*min(advance,end-distance+advance));
+        let opacity=1.0-exp(-sigma*span);
         let removed=total.transmission*opacity;
         total.light+=removed*source;
         total.transmission*=1.0-opacity;

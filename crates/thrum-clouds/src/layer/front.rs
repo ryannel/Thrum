@@ -388,8 +388,6 @@ impl Gpu {
     fn upload_deck(
         queue: &wgpu::Queue,
         columns: &wgpu::Buffer,
-        grid: Grid,
-        bins: &mut Bins,
         sheet: Option<&thrum_cloud_model::Deck>,
     ) -> [f32; 4] {
         let mut deck = [0.; 4];
@@ -402,11 +400,6 @@ impl Gpu {
                 layer.depth_scale() as f32,
             ];
             queue.write_buffer(columns, 0, bytemuck::cast_slice(layer.columns()));
-            bins.occupied[0][..3].copy_from_slice(&grid.low);
-            for i in 0..3 {
-                bins.occupied[1][i] = grid.low[i] + grid.span[i];
-            }
-            bins.rain_top = bins.occupied[1][1];
         }
         deck
     }
@@ -486,7 +479,7 @@ impl Gpu {
         self.bins.fill(self.grid, sample);
         let ice = sample.and_then(FrontFrame::cirrus);
         let sheet = sample.and_then(FrontFrame::deck);
-        let deck = Self::upload_deck(&self.queue, &self.columns, self.grid, &mut self.bins, sheet);
+        let deck = Self::upload_deck(&self.queue, &self.columns, sheet);
         let active = !self.bins.sources.is_empty() || ice.is_some() || sheet.is_some();
         if !self.bins.sources.is_empty() {
             self.queue
