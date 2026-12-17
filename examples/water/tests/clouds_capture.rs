@@ -359,7 +359,8 @@ fn passage(
         });
         raw.write_all(&image.rgba).expect("weather pixels");
         frames.push(json!({"tick":sample.tick,"phase":sample.display_phase,
-            "submission":sample.submission_order,"clouds":clouds}));
+            "submission":sample.submission_order,"clouds":clouds,
+            "exposure_words":image.exposure_gpu_words.expect("weather exposure readback")}));
         runtime.recycle(image);
     }
     assert_eq!(runtime.omissions(), 0);

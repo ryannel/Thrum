@@ -512,6 +512,7 @@ thrum-cloud-model::it	front::high_ice_queries_follow_a_quadratic_trail_and_wrap	
 thrum-cloud-model::it	front::cirrus_respects_its_inputs_and_resets_the_frame	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::isolated_lift_keeps_the_central_feeder_and_its_wind_history	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::layer_profiles_reject_bad_bounds_and_do_not_create_water_in_dry_or_warm_air	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::older_fall_streaks_are_first_to_clear_at_the_dry_edge	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rain_is_carried_by_the_wind_while_the_cold_pool_advances	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::rejects_bad_inputs_and_clear_control_removes_all_constituents	cpu	workspace	crates/thrum-cloud-model/tests/front.rs

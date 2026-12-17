@@ -39,8 +39,9 @@ fn ice_density(source:vec3<f32>, distance:f32, field: FrontParams,
     let horizon=1.0-smoothstep(0.70*field.span.w,field.span.w,distance);
     // 6 f(1-f) integrates to one through the depth of a full column.
     let radius_xy=(source.xy-field.plume.xy-f*field.lag.xy)*field.plume.z;
-    let supply=smoothstep(0.0,1.0,1.0-dot(radius_xy,radius_xy));
-    return dot(ages,weights)*6.0*f*(1.0-f)*horizon*supply;
+    let deficit=min(1.0,dot(radius_xy,radius_xy));
+    let surviving=(1.0-deficit)*max(0.0,dot(ages,weights)-f*deficit);
+    return UPPER_NORMALIZATION*surviving*4.0*f*(1.0-f)*horizon;
 }
 
 struct SourceParcel {

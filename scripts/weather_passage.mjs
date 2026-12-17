@@ -50,7 +50,8 @@ async function submittedImage(timestamp, url) {
   });
   const sent = await fetch(url, {method:'POST', body:image.rgba});
   if (!sent.ok) throw Error('Passage export failed');
-  return {identity:image.identity, frame:image.frame, deferrals, omissions:game.capture_omissions()};
+  return {identity:image.identity, frame:image.frame, deferrals, omissions:game.capture_omissions(),
+          exposure_words:image.exposure_words ? Array.from(image.exposure_words) : null};
 }
 
 export async function capturePassage({passage,now,evaluate,output,result,frameInfo,motionExport,hash}) {
@@ -72,7 +73,9 @@ export async function capturePassage({passage,now,evaluate,output,result,frameIn
       assert.equal(info.submission, previous+1);
       previous = info.submission;
       await stream.writeFile(rgba);
-      result.frames.push({...info, deferrals:image.deferrals, identity:image.identity, sha256_rgba:hash(rgba)});
+      assert.equal(image.exposure_words?.length, 8, 'missing weather exposure readback');
+      result.frames.push({...info, deferrals:image.deferrals, identity:image.identity,
+                          exposure_words:image.exposure_words, sha256_rgba:hash(rgba)});
     }
   } finally {
     await stream.close();

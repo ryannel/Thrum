@@ -59,7 +59,7 @@ impl Survey {
         let eye = (self.eye)(elapsed);
         let mut sky = Sky {
             temporal_inputs: true,
-            exposure_compensation_ev: 1.25,
+            exposure_compensation_ev: 0.0,
             camera_epoch: 0,
             camera: Camera::look_at(eye, [eye[0], eye[1], eye[2] - 1.], 60.),
             sun_elevation_degrees: 0.,

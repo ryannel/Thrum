@@ -790,7 +790,7 @@ fn from_map(
         state.lock().map_err(|_| "shore walk")?.follow(pass);
         SkyGame::new(panel, initial, |_, sky| {
             sky.temporal_inputs = true;
-            sky.exposure_compensation_ev = 1.25;
+            sky.exposure_compensation_ev = 0.0;
         })
         .with_endpoint_sky(move |endpoint, alpha, sky| {
             let mut walk = *path.lock().expect("walk");

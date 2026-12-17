@@ -123,7 +123,10 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let backscatter=0.5-0.25*ray.y;
     let rain_sky=mix(ambient,lower,backscatter);
     let datum=vec3(camera.x,storm.origin.y,camera.z);
-    let low_sun=sun_irradiance(datum+vec3(0.0,550.0,0.0));
+    // Near sunrise the upper part of a low cloud can already be in
+    // daylight while fog at the shore is still in the Earth's shadow.
+    let low_height=select(550.0,min(550.0,0.5*storm.deck.w),storm.deck.w>0.0);
+    let low_sun=sun_irradiance(datum+vec3(0.0,low_height,0.0));
     let mid_sun=sun_irradiance(datum+vec3(0.0,3700.0,0.0));
     let top_sun=sun_irradiance(datum+vec3(0.0,11300.0,0.0));
     let scale=path_scale(storm);
@@ -187,7 +190,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let advance=mix(max(span,158.0*scale),span,smoothstep(0.0,0.025,support));
         distance+=advance;
         if support<0.0005 {continue;}
-        let solar=mix(mix(low_sun,mid_sun,clamp((p.y-550.0)/3150.0,0.0,1.0)),
+        let solar=mix(mix(low_sun,mid_sun,clamp((p.y-low_height)/(3700.0-low_height),0.0,1.0)),
                       top_sun,clamp((p.y-3700.0)/7600.0,0.0,1.0));
         let direct=min(1.0,field.g/support);
         let sky_view=min(1.0,field.b/support);
@@ -313,6 +316,20 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     return total;
 }
 
+// The incident and the outgoing ray cross the same slab. Integrate
+// exp(-x*view_depth - (1-x)*sun_depth) from one face to the other.
+// Seen from above the two paths instead start at the same face.
+// Divide by the fraction removed on the view path to recover the
+// mean source. The shallow-angle limit is continuous at equal depths.
+fn slab_beam(view_depth:f32,sun_depth:f32,below:bool)->f32{
+    let gap=select(view_depth+sun_depth,abs(view_depth-sun_depth),below);
+    let floor=select(0.0,min(view_depth,sun_depth),below);
+    let small=1.0-0.5*gap;
+    let chord=select((1.0-exp(-gap))/max(1.0e-5,gap),small,gap<0.001);
+    let path=select(view_depth/max(1e-5,1.0-exp(-view_depth)),1.0+0.5*view_depth,view_depth<0.001);
+    return exp(-floor)*chord*path;
+}
+
 // Sheet of fall streaks. The coarse source evolves on the CPU. Short
 // waves along the characteristic are filtered out as the footprint grows.
 fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank:Passage)->Passage{
@@ -367,11 +384,16 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     }
     if total<=0.0 {return bank;}
     let distance=moment/total;
-    let depth=total*step*storm.lag.z/storm.upper.w;
+    // Resolve the broad part of the ice phase. Geometric diffraction
+    // puts half the energy into a very narrow forward lobe. Keep that
+    // part on the view ray. The remaining lobes have mean cosine 0.5,
+    // giving a total asymmetry of 0.75. Direct Sun queries still
+    // report the full unscattered optical depth.
+    let depth=0.5*total*step*storm.lag.z/storm.upper.w;
     let through=exp(-depth);
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
-    let phase=0.74*phase_hg(0.78,mu)+0.26*phase_hg(-0.15,mu);
-    let beam=exp(-0.5*depth*abs(ray.y)/max(0.04,storm.sun.y));
+    let phase=phase_hg(0.50,mu);
+    let beam=slab_beam(depth,depth*abs(ray.y)/max(0.04,storm.sun.y),ray.y>=0.0);
     let direct=sun_irradiance(camera+direction*distance);
     let ice=direct*(beam*phase+0.009)+0.60*sky_incident();
 

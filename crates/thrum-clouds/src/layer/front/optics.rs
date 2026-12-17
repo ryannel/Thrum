@@ -11,6 +11,9 @@ const LIQUID_EDGE: f64 = 0.112;
 const LIQUID_CORE: f64 = 0.58;
 const ICE_TAIL: f64 = 0.12;
 const ICE_WEIGHT: f64 = 0.68;
+// Concentration peaks at one. Its 4 f (1 - f) vertical envelope has
+// mean 2/3. The optical depth is specified for the entire column.
+const UPPER_NORMALIZATION: f64 = 1.5;
 
 /// Coarse frontal extinction per metre at a world-space point. Includes
 /// both sources of ice and the suspended rain in open air. A reference
@@ -24,9 +27,9 @@ pub fn front_extinction(frame: &FrontFrame, point: [f64; 3]) -> Result<f64, Erro
     let cloud = WATER_SIGMA * t * t * (3. - 2. * t);
     let anvil = ICE_SIGMA * ice * (ICE_TAIL + (1. - ICE_TAIL) * ice);
     let drops = f64::from(super::shower::EXTINCTION) * rain * (1. - liquid.max(ice * ICE_WEIGHT));
-    let high = frame
-        .cirrus()
-        .map_or(0., |layer| crystals * layer.optical_depth() / layer.depth());
+    let high = frame.cirrus().map_or(0., |layer| {
+        UPPER_NORMALIZATION * crystals * layer.optical_depth() / layer.depth()
+    });
     Ok(cloud.max(anvil) + drops + high)
 }
 
@@ -38,6 +41,7 @@ const LIQUID_EDGE:f32={LIQUID_EDGE};
 const LIQUID_CORE:f32={LIQUID_CORE};
 const ICE_TAIL:f32={ICE_TAIL};
 const ICE_WEIGHT:f32={ICE_WEIGHT};
+const UPPER_NORMALIZATION:f32={UPPER_NORMALIZATION};
 const RAIN_SIGMA:f32={};
 ",
         super::shower::EXTINCTION

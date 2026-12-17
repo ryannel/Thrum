@@ -802,6 +802,37 @@ finite patch arriving and leaving supplies the rise and fall in ice water
 path at the observer. The 40 µm equivalent radius and 0.4 m/s settling
 speed are bulk approximations. Fine structure remains a visual estimate.
 
+The finite feed starts with a moist fraction `1 − d`, with `d` the
+squared fractional radius clamped to one. At age `f` the deficit has
+consumed `f d` of the available release, down to zero. This linear loss
+is a bulk approximation for sublimation and breaks the oldest fall
+streaks first. Both the survey and GPU sample the four release ages.
+Concentration peaks at one with a vertical envelope of `4 f (1 − f)`.
+Its mean is two thirds, so both optical integrals multiply by 1.5
+to recover the specified path through a full column.
+
+The sensor for direct sunlight still sees the full unscattered depth.
+For views and reflections assume large ice crystals and a narrow
+[diffraction peak](https://atmos.uw.edu/~sgw/PAPERS/1999_Bacon.pdf#page=2).
+Carry half the energy along the incoming ray and represent the rest
+with a Henyey–Greenstein phase of mean cosine 0.5. Together they give
+0.75, within the [range measured in cirrus](https://acp.copernicus.org/articles/26/2465/2026/).
+This approximation cannot resolve a halo or the crown of the Sun.
+For a viewer beneath the ice, integrate the attenuation on both legs
+of a path through a locally uniform slab. With slant depths `v` and
+`s` the mean beam factor in the integral is
+`∫ exp(−v x − s (1 − x)) dx` for `0 ≤ x ≤ 1`. When the two
+rays enter the same face use `s x` for the second leg. A short series
+keeps the result continuous for equal depths. This replaces a single
+midpoint shadow estimate with a fixed amount of arithmetic per
+ice-bearing ray. No extra texture, path march or CPU upload is needed.
+
+For a shallow deck, evaluate the lowest solar irradiance sample at
+half the deck scale up to 550 m. Dawn twilight above a fog bank can
+differ substantially from the light at the lake. The comparisons use
+zero camera compensation. Each image retains the viewport's measured
+illuminance and adapted EV separately from the CPU path estimate.
+
 In the middle layer the temperature to dew point spread sets the lift
 needed for condensation. Layer depth and buoyancy flux set the overturn
 speed and renewal time. The same thermal supports and tiled volume as

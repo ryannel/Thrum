@@ -3,7 +3,9 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
+import struct
 import subprocess
 
 from capture_weather import ROOT, record
@@ -32,6 +34,19 @@ def select(catalogue, events, views):
     return chosen
 
 
+def meter(frame):
+    """Decode the renderer's exposure sample, including the low-light key and display gain."""
+    words = frame.get('exposure_words')
+    if not isinstance(words, list) or len(words) != 8 or any(
+            type(w) is not int or not 0 <= w <= 0xffffffff for w in words):
+        raise ValueError('missing or malformed exposure words')
+    storage, inverse, ev, lux = struct.unpack('<4f', struct.pack('<4I', *words[:4]))
+    if (not all(map(math.isfinite, (storage, inverse, ev, lux))) or storage <= 0 or inverse <= 0
+            or lux < 0 or words[4] & (4 | 8)):
+        raise ValueError(f"unmetered or invalid weather exposure at tick {frame['tick']}")
+    return ev, lux
+
+
 def check_ticks(take, submitted, log):
     """Match the independent CPU replay, using only views actually submitted."""
     frames, samples = submitted['frames'], log['samples']
@@ -42,6 +57,8 @@ def check_ticks(take, submitted, log):
     if any(f['tick'] != i * step or f['submission'] != frames[0]['submission'] + i
            for i, f in enumerate(frames)):
         raise ValueError('non-consecutive clock or submission')
+    for frame in frames:
+        meter(frame)
     expected = list(range(0, frames[-1]['tick'], log['stride'])) + [frames[-1]['tick']]
     if (log['passage'] != take['passage'] or [r['tick'] for r in samples] != expected
             or any(t % step for t in expected)):

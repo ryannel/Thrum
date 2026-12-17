@@ -823,6 +823,43 @@ fn cirrus_respects_its_inputs_and_resets_the_frame() {
 }
 
 #[test]
+fn older_fall_streaks_are_first_to_clear_at_the_dry_edge() {
+    use thrum_cloud_model::IceFeed;
+    let sample = |distance| {
+        let surface = IceFeed {
+            centre: [distance, 0.],
+            radius: 24_000.,
+            depth: 1600.,
+            water_path: 15.,
+            shear: [0.; 2],
+            buoyancy: 0.,
+        };
+        Front::stratified(33, AIR)
+            .unwrap()
+            .with_ice_feed(surface)
+            .unwrap()
+            .frame(&state(0.))
+    };
+    let centre = sample(0.);
+    let outer = sample(12_000.);
+    let dry = sample(24_000.);
+    let mut survived = 0;
+    for age in [0.125, 0.375, 0.625, 0.875] {
+        let point = [0., AIR.cap - 1600. * age, 0.];
+        let value = |f: &thrum_cloud_model::FrontFrame| f.constituents(point).unwrap().1;
+        let release = value(&centre);
+        // Same initial air and same four releases. At half radius a
+        // quarter of the supply is dry. Older crystals lose more ice.
+        let loss = 0.25 * age * (4. * age * (1. - age));
+        let expected = 0.75 * (release - loss).max(0.);
+        assert!((value(&outer) - expected).abs() < 1e-10);
+        assert_eq!(value(&dry), 0.);
+        survived += usize::from(expected > 0.);
+    }
+    assert!(survived > 0);
+}
+
+#[test]
 fn layer_profiles_reject_bad_bounds_and_do_not_create_water_in_dry_or_warm_air() {
     use thrum_cloud_model::{ElevatedLayer, IceFeed};
     let unit = Front::stratified(33, AIR).unwrap();

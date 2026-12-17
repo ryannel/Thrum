@@ -23,7 +23,7 @@ test('a passage holds the tick across a deferred drawable and waits for each ima
     capture() {
       if (--pending) return null;
       return {identity:'presented=true', frame:`tick=${(submission-10)*3} submission=${submission}`,
-              rgba:new Uint8Array([submission])};
+              rgba:new Uint8Array([submission]),exposure_words:new Uint32Array([1,1,1,1,0,submission,0,0])};
     },
     capture_omissions: () => 0,
     end_capture() { ended = true; },
@@ -40,6 +40,7 @@ test('a passage holds the tick across a deferred drawable and waits for each ima
     frameInfo:text=>Object.fromEntries(text.split(' ').map(item=>item.split('=')).map(([k,v])=>[k, Number(v)])),
     motionExport:{url:'local',take:()=>transfer},hash:bytes=>bytes[0]});
   assert.equal(ended, true);
+  assert.deepEqual(result.frames.map(f=>f.exposure_words[5]),[10,11]);
   assert.deepEqual(calls, [34,34,34+3*16.666667]);
   assert.deepEqual(result.frames.map(f=>[f.tick,f.submission,f.deferrals]), [[0,10,1],[3,11,0]]);
   assert.deepEqual(await fs.readFile(output+'/passage.rgba'), Buffer.from([10,11]));

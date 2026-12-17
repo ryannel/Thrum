@@ -111,11 +111,14 @@ impl Cirrus {
         }
         // At release the centre was closer to the top wind by half
         // the shear times the age. Subtract that from the f² lag.
-        let supply = self.plume.map_or(1.0, |p| {
+        // The available water path decreases towards the edges of the
+        // supply. A weak release can entirely sublimate in subsiding,
+        // unsaturated air before the nominal dry boundary is reached.
+        let deficit = self.plume.map_or(0.0, |p| {
             let at = |v: f64, i: usize| (v - p.centre[i] + self.lag[i] * f * (f - 1.0)) / p.radius;
-            smooth(1.0 - at(x, 0).powi(2) - at(z, 1).powi(2))
+            at(x, 0).powi(2) + at(z, 1).powi(2)
         });
-        if supply == 0.0 {
+        if deficit >= 1.0 {
             return 0.0;
         }
         let locate = |p: f64, lag: f64| {
@@ -134,7 +137,11 @@ impl Cirrus {
         };
         let a = mix(sample(ix, iz), sample(ix + 1, iz), u);
         let b = mix(sample(ix, iz + 1), sample(ix + 1, iz + 1), u);
-        supply * 4.0 * f * (1.0 - f) * mix(a, b, v) / 255.0
+        // A linear fall through a fixed deficit consumes a fraction
+        // proportional to the crystal age. The release itself draws
+        // from the fraction of the incoming supply that is moist.
+        let surviving = (1.0 - deficit) * (mix(a, b, v) / 255.0 - f * deficit).max(0.0);
+        surviving * 4.0 * f * (1.0 - f)
     }
 }
 

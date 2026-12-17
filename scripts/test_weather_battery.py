@@ -1,17 +1,34 @@
 """Receipt and tick admission for the weather comparison runner."""
 import copy
+import struct
 import unittest
 
-from weather_battery import check_ticks, select
+from weather_battery import check_ticks, meter, select
 
 
 class WeatherTests(unittest.TestCase):
     def setUp(self):
         self.take = dict(target='metal', passage='closing', step=3, frames=4)
-        self.submitted = dict(frames=[dict(tick=3*i, submission=4+i, clouds={'eye_rain': 0.1*i})
+        values = list(struct.unpack('<4I', struct.pack('<4f', 0.25, 1.0, -0.5, 82.0)))
+        self.submitted = dict(frames=[dict(tick=3*i, submission=4+i, clouds={'eye_rain': 0.1*i},
+                                           exposure_words=values + [32, i, 0, 0])
                                       for i in range(4)])
         self.log = dict(passage='closing', stride=6,
                         samples=[dict(tick=3*i, eye={'local': [0, 0, 0.1*i]}) for i in (0, 2, 3)])
+
+    def test_checks_exposure_between_survey_samples(self):
+        frame = self.submitted['frames'][1]
+        self.assertEqual(meter(frame), (-0.5, 82.0))
+        values = frame['exposure_words']
+        for field, invalid in ((0, 0), (1, 0x7f800000), (2, 0x7fc00000), (3, 0xbf800000),
+                               (4, 4), (4, 8), (5, -1), (7, None)):
+            frame['exposure_words'] = values.copy()
+            frame['exposure_words'][field] = invalid
+            with self.assertRaisesRegex(ValueError, 'exposure'):
+                check_ticks(self.take, self.submitted, self.log)
+        del frame['exposure_words']
+        with self.assertRaisesRegex(ValueError, 'exposure'):
+            check_ticks(self.take, self.submitted, self.log)
 
     def test_selects_each_requested_comparison_once(self):
         cases = [dict(event=e, view=v) for e in ('veil', 'ridge') for v in ('fixed', 'control')]

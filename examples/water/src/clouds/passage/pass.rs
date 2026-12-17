@@ -69,7 +69,7 @@ pub(super) fn eye(seconds: f32) -> [f32; 3] {
 pub(super) fn game(take: Passage) -> Result<SkyGame, Box<dyn Error>> {
     let start = Camera::look_at(eye(0.0), [SUMMIT[0], 2680., SUMMIT[1]], 78.0);
     let game = SkyGame::new(Controls::new(), start, |_, sky| {
-        sky.exposure_compensation_ev = 1.25;
+        sky.exposure_compensation_ev = 0.0;
         sky.temporal_inputs = true;
     })
     .with_endpoint_sky(move |endpoint, phase, sky| {

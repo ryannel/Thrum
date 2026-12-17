@@ -16,11 +16,12 @@ with sunlight, layer bounds and precipitation in the recordings. Check the
 shelf under the isolated tower, the diffuse detached ice, bands near
 the obscured Sun and the sharp change in light at the coast. Check the
 scale and spacing of the high cloudlets, the sparse middle clumps and the
-visibility of the solar disc through thin ice. The first warm front
-showed bright distant summits and repeated steps in the bright underside.
-Compare the [height profile](DESIGN.md#shadows-above-the-datum) with
-the survey on edges and gaps at low Sun angles. Inspect the near-white dawn over
-the lake and the straight marine rolls at sunset. Compare the motion of the
+visibility of the solar disc through thin ice. Compare the [height
+profile](DESIGN.md#shadows-above-the-datum) with the survey on edges
+and gaps at low Sun angles. Compare the image meter with the survey
+through fog and rain, especially as the Sun sets. Check for light
+leaks at the horizon, sudden changes of gain, a rounded upper boundary
+and straight marine rolls. Compare the motion of the
 ridge lens edge with the much faster flow through the crest. Record
 missing capabilities before tuning. These scenes alone cannot qualify
 the existing work packages.

@@ -380,6 +380,11 @@ Beside each movie, `survey.json` holds the CPU replay of the camera,
 illumination and air at about half-second intervals and both endpoints.
 The runner checks the submitted tick and order of every image. On Metal it
 also checks the observed airborne rain at the eye against the replay.
+Each target saves the renderer's eight `exposure_words` on every
+submission. The first four are float32 bits for storage scale, reciprocal
+gain, display EV and measured illuminance in lux. The other four retain
+flags, serial and display selection. Use `weather_battery.meter(frame)`
+to read EV and lux. The runner rejects invalid or unmetered frames.
 Chrome retains the page, image and clock receipts. The weather survey
 is the same independent reconstruction on both targets.
 

@@ -369,5 +369,7 @@ fn coarse_extinction_distinguishes_air_ice_and_rain_without_mutating_the_field()
     assert!(crystals > 0.);
     assert_eq!(veil.concentrations(point).unwrap()[1], crystals);
     let tau = front_extinction(&veil, point).unwrap() * top.depth();
-    assert!((tau - crystals * top.optical_depth()).abs() < 1.0e-9);
+    // The bulk concentration peaks at one, but the specified optical
+    // depth is for the integral, with envelope mean ∫ 4 f (1−f) df = 2/3.
+    assert!((tau * (2. / 3.) - crystals * top.optical_depth()).abs() < 1.0e-9);
 }
