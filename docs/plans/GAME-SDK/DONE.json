@@ -2033,7 +2033,7 @@
     {
       "id": "WP92",
       "name": "An agent traces an input from thrum trace and thrum mcp with submitted pixel diffs on Mac and Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Talos agent query ergonomics over Thrum's D1 replay, dev_read and T2 capture: one CLI command or MCP tool call answers where an input went at any tick of a saved recording or live dev session, pairing causal UI/rule/world diffs with exact T - 1 vs T submitted pixel diffs on Mac Metal and Chrome WebGPU without duplicating the inspector.",
       "items": [
         {
