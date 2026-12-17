@@ -424,23 +424,112 @@ def launch_proof(binary, store):
     }
 
 
+RAY_KEYS = (
+    "THRUM_RECIPE", "THRUM_HARDWARE", "THRUM_RAY_TRACED_SHADOWS", "THRUM_SUN_SHADOW_METHOD",
+    "THRUM_SUN_PENUMBRA", "THRUM_LAMP_SHADOWS", "THRUM_AMBIENT_OCCLUSION", "THRUM_WINDOW_DEVICE_FAULT",
+    "THRUM_TRACED_VIEW",
+)
+# WP6.3 is the opt-in as its launch line gives it; WP6.4 adds lamp shadows and traced occlusion.
+OPT_IN_CONFIGS = {
+    "wp63-opt-in": {"THRUM_RAY_TRACED_SHADOWS": "on"},
+    "wp64-every-effect": {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_LAMP_SHADOWS": "on",
+                          "THRUM_AMBIENT_OCCLUSION": "traced:1"},
+}
+
+
+def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
+    """WP6.3 and WP6.4: one capture session of the opt-in and of every effect together."""
+    route_path = ROOT / "examples/v1-game/routes/exit-flythrough.json"
+    contact = stops()["contact"]
+    lamp_eye = {"eye": [0.0, 242.4, 2.5], "yaw_degrees": 0, "pitch_degrees": -18}
+    base = {k: v for k, v in os.environ.items() if k not in RAY_KEYS}
+    summary = {"revision": command("git", "rev-parse", "HEAD"), "configs": {}}
+    for config, selection in OPT_IN_CONFIGS.items():
+        folder = output / config
+        folder.mkdir(parents=True, exist_ok=True)
+        takes = [("noon-contact", "fixed", 12, contact, exit_store),
+                 ("low-contact", "fixed", 17.4, contact, exit_store),
+                 ("rest-low", "realtime", 17.4, contact, exit_store),
+                 ("route", "realtime", None, None, exit_store)]
+        if config == "wp64-every-effect":
+            takes[2:2] = [("dusk-contact", "fixed", 17.9, contact, exit_store),
+                          ("night-lamps", "fixed", 0, lamp_eye, lamp_store)]
+        reports = {}
+        for name, mode, solar, pose, store in takes:
+            if only and name not in only:
+                continue
+            directory = folder / f"raw-{name}"
+            env = dict(base, **selection)
+            args = ["python3", "scripts/capture_v1_runtime.py", "--binary", str(binary),
+                    "--store", str(store), "--output", str(directory), "--mode", mode,
+                    "--extent", "1280", "720"]
+            if name == "route":
+                env["THRUM_CAPTURE_PASS_TIMINGS"] = "on"
+                args += ["--case", "exit-route", "--scene", "exit", "--route", str(route_path)]
+            else:
+                params = folder / f"{name}.params.json"
+                params.write_text(json.dumps({
+                    "world.paused": True, "sky.solar_time": solar,
+                    "camera.yaw": pose["yaw_degrees"], "camera.pitch": pose["pitch_degrees"],
+                }) + "\n")
+                env["THRUM_CAPTURE_FIXED_EYE"] = json.dumps(pose["eye"])
+                scene = "valley" if store == lamp_store else "exit"
+                if scene == "valley":
+                    env["THRUM_ROUTE_OVERLAY"] = "lamp-stop"
+                args += ["--case", "checkpoint", "--scene", scene, "--params", str(params)]
+            if directory.exists():
+                shutil.rmtree(directory)
+            subprocess.run(args, cwd=ROOT, env=env, check=True)
+            manifest = json.loads((directory / "manifest.json").read_text())
+            runtime = json.loads((directory / "runtime.json").read_text())
+            selections = [row["shadow_selection"] for row in runtime["images"] if "shadow_selection" in row]
+            passes = sorted({name for row in runtime["gpu"] for name in (row.get("gpu_pass_ns") or {})})
+            report = {
+                "name": name, "mode": mode, "solar_hour": solar, "pose": pose,
+                "launch_settings": selection, "backend": runtime["backend"], "adapter": runtime["adapter"],
+                "recipe": runtime["recipe"], "registry_digest": runtime["registry_digest"],
+                "hardware": runtime["hardware"], "enabled_features": runtime["enabled_features"],
+                "sun_penumbra": runtime.get("sun_penumbra"), "shadow_selection": selections[-1] if selections else None,
+                "shadow_selections_agree": all(row == selections[0] for row in selections),
+                "ambient_occlusion": runtime.get("resolved_ambient_occlusion"),
+                "ray_quality_knobs": runtime.get("ray_quality_knobs"), "pass_names": passes,
+                "binary_sha256": manifest["binary_sha256"], "source_revision": manifest["source_revision"],
+                "complete": manifest["complete"], "frame_count": len(manifest["records"]),
+            }
+            if mode == "fixed":
+                record = manifest["records"][-1]
+                shutil.copyfile(directory / "png" / f"{record['submission_id']:06}.png", folder / f"{name}.png")
+            (folder / f"{name}-report.json").write_text(json.dumps(report, indent=2) + "\n")
+            reports[name] = report
+        summary["configs"][config] = reports
+    return summary
+
+
 def main():
     if sys.argv[1:2] == ["soft-capture"]:
         soft_capture(sys.argv[2:])
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=["edit", "casters", "lifecycle", "demand", "stills",
-                                         "contributions", "sun-out", "shadow-stills", "shadow-motion", "launch"])
+                                         "contributions", "sun-out", "shadow-stills", "shadow-motion", "launch",
+                                         "opt-in-captures"])
     parser.add_argument("--output", type=Path)
     parser.add_argument("--binary", type=Path)
     parser.add_argument("--store", type=Path)
     parser.add_argument("--lamp-store", type=Path)
+    parser.add_argument("--only", nargs="*")
     args = parser.parse_args()
     if args.case == "launch":
         binary = args.binary or (ROOT / "target/release/v1-game")
         store = args.store or (ROOT / "tmp/ray-tracing-wp6/exit-store")
         result = launch_proof(binary, store)
         destination = args.output
+    elif args.case == "opt-in-captures":
+        if args.output is None or args.store is None or args.lamp_store is None:
+            parser.error("opt-in captures need an output folder, the exit store and the valley lamp store")
+        binary = args.binary or (ROOT / "target/release/v1-game")
+        result = opt_in_captures(args.output, binary, args.store, args.lamp_store, args.only)
+        destination = args.output / "session-summary.json"
     elif args.case == "stills":
         binary = args.binary or Path("target/debug/v1-game")
         if args.output is None or args.store is None:
