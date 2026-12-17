@@ -1895,7 +1895,7 @@
     {
       "id": "WP30",
       "name": "A saved change to a game's code is in the running game within seconds, with the world as it was",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Flutter stateful hot reload and Tomorrow Corporation's live gameplay loop: saving a rule or frame-function change updates the running game in seconds inside the same native AppKit window with entity places, phase clocks and queued hands intact, while incompatible world edits re-enter deterministically with a clear diagnostic and replayable recording.",
       "items": [
         {
