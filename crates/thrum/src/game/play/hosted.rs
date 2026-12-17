@@ -501,6 +501,8 @@ impl Hosted {
             ticket_clipboard: Arc::clone(&self.ticket_clipboard),
             #[cfg(feature = "ui")]
             interface,
+            #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+            interface_output: None,
             assets,
             retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
             reload_generation: 0,
@@ -810,6 +812,11 @@ impl Game for Hosted {
 
     #[cfg(feature = "ui")]
     fn wants_interface_output(&self) -> bool {
+        // A live edit can introduce the first UI while the window stays put.
+        #[cfg(all(feature = "dev", target_os = "macos"))]
+        if self.dev_frames.is_some() {
+            return true;
+        }
         self.has_interface
     }
 
@@ -917,10 +924,14 @@ impl Game for Hosted {
             }
         }
         #[cfg(feature = "ui")]
-        if let Some(interface) = &source.interface
-            && let Some(output) = edits.output
-        {
-            interface.borrow_mut().output(output);
+        if let Some(output) = edits.output {
+            #[cfg(all(feature = "dev", target_os = "macos"))]
+            {
+                source.interface_output = Some(output);
+            }
+            if let Some(interface) = &source.interface {
+                interface.borrow_mut().output(output);
+            }
         }
         Ok(())
     }
@@ -965,6 +976,8 @@ impl Game for Hosted {
             }));
         }
         Readback {
+            #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+            has_interface: source.interface.is_some(),
             wants_pointer,
             settings: settings.and_then(crate::Result::ok),
             reload_generation,
@@ -975,6 +988,10 @@ impl Game for Hosted {
         self.capture = readback.wants_pointer;
         if readback.reload_generation != self.seen_reload_generation {
             self.seen_reload_generation = readback.reload_generation;
+            #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+            {
+                self.has_interface = readback.has_interface;
+            }
             let profiler_on = self.controls.find("profiler.enabled").is_some_and(|id| {
                 matches!(self.controls.value(id), thrum_controls::Value::Flag(true))
             });
@@ -1003,6 +1020,8 @@ impl Game for Hosted {
 }
 
 pub(super) struct Readback {
+    #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+    has_interface: bool,
     wants_pointer: bool,
     settings: Option<Controls>,
     reload_generation: u64,
@@ -1662,6 +1681,10 @@ pub(super) struct Source {
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
     prior_submission: Cell<Option<u64>>,
+    // The shell only reports changes. Keep the last observation across game libraries,
+    // including the interval between removing and reintroducing a UI.
+    #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
+    interface_output: Option<thrum_app::OutputMetrics>,
     #[cfg(feature = "ui")]
     interface: Option<SceneState<interface::Display>>,
     #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
@@ -2301,10 +2324,9 @@ fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), 
                 .any(|frame| frame.uses_ui)
                 || new_test_game.has_touch_bindings();
             #[cfg(feature = "ui")]
-            let new_interface_display = new_has_interface
-                .then(interface::Display::new)
-                .transpose()?
-                .map(SceneState::new);
+            let new_interface_display =
+                interface::Display::for_reload(new_has_interface, host.source().interface_output)?
+                    .map(SceneState::new);
             #[cfg(feature = "ui")]
             let new_interface_config = new_interface_display
                 .as_ref()

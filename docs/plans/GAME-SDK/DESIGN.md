@@ -9002,6 +9002,10 @@ stay intact across four rungs:
    current pause bit. Using only the original launch mode made a paused `run --web` resume after a
    component change. A clean entry now records the same pause step on Mac and in Chrome and reports
    its tick after that step. A kept image needs no additional step.
+   The Mac window reports output metrics on change. Rebuilding the UI from defaults halved
+   unchanged text on a 2× display until the next resize. The host therefore retains the last
+   density and safe area even while the game has no UI. The replacement starts with those metrics
+   and a fresh router. The first submitted layout determines how the shell routes subsequent input.
    `thrum mcp` keeps a `Changes` watcher on the started game's
    directory (`offscreen`, `mac-metal` or `chrome-webgpu`) and exposes a `reload` tool (also triggered
    automatically before `step` or `picture` when an agent opts in or calls `reload` explicitly). `reload` blocks

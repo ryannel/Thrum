@@ -970,6 +970,7 @@ thrum-engine	game::multiplayer::tests::saves::repairs_do_not_give_a_guest_the_ho
 thrum-engine	game::multiplayer::tests::seats::a_person_replaces_the_lowest_bot_on_the_host_replica_and_replay	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/seats.rs
 thrum-engine	game::multiplayer::tests::seats::a_two_seat_sdk_host_refuses_new_players_until_its_guest_returns	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/seats.rs
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/appearance_tests.rs
+thrum-engine	game::play::hosted::interface::tests::reload_keeps_window_points_and_insets_even_after_a_ui_free_game	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/interface.rs
 thrum-engine	game::play::hosted::pictures::tests::png_wire_encoding_keeps_the_standard_alphabet_and_padding	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
 thrum-engine	game::recording::live::active_assets::inspect_replays_the_running_catalog_after_a_refused_save	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::clock_control::only_a_profile_subscription_reads_the_rule_clock	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs

@@ -216,6 +216,20 @@ impl Display {
         })
     }
 
+    #[cfg(all(feature = "dev", any(target_os = "macos", test)))]
+    pub(super) fn for_reload(
+        enabled: bool,
+        output: Option<OutputMetrics>,
+    ) -> Result<Option<Self>, GameError> {
+        if !enabled {
+            return Ok(None);
+        }
+        // Start with a fresh layout and router. Only the window metrics survive.
+        let mut display = Self::new()?;
+        display.output = output;
+        Ok(Some(display))
+    }
+
     pub(super) fn config(&self) -> InterfaceConfig {
         self.config.clone()
     }
@@ -1094,5 +1108,34 @@ fn touch_shapes_sheet() -> EmbeddedSheet {
             })
             .collect(),
         texels_per_unit: 1.0,
+    }
+}
+
+#[cfg(all(test, feature = "dev"))]
+mod tests {
+    use super::{Display, OutputMetrics};
+
+    #[test]
+    fn reload_keeps_window_points_and_insets_even_after_a_ui_free_game() {
+        let extent = [1600, 900];
+        let output = Some(OutputMetrics {
+            extent,
+            density: 2.0,
+            insets: [14.0, 3.0, 1.0, 2.0],
+        });
+        assert!(Display::for_reload(false, output).expect("no UI").is_none());
+        let next = Display::for_reload(true, output)
+            .expect("reload")
+            .expect("with UI");
+        assert_eq!(
+            next.touch_metrics(extent),
+            ([800.0, 450.0], [14.0, 3.0, 1.0, 2.0])
+        );
+        assert!(next.submitted_keys.is_empty());
+        assert!(next.last_viewport.is_none());
+        let offscreen = Display::for_reload(true, None)
+            .expect("reload")
+            .expect("with UI");
+        assert_eq!(offscreen.touch_metrics(extent), ([1600.0, 900.0], [0.0; 4]));
     }
 }
