@@ -13,4 +13,6 @@ Set `"auto_reload":true` at start to check for saves before each step and pictur
 
 Follow a committed input through UI, rules and the screen with MCP `trace_input`.
 Pass `tick` and `pictures: true`, or run `thrum trace play.thrum-rec --tick 42 --pictures target/trace` on a saved run.
+For an action you sent with MCP `input`, omit the trace's `input` argument.
+A fresh `key:S` probe checks what the keyboard would do, including while paused.
 Use `thrum trace --live --tick 42` in the game folder for the running session.

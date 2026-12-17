@@ -35,7 +35,7 @@ pub(super) fn ready(
     Ok(())
 }
 
-pub(super) fn report(outcome: &ReloadOutcome, tick: u64) -> Value {
+pub(in crate::game::play) fn report(outcome: &ReloadOutcome, tick: u64) -> Value {
     json!({"kept_world":outcome.kept_world,"tick":tick,"diagnostic":outcome.diagnostic,
         "restart_warning":outcome.restart_warning,
         "setting_clamps":outcome.setting_clamps.iter().map(crate::game::reload::SettingClamp::diagnostic).collect::<Vec<_>>()})

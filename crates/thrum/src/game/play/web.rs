@@ -102,6 +102,8 @@ pub(super) fn launch(game: Game) -> Result {
             #[cfg(not(feature = "multiplayer"))]
             let live = false;
             let mut reload_warning: Option<String> = None;
+            #[cfg(feature = "dev")]
+            let mut reload_outcome = None;
             let mut game = if live {
                 game.test().map_err(js)?
             } else if let Some(replay) = replay {
@@ -110,7 +112,9 @@ pub(super) fn launch(game: Game) -> Result {
             } else if let Some(handoff) = Reflect::get(&window, &"thrumReloadHandoff".into())
                 .ok()
                 .and_then(|value| value.as_string())
-                .and_then(|raw| serde_json::from_str::<super::super::reload::ReloadHandoff>(&raw).ok())
+                .and_then(|raw| {
+                    serde_json::from_str::<super::super::reload::ReloadHandoff>(&raw).ok()
+                })
             {
                 let (game, outcome) = game.start_for_reload(handoff).map_err(js)?;
                 let mut lines = Vec::new();
@@ -126,18 +130,10 @@ pub(super) fn launch(game: Game) -> Result {
                 if !lines.is_empty() {
                     reload_warning = Some(lines.join("\n"));
                 }
-                let summary = serde_json::json!({
-                    "kept_world": outcome.kept_world,
-                    "diagnostic": outcome.diagnostic,
-                    "restart_warning": outcome.restart_warning,
-                    "setting_clamps": outcome.setting_clamps.iter().map(super::super::reload::SettingClamp::diagnostic).collect::<Vec<_>>(),
-                    "tick": game.committed_tick(),
-                });
-                drop(Reflect::set(
-                    &window,
-                    &"thrumReloadOutcome".into(),
-                    &JsValue::from_str(&summary.to_string()),
-                ));
+                #[cfg(feature = "dev")]
+                {
+                    reload_outcome = Some(outcome);
+                }
                 game
             } else if entry.is_some() {
                 let resume = Reflect::get(&window, &"thrumRestartRecord".into())
@@ -166,8 +162,8 @@ pub(super) fn launch(game: Game) -> Result {
                     .and_then(|value| value.as_string());
                 if tools_url.is_some() {
                     let paused = canvas.has_attribute("data-dev-paused");
-                    #[cfg(feature = "ui")]
                     if game.playback.is_some() || game.replay_finished {
+                        #[cfg(feature = "ui")]
                         if paused {
                             game.park_trace(
                                 super::super::assets::Assets::load(module).map_err(js)?,
@@ -179,6 +175,15 @@ pub(super) fn launch(game: Game) -> Result {
                     if paused && !game.replay_finished && !game.authority.state.paused() {
                         game.pause();
                         game.step().map_err(js)?;
+                    }
+                    if let Some(outcome) = &reload_outcome {
+                        let summary =
+                            super::hosted::content::report(outcome, game.committed_tick());
+                        Reflect::set(
+                            &window,
+                            &"thrumReloadOutcome".into(),
+                            &summary.to_string().into(),
+                        )?;
                     }
                     game.dev_link = Some(Box::new(crate::dev::Connection::browser()));
                 }

@@ -331,9 +331,14 @@ fn check_live_refusal(inspect: bool) {
 #[test]
 fn live_buffer_starts_at_a_kept_image_and_reports_only_later_ticks() {
     let mut game = Game::start(true, Some(Path::new("--retain-reload")));
+    let active = game.request(json!({"request":"take_reload_handoff"}));
+    assert_eq!(active["result"]["paused"], false);
     game.request(json!({"request":"pause"}));
     game.request(json!({"request":"step","ticks":4}));
     let before = game.request(json!({"request":"status"}));
+    let handoff = game.request(json!({"request":"take_reload_handoff"}));
+    assert_eq!(handoff["result"]["paused"], true);
+    assert_eq!(handoff["tick"], before["tick"]);
     assert_eq!(before["result"]["recording"]["root"], "image");
     let run = export(&mut game, 12);
     assert_eq!(run["image"]["tick"], 11);

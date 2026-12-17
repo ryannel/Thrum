@@ -8986,6 +8986,13 @@ stay intact across four rungs:
    automatic watcher on `thrum run --offscreen`, `--mac` and `--web`. A solo offscreen run starts paused,
    like MCP, and prints its loopback tools URL so another process can attach. A web save made before
    opening the page reports `waiting_for_tab`. With no tab present there is no world or submission to claim.
+   In Chrome the replacement page can post its outcome ahead of its first dev-link exchange.
+   This made the first status query fail after a successful reload. Hold that outcome until the new
+   link is attached, and check the generation under the same lock as the exchange. A startup refusal
+   is delivered immediately even if the rejected page never attaches. The handoff also carries the
+   current pause bit. Using only the original launch mode made a paused `run --web` resume after a
+   component change. A clean entry now records the same pause step on Mac and in Chrome and reports
+   its tick after that step. A kept image needs no additional step.
    `thrum mcp` keeps a `Changes` watcher on the started game's
    directory (`offscreen`, `mac-metal` or `chrome-webgpu`) and exposes a `reload` tool (also triggered
    automatically before `step` or `picture` when an agent opts in or calls `reload` explicitly). `reload` blocks

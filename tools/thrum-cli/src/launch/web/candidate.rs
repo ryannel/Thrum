@@ -147,7 +147,6 @@ impl Server {
             .ok_or("no development game page")?
             .clone();
         page.sound = cargo.assets.has_sound();
-        let page = page.render(number, cargo.assets.has_sheets())?;
         let sound = crate::launch::sound_module(cargo)?.map(std::sync::Arc::new);
         write_inputs(cargo.directory, &root, pass)?;
         let active = bridge.ready();
@@ -164,6 +163,9 @@ impl Server {
                 return Err(why);
             }
             let image = live::request(bridge, json!({"request":"take_reload_handoff"}))?;
+            // A tools client can pause an ordinary run --web after launch.
+            // A clean scene entry must honour that pause as the native host does.
+            page.paused = image["paused"].as_bool().unwrap_or(page.paused);
             Some(
                 image["handoff"]
                     .as_str()
@@ -173,6 +175,7 @@ impl Server {
         } else {
             None
         };
+        let page = page.render(number, cargo.assets.has_sheets())?;
         let old = {
             let mut edition = self.edition.lock().expect("game server edition");
             bridge.reset();
@@ -189,7 +192,18 @@ impl Server {
         if !active {
             return Ok(json!({"waiting_for_tab":true}));
         }
-        self.wait_reply(|edition| edition.outcome.take())
+        self.wait_reply(|edition| attached_outcome(&mut edition.outcome, bridge))
+    }
+}
+
+// The replacement page can report its kept tick before its first /dev
+// exchange. Do not lose that report or poll status on a disconnected link.
+// A failed start may never connect, so forward that diagnostic immediately.
+fn attached_outcome(outcome: &mut Option<Value>, bridge: &Bridge) -> Option<Value> {
+    if outcome.as_ref()?.get("error").is_some() || bridge.ready() {
+        outcome.take()
+    } else {
+        None
     }
 }
 
@@ -235,5 +249,27 @@ impl Edition {
             _ => return Ok(None),
         };
         Ok(Some((mime, fs::read(pending.root.join(&file[1..]))?)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tab_handoff_waits_for_the_replacement_to_attach() {
+        let bridge = Bridge::default();
+        assert_eq!(bridge.exchange(&[]), "");
+        bridge.reset();
+        let receipt = json!({"tick": 19, "kept_world": true});
+        let mut outcome = Some(receipt.clone());
+        assert_eq!(attached_outcome(&mut outcome, &bridge), None);
+        assert_eq!(bridge.exchange(&[]), "");
+        assert_eq!(attached_outcome(&mut outcome, &bridge), Some(receipt));
+        assert_eq!(attached_outcome(&mut outcome, &bridge), None);
+        bridge.reset();
+        let failure = json!({"error":"startup refused"});
+        let mut outcome = Some(failure.clone());
+        assert_eq!(attached_outcome(&mut outcome, &bridge), Some(failure));
     }
 }

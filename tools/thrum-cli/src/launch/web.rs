@@ -426,7 +426,13 @@ fn respond(
                 b"Invalid game request",
             );
         };
-        if generation != Some(edition.lock().expect("game server edition").generation) {
+        let mut bytes = vec![0; length];
+        reader.read_exact(&mut bytes)?;
+        // Compare and exchange under the same lock as reset. An old tab's
+        // final exchange cannot attach the next generation or steal its poll.
+        let current = edition.lock().expect("game server edition");
+        if generation != Some(current.generation) {
+            drop(current);
             return response(
                 reader.get_mut(),
                 "409 Conflict",
@@ -434,9 +440,8 @@ fn respond(
                 b"Game was replaced",
             );
         }
-        let mut bytes = vec![0; length];
-        reader.read_exact(&mut bytes)?;
         let result = tools.exchange(&bytes);
+        drop(current);
         return response(reader.get_mut(), "200 OK", "text/plain", result.as_bytes());
     }
     drop(reader);

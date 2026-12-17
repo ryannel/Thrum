@@ -78,7 +78,7 @@ impl<T> Clone for SceneState<T> {
 
 mod camera;
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
-mod content;
+pub(super) mod content;
 mod extraction;
 #[cfg(feature = "ui")]
 pub(in crate::game) mod interface;

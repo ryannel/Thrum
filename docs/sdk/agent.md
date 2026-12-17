@@ -194,7 +194,7 @@ list of nested field names.
 | `step` | `ticks` | Acknowledgement after stepping |
 | `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
 | `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
-| `take_reload_handoff` | — | Serialized solo world image and scene-entry handoff for a live code reload |
+| `take_reload_handoff` | — | Serialized solo world image, scene-entry handoff and committed pause state for a live code reload |
 | `code_reload` | `library`, `pass` | Validate a checked native game candidate before handing over the world. |
 
 `group` uses `by` of `prefab` or `component` with `name`, or

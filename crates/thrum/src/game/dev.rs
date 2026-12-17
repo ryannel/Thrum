@@ -532,7 +532,9 @@ impl TestGame {
         let handoff = self.take_reload_handoff()?;
         let raw = serde_json::to_string(&handoff)
             .map_err(|error| Error::invalid("code reload", error.to_string()))?;
-        Ok(Reply::Now(json!({ "handoff": raw })))
+        Ok(Reply::Now(
+            json!({"handoff":raw,"paused":self.authority.state.paused()}),
+        ))
     }
 
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
