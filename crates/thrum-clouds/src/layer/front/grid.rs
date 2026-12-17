@@ -130,6 +130,7 @@ pub(super) struct Parameters {
     pub phases: [f32; 4],
     pub air: [f32; 4],
     pub lift: [f32; 4],
+    pub occupied: [[f32; 4]; 2],
 }
 
 /// Prefix offsets, a final sentinel, then masks for the storm and ordinary
@@ -141,6 +142,7 @@ pub(super) struct Bins {
     offsets: Vec<u32>,
     pub phases: [f32; 4],
     pub rain_top: f32,
+    pub occupied: [[f32; 4]; 2],
 }
 
 impl Bins {
@@ -155,6 +157,7 @@ impl Bins {
             offsets: vec![0; COUNT],
             phases: [0.0; 4],
             rain_top: 0.0,
+            occupied: [[0.0; 4]; 2],
         }
     }
     #[expect(
@@ -169,6 +172,14 @@ impl Bins {
         self.rain_top = grid.low[1];
         let line = frame.map_or(&[][..], FrontFrame::parcels);
         self.line_count = line.len();
+        self.occupied = [[0.0; 4]; 2];
+        let apron: [f32; 3] = std::array::from_fn(|i| grid.span[i] * 1.25 / SIZE[i] as f32);
+        if !line.is_empty() {
+            for i in 0..3 {
+                self.occupied[0][i] = grid.low[i] + grid.span[i];
+                self.occupied[1][i] = grid.low[i];
+            }
+        }
         let other = frame
             .and_then(FrontFrame::mixed_layer)
             .map_or(&[][..], MixedLayer::parcels);
@@ -215,6 +226,20 @@ impl Bins {
                     self.phases[0] = parcel.drift[0];
                     self.phases[1] = parcel.drift[2];
                     self.phases[2] = parcel.drift[3];
+                }
+            }
+            if self.sources.len() < self.line_count {
+                // Both extrema of the sloping rain path, the condensation
+                // floor and a full trilinear footprint with room for rounding.
+                for i in 0..3 {
+                    let travel = parcel.drift[i];
+                    let mut lo = parcel.centre[i] - radius[i] + travel.min(0.0);
+                    if i == 1 {
+                        lo = lo.max(parcel.centre[3]);
+                    }
+                    let hi = parcel.centre[i] + radius[i] + travel.max(0.0);
+                    self.occupied[0][i] = self.occupied[0][i].min(lo - apron[i]);
+                    self.occupied[1][i] = self.occupied[1][i].max(hi + apron[i]);
                 }
             }
             self.sources.push(parcel);
@@ -334,6 +359,16 @@ mod tests {
         assert_eq!(bins.sources.len(), sample.parcels().len());
         let mut rainy = false;
         for p in &bins.sources {
+            for axis in 0..3 {
+                let r = 1.0 / p.inverse[axis];
+                let apron = grid.span[axis] / SIZE[axis] as f32;
+                let drift = p.drift[axis];
+                let low = p.centre[axis] - r + drift.min(0.0);
+                let high = p.centre[axis] + r + drift.max(0.0);
+                let floor = if axis == 1 { low.max(p.centre[3]) } else { low };
+                assert!(bins.occupied[0][axis] <= floor - apron);
+                assert!(bins.occupied[1][axis] >= high + apron);
+            }
             if p.composition[2] > 0.0 {
                 rainy = true;
                 let top = p.centre[1] + 1.0 / p.inverse[1];
@@ -370,11 +405,16 @@ mod tests {
                 );
             }
         }
+        let bounds = bins.occupied;
         let regional = source
             .with_mixed_layer(2200.0, 0.004)
             .unwrap()
             .frame(&state);
         bins.fill(grid, Some(&regional));
+        assert_eq!(
+            bins.occupied.map(|row| row.map(f32::to_bits)),
+            bounds.map(|row| row.map(f32::to_bits))
+        );
         let n = regional.parcels().len();
         let air = regional.mixed_layer().unwrap();
         assert_eq!(n + air.parcels().len(), bins.sources.len());
@@ -411,6 +451,12 @@ mod tests {
         // Saturate all groups in every bank tile, including the final
         // partial word. Exercise a reset on both sides of that case.
         bins.fill(grid, None);
+        assert!(
+            bins.occupied
+                .iter()
+                .flatten()
+                .all(|v| v.abs() < f32::EPSILON)
+        );
         let mut full = SourceParcel::zeroed();
         full.inverse = [1.0e-9; 4];
         bins.line_count = Front::MAX_PARCELS;

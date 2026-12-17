@@ -415,6 +415,7 @@ impl Gpu {
         }
         lift[3] = self.bins.rain_top;
         let params = Parameters {
+            occupied: self.bins.occupied,
             air,
             lift,
             origin: [x, y, z, time * Front::RAIN_FALL_SPEED as f32],

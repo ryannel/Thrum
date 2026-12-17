@@ -422,6 +422,14 @@ end of the ray while retaining the fine spacing close to the eye. For length *L*
 budget *N* and growth *k*, the lower bound on step length at distance *d* from entry
 is `kL / ((1 + k)^N − 1) + kd`. The geometric sum reaches *L* after *N* steps.
 The view uses 252 steps and 0.009 growth. The sky cube uses 88 and 0.022.
+Build a conservative bound from the active storm parcels on each update. Include
+both ends of the slanting rain, each condensation floor and 1.25 cells of
+filter margin. Outside it, skip bank texture reads. After both it and the
+shallow layer have ended, return the accumulated light. Keep the original
+sampling origin and spacing when the active bound moves, so an emerging
+tower does not change the sampling phase of its neighbours. The extra bounds
+cost 32 bytes per update. They help most when the bank is distant or sparse.
+
 Estimate the filter footprint from the stride and the transverse width of a pixel.
 Share the resulting mip levels across the density and directional lighting samples.
 The texture warp scales with the wavelength of each octave. These filters limit

@@ -10,6 +10,7 @@ struct FrontParams {
     phases: vec4<f32>,    // rain drift XZ, inverse fall height, ice lower bound
     air: vec4<f32>,       // local air minus line XZ, bottom and inverse depth
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
+    occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
 }
 struct SourceParcel {
     centre: vec4<f32>,
@@ -27,14 +28,17 @@ fn frontal_position(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
 fn frontal_uv(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
     return (p-field.minimum.xyz)/field.span.xyz;
 }
-fn front_interval(origin: vec3<f32>, ray: vec3<f32>, field: FrontParams) -> vec2<f32> {
+fn box_interval(origin:vec3<f32>,ray:vec3<f32>,lo:vec3<f32>,hi:vec3<f32>,limit:f32) -> vec2<f32> {
     // Limit a parallel ray's reciprocal without a NaN on a box face.
     let inv=select(vec3(-1.0),vec3(1.0),ray>=vec3(0.0))/max(abs(ray),vec3(1e-7));
-    let a=(field.minimum.xyz-origin)*inv;
-    let b=(field.minimum.xyz+field.span.xyz-origin)*inv;
+    let a=(lo-origin)*inv;
+    let b=(hi-origin)*inv;
     let enter=min(a,b);
     let leave=max(a,b);
-    return vec2(max(0.0,max(enter.x,max(enter.y,enter.z))),min(field.span.w,min(leave.x,min(leave.y,leave.z))));
+    return vec2(max(0.0,max(enter.x,max(enter.y,enter.z))),min(limit,min(leave.x,min(leave.y,leave.z))));
+}
+fn front_interval(origin: vec3<f32>, ray: vec3<f32>, field: FrontParams) -> vec2<f32> {
+    return box_interval(origin,ray,field.minimum.xyz,field.minimum.xyz+field.span.xyz,field.span.w);
 }
 
 
@@ -52,17 +56,17 @@ fn air_point(uv:vec3<f32>,field:FrontParams)->vec3<f32>{
     let xz=uv.xz*AIR_WIDTH;
     return vec3(xz.x,field.air.z+uv.y/max(1e-8,field.air.w),xz.y);
 }
-fn air_band(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams)->vec2<f32>{
+fn air_segment(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams,limit:f32)->vec2<f32>{
     if field.air.w==0.0 {return vec2(field.span.w,0.0);}
     let inv=select(-1.0,1.0,ray.y>=0.0)/max(abs(ray.y),1e-7);
     let at=(field.air.z-origin.y)*inv;
     let leave=(field.air.z+1.0/field.air.w-origin.y)*inv;
-    return vec2(max(0.0,min(at,leave)),min(0.5*AIR_WIDTH,max(at,leave)));
+    return vec2(max(0.0,min(at,leave)),min(limit,max(at,leave)));
 }
 fn intervals(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams)->vec4<f32>{
     var deep=front_interval(origin,ray,field);
     if field.minimum.w==0.0 || deep.x>=deep.y {deep=vec2(field.span.w,0.0);}
-    var air=air_band(origin,ray,field);
+    var air=air_segment(origin,ray,field,0.5*AIR_WIDTH);
     if air.x>=air.y {air=vec2(field.span.w,0.0);}
     // First hit, final exit, and the empty interval between the two
     // ranges if disjoint. A single interval has no gap before its end.

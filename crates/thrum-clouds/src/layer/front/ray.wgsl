@@ -76,6 +76,14 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let end=min(limit,bounds.y);
     var total=Passage(vec3(0.0),1.0,0.0,0.0);
     if end<=bounds.x {return total;}
+    let bank=box_interval(origin,ray,storm.occupied[0].xyz,storm.occupied[1].xyz,end);
+    let valid=storm.minimum.w>0.0 && bank.x<bank.y;
+    // The shallow layer fades by horizontal distance. A slanted ray
+    // through overlapping volumes can reach it past half a period of
+    // travel. Only its vertical limits can shorten this combined march.
+    let air_span=air_segment(origin,ray,storm,end);
+    let stop=max(select(0.0,bank.y,valid),select(0.0,air_span.y,air_span.x<air_span.y));
+    if stop<=bounds.x {return total;}
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
     // Scattering orders broaden and photons find shorter paths as
     // directionality is lost. Evaluate each normalised phase once per ray.
@@ -108,7 +116,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let texels_per_metre=f32(textureDimensions(billows,0).x)/vec2(7600.0,3120.0);
     var distance=bounds.x;
     var weight=0.0;
-    for (var i=0u;i<step_limit && distance<end && total.transmission>cutoff;i++) {
+    for (var i=0u;i<step_limit && distance<min(stop,end) && total.transmission>cutoff;i++) {
         if distance>=bounds.z && distance<bounds.w {
             distance=bounds.w;
             if distance>=end {break;}
@@ -121,7 +129,10 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let span=select(min(max(stride,required),end-distance),end-distance,i+1u==step_limit);
         let at=distance+span*offset;
         let p=origin+ray*at;
-        var field=sample_bank(p);
+        // Keep the original stepping phase across clear prefixes. The
+        // dynamic bound can change abruptly when a new cell appears.
+        var field=vec4(0.0);
+        if valid && at>=bank.x && at<=bank.y {field=sample_bank(p);}
         // Reconstruct water and rain separately only where they can
         // overlap. This retains four channels per cached lighting cell.
         var rain=0.0;
