@@ -990,7 +990,7 @@
         {
           "verdict": "fail",
           "commit": "0eda0b651529f6ea7f41931f2f53189303fdf770",
-          "review": ".orchestrate/evidence/NPC/WP12-review.md",
+          "review": ".orchestrate/evidence/NPC/WP12-review-1.md",
           "items": {
             "WP12.1": "pass",
             "WP12.2": "pass",
@@ -1025,6 +1025,33 @@
             "turns": 1
           },
           "at": "2026-12-17T05:29:22Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "0f3a1e579e3d5b50ad28011b5b701107962e3323",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "pass",
+            "WP12.4": "pass",
+            "WP12.5": "pass",
+            "WP12.6": "pass"
+          },
+          "summary": "WP12 passes. Both earlier Must Fix defects across `WP12.6` and `WP12.3` (plus Review 1's `About::Point` update Suggestion) are resolved: routines that run `StepKind::ForgetTarget` now hold their choice across remaining post-forget steps (`Cursor::holds_choice()` and `!active.target_forgotten`) until the routine completes at the kept place and marks the option done without failure, and `examples/herd-3d/src/chase.rs` now passes `speed` before `horizon`/`deceleration` on `pursue`/`arrive` and forgets lost percepts after `FailReason::Lost`, so Guard 0 pursues at `5.0 m/s` to the `(10, 1, 0)` corner, fails as `Lost` on arrival, and searches once from `0.75 m` of the corner while Guard 1 investigates the told place once and Guard 2 completes `OPT_INVESTIGATE` uninterrupted. All 17 `thrum-npc` known/telling/dealt-with/choice tests, all 23 `npc-run` trace tests, our standalone Round-2 adversarial CPU probe (`probe_r2.rs`), and the re-retained three-target `chase` digests (`mac-metal`, `chrome-webgpu`, `ios-sim`) pass with all earlier retained traces byte-for-byte unchanged.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 15808832,
+            "output": 98921,
+            "turns": 1
+          },
+          "at": "2026-12-17T06:13:03Z"
         }
       ],
       "authorised": {
@@ -1053,6 +1080,13 @@
           "output": 546148,
           "turns": 2
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0f3a1e579e3d5b50ad28011b5b701107962e3323",
+        "review": ".orchestrate/evidence/NPC/WP12-review.md",
+        "checked": "c729e33d170b6263d1574d3547f141a9b306543e",
+        "at": "2026-12-17T06:13:03Z"
       }
     },
     "WP13": {
