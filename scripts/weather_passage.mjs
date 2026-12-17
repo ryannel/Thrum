@@ -14,7 +14,80 @@ export function weatherRoute(env) {
   assert(Number.isInteger(count) && count > 0 && count <= 21601);
   assert(Number.isInteger(step) && step > 0 && step <= 3600);
   const extent = env.THRUM_WATER_CLOUD_CAPTURE === 'scout' ? [960,540] : [2560,1440];
-  return {route:'?'+query.toString(), count, step, extent};
+  const mode = env.THRUM_WATER_CLOUD_CAPTURE;
+  const seconds = Number(env.THRUM_WEATHER_SECONDS ?? 4);
+  if (mode === 'cadence' || mode === 'passes') {
+    query.set('measure','weather');
+    // Keep within the shell's 600 frames at the headless 60 Hz rate.
+    assert(Number.isInteger(seconds) && seconds >= 1 && seconds <= 7);
+  }
+  return {route:'?'+query.toString(), count, step, extent, mode, seconds};
+}
+
+// An ordinary elapsed run never waits for a slot between animation
+// callbacks. A callback without a drawable counts as a missed view.
+// Export the bounded completion history once, after the last callback.
+export async function playWeather(now, warmup, duration, timed) {
+  game.set_timing_requested(timed);
+  const calls = [];
+  const before = game.frame_info();
+  const next = () => new Promise(resolve => __requestCaptureFrame(resolve));
+  let origin, start;
+  while (true) {
+    const timestamp = await next();
+    origin ??= timestamp;
+    const time = timestamp - origin;
+    if (time >= warmup + duration) break;
+    const begin = performance.now();
+    start ??= begin;
+    game.frame(now + time);
+    const end = performance.now();
+    calls.push({timestamp_ms:time,start_ms:begin-start,end_ms:end-start,info:game.frame_info()});
+  }
+  // A queue fence can complete before the timestamp maps. Drain both.
+  const limit = performance.now() + 30000;
+  let history;
+  while (!(history = game.frame_observations())) {
+    if (performance.now() > limit) throw Error('WebGPU frame observations did not complete');
+    await new Promise(resolve => setTimeout(resolve,1));
+  }
+  const [weather, asked, runs] = waterWeatherReport();
+  const quality = asked ? {asked,runs} : null;
+  const [cloud_resources=[], x, y, front_quality, rain, streaks, upload_bytes] = weather;
+  const trace = x ? {active_extent:[x,y],front_quality,rain,streaks,upload_bytes} : null;
+  return {calls, before, trace, quality, cloud_resources, ...history};
+}
+
+export async function measurePassage({passage,now,evaluate,result,frameInfo}) {
+  const ordinary = passage.mode === 'cadence';
+  const warmup = 2000, duration = passage.seconds * 1000;
+  const report = await evaluate(`(${playWeather})(${now},${warmup},${duration},${!ordinary})`);
+  let previous = frameInfo(report.before);
+  const submitted = new Set();
+  for (const call of report.calls) {
+    const current = frameInfo(call.info);
+    assert.equal(current.generation, previous.generation, 'device changed');
+    assert([0,1].includes(current.submission-previous.submission), 'unexpected submission order');
+    call.dropped = current.presented === previous.presented;
+    if (current.submission > previous.submission) {
+      call.submission = current.submission;
+      submitted.add(current.submission);
+    } else call.submission = null;
+    delete call.info;
+    previous = current;
+  }
+  const frames = report.samples.filter(f => submitted.has(f.submission)).map(f => ({
+    tick:f.tick,submission:f.submission,render_extent:f.extent,
+    timing_requested:f.timing_requested,timing_fault:f.timing_fault,
+    wall_ms:f.wall_ms,render_cpu_ms:f.render_cpu_ms,tick_cpu_ms:f.tick_cpu_ms,
+    whole_timed_gpu_ms:f.gpu_span_ns == null ? null : f.gpu_span_ns/1e6,
+    passes_ms:Object.entries(f.gpu_passes ?? {}).map(([n,ns])=>[n,ns/1e6]),
+  }));
+  assert(frames.length > 0 && frames.length === submitted.size, 'incomplete Web frame samples');
+  Object.assign(result, {clock:'requestAnimationFrame',capture:false,instrumented:!ordinary,
+    enabled:!passage.route.includes('cloud-control=off'),warmup_ms:warmup,end_ms:warmup+duration,
+    storage:report.storage,trace:report.trace,quality:report.quality,cloud_resources:report.cloud_resources,
+    reconstruction:report.reconstruction,calls:report.calls,frames});
 }
 
 // Send only one submitted image at a time, with back pressure from the

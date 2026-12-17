@@ -1054,6 +1054,27 @@ without heating. The fixed 60× recording and the 1× walk have different
 water histories. Compare weather at the same age and water across the
 two targets on the same route.
 
+The [capture-off comparison](../../CAPTURE.md#weather-in-play) runs at
+play speed. On Metal the elapsed clock requests up to 120 views each
+second. Separate a missed clock slot from a call that found no free
+drawable. Chrome keeps the actual callback timestamps. Compare successful
+submissions, wall time and gaps on each target, including the first
+and last interval. Match each submission to its completed frame by
+serial. The second pass requests GPU timings on the same scenes. The
+ordinary run does no timestamp resolve. Neither run reads the image.
+The observer keeps bounded samples and formats them after the interval.
+
+Hold the outer extent fixed. Record actual draw extent, reconstruction,
+water settings where present, front quality, trace size and uploads.
+For memory count the frame graph's nominal texture bytes per slot
+and the cloud provider's resource list separately. They do not measure
+resident memory and can include shared storage. Off controls retain the
+same observer, Sun, water, terrain and atmosphere. Removing the provider
+also removes its shadow path, overlay, adaptation and local precipitation.
+A change between arms measures this whole contribution. Inspect both
+controls for drift before attributing a difference. The high pass has
+no water, so it also separates a layered sky from the coastal surface.
+
 ### Three places to return to
 
 Use Thrum-owned proving scenes. Keep the same horizon, lens and landmarks

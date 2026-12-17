@@ -316,6 +316,49 @@ impl BrowserScene {
     pub fn set_timing_requested(&mut self, enabled: bool) {
         self.page.shell.set_timing_enabled(enabled);
     }
+    /// Inspect the shell's bounded history after a run. Keep formatting
+    /// and storage inspection off the frame path, including when timestamps
+    /// and the submitted-image tap were both disabled. Returns null
+    /// while completion callbacks or diagnostic readbacks are pending.
+    /// # Errors
+    /// Reports device polling or result construction failure.
+    pub fn frame_observations(&mut self) -> Result<JsValue, JsValue> {
+        use std::fmt::Write as _;
+        let shell = &mut self.page.shell;
+        shell.poll_completed().map_err(js)?;
+        if shell.host().pending_frames() != 0 {
+            return Ok(JsValue::NULL);
+        }
+        let host = shell.host();
+        let value = js_sys::Object::new();
+        js_sys::Reflect::set(&value, &js("storage"), &js(host.storage_report()))?;
+        js_sys::Reflect::set(
+            &value,
+            &js("reconstruction"),
+            &js(format!("{:?}", host.reconstruction())),
+        )?;
+        let mut frames = String::from("[");
+        for (i, sample) in shell.samples().iter().enumerate() {
+            if i > 0 {
+                frames.push(',');
+            }
+            let _ = write!(
+                frames,
+                "{{\"tick\":{},\"wall_ms\":{},\"render_cpu_ms\":{},\"tick_cpu_ms\":{},\"timing_requested\":{},\"timing_fault\":{}",
+                sample.tick,
+                sample.wall.as_secs_f64() * 1000.,
+                sample.render_cpu.as_secs_f64() * 1000.,
+                sample.tick_cpu.as_secs_f64() * 1000.,
+                sample.timing_requested,
+                sample.timing_fault
+            );
+            write_frame(&mut frames, sample);
+            frames.push('}');
+        }
+        frames.push(']');
+        js_sys::Reflect::set(&value, &js("samples"), &js_sys::JSON::parse(&frames)?)?;
+        Ok(value.into())
+    }
     /// Latest completed frame's GPU pass timings, CPU cost and animation stats as JSON.
     pub fn timing_info(&self) -> String {
         use std::fmt::Write as _;
@@ -330,26 +373,7 @@ impl BrowserScene {
             let _ = write!(out, ",\"frame_cpu_ms\":{cpu_ms}");
         }
         if let Some(sample) = self.page.shell.observed_frame() {
-            let _ = write!(
-                out,
-                ",\"submission\":{},\"extent\":[{},{}]",
-                sample.submission_order, sample.render_extent[0], sample.render_extent[1]
-            );
-            if let Some(timings) = &sample.gpu_pass_ns {
-                let _ = write!(out, ",\"gpu_sum_ns\":{}", timings.sum());
-                if let Some(span) = timings.timed_pass_span_nanoseconds() {
-                    let _ = write!(out, ",\"gpu_span_ns\":{span}");
-                }
-                out.push_str(",\"gpu_passes\":{");
-                for (index, pass) in timings.passes().iter().enumerate() {
-                    if index > 0 {
-                        out.push(',');
-                    }
-                    let escaped = pass.name.replace('\\', "\\\\").replace('"', "\\\"");
-                    let _ = write!(out, "\"{escaped}\":{}", pass.nanoseconds);
-                }
-                out.push('}');
-            }
+            write_frame(&mut out, sample);
         }
         if let Some(stats) = &self.page.game.cooked_stats
             && let Ok(guard) = stats.lock()
@@ -382,6 +406,31 @@ impl BrowserScene {
         out
     }
 }
+#[cfg(feature = "browser-capture")]
+fn write_frame(out: &mut String, sample: &thrum_render::runtime::FrameSample) {
+    use std::fmt::Write as _;
+    let _ = write!(
+        out,
+        ",\"submission\":{},\"extent\":[{},{}]",
+        sample.submission_order, sample.render_extent[0], sample.render_extent[1]
+    );
+    if let Some(timings) = &sample.gpu_pass_ns {
+        let _ = write!(out, ",\"gpu_sum_ns\":{}", timings.sum());
+        if let Some(span) = timings.timed_pass_span_nanoseconds() {
+            let _ = write!(out, ",\"gpu_span_ns\":{span}");
+        }
+        out.push_str(",\"gpu_passes\":{");
+        for (index, pass) in timings.passes().iter().enumerate() {
+            if index > 0 {
+                out.push(',');
+            }
+            let escaped = pass.name.replace('\\', "\\\\").replace('"', "\\\"");
+            let _ = write!(out, "\"{escaped}\":{}", pass.nanoseconds);
+        }
+        out.push('}');
+    }
+}
+
 fn js(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
 }

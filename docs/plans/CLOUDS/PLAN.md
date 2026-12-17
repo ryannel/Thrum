@@ -23,7 +23,11 @@ and gaps at low Sun angles. Compare the image meter with the survey
 through fog and rain, especially as the Sun sets. Recheck the distant bank and summit at sunset. Look for changes of
 gain, a rounded upper boundary and straight marine rolls. Compare the motion of the
 ridge lens edge with the much faster flow through the crest. Record
-missing capabilities before tuning. These scenes alone cannot qualify
+missing capabilities before tuning. Compare [capture-off cadence](../../CAPTURE.md#weather-in-play)
+and timed passes separately. Repeat the rainy coast with the cloud
+contribution absent. Check the cost of the water surface and the
+effect of internal scale before attributing a miss to cloud sampling.
+These scenes alone cannot qualify
 the existing work packages.
 
 ## Weather-front delivery

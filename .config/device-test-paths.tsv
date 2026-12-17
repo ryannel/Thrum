@@ -20,6 +20,7 @@ scripts/capture_v1_browser.mjs	browser proof	Chrome WebGPU canvas captures
 scripts/capture_v1_runtime.py	module proof	Native window and offscreen renderer
 scripts/capture_v1_simulator.py	simulator proof	iOS simulator renderer
 scripts/capture_water.py	module proof	Water scene offscreen renderer
+scripts/capture_weather.py	module proof	Native and browser submitted weather frames
 scripts/check_background_windows.py	module proof	AppKit window proof that submits Metal frames
 scripts/check_clouds_browser.mjs	browser proof	WebGPU cloud scene checks
 scripts/check_content_edits_browser.mjs	browser proof	WebGPU draw after content edits
@@ -91,3 +92,5 @@ scripts/sweep_v1_exit.py	module proof	Native V1 scene sweep
 scripts/view_volume.py	module proof	Native and browser view-volume captures
 scripts/view_volume_ridge.py	module proof	Native ridge view-volume captures
 scripts/water_cost.py	module proof	Native water scene cost
+scripts/weather_battery.py	module proof	Native and browser weather comparisons
+scripts/weather_budget.py	module proof	Capture-off native and browser weather measurements

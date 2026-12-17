@@ -9,12 +9,13 @@ import zlib from 'node:zlib';
 import {surfaceEyeObserver,surfaceTop} from './water_surface_eye.mjs';
 import {installWasmReceipt,readWasmReceipt} from './wasm_receipt.mjs';
 import {waterOverlayWitness} from './water_overlay_witness.mjs';
-import {weatherRoute, capturePassage} from './weather_passage.mjs';
+import {weatherRoute, capturePassage, measurePassage} from './weather_passage.mjs';
 import {mirrorWitness} from './water_mirror_witness.mjs';
 
 const mode = process.argv[process.argv.indexOf('--case') + 1];
 if (!['first-frame','frames','fixed','realtime','controls','island','bodies','wake','foam','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls','under','under-light','clouds','mirror','passage'].includes(mode)) throw Error('use --case first-frame|frames|fixed|realtime|controls|island|bodies|wake|foam|surf|channel|river|river-calm|river-all|fall|rain-puddles|rain-rings|rain-footfall|rain-ground|rain-all|rain-controls|under|under-light|clouds|mirror|passage');
 const passage = mode === 'passage' ? weatherRoute(process.env) : null;
+const measuring = passage?.mode === 'cadence' || passage?.mode === 'passes';
 const fullRain = mode === 'rain-all' || mode === 'rain-controls';
 const rainMotion = mode === 'realtime' && ['walk','fill','pan','film-pan','cut'].includes(process.env.THRUM_WATER_RAIN_MOTION)
   ? process.env.THRUM_WATER_RAIN_MOTION : null;
@@ -124,7 +125,7 @@ const forcingObserver = `
     return sendForcingBytes.apply(this,arguments);
   };
 `;
-const lensObserver = `
+const lensClock = `
   globalThis.__lensPasses={gather:0,cut:0,composition:0};
   let lensGame;
   Object.defineProperty(window,'game',{
@@ -139,6 +140,8 @@ const lensObserver = `
       };
     },
   });
+`;
+const lensObserver = lensClock+`
   const watchLensPipeline=(prototype, label, kind)=>{
     const setPipeline=prototype.setPipeline;
     prototype.setPipeline=function(pipeline){
@@ -558,7 +561,7 @@ async function openMotionExport(origin, byteLength) {
 }
 
 // This observer only appends copies to the ordinary frame encoder. No field shader is replaced.
-const observer = `
+const pageObserver = `
   globalThis.__devices=[];globalThis.__buffers={};globalThis.__faults=[];
   // The inspection supplies the page's frame opportunities from one RAF loop.
   globalThis.__requestCaptureFrame=window.requestAnimationFrame.bind(window);
@@ -569,6 +572,8 @@ const observer = `
     d.addEventListener('uncapturederror',e=>__faults.push(String(e.error.message)));
     return d;
   };
+`;
+const observer = pageObserver+`
   const create=GPUDevice.prototype.createBuffer;
   GPUDevice.prototype.createBuffer=function(desc){
     if(['sea parameters','interaction sample settings','foam settings','surf field settings'].includes(desc.label))desc={...desc,usage:desc.usage|GPUBufferUsage.COPY_SRC};
@@ -1095,7 +1100,7 @@ try {
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
-  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:observer+(mode==='mirror'||fullRain||rainMotion?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+((passage||shore||['under','under-light'].includes(mode))?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
+  await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:(measuring?pageObserver:observer)+(mode==='mirror'||fullRain||rainMotion?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null||measuring?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(passage?lensClock:(shore||['under','under-light'].includes(mode))?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);
   const route=passage?passage.route:shore?'?'+shoreQuery.toString():historyTransitions?'?history=transitions':mirrorRoute??cloudRoute??diveRoute??opticsRoute??(mode==='controls'?'?optics=calm':surfRoute?(handoffCut?'?surf=gale':'?surf=trade'):mode==='foam'?'?foam=calm&speed=6&view=overhead&wake-bodies=1':mode==='wake'?'?wake=calm&speed=6&view=overhead&wake-bodies=1':mode==='bodies'?'?bodies=trade&speed=5':mode==='island'?'?island=trade':mode==='mirror'?'?mirror=calm':mode==='channel'?'?channel=trade':(mode==='river-calm'||mode==='river-all')?'?river=calm':mode==='river'?'?river=trade':mode==='fall'?'?fall=calm':fullRain||rainMotion?'?rain=calm':['rain-puddles','rain-rings','rain-footfall','rain-ground'].includes(mode)?'?rain=calm&rain-mirrors=off':mode==='under'?lensRoute('sea','baseline'):mode==='under-light'?'?under-light-probe=clear-water':mode==='clouds'?'?clouds=fair':'');
   result.route=route;
   if(liveQuarterTurn && !mirrorWind){
@@ -1123,7 +1128,7 @@ try {
   };
   let now=(passage||shore||['under','under-light'].includes(mode))?await lensClockOrigin():(fixedSurf||fullRain||mode==='rain-ground'||mode==='fall')?await evaluate('performance.now()'):0;
   const drive=async delta=>{now+=delta;await evaluate(`game.frame(${now})`);};
-  if(mode==='fixed' && captureScale!==null){
+  if((mode==='fixed'||measuring) && captureScale!==null){
     assert(Number.isInteger(captureScale),'render scale must be a supported integer percent');
     await until(()=>evaluate('game.frame_ready()'),'free render scale slot');
     await evaluate(`game.set_capture_render_scale(${captureScale})`);
@@ -1195,7 +1200,9 @@ try {
     const anchor=await capture('surf-clock-anchor',0);
     surfClockOrigin=now-anchor.observation*1000;
   }
-  if(passage){
+  if(measuring){
+    await measurePassage({passage,now,evaluate,result,frameInfo});
+  } else if(passage){
     motionExport=await openMotionExport(new URL(url).origin,width*height*4);
     await capturePassage({passage,now,evaluate,output,result,frameInfo,motionExport,hash});
   } else if(mode==='controls'){

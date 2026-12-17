@@ -131,7 +131,16 @@ fn launch(settings: Settings) {
                 }
                 return take
                     .build(clouds_enabled)
-                    .map(|scene| presentation(scene.game))
+                    .map(|scene| {
+                        #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+                        if page_query()
+                            .split(['?', '&'])
+                            .any(|s| s == "measure=weather")
+                        {
+                            expose_weather(scene.weather, scene.report);
+                        }
+                        presentation(scene.game)
+                    })
                     .map_err(thrum_app::sky::SkyBuildError::Scene);
             }
             if let Some(selection) = weather
@@ -264,6 +273,49 @@ fn run_water(
         return;
     }
     thrum_app::sky::run(config, game);
+}
+
+// In the capture build, read the contribution's own immutable report
+// once after the run. No WebGPU encoder hooks or per-frame JS calls.
+#[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+fn expose_weather(input: Option<thrum_clouds::WeatherInput>, report: water_scene::SharedReport) {
+    let read = wasm_bindgen::closure::Closure::once_into_js(move || {
+        let data = js_sys::Array::new();
+        if let Some(weather) = input {
+            let frame = weather.front_report().expect("submitted front");
+            let resources = js_sys::Array::new();
+            for (name, bytes) in weather.resource_bytes() {
+                let row = js_sys::Array::new();
+                row.push(&name.into());
+                row.push(
+                    &u32::try_from(bytes)
+                        .expect("single front allocation fits u32")
+                        .into(),
+                );
+                resources.push(&row);
+            }
+            data.push(&resources);
+            data.push(&frame.extent[0].into());
+            data.push(&frame.extent[1].into());
+            data.push(&frame.quality.into());
+            data.push(&frame.rain.into());
+            data.push(&frame.streaks.into());
+            data.push(
+                &u32::try_from(frame.upload_bytes)
+                    .expect("bounded uploads")
+                    .into(),
+            );
+        }
+        let reply = js_sys::Array::new();
+        reply.push(&data);
+        if let Some(q) = report.lock().expect("water report").quality.as_ref() {
+            reply.push(&q.asked.to_string().into());
+            reply.push(&q.runs.to_string().into());
+        }
+        reply
+    });
+    js_sys::Reflect::set(&js_sys::global(), &"waterWeatherReport".into(), &read)
+        .expect("weather readout");
 }
 
 fn passage() -> Option<water_scene::clouds::passage::Passage> {

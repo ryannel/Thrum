@@ -395,6 +395,40 @@ greater than 0.001. Gaps separate the layers. Concentrations
 are fractions. The light reading integrates the coarse medium only.
 See the [comparison design](plans/CLOUDS/DESIGN.md#what-counts-as-a-pass).
 
+### Weather in play
+
+Run `scripts/weather_budget.py` from the same clean revision on each
+target. This drives the example at 1× with capture off and the output
+held at 2560 × 1440. Allow two seconds for warm-up. Measure four
+seconds by default. Chrome's history holds 600 completions, so use at
+most seven measured seconds on the 60 Hz headless host. A missing
+completion fails the run. Use separate output folders for changes
+of recipe, scale, duration or revision.
+
+```sh
+python3 scripts/weather_budget.py --target metal --output tmp/sky/live
+python3 scripts/weather_budget.py --target chrome --output tmp/sky/live
+python3 scripts/weather_budget.py --target metal --scale 50 --recipe apple-tile --passage closing.at20100 --quality high --mode cadence --output tmp/sky/apple
+```
+
+By default take clear coast, crossing winds and steady rain at all four
+presets. Each bracket holds the scene and water preset, with the cloud
+contribution off, on and off again. Use `--passage`, `--quality` and
+`--mode` to choose subsets. Use `--scale` for the renderer's supported
+internal resolutions. By default run the example's ordinary reconstruction.
+Metal can also select `--recipe apple-tile` or `--recipe portable`.
+Record the device load. Keep the two targets separate for comparisons.
+
+The `cadence` arm requests no GPU timestamps. Each record includes the
+requests, CPU drive, submitted frames, misses and internal resolutions.
+Read gaps between successful submissions as well as both ends of the
+window. The `passes` arm repeats the same run with GPU timestamps.
+Compare timed spans separately from cadence and check missing timings.
+Pass intervals can overlap on Apple GPUs. Never add them to estimate
+a frame. Keep the raw JSON records for [interpretation](plans/CLOUDS/DESIGN.md#measuring-the-passage).
+The ordinary native offscreen clock and Chrome animation callbacks
+measure submission, without a display swap measurement.
+
 ### Other sea and shore views
 
 For an ocean horizon use `THRUM_WATER_CLOUDS=front THRUM_WATER_FRONT_TIME=320 THRUM_WATER_WEATHER_SPEED=60 ./dev scene examples/water`.

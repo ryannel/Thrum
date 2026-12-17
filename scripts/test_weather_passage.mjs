@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { test } from 'node:test';
 import { createContext, runInContext } from 'node:vm';
-import { capturePassage, weatherRoute } from './weather_passage.mjs';
+import { capturePassage, measurePassage, weatherRoute } from './weather_passage.mjs';
 
 test('a passage holds the tick across a deferred drawable and waits for each image', async t => {
   await fs.mkdir('tmp', {recursive:true});
@@ -44,4 +44,40 @@ test('a passage holds the tick across a deferred drawable and waits for each ima
   assert.deepEqual(calls, [34,34,34+3*16.666667]);
   assert.deepEqual(result.frames.map(f=>[f.tick,f.submission,f.deferrals]), [[0,10,1],[3,11,0]]);
   assert.deepEqual(await fs.readFile(output+'/passage.rgba'), Buffer.from([10,11]));
+});
+
+test('a live passage keeps missed animation frames and never arms a capture', async () => {
+  const passage = weatherRoute({THRUM_WEATHER_PASSAGE:'clear.rate1',
+    THRUM_WATER_CLOUD_CAPTURE:'cadence',THRUM_WEATHER_SECONDS:'1'});
+  assert.match(passage.route, /measure=weather/);
+  const result = {}, times = [];
+  let i = 0, presented = 10, time = -500, draining = true;
+  const game = {
+    frame_info: () => `generation=1 presented=${presented} submission=${presented}`,
+    frame(t) {
+      times.push(t);
+      if (i !== 5) presented++;
+    },
+    set_timing_requested: enabled => assert.equal(enabled,false),
+    frame_observations: () => draining ? null :
+      ({samples:Array.from({length:5},(_,k)=>({submission:k+11,extent:[1600,900]}))}),
+  };
+  const page = createContext({game,
+    performance:{now:()=>time},
+    waterWeatherReport:()=>[[[['sky',64]],800,450,1,0,0,48],'high','medium'],
+    setTimeout: resolve=>{draining=false; resolve();},
+    __requestCaptureFrame: callback=>{time+=500; i++; callback(time);},
+  });
+  const frameInfo=text=>Object.fromEntries(text.split(' ').map(item=>item.split('=')).map(([k,v])=>[k, Number(v)]));
+  await measurePassage({passage,now:43,evaluate:code=>runInContext(code,page),result,frameInfo});
+  assert.deepEqual(times,[43,543,1043,1543,2043,2543]);
+  assert.equal(result.capture,false);
+  assert.equal(result.calls.length,6);
+  assert.equal(result.frames.length,5);
+  assert.equal(result.calls[4].submission,null);
+  assert(result.calls[4].dropped);
+  assert.equal(result.calls[5].submission,15);
+  assert.equal(result.trace.front_quality,1);
+  assert.equal(result.quality.asked,'high');
+  assert.equal(result.quality.runs,'medium');
 });

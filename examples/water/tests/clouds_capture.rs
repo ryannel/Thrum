@@ -62,7 +62,7 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     }
     let commit = std::env::var("THRUM_WATER_COMMIT").expect("captured revision");
     let extent = match mode {
-        "cost" | "fixed" => [2560, 1440],
+        "cost" | "fixed" | "cadence" | "passes" => [2560, 1440],
         "realtime" => [1280, 720],
         "scout" => [960, 540],
         _ => panic!("unknown weather capture mode {mode}"),
@@ -70,6 +70,8 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     let enabled = std::env::var_os("THRUM_WATER_CLOUD_CONTROL").is_none();
     let mut record = if mode == "cost" {
         json!({"arms":([false, true].map(|enabled| cost(gpu, selection, extent, enabled)))})
+    } else if matches!(mode, "cadence" | "passes") {
+        cadence(gpu, selection, extent, enabled, mode == "passes")
     } else {
         capture(
             gpu,
@@ -80,6 +82,9 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
             &directory,
         )
     };
+    if matches!(selection, Take::Passage(_)) {
+        record["passage"] = json!(std::env::var(VARIABLE).expect("weather passage"));
+    }
     record["launch_quality"] = json!(water_scene::quality::launch().to_string());
     water_scene::quality::set_launch(original);
     record["target"] = json!("mac-metal");
@@ -184,18 +189,14 @@ fn timings(sample: &FrameSample) -> Value {
         "passes_ms":passes})
 }
 
-fn capture(
+fn primed(
     gpu: &thrum_test_support::Gpu,
-    selection: Take,
+    game: SkyGame,
     extent: [u32; 2],
-    realtime: bool,
-    enabled: bool,
-    directory: &Path,
-) -> Value {
-    let scene = selection.build(enabled);
+) -> (Offscreen<SkyGame>, wgpu::Device) {
     let (device, queue, caps) = super::support::device(gpu);
     let mut runtime =
-        Offscreen::new(scene.game, &device, &caps, &queue, extent).expect("ordinary game scene");
+        Offscreen::new(game, &device, &caps, &queue, extent).expect("ordinary game scene");
     runtime.set_timing_requested(false);
     thrum_test_support::wait::until(
         "ordinary cooked water scene",
@@ -213,6 +214,120 @@ fn capture(
             }
         },
     );
+    (runtime, device)
+}
+
+// Measure the ordinary game host under elapsed opportunities. Only the
+// output texture substitutes for a drawable. Keep the CPU observer and
+// optional GPU samples in memory until the measured interval has closed.
+fn cadence(
+    gpu: &thrum_test_support::Gpu,
+    selection: Take,
+    extent: [u32; 2],
+    enabled: bool,
+    timed: bool,
+) -> Value {
+    use thrum_app::offscreen::clock::{OpportunityClock, Timebase};
+
+    let scene = selection.build(enabled);
+    let game = super::support::proof_presentation(scene.game);
+    let (mut runtime, device) = primed(gpu, game, extent);
+    if std::env::var("THRUM_WATER_PRESENTATION").as_deref() == Ok("recipe") {
+        super::support::require_recipe(runtime.host());
+    }
+    if let Ok(value) = std::env::var("THRUM_WATER_RENDER_SCALE") {
+        let percent = value.parse::<u32>().expect("render scale");
+        let scale = thrum_render::synthetic::RenderScale::STEPS
+            .into_iter()
+            .find(|s| s.percent() == percent)
+            .expect("supported render scale");
+        runtime
+            .host_mut()
+            .set_render_scale(scale)
+            .expect("weather render scale");
+    }
+    runtime.set_timing_requested(timed);
+    let seconds = std::env::var("THRUM_WEATHER_SECONDS")
+        .map_or(4_u32, |s| s.parse().expect("measurement seconds"));
+    assert!((1..=30).contains(&seconds));
+    let warmup = Duration::from_secs(2);
+    let end = warmup + Duration::from_secs(u64::from(seconds));
+    let capacity = (seconds as usize + 2) * 120;
+    let mut samples = Vec::with_capacity(capacity);
+    let mut observations = Vec::with_capacity(capacity);
+    let mut collect = |runtime: &mut Offscreen<SkyGame>| {
+        while let Some(mut sample) = runtime.completed().expect("frame completion") {
+            sample.detach_gpu_timing();
+            samples.push(sample);
+        }
+    };
+    let begin = Instant::now();
+    let mut clock = OpportunityClock::new(begin, 120, Timebase::Elapsed).expect("120 Hz");
+    loop {
+        let request = clock.next_opportunity();
+        if request.requested >= end {
+            break;
+        }
+        let draw = runtime
+            .step_at(request.scenario_time)
+            .expect("ordinary step");
+        let done = begin.elapsed();
+        let submission = draw
+            .submitted
+            .then(|| runtime.last_submission().expect("submitted frame"));
+        observations.push((request, done, draw.dropped_view, submission));
+        collect(&mut runtime);
+    }
+    thrum_test_support::wait::until("timing readbacks", Duration::from_secs(30), || {
+        device.poll(wgpu::PollType::Poll).expect("final completion");
+        collect(&mut runtime);
+        (runtime.pending_frames() == 0).then_some(())
+    });
+    let millis = |elapsed: Duration| elapsed.as_secs_f64() * 1000.;
+    let calls=observations.iter().map(|(op,done,dropped,submission)|json!({
+        "start_ms":millis(op.requested),"end_ms":millis(*done),
+        "index":op.index,"skipped":op.skipped_before,"dropped":dropped,"submission":submission
+    })).collect::<Vec<_>>();
+    let frames=samples.iter().map(|sample|{
+        let mut frame=if sample.gpu_pass_ns.is_some(){timings(sample)}else{
+            json!({"tick":sample.tick,"submission":sample.submission_order,"render_extent":sample.render_extent,
+                "render_cpu_ms":millis(sample.render_cpu)})
+        };
+        frame["wall_ms"]=json!(millis(sample.wall));
+        frame["tick_cpu_ms"]=json!(millis(sample.tick_cpu));
+        frame["timing_requested"]=json!(sample.timing_requested);
+        frame["timing_fault"]=json!(sample.timing_fault);
+        frame
+    }).collect::<Vec<_>>();
+    let weather = scene.weather.as_ref();
+    let quality = scene
+        .report
+        .lock()
+        .expect("quality")
+        .quality
+        .as_ref()
+        .map(|q| json!({"asked":q.asked.to_string(),"runs":q.runs.to_string()}));
+    json!({"enabled":enabled, "capture":false,"instrumented":timed,"clock":"elapsed-120",
+         "warmup_ms":millis(warmup),"end_ms":millis(end),"calls":calls,"frames":frames,
+         "quality":quality,"storage":runtime.host().storage_report(),
+         "reconstruction":format!("{:?}",runtime.host().reconstruction()),
+         "trace":weather.and_then(thrum_clouds::WeatherInput::front_report)
+            .map(|r|json!({"active_extent":r.extent,"front_quality":r.quality,
+                "streaks":r.streaks,"rain":r.rain,"upload_bytes":r.upload_bytes})),
+         "cloud_resources":weather.map_or_else(Vec::new, thrum_clouds::WeatherInput::resource_bytes)
+    })
+}
+
+fn capture(
+    gpu: &thrum_test_support::Gpu,
+    selection: Take,
+    extent: [u32; 2],
+    realtime: bool,
+    enabled: bool,
+    directory: &Path,
+) -> Value {
+    let scene = selection.build(enabled);
+    let (mut runtime, device) = primed(gpu, scene.game, extent);
     runtime.enable_capture(1).expect("submitted tap");
     if let Take::Passage(take) = selection
         && !realtime
