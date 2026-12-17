@@ -16,6 +16,7 @@ mod rules;
 mod source;
 mod template;
 mod tools_page;
+mod web_tool;
 
 use args::{Action, GameCommand, Mode};
 #[doc(hidden)]
@@ -30,6 +31,7 @@ pub struct ProcessEnvironment {
     fixture: Option<std::ffi::OsString>,
     registry: Option<std::ffi::OsString>,
     web_debug_names: bool,
+    cargo_home: Option<std::path::PathBuf>,
     browser: tools_page::Browser,
     ios: launch::ios::IosEnvironment,
     /// A live game's silenced output tap, passed to the Mac and simulator shells as launch options.
@@ -42,6 +44,7 @@ impl ProcessEnvironment {
         vars: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
     ) -> Self {
         let mut selected = Self::default();
+        let mut default_cargo_home = None;
         let mut background = None;
         let mut automation = false;
         let (mut tap, mut tap_seconds) = (None, None);
@@ -49,6 +52,8 @@ impl ProcessEnvironment {
             match key.to_str() {
                 Some("RUSTC") => selected.rustc = Some(value),
                 Some("PATH") => selected.path = Some(value),
+                Some("CARGO_HOME") if !value.is_empty() => selected.cargo_home = Some(value.into()),
+                Some("HOME") => default_cargo_home = Some(Path::new(&value).join(".cargo")),
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
                 Some("THRUM_REGISTRY") => selected.registry = Some(value),
                 Some("THRUM_WEB_DEBUG_NAMES") => selected.web_debug_names = value == "1",
@@ -65,6 +70,7 @@ impl ProcessEnvironment {
                 _ => (),
             }
         }
+        selected.cargo_home = selected.cargo_home.or(default_cargo_home);
         selected.browser.unattended = background.unwrap_or(automation);
         if let Some(tap) = tap {
             selected.sound_tap = vec!["--thrum-sound-tap".into(), tap];
@@ -195,9 +201,15 @@ fn prepared_game<T>(
     let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
-    if command.mode == Mode::Web {
-        launch::web::prerequisites(&compiler, source::wasm_bindgen_version(&metadata, game)?)?;
-    }
+    let web = if command.mode == Mode::Web {
+        Some(web_tool::Tool::check(
+            &compiler,
+            source::wasm_bindgen_version(&metadata, game)?,
+            environment.cargo_home.as_deref(),
+        )?)
+    } else {
+        None
+    };
     if command.mode == Mode::Ios {
         launch::ios::prerequisites(&compiler)?;
     }
@@ -228,7 +240,7 @@ fn prepared_game<T>(
         assets: &assets,
         legacy,
         structured_findings: command.mcp,
-        web: command.mode == Mode::Web,
+        web,
         compiler,
         path,
     };

@@ -2,6 +2,7 @@
 //! The fixture records subprocesses and refuses at compile, so these assertions
 //! include admission, locking, invalidation and errors without a nested game build.
 
+mod web;
 use super::version_match::Scratch;
 use serde_json::{Value, json};
 use std::{
@@ -667,7 +668,7 @@ fn published_pixels(agent: &mut Agent) {
     assert_eq!(restored["compiled_units"], 0);
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 fn use_test_host(dir: &Path) {
     let save =
         |name: &str, text: &str| fs::write(dir.join(name), text).expect("write host fixture");

@@ -22,7 +22,7 @@ const MARKER: &str = "--cfg=thrum_rules_probe";
 /// so it works in a folder of its own: the game's shared build never sees that variable change.
 fn probe_target(cargo: &Cargo<'_>) -> Result<PathBuf> {
     let target = Path::new(text(cargo.metadata, "target_directory")?);
-    Ok(if cargo.web {
+    Ok(if cargo.web.is_some() {
         target.join("rules-web-probe")
     } else {
         target.to_owned()
@@ -33,7 +33,7 @@ fn host_command(cargo: &Cargo<'_>, subcommand: &str) -> Result<Command> {
     let mut command = cargo.command(subcommand);
     // Compile the actual game's rules and validate them on the host. A web
     // game's Metal feature must not require patched crates for this helper.
-    if cargo.web {
+    if cargo.web.is_some() {
         let folder = probe_target(cargo)?;
         command
             .env("THRUM_WEB_RULES_PROBE", "1")

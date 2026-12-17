@@ -4,7 +4,6 @@ use std::{
     io::{self, BufRead, BufReader, Read, Write},
     net::{Shutdown, TcpListener, TcpStream},
     path::{Path, PathBuf},
-    process::Command,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -24,33 +23,6 @@ pub(super) mod dev_entry;
 const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;
 const DEV_LIMIT: usize = 64 * 1024 * 1024;
-
-pub(crate) fn prerequisites(compiler: &std::ffi::OsStr, binding_version: &str) -> Result<()> {
-    let target = Command::new(compiler)
-        .args([
-            "--print",
-            "target-libdir",
-            "--target",
-            "wasm32-unknown-unknown",
-        ])
-        .output()?;
-    let library = String::from_utf8_lossy(&target.stdout);
-    if !target.status.success() || !Path::new(library.trim()).is_dir() {
-        return Err("missing the wasm32-unknown-unknown Rust target. Install it with rustup target add wasm32-unknown-unknown".into());
-    }
-    let install = format!("cargo install wasm-bindgen-cli --version {binding_version} --locked");
-    let bindgen = Command::new("wasm-bindgen")
-        .arg("--version")
-        .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .ok_or_else(|| format!("missing wasm-bindgen. Install it with {install}"))?;
-    let version = String::from_utf8_lossy(&bindgen.stdout);
-    if version.split_whitespace().nth(1) != Some(binding_version) {
-        return Err(format!("the game resolved wasm-bindgen {binding_version}, but found {}. Install the matching tool with {install}", version.trim()).into());
-    }
-    Ok(())
-}
 
 struct Edition {
     pending: Option<candidate::Pending>,
@@ -89,7 +61,7 @@ pub(super) fn serve(
             let next = generation + 1;
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {
-                bind(&wasm, &root, dev && !options.web_debug_names)?;
+                bind(cargo, &wasm, &root, dev && !options.web_debug_names)?;
                 page.render(next, assets.has_sheets())
             });
             match rebuilt {
@@ -206,7 +178,7 @@ fn initial(
     let tools_url =
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let root = session.0.join("1");
-    bind(wasm, &root, dev && !options.web_debug_names)?;
+    bind(cargo, wasm, &root, dev && !options.web_debug_names)?;
     let mut scene = options.scene.as_ref().map_or_else(String::new, |scene| {
         let scene = scene
             .replace('&', "&amp;")
@@ -276,9 +248,14 @@ pub(super) fn development(
     Ok((tools.expect("MCP uses the dev link"), server))
 }
 
-fn bind(wasm: &Path, root: &Path, compact: bool) -> Result<()> {
+fn bind(cargo: &Cargo<'_>, wasm: &Path, root: &Path, compact: bool) -> Result<()> {
     fs::create_dir_all(root)?;
-    let mut command = Command::new("wasm-bindgen");
+    let version = crate::source::wasm_bindgen_version(cargo.metadata, cargo.game)?;
+    let mut command = cargo
+        .web
+        .as_ref()
+        .expect("checked Web tool")
+        .command(version)?;
     // The validation document and the live tab both load this module.
     // In a debug build the symbol names alone can exceed the code size.
     if compact {

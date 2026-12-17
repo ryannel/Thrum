@@ -8,6 +8,16 @@ fi
 if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
     case "$1" in
         rustc|build)
+            if [ "$1" = rustc ] && [ "$THRUM_DEV_WEB_LIBRARY" = 1 ]; then
+                test -z "$THRUM_CHECKED_RULES_DIGEST" || exit 47
+                test -z "$THRUM_SDK_CONTENT_JSON" || exit 48
+                test "$THRUM_DEV_GAME_ENTRY" = "$THRUM_FIXTURE" || exit 49
+                test -n "$THRUM_DEV_GAME_CODE" || exit 50
+                printf '%s\n' "$THRUM_DEV_GAME_CODE" >"$THRUM_FIXTURE/compiled-web"
+                printf '{"reason":"compiler-artifact","fresh":true,"package_id":"engine","target":{"name":"thrum","kind":["lib"]},"filenames":["%s/target/libthrum.rlib"]}\n' "$THRUM_FIXTURE"
+                printf '{"reason":"compiler-artifact","fresh":false,"package_id":"game","target":{"name":"game","kind":["cdylib"]},"filenames":["%s/target/game.wasm"]}\n' "$THRUM_FIXTURE"
+                exit 0
+            fi
             if [ "$1" = build ]; then
                 if [ -f "$THRUM_FIXTURE/silent-build" ]; then
                     exit 51

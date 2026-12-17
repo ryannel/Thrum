@@ -374,6 +374,7 @@ thrum-cli::it	change_and_see::shader_assets_use_the_sprite_sample_prelude_for_ev
 thrum-cli::it	change_and_see::shared_tokens_preserve_the_d1_bytes_and_ignore_only_layout_for_passes	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::tuning_and_unloaded_maps_keep_the_image_but_a_loaded_solid_change_reenters	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::warm_pipeline_compiles_only_code_and_refuses_without_disconnecting	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::web::web_development_selects_the_locked_tool_and_builds_the_game_once	cpu	workspace	tools/thrum-cli/tests/change_and_see/web.rs
 thrum-cli::it	dev_changes::asset_handles_round_trip_through_plain_optional_and_bounded_list_edits	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::button_edges_follow_the_presser_screen_across_pause_and_resume	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::composite_values_are_validated_admitted_and_replayed	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs

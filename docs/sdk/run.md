@@ -14,6 +14,13 @@ installation command. Open the loopback address the tool prints.
 thrum run --web
 ```
 
+Two games can need different versions of `wasm-bindgen`. Thrum checks the
+one on `PATH` first. If it doesn't match the game, Thrum looks for the exact
+version under `$CARGO_HOME/thrum/web/<version>/bin`. Cargo home defaults to
+`$HOME/.cargo`. Run the printed `cargo install` command once for a missing
+version, then retry the same launch. You can keep the other game's tool and
+both lockfiles. The same lookup applies to `thrum mcp`.
+
 In the ship template use A/D or the left and right arrow keys. The tool watches
 the authored assets and recooks a saved sheet image. Use the same game entry
 point to take an offscreen picture of a submitted Mac frame.

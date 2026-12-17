@@ -9111,6 +9111,14 @@ and debug assertions intact. `THRUM_WEB_DEBUG_NAMES=1` restores the usual profil
 and names. Cargo still selects and builds the game and its dependencies. The
 isolated check and real startup validation still run.
 
+Cargo can resolve a new game to a different `wasm-bindgen` release from an
+existing one. Keep the matching executable on `PATH` first. Otherwise, check
+the version under the user's absolute Cargo home, in
+`thrum/web/<version>/bin`. Check the executable's own version before cooking
+or building. Keep that selection for ordinary saves and consult the resolved
+version again when binding a new candidate. Only the builder installs a tool.
+This keeps a new game from displacing the tool another game needs.
+
 A copied Rust file can retain both its size and its old modification time. In
 one such edit the tool reported success while Cargo reused a stale game and the
 old caption remained visible even after saving again. On Unix include identity

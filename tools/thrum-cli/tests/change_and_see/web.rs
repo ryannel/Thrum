@@ -1,0 +1,88 @@
+//! Exercise the real Web launch through the Cargo fixture. Stop at binding,
+//! before browser startup. The version check and the build must use one tool.
+#[cfg(unix)]
+#[test]
+fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
+    use super::{Scratch, use_test_host};
+    use serde_json::Value;
+    use std::{fs, os::unix::fs::PermissionsExt as _, path::Path, process::Command};
+
+    let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
+    let root = &game.0;
+    use_test_host(root);
+    fs::write(
+        root.join("src/main.rs"),
+        "fn main() -> thrum::Result { game::game().run() }",
+    )
+    .unwrap();
+    let metadata = root.join("metadata.json");
+    let mut graph: Value = serde_json::from_slice(&fs::read(&metadata).unwrap()).unwrap();
+    graph["packages"][2]["version"] = "0.2.129".into();
+    fs::write(&metadata, format!("{graph}\n")).unwrap();
+    let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin");
+    let home = root.join("cargo home");
+    let version = home.join("thrum/web/0.2.129/bin");
+    let local = version.join("wasm-bindgen");
+    let launch = || {
+        let reply = Command::new(env!("CARGO_BIN_EXE_thrum"))
+            .args(["run", "--web"])
+            .current_dir(root)
+            .env("THRUM_FIXTURE", root)
+            .env("THRUM_COUNT_CARGO", "1")
+            .env("THRUM_BACKGROUND", "1")
+            .env("PATH", &bin)
+            .env("CARGO_HOME", &home)
+            .env("RUSTC", bin.join("rustc"))
+            .env("THRUM_CHECKED_RULES_DIGEST", "must not reach the web build")
+            .env("THRUM_SDK_CONTENT_JSON", "must not reach the web build")
+            .output()
+            .unwrap();
+        assert!(!reply.status.success());
+        String::from_utf8(reply.stderr).unwrap()
+    };
+
+    let first = launch();
+    assert!(
+        first.contains("0.2.129") && first.contains("0.2.130"),
+        "{first}"
+    );
+    assert!(
+        first.contains("--root") && first.contains("thrum/web/0.2.129"),
+        "{first}"
+    );
+    assert!(!root.join("target/sdk").exists());
+    fs::create_dir_all(&version).unwrap();
+    fs::copy(bin.join("wasm-bindgen"), &local).unwrap();
+    assert!(
+        launch().contains("--root"),
+        "check the version inside the folder"
+    );
+    assert!(!root.join("target/sdk").exists());
+    fs::write(
+        &local,
+        br#"#!/bin/sh
+if [ "$1" = --version ]; then echo "wasm-bindgen 0.2.129"; exit 0; fi
+printf '%s\n' "$*" > "$THRUM_FIXTURE/bound"
+exit 55
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&local, fs::Permissions::from_mode(0o755)).unwrap();
+    let last = launch();
+    assert!(last.contains("wasm-bindgen refused"), "{last}");
+    let flags = fs::read_to_string(root.join("bound")).unwrap();
+    assert!(flags.contains("--target web") && flags.contains("--remove-name-section"));
+    let commands = fs::read_to_string(root.join("commands")).unwrap();
+    assert_eq!(
+        commands
+            .lines()
+            .filter(|s| s.contains("--crate-type=cdylib"))
+            .count(),
+        1
+    );
+    assert!(root.join("compiled-web").exists());
+    assert_eq!(
+        fs::read(root.join("Cargo.lock")).unwrap(),
+        b"original lock contents"
+    );
+}
