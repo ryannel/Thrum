@@ -399,7 +399,7 @@ time. Using the full drift for this stretch produced straight streaks even witho
 shear. The target is the fibrous structure in the [WMO description of
 Cumulonimbus capillatus](https://cloudatlas.wmo.int/en/species-cumulonimbus-capillatus-cb-cap.html).
 The deposit and both ray paths share that wind and the sloping rain trajectories.
-The ray reads the original phase weights only above the lowest active ice. A liquid
+The ray reads the phase weights and resolves ice above its lowest support. A liquid
 tower can protrude through the streaked anvil without inheriting that texture.
 Precipitation requires
 a deep column, a formation delay and time to fall below the base.
@@ -582,11 +582,8 @@ keeps the strands visible through its thinning depth. The deposit
 and both rays still use the same three-dimensional tile. This changes
 the coordinates and weights of existing reads.
 
-For a liquid or frozen segment with local optical depth *τ*, use
-1 − (1 + *τ*) exp(−*τ*) for the probability of at least two collisions
-in the 340 m neighbourhood. Taking that probability as one for thin
-ice left detached cloud glowing as it dried. Use a mean cosine of
-0.75 for the anvil, with the original optical depth because the
+Use a mean cosine of 0.75 for the anvil. The diffuse source depends on
+the actual optical thickness so a drying cell can lose its light. The
 lighting volume traces the full direct beam. The separate thin ice
 path can split out the narrow forward peak analytically.
 
@@ -637,9 +634,10 @@ compares the deposit pass with and without packing at the earlier 440-support li
 The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.
-Weight the two interpolated light paths by local condensate to avoid bright seams against clear air.
-Follow the Sun through the deposit until the broadest stored beam falls below half a
-code in the eight-bit light texture. For exp(−0.15 τ) this takes an optical depth of 42.
+Weight the light paths by local condensate to avoid bright seams against clear air.
+The stored beam exp(−0.15 τ) falls below half a code at optical depth 42.
+The diffuse solution still depends on thickness there. Keep the existing Sun
+segments until an optical depth of 320 or the end of the trace.
 Estimate how much diffuse light reaches a billow by Gauss–Radau quadrature in zenith
 cosine with the zenith fixed. Economy and balanced use one ring of four samples at
 1/3 and the zenith. Fine uses two rings at (4 ± √6)/10 with the second ring rotated
@@ -648,22 +646,48 @@ the local mass. Rain occupies the remaining fraction in a mixed cell. On a view 
 use the sky lookup on two rings about the zenith, each with six azimuths relative
 to the Sun. Mirrored samples share a lookup. This avoids treating one bright horizon
 direction as the colour of the entire sky at sunset. Interpolate the atmosphere's Sun
-irradiance between three heights. Successive orders broaden the phase and shorten
-the effective light path, following the [Frostbite scattering approximation](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf#page=41).
+irradiance between three heights.
+
 For the primary lobe use a 0.955 share at *g* = 0.9 and 0.045 at −0.2.
 This gives a mean cosine of 0.8505, near a [shortwave cloud-droplet
 approximation](https://gmd.copernicus.org/preprints/3/99/2010/gmdd-3-99-2010.pdf#page=30).
-Use its third and eighth powers to broaden two further terms. These effective
-orders, their path factors and weights are approximations. The phase functions
-are evaluated once per ray. In a thin liquid margin some photons escape before
-another scattering event. Estimate a local optical depth τ over a 340 m
-chord from the mean of the liquid fraction and resolved density. For a
-uniform Poisson path, the probability of at least two earlier collisions
-is 1 − (1 + τ) exp(−τ). Apply it to the third order. Each collision retains
-a fraction *g* of the first angular moment on average. Summing this
-persistence over the same Poisson distribution gives exp(−(1 − *g*) τ).
-Weight the diffuse lobe by the fraction lost. Ice keeps its own full
-higher orders. Neither bound dims the unscattered incident beam.
+Use a [two-stream solution](https://ntrs.nasa.gov/api/citations/19840021208/downloads/19840021208.pdf#page=3)
+with [delta scaling](https://proteus-framework.org/SOCRATES/Explanations/two_stream.html)
+and unit single-scattering albedo. For optical depths *d* towards the Sun
+and *b* away from it, set *s* = *d* + *b* and B(*d*) = exp(−(1 − *g*²)*d*).
+The primary lobe receives exp(−*d*). Give B(*d*) − exp(−*d*) to a
+broader lobe with mean cosine *g*², the first moment after two deflections.
+Evaluate both lobes once per ray for each phase.
+
+For incidence cosine *m*, let *k* = ¾(1 − *g*)*m* and β = ½ − ¾*m*.
+The diffuse fluxes U and D in units of incident power obey U − D = B(*d*) − T.
+With no incoming diffuse light at either face, the conservative solution gives
+
+- T = (1 − β (1 − B(*s*))) / (1 + *k s*),
+- U = T *k b* + β (B(*d*) − B(*s*)),
+- D = U + T − B(*d*).
+
+Approximate the outgoing source by its linear angular expansion in the
+brighter hemisphere at mean cosine ⅔. This gives
+*m* (U + D + *g* |U − D|) / (2π) per unit solar irradiance.
+The source is a scalar so all views can use the same filtered value.
+For a plane layer use the Sun elevation sine *h* for *m*. For a heap
+estimate the illuminated normal halfway between the Sun and the zenith.
+At transport depth (1 − *g*)*d* blend back towards the level layer and
+reduce *b*, both with exponential distance. This estimates side escape.
+A gap above the sample also allows light to escape before reaching it.
+If the vertical depth *u* is less than *h d*, multiply by
+(⅔ + (1 − *g*)*u*) / (⅔ + (1 − *g*)*h d*), a linear diffusion profile
+extrapolated by ⅔ of a transport mean free path. These last two estimates
+approximate three-dimensional transport. They leave the level layer
+unchanged. The remaining 340 m local chord sets the ambient response.
+
+The Metal slab test integrates transmitted and reflected flux from the
+production source over both hemispheres. Compare with 16,384 deterministic
+photon histories per case. Test water and ice at three Sun angles and four
+depths, recording partition error and the residual in the energy sum.
+This checks the closure before volume sampling, local variation and
+exposure. It cannot certify the shape or lighting of an individual storm.
 
 The volume and the view use the same smooth liquid extinction curve. A perturbation
 by broad billows opens pockets before computing light. Warp the small-scale texture
@@ -689,10 +713,8 @@ cutoff of 33 the long path still transmits about 13%. Use the resulting
 access directly for the ambient term. Rain shares this access and takes
 a directional blend of the upper sky and ground radiance.
 
-These changes use the same textures and probes. The local solar interval
-and the additional scattering order each cost one exponential in the
-cloud. Two reciprocal corrections replace two exponentials. Denser
-cloud can end the ray sooner. The [paired Metal timings](../../../.orchestrate/evidence/CLOUDS/sky-16/optics-31.md)
+The two reciprocal corrections replace two exponentials. Denser
+cloud can end the ray sooner. Earlier [paired Metal timings](../../../.orchestrate/evidence/CLOUDS/sky-16/optics-31.md)
 include a run in which the full timed span still exceeded 33.3 ms.
 Compare [the turn towards the shelf in Chrome](../../../.orchestrate/evidence/CLOUDS/sky-16/chrome-sunset-31h.mp4)
 with [the descending Sun on Metal](../../../.orchestrate/evidence/CLOUDS/sky-16/metal-dusk-31i.mp4).
@@ -722,13 +744,16 @@ At the edge of the Sun map, blend into the diffuse access estimate for that
 cell. This uses the atmosphere model's ground reflectance. Local surface colour
 and a reflected image of the terrain do not enter this estimate.
 
-Build the Sun map before lighting the volumes. Store combined mass, weighted
-beam, weighted sky access and weighted ground access in the existing lighting
-cell. The remaining channel in the deposit carries the rain fraction. Read it
-in occupied cells only, below the highest rain support plus its trilinear
-footprint. This costs up to one more filtered deposit read per wet step and
-up to twenty cloud probes per lit cell, without another pass or volume.
-These are approximations to transport.
+Build the Sun map before lighting the volumes. The RGBA8 lighting
+cell carries diffuse solar radiance, beam, sky access and ground access.
+Multiply the two return paths by water and the other paths by water
+plus exposed rain. Read the mass from the original deposit. Its last
+channel carries exposed rain or the flow coordinate along a ridge.
+The existing zenith trace supplies *u*. Up to eight more density probes
+per sunlit cloud cell measure *b*. The ground return takes up to twenty
+probes. One more sampled texture binding exposes mixed-layer density to
+the view and the sky cube. This adds at most one filtered read per
+occupied step in each volume and no new volume or pass.
 
 #### Rain in the open air
 

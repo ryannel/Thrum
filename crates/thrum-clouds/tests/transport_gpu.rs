@@ -1,4 +1,4 @@
-//! Production transport kernels against retained Python Beer/slab references.
+//! Production cloud transport against Beer, slab and free-flight references.
 use wgpu::util::DeviceExt;
 
 const QUERY: &str = r"
@@ -31,7 +31,6 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     ) else {
         return;
     };
-    let site = thrum_render::runtime::DeviceSite::untracked(device.clone());
     let rows: Vec<Vec<f32>> = include_str!("data/transport.txt")
         .lines()
         .filter(|l| !l.starts_with('#') && !l.is_empty())
@@ -53,11 +52,40 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     }
     inputs.push([0.0, 0.0, 800.0, 25.0]);
     expected.push([1.0, 0.0, 0.2, 0.0]);
+    let source = format!("{}\n{QUERY}", include_str!("../src/layer/transport.wgsl"));
+    let actual = observe(&device, &queue, source, &inputs);
+    assert_eq!(actual.len(), expected.len());
+    for (i, (got, want)) in actual.iter().zip(expected).enumerate() {
+        for channel in 0..4 {
+            let bound = 3e-5 * (1.0 + want[channel].abs());
+            assert!(
+                (got[channel] - want[channel]).abs() <= bound,
+                "case {i} channel {channel}: {got:?} expected {want:?}"
+            );
+        }
+        assert!((0.0..=1.0).contains(&got[0]));
+        if inputs[i][0] > 0.0 && inputs[i][1] > 0.0 {
+            let energy = got[0] + got[1] / (inputs[i][1] / inputs[i][0]);
+            assert!(
+                energy <= 1.0 + 3e-5,
+                "constant slab creates energy: {energy}"
+            );
+        }
+    }
+    assert_eq!(actual.last(), Some(&[1.0, 0.0, 0.2, 0.0]));
+    check_solar_slab(&device, &queue);
+}
+
+fn observe(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    source: String,
+    inputs: &[[f32; 4]],
+) -> Vec<[f32; 4]> {
+    let site = thrum_render::runtime::DeviceSite::untracked(device.clone());
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("cloud retained slab observer"),
-        source: wgpu::ShaderSource::Wgsl(
-            format!("{}\n{QUERY}", include_str!("../src/layer/transport.wgsl")).into(),
-        ),
+        source: wgpu::ShaderSource::Wgsl(source.into()),
     });
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: None,
@@ -78,7 +106,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     });
     let input = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: None,
-        contents: bytemuck::cast_slice(&inputs),
+        contents: bytemuck::cast_slice(inputs),
         usage: wgpu::BufferUsages::STORAGE,
     });
     let bytes = input.size();
@@ -107,36 +135,18 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &group, &[]);
-        pass.dispatch_workgroups(u32::try_from(inputs.len()).expect("ten cases"), 1, 1);
+        pass.dispatch_workgroups(u32::try_from(inputs.len()).expect("case count"), 1, 1);
     }
     let readback =
-        thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, ..);
+        thrum_test_support::readback::Readback::buffer(device, &mut encoder, &output, ..);
     let submission = queue.submit([encoder.finish()]);
-    let actual: Vec<[f32; 4]> = readback
-        .wait(&device, submission)
+    readback
+        .wait(device, submission)
         .as_chunks::<16>()
         .0
         .iter()
         .map(|chunk| bytemuck::cast::<[u8; 16], [f32; 4]>(*chunk))
-        .collect();
-    for (i, (got, want)) in actual.iter().zip(expected).enumerate() {
-        for channel in 0..4 {
-            let bound = 3e-5 * (1.0 + want[channel].abs());
-            assert!(
-                (got[channel] - want[channel]).abs() <= bound,
-                "case {i} channel {channel}: {got:?} expected {want:?}"
-            );
-        }
-        assert!((0.0..=1.0).contains(&got[0]));
-        if inputs[i][0] > 0.0 && inputs[i][1] > 0.0 {
-            let energy = got[0] + got[1] / (inputs[i][1] / inputs[i][0]);
-            assert!(
-                energy <= 1.0 + 3e-5,
-                "constant slab creates energy: {energy}"
-            );
-        }
-    }
-    assert_eq!(actual.last(), Some(&[1.0, 0.0, 0.2, 0.0]));
+        .collect()
 }
 
 fn entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
@@ -149,5 +159,129 @@ fn entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {
             min_binding_size: None,
         },
         count: None,
+    }
+}
+
+// Integrate the production source through either face of a uniform
+// slab. Sun and view cosines refer to the normal to the slab.
+const SOLAR: &str = r"
+@group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
+@group(0) @binding(1) var<storage,read_write> flux:array<vec4<f32>>;
+
+fn integrate(t:f32, h:f32, v:f32, x:f32, frozen:bool, top:bool)->f32{
+    let g=select(WATER_G,ICE_G,frozen);
+    let mu=x+select(v,-v,top)*h;
+    let angular=select(liquid_lobes(mu),ice_lobes(mu),frozen);
+    let step=min(t/v,16.0)/128.0;
+    var result=0.0;
+    for(var i=0u;i<128u;i++) {
+        let path=(f32(i)+0.5)*step;
+        let z=select(t-path*v,path*v,top);
+        let beam=solar_beam(exp(-BEAM_RATE*z/h),g,angular);
+        let diffuse=solar_diffuse(z/h,(t-z)/h,z,h,false,g);
+        result+=exp(-path)*(beam+diffuse)*step;
+    }
+    return result;
+}
+
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id:vec3<u32>){
+    let sample=cases[id.x];
+    let t=abs(sample.x);
+    let h=sample.y;
+    let v=1.0-sample.z*sample.z;
+    let x=sqrt((1.0-h*h)*(1.0-v*v))*cos(sample.w);
+    let reflected=integrate(t,h,v,x,sample.x<0.0,true);
+    let transmitted=integrate(t,h,v,x,sample.x<0.0,false);
+    // Cosine-weighted hemisphere, concentrated toward the pole
+    // to resolve the narrow forward peak under the overhead Sun.
+    let measure=4.0*3.14159265*sample.z*v/h;
+    flux[id.x]=vec4(measure*vec2(reflected,transmitted),0.0,0.0);
+}
+";
+
+// Independent free-flight reference. Only the vertical coordinate
+// and direction cosine matter in an infinite plane-parallel layer.
+fn reflected_fraction(depth: f32, sun: f32, ice: bool) -> f64 {
+    const COUNT: u32 = 16_384;
+    let mut bits = 0x5c46_6935_a05b_cbad_u64;
+    let mut random = || {
+        bits ^= bits >> 12;
+        bits ^= bits << 25;
+        bits ^= bits >> 27;
+        let n = bits.wrapping_mul(2_685_821_657_736_338_717) >> 32;
+        (f64::from(u32::try_from(n).expect("high word")) + 0.5) / 4_294_967_296.
+    };
+    let mut top = 0_u32;
+    for _ in 0..COUNT {
+        let mut z = 0.;
+        let mut v = f64::from(sun);
+        loop {
+            z -= v * random().ln();
+            if z <= 0. || z >= f64::from(depth) {
+                top += u32::from(z <= 0.);
+                break;
+            }
+            let g = if ice {
+                0.75
+            } else if random() < 0.955 {
+                0.90
+            } else {
+                -0.20
+            };
+            let s = (1. - g * g) / (1. - g + 2. * g * random());
+            let c = ((1. + g * g - s * s) / (2. * g)).clamp(-1., 1.);
+            let radius = ((1. - c * c) * (1. - v * v)).max(0.).sqrt();
+            v = c * v + radius * (std::f64::consts::TAU * random()).cos();
+        }
+    }
+    f64::from(top) / f64::from(COUNT)
+}
+
+fn check_solar_slab(device: &wgpu::Device, queue: &wgpu::Queue) {
+    const RINGS: u16 = 32;
+    let mut cases = Vec::new();
+    let mut samples = Vec::new();
+    for ice in [false, true] {
+        for sun in [0.25, 0.5, 1.0] {
+            for depth in [2., 8., 32., 64.] {
+                cases.push((depth, sun, ice));
+                let coord = |i: u16| (f32::from(i) + 0.5) / f32::from(RINGS);
+                for i in 0..RINGS {
+                    for j in 0..RINGS {
+                        samples.push([
+                            if ice { -depth } else { depth },
+                            sun,
+                            coord(i),
+                            std::f32::consts::PI * coord(j),
+                        ]);
+                    }
+                }
+            }
+        }
+    }
+    let source = format!(
+        "{}\n{SOLAR}",
+        include_str!("../src/layer/front/scatter.wgsl")
+    );
+    let actual = observe(device, queue, source, &samples);
+    let count = usize::from(RINGS).pow(2);
+    assert_eq!(actual.len(), cases.len() * count);
+    for ((depth, sun, ice), rows) in cases.into_iter().zip(actual.chunks_exact(count)) {
+        let estimate = |k: usize| {
+            rows.iter().map(|row| f64::from(row[k])).sum::<f64>() / f64::from(RINGS).powi(2)
+        };
+        let reflected = estimate(0);
+        let transmitted = estimate(1) + f64::from(-depth / sun).exp();
+        let reference = reflected_fraction(depth, sun, ice);
+        let residual = (reflected + transmitted - 1.).abs();
+        // Incident energy units. The two-stream approximation has
+        // a separate partition error even when its total is one.
+        assert!(
+            (reflected - reference).abs() < 0.075
+                && (transmitted - (1. - reference)).abs() < 0.075
+                && residual < 0.10,
+            "ice {ice}, Sun {sun}, depth {depth}, R {reflected}, T {transmitted}, expected R {reference}"
+        );
     }
 }

@@ -173,7 +173,6 @@ fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
 
 // Lengths in metres. The view revisits the first probes made by
 // the lighting pass. The compressed beam stores exp(-BEAM_RATE*tau).
-const BEAM_RATE=0.15;
 const SUN_OFFSET=55.0;
 const SUN_STEP=190.0;
 const SKY_STEP=235.0;

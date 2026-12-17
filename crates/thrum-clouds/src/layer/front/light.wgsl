@@ -57,6 +57,23 @@ fn field_sigma(point:vec3<f32>)->f32{
     return coarse_sigma(values);
 }
 
+// The opposite boundary sets the escape fraction on the lit face.
+// Eight intervals reach 5 km at storm scale. The effect of extra
+// thickness decreases as the inverse square of the optical span.
+fn away_from_sun(point:vec3<f32>,ray:vec3<f32>)->f32{
+    var distance=0.0;
+    var step=SUN_STEP*path_scale(storm);
+    var depth=0.0;
+    for(var i=0u;i<8u && depth<42.0;i++){
+        let p=point+ray*(distance+0.5*step);
+        if p.y<0.0 {break;}
+        depth+=field_sigma(p)*step;
+        distance+=step;
+        step*=1.33;
+    }
+    return depth;
+}
+
 fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
     var depth = 0.0;
     var step = SUN_STEP*path_scale(storm);
@@ -72,7 +89,7 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
     if bend>0.0 {
         direction.y=max(ray.y,-sqrt(max(0.0,4.0*bend*point.y)));
     }
-    for (var i=0u;i<limit && depth<42.0;i++) {
+    for (var i=0u;i<limit && depth<320.0;i++) {
         var span=step;
         if bend>0.0 {
             let slope=abs(direction.y+2.0*bend*distance);
@@ -96,7 +113,7 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
 // the same brightness under a thick deck. Sample the space between
 // the rolls from four oblique directions as well. Diffuse transport
 // decays more slowly than the unscattered beam.
-fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
+fn sky_chord(point:vec3<f32>,direction:vec3<f32>)->vec2<f32> {
     var path=0.0;
     var stride=SKY_STEP*path_scale(storm);
     var distance=0.0;
@@ -115,14 +132,19 @@ fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
         distance+=stride;
         stride*=1.53;
     }
-    return SKY_LONG_WEIGHT/(1.0+DIFFUSE_LONG*path)
+    let exposure=SKY_LONG_WEIGHT/(1.0+DIFFUSE_LONG*path)
           +(1.0-SKY_LONG_WEIGHT)/(1.0+DIFFUSE_SHORT*near);
+    return vec2(exposure,path);
 }
 
-fn sky_access(point:vec3<f32>)->f32 {
-    let up=open_sky(point,vec3(0.0,1.0,0.0));
+fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
+    return sky_chord(point,direction).x;
+}
+
+fn sky_access(point:vec3<f32>)->vec2<f32> {
+    let up=sky_chord(point,vec3(0.0,1.0,0.0));
     // Integrate over elevation cosine with the zenith fixed. For two
-    // Gauss-Radau nodes the interior ring is at 1/3. With three nodes
+    // Gauss-Radau nodes the interior ring is at 1/3.0 With three nodes
     // two staggered rings also see sideways under a deep overhang.
     let full=storm.detail.w>2.0;
     let h=select(0.33333333,0.15505103,full);
@@ -131,14 +153,14 @@ fn sky_access(point:vec3<f32>)->f32 {
            +open_sky(point,vec3(-r,h,0.0))
            +open_sky(point,vec3(0.0,h, r))
            +open_sky(point,vec3(0.0,h,-r));
-    if !full {return 0.25*up+0.1875*low;}
+    if !full {return vec2(0.25*up.x+0.1875*low,up.y);}
     let c=0.64494897;
     let a=sqrt(0.5*(1.0-c*c));
     let high=open_sky(point,vec3( a,c, a))
             +open_sky(point,vec3(-a,c,-a))
             +open_sky(point,vec3( a,c,-a))
             +open_sky(point,vec3(-a,c, a));
-    return up/9.0+low*0.09410077+high*0.12812146;
+    return vec2(up.x/9.0+low*0.09410077+high*0.12812146,up.y);
 }
 
 // Each lobe looks at a different patch of the ground, through the
@@ -218,25 +240,38 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
         let uv=(vec3<f32>(id)+0.5)/vec3<f32>(size);
         point=frontal_point(uv,storm);
     }
-    let water=max(c.x,0.68*c.y);
+    let water=max(c.x,ICE_WEIGHT*c.y);
     var beam=1.0;
     var access=1.0;
     // The volumes can overlap at cloud base. Rain fills the remaining
     // fraction, keeping the mass and both weighted paths in unorm range.
     let rain=c.z*(1.0-water);
     let mass=water+rain;
+    var diffuse=0.0;
     if mass>0.0 {
         let tau=towards_light(point,storm.sun.xyz);
         var high=0.0;
         if tau<42.0 {high=ice_shadow(point,3u,0.0);}
         beam=exp(-BEAM_RATE*(tau+high));
-        access=sky_access(point);
+        let sky=sky_access(point);
+        access=sky.x;
+        if water>0.0 && storm.sun.y> -0.10 {
+            let cold=ice_extinction(c.y);
+            let liquid=liquid_extinction(c.x);
+            let local=WATER_SIGMA*max(cold,liquid)*SUN_OFFSET*path_scale(storm);
+            let toward=tau+high+local;
+            let away=away_from_sun(point,-storm.sun.xyz);
+            let g=mix(WATER_G,ICE_G,cold/max(1e-6,max(cold,liquid)));
+            diffuse=solar_diffuse(toward,away,sky.y,max(storm.sun.y,0.0),storm.overturn.z<1.0,g);
+        }
     }
     // Filter the light weighted by the local mass. Clear neighbours must
     // not leak sunlight into a deeply shadowed base or a rain shaft.
     var reflected=0.0;
     if water>0.0 {reflected=water*ground_access(point,access);}
-    let result=vec4(mass,beam*mass,access*mass,reflected);
+    // R stores diffuse solar radiance in units of half the beam
+    // irradiance. Allow headroom above the Lambertian 1/pi.
+    let result=vec4(2.0*diffuse*water,beam*mass,access*mass,reflected);
     if shallow {textureStore(air_light,at,result);}
     else {textureStore(light_field,at,result);}
 }

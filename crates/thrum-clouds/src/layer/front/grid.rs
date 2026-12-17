@@ -488,7 +488,11 @@ pub(super) fn shader() -> String {
         "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst BANK_TILES:u32={BANK_COUNT}u;\nconst MIXED_GRID:vec3<u32> = vec3({x}u,{y}u,{z}u);\nconst DECK_SIDE:f32={}.0;\n{}{}",
         thrum_cloud_model::Deck::SIDE,
         super::optics::shader(),
-        include_str!("params.wgsl")
+        concat!(
+            include_str!("params.wgsl"),
+            "\n",
+            include_str!("scatter.wgsl")
+        )
     )
 }
 

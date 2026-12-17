@@ -10,6 +10,7 @@
 @group(2) @binding(9) var air_light: texture_3d<f32>;
 
 @group(2) @binding(10) var ice_heads: texture_2d<f32>;
+@group(2) @binding(12) var air_density: texture_3d<f32>;
 
 struct Passage {
     light: vec3<f32>,
@@ -20,7 +21,12 @@ struct Passage {
 }
 
 fn sample_bank(p:vec3<f32>) -> vec4<f32> {
-    return textureSampleLevel(lit,field_filter,frontal_uv(p,storm),0.0);
+    let uv=frontal_uv(p,storm);
+    let mass=textureSampleLevel(phases,field_filter,uv,0.0);
+    // The ridge uses alpha for motion in the lifted layer.
+    let rain=select(0.0,mass.a,storm.overturn.z<=1.0 && p.y<storm.lift.w);
+    let l=textureSampleLevel(lit,field_filter,uv,0.0);
+    return vec4(max(mass.x,ICE_WEIGHT*mass.y)+rain,l.gba);
 }
 
 // Approximate the last scatter as a separate layer. Replace just
@@ -28,11 +34,6 @@ fn sample_bank(p:vec3<f32>) -> vec4<f32> {
 // would suppress variation near the viewer as the far column thickens.
 fn diffuse_path(t:f32, coefficient:f32, coarse:f32, resolved:f32)->f32{
     return min(1.0,t*(1.0+coefficient*coarse)/(1.0+coefficient*resolved));
-}
-
-fn phase_hg(g:f32, mu:f32) -> f32 {
-    let v=max(0.001,1.0+g*g-2.0*g*mu);
-    return 0.07957747*(1.0-g*g)*inverseSqrt(v*v*v);
 }
 
 // Integrate the upper hemisphere with two Gauss nodes in elevation
@@ -135,17 +136,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let stop=max(select(0.0,bank.y,valid),select(0.0,air_span.y,air_span.x<air_span.y));
     if stop<=bounds.x {return total;}
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
-    // Scattering orders broaden and photons find shorter paths as
-    // directionality is lost. Evaluate each normalised phase once per ray.
-    // Two lobes with a shortwave mean cosine of 0.8505. Use the
-    // third and eighth powers of that moment for broader orders.
-    let cosine=0.955*0.90+0.045*(-0.20);
-    let phase=0.955*phase_hg(0.90,mu)+0.045*phase_hg(-0.20,mu);
-    let secondary=0.74*phase_hg(0.615,mu);
-    let diffuse=0.48*phase_hg(0.274,mu);
-    // Bulk ice uses the full asymmetry here. The anvil shares its
-    // unscaled beam and optical depth with the lighting volume.
-    let ice_phase=vec3(phase_hg(0.75,mu),0.74*phase_hg(0.422,mu),0.48*phase_hg(0.10,mu));
+    // All samples along a ray share its angle to the Sun.
+    let liquid_response=liquid_lobes(mu);
+    let ice_response=ice_lobes(mu);
     let ambient=sky_incident();
     // The lower hemisphere of the atmosphere lookup already includes
     // the illuminated ground. The outgoing light lobe favours the sky
@@ -197,26 +190,34 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         // Keep the original stepping phase across clear prefixes. The
         // dynamic bound can change abruptly when a new cell appears.
         var field=vec4(0.0);
-        if valid && at>=bank.x && at<=bank.y {field=sample_bank(p);}
-        // Reconstruct water and rain separately only where they can
-        // overlap. This retains four channels per cached lighting cell.
+        var parts=vec4(0.0);
         var rain=0.0;
-        if field.r>0.0 && p.y<storm.lift.w && storm.overturn.z<=1.0 {
-            rain=min(field.r,textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0).a);
-            field.r-=rain;
+        var solar_field=0.0;
+        if valid && at>=bank.x && at<=bank.y {
+            let at_volume=frontal_uv(p,storm);
+            parts=textureSampleLevel(phases,field_filter,at_volume,0.0);
+            let water=max(parts.r,ICE_WEIGHT*parts.g);
+            if storm.overturn.z<=1.0 && p.y<storm.lift.w {rain=parts.a;}
+            if water+rain>0.0 {
+                let radiance=textureSampleLevel(lit,field_filter,at_volume,0.0);
+                field=vec4(water,radiance.gba);
+                solar_field=radiance.r;
+            }
         }
         let air=air_uv(p,storm);
         var thermal=false;
         if air.y>0.0 && air.y<1.0 {
             let fade=1.0-smoothstep(0.70*storm.span.w,storm.span.w,at);
-            let other=textureSampleLevel(air_light,periodic_filter,air,0.0)*fade;
-            if other.r>field.r {
+            let mass=textureSampleLevel(air_density,periodic_filter,air,0.0).r*fade;
+            if mass>field.r {
+                let other=textureSampleLevel(air_light,periodic_filter,air,0.0)*fade;
+                solar_field=other.r;
                 // Both volumes contain water. Keep the denser parcel,
                 // plus the fraction of falling rain still visible through it.
                 let support=field.r+rain;
-                rain*=(1.0-other.r)/max(1e-6,1.0-field.r);
+                rain*=(1.0-mass)/max(1e-6,1.0-field.r);
                 let paths=field.gb*(rain/max(1e-6,support));
-                field=vec4(other.r,other.gb+paths,other.a);
+                field=vec4(mass,other.gb+paths,other.a);
                 thermal=true;
             }
         }
@@ -243,7 +244,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 // The ridge stores the flow coordinate weighted
                 // by liquid to keep dry neighbours from pulling
                 // the pattern away from a thinning edge.
-                let v=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0).a;
+                let v=parts.a;
                 let strand=2.0*storm.overturn.z*v/field.r-1.0;
                 flow.y=strand*storm.deck.w/scale;
             }
@@ -261,7 +262,6 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             var frozen=0.0;
             if can_freeze {
                 // Liquid towers can protrude through the spreading ice.
-                let parts=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0);
                 liquid=min(liquid,parts.r);
                 if parts.g>0.0 {
                     let extent=length(ice_axes(ray,storm.outflow.xy))*span;
@@ -304,24 +304,15 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 skylight=diffuse_path(sky_view,sky_rate*SKY_STEP*sigma,broad,up);
                 bounce=diffuse_path(bounce,DIFFUSE_SHORT*GROUND_STEP*sigma,broad,down);
             }
-            // Fill the interval before the cached Sun path with
-            // the local extinction. It affects every scattering order.
+            // The beam omits the first interval. The diffuse source
+            // already includes its filtered extinction at deposit scale.
             beam_path*=exp(-BEAM_RATE*WATER_SIGMA*SUN_OFFSET*scale*cloud_mass);
-            let beam=pow(beam_path,1.0/BEAM_RATE);
-            // The third-order lobe needs two earlier collisions.
-            // Approximate that probability on a short uniform chord.
-            // Near-forward events deflect little. For the diffuse tail
-            // use the probability of losing directional memory instead.
-            // The collision probability must tend to zero in thin
-            // ice too. Use extinction on the chord for either phase.
             let tau=WATER_SIGMA*340.0*scale*mix(0.5*(liquid+water_mass),frozen,ice);
-            let g=mix(cosine,0.75,ice);
-            let response=mix(vec3(phase,secondary,diffuse),ice_phase,ice);
-            let twice=1.0-(1.0+tau)*exp(-tau);
+            let g=mix(WATER_G,ICE_G,ice);
+            let response=mix(liquid_response,ice_response,ice);
             let retention=1.0-exp(-(1.0-g)*tau);
-            let scattered=twice*response.y*pow(beam_path,3.8)
-                         +retention*response.z*beam_path+0.014*sqrt(beam_path);
-            lit_cloud=solar*(beam*response.x+scattered)
+            let diffuse=0.5*solar_field/field.r;
+            lit_cloud=solar*(solar_beam(beam_path,g,response)+diffuse)
                         +ambient*((0.48+0.34*retention)*skylight+0.035*altitude)
                         +lower*(backscatter*bounce);
         }
@@ -349,7 +340,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         if sigma<=0.0 { continue; }
         // The shaft shares the cloud's diffuse openings. The local
         // droplet probes apply only to cloud water.
-        let lit_rain=rain_sky*sky_view+solar*phase*direct*0.42;
+        let lit_rain=rain_sky*sky_view+solar*liquid_response.x*direct*0.42;
         let rain_share=clamp(RAIN_SIGMA*rain/sigma,0.0,1.0);
         let source=mix(lit_cloud,lit_rain,rain_share);
         let opacity=1.0-exp(-sigma*span);
