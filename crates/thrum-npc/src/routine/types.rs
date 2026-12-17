@@ -662,12 +662,19 @@ pub enum StepKind<Ctx = (), Char = (), State = (), Val = (), Evt = ()> {
     },
     /// Release the body the routine holds. Succeeds if none is held.
     LetGo,
+    /// Forget the percept the routine is about (taking it out of memory on this tick while the
+    /// routine carries on about its last place without ending as lost). Succeeds and changes
+    /// nothing when the routine is about an entity, spot, point, or nothing.
+    ForgetTarget,
     /// Emit a noise request (allowed in overlays as well as main routines).
     Noise {
         /// Game-assigned noise kind.
         kind: u16,
         /// Hearing radius.
         radius: Number,
+        /// If true, tell hearers the percept this character's choice is about (or of the entity
+        /// the choice is about, if held in memory).
+        tell_target: bool,
     },
     /// Steer by a steering want until a condition holds.
     Steer {
@@ -873,6 +880,7 @@ impl<Ctx, Char, State, Val, Evt> Step<Ctx, Char, State, Val, Evt> {
             | StepKind::PutDown { .. }
             | StepKind::HoldBody { .. }
             | StepKind::LetGo
+            | StepKind::ForgetTarget
             | StepKind::ActivityFor { .. }
             | StepKind::ActivityUntil { .. }
             | StepKind::Stance { .. }

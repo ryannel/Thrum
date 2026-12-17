@@ -4,6 +4,7 @@ use thrum_core::profile::Number;
 use thrum_sim3d::Vector3;
 
 use crate::holds::{HoldKind, HoldPhase, HoldRequest, Holds};
+use crate::senses::Memory;
 use crate::steering::{SteeringWant, Want};
 use crate::{About, Entity, Find, SpotRef, SpotTag};
 
@@ -60,16 +61,16 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
     step: &Step<Ctx, Char, State, Val, Evt>,
     active: &mut ActiveRoutine<State, Val>,
     leaf_info: (usize, bool),
-    ctx_in: (&ActInput<'_, Ctx>, Option<&Holds>),
+    ctx_in: (&ActInput<'_, Ctx>, Option<&Holds>, Option<&Memory>),
     outbox: &mut ActOutbox<Evt>,
 ) -> LeafTick {
     let (leaf_idx, first_tick) = leaf_info;
-    let (input, holds) = ctx_in;
+    let (input, holds, memory) = ctx_in;
     let started_tick = active.frames[leaf_idx].started_tick;
     let spot_place = active
         .effective_spot()
         .and_then(|s| input.spots.pose(s).map(|(p, _)| p));
-    let about_pos = about_place(active.about, input);
+    let about_pos = about_place(active.about, input, memory);
 
     match &step.kind {
         StepKind::GoTo {
@@ -81,7 +82,13 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
         } => run_go_or_pursue_leaf(
             active,
             (leaf_idx, first_tick, started_tick),
-            (input, holds, spot_place, about_pos),
+            &GoCtx {
+                input,
+                holds,
+                memory,
+                spot_place,
+                about_pos,
+            },
             &GoOrPursueParams {
                 target,
                 arrival: *arrival,
@@ -101,7 +108,13 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
         } => run_go_or_pursue_leaf(
             active,
             (leaf_idx, first_tick, started_tick),
-            (input, holds, spot_place, about_pos),
+            &GoCtx {
+                input,
+                holds,
+                memory,
+                spot_place,
+                about_pos,
+            },
             &GoOrPursueParams {
                 target,
                 arrival: *arrival,
@@ -114,7 +127,7 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::ClaimSpot { target, .. } => {
             if first_tick {
                 let (found, resolved_tag) = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     find_claim_target(target, &view, input)
                 };
                 active.frames[leaf_idx].resolved.tag = resolved_tag;
@@ -138,7 +151,7 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
             routines,
             active,
             (leaf_idx, first_tick, started_tick),
-            (input, holds, outbox),
+            (input, holds, memory, outbox),
             &ClaimAndGoParams {
                 target,
                 arrival: *arrival,
@@ -156,7 +169,7 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
             routines,
             active,
             (leaf_idx, first_tick, started_tick),
-            (input, holds, outbox),
+            (input, holds, memory, outbox),
             &PickUpParams {
                 target,
                 arrival: *arrival,
@@ -181,7 +194,7 @@ pub(super) fn run_move_or_claim_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::HoldBody { target, mode } => {
             if first_tick {
                 let body = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     resolve_entity_target(target, &view)
                 };
                 let Some(body) = body else {
@@ -234,19 +247,28 @@ struct GoOrPursueParams<'a, Ctx, Val> {
     succeed_when_gone: bool,
 }
 
+struct GoCtx<'a, Ctx> {
+    input: &'a ActInput<'a, Ctx>,
+    holds: Option<&'a Holds>,
+    memory: Option<&'a Memory>,
+    spot_place: Option<Vector3>,
+    about_pos: Option<Vector3>,
+}
+
 fn run_go_or_pursue_leaf<Ctx, State, Val>(
     active: &mut ActiveRoutine<State, Val>,
     leaf_info: (usize, bool, u64),
-    ctx_in: (
-        &ActInput<'_, Ctx>,
-        Option<&Holds>,
-        Option<Vector3>,
-        Option<Vector3>,
-    ),
+    ctx_in: &GoCtx<'_, Ctx>,
     params: &GoOrPursueParams<'_, Ctx, Val>,
 ) -> LeafTick {
     let (leaf_idx, first_tick, started_tick) = leaf_info;
-    let (input, holds, spot_place, about_pos) = ctx_in;
+    let &GoCtx {
+        input,
+        holds,
+        memory,
+        spot_place,
+        about_pos,
+    } = ctx_in;
     let &GoOrPursueParams {
         target,
         arrival,
@@ -258,7 +280,7 @@ fn run_go_or_pursue_leaf<Ctx, State, Val>(
 
     if first_tick {
         let (rp, rf, rpos) = {
-            let view = make_view(input, active, holds, started_tick);
+            let view = make_view(input, active, holds, memory, started_tick);
             let rp = pace.map(|p| p.resolve(&view));
             let rf = filter.map(|f| f.resolve(&view));
             let rpos = match target {
@@ -296,6 +318,15 @@ fn run_go_or_pursue_leaf<Ctx, State, Val>(
     if (input.position - dest).length() <= arrival
         || (!first_tick && input.route_status == RouteStatus::Arrived)
     {
+        if matches!(target, GoTarget::About)
+            && !active.target_forgotten
+            && let About::Percept { id, .. } = active.about
+            && let Some(percept) = memory.and_then(|m| m.by_id(id))
+            && percept.subject.is_some()
+            && !percept.sensed
+        {
+            return LeafTick::Ended(Ending::Failed(FailReason::Lost));
+        }
         return LeafTick::Ended(Ending::Succeeded);
     }
     let walk_to = match input.route_status {
@@ -336,11 +367,16 @@ fn run_claim_and_go_leaf<Ctx, Char, State, Val, Evt>(
     routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
     active: &mut ActiveRoutine<State, Val>,
     leaf_info: (usize, bool, u64),
-    ctx_io: (&ActInput<'_, Ctx>, Option<&Holds>, &mut ActOutbox<Evt>),
+    ctx_io: (
+        &ActInput<'_, Ctx>,
+        Option<&Holds>,
+        Option<&Memory>,
+        &mut ActOutbox<Evt>,
+    ),
     params: &ClaimAndGoParams<'_, Ctx, Val>,
 ) -> LeafTick {
     let (leaf_idx, first_tick, started_tick) = leaf_info;
-    let (input, holds, outbox) = ctx_io;
+    let (input, holds, memory, outbox) = ctx_io;
     let &ClaimAndGoParams {
         target,
         arrival,
@@ -351,7 +387,7 @@ fn run_claim_and_go_leaf<Ctx, Char, State, Val, Evt>(
 
     if first_tick {
         let (rp, rf, found, resolved_tag) = {
-            let view = make_view(input, active, holds, started_tick);
+            let view = make_view(input, active, holds, memory, started_tick);
             let rp = pace.map(|p| p.resolve(&view));
             let rf = filter.map(|f| f.resolve(&view));
             let (f, rt) = find_claim_target(target, &view, input);
@@ -428,11 +464,16 @@ fn run_pick_up_leaf<Ctx, Char, State, Val, Evt>(
     routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
     active: &mut ActiveRoutine<State, Val>,
     leaf_info: (usize, bool, u64),
-    ctx_io: (&ActInput<'_, Ctx>, Option<&Holds>, &mut ActOutbox<Evt>),
+    ctx_io: (
+        &ActInput<'_, Ctx>,
+        Option<&Holds>,
+        Option<&Memory>,
+        &mut ActOutbox<Evt>,
+    ),
     params: &PickUpParams<'_, Ctx, Val>,
 ) -> LeafTick {
     let (leaf_idx, first_tick, started_tick) = leaf_info;
-    let (input, holds, outbox) = ctx_io;
+    let (input, holds, memory, outbox) = ctx_io;
     let &PickUpParams {
         target,
         arrival,
@@ -442,7 +483,7 @@ fn run_pick_up_leaf<Ctx, Char, State, Val, Evt>(
 
     if first_tick {
         let (rp, rf, thing) = {
-            let view = make_view(input, active, holds, started_tick);
+            let view = make_view(input, active, holds, memory, started_tick);
             let rp = pace.map(|p| p.resolve(&view));
             let rf = filter.map(|f| f.resolve(&view));
             let thing = resolve_entity_target(target, &view);

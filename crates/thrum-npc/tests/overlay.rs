@@ -157,6 +157,7 @@ fn overlay_validation_refuses_disallowed_steps_and_admits_allowed_ones_and_refus
                 StepKind::Noise {
                     kind: 1,
                     radius: n(10),
+                    tell_target: false,
                 },
             ),
             Step::new("ping", StepKind::SendEvent { make: |_| Some(()) }),

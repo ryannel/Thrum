@@ -243,6 +243,34 @@ pub fn watch(straight: bool, parallel: bool) -> String {
     .to_string()
 }
 
+/// Run the recorded chase and return per-tick world digests and witness counts.
+///
+/// # Panics
+/// If the runtime refuses the trace or its history.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
+pub fn chase(straight: bool, parallel: bool) -> String {
+    let result = herd_3d::run_chase(straight, parallel);
+    let timeline: Vec<String> = result
+        .timeline
+        .iter()
+        .map(|digest| format!("{digest:016x}"))
+        .collect();
+    json!({
+        "timeline": timeline,
+        "guards": result.guards,
+        "lost_steps": result.lost_steps,
+        "search_from_last_known": result.search_from_last_known,
+        "set_out_for_told": result.set_out_for_told,
+        "set_out_for_place": result.set_out_for_place,
+        "told_refused": result.told_refused,
+        "wrong_steering_target_ticks": result.wrong_steering_target_ticks,
+        "changed_rewinds": result.changed_rewinds,
+        "stepped": result.stepped,
+        "parallel_jobs": result.parallel_jobs,
+    })
+    .to_string()
+}
+
 /// The record of why a character of the recorded visit chose what it did and what its routine is
 /// doing, at or before `tick` (or the end of the trace when none is named).
 ///

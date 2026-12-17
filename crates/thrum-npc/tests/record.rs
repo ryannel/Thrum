@@ -31,6 +31,7 @@ fn label(about: &About) -> String {
         About::Spot(spot) => format!("at spot {}", spot.index),
         About::Entity(e) => format!("to #{}", e.0),
         About::Point { order, .. } => format!("to point {order}"),
+        About::Percept { id, .. } => format!("percept {}", id.0),
         About::Nothing => String::new(),
     }
 }

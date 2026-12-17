@@ -19,7 +19,7 @@ from sim2d_conformance import ROOT, command, device_command, identity, load_cost
 import simulator_lifecycle
 
 SCRATCH = ROOT / "tmp/npc"
-RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit", "errand", "watch")}
+RETAINED = {scene: ROOT / f"examples/npc-run/tests/fixtures/{scene}-digests.txt" for scene in ("herd", "crowd", "bank", "visit", "errand", "watch", "chase")}
 SIM2D_COSTS = ROOT / "tests/fixtures/sim-2d/costs-mac-metal.json"
 CARGO = ["rustup", "run", "stable", "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
@@ -280,6 +280,33 @@ def validate_watch(report, mode, target):
         raise ValueError(f"{target} watch {mode}: " + "; ".join(problems))
 
 
+def validate_chase(report, mode, target):
+    """The chase's witnesses: known target pursuit, lost at corner, search from last known, told shout, makerless noise, told refused, rewind."""
+    problems = []
+    if report["guards"] < 4:
+        problems.append(f"guards {report['guards']} < 4")
+    if report["wrong_steering_target_ticks"]:
+        problems.append(f"wrong_steering_target_ticks = {report['wrong_steering_target_ticks']}")
+    for pos_field in (
+        "lost_steps",
+        "search_from_last_known",
+        "set_out_for_told",
+        "set_out_for_place",
+        "told_refused",
+        "stepped",
+    ):
+        if report[pos_field] <= 0:
+            problems.append(f"{pos_field} = {report[pos_field]}")
+    rewound = mode != "straight"
+    if (report["changed_rewinds"] > 0) != rewound:
+        problems.append(f"changed rewinds {report['changed_rewinds']}")
+    native = target != "chrome-webgpu"
+    if (report["parallel_jobs"] > 0) != (mode == "parallel" and native):
+        problems.append(f"parallel jobs {report['parallel_jobs']}")
+    if problems:
+        raise ValueError(f"{target} chase {mode}: " + "; ".join(problems))
+
+
 VALIDATE = {
     "herd": validate,
     "crowd": validate_crowd,
@@ -287,6 +314,7 @@ VALIDATE = {
     "visit": validate_visit,
     "errand": validate_errand,
     "watch": validate_watch,
+    "chase": validate_chase,
 }
 
 
@@ -542,7 +570,8 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     for scene, what in (("herd", "the recorded herd and flock"), ("crowd", "the recorded crowd"),
                         ("bank", "the recorded bank"), ("visit", "the recorded visit"),
-                        ("errand", "the recorded errand"), ("watch", "the recorded watch")):
+                        ("errand", "the recorded errand"), ("watch", "the recorded watch"),
+                        ("chase", "the recorded chase")):
         run = commands.add_parser(scene, help=f"compare {what} with the retained digests")
         run.add_argument("--target", required=True, choices=TARGETS)
         run.add_argument("--reference", default=RETAINED[scene], type=Path)

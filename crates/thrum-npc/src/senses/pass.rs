@@ -80,6 +80,10 @@ pub struct SenseCounts {
     pub sight_formed: u64,
     /// Hearing percepts formed or renewed this tick.
     pub hearing_formed: u64,
+    /// Told (hearsay) percepts formed or renewed from telling noises this tick.
+    pub told_formed: u64,
+    /// Told (hearsay) percepts refused because the hearer already held a newer or same-tick percept.
+    pub told_refused: u64,
     /// Proximity percepts formed or renewed this tick.
     pub proximity_formed: u64,
     /// Custom-sense percepts formed or renewed this tick.
@@ -258,6 +262,7 @@ pub struct SensePass {
     hearing_found3: Vec<thrum_sim3d::Neighbor>,
     hearing_found2: Vec<(Number, u32)>,
     hearing_hits: Vec<Vec<PerceptNote>>,
+    told_hits: Vec<Vec<PerceptNote>>,
     sensed_this_tick: Vec<Entity>,
 }
 
@@ -461,6 +466,10 @@ impl SensePass {
         for h in &mut self.hearing_hits {
             h.clear();
         }
+        self.told_hits.resize_with(count, Vec::new);
+        for t in &mut self.told_hits {
+            t.clear();
+        }
     }
 
     fn check_row_errors(&self) -> Result<(), NpcError> {
@@ -567,14 +576,27 @@ impl SensePass {
                     };
                     let dist = found.distance_squared.sqrt();
                     if dist <= noise.radius {
+                        let strength = strength_linear(dist, noise.radius);
                         self.hearing_hits[obs_idx].push(PerceptNote {
                             subject: noise.maker,
                             place: noise.position,
                             tick,
                             sense: SenseKind::Noise(noise.kind),
-                            strength: strength_linear(dist, noise.radius),
+                            strength,
                             think_now: entry.think_now,
                         });
+                        if let Some(told) = noise.telling
+                            && told.subject != Some(obs.entity)
+                        {
+                            self.told_hits[obs_idx].push(PerceptNote {
+                                subject: told.subject,
+                                place: told.place,
+                                tick: told.tick,
+                                sense: SenseKind::Noise(noise.kind),
+                                strength,
+                                think_now: entry.think_now,
+                            });
+                        }
                     }
                 }
             } else {
@@ -587,14 +609,27 @@ impl SensePass {
                     };
                     let dist = (obs.position - noise.position).length();
                     if dist <= noise.radius {
+                        let strength = strength_linear(dist, noise.radius);
                         self.hearing_hits[obs_idx].push(PerceptNote {
                             subject: noise.maker,
                             place: noise.position,
                             tick,
                             sense: SenseKind::Noise(noise.kind),
-                            strength: strength_linear(dist, noise.radius),
+                            strength,
                             think_now: entry.think_now,
                         });
+                        if let Some(told) = noise.telling
+                            && told.subject != Some(obs.entity)
+                        {
+                            self.told_hits[obs_idx].push(PerceptNote {
+                                subject: told.subject,
+                                place: told.place,
+                                tick: told.tick,
+                                sense: SenseKind::Noise(noise.kind),
+                                strength,
+                                think_now: entry.think_now,
+                            });
+                        }
                     }
                 }
             }
@@ -638,14 +673,27 @@ impl SensePass {
                     };
                     let dist = dist_sq.sqrt();
                     if dist <= noise.radius {
+                        let strength = strength_linear(dist, noise.radius);
                         self.hearing_hits[obs_idx].push(PerceptNote {
                             subject: noise.maker,
                             place: noise.position,
                             tick,
                             sense: SenseKind::Noise(noise.kind),
-                            strength: strength_linear(dist, noise.radius),
+                            strength,
                             think_now: entry.think_now,
                         });
+                        if let Some(told) = noise.telling
+                            && told.subject != Some(obs.entity)
+                        {
+                            self.told_hits[obs_idx].push(PerceptNote {
+                                subject: told.subject,
+                                place: told.place,
+                                tick: told.tick,
+                                sense: SenseKind::Noise(noise.kind),
+                                strength,
+                                think_now: entry.think_now,
+                            });
+                        }
                     }
                 }
             } else {
@@ -658,14 +706,27 @@ impl SensePass {
                     };
                     let dist = (P::from(obs.position) - P::from(noise_2d)).length();
                     if dist <= noise.radius {
+                        let strength = strength_linear(dist, noise.radius);
                         self.hearing_hits[obs_idx].push(PerceptNote {
                             subject: noise.maker,
                             place: noise.position,
                             tick,
                             sense: SenseKind::Noise(noise.kind),
-                            strength: strength_linear(dist, noise.radius),
+                            strength,
                             think_now: entry.think_now,
                         });
+                        if let Some(told) = noise.telling
+                            && told.subject != Some(obs.entity)
+                        {
+                            self.told_hits[obs_idx].push(PerceptNote {
+                                subject: told.subject,
+                                place: told.place,
+                                tick: told.tick,
+                                sense: SenseKind::Noise(noise.kind),
+                                strength,
+                                think_now: entry.think_now,
+                            });
+                        }
                     }
                 }
             }
@@ -719,6 +780,20 @@ impl SensePass {
                 }
                 if let Some(subject) = note.subject {
                     self.sensed_this_tick.push(subject);
+                }
+            }
+
+            // 1b. Told (hearsay) percepts carried by telling noises
+            for &note in &self.told_hits[obs_idx] {
+                let (id, renewed, refused) =
+                    memory.note_told(note, &senses.memory, choice.as_deref_mut());
+                if refused {
+                    counts.told_refused += 1;
+                } else if id.is_some() {
+                    counts.told_formed += 1;
+                    if renewed {
+                        counts.renewed += 1;
+                    }
                 }
             }
 

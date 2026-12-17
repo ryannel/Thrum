@@ -142,6 +142,7 @@ fn label(about: &About) -> String {
         About::Spot(spot) => format!("at {spot:?}"),
         About::Entity(entity) => format!("to animal {}", entity.0),
         About::Point { order, .. } => format!("to point {order}"),
+        About::Percept { id, .. } => format!("percept {}", id.0),
         About::Nothing => String::new(),
     }
 }

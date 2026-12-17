@@ -6,8 +6,8 @@ use thrum_sim3d::Vector3;
 
 use crate::{
     About, BaseMover, BodyReleased, CarryCommand, Choice, ClaimEnded, ClaimRequests, Entity,
-    HoldRefused, HoldRequests, Holds, Mind, Reason, Scoring, SpotRef, Spots, SteeringWant,
-    ThinkView, Wake, Want, Why, decide_mover, n, think,
+    HoldRefused, HoldRequests, Holds, Memory, Mind, Noise, NpcError, Reason, Scoring, SpotRef,
+    Spots, SteeringWant, ThinkView, ToldPercept, Wake, Want, Why, decide_mover, n, think,
 };
 
 pub(super) use super::steps::find_claim_target;
@@ -39,6 +39,23 @@ pub struct NoiseRequest {
     pub radius: Number,
     /// Position where the noise was made.
     pub place: Vector3,
+    /// Optional percept carried by this noise when `tell_target` was requested.
+    pub telling: Option<ToldPercept>,
+}
+
+impl NoiseRequest {
+    /// Convert this act-pass noise request into a [`Noise`] for the sense pass.
+    ///
+    /// # Errors
+    /// [`NpcError::Senses`] when `radius`, `place`, or `telling` is invalid.
+    pub fn to_noise(self) -> Result<Noise, NpcError> {
+        let mut noise = Noise::new(self.place, self.radius, self.kind, Some(self.character))?;
+        if let Some(told) = self.telling {
+            noise = noise.with_told(told);
+            noise.validate()?;
+        }
+        Ok(noise)
+    }
 }
 
 /// Event emitted by the act pass when a routine ends.
@@ -183,13 +200,16 @@ pub struct ActState<'a, Char = (), State = (), Val = (), Evt = ()> {
     pub doing: Option<&'a mut Doing>,
     /// Optional committed holds table (carried things and held bodies).
     pub holds: Option<&'a Holds>,
+    /// Optional character percept memory (world state), used for known targets, telling noises,
+    /// and `StepKind::ForgetTarget`.
+    pub memory: Option<&'a mut Memory>,
     /// Base mover for this character (engine walk or control function).
     pub base_mover: BaseMover,
 }
 
 impl<'a, Char, State, Val, Evt> ActState<'a, Char, State, Val, Evt> {
-    /// Build an [`ActState`] with no choice, no `Doing` record, no `Holds` table, and
-    /// [`BaseMover::EngineWalk`].
+    /// Build an [`ActState`] with no choice, no `Doing` record, no `Holds` table, no `Memory`,
+    /// and [`BaseMover::EngineWalk`].
     pub fn new(
         cursor: &'a mut Cursor<State, Val>,
         wants: &'a mut CharacterWants,
@@ -204,6 +224,7 @@ impl<'a, Char, State, Val, Evt> ActState<'a, Char, State, Val, Evt> {
             outbox,
             doing: None,
             holds: None,
+            memory: None,
             base_mover: BaseMover::EngineWalk,
         }
     }
@@ -226,6 +247,13 @@ impl<'a, Char, State, Val, Evt> ActState<'a, Char, State, Val, Evt> {
     #[must_use]
     pub fn with_holds(mut self, holds: &'a Holds) -> Self {
         self.holds = Some(holds);
+        self
+    }
+
+    /// Attach the character's percept [`Memory`].
+    #[must_use]
+    pub fn with_memory(mut self, memory: &'a mut Memory) -> Self {
+        self.memory = Some(memory);
         self
     }
 
@@ -316,6 +344,90 @@ pub fn think_with_routine_and_holds<State, Val>(
         cursor.last_failure = None;
     }
     ran
+}
+
+/// Run the think pass for a character that may have a running routine, holds, and percept memory.
+///
+/// If the active routine is about a percept that has left `memory` (and was not explicitly
+/// forgotten by `StepKind::ForgetTarget`), marks the option done and records [`FailReason::Lost`]
+/// before scoring so the scoring sees the failure and applies no bonus or minimum stay.
+pub fn think_with_routine_and_memory<Ctx, Char, State, Val, Evt>(
+    character: Entity,
+    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
+    target: (&mut Choice, &mut Cursor<State, Val>),
+    context: (Option<&Holds>, Option<&Memory>),
+    tick: u64,
+    mind: &Mind<'_>,
+    scoring: &mut Scoring,
+    score: impl FnOnce(&ThinkView, &mut Scoring),
+    why: Option<&mut Why>,
+) -> bool {
+    let (choice, cursor) = target;
+    let (holds, memory) = context;
+    let body_holder = holds
+        .and_then(|h| h.body_held_by(character))
+        .map(|(h, _)| h);
+    let percept_lost = body_holder.is_none()
+        && memory.is_some_and(|mem| {
+            cursor.active.as_ref().is_some_and(|active| {
+                !active.target_forgotten
+                    && matches!(active.about, About::Percept { id, .. } if mem.by_id(id).is_none())
+            })
+        });
+    if percept_lost {
+        if let Some(active) = cursor.active.as_ref() {
+            let step_index = if active.frames.is_empty() {
+                0
+            } else {
+                resolve_step(routines, active.routine, &active.frames).index
+            };
+            if let RoutineId::Option(option) = active.routine {
+                cursor.last_failure = Some(RoutineFailure {
+                    option,
+                    step_index,
+                    reason: Some(FailReason::Lost),
+                    timed_out: false,
+                    tick,
+                });
+            }
+            if active.rule_started {
+                choice.wake = Some(Wake::LetGo);
+            } else {
+                choice.done();
+            }
+        }
+        let last_failure = cursor.last_failure;
+        let ran = think(
+            character,
+            choice,
+            tick,
+            mind,
+            scoring,
+            |view, s| {
+                let view = ThinkView {
+                    last_failure,
+                    ..*view
+                };
+                score(&view, s);
+            },
+            why,
+        );
+        if ran {
+            cursor.last_think_tick = tick;
+            cursor.last_failure = None;
+        }
+        return ran;
+    }
+    think_with_routine_and_holds(
+        character,
+        (choice, cursor),
+        holds,
+        tick,
+        mind,
+        scoring,
+        score,
+        why,
+    )
 }
 
 /// Run the think pass for a character that may have a running routine.
@@ -548,6 +660,62 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
         return;
     }
 
+    // Sync cached place for any About::Percept while the percept is still in memory.
+    if let Some(mem) = state.memory.as_deref() {
+        if let Some(active) = state.cursor.active.as_mut()
+            && !active.target_forgotten
+            && let About::Percept { id, place } = &mut active.about
+            && let Some(percept) = mem.by_id(*id)
+        {
+            *place = percept.place;
+        }
+        if let Some(ch) = state.choice.as_deref_mut()
+            && let About::Percept { id, place } = &mut ch.about
+            && let Some(percept) = mem.by_id(*id)
+        {
+            *place = percept.place;
+        }
+    }
+
+    // If the active routine is about a percept that left memory (aged out, evicted, or forgotten
+    // by a rule, not by `ForgetTarget`), end the routine as Failed(Lost) before checking
+    // `choice_differs` so it ends as failed rather than interrupted even if think already ran.
+    let percept_lost = state.memory.as_deref().is_some_and(|mem| {
+        state.cursor.active.as_ref().is_some_and(|active| {
+            !active.target_forgotten
+                && matches!(active.about, About::Percept { id, .. } if mem.by_id(id).is_none())
+        })
+    });
+    if percept_lost {
+        let already_thought_this_tick = state.cursor.last_think_tick == input.tick
+            && state.choice.as_deref().is_some_and(|ch| {
+                !matches!(ch.wake, Some(Wake::Done | Wake::LetGo))
+                    && state
+                        .cursor
+                        .active
+                        .as_ref()
+                        .is_some_and(|active| choice_differs(ch, active))
+            });
+        let exit = end_whole_routine(
+            routines,
+            input,
+            state,
+            Ending::Failed(FailReason::Lost),
+            !already_thought_this_tick,
+        );
+        if let Some(exit) = exit {
+            begin_exit(
+                state.cursor,
+                state.wants,
+                exit,
+                input.tick,
+                AfterExit::StartNext,
+            );
+            fill_doing(routines, input, state);
+            return;
+        }
+    }
+
     if let Some(pending) = state.cursor.pending_start.take() {
         if state.cursor.active.is_some() {
             let _ = end_whole_routine(routines, input, state, Ending::Interrupted, false);
@@ -577,6 +745,13 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
                 fill_doing(routines, input, state);
                 return;
             }
+        } else if let Some(active) = state.cursor.active.as_mut()
+            && !active.rule_started
+            && matches!(ch.about, About::Point { .. })
+        {
+            // A point that moved between two scorings is the same candidate: update the target
+            // place without restarting the routine.
+            active.about = ch.about;
         }
         if state.cursor.active.is_none()
             && let Some(ch) = state.choice.as_deref()
@@ -1108,6 +1283,7 @@ fn begin_routine<State: Default, Val>(
         about,
         started_tick: tick,
         rule_started,
+        target_forgotten: false,
         held_spot: None,
         carried: None,
         held_body: None,
@@ -1116,12 +1292,28 @@ fn begin_routine<State: Default, Val>(
     });
 }
 
-pub(super) fn about_place<Ctx>(about: About, input: &ActInput<'_, Ctx>) -> Option<Vector3> {
+pub(super) fn about_place<Ctx>(
+    about: About,
+    input: &ActInput<'_, Ctx>,
+    memory: Option<&Memory>,
+) -> Option<Vector3> {
     match about {
         About::Nothing => None,
         About::Entity(e) => (input.entity_place)(e),
         About::Spot(s) => input.spots.pose(s).map(|(p, _)| p),
         About::Point { place, .. } => Some(place),
+        About::Percept { id, place } => {
+            Some(memory.and_then(|m| m.by_id(id)).map_or(place, |p| p.place))
+        }
+    }
+}
+
+pub(super) fn resolve_told_target(about: About, memory: Option<&Memory>) -> Option<ToldPercept> {
+    let mem = memory?;
+    match about {
+        About::Percept { id, .. } => mem.by_id(id).map(ToldPercept::from_percept),
+        About::Entity(entity) => mem.of(entity).map(ToldPercept::from_percept),
+        About::Nothing | About::Spot(_) | About::Point { .. } => None,
     }
 }
 
@@ -1129,6 +1321,7 @@ pub(super) fn make_view<'a, Ctx, State, Val>(
     input: &'a ActInput<'a, Ctx>,
     active: &'a ActiveRoutine<State, Val>,
     holds: Option<&'a Holds>,
+    memory: Option<&'a Memory>,
     started_tick: u64,
 ) -> StepView<'a, Ctx, Val> {
     let spot = active.effective_spot();
@@ -1140,7 +1333,7 @@ pub(super) fn make_view<'a, Ctx, State, Val>(
         elapsed_ticks: input.tick.saturating_sub(started_tick),
         dt: input.dt,
         about: active.about,
-        about_place: about_place(active.about, input),
+        about_place: about_place(active.about, input, memory),
         spot,
         spot_place,
         carried: effective_carried(Some(active), holds, input.character),
@@ -1552,13 +1745,32 @@ where
             step,
             active,
             (leaf_idx, first_tick),
-            (input, holds),
+            (input, holds, state.memory.as_deref()),
             state.outbox,
         ),
+        StepKind::ForgetTarget => {
+            if let About::Percept { id, place } = active.about {
+                if let Some(mem) = state.memory.as_deref_mut() {
+                    let last_place = mem.by_id(id).map_or(place, |p| p.place);
+                    active.about = About::Percept {
+                        id,
+                        place: last_place,
+                    };
+                    if let Some(ch) = state.choice.as_deref_mut()
+                        && ch.about.same(&active.about)
+                    {
+                        ch.about = active.about;
+                    }
+                    mem.forget_id(id);
+                }
+                active.target_forgotten = true;
+            }
+            LeafTick::Ended(Ending::Succeeded)
+        }
         StepKind::Custom { run, .. } => {
             let spot = active.effective_spot();
             let spot_place = spot.and_then(|s| input.spots.pose(s).map(|(p, _)| p));
-            let about_pos = about_place(active.about, input);
+            let about_pos = about_place(active.about, input, state.memory.as_deref());
             let carried = effective_carried(Some(active), holds, input.character);
             let held_body = effective_held_body(Some(active), holds, input.character);
             let ticks_since = active.frames[leaf_idx]
@@ -1616,10 +1828,9 @@ where
         _ => run_simple_leaf(
             step,
             active,
-            leaf_idx,
-            first_tick,
+            (leaf_idx, first_tick),
             input,
-            holds,
+            (holds, state.memory.as_deref()),
             state.outbox,
         ),
     }
@@ -1628,17 +1839,18 @@ where
 fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
     step: &Step<Ctx, Char, State, Val, Evt>,
     active: &mut ActiveRoutine<State, Val>,
-    leaf_idx: usize,
-    first_tick: bool,
+    leaf_info: (usize, bool),
     input: &ActInput<'_, Ctx>,
-    holds: Option<&Holds>,
+    ctx: (Option<&Holds>, Option<&Memory>),
     outbox: &mut ActOutbox<Evt>,
 ) -> LeafTick {
+    let (leaf_idx, first_tick) = leaf_info;
+    let (holds, memory) = ctx;
     let started_tick = active.frames[leaf_idx].started_tick;
     match &step.kind {
         StepKind::Wait { duration } => {
             if first_tick {
-                let view = make_view(input, active, holds, started_tick);
+                let view = make_view(input, active, holds, memory, started_tick);
                 active.frames[leaf_idx].resolved.duration = Some(duration.resolve(&view));
             }
             if input.tick.saturating_sub(started_tick)
@@ -1652,7 +1864,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::ActivityFor { activity, duration } => {
             if first_tick {
                 let (act, dur) = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     (activity.resolve(&view), duration.resolve(&view))
                 };
                 let leaf = &mut active.frames[leaf_idx];
@@ -1671,14 +1883,14 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::ActivityUntil { activity, until } => {
             if first_tick {
                 let act = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     activity.resolve(&view)
                 };
                 let leaf = &mut active.frames[leaf_idx];
                 leaf.resolved.activity = Some(act);
                 leaf.wants.activity = Some(act);
             }
-            let view = make_view(input, active, holds, started_tick);
+            let view = make_view(input, active, holds, memory, started_tick);
             if until(&view) {
                 LeafTick::Ended(Ending::Succeeded)
             } else {
@@ -1688,7 +1900,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::Stance { stance, duration } => {
             if first_tick {
                 let (s, dur) = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     (stance.resolve(&view), duration.map(|d| d.resolve(&view)))
                 };
                 let leaf = &mut active.frames[leaf_idx];
@@ -1705,7 +1917,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::Look { target, duration } => {
             if first_tick {
                 let (t, dur) = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     (target.resolve(&view), duration.map(|d| d.resolve(&view)))
                 };
                 let leaf = &mut active.frames[leaf_idx];
@@ -1722,7 +1934,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::Gesture { gesture, duration } => {
             if first_tick {
                 let (g, dur) = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     (gesture.resolve(&view), duration.map(|d| d.resolve(&view)))
                 };
                 let leaf = &mut active.frames[leaf_idx];
@@ -1739,7 +1951,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::Reach { target, duration } => {
             if first_tick {
                 let (t, dur) = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     (target.resolve(&view), duration.map(|d| d.resolve(&view)))
                 };
                 let leaf = &mut active.frames[leaf_idx];
@@ -1756,7 +1968,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
         StepKind::Support { support, duration } => {
             if first_tick {
                 let (s, dur) = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     (support.resolve(&view), duration.map(|d| d.resolve(&view)))
                 };
                 let leaf = &mut active.frames[leaf_idx];
@@ -1770,19 +1982,29 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
                 started_tick,
             )
         }
-        StepKind::Noise { kind, radius } => {
+        StepKind::Noise {
+            kind,
+            radius,
+            tell_target,
+        } => {
+            let telling = if *tell_target {
+                resolve_told_target(active.about, memory)
+            } else {
+                None
+            };
             outbox.noises.push(NoiseRequest {
                 character: input.character,
                 kind: *kind,
                 radius: *radius,
                 place: input.position,
+                telling,
             });
             LeafTick::Ended(Ending::Succeeded)
         }
         StepKind::Steer { want, pace, until } => {
             if first_tick {
                 let rp = {
-                    let view = make_view(input, active, holds, started_tick);
+                    let view = make_view(input, active, holds, memory, started_tick);
                     pace.map(|p| p.resolve(&view))
                 };
                 let leaf = &mut active.frames[leaf_idx];
@@ -1792,7 +2014,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
                     pace: rp,
                 });
             }
-            let view = make_view(input, active, holds, started_tick);
+            let view = make_view(input, active, holds, memory, started_tick);
             if until(&view) {
                 LeafTick::Ended(Ending::Succeeded)
             } else {
@@ -1800,7 +2022,7 @@ fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
             }
         }
         StepKind::SendEvent { make } => {
-            let view = make_view(input, active, holds, started_tick);
+            let view = make_view(input, active, holds, memory, started_tick);
             if let Some(event) = make(&view) {
                 outbox.step_events.push((input.character, event));
             }
@@ -1833,11 +2055,12 @@ pub(super) fn ending_context<Ctx, State, Val>(
     active: &ActiveRoutine<State, Val>,
     input: &ActInput<'_, Ctx>,
     holds: Option<&Holds>,
+    memory: Option<&Memory>,
 ) -> EndingContext {
     let spot = active.effective_spot();
     EndingContext {
         about: active.about,
-        about_pos: about_place(active.about, input),
+        about_pos: about_place(active.about, input, memory),
         spot,
         spot_place: spot.and_then(|s| input.spots.pose(s).map(|(p, _)| p)),
         carried: effective_carried(Some(active), holds, input.character),
@@ -1924,7 +2147,7 @@ fn finish_leaf<Ctx, Char, State, Val, Evt>(
         }
         release_frame_owned_holds(&mut frame, input.character, input.position, state.outbox);
 
-        let ectx = ending_context(active, input, state.holds);
+        let ectx = ending_context(active, input, state.holds, state.memory.as_deref());
         let mut value = std::mem::take(&mut active.value);
         close_side_if_active(step, &frame, input, &ectx, &mut value, state);
         if frame.crossing().is_some() {
@@ -2170,7 +2393,7 @@ fn interrupt_below<Ctx, Char, State, Val, Evt>(
             state.outbox.releases.push((input.character, s));
         }
         release_frame_owned_holds(&mut frame, input.character, input.position, state.outbox);
-        let ectx = ending_context(active, input, state.holds);
+        let ectx = ending_context(active, input, state.holds, state.memory.as_deref());
         let mut value = std::mem::take(&mut active.value);
         close_side_if_active(step, &frame, input, &ectx, &mut value, state);
         if frame.crossing().is_some() {
@@ -2234,7 +2457,7 @@ where
             state.outbox.releases.push((input.character, s));
         }
         release_frame_owned_holds(&mut frame, input.character, input.position, state.outbox);
-        let ectx = ending_context(&finished, input, state.holds);
+        let ectx = ending_context(&finished, input, state.holds, state.memory.as_deref());
         close_side_if_active(step, &frame, input, &ectx, &mut finished.value, state);
         if frame.crossing().is_some() {
             close_crossing_if_active(routines, &frame, &ectx, input, &mut finished.value, state);
@@ -2318,7 +2541,7 @@ fn emit_routine_ended<Ctx, Char, State, Val, Evt>(
         ending,
         step: at_step,
         about: finished.about,
-        about_place: about_place(finished.about, input),
+        about_place: about_place(finished.about, input, state.memory.as_deref()),
         held_spot,
         carried,
         held_body,

@@ -5,7 +5,7 @@ use thrum_core::profile::{
 };
 use thrum_sim3d::Vector3;
 
-use crate::{Choice, Entity};
+use crate::{About, Choice, Entity};
 
 /// Identity of a percept within one character's memory, kept from the tick it enters until the
 /// tick it leaves.
@@ -257,8 +257,15 @@ impl Memory {
                 existing.unbroken_since = note.tick;
             }
             existing.sensed = true;
-            if let (Some(event), Some(choice)) = (note.think_now, choice) {
-                choice.think_now(event);
+            if let Some(choice) = choice {
+                if let About::Percept { id, place } = &mut choice.about
+                    && *id == existing.id
+                {
+                    *place = note.place;
+                }
+                if let Some(event) = note.think_now {
+                    choice.think_now(event);
+                }
             }
             return (Some(existing.id), true);
         }
@@ -297,6 +304,79 @@ impl Memory {
         (Some(id), false)
     }
 
+    /// Record a told (hearsay) percept in memory.
+    ///
+    /// Returns `(id, renewed, refused)`. If memory already holds a percept of `note.subject`
+    /// whose tick is newer than or equal to `note.tick`, keeps the existing percept untouched and
+    /// returns `(Some(existing.id), false, true)`. Otherwise replaces it in place (keeping its
+    /// [`PerceptId`]) or inserts a new percept with `sensed = false`.
+    pub(crate) fn note_told(
+        &mut self,
+        note: PerceptNote,
+        config: &MemoryConfig,
+        choice: Option<&mut Choice>,
+    ) -> (Option<PerceptId>, bool, bool) {
+        let strength = note.strength.clamp(Number::ZERO, Number::ONE);
+        if let Some(subject) = note.subject
+            && let Some(existing) = self
+                .percepts
+                .iter_mut()
+                .find(|p| p.subject == Some(subject))
+        {
+            if note.tick <= existing.tick {
+                return (Some(existing.id), false, true);
+            }
+            existing.place = note.place;
+            existing.tick = note.tick;
+            existing.sense = note.sense;
+            existing.strength = strength;
+            existing.sensed = false;
+            existing.unbroken_since = note.tick;
+            if let Some(choice) = choice {
+                if let About::Percept { id, place } = &mut choice.about
+                    && *id == existing.id
+                {
+                    *place = note.place;
+                }
+                if let Some(event) = note.think_now {
+                    choice.think_now(event);
+                }
+            }
+            return (Some(existing.id), true, false);
+        }
+
+        if config.capacity == 0 {
+            return (None, false, false);
+        }
+
+        if self.percepts.len() >= config.capacity
+            && let Some((oldest_idx, _)) = self
+                .percepts
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, p)| (p.tick, p.id))
+        {
+            self.percepts.remove(oldest_idx);
+        }
+
+        let id = PerceptId(self.next_id);
+        self.next_id = self.next_id.wrapping_add(1);
+        self.percepts.push(Percept {
+            id,
+            subject: note.subject,
+            place: note.place,
+            tick: note.tick,
+            sense: note.sense,
+            strength,
+            sensed: false,
+            unbroken_since: note.tick,
+        });
+        if let (Some(event), Some(choice)) = (note.think_now, choice) {
+            choice.think_now(event);
+        }
+        (Some(id), false, false)
+    }
+
     /// Write a percept from a game rule into memory, returning its [`PerceptId`].
     ///
     /// If memory already holds a percept of the same subject with a newer tick, nothing changes
@@ -318,6 +398,13 @@ impl Memory {
                 percept.sensed = false;
             }
         }
+    }
+
+    /// Remove the percept with `id`, returning whether one was removed.
+    pub fn forget_id(&mut self, id: PerceptId) -> bool {
+        let before = self.percepts.len();
+        self.percepts.retain(|p| p.id != id);
+        self.percepts.len() < before
     }
 
     /// Remove every percept of `subject`, returning how many were removed.

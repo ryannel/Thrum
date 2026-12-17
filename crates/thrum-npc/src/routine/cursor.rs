@@ -240,6 +240,9 @@ pub struct ActiveRoutine<State, Val> {
     pub started_tick: u64,
     /// Whether a rule started this routine directly (holds choice until it ends).
     pub rule_started: bool,
+    /// Whether `StepKind::ForgetTarget` explicitly removed the percept this routine is about,
+    /// so the routine carries on about its last place without ending as lost.
+    pub target_forgotten: bool,
     /// Spot held by the top-level routine.
     pub held_spot: Option<SpotRef>,
     /// Carried thing owned by the top-level routine (put down when the routine ends).
@@ -854,8 +857,11 @@ impl<State: StateEncode, Val: StateEncode> StateEncode for ActiveRoutine<State, 
         self.about.encode(digest);
         self.started_tick.encode(digest);
         let has_holds = self.carried.is_some() || self.held_body.is_some();
-        // Tags 0/1 match WP10 bool `rule_started` byte-for-byte when no carried/held_body.
-        let tag = u8::from(self.rule_started) + if has_holds { 2 } else { 0 };
+        // Tags 0/1 match WP10 bool `rule_started` byte-for-byte when no carried/held_body and
+        // `!target_forgotten`; bits: 0 = rule_started, 1 = has_holds, 2 = target_forgotten.
+        let tag = u8::from(self.rule_started)
+            + if has_holds { 2 } else { 0 }
+            + if self.target_forgotten { 4 } else { 0 };
         tag.encode(digest);
         if has_holds {
             encode_opt_entity(self.carried, digest);
@@ -881,16 +887,17 @@ impl<State: StateDecode, Val: StateDecode> StateDecode for ActiveRoutine<State, 
         let routine = RoutineId::decode(reader)?;
         let about = About::decode(reader)?;
         let started_tick = u64::decode(reader)?;
-        let (rule_started, carried, held_body) = match u8::decode(reader)? {
-            0 => (false, None, None),
-            1 => (true, None, None),
-            2 => (
-                false,
-                decode_opt_entity(reader)?,
-                decode_opt_entity(reader)?,
-            ),
-            3 => (true, decode_opt_entity(reader)?, decode_opt_entity(reader)?),
-            _ => return Err(StateDecodeError::Invalid),
+        let tag = u8::decode(reader)?;
+        if tag > 7 {
+            return Err(StateDecodeError::Invalid);
+        }
+        let rule_started = (tag & 1) != 0;
+        let has_holds = (tag & 2) != 0;
+        let target_forgotten = (tag & 4) != 0;
+        let (carried, held_body) = if has_holds {
+            (decode_opt_entity(reader)?, decode_opt_entity(reader)?)
+        } else {
+            (None, None)
         };
         let held_spot = decode_opt(reader)?;
         let value = Val::decode(reader)?;
@@ -908,6 +915,7 @@ impl<State: StateDecode, Val: StateDecode> StateDecode for ActiveRoutine<State, 
             about,
             started_tick,
             rule_started,
+            target_forgotten,
             held_spot,
             carried,
             held_body,

@@ -153,6 +153,7 @@ fn label_about(about: &About) -> String {
         About::Spot(s) => label_spot(*s),
         About::Entity(e) => label_entity(*e),
         About::Point { order, .. } => format!("waypoint {}", order + 1),
+        About::Percept { id, .. } => format!("percept {}", id.0),
         About::Nothing => String::new(),
     }
 }

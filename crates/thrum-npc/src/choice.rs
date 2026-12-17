@@ -15,7 +15,8 @@ use thrum_sim3d::Vector3;
 
 use crate::{
     NpcError, n,
-    smart::{Entity, SpotRef},
+    senses::{Memory, Percept, PerceptId},
+    smart::{Entity, SpotRef, Spots},
 };
 
 /// One of the game's options, by its place in the game's list.
@@ -39,13 +40,64 @@ pub enum About {
         /// The point, read again at each scoring.
         place: Vector3,
     },
+    /// A percept in the character's memory, making a known target.
+    Percept {
+        /// Identity of the percept within its character's memory.
+        id: PerceptId,
+        /// Last known place of the percept, kept if the percept is forgotten while held or dealt with.
+        place: Vector3,
+    },
 }
 
 impl About {
-    /// Whether two targets make the same candidate: the same entity, spot, or point order.
+    /// Make a known target from a percept identity and its place.
+    pub const fn percept(id: PerceptId, place: Vector3) -> Self {
+        Self::Percept { id, place }
+    }
+
+    /// Make a known target from a [`Percept`].
+    pub const fn from_percept(percept: &Percept) -> Self {
+        Self::Percept {
+            id: percept.id,
+            place: percept.place,
+        }
+    }
+
+    /// The percept identity if this target is a known target about a percept.
+    pub const fn percept_id(self) -> Option<PerceptId> {
+        match self {
+            Self::Percept { id, .. } => Some(id),
+            _ => None,
+        }
+    }
+
+    /// Resolve this target's place on the current tick.
+    ///
+    /// For [`About::Percept`], reads the place from `memory` when present and falls back to the
+    /// percept's last known place; never reads the subject entity's true place.
+    pub fn place(
+        self,
+        memory: Option<&Memory>,
+        spots: Option<&Spots>,
+        entity_place: impl FnOnce(Entity) -> Option<Vector3>,
+    ) -> Option<Vector3> {
+        match self {
+            Self::Nothing => None,
+            Self::Entity(e) => entity_place(e),
+            Self::Spot(s) => spots.and_then(|sp| sp.pose(s).map(|(p, _)| p)),
+            Self::Point { place, .. } => Some(place),
+            Self::Percept { id, place } => {
+                Some(memory.and_then(|m| m.by_id(id)).map_or(place, |p| p.place))
+            }
+        }
+    }
+
+    /// Whether two targets make the same candidate: the same entity, spot, percept identity, or
+    /// point order.
     pub fn same(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Point { order: a, .. }, Self::Point { order: b, .. }) => a == b,
+            (Self::Percept { id: a, .. }, Self::Percept { id: b, .. }) => a == b,
             _ => self == other,
         }
     }
@@ -809,6 +861,20 @@ impl StateEncode for About {
                 order.encode(digest);
                 [place.x, place.y, place.z].encode(digest);
             }
+            Self::Percept { id, place } => {
+                4_u8.encode(digest);
+                id.encode(digest);
+                [place.x, place.y, place.z].encode(digest);
+            }
+        }
+    }
+
+    fn is_finite(&self) -> bool {
+        match *self {
+            Self::Point { place, .. } | Self::Percept { place, .. } => {
+                place.x.is_finite() && place.y.is_finite() && place.z.is_finite()
+            }
+            Self::Nothing | Self::Entity(_) | Self::Spot(_) => true,
         }
     }
 }
@@ -824,6 +890,14 @@ impl StateDecode for About {
                 let [x, y, z] = <[Number; 3]>::decode(reader)?;
                 Self::Point {
                     order,
+                    place: Vector3::new(x, y, z),
+                }
+            }
+            4 => {
+                let id = PerceptId::decode(reader)?;
+                let [x, y, z] = <[Number; 3]>::decode(reader)?;
+                Self::Percept {
+                    id,
                     place: Vector3::new(x, y, z),
                 }
             }

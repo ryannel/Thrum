@@ -266,6 +266,28 @@ impl Senses {
     }
 }
 
+/// Knowledge carried by a [`Noise`] that tells hearers of a percept its maker holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToldPercept {
+    /// The entity the maker's percept was of, or `None` for a place-only percept.
+    pub subject: Option<Entity>,
+    /// Where the maker last sensed the subject (or the place of a place-only percept).
+    pub place: Vector3,
+    /// The tick the maker last sensed it.
+    pub tick: u64,
+}
+
+impl ToldPercept {
+    /// Extract told knowledge from a [`Percept`] held by the maker.
+    pub const fn from_percept(percept: &Percept) -> Self {
+        Self {
+            subject: percept.subject,
+            place: percept.place,
+            tick: percept.tick,
+        }
+    }
+}
+
 /// A noise emitted by a rule, delivered in the next sense pass to every listener in range.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Noise {
@@ -277,6 +299,8 @@ pub struct Noise {
     pub kind: u16,
     /// The entity that made the noise, or `None` for a noise with no maker.
     pub maker: Option<Entity>,
+    /// Optional percept carried by this noise to tell hearers about.
+    pub telling: Option<ToldPercept>,
 }
 
 impl Noise {
@@ -295,9 +319,24 @@ impl Noise {
             radius,
             kind,
             maker,
+            telling: None,
         };
         noise.validate()?;
         Ok(noise)
+    }
+
+    /// Attach a percept that this noise tells hearers about.
+    #[must_use]
+    pub const fn telling(mut self, percept: &Percept) -> Self {
+        self.telling = Some(ToldPercept::from_percept(percept));
+        self
+    }
+
+    /// Attach raw told knowledge to this noise.
+    #[must_use]
+    pub const fn with_told(mut self, told: ToldPercept) -> Self {
+        self.telling = Some(told);
+        self
     }
 
     pub(crate) fn validate(self) -> Result<(), NpcError> {
@@ -306,6 +345,11 @@ impl Noise {
             || !self.position.x.is_finite()
             || !self.position.y.is_finite()
             || !self.position.z.is_finite()
+        {
+            return Err(NpcError::Senses);
+        }
+        if let Some(told) = self.telling
+            && (!told.place.x.is_finite() || !told.place.y.is_finite() || !told.place.z.is_finite())
         {
             return Err(NpcError::Senses);
         }

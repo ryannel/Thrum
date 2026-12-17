@@ -125,7 +125,7 @@ pub(super) fn run_side_steps<Ctx, Char, State, Val, Evt>(
             Some(d) => side_effective_spot(&active.frames[..d], active.held_spot),
             None => None,
         };
-        let ectx = ending_context(active, input, state.holds);
+        let ectx = ending_context(active, input, state.holds, state.memory.as_deref());
         let mut side_stack = active.frames[depth].side.take().expect("side");
         let mut tracked_spots = Vec::new();
         collect_active_tracked_spots(active, &mut tracked_spots);
@@ -806,7 +806,7 @@ where
             Some(d) => side_effective_spot(&active.frames[..d], active.held_spot),
             None => None,
         };
-        let ectx = ending_context(active, input, state.holds);
+        let ectx = ending_context(active, input, state.holds, state.memory.as_deref());
         let mut side_stack = active.frames[depth].side.take().expect("side");
         let mut tracked_spots = Vec::new();
         collect_active_tracked_spots(active, &mut tracked_spots);

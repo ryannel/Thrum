@@ -20,7 +20,7 @@ pub use exec::{
     ActInput, ActOutbox, ActState, NoiseRequest, RoutineEnded, act_character, despawn_character,
     despawn_character_with_holds, finish_character_claim, finish_character_hold,
     interrupt_held_body, settle_act_pass, settle_act_pass_with_holds, start_routine,
-    think_with_routine, think_with_routine_and_holds,
+    think_with_routine, think_with_routine_and_holds, think_with_routine_and_memory,
 };
 pub use overlay::{act_overlay, think_overlay};
 pub use record::{

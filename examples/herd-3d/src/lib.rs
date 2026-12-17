@@ -4,6 +4,8 @@
 //! recorded trace.
 mod bank;
 mod bank_trace;
+mod chase;
+mod chase_trace;
 mod crowd;
 mod crowd_trace;
 mod errand;
@@ -18,6 +20,8 @@ mod watch_trace;
 
 pub use bank::{BIRDS, CADENCE, DEER, EVENTS, FLOCK_OPTIONS, HERD_OPTIONS, STAY, names};
 pub use bank_trace::{BANK_TICKS, BankResult, run_bank};
+pub use chase::{CHASE_GUARDS, CHASE_WALKER};
+pub use chase_trace::{CHASE_TICKS, ChaseResult, run_chase};
 pub use crowd_trace::{CROWD_TICKS, CrowdResult, run_crowd};
 pub use errand::{
     ANIMAL_SLOT, ERRAND_CHARACTERS, ERRAND_PORTERS, LOAD_BASE, WALKER_SLOT, WATCHMAN_SLOT,

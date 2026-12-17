@@ -54,14 +54,14 @@ pub use routine::{
     StepView, SupportId, WantSet, act_character, act_overlay, default_entity_label,
     despawn_character, despawn_character_with_holds, finish_character_claim, finish_character_hold,
     interrupt_held_body, settle_act_pass, settle_act_pass_with_holds, start_routine, think_overlay,
-    think_with_routine, think_with_routine_and_holds, why_and_doing_lines,
-    why_and_doing_with_overlay_lines,
+    think_with_routine, think_with_routine_and_holds, think_with_routine_and_memory,
+    why_and_doing_lines, why_and_doing_with_overlay_lines,
 };
 pub use senses::{
     CustomSense, CustomSenseTest, HearingEntry, Memory, MemoryConfig, NeighbourResolver2d,
     NeighbourResolver3d, Noise, Observer2d, Observer3d, Percept, PerceptId, PerceptNote, Proximity,
     SenseCounts, SenseKind, SensePass, SenseState, SenseTarget2d, SenseTarget3d, SenseWorld2d,
-    SenseWorld3d, Senses, Sight,
+    SenseWorld3d, Senses, Sight, ToldPercept,
 };
 pub use smart::{
     ClaimEnd, ClaimEnded, ClaimRequests, Entity, Find, Found, MAX_SPOTS, Owner, Pose, Spot,
