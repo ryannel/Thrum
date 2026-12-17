@@ -23,13 +23,14 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
     let home = root.join("cargo home");
     let version = home.join("thrum/web/0.2.129/bin");
     let local = version.join("wasm-bindgen");
-    let launch = || {
+    let launch = |debug_names: bool| {
         let reply = Command::new(env!("CARGO_BIN_EXE_thrum"))
             .args(["run", "--web"])
             .current_dir(root)
             .env("THRUM_FIXTURE", root)
             .env("THRUM_COUNT_CARGO", "1")
             .env("THRUM_BACKGROUND", "1")
+            .env("THRUM_WEB_DEBUG_NAMES", if debug_names { "1" } else { "0" })
             .env("PATH", &bin)
             .env("CARGO_HOME", &home)
             .env("RUSTC", bin.join("rustc"))
@@ -41,7 +42,7 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
         String::from_utf8(reply.stderr).unwrap()
     };
 
-    let first = launch();
+    let first = launch(false);
     assert!(
         first.contains("0.2.129") && first.contains("0.2.130"),
         "{first}"
@@ -54,7 +55,7 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
     fs::create_dir_all(&version).unwrap();
     fs::copy(bin.join("wasm-bindgen"), &local).unwrap();
     assert!(
-        launch().contains("--root"),
+        launch(false).contains("--root"),
         "check the version inside the folder"
     );
     assert!(!root.join("target/sdk").exists());
@@ -68,7 +69,7 @@ exit 55
     )
     .unwrap();
     fs::set_permissions(&local, fs::Permissions::from_mode(0o755)).unwrap();
-    let last = launch();
+    let last = launch(false);
     assert!(last.contains("wasm-bindgen refused"), "{last}");
     let flags = fs::read_to_string(root.join("bound")).unwrap();
     assert!(flags.contains("--target web") && flags.contains("--remove-name-section"));
@@ -81,6 +82,27 @@ exit 55
         1
     );
     assert!(root.join("compiled-web").exists());
+    let compile = commands
+        .lines()
+        .find(|cmd| cmd.contains("--crate-type=cdylib"))
+        .unwrap();
+    assert!(
+        compile.ends_with("-- -C debuginfo=none -C strip=debuginfo"),
+        "skip DWARF without stripping WebAssembly target features: {compile}"
+    );
+    assert!(compile.contains("profile.dev.package.thrum-engine.opt-level"));
+    fs::write(root.join("commands"), "").unwrap();
+    let debug = launch(true);
+    assert!(debug.contains("wasm-bindgen refused"), "{debug}");
+    let commands = fs::read_to_string(root.join("commands")).unwrap();
+    let compile = commands
+        .lines()
+        .find(|cmd| cmd.contains("--crate-type=cdylib"))
+        .unwrap();
+    assert!(!compile.contains("profile.dev.package.thrum-engine.opt-level"));
+    assert!(!compile.contains("debuginfo") && !compile.contains("strip="));
+    let flags = fs::read_to_string(root.join("bound")).unwrap();
+    assert!(!flags.contains("--remove-name-section"));
     assert_eq!(
         fs::read(root.join("Cargo.lock")).unwrap(),
         b"original lock contents"

@@ -111,9 +111,10 @@ An owned game checks saves directly. Look at `reload.world` and `reload.reason`
 when the scene changes. A refused save reports the error, keeps the previous
 plan and, when available, shows the running game under `running`. Fix the
 source and repeat. The generated Web launcher optimizes the engine for
-size once so subsequent Rust saves link a smaller module. The first build
+size once so subsequent Rust saves link a smaller module. It also skips
+generating debug data the browser bundle would discard. The first build
 can take longer. Set `THRUM_WEB_DEBUG_NAMES=1` at startup for named Wasm
-stack frames and the project's normal engine profile.
+stack frames and the project's normal compiler settings.
 
 ### Reading a comparison
 

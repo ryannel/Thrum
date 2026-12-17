@@ -9106,10 +9106,15 @@ publishing a startup receipt. This saves one probe build on every start. The
 development browser validates then loads the same module. Skip TypeScript output
 and debug names for this private bundle. On the generated web launcher only,
 optimize the engine package for size. It costs extra on the first build and
-reduces the code linked and transformed on every save. Leave the game profile
-and debug assertions intact. `THRUM_WEB_DEBUG_NAMES=1` restores the usual profile
-and names. Cargo still selects and builds the game and its dependencies. The
-isolated check and real startup validation still run.
+reduces the code linked and transformed on every save. The private Web bundle
+discards DWARF during binding. Skip generating it for the edited game library
+and strip dependency debug data at link time. Preserve the target features
+section that wasm-bindgen uses to select its calling convention. Stripping all
+symbols removed that section and changed the generated JavaScript in the
+Narrows exercise. Keep the Cargo profile of the game, debug assertions, custom
+entry points and exports intact. `THRUM_WEB_DEBUG_NAMES=1` restores the usual
+compiler settings and names. Cargo still selects and builds the game and its
+dependencies. The isolated check and real startup validation still run.
 
 Cargo can resolve a new game to a different `wasm-bindgen` release from an
 existing one. Keep the matching executable on `PATH` first. Otherwise, check

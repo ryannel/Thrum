@@ -700,6 +700,13 @@ fn game_binary(
     }
     if mode == Mode::Web {
         build.args(["--target", "wasm32-unknown-unknown"]);
+        if library.is_some() && compact_web {
+            // This development bundle drops DWARF during binding. Skip
+            // generating it in the edited game and discard dependency
+            // DWARF at link time. Stripping symbols would also remove the
+            // target_features section wasm-bindgen uses to select its ABI.
+            build.args(["--", "-C", "debuginfo=none", "-C", "strip=debuginfo"]);
+        }
     }
     if !live_web {
         let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
