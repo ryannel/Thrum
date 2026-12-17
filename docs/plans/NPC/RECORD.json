@@ -505,6 +505,28 @@
         "by": "plan",
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",
         "at": "2026-12-10T22:33:43Z"
+      },
+      "ready_for_review": {
+        "commit": "9b3eb048153e7afdda76f3ed6944016b066b95e3",
+        "checked": "9b3eb048153e7afdda76f3ed6944016b066b95e3",
+        "at": "2026-12-17T01:45:53Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 92050067,
+          "output": 415657,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 92050067,
+          "output": 415657,
+          "turns": 2
+        }
       }
     },
     "WP6": {
