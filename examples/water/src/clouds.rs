@@ -65,6 +65,8 @@ pub enum Weather {
         start: u16,
         /// Weather seconds per simulation second.
         rate: u8,
+        /// Trace sunlight through the air along each view ray.
+        spatial_air: bool,
     },
     /// A bank approaching the island from offshore.
     SeaFog,
@@ -156,7 +158,16 @@ impl Selection {
                     Some("60") => 60,
                     _ => return None,
                 };
-                Weather::Front { start, rate }
+                let spatial_air = match get(("front-air", "THRUM_WATER_FRONT_AIR")).as_deref() {
+                    None | Some("average") => false,
+                    Some("spatial") => true,
+                    _ => return None,
+                };
+                Weather::Front {
+                    start,
+                    rate,
+                    spatial_air,
+                }
             }
             "sea-fog" => Weather::SeaFog,
             "dawn-mist" => Weather::DawnMist,
@@ -399,8 +410,18 @@ impl Selection {
         } else {
             game
         };
+        let game = if matches!(
+            self.weather,
+            Weather::Front {
+                spatial_air: true,
+                ..
+            }
+        ) {
+            game.with_shadowed_sky_overlay()
+        } else {
+            game.with_sky_overlay(aerosol)
+        };
         let game = game
-            .with_sky_overlay(aerosol)
             .with_sun_optical_depth(provider)
             .and_fixed_update(move |tick, step| {
                 if tick != 0 {
@@ -432,7 +453,7 @@ impl Selection {
     /// Returns invalid model parameters.
     pub fn state(self, ground: Option<&GroundConfig>) -> Result<State, thrum_cloud_model::Error> {
         let (coverage, kind, wind) = match self.weather {
-            Weather::Front { start, rate } => {
+            Weather::Front { start, rate, .. } => {
                 let forcing = Wind::Trade.forcing();
                 let (s, c) = forcing.wind_direction.sin_cos();
                 let params = Parameters {

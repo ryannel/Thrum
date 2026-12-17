@@ -66,6 +66,9 @@ if (shore) {
     if (process.env.THRUM_WATER_CLOUDS !== 'front' || !/^\d+$/.test(start) || Number(start) > 65535 ||
         !['1','8','60'].includes(rate) || process.env.THRUM_WATER_CLOUD_CONTROL !== undefined)
       throw Error('weather needs front clouds, an initial age in seconds and a supported rate');
+    const air = process.env.THRUM_WATER_FRONT_AIR ?? 'average';
+    if (!['average','spatial'].includes(air)) throw Error('front air must be average or spatial');
+    shoreQuery.set('front-air',air);
     shoreQuery.set('clouds','front');
     shoreQuery.set('front-time',start);
     shoreQuery.set('weather-speed',rate);
@@ -2629,7 +2632,7 @@ try {
       const status=await evaluate('game.report()');
       assert(/^Cooked generation [0-9]+ drawn/.test(status),status);
       result.shore={scene:walk||dock,itinerary,params,quality:shoreQuery.get('quality')};
-      if(itinerary==='weather') result.weather={front_time:Number(shoreQuery.get('front-time')),weather_speed:Number(shoreQuery.get('weather-speed')),params};
+      if(itinerary==='weather') result.weather={front_time:Number(shoreQuery.get('front-time')),weather_speed:Number(shoreQuery.get('weather-speed')),spatial_air:shoreQuery.get('front-air')==='spatial',params};
       if(dock)await evaluate('globalThis.__dockReadings=[]');
     }
     if(shoreWalk){

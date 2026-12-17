@@ -467,7 +467,12 @@ and reserve small-scale, filtered erosion for occupied samples.
 
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
-replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
+replacement. Both front scenes can sample the Sun depth through the
+[atmosphere's view volume](../ATMOSPHERE/DESIGN.md) at the same exposure
+as the average air response. This quality choice leaves the cloud field,
+the sky for reflections and the weather clock alone.
+
+The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
 including shear and the full fall to the datum. The additional two ascents per cell cost
 up to 3564 stored three-scalar levels at setup, excluding spare vector capacity.
 With up to 1,078 supports in a reusable frame, incline costs 17,248 bytes and

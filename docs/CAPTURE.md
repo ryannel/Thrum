@@ -320,6 +320,12 @@ The trade wind is shared with the sea. The weather clock alone accelerates. It s
 `THRUM_WATER_CLOUD_SUN=low` for the low Sun. The pitch control allows a look up
 through the approaching bank. The sea simulation, wave clock and floating bodies are unchanged.
 
+For the front over the sea or on a walk, add `THRUM_WATER_FRONT_AIR=spatial`
+or `&front-air=spatial` to sample shadows along the view ray at the atmosphere's
+default aerosol. Select `average` or leave the setting out for the cheaper
+camera-wide haze response. Both modes use the same cloud shadow on water and
+the same exposure policy. The realtime walk receipts record `spatial_air`.
+
 For a continuous walk at the water's edge with a turn towards the incoming front, use
 
 ```sh

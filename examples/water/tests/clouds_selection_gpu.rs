@@ -13,9 +13,25 @@ fn sea_front_uses_one_clock_and_the_trade_wind_in_both_shells() {
     };
     let choice = Selection::from_query("?clouds=front&weather-speed=60&front-time=680").unwrap();
     assert_eq!(Selection::from_variables(read), Some(choice));
+    let spatial =
+        Selection::from_query("?clouds=front&weather-speed=60&front-time=680&front-air=spatial")
+            .unwrap();
+    assert_ne!(choice, spatial);
+    assert_eq!(
+        Selection::from_variables(|key| match key {
+            "THRUM_WATER_FRONT_AIR" => Some("spatial".into()),
+            _ => read(key),
+        }),
+        Some(spatial)
+    );
+    assert_eq!(
+        Selection::from_query("?clouds=front&weather-speed=60&front-time=680&front-air=average"),
+        Some(choice)
+    );
     for q in [
         "?clouds=front&weather-speed=61",
         "?clouds=front&front-time=-1",
+        "?clouds=front&front-air=unavailable",
     ] {
         assert!(Selection::from_query(q).is_none());
     }
@@ -59,24 +75,32 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
     assert!(tap.weather_columns().is_some());
     assert!(tap.sky_products().is_some());
     assert!(sample.tick > first.tick);
-    let front = Selection::from_query("?clouds=front&front-time=680").unwrap()
-        .build(false,true).expect("frontal sky");
-    let weather = front.weather.expect("storm publication");
-    let mut scene = Fixture::from_game(&gpu,[48,28],front.game,front.report);
-    scene.frame_without_timings(0.0);
-    scene.frame_without_timings(0.05);
-    let report=weather.front_report().expect("submitted front");
-    assert!(report.parcels>0 && report.upload_bytes>0);
-    let graph=scene.host.scene_graph().expect("compiled graph");
-    let names:Vec<_>=graph.pass_names().collect();
-    let index=|label:&str|names.iter().position(|name|name.ends_with(label))
-        .unwrap_or_else(|| panic!("{label}: {names:?}"));
-    assert!(index("cloud front density")<index("cloud front shadow"));
-    assert!(index("cloud front shadow")<index("cloud front lighting"));
-    assert!(index("cloud front lighting")<index("cloud sky overlay"));
-    assert!(index("cloud sky overlay")<index("water surface"));
-    assert!(index("cloud front shadow")<index("water surface"));
-    assert!(index("water surface")<index("cloud trace"));
-    assert!(index("cloud trace")<index("cloud compose"));
+    drop((off,on));
+    for (query, spatial) in [
+        ("?clouds=front&front-time=680",false),
+        ("?clouds=front&front-time=680&front-air=spatial",true),
+    ] {
+        let front = Selection::from_query(query).unwrap()
+            .build(false,true).expect("frontal sky");
+        assert!(front.ground().is_none());
+        let weather = front.weather.expect("storm publication");
+        let mut scene = Fixture::from_game(&gpu,[48,28],front.game,front.report);
+        scene.frame_without_timings(0.0);
+        scene.frame_without_timings(0.05);
+        assert_eq!(scene.host.view_volume_storage().is_some(),spatial);
+        let report=weather.front_report().expect("submitted front");
+        assert!(report.parcels>0 && report.upload_bytes>0);
+        let graph=scene.host.scene_graph().expect("compiled graph");
+        let names:Vec<_>=graph.pass_names().collect();
+        let index=|label:&str|names.iter().position(|name|name.ends_with(label))
+            .unwrap_or_else(|| panic!("{label}: {names:?}"));
+        assert!(index("cloud front density")<index("cloud front shadow"));
+        assert!(index("cloud front shadow")<index("cloud front lighting"));
+        assert!(index("cloud front lighting")<index("cloud sky overlay"));
+        assert!(index("cloud sky overlay")<index("water surface"));
+        assert!(index("cloud front shadow")<index("water surface"));
+        assert!(index("water surface")<index("cloud trace"));
+        assert!(index("cloud trace")<index("cloud compose"));
+    }
 }
 }

@@ -3590,6 +3590,15 @@ shows the normal path, the lost adaptation and then the matched camera.
 The [view volume costs](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-21.md)
 include two controls at the same quality. The spatial path remains opt-in.
 
+In a still world, `SkyGame::with_shadowed_sky_overlay` selects the same view
+volume without declaring a local fog provider. The sky contribution supplies
+the overlay and Sun depth. The atmosphere integrates direct light through
+the aerosol. Keep the two existing choices in `with_sky_overlay`. Passing
+`None` uses the broad response. A supplied aerosol also declares local
+medium coefficients and requires their provider. One selection determines
+both the frame policy and the prepared sky overlay. Only the volume paths
+pay for its grid of scattering and transmittance.
+
 ## Cloud light at play speed (WP27)
 
 Use [the paired engine replay](../RIVERS/DESIGN.md#surveyed-valley-cost-wp18-and-wp19).

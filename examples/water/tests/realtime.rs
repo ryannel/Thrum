@@ -150,10 +150,10 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let weather = (route == "weather").then(|| {
         use water_scene::{clouds::Weather, shore::Site};
         assert!(matches!(super::settings(), super::Settings::Walk { site: Site::Lake | Site::Sea | Site::River, .. }), "weather needs a lake, sea or river walk");
-        let Some(Weather::Front { start, rate }) = super::walk_clouds().map(|clouds| clouds.weather) else {
+        let Some(Weather::Front { start, rate, spatial_air }) = super::walk_clouds().map(|clouds| clouds.weather) else {
             panic!("weather needs front clouds, an initial age in seconds and a supported rate");
         };
-        json!({"front_time":start, "weather_speed":rate, "params":serde_json::from_str::<Value>(SKY_WALK).expect("front walk parameters")})
+        json!({"front_time":start, "weather_speed":rate, "spatial_air":spatial_air, "params":serde_json::from_str::<Value>(SKY_WALK).expect("front walk parameters")})
     });
     let rain_mirrors = yard && route.starts_with("rain-mirror-");
     let rain_pan = rain_mirrors && route == "rain-mirror-pan";

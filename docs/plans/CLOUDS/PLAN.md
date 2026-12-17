@@ -13,7 +13,9 @@ Qualify [fronts](DESIGN.md#a-storm-moving-across-the-valley) over land and sea. 
 rolling motion, shadow, reflections and breakup. Follow a continuous player turn from
 the clear sector under the shelf and out into broken cloud. Check play speed and
 accelerated weather separately. Follow the [shore walk](../../CAPTURE.md) on both targets
-and check the label and timestamps on each take. Look back into the thinning anvil and
+and check the label and timestamps on each take. Compare the spatial and
+average air settings on the same route as the shadow crosses the ridge.
+Look back into the thinning anvil and
 through the high ice after passage. Check that sloping updrafts stay attached during growth
 and that the tallest cells develop at different times across the line. Compare distributed
 initiation with a local trigger. Look back at the detached anvil for round ends, gaps

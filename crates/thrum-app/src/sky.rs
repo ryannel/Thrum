@@ -517,6 +517,15 @@ impl FrameWorld for StillWorld {
     }
 }
 
+/// The directional lighting and the air it passes through are selected
+/// together. Only the local-medium route requires a coefficient provider.
+#[derive(Clone, Copy, Debug)]
+enum OverlayAir {
+    Average,
+    Spatial,
+    Medium(thrum_render::atmosphere::Aerosol),
+}
+
 /// Sky, Sun, exposure and camera policy of a still scene, sampled by the renderer.
 #[derive(Debug)]
 pub struct SkyScene {
@@ -529,7 +538,7 @@ pub struct SkyScene {
     meter_medium: Option<MeterMedium>,
     ground: bool,
     nightglow: bool,
-    overlay_medium: Option<thrum_render::atmosphere::Aerosol>,
+    sky_overlay: Option<OverlayAir>,
     overcast: bool,
     reconstruction: Reconstruction,
     overlay: DisplayOverlay,
@@ -605,13 +614,20 @@ impl SceneSource<SourceTick> for SkyScene {
             Some(published) => published,
             None => self.sky.lighting(self.nightglow)?,
         };
-        let lighting = match (lighting, self.overlay_medium) {
-            (FrameLighting::Atmosphere(frame), Some(aerosol)) => FrameLighting::Atmosphere(
-                frame
-                    .with_aerosol(aerosol)
-                    .with_view_volume_medium(1)
-                    .with_overlay_exposure_adaptation(),
-            ),
+        let lighting = match (lighting, self.sky_overlay) {
+            (FrameLighting::Atmosphere(frame), Some(OverlayAir::Spatial)) => {
+                FrameLighting::Atmosphere(
+                    frame.with_view_volume().with_overlay_exposure_adaptation(),
+                )
+            }
+            (FrameLighting::Atmosphere(frame), Some(OverlayAir::Medium(aerosol))) => {
+                FrameLighting::Atmosphere(
+                    frame
+                        .with_aerosol(aerosol)
+                        .with_view_volume_medium(1)
+                        .with_overlay_exposure_adaptation(),
+                )
+            }
             (lighting, _) => lighting,
         };
         let view = match lighting {
@@ -738,9 +754,8 @@ pub struct SkyGame {
     sampling: SkySampling,
     nightglow: bool,
     overlay: DisplayOverlay,
-    sky_overlay: bool,
+    sky_overlay: Option<OverlayAir>,
     overcast: bool,
-    overlay_medium: Option<thrum_render::atmosphere::Aerosol>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     name: &'static str,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -812,8 +827,16 @@ impl SkyGame {
     /// A supplied aerosol also declares the view volume and its near medium provider.
     #[must_use]
     pub fn with_sky_overlay(mut self, medium: Option<thrum_render::atmosphere::Aerosol>) -> Self {
-        self.sky_overlay = true;
-        self.overlay_medium = medium;
+        self.sky_overlay = Some(medium.map_or(OverlayAir::Average, OverlayAir::Medium));
+        self
+    }
+
+    /// Allocate the sky overlay and sample sunlight through the view volume.
+    /// Uses the atmosphere's aerosol without a local medium contribution.
+    /// The overlay still supplies the camera's adaptation to cloud cover.
+    #[must_use]
+    pub fn with_shadowed_sky_overlay(mut self) -> Self {
+        self.sky_overlay = Some(OverlayAir::Spatial);
         self
     }
 
@@ -856,9 +879,8 @@ impl SkyGame {
             sampling: SkySampling::Spatial,
             nightglow: false,
             overlay: DisplayOverlay::Off,
-            sky_overlay: false,
+            sky_overlay: None,
             overcast: false,
-            overlay_medium: None,
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             name: "thrum",
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -1559,7 +1581,7 @@ impl SkyGame {
         });
         let world = self.take_world();
         let mut scene = ground_scene(self.ground, &self.local_lights)?;
-        scene.sky_overlay = self.sky_overlay;
+        scene.sky_overlay = self.sky_overlay.is_some();
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
         scene.wetness.clone_from(&self.wetness);
         scene.sun_path = self.sun_path;
@@ -1583,7 +1605,7 @@ impl SkyGame {
                 meter_medium: self.meter_medium.take(),
                 ground: self.ground.is_some(),
                 nightglow: self.nightglow,
-                overlay_medium: self.overlay_medium,
+                sky_overlay: self.sky_overlay,
                 overcast: self.overcast,
                 reconstruction,
                 overlay: self.overlay,
