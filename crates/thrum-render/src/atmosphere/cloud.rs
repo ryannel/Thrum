@@ -23,7 +23,9 @@ pub struct GpuSunMapping {
     pub plane_drift: [f32; 4],
     /// Unit path direction and outer border width in metres.
     pub path_border: [f32; 4],
-    /// Far optical depth, atlas flag, height profile flag and padding.
+    /// Far optical depth, atlas flag, height profile flag and optional
+    /// profile curvature in inverse metres. With curvature b the altitude
+    /// above the sunward datum crossing at distance d is d |sin(elevation)| + b d².
     pub far: [f32; 4],
     /// Near atlas window (minimum XZ, width and padding) or four world heights.
     pub near: [f32; 4],

@@ -13,7 +13,7 @@ struct FrontParams {
     lag: vec4<f32>,       // trailing ice offset XZ, peak optical depth, inverse period
     plume: vec4<f32>,     // upper supply centre XZ, inverse radius, mixing fraction
     deck: vec4<f32>, // material travel XZ, evaporation per metre, deck depth scale
-    overturn: vec4<f32>,  // mixed period, deck turbulence and layer count
+    overturn: vec4<f32>,  // mixed period, deck turbulence, layer count, linear radius
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
     levels: vec4<f32>, // shadow profile heights above the local datum
@@ -57,8 +57,38 @@ fn frontal_direction(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
 fn frontal_position(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
     return frontal_direction(p - field.origin.xyz, field);
 }
+// Match Deck's world-space samples. Only extensive layers use
+// quadratic spacing, with unit slope throughout the central half.
+fn grid_bend(field:FrontParams)->f32{
+    let l=field.overturn.w;
+    return (0.5*field.span.x-l)/(0.25*l*l);
+}
+fn frontal_point(uv:vec3<f32>,field:FrontParams)->vec3<f32>{
+    let p=field.minimum.xyz+field.span.xyz*uv;
+    let l=field.overturn.w;
+    if l<=0.0 {return p;}
+    let v=(2.0*uv.xz-1.0)*l;
+    let d=max(vec2(0.0),abs(v)-0.5*l);
+    let at=v+sign(v)*grid_bend(field)*d*d;
+    return vec3(at.x,p.y,at.y);
+}
 fn frontal_uv(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
-    return (p-field.minimum.xyz)/field.span.xyz;
+    let uv=(p-field.minimum.xyz)/field.span.xyz;
+    let l=field.overturn.w;
+    if l<=0.0 {return uv;}
+    let d=max(vec2(0.0),abs(p.xz)-0.5*l);
+    let u=sqrt(1.0+4.0*grid_bend(field)*d);
+    let at=p.xz-sign(p.xz)*(d-2.0*d/(1.0+u));
+    return vec3(0.5+0.5*at.x/l,uv.y,0.5+0.5*at.y/l);
+}
+
+// The model works in heights above the local surface. On a
+// long ray the surface drops away from the tangent by s²/(2R).
+fn ray_bend(ray:vec3<f32>,field:FrontParams)->f32{
+    return select(0.0,PLANET_BEND*dot(ray.xz,ray.xz),field.overturn.w>0.0);
+}
+fn along_ray(origin:vec3<f32>,ray:vec3<f32>,at:f32,bend:f32)->vec3<f32>{
+    return origin+ray*at+vec3(0.0,bend*at*at,0.0);
 }
 fn box_interval(origin:vec3<f32>,ray:vec3<f32>,lo:vec3<f32>,hi:vec3<f32>,limit:f32) -> vec2<f32> {
     // Limit a parallel ray's reciprocal without a NaN on a box face.
@@ -70,7 +100,15 @@ fn box_interval(origin:vec3<f32>,ray:vec3<f32>,lo:vec3<f32>,hi:vec3<f32>,limit:f
     return vec2(max(0.0,max(enter.x,max(enter.y,enter.z))),min(limit,min(leave.x,min(leave.y,leave.z))));
 }
 fn front_interval(origin: vec3<f32>, ray: vec3<f32>, field: FrontParams) -> vec2<f32> {
-    return box_interval(origin,ray,field.minimum.xyz,field.minimum.xyz+field.span.xyz,field.span.w);
+    var end=field.span.w;
+    let bend=ray_bend(ray,field);
+    let h=field.minimum.y+field.span.y-origin.y;
+    if bend>0.0 && ray.y>=0.0 && h>0.0 {
+        // Positive root of h = slope*d + bend*d². Preserve the
+        // horizontal limit, even with no rise in tangent space.
+        end=min(end,2.0*h/(ray.y+sqrt(ray.y*ray.y+4.0*bend*h)));
+    }
+    return box_interval(origin,ray,field.minimum.xyz,field.minimum.xyz+field.span.xyz,end);
 }
 
 

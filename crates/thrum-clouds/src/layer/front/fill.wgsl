@@ -77,7 +77,7 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     let tile=id/FRONT_TILE;
     let i=tile.x + grid.x*(tile.y+grid.y*tile.z);
     let stop=bins[i+1u];
-    let point=storm.minimum.xyz + (vec3<f32>(id)+0.5) * (storm.span.xyz / vec3<f32>(size));
+    let point=frontal_point((vec3<f32>(id)+0.5)/vec3<f32>(size),storm);
     var mixture=vec3(0.0);
     if storm.deck.w>0.0 {
         let slot=id.x+size.x*id.z;

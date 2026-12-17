@@ -156,7 +156,7 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     } else {
         c=textureLoad(bank,id,0).rgb;
         let uv=(vec3<f32>(id)+0.5)/vec3<f32>(size);
-        point=storm.minimum.xyz+storm.span.xyz*uv;
+        point=frontal_point(uv,storm);
     }
     let water=max(c.x,0.68*c.y);
     var beam=1.0;
@@ -187,7 +187,12 @@ fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
     if any(id.xy>=size) {return;}
     let xz=storm.receiver.xy+(vec2<f32>(id.xy)+0.5)*(storm.receiver.z/vec2<f32>(size));
     let origin=frontal_position(vec3(xz.x,storm.receiver.w,xz.y),storm);
-    let bounds=intervals(origin,storm.sun.xyz,storm);
+    // For a dipping ray h(t)=s*t+b*t², rebase at the sunward
+    // datum crossing t=-s/b. The rise there starts at slope -s.
+    // The true Sun and the planet's shadow still come from the air.
+    var ray=storm.sun.xyz;
+    if storm.overturn.w>0.0 {ray.y=abs(ray.y);}
+    let bounds=intervals(origin,ray,storm);
     // Four receivers, one ray. March towards the surface so an
     // opaque bank below a high receiver cannot terminate its path.
     let starts=vec4(0.0,storm.levels.xyz);
@@ -195,10 +200,12 @@ fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
     if bounds.y>bounds.x && storm.sun.w>0.0 {
         let gap=max(0.0,bounds.w-bounds.z);
         let step=(bounds.y-bounds.x-gap)/40.0;
-        let rise=max(1e-5,step*storm.sun.y);
+        let bend=ray_bend(ray,storm);
         for(var i=0u;i<40u && tau.x<12.0;i++) {
             let at=bounds.y-gap-(f32(i)+0.5)*step;
-            let position=origin+select(at,at+gap,at>=bounds.z)*storm.sun.xyz;
+            let distance=select(at,at+gap,at>=bounds.z);
+            let position=along_ray(origin,ray,distance,bend);
+            let rise=max(1e-5,step*(ray.y+2.0*bend*distance));
             let covered=saturate(vec4(0.5)+(vec4(position.y)-starts)/rise);
             tau+=field_sigma(position)*step*covered;
         }

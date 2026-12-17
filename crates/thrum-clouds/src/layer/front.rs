@@ -13,7 +13,6 @@ use bytemuck::Zeroable as _;
 use grid::{Bins, Grid, Parameters};
 use thrum_cloud_model::{Cirrus, Front, FrontFrame, State};
 use thrum_render::{
-    atmosphere::GpuSunMapping,
     contribution::{
         ContributionFrame, ContributionPasses, EffectGraph, QualityError, QualityInvalidation,
         QualityKnob, QualitySettings, SceneContribution, SceneSurface,
@@ -518,18 +517,7 @@ impl Gpu {
         });
         let [lx, ly, lz] = self.grid.low;
         let [dx, dy, dz] = self.grid.span;
-        let width = 32000.0;
-        let texel = width / self.ground.width() as f32;
-        let snap = |v: f32| (v / texel).floor() * texel - width * 0.5;
-        // Centre the map at the eye's projection on the datum. The
-        // camera may be high above it, especially at a low Sun.
-        let distance = (y - frame.camera[1]) / sy.max(1e-4);
-        let receiver = [
-            snap(frame.camera[0] + distance * sx),
-            snap(frame.camera[2] + distance * sz),
-            width,
-            y,
-        ];
+        let extensive = sheet.filter(|layer| layer.width() > 2. * layer.linear_radius());
         let [along, ascent, normal] = source.detail_velocity().map(|v| v as f32);
         let [u, v] = source.outflow_velocity().map(|v| v as f32);
         // Advection translates every scale. The change in wind across
@@ -541,6 +529,9 @@ impl Gpu {
         let mut overturn = [thrum_cloud_model::MixedLayer::PERIOD as f32, 0.0, 0.0, 0.0];
         overturn[1] = sheet.map_or(1.0, |layer| layer.mixing() as f32);
         overturn[2] = f32::from(source.deck_layers());
+        if let Some(layer) = extensive {
+            overturn[3] = layer.linear_radius() as f32;
+        }
         let mut air = [0.0; 4];
         let mut lift = [0.0; 4];
         if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {
@@ -572,6 +563,15 @@ impl Gpu {
             air,
             upper,
         );
+        let (receiver, validity, mapping) = grid::sunlight(
+            frame.camera,
+            y,
+            [sx, sy, sz],
+            self.ground.width(),
+            extensive.map(|_| ly + dy),
+            levels,
+            active,
+        );
         let params = Parameters {
             levels,
             plume,
@@ -592,13 +592,13 @@ impl Gpu {
                 lz,
                 f32::from(u8::from(self.bins.line_count > 0 || sheet.is_some())),
             ],
-            span: [dx, dy, dz, 90000.0],
-            sun: [
-                nz * sx - nx * sz,
-                sy,
-                nx * sx + nz * sz,
-                (sy * 25.0).clamp(0.0, 1.0),
+            span: [
+                dx,
+                dy,
+                dz,
+                if overturn[3] > 0. { 300_000. } else { 90_000. },
             ],
+            sun: [nz * sx - nx * sz, sy, nx * sx + nz * sz, validity],
             receiver,
             detail: [
                 time * along * 0.4,
@@ -606,24 +606,6 @@ impl Gpu {
                 time * normal * 0.4,
                 ground_rays,
             ],
-        };
-        let mapping = GpuSunMapping {
-            region: [
-                receiver[0],
-                receiver[1],
-                receiver[0] + width,
-                receiver[1] + width,
-            ],
-            plane_drift: [
-                receiver[3],
-                0.0,
-                0.0,
-                f32::from(u8::from(active && sy > 0.0)),
-            ],
-            path_border: [sx, sy, sz, 2400.0],
-            far: [0.0, 0.0, 1.0, 0.0],
-            near: levels.map(|height| y + height),
-            ..GpuSunMapping::zeroed()
         };
         let rain = sample
             .filter(|_| frame.camera[1] - y < self.bins.rain_top)

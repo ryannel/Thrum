@@ -41,6 +41,7 @@ struct Air<'a> {
     field: &'a FrontFrame,
     top: f64,
     spacing: f64,
+    broad: bool,
 }
 
 impl<'a> Air<'a> {
@@ -63,19 +64,27 @@ impl<'a> Air<'a> {
             field,
             top,
             spacing,
+            broad: field
+                .deck()
+                .is_some_and(|deck| deck.width() > 2. * deck.linear_radius()),
         }
     }
 
     fn path(&self, point: [f64; 3], direction: [f64; 3], distance: f64) -> Result<f64> {
         let mut tau = 0.;
+        let bend = if self.broad {
+            let radius = f64::from(thrum_render::atmosphere::PLANET_RADIUS_METRES);
+            (direction[0].powi(2) + direction[2].powi(2)) / (2. * radius)
+        } else {
+            0.
+        };
         let mut at = 0.;
         while at < distance && tau < 40. {
             let end = (at + self.spacing).min(distance);
             let centre = f64::midpoint(at, end);
-            tau += front_extinction(
-                self.field,
-                std::array::from_fn(|i| point[i] + centre * direction[i]),
-            )? * (end - at);
+            let mut location = std::array::from_fn(|i| point[i] + centre * direction[i]);
+            location[1] += bend * centre * centre;
+            tau += front_extinction(self.field, location)? * (end - at);
             at = end;
         }
         Ok(tau.min(40.0))
@@ -104,8 +113,19 @@ impl<'a> Air<'a> {
         }
         let delta = glam::DVec3::from(point) - glam::DVec3::from(eye);
         let through = self.path(eye, delta.normalize_or_zero().to_array(), delta.length())?;
-        let solar = if sun[1] > 0. {
-            Some(self.path(point, sun, ((self.top - y) / sun[1]).clamp(0., 100_000.))?)
+        // On the extensive decks an elevated receiver can still see
+        // the Sun after it has set at the beach.
+        let r = f64::from(thrum_render::atmosphere::PLANET_RADIUS_METRES);
+        let dip = (y.max(0.) * (2. * r + y)).sqrt() / (r + y);
+        let solar = if self.broad && sun[1] > -dip {
+            let distance = if sun[1] > 0. {
+                ((self.top - y) / sun[1]).clamp(0., 300_000.)
+            } else {
+                300_000.
+            };
+            Some(self.path(point, sun, distance)?)
+        } else if sun[1] > 0. {
+            Some(self.path(point, sun, ((self.top - y) / sun[1]).clamp(0., 90_000.))?)
         } else {
             None
         };

@@ -37,7 +37,8 @@ fn weather_view(@builtin(global_invocation_id) id: vec3<u32>) {
     let opacity=1.0-trace.transmission;
     var light=trace.light;
     if opacity>0.0 {
-        let air=environment_aerial(camera+direction*trace.distance,uv);
+        let under=select(0.0,saturate(1.0-trace.ice/opacity),storm.overturn.w>0.0);
+        let air=environment_aerial_to_cloud(camera+direction*trace.distance,uv,under);
         light=light*air.transmission+air.scatter*opacity;
     }
     textureStore(output_light,id.xy,0,vec4(light*environment_storage_scale(),trace.transmission));

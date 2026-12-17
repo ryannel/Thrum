@@ -20,9 +20,8 @@ scale and spacing of the high cloudlets, the sparse middle clumps and the
 visibility of the solar disc through thin ice. Compare the [height
 profile](DESIGN.md#shadows-above-the-datum) with the survey on edges
 and gaps at low Sun angles. Compare the image meter with the survey
-through fog and rain, especially as the Sun sets. Check for light
-leaks at the horizon, sudden changes of gain, a rounded upper boundary
-and straight marine rolls. Compare the motion of the
+through fog and rain, especially as the Sun sets. Recheck the distant bank and summit at sunset. Look for changes of
+gain, a rounded upper boundary and straight marine rolls. Compare the motion of the
 ridge lens edge with the much faster flow through the crest. Record
 missing capabilities before tuning. These scenes alone cannot qualify
 the existing work packages.

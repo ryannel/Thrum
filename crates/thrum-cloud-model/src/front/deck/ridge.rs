@@ -79,7 +79,7 @@ impl Ridge {
         // layer gives thinning margins where uplift approaches the
         // condensation height. Air crosses a stationary pressure field.
         for upper in [false, true] {
-            source.sample(deck, |x, z, [lift, moisture]| {
+            source.sample(deck, |x, z, [lift, moisture], _| {
                 let [a, b] = [x - x0, z - z0];
                 let downstream = (nx * a + nz * b) * u.signum();
                 let along = (-nz * a + nx * b) / self.length;

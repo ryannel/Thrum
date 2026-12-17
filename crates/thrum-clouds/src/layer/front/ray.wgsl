@@ -95,6 +95,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let origin=frontal_position(camera,storm);
     let ray=frontal_direction(direction,storm);
     let bounds=intervals(origin,ray,storm);
+    let bend=ray_bend(ray,storm);
     let end=min(limit,bounds.y);
     var total=Passage(vec3(0.0),1.0,0.0,0.0,0.0);
     if end<=bounds.x {return total;}
@@ -163,7 +164,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         // Resolve rings in nearby high-contrast billows. As the ray
         // footprint widens, return continuously to the midpoint.
         let at=distance+span*mix(offset,0.5,smoothstep(1500.0,4200.0,distance));
-        let p=origin+ray*at;
+        let p=along_ray(origin,ray,at,bend);
         // Keep the original stepping phase across clear prefixes. The
         // dynamic bound can change abruptly when a new cell appears.
         var field=vec4(0.0);

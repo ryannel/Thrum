@@ -401,6 +401,84 @@ pub(super) fn shader() -> String {
     )
 }
 
+/// At low Sun the datum intercept of a high point can be much farther
+/// away than the point itself. Cover the approach from both ends of
+/// the profile across the entire aerial volume. Use the same height
+/// h = d sin(e) + b d² as the light trace when projecting back.
+fn receivers(
+    camera: [f32; 3],
+    datum: f32,
+    sun: [f32; 3],
+    size: u32,
+    broad_top: Option<f32>,
+) -> ([f32; 4], f32) {
+    let [sx, sy, sz] = sun;
+    let (width, distance, bend) = if let Some(h) = broad_top {
+        let b = (sx * sx + sz * sz) / (2. * thrum_render::atmosphere::PLANET_RADIUS_METRES);
+        let reach = 2. * h / (sy.abs() + (sy * sy + 4. * b * h).sqrt());
+        (72_000. + reach, -0.5 * reach, b)
+    } else {
+        (32_000., (datum - camera[1]) / sy.max(1e-4), 0.)
+    };
+    #[expect(clippy::cast_precision_loss, reason = "bounded shadow texture extent")]
+    let texel = width / size as f32;
+    let snap = |v: f32| (v / texel).floor() * texel - width * 0.5;
+    (
+        [
+            snap(camera[0] + distance * sx),
+            snap(camera[2] + distance * sz),
+            width,
+            datum,
+        ],
+        bend,
+    )
+}
+
+pub(super) fn sunlight(
+    camera: [f32; 3],
+    y: f32,
+    sun: [f32; 3],
+    size: u32,
+    broad_top: Option<f32>,
+    levels: [f32; 4],
+    active: bool,
+) -> ([f32; 4], f32, thrum_render::atmosphere::GpuSunMapping) {
+    use thrum_render::atmosphere::GpuSunMapping;
+    let [sx, sy, sz] = sun;
+    let (receiver, bend) = receivers(camera, y, sun, size, broad_top);
+    let width = receiver[2];
+    // A spherical deck remains in the Sun path after the datum's
+    // sunset. Fade only after the highest point in the sampled air
+    // region also enters the planet's shadow.
+    let validity = if let Some(top) = broad_top {
+        let r = thrum_render::atmosphere::PLANET_RADIUS_METRES;
+        let horizon = (top * 2. / r).sqrt() + 32_000. / r;
+        ((sy + horizon) * 25. + 1.).clamp(0., 1.)
+    } else {
+        (sy * 25.0).clamp(0.0, 1.0)
+    };
+    let mapping = GpuSunMapping {
+        region: [
+            receiver[0],
+            receiver[1],
+            receiver[0] + width,
+            receiver[1] + width,
+        ],
+        plane_drift: [
+            receiver[3],
+            0.0,
+            0.0,
+            f32::from(u8::from(active && validity > 0.)),
+        ],
+        path_border: [sx, sy, sz, 2400.0],
+        far: [0.0, 0.0, 1.0, bend],
+        near: levels.map(|height| y + height),
+        ..GpuSunMapping::zeroed()
+    };
+
+    (receiver, validity, mapping)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,6 +517,33 @@ mod tests {
             }
         }
         assert!(found, "this sounding must exercise inclined updrafts");
+    }
+
+    #[test]
+    fn coastal_summit_and_air_stay_inside_the_sun_map_at_dusk() {
+        for sine in [0.129_f32, 0.01586, 0.006, 0.0001, 0., -0.01] {
+            let cos = (1. - sine * sine).sqrt();
+            let sun = [0.6 * cos, sine, 0.8 * cos];
+            let camera = [516., 3.8, -153.];
+            let ([x, z, width, _], b) = receivers(camera, 0., sun, 256, Some(2500.));
+            for h in [0., 535.7, 782.7, 1520., 2500.] {
+                // Independent positive root by bisection. The complete
+                // 32 km volume must fit inside the 2.4 km border.
+                let (mut lo, mut hi) = (0., 300_000.);
+                for _ in 0..28 {
+                    let d = f32::midpoint(lo, hi);
+                    if d * sine.abs() + b * d * d < h {
+                        lo = d;
+                    } else {
+                        hi = d;
+                    }
+                }
+                for (i, min) in [(0, x), (2, z)] {
+                    let p = camera[i] - lo * sun[i] - min;
+                    assert!(p > 34400. && p < width - 34400., "{p} / {width} {sine} {h}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -646,7 +751,7 @@ struct AerialStub {
 fn environment_storage_scale() -> f32 { return 1.0; }
 fn environment_diffuse(n: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
 fn environment_clear_sky_radiance(dir: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
-fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> AerialStub {
+fn environment_aerial_to_cloud(world: vec3<f32>, uv: vec2<f32>, under:f32) -> AerialStub {
     return AerialStub(vec3(1.0), vec3(0.0));
 }
 fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }

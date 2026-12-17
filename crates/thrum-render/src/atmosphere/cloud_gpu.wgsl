@@ -26,7 +26,19 @@ fn cloud_plane_factor(world_point:vec3<f32>)->f32 {
     let ceiling=select(cloud_field.plane_drift.x,cloud_field.near.w,profile);
     if !cloud_path_supported() || world_point.y>=ceiling {return 1.0;}
     let direction=cloud_field.path_border.xyz;
-    let distance=(cloud_field.plane_drift.x-world_point.y)/direction.y;
+    let rise=world_point.y-cloud_field.plane_drift.x;
+    var distance=0.0;
+    let bend=cloud_field.far.w;
+    if profile && bend>0.0 {
+        // The sunward crossing has positive slope even for a
+        // Sun below the tangent. Receivers below it use the datum.
+        if rise>0.0 {
+            let slope=abs(direction.y);
+            distance=-2.0*rise/(slope+sqrt(slope*slope+4.0*bend*rise));
+        }
+    } else {
+        distance=-rise/direction.y;
+    }
     let point=world_point.xz+direction.xz*distance-cloud_field.plane_drift.yz;
     let uv=(point-cloud_field.region.xy)/(cloud_field.region.zw-cloud_field.region.xy);
     let edge=min(point-cloud_field.region.xy,cloud_field.region.zw-point);

@@ -389,3 +389,24 @@ fn coarse_extinction_distinguishes_air_ice_and_rain_without_mutating_the_field()
     // depth is for the integral, with envelope mean ∫ 4 f (1−f) df = 2/3.
     assert!((tau * (2. / 3.) - crystals * top.optical_depth()).abs() < 1.0e-9);
 }
+
+#[test]
+fn the_unbroken_deck_intercepts_even_a_tangent_ray() {
+    // At sea level an exactly horizontal ray first sees this deck
+    // about 89 km away. Use the independent spherical height here.
+    let atmosphere = at("overcast");
+    let r = f64::from(thrum_render::atmosphere::PLANET_RADIUS_METRES);
+    for [x, z] in [[1., 0.], [-0.6, 0.8], [0., -1.]] {
+        let path = |slope: f64| {
+            let at = |i| {
+                let d = (f64::from(i) + 0.5) * 500.;
+                let y = (r + 2. + d * slope).hypot(d) - r;
+                thrum_clouds::front_extinction(&atmosphere, [d * x, y, d * z]).unwrap()
+            };
+            (0..400).map(at).sum::<f64>() * 500.
+        };
+        for slope in [0., 0.005, 0.01, 0.03, 0.1] {
+            assert!(path(slope) > 12.);
+        }
+    }
+}

@@ -52,12 +52,39 @@ pub(super) struct Supply {
 /// The horizontal lattice is fixed to the site. Its material moves.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Deck {
-    width: f64,
+    axis: Axis,
     travel: [f64; 2],
     evaporation: f64,
     scale: f64,
     mixing: f64,
     columns: Vec<[f32; 4]>,
+}
+
+// Extensive fields cover a long slant path without reducing the
+// density of the local grid. Use one monotone map on both axes.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Axis {
+    radius: f64,
+    local: f64,
+}
+
+impl Axis {
+    fn bend(self) -> f64 {
+        (self.radius - self.local) / (0.25 * self.local * self.local)
+    }
+
+    fn distance(self, metre: f64) -> f64 {
+        let d = (metre.abs() - 0.5 * self.local).max(0.);
+        metre + metre.signum() * self.bend() * d * d
+    }
+
+    // Conjugate root of d + bend d² = excess. The inner half of
+    // each axis and every point of a local field map to themselves.
+    fn unbend(self, x: f64) -> f64 {
+        let d = (x.abs() - 0.5 * self.local).max(0.);
+        let u = (1. + 4. * self.bend() * d).sqrt();
+        x - x.signum() * (d - 2. * d / (1. + u))
+    }
 }
 
 impl Deck {
@@ -66,7 +93,15 @@ impl Deck {
 
     /// Width of the site in metres, centred on the horizontal origin.
     pub fn width(&self) -> f64 {
-        self.width
+        self.axis.radius * 2.
+    }
+
+    /// Half width before quadratic expansion, metres. Within half this
+    /// radius sample the linear lattice. Beyond that point add a term
+    /// proportional to squared excess distance to reach half the site
+    /// width at the boundary. Local decks need no expansion.
+    pub fn linear_radius(&self) -> f64 {
+        self.axis.local
     }
 
     /// Displacement of the air through the site in metres.
@@ -102,8 +137,11 @@ impl Deck {
         reason = "the bounds check leaves room for both neighbouring columns"
     )]
     pub(super) fn concentrations(&self, [x, y, z]: [f64; 3]) -> [f64; 3] {
-        let scale = f64::from(SIDE as u32) / self.width;
-        let cell = |v: f64| v * scale + f64::from((SIDE - 1) as u32) * 0.5;
+        if x.abs().max(z.abs()) >= self.axis.radius {
+            return [0.; 3];
+        }
+        let scale = f64::from(SIDE as u32) / (2. * self.axis.local);
+        let cell = |v: f64| self.axis.unbend(v) * scale + f64::from((SIDE - 1) as u32) * 0.5;
         let (u, v) = (cell(x), cell(z));
         let support = 0.0..f64::from((SIDE - 1) as u32);
         if !support.contains(&u) || !support.contains(&v) {
@@ -231,12 +269,12 @@ impl Front {
         deck.scale = 0.;
         deck.mixing = 0.;
         let Some(supply) = &self.deck else {
-            deck.width = 0.;
+            deck.axis = Axis::default();
             deck.travel = [0.; 2];
             return;
         };
         deck.travel = state.travel();
-        deck.width = supply.width();
+        deck.axis = supply.axis();
         deck.mixing = 1.;
         let base = self.air.base();
         let f = match supply.lift {
@@ -272,7 +310,7 @@ impl Front {
         deck.evaporation = (1.0 - (-0.066 * f.below).exp()) / 290.0;
         deck.scale = f.ceiling;
         let retention = ascent / (ascent + 0.07);
-        let profile = |x: f64, z: f64, [lift, humidity]: [f64; 2]| {
+        let profile = |x: f64, z: f64, [lift, humidity]: [f64; 2], _| {
             let rise = (nx * x + nz * z - position).max(0.) * f.slope;
             let floor = (rise + base - 240. * lift - 155. * humidity).max(0.);
             let top = f.ceiling + 185. * lift;
@@ -290,16 +328,22 @@ impl Front {
 }
 
 impl Supply {
-    fn width(&self) -> f64 {
-        match self.lift {
+    fn axis(&self) -> Axis {
+        let width = match self.lift {
             Lift::Overrun(_) => 96000.,
             Lift::Ridge(f) => (f.width * 32.).clamp(24000., 72000.),
             Lift::Inversion(f) => (f.depth * 64.).clamp(1600., 10000.),
             Lift::Marine(f) => (f.depth * 32.).clamp(12000., 56000.),
-        }
+        };
+        let local = width * 0.5;
+        let radius = match self.lift {
+            Lift::Overrun(_) | Lift::Marine(_) => 340_000.,
+            _ => local,
+        };
+        Axis { radius, local }
     }
     pub(super) fn bounds(&self) -> [[f64; 3]; 2] {
-        let w = self.width() * 0.5;
+        let w = self.axis().radius;
         let [lo, hi] = match self.lift {
             Lift::Overrun(f) => [-420., f.ceiling + 450.],
             Lift::Ridge(f) => [
@@ -317,31 +361,42 @@ impl Supply {
         clippy::cast_sign_loss,
         reason = "the advected patch wraps into a fixed tile and finite profiles fit f32"
     )]
-    fn sample(&self, deck: &mut Deck, model: impl Fn(f64, f64, [f64; 2]) -> [f64; 4]) {
+    fn sample(&self, deck: &mut Deck, model: impl Fn(f64, f64, [f64; 2], f64) -> [f64; 4]) {
         let side = f64::from(SIDE as u32);
-        let step = deck.width / side;
+        let step = 2. * deck.axis.local / side;
         let [u, v] = deck.travel.map(|a| (-a / step).rem_euclid(side));
-        let coord = |i: usize| (f64::from(i as u32) + 0.5 - side * 0.5) * step;
+        // Advect in metres. Advecting by indices accelerates distant
+        // cloud through the stretched cells. Filter unresolved eddies.
+        let axis: [_; SIDE] = std::array::from_fn(|i| {
+            let at = (f64::from(i as u32) + 0.5 - side * 0.5) * step;
+            let x = deck.axis.distance(at);
+            let d = (at.abs() - deck.axis.local * 0.5).max(0.);
+            let slope = 2. * deck.axis.bend() * d;
+            let resolve = 1.0 - smooth(slope / 3.);
+            let phase = |shift: f64| {
+                let offset = (shift + (x - at) / step).rem_euclid(side);
+                ((i + offset as usize) % SIDE, offset.fract())
+            };
+            (x, phase(u), phase(v), resolve)
+        });
         let field = &self.patches;
         let base = deck.columns.len();
         deck.columns.resize(base + AREA, [0.; 4]);
-        for j in 0..SIDE {
-            let z = coord(j);
-            let near = ((j + v as usize) % SIDE) * SIDE;
+        for (j, &(z, _, (iz, v), wz)) in axis.iter().enumerate() {
+            let near = iz * SIDE;
             let far = (near + SIDE) % AREA;
-            for i in 0..SIDE {
+            for (i, &(x, (a, u), _, wx)) in axis.iter().enumerate() {
+                let resolution = wx.min(wz);
                 // A zero outer ring lets clamped interpolation reach clear air.
                 let border = i.min(j).min(SIDE - 1 - i.max(j));
-                let a = (i + u as usize) % SIDE;
                 let b = (a + 1) % SIDE;
                 let noise = std::array::from_fn(|k: usize| {
                     let row = |at: usize| {
-                        f64::from(field[at + a][k]) * (1. - u.fract())
-                            + f64::from(field[at + b][k]) * u.fract()
+                        f64::from(field[at + a][k]) * (1. - u) + f64::from(field[at + b][k]) * u
                     };
-                    row(near) * (1. - v.fract()) + row(far) * v.fract()
+                    (row(near) * (1. - v) + row(far) * v) * resolution
                 });
-                let mut value = model(coord(i), z, noise);
+                let mut value = model(x, z, noise, resolution);
                 let fade = smooth(f64::from(border as u32) / 5.);
                 value[2] *= fade;
                 value[3] *= fade;

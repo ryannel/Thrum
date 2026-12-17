@@ -890,8 +890,8 @@ A 96 × 96 grid covers the observation site. The CPU prepares four
 A point query samples the four surrounding vertical profiles. The
 renderer uploads 144 KiB and expands those profiles through 40 levels
 in the existing deposition pass. The filtered lighting field, Sun map,
-sky light and main view all read from it. The 96 km domain has a clear
-outer apron. Distant slant views and subcell edges are approximations.
+sky light and main view all read from it. Keep the 1 km spacing around
+the observer. The outer columns cover a much larger region.
 A column without a deep source keeps a small clear binding. A frame
 without a mixed layer omits the shallow workgroups.
 
@@ -919,14 +919,35 @@ column. Convection and shear organise the [rolls along the flow](https://journal
 Each renewal uses the depth divided by the convective velocity scale.
 A spacing of 3.4 layer depths, the shore mixing distance and the mode of
 roll formation are reduced-model assumptions. At zero heat and wind
-the overcast reference has no thermal variation. It retains the finite
-field edge. Clear air uses the same scene without condensation.
+the overcast reference has no thermal variation. Clear air uses the
+same scene without condensation.
 
-The deposit uses the same column count. The footprint shrinks with the
-layer. At a 44 m inversion the high-quality near step is about 3 m in
+The deposit uses the same column count. The local spacing shrinks with
+the layer. At a 44 m inversion the high-quality near step is about 3 m in
 place of 67 m. Scale the lighting probes, erosion lengths and reflected
 view steps with it. These shallow frames can spend much longer inside
 cloud. Measure them separately.
+
+### The marine horizon
+
+The marine layer and the warm front can reach beyond the local site.
+Keep the central half of each axis at the original spacing. Add a
+quadratic term in the excess distance beyond that half to reach
+340 km on either side, with a clear apron. Invert the same map for
+point queries and filtered reads. Move material by distance and
+filter out rolls and eddies where the grid can no longer resolve
+them. The two local fields, valley fog and ridge wave, keep their
+linear spacing.
+
+On broad fields add the surface drop *s²/(2R)* to the altitude of
+samples along the view and Sun rays. Here *s* measures horizontal
+distance and *R* is the atmosphere's planet radius. Limit travel to
+300 km and clip rising rays at the upper boundary. The approximation
+uses the local tangent and keeps fixed sampling budgets. A long
+slant path can still miss a thin layer. For a distant bank use the
+[measured air source](../ATMOSPHERE/DESIGN.md#environment-identity-and-products)
+under the deck. Mixing in the complete clear sky beyond the last
+slice leaves a bright stripe even after sunset.
 
 ### Ridge and standing wave
 
@@ -968,8 +989,15 @@ optical depth 12. Ice from the independent upper supply adds its
 depth once, in proportion to the remaining layer thickness. This
 approximates the vertical distribution within one ice column.
 
-Keep the reference plane at the weather datum and centre the 32 km
-window at the eye projected along the Sun line. Snap by whole texels.
+Keep the reference plane at the weather datum. Centre the usual 32 km
+window at the eye projected along the Sun line. For broad fields
+cover the 32 km air volume on both sides, a border, and the distance
+to project the highest deck sample to the datum. Centre that window
+halfway along the projection. Snap by whole texels. At a low Sun
+the same number of texels then covers a much wider area. For a dipping
+ray start on the rising branch at its sunward crossing of the datum.
+This approximates the slant shadow on high receivers. It keeps shade
+through sunset until the planet already intercepts the direct light.
 Fix the sample heights from the source bounds and characteristic
 depths, independently of camera motion and the passing cloud shapes.
 Resolve metres around a shallow inversion, the cap and lens on a ridge,
@@ -995,8 +1023,11 @@ The vertical probe records separate connected ranges of liquid, ice and
 precipitation, together with the local and peak concentrations. Its 30 m
 sample spacing shrinks with a shallow deck. The two light paths integrate
 coarse extinction to the eye and to the Sun by midpoint quadrature.
-One ray stops at 100 km and optical depths saturate at 40. The reported
-fraction of direct sunlight only includes cloud and suspended rain.
+The Sun ray stops at 90 km, or 300 km for extensive fields. In those
+fields follow the spherical horizon separately at each station. Elsewhere
+stop at the local tangent. Optical depths saturate at 40. The reported
+fraction of direct sunlight above the horizon only includes cloud and
+suspended rain.
 Thin ice uses the release field and its vertical optical depth. Outflow
 ice uses its own concentration curve. The lighting grid and reference
 share their coefficients. The reference omits terrain blocking, clear

@@ -1212,3 +1212,44 @@ fn the_wave_requires_a_moist_stable_layer_and_a_finite_barrier() {
     unit.sample_into(&state(0.), &mut f);
     assert!(f.deck().is_none());
 }
+
+#[test]
+fn the_warm_conveyor_continues_well_offshore_without_extending_the_cold_sector() {
+    use thrum_cloud_model::{Deck, Overrun};
+    let unit = Front::stratified(6, AIR)
+        .unwrap()
+        .with_overrun(Overrun {
+            normal: [1., 0.],
+            offset: 0.,
+            speed: 10.,
+            slope: 0.025,
+            ceiling: 3900.,
+            below: 0.5,
+        })
+        .unwrap();
+    let weather = State::new(
+        Parameters {
+            wind: [24., 0.],
+            coverage: 1.,
+            kind: 1.,
+            time_scale: 1.,
+        },
+        2.,
+        0,
+    )
+    .unwrap();
+    let frame = unit.frame(&weather);
+    let deck = frame.deck().unwrap();
+    assert_eq!(deck.columns().len(), Deck::SIDE * Deck::SIDE);
+    assert_eq!(deck.linear_radius(), 48_000.);
+    let point = |x| frame.concentrations([x, 2100., 0.]).unwrap()[0];
+    assert!(point(-150_000.) > 0.3);
+    assert_eq!(point(150_000.), 0.);
+    assert_eq!(point(0.5 * deck.width()), 0.);
+    // The local contact, including the first derivative, must be
+    // continuous where spacing starts to increase.
+    let hinge = -0.5 * deck.linear_radius();
+    let near = point(hinge + 0.1) - point(hinge);
+    let far = point(hinge) - point(hinge - 0.1);
+    assert!((near - far).abs() < 1e-8);
+}

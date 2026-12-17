@@ -45,8 +45,10 @@ const LIQUID_CORE:f32={LIQUID_CORE};
 const ICE_TAIL:f32={ICE_TAIL};
 const ICE_WEIGHT:f32={ICE_WEIGHT};
 const UPPER_NORMALIZATION:f32={UPPER_NORMALIZATION};
+const PLANET_BEND:f32={};
 const RAIN_SIGMA:f32={};
 ",
+        0.5 / thrum_render::atmosphere::PLANET_RADIUS_METRES,
         super::shower::EXTINCTION
     )
 }

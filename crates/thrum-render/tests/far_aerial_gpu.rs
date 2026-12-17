@@ -46,6 +46,7 @@ fn probe(
     queue: &wgpu::Queue,
     env: &EnvironmentProducts,
     input: &[[f32; 4]],
+    query: &str,
 ) -> Vec<[f32; 4]> {
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("far air observer"),
@@ -97,7 +98,7 @@ fn probe(
     });
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("lent aerial observer"),
-        source: wgpu::ShaderSource::Wgsl(format!("{}\n{QUERY}", env.shader_source).into()),
+        source: wgpu::ShaderSource::Wgsl(format!("{}\n{query}", env.shader_source).into()),
     });
     let site = thrum_render::runtime::DeviceSite::untracked(device.clone());
     let pipeline = site.compute(&wgpu::ComputePipelineDescriptor {
@@ -131,6 +132,45 @@ fn probe(
             })
         })
         .collect()
+}
+
+// A broad cloud can shelter the path past the last slice. At full
+// cover the inferred source S/(1-T) must continue across that join,
+// without changing transmission or the unmodified near volume.
+fn check_bank(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    products: &EnvironmentProducts,
+    queries: &[[f32; 4]],
+    ordinary: &[[f32; 4]],
+) {
+    let query = QUERY.replace(
+        "environment_aerial(point,vec2(0.5))",
+        "environment_aerial_to_cloud(point,vec2(0.5),1.0)",
+    );
+    let bank = probe(device, queue, products, queries, &query);
+    let at = queries
+        .iter()
+        .position(|q| q[1].to_bits() == 32_000_f32.to_bits())
+        .expect("volume boundary")
+        * 3;
+    for (i, q) in queries.iter().enumerate() {
+        let start = 3 * i;
+        assert_eq!(bank[start], ordinary[start]);
+        if q[1] <= 32_000. {
+            assert_eq!(bank[start + 1], ordinary[start + 1]);
+        } else {
+            for c in 0..3 {
+                let t = bank[start][c];
+                let mean = ordinary[at + 1][c] / (1. - ordinary[at][c]);
+                let expected = mean * (1. - t);
+                assert!(
+                    (bank[start + 1][c] - expected).abs() < 2e-5 * (1. + expected),
+                    "{q:?} channel {c}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -193,15 +233,13 @@ fn lent_air_extends_continuously_and_preserves_the_finite_operation() {
                 host.set_scene_contribution(Box::new(Borrow(Arc::clone(&env))))
                     .expect("attach read-only observer");
                 host.capture_pixels().expect("produce air");
-                output.extend(probe(
-                    &device,
-                    &queue,
-                    env.lock()
-                        .expect("environment")
-                        .as_ref()
-                        .expect("lent products"),
-                    queries,
-                ));
+                let products = env.lock().expect("environment");
+                let products = products.as_ref().expect("lent products");
+                let ordinary = probe(&device, &queue, products, queries, QUERY);
+                if provider {
+                    check_bank(&device, &queue, products, queries, &ordinary);
+                }
+                output.extend(ordinary);
                 assert_eq!(output.len(), (elevation + 1) * 24);
             }
             results.push(output);

@@ -399,7 +399,12 @@ the plane locates the start of the recorded path. Project along the
 same line, even from above the datum. The four channels hold cumulative
 depth to the Sun at the datum and three higher points. A fifth height
 has zero remaining depth. Interpolate depth linearly by receiver height
-then apply the cloud factor once. Below the datum use the first depth.
+then apply the cloud factor once. A broad field can supply a curvature
+coefficient *b* in inverse metres in the last lane of `far`. Solve
+*height = d |sin(elevation)| + b d²* for the distance *d* back to the
+sunward datum crossing. The provider uses this same height during the
+trace. Planet occlusion stays in the Sun transmittance. Zero
+preserves the flat projection. Below the datum use the first depth.
 At and above the last height return one. The profile shares the GPU
 path's continuous validity border and the existing filtered texture read.
 A separate ground band, where present, continues to replace that result.
@@ -1338,6 +1343,16 @@ sky's radiance. If only the near air is shadowed, `R` is 1 and the near
 scatter deficit `ΔS` persists while the same far air adds light to both rays. The clear and ground-ending
 paths keep their existing support. The calculation reuses the terminal pair and the existing far approximation
 with no new producer or texture.
+
+A weather front reaching the horizon can instead end on an extensive
+low bank beyond the volume. The cloud provider requests a continuation
+of the sheltered air for the share of opacity in that bank. The far
+operation retains the same transmission. It infers a mean source
+*S/(1−T)* per channel at 32 km and adds that source times the further
+loss of transmission. This constant-source approximation is continuous
+at the join and assumes that the air stays shaded as on the near
+path. Independent high ice and open sky retain the ordinary far
+operation. Finite paths inside the volume are unchanged.
 
 **The ground band.** A provider may register, beside its 2D Sun-path field, a ground band: optical depth toward
 the Sun at heights above the ground, with its mapping and a border width. The band holds the **whole path**:

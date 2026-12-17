@@ -28,6 +28,10 @@ pub(crate) use graph::overlay_reads;
 pub use ground_band::{GroundBand, GroundBandMapping};
 pub use products::EnvironmentProducts;
 
+/// Radius in metres used by the Earth profile. Long cloud rays must
+/// follow the same tangent as molecular and aerosol transport.
+pub const PLANET_RADIUS_METRES: f32 = crate::shader_constants::PLANET_RADIUS;
+
 /// Resident storage of the opted-in view volume, for renderer diagnostics.
 #[derive(Debug)]
 pub struct ViewVolumeStorage {

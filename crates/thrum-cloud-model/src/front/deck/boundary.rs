@@ -93,7 +93,7 @@ impl Inversion {
         // Under a surface inversion the initial condensation level can
         // lie below the datum. Holes open where mixing raises it above
         // the inversion. No density changes directly with the clock.
-        source.sample(deck, |_, _, [lift, moisture]| {
+        source.sample(deck, |_, _, [lift, moisture], _| {
             let local = warming * (1.0 + 0.38 * lift);
             let floor = base + LCL * (local - self.cooling) - self.depth * 0.52 * moisture;
             let ceiling = mixed + self.depth * (0.14 * moisture + 0.21 * lift);
@@ -127,7 +127,7 @@ impl Marine {
                 ((integral(d) - integral(d - along)) / along).clamp(0., 1.)
             }
         };
-        source.sample(deck, |x, z, [lift, moisture]| {
+        source.sample(deck, |x, z, [lift, moisture], resolution| {
             let flux = self.heat + self.contrast * land(x * nx + z * nz - self.coast);
             let warming = flux * state.time() / capacity;
             let w = (9.81 * flux * depth / (288.0 * CAPACITY)).cbrt();
@@ -140,7 +140,7 @@ impl Marine {
             let pulse = (cycle + 6. * lift + 2. * moisture).sin();
             let tilt = roll * angle.cos();
             let thermal = smooth(w / 1.1);
-            let rise = thermal * (0.37 * tilt + 0.21 * lift + 0.08 * pulse);
+            let rise = thermal * (resolution * (0.37 * tilt + 0.08 * pulse) + 0.21 * lift);
             let floor = base + LCL * warming - depth * thermal * 0.16 * moisture;
             let top = depth * (1.0 + rise);
             let peak = 0.57 * coverage * smooth((top - floor) / (0.32 * depth)).sqrt();
