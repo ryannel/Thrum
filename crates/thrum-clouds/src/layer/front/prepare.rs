@@ -408,11 +408,7 @@ impl Sky {
         let releases = ice.create_view(&wgpu::TextureViewDescriptor::default());
         // Without mixed parcels the dispatch has no shallow tail and
         // the zero inverse height disables all reads. Keep legal bindings.
-        let mixed = if self.source.mixed_parcel_capacity() == 0 {
-            [1; 3]
-        } else {
-            grid::MIXED
-        };
+        let mixed = grid::mixed_volume(&self.source);
         let shallow_density = volume(device, "mixed layer condensate", mixed);
         let shallow_lighting = volume(device, "mixed layer light", mixed);
         let shallow = shallow_density.create_view(&wgpu::TextureViewDescriptor::default());

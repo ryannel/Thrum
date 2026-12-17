@@ -20,8 +20,8 @@ fn lifted(profile: vec4<f32>, y:f32)->vec3<f32>{
 }
 
 fn thermal(id:vec3<u32>,size:vec3<u32>){
-    let tile=id/FRONT_TILE;
-    let grid=size/FRONT_TILE;
+    let grid=MIXED_GRID;
+    let tile=id*grid/size;
     let i=BANK_TILES+tile.x+grid.x*(tile.y+grid.y*tile.z);
     let stop=bins[i+1u];
     let point=air_point((vec3<f32>(id)+0.5)/vec3<f32>(size),storm);

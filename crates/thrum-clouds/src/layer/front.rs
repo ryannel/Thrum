@@ -266,9 +266,9 @@ impl SceneContribution for Sky {
         ];
         // The small volume uses a linear tail behind the last bank slab.
         // Unused levels are never sampled when the layer has no sources.
-        let [u, v, s] = grid::MIXED;
+        let shallow = gpu.shallow_density.size();
         let extra = if gpu.bins.sources.len() > gpu.bins.line_count {
-            (u * v * s).div_ceil(w * h * 4)
+            (shallow.width * shallow.height * shallow.depth_or_array_layers).div_ceil(w * h * 4)
         } else {
             0
         };
@@ -547,7 +547,7 @@ impl Gpu {
             }
             // The first and last two rows are clear. A periodic sampler
             // wraps only horizontal coordinates inside the height test.
-            let step = (top - base) / f64::from(grid::MIXED[1] - 4);
+            let step = (top - base) / f64::from(grid::MIXED_ROWS - 4);
             let [ax, _, az] = layer.origin();
             let shift_x = x - ax as f32;
             let shift_z = z - az as f32;

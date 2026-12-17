@@ -7,8 +7,9 @@ pub(super) const SIZE: [u32; 3] = [224, 80, 96];
 const TILE: u32 = 8;
 const TILES: [u32; 3] = [SIZE[0] / TILE, SIZE[1] / TILE, SIZE[2] / TILE];
 const BANK_COUNT: usize = (TILES[0] * TILES[1] * TILES[2]) as usize;
-pub(super) const MIXED: [u32; 3] = [128, 16, 128];
-const SHALLOW_TILES: [u32; 3] = [MIXED[0] / TILE, MIXED[1] / TILE, MIXED[2] / TILE];
+// Keep the same overlap bins at both sample spacings.
+const SHALLOW_TILES: [u32; 3] = [16, 2, 16];
+pub(super) const MIXED_ROWS: u32 = SHALLOW_TILES[1] * TILE;
 const COUNT: usize = BANK_COUNT + (SHALLOW_TILES[0] * SHALLOW_TILES[1] * SHALLOW_TILES[2]) as usize;
 // A shallow support fits inside a diameter of two site spacings, less
 // than three horizontal tiles. The two vertical tiles cover every height.
@@ -62,6 +63,18 @@ pub(super) fn volume(source: &thrum_cloud_model::Front) -> [u32; 3] {
     } else {
         [64, 8, 8]
     }
+}
+
+/// Use the finer pitch when the ordinary lattice would have less
+/// than a 4 by 4 footprint per potential head. The count belongs to
+/// the forcing, so cloud growth never resizes the volume.
+pub(super) fn mixed_volume(source: &thrum_cloud_model::Front) -> [u32; 3] {
+    let count = source.mixed_parcel_capacity();
+    if count == 0 {
+        return [1; 3];
+    }
+    let side = if count * 16 > 128 * 128 { 192 } else { 128 };
+    [side, MIXED_ROWS, side]
 }
 
 /// Clamp the grid to the selected source's domain at setup, never to the
@@ -470,8 +483,9 @@ impl Bins {
 }
 
 pub(super) fn shader() -> String {
+    let [x, y, z] = SHALLOW_TILES;
     format!(
-        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst BANK_TILES:u32={BANK_COUNT}u;\nconst DECK_SIDE:f32={}.0;\n{}{}",
+        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst BANK_TILES:u32={BANK_COUNT}u;\nconst MIXED_GRID:vec3<u32> = vec3({x}u,{y}u,{z}u);\nconst DECK_SIDE:f32={}.0;\n{}{}",
         thrum_cloud_model::Deck::SIDE,
         super::optics::shader(),
         include_str!("params.wgsl")
@@ -801,6 +815,7 @@ mod tests {
             },
         )
         .unwrap();
+        assert_eq!(mixed_volume(&clear), [1; 3]);
         let empty = Capacity::for_source(&clear);
         assert_eq!(empty.sources, 1);
         assert_eq!(empty.indices, COUNT + 1);
@@ -834,6 +849,18 @@ mod tests {
                     assert!((map.near[1] - 10300.).abs() < 0.01);
                     assert!((map.near[2] - 11900.).abs() < 0.01);
                 }
+            }
+            let [nx, ny, nz] = mixed_volume(&layer);
+            if depth <= 200. {
+                assert_eq!(nx, 192);
+            }
+            if depth >= 600. {
+                assert_eq!(nx, 128);
+            }
+            assert_eq!(ny, 16);
+            assert_eq!(nx, nz);
+            for (size, tiles) in [nx, ny, nz].into_iter().zip(SHALLOW_TILES) {
+                assert_eq!(size % tiles, 0);
             }
             let space = Capacity::for_source(&layer);
             assert!(space.sources <= MixedLayer::MAX_PARCELS);

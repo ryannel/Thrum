@@ -452,10 +452,15 @@ Using that distance to stop the trace lost clouds above the mountains and
 let sunlight reach the pass. On view rays taper the last 30% of the range
 as for high ice. The light cache still represents the nearest period. A
 distant repeated parcel can inherit shadow from a nearer storm. Check that
-approximation near the horizon. Keep one shallow 128 × 16 × 128
-volume for each of density and light when a source can produce thermals.
-That costs 2 MiB at four bytes per texel plus bounded parcel and tile data.
-Without a thermal source each binding needs only one texel. The
+approximation near the horizon. Allocate the shallow density and light
+volumes at setup from the potential head count. The ordinary
+128 × 16 × 128 pair costs 2 MiB at four bytes per texel. Above
+1,024 possible heads this would supply fewer than 16 horizontal
+texels per head. Use a 192 × 16 × 192 pair there, 4.5 MiB. Keep
+the vertical spacing through a thin layer and the same 16 × 2 × 16
+overlap bins at either pitch. This changes neither the index capacity
+nor the number of passes. Without a thermal source each binding needs
+only one texel. The
 deep storm can retain its original sampling density. Deposit and light both
 fields together, including their mutual shading. Merge their contributions
 in one traversal of occupied height intervals before aerial perspective and
@@ -1271,17 +1276,25 @@ a shallow shadow or a dissolving stem. Store the coefficients of
 the strongest thermal's parabola in the three unused channels of
 the density texture. In each axis, linear interpolation of
 *a − b x²* at fraction *f* loses *b f (1−f)* for a unit voxel.
-Add this loss back for the optical probes. At a floor, intersection
-or edge the filtered coefficients approximate the local curvature.
-Small, clipped heads may still occupy only part of one voxel.
+Sum the estimated losses as *c*. Across clipped supports, the
+interpolated curvatures can fill clear air at the margin. For a
+filtered amount *a₀* let *s* be *a₀ / (2c)* clamped to [0,1].
+Add back *cs(2−s)*, or zero when *c* is zero. This returns the
+full correction inside a well resolved head. Near a boundary
+the correction is *a₀ − a₀²/(4c)*, bounded by the resolved mass
+with a continuous first derivative at the join. Small heads can
+still occupy only part of one voxel.
 
 The nominal count is 40, 64 or 96 from Low through High and above.
 A long path can take up to twice as many steps to approach one
-per horizontal voxel. An opaque path stops early. The receiver
-still reads the same texture once. The producer uses
-the existing density and lighting storage. Compare the extra
-arithmetic and longer storm paths against the saved bulk noise taps
-on the same device, with capture off.
+per horizontal voxel. Without a deep bank the shadow march
+needs at most two samples per voxel along the faster of the
+vertical and horizontal crossings. Direct, sky and reflected
+lighting rays stop once they leave that layer. The separately
+advected ice keeps its own integral. An opaque path stops early.
+The receiver still reads the same texture once. Compare the
+time saved in the shadow pass with the cost of the extra lighting
+voxels in thin layers on the same device, with capture off.
 
 At sunset a long ray through a gap under a cloud can meet the same
 deck again beyond the tangent. The cloud lighting cache follows the

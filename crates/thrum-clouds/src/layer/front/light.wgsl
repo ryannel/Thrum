@@ -35,17 +35,23 @@ fn coarse_sigma(sample: vec3<f32>) -> f32 {
 // Both the deep and shallow source are water. In a shared cell use
 // their union, once. Clear padding makes clamp outside the bank safe.
 fn field_sigma(point:vec3<f32>)->f32{
-    let cells=frontal_uv(point,storm);
-    var values=textureSampleLevel(bank,linear_clamp,cells,0.0).rgb;
+    var values=vec3(0.0);
+    if storm.minimum.w>0.0 {
+        let cells=frontal_uv(point,storm);
+        values=textureSampleLevel(bank,linear_clamp,cells,0.0).rgb;
+    }
     let uv=air_uv(point,storm);
     if uv.y>0.0 && uv.y<1.0 {
-        // For a parabola a-b*x² the linear interpolant at fraction
-        // f falls short by b*f*(1-f). This is exact within one
-        // uncut support at constant floor fade. Near a boundary the
-        // filtered coefficients damp the correction towards zero.
+        // A parabola a-b*x² loses b*f*(1-f) when interpolated
+        // at fraction f. At a clipped edge the same tap also
+        // blends clear space. Ease the correction to zero
+        // below twice the loss, bounding it by the filtered
+        // amount with a continuous first derivative.
         let thermal=textureSampleLevel(air_mass,periodic_filter,uv,0.0);
         let f=fract(uv*vec3<f32>(textureDimensions(air_mass))-0.5);
-        let water=thermal.x+dot(f*(1.0-f),thermal.yzw);
+        let correction=dot(f*(1.0-f),thermal.yzw);
+        let edge=saturate(0.5*thermal.x/max(1e-6,correction));
+        let water=thermal.x+correction*edge*(2.0-edge);
         values.x=max(values.x,saturate(water));
     }
     return coarse_sigma(values);
@@ -77,6 +83,8 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
         }
         let p=along_ray(point,direction,distance+0.5*span,bend);
         if bend>0.0 && p.y>storm.minimum.y+storm.span.y && p.y>point.y {break;}
+        // With no deep bank the rising ray cannot re-enter the layer.
+        if storm.minimum.w==0.0 && ray.y>0.0 && (p.y-storm.air.z)*storm.air.w>1.0 {break;}
         depth += field_sigma(p)*span;
         distance += span;
         step *= 1.29;
@@ -96,7 +104,13 @@ fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
     // Depth 33 still transmits 13% on the long path. Integrate every
     // segment so neighbouring columns can stay distinct under a deck.
     for(var i=0u;i<7u;i++){
-        path+=stride*field_sigma(point+direction*(distance+0.5*stride));
+        let p=point+direction*(distance+0.5*stride);
+        if storm.minimum.w==0.0 && (p.y-storm.air.z)*storm.air.w>1.0 {
+            // The first two segments form the short path.
+            if i<=1u {near=path;}
+            break;
+        }
+        path+=stride*field_sigma(p);
         if i==1u {near=path;}
         distance+=stride;
         stride*=1.53;
@@ -140,7 +154,9 @@ fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
     var step=GROUND_STEP*path_scale(storm);
     for(var i=0u;i<5u && distance<path && depth<8.0;i++){
         let span=min(step,path-distance);
-        depth+=field_sigma(point+down*(distance+0.5*span))*span;
+        let p=point+down*(distance+0.5*span);
+        if storm.minimum.w==0.0 && p.y<storm.air.z {break;}
+        depth+=field_sigma(p)*span;
         distance+=span;
         step*=1.87;
     }

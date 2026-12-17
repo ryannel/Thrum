@@ -73,7 +73,15 @@ fn mixed_shadow(origin:vec3<f32>,ray:vec3<f32>,count:u32)->vec4<f32>{
     // over a shallow head. Approach the horizontal voxel spacing,
     // with an upper bound on the extra work.
     let cell=storm.overturn.x/f32(textureDimensions(air_mass).x);
-    let step=max(stride/2.0,min(stride,cell));
+    var step=max(stride/2.0,min(stride,cell));
+    if storm.minimum.w==0.0 {
+        // A thin layer alone can occupy just sixteen rows.
+        // Two samples per crossed voxel resolve the denser
+        // of the horizontal and vertical lattice directions.
+        let dy=abs(ray.y)*storm.air.w*f32(textureDimensions(air_mass).y);
+        let inv=max(length(ray.xz)/cell,dy);
+        step=max(step,0.5/inv);
+    }
     var moments=vec4(0.0);
     for(var i=0u;i<count*2u && step>0.0 && moments.x<12.0;i++){
         let at=hit.y-gap-f32(i)*step;

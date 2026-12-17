@@ -29,6 +29,9 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
     // Near sunset the peak still lies behind the distant deck.
     for (name, tolerance) in [
         ("winds.at2010", 0.15),
+        // A grazing branch through a small elevated thermal at
+        // the far station. Most of the direct beam survives.
+        ("winds.solar.at1440", 0.16),
         ("veil.at1680", 0.055),
         ("ridge.at180", 0.08),
         ("streets.at1110", 0.10),
