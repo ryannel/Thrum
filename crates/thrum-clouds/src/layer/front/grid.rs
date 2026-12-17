@@ -457,6 +457,14 @@ pub(super) fn sunlight(
     } else {
         (sy * 25.0).clamp(0.0, 1.0)
     };
+    // At the sunward crossing the local Sun sine is positive even
+    // when it is below the observer's tangent. The volume uses this
+    // slope to set its sampling rate. Zero means no eligible path.
+    let slope = if broad_top.is_some() {
+        sy.abs().max(f32::EPSILON)
+    } else {
+        sy
+    };
     let mapping = GpuSunMapping {
         region: [
             receiver[0],
@@ -470,7 +478,7 @@ pub(super) fn sunlight(
             0.0,
             f32::from(u8::from(active && validity > 0.)),
         ],
-        path_border: [sx, sy, sz, 2400.0],
+        path_border: [sx, slope, sz, 2400.0],
         far: [0.0, 0.0, 1.0, bend],
         near: levels.map(|height| y + height),
         ..GpuSunMapping::zeroed()
@@ -525,7 +533,20 @@ mod tests {
             let cos = (1. - sine * sine).sqrt();
             let sun = [0.6 * cos, sine, 0.8 * cos];
             let camera = [516., 3.8, -153.];
-            let ([x, z, width, _], b) = receivers(camera, 0., sun, 256, Some(2500.));
+            let ([x, z, width, _], valid, map) = sunlight(
+                camera,
+                0.,
+                sun,
+                256,
+                Some(2500.),
+                [530., 1292., 1976., 2500.],
+                true,
+            );
+            let b = map.far[3];
+            assert!((valid - 1.).abs() <= f32::EPSILON);
+            assert!(
+                map.path_border[1] > 0. && (map.path_border[1] - sine.abs()).abs() <= f32::EPSILON
+            );
             for h in [0., 535.7, 782.7, 1520., 2500.] {
                 // Independent positive root by bisection. The complete
                 // 32 km volume must fit inside the 2.4 km border.
@@ -755,6 +776,7 @@ fn environment_aerial_to_cloud(world: vec3<f32>, uv: vec2<f32>, under:f32) -> Ae
     return AerialStub(vec3(1.0), vec3(0.0));
 }
 fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
+fn environment_cloud_sun(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
 ";
         macro_rules! layout {
             ($t:ty, $($field:ident),+) => {

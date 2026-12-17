@@ -173,6 +173,26 @@ fn check_bank(
     }
 }
 
+// A 550 m cloud base sees part of the solar disc on both sides
+// of its own geometric horizon. The two central samples straddle
+// the former all-or-nothing transition, a fraction of a second apart.
+fn check_sunset(device: &wgpu::Device, queue: &wgpu::Queue, products: &EnvironmentProducts) {
+    let query = QUERY.replace(
+        "environment_sky_radiance(direction)",
+        "environment_cloud_sun_at(550.0, -sqrt(550.0*(2.0*R+550.0))/(R+550.0)+q.z*SUN_ANGULAR_RADIUS)",
+    );
+    let offsets = [-1.01, -0.85, -0.25, -0.0001, 0.0001, 0.25, 0.85, 1.01];
+    let input = offsets.map(|z| [0., 1000., z, 0.]);
+    let results = probe(device, queue, products, &input, &query);
+    let red: Vec<_> = results.as_chunks::<3>().0.iter().map(|p| p[2][0]).collect();
+    assert!(
+        red[0].abs() < f32::EPSILON && red[3] > 0.0 && red[7] > red[3],
+        "{red:?}"
+    );
+    assert!(red.windows(2).all(|s| s[1] >= s[0]), "{red:?}");
+    assert!(red[4] - red[3] < 0.005 * red[3], "{red:?}");
+}
+
 #[test]
 #[expect(
     clippy::cast_possible_truncation,
@@ -237,6 +257,9 @@ fn lent_air_extends_continuously_and_preserves_the_finite_operation() {
                 let products = products.as_ref().expect("lent products");
                 let ordinary = probe(&device, &queue, products, queries, QUERY);
                 if provider {
+                    if elevation == 0 {
+                        check_sunset(&device, &queue, products);
+                    }
                     check_bank(&device, &queue, products, queries, &ordinary);
                 }
                 output.extend(ordinary);

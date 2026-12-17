@@ -1,3 +1,34 @@
+// At a cloud lighting sample the visible fraction of the finite Sun
+// varies continuously as it passes behind the planet. Clip a unit
+// disc by the local horizon. Evaluate the air path once at the exposed
+// segment's centroid. The point source operation stays unchanged.
+fn environment_cloud_sun(world:vec3<f32>)->vec3<f32>{
+    let p=world-atmosphere.camera_altitude.xyz+vec3(0.0,atmosphere.camera_altitude.w,0.0);
+    let h=altitude(p);
+    if h>H {return sun_irradiance(world);}
+    let direction=atmosphere.sun_lux.xyz;
+    let mu=dot(normalize(p+vec3(0.0,R,0.0)),direction);
+    return environment_cloud_sun_at(h,mu);
+}
+fn environment_cloud_sun_at(h:f32,mu:f32)->vec3<f32>{
+    let tangent=-sqrt(h*(2.0*R+h))/(R+h);
+    // Convert the small angular radius to a change in elevation sine.
+    let width=SUN_ANGULAR_RADIUS*R/(R+h);
+    let centre=(mu-tangent)/width;
+    if centre<=-1.0 {return vec3(0.0);}
+    var area=1.0;
+    var sample_mu=mu;
+    if centre<1.0 {
+        let chord=sqrt(max(0.0,1.0-centre*centre));
+        let segment=max(0.0,acos(-centre)+centre*chord);
+        area=segment/PI;
+        let offset=min(1.0,2.0*chord*chord*chord/max(1e-8,3.0*segment));
+        sample_mu=max(tangent,mu+width*offset);
+    }
+    let source=atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb;
+    return area*source*sample_sun_transmittance(h,sample_mu,surface_transmittance,aerial_sampler);
+}
+
 // The cloud-provider variant extends only sky-ending rays; finite points keep
 // the original cumulative-volume arithmetic, including its storage decoding.
 fn environment_aerial(world_point: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {

@@ -130,9 +130,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     // Near sunrise the upper part of a low cloud can already be in
     // daylight while fog at the shore is still in the Earth's shadow.
     let low_height=select(550.0,min(550.0,0.5*storm.deck.w),storm.deck.w>0.0);
-    let low_sun=sun_irradiance(datum+vec3(0.0,low_height,0.0));
-    let mid_sun=sun_irradiance(datum+vec3(0.0,3700.0,0.0));
-    let top_sun=sun_irradiance(datum+vec3(0.0,11300.0,0.0));
+    let low_sun=environment_cloud_sun(datum+vec3(0.0,low_height,0.0));
+    let mid_sun=environment_cloud_sun(datum+vec3(0.0,3700.0,0.0));
+    let top_sun=environment_cloud_sun(datum+vec3(0.0,11300.0,0.0));
     let scale=path_scale(storm);
     let base_step=select(storm.direction.z,storm.direction.w,coarse)*scale;
     let step_limit=select(252u,88u,coarse);
@@ -405,7 +405,7 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
     let phase=phase_hg(0.50,mu);
     let beam=slab_beam(depth,depth*abs(ray.y)/max(0.04,storm.sun.y),ray.y>=0.0);
-    let direct=sun_irradiance(camera+direction*distance);
+    let direct=environment_cloud_sun(camera+direction*distance);
     let ice=direct*(beam*phase+0.009)+0.60*sky_incident();
 
     // Split the high layer around the bank's opacity-weighted

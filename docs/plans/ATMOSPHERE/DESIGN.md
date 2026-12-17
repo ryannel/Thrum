@@ -409,6 +409,16 @@ At and above the last height return one. The profile shares the GPU
 path's continuous validity border and the existing filtered texture read.
 A separate ground band, where present, continues to replace that result.
 
+For lighting a cloud sample at twilight the far environment also
+offers a finite solar disc. Clip a uniformly bright disc against the
+planet tangent at the sample's altitude. Multiply the visible fraction
+by one atmospheric transmission evaluated at the visible segment's
+centroid. The existing Sun angular radius sets the penumbra. This
+approximation ignores refraction, limb darkening and the variation
+of transmittance across the exposed area. A GPU probe at 550 m
+checks that the red beam rises continuously through the local horizon.
+The point source query for other consumers keeps its previous meaning.
+
 **Absent means absent.** Provider presence is a scene-build fact. Without a provider the forward shader and the
 cooked-volume shader are composed without the lookup, as they are today, so there is no added texture, binding or
 sample. With one, the shader variant adds one sampled texture to the light group.

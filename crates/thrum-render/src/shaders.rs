@@ -50,6 +50,12 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "atmosphere/geometry.wgsl"),
         )
     };
+    ("atmosphere/products_aerial_far.wgsl") => {
+        concat!(
+            include_str!(concat!(env!("OUT_DIR"), "/sun.wgsl")),
+            $crate::shaders::wgsl!(@file "atmosphere/products_aerial_far.wgsl"),
+        )
+    };
     ("atmosphere/sky.wgsl") => {
         concat!(
             $crate::shaders::wgsl!(@lighting_constants),

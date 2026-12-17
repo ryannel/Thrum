@@ -48,9 +48,30 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
     var depth = 0.0;
     var step = SUN_STEP*path_scale(storm);
     var distance = SUN_OFFSET*path_scale(storm);
-    for (var i=0u;i<13u && depth<42.0;i++) {
-        depth += field_sigma(point + ray*(distance+0.5*step))*step;
-        distance += step;
+    // A ray dipping below a cloud can meet the same deck again
+    // beyond its tangent. The exposed part of a setting Sun has a
+    // slope at least as high as that tangent. Preserve the short
+    // steps near the sample. Limit vertical travel farther along,
+    // where a single geometric step could skip the entire deck.
+    let bend=ray_bend(ray,storm);
+    let limit=select(13u,40u,bend>0.0);
+    var direction=ray;
+    if bend>0.0 {
+        direction.y=max(ray.y,-sqrt(max(0.0,4.0*bend*point.y)));
+    }
+    for (var i=0u;i<limit && depth<42.0;i++) {
+        var span=step;
+        if bend>0.0 {
+            let slope=abs(direction.y+2.0*bend*distance);
+            let dh=0.08*storm.span.y;
+            let angular=2.0*dh/(slope+sqrt(slope*slope+4.0*bend*dh));
+            span=min(min(step,angular),storm.span.w-distance);
+            if span<=0.0 {break;}
+        }
+        let p=along_ray(point,direction,distance+0.5*span,bend);
+        if bend>0.0 && p.y>storm.minimum.y+storm.span.y && p.y>point.y {break;}
+        depth += field_sigma(p)*span;
+        distance += span;
         step *= 1.29;
     }
     return depth;

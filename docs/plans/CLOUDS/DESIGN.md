@@ -1008,6 +1008,20 @@ same. The per-step arithmetic now covers four values and the front
 uniform grows by 16 bytes. The base channel alone supplies the
 ground return used to light clouds from below.
 
+At sunset a long ray through a gap under a cloud can meet the same
+deck again beyond the tangent. The cloud lighting cache follows the
+curved path for extensive decks. Use the tangent as the lowest possible
+slope for sunlight still reaching that point. Limit vertical travel
+to 8% of the field height per step so a large distant step does not
+jump the full bank. Allow 40 taps instead of 13 for these paths,
+stopping at depth 42, the field top or the 300 km limit. Local
+fields keep their 13 taps. No extra light volume is needed.
+The view and sky use the [visible part of the solar disc](../ATMOSPHERE/DESIGN.md#environment-identity-and-products)
+at their three lighting heights and at the separate ice sample.
+The air lookup stays at one per height. A partially exposed disc
+adds a circular segment calculation. The shadow march still
+represents a single direction within the disc.
+
 ### Measuring the passage
 
 The [runner](../../CAPTURE.md#weather-comparison-runner) takes its schedule
