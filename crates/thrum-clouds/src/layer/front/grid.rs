@@ -81,16 +81,26 @@ impl Grid {
         air: [f32; 4],
         upper: [f32; 4],
     ) -> ShadowProfile {
-        if depth > 0. && air[3] == 0. && upper[3] == 0. {
-            ShadowProfile::Deck(self.low[1] + self.span[1])
+        let mixed = source.mixed_parcel_capacity() > 0;
+        if depth > 0. && !mixed && upper[3] == 0. {
+            return ShadowProfile::Deck(self.low[1] + self.span[1]);
+        }
+        let levels = self.shadow_levels(
+            source.has_cold_pool(),
+            depth,
+            source.deck_layers(),
+            air,
+            upper,
+        );
+        // Pick the mode by source. An empty instant between two
+        // pulses must not change the projection of the whole sky.
+        if mixed && !source.has_deck() {
+            ShadowProfile::Mixed {
+                top: levels[3],
+                ice: [upper[2] - upper[3], upper[2]],
+            }
         } else {
-            ShadowProfile::Heights(self.shadow_levels(
-                source.has_cold_pool(),
-                depth,
-                source.deck_layers(),
-                air,
-                upper,
-            ))
+            ShadowProfile::Heights(levels)
         }
     }
 
@@ -436,8 +446,7 @@ impl Bins {
 
 pub(super) fn shader() -> String {
     format!(
-        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}{}",
-        MixedLayer::PERIOD,
+        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}{}",
         super::optics::shader(),
         include_str!("params.wgsl")
     )
@@ -483,13 +492,15 @@ fn receivers(
     )
 }
 
-/// Fixed heights separate several independent layers. A single
-/// deck instead needs resolution through its local top and bottom.
-/// Positive first height distinguishes the two in FrontParams.
+/// The first lane of FrontParams is a positive sample height,
+/// zero for a centred section or negative for a section weighted
+/// towards the lower tenth of the column. The latter reserves the
+/// fourth channel of the texture for independent upper ice.
 #[derive(Clone, Copy)]
 pub(super) enum ShadowProfile {
     Heights([f32; 4]),
     Deck(f32),
+    Mixed { top: f32, ice: [f32; 2] },
 }
 
 impl ShadowProfile {
@@ -497,6 +508,7 @@ impl ShadowProfile {
         match self {
             Self::Heights(levels) => levels,
             Self::Deck(top) => [0., 0., 0., top],
+            Self::Mixed { top, ice } => [-0.1 * top, ice[0], ice[1], top],
         }
     }
 }
@@ -512,7 +524,7 @@ pub(super) fn sunlight(
 ) -> ([f32; 4], f32, thrum_render::atmosphere::GpuSunMapping) {
     use thrum_render::atmosphere::GpuSunMapping;
     let [sx, sy, sz] = sun;
-    let section = matches!(profile, ShadowProfile::Deck(_));
+    let section = !matches!(profile, ShadowProfile::Heights(_));
     let (receiver, bend) = if section {
         // Keep the entire footprint around the observer. The section
         // incorporates the slant, including rays missing the datum.
@@ -532,10 +544,13 @@ pub(super) fn sunlight(
         receivers(camera, y, sun, size, broad_top)
     };
     let width = receiver[2];
-    // A spherical deck remains in the Sun path after the datum's
-    // sunset. Fade only after the highest point in the sampled air
-    // region also enters the planet's shadow.
-    let validity = if let Some(top) = broad_top {
+    // A section has a well-defined horizontal ray. Keep its shade
+    // through sunset. Planet occlusion belongs to the atmosphere.
+    let limit = match profile {
+        ShadowProfile::Mixed { top, .. } => Some(top),
+        _ => broad_top,
+    };
+    let validity = if let Some(top) = limit {
         let r = thrum_render::atmosphere::PLANET_RADIUS_METRES;
         let horizon = (top * 2. / r).sqrt() + 32_000. / r;
         ((sy + horizon) * 25. + 1.).clamp(0., 1.)
@@ -545,7 +560,7 @@ pub(super) fn sunlight(
     // At the sunward crossing the local Sun sine is positive even
     // when it is below the observer's tangent. The volume uses this
     // slope to set its sampling rate. Zero means no eligible path.
-    let slope = if broad_top.is_some() {
+    let slope = if limit.is_some() {
         sy.abs().max(f32::EPSILON)
     } else {
         sy
@@ -747,6 +762,26 @@ mod tests {
                     wind: [-4., 12.],
                 })
                 .unwrap();
+            // The chosen section survives an instant with no
+            // active thermals. Keep the upper ice boundaries at
+            // their absolute heights even when the datum is high.
+            let grid = Grid::new(&layer);
+            let upper = [0., 0., 10200., 1600.];
+            for air in [[0.; 4], [0., 0., 3200., 1. / 800.]] {
+                let profile = grid.shadow_profile(&layer, 0., air, upper);
+                for sine in [-0.01_f32, 0., 0.005, 0.5] {
+                    let ray = [0., sine, (1. - sine * sine).sqrt()];
+                    let (_, valid, map) =
+                        sunlight([0., 2100., 0.], 1700., ray, 256, None, profile, true);
+                    assert!((valid - 1.).abs() <= f32::EPSILON);
+                    assert!(map.path_border[1] > 0.);
+                    assert!((map.middle[0] - sine).abs() <= f32::EPSILON);
+                    assert!((map.far[2] - 2.).abs() <= f32::EPSILON);
+                    assert!(map.near[0] < 1700.);
+                    assert!((map.near[1] - 10300.).abs() < 0.01);
+                    assert!((map.near[2] - 11900.).abs() < 0.01);
+                }
+            }
             let space = Capacity::for_source(&layer);
             assert!(space.sources <= MixedLayer::MAX_PARCELS);
             if depth <= 300. {

@@ -9,9 +9,13 @@ struct CloudSection {
     base: f32,
     span: f32,
     bend: f32,
+    pivot: vec2<f32>,
+    spread: vec2<f32>,
+    lower: vec2<f32>,
+    extent: vec2<f32>,
 };
 
-fn cloud_section(sun:vec3<f32>, width:f32, top:f32, bend:f32) -> CloudSection {
+fn cloud_section(sun:vec3<f32>, width:f32, top:f32, bend:f32, focus:f32) -> CloudSection {
     let c=length(sun.xz);
     let s=sun.y;
     var axis=vec2(1.0,0.0);
@@ -20,20 +24,27 @@ fn cloud_section(sun:vec3<f32>, width:f32, top:f32, bend:f32) -> CloudSection {
     // Leave room for a ray across the entire patch, the drop
     // of the surface at its edge and a margin below the datum.
     let base=abs(s)*half_width+c*(bend*half_width*half_width+80.0);
+    let span=2.0*base+c*top;
+    // A tall field needs more samples around the lower, mixed
+    // layer. Shift only the vertical focus. Keep both ends fixed.
+    let mixed=focus>0.0;
+    let pivot=vec2(0.5,select(0.5,(base+c*focus)/span,mixed));
+    let spread=vec2(1.0/6.0,select(1.0/6.0,0.125,mixed));
+    let lower=pivot/(pivot+spread);
+    let extent=lower+(1.0-pivot)/(1.0-pivot+spread);
     return CloudSection(vec2(-axis.y,axis.x),axis,vec2(c,s),
-                        width,base,2.0*base+c*top,bend);
+                        width,base,span,bend,pivot,spread,lower,extent);
 }
 
-// A fourfold increase in linear resolution around the centre.
-// Match the inverse in the shadow producer at every texel centre.
-const CLOUD_CENTRE=0.25;
-fn cloud_uv(coord:vec2<f32>)->vec2<f32>{
-    let d=2.0*coord-1.0;
-    return 0.5+0.5*d/(CLOUD_CENTRE+(1.0-CLOUD_CENTRE)*abs(d));
+// Normalise d/(a+|d|) over the section. A symmetric axis with
+// a=1/6 has four times the average resolution at its centre.
+fn cloud_uv(section:CloudSection,coord:vec2<f32>)->vec2<f32>{
+    let d=coord-section.pivot;
+    return (section.lower+d/(section.spread+abs(d)))/section.extent;
 }
-fn cloud_coord(uv:vec2<f32>)->vec2<f32>{
-    let d=2.0*uv-1.0;
-    return 0.5+0.5*CLOUD_CENTRE*d/(1.0-(1.0-CLOUD_CENTRE)*abs(d));
+fn cloud_coord(section:CloudSection,uv:vec2<f32>)->vec2<f32>{
+    let d=uv*section.extent-section.lower;
+    return section.pivot+section.spread*d/(1.0-abs(d));
 }
 
 fn cloud_project(section:CloudSection,p:vec3<f32>)->vec3<f32>{

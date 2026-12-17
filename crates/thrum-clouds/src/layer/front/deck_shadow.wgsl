@@ -3,7 +3,7 @@
 // the dense part of a roll between fixed height samples.
 fn deck_section() -> CloudSection {
     let curve=select(0.0,PLANET_BEND,storm.overturn.w>0.0);
-    return cloud_section(storm.sun.xyz,storm.receiver.z,storm.levels.w,curve);
+    return cloud_section(storm.sun.xyz,storm.receiver.z,storm.levels.w,curve,-storm.levels.x);
 }
 fn section_centre()->vec3<f32>{
     let xz=storm.receiver.xy+0.5*storm.receiver.z;
@@ -49,10 +49,51 @@ fn deck_distance(q:f32,k:f32)->f32{
     return q*(1.0+k*abs(q));
 }
 
-fn deck_shadow(uv:vec2<f32>)->vec3<f32>{
-    if storm.sun.w<=0.0 {return vec3(0.0);}
+fn deposit_segment(moments:vec3<f32>,edge:f32,width:f32,sigma:f32)->vec3<f32>{
+    if sigma<=0.0 {return moments;}
+    // Retain only the sunward part of the final segment. Integrate
+    // both moments over its width, including within-step variance.
+    let used=min(width,(12.0-moments.x)/sigma);
+    let z=(edge-0.5*used)*CLOUD_TRAVEL;
+    let w=used*CLOUD_TRAVEL;
+    return moments+sigma*used*vec3(1.0,z,z*z+w*w/12.0);
+}
+
+// A finite deep field and the surrounding mixed layer can leave a
+// gap on the ray. Skip it before distributing steps over the union.
+// Travel is relative to the section, including the side behind it.
+fn mixed_shadow(origin:vec3<f32>,ray:vec3<f32>,count:u32)->vec4<f32>{
+    let before=0.5*storm.receiver.z;
+    let start=origin-before*ray;
+    let hit=intervals(start,ray,storm,storm.span.w+before)-before;
+    let gap=max(0.0,hit.w-hit.z);
+    let span=hit.y-hit.x-gap;
+    let stride=span/f32(count);
+    // On a long grazing ray the nominal stride can jump clear
+    // over a shallow head. Approach the horizontal voxel spacing,
+    // with an upper bound on the extra work.
+    let cell=storm.overturn.x/f32(textureDimensions(air_mass).x);
+    let step=max(stride/2.0,min(stride,cell));
+    var moments=vec3(0.0);
+    for(var i=0u;i<count*2u && step>0.0 && moments.x<12.0;i++){
+        let at=hit.y-gap-f32(i)*step;
+        let width=min(step,at-hit.x);
+        if width<=0.0 {break;}
+        let centre=at-0.5*width;
+        let distance=select(centre,centre+gap,centre>=hit.z);
+        let sigma=field_sigma(origin+ray*distance);
+        moments=deposit_segment(moments,distance+0.5*width,width,sigma);
+    }
+    // A separate ice layer must not bridge the clear air above
+    // a thermal. Retain its own depth in the remaining channel.
+    let ice=ice_shadow(start,4u+2u*u32(storm.detail.w),before);
+    return vec4(moments,ice);
+}
+
+fn section_shadow(uv:vec2<f32>)->vec4<f32>{
+    if storm.sun.w<=0.0 {return vec4(0.0);}
     let section=deck_section();
-    let coord=cloud_coord(uv);
+    let coord=cloud_coord(section,uv);
     let u=(coord.x-0.5)*section.width;
     let v=coord.y*section.span-section.base;
     let c=section.slope.x;
@@ -65,9 +106,13 @@ fn deck_shadow(uv:vec2<f32>)->vec3<f32>{
     let origin=vec3(xz.x,h,xz.y);
     let ray=vec3(storm.sun.x,s+2.0*section.bend*r*c,storm.sun.z);
     let curve=section.bend*c*c;
-    let clip=deck_segment(origin,ray,curve);
-    if clip.x>=clip.y {return vec3(0.0);}
     var count=select(40u,64u,storm.detail.w>=2.0);
+    if storm.levels.x<0.0 {
+        if storm.detail.w>2.0 {count=96u;}
+        return mixed_shadow(origin,ray,count)*storm.sun.w;
+    }
+    let clip=deck_segment(origin,ray,curve);
+    if clip.x>=clip.y {return vec4(0.0);}
     var k=0.0;
     if storm.overturn.w>0.0 {
         if storm.detail.w>2.0 {count=96u;}
@@ -82,16 +127,8 @@ fn deck_shadow(uv:vec2<f32>)->vec3<f32>{
         let step=max(0.0,last-next);
         let p=along_ray(origin,ray,0.5*(last+next),curve);
         let sigma=coarse_sigma(textureSampleLevel(bank,linear_clamp,frontal_uv(p,storm),0.0).rgb);
-        if sigma>0.0 {
-            // At depth twelve retain only the sunward part of
-            // the final segment. Integrate both moments over its
-            // actual width, including the within-step variance.
-            let width=min(step,(12.0-moments.x)/sigma);
-            let z=(last-0.5*width)*CLOUD_TRAVEL;
-            let w=width*CLOUD_TRAVEL;
-            moments+=sigma*width*vec3(1.0,z,z*z+w*w/12.0);
-        }
+        moments=deposit_segment(moments,last,step,sigma);
         last=next;
     }
-    return moments*storm.sun.w;
+    return vec4(moments*storm.sun.w,0.0);
 }

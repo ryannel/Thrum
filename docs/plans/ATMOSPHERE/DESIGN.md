@@ -418,6 +418,10 @@ path slope used to space aerial samples remains positive through
 the horizon on a curved deck. One filtered lookup gives the remaining
 depth by matching a uniform interval to the moments. Apply the same
 upper cutoff, border blend, ground replacement and single cloud factor.
+A tall section can focus the vertical sampling nearer to the surface
+and project its border onto the same section. Its fourth channel holds
+the optical depth of independent ice between the two supplied heights.
+Add the part above the receiver before applying the cloud factor.
 
 For lighting a cloud sample at twilight the far environment also
 offers a finite solar disc. Clip a uniformly bright disc against the

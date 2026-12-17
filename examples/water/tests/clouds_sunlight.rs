@@ -19,6 +19,10 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
         ("ridge.at180", 0.08),
         ("streets.at1110", 0.10),
         ("streets.solar.at1980", 0.08),
+        // The near ray meets a shallow thermal 38 km offshore,
+        // then at the end of the daytime run a fading storm stem.
+        ("squall.solar.at780", 0.15),
+        ("squall.at1800", 0.14),
     ] {
         let take = name.parse::<Passage>().expect("weather passage");
         let survey = take.survey().expect("positions");

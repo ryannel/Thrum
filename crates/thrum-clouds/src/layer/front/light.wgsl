@@ -11,9 +11,9 @@
 
 @group(0) @binding(9) var ice_heads: texture_2d<f32>;
 
-fn ice_shadow(point:vec3<f32>, count:u32) -> f32 {
+fn ice_shadow(point:vec3<f32>, count:u32, before:f32) -> f32 {
     if storm.lag.z<=0.0 || storm.sun.y<=0.0 {return 0.0;}
-    let clip=ice_interval(point,storm.sun.xyz,storm,storm.span.w);
+    let clip=ice_interval(point,storm.sun.xyz,storm,storm.span.w+before);
     if clip.x>=clip.y {return 0.0;}
     let step=(clip.y-clip.x)/f32(count);
     let width=step*storm.sun.y/storm.upper.w;
@@ -21,7 +21,7 @@ fn ice_shadow(point:vec3<f32>, count:u32) -> f32 {
     for(var i=0u;i<count;i++){
         let at=clip.x+(f32(i)+0.5)*step;
         let release=ice_origin(point+storm.sun.xyz*at,storm);
-        weight+=ice_density(release,at,width,storm,ice_heads,periodic_filter);
+        weight+=ice_density(release,at-before,width,storm,ice_heads,periodic_filter);
     }
     return weight*step*storm.lag.z/storm.upper.w;
 }
@@ -39,8 +39,14 @@ fn field_sigma(point:vec3<f32>)->f32{
     var values=textureSampleLevel(bank,linear_clamp,cells,0.0).rgb;
     let uv=air_uv(point,storm);
     if uv.y>0.0 && uv.y<1.0 {
-        let water=textureSampleLevel(air_mass,periodic_filter,uv,0.0).r;
-        values.x=max(values.x,water);
+        // For a parabola a-b*x² the linear interpolant at fraction
+        // f falls short by b*f*(1-f). This is exact within one
+        // uncut support at constant floor fade. Near a boundary the
+        // filtered coefficients damp the correction towards zero.
+        let thermal=textureSampleLevel(air_mass,periodic_filter,uv,0.0);
+        let f=fract(uv*vec3<f32>(textureDimensions(air_mass))-0.5);
+        let water=thermal.x+dot(f*(1.0-f),thermal.yzw);
+        values.x=max(values.x,saturate(water));
     }
     return coarse_sigma(values);
 }
@@ -141,12 +147,14 @@ fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
     let footprint=point.xz+side*point.y;
     var edge=0.0;
     var tau=0.0;
-    if storm.levels.x==0.0 {
+    if storm.levels.x<=0.0 {
         let local=footprint-section_centre().xz;
-        let ray=cloud_project(deck_section(),vec3(local.x,0.0,local.y));
+        let section=deck_section();
+        let ray=cloud_project(section,vec3(local.x,0.0,local.y));
         edge=max(abs(ray.x-0.5),abs(ray.y-0.5));
-        let uv=cloud_uv(saturate(ray.xy));
-        tau=cloud_remaining(textureSampleLevel(ground_depth,linear_clamp,uv,0.0).rgb,ray.z);
+        let uv=cloud_uv(section,saturate(ray.xy));
+        let sample=textureSampleLevel(ground_depth,linear_clamp,uv,0.0);
+        tau=cloud_remaining(sample.rgb,ray.z)+sample.a;
     } else {
         let n=storm.direction.xy;
         let world=storm.origin.xz+vec2(n.y,-n.x)*footprint.x+n*footprint.y;
@@ -200,7 +208,7 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     if mass>0.0 {
         let tau=towards_light(point,storm.sun.xyz);
         var high=0.0;
-        if tau<42.0 {high=ice_shadow(point,3u);}
+        if tau<42.0 {high=ice_shadow(point,3u,0.0);}
         beam=exp(-BEAM_RATE*(tau+high));
         access=sky_access(point);
     }
@@ -217,9 +225,9 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
 fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=textureDimensions(shadow_field);
     if any(id.xy>=size) {return;}
-    if storm.levels.x==0.0 {
+    if storm.levels.x<=0.0 {
         let uv=(vec2<f32>(id.xy)+0.5)/vec2<f32>(size);
-        textureStore(shadow_field,id.xy,vec4(deck_shadow(uv),0.0));
+        textureStore(shadow_field,id.xy,section_shadow(uv));
         return;
     }
     let xz=storm.receiver.xy+(vec2<f32>(id.xy)+0.5)*(storm.receiver.z/vec2<f32>(size));
@@ -229,7 +237,7 @@ fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
     // The true Sun and the planet's shadow still come from the air.
     var ray=storm.sun.xyz;
     if storm.overturn.w>0.0 {ray.y=abs(ray.y);}
-    let bounds=intervals(origin,ray,storm);
+    let bounds=intervals(origin,ray,storm,storm.span.w);
     // Four receivers, one ray. March towards the surface so an
     // opaque bank below a high receiver cannot terminate its path.
     let starts=vec4(0.0,storm.levels.xyz);
@@ -253,7 +261,7 @@ fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
         // layer. Resolve it once per shadow texel, outside the two
         // lighting volumes. Keep the count fixed as the Sun moves.
         let count=4u+2u*u32(storm.detail.w);
-        tau+=fraction*ice_shadow(origin,count);
+        tau+=fraction*ice_shadow(origin,count,0.0);
     }
     textureStore(shadow_field,id.xy,tau*storm.sun.w);
 }

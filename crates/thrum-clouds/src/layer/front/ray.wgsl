@@ -94,7 +94,7 @@ fn neighbor_mass(flow:vec3<f32>, uvw:vec3<f32>, offset:vec3<f32>,
 fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coarse:bool) -> Passage {
     let origin=frontal_position(camera,storm);
     let ray=frontal_direction(direction,storm);
-    let bounds=intervals(origin,ray,storm);
+    let bounds=intervals(origin,ray,storm,storm.span.w);
     let bend=ray_bend(ray,storm);
     let end=min(limit,bounds.y);
     var total=Passage(vec3(0.0),1.0,0.0,0.0,0.0);

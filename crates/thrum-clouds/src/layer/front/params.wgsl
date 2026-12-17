@@ -16,7 +16,7 @@ struct FrontParams {
     overturn: vec4<f32>,  // mixed period, deck turbulence, layer count, linear radius
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // active bank bounds, first w = path scale
-    levels: vec4<f32>, // profile heights above datum, or (0,0,0,ceiling) for a deck section
+    levels: vec4<f32>, // heights, or (-focus, ice base, ice top, ceiling) for a section
 }
 // The same sheared column is used for viewing and for attenuation of
 // sunlight. Sample a crystal's release point at its earlier release time.
@@ -109,8 +109,8 @@ fn box_interval(origin:vec3<f32>,ray:vec3<f32>,lo:vec3<f32>,hi:vec3<f32>,limit:f
     let leave=max(a,b);
     return vec2(max(0.0,max(enter.x,max(enter.y,enter.z))),min(limit,min(leave.x,min(leave.y,leave.z))));
 }
-fn front_interval(origin: vec3<f32>, ray: vec3<f32>, field: FrontParams) -> vec2<f32> {
-    var end=field.span.w;
+fn front_interval(origin: vec3<f32>, ray: vec3<f32>, field: FrontParams,limit:f32) -> vec2<f32> {
+    var end=limit;
     let bend=ray_bend(ray,field);
     let h=field.minimum.y+field.span.y-origin.y;
     if bend>0.0 && ray.y>=0.0 && h>0.0 {
@@ -143,13 +143,13 @@ fn air_segment(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams,limit:f32)->vec2
     let leave=(field.air.z+1.0/field.air.w-origin.y)*inv;
     return vec2(max(0.0,min(at,leave)),min(limit,max(at,leave)));
 }
-fn intervals(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams)->vec4<f32>{
-    var deep=front_interval(origin,ray,field);
-    if field.minimum.w==0.0 || deep.x>=deep.y {deep=vec2(field.span.w,0.0);}
+fn intervals(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams,limit:f32)->vec4<f32>{
+    var deep=front_interval(origin,ray,field,limit);
+    if field.minimum.w==0.0 || deep.x>=deep.y {deep=vec2(limit,0.0);}
     // The period sets the size of the repeating lattice. A ray
     // from the datum may first meet the layer beyond one period.
-    var air=air_segment(origin,ray,field,field.span.w);
-    if air.x>=air.y {air=vec2(field.span.w,0.0);}
+    var air=air_segment(origin,ray,field,limit);
+    if air.x>=air.y {air=vec2(limit,0.0);}
     // First hit, final exit, and the empty interval between the two
     // ranges if disjoint. A single interval has no gap before its end.
     if deep.y==0.0 {return vec4(air,air.y,air.y);}

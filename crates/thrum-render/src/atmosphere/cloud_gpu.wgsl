@@ -31,13 +31,25 @@ fn cloud_plane_factor(world_point:vec3<f32>)->f32 {
         let span=cloud_field.region.z-cloud_field.region.x;
         let xz=world_point.xz-0.5*(cloud_field.region.zw+cloud_field.region.xy);
         let sun=vec3(direction.x,cloud_field.middle.x,direction.z);
-        let section=cloud_section(sun,span,ceiling-cloud_field.plane_drift.x,cloud_field.far.w);
+        let focus=cloud_field.plane_drift.x-cloud_field.near.x;
+        let section=cloud_section(sun,span,ceiling-cloud_field.plane_drift.x,cloud_field.far.w,focus);
         let ray=cloud_project(section,vec3(xz.x,rise,xz.y));
-        let uv=cloud_uv(saturate(ray.xy));
-        let moments=textureSampleLevel(cloud_optical_depth,aerial_sampler,uv,0.0).rgb;
-        let edge=min(ray.xy,1.0-ray.xy)*span;
-        let weight=smoothstep(0.0,max(0.001,cloud_field.path_border.w),min(edge.x,edge.y));
-        return mix(exp(-max(0.0,cloud_field.far.x)),exp(-cloud_remaining(moments,ray.z)),weight);
+        let uv=cloud_uv(section,saturate(ray.xy));
+        let moments=textureSampleLevel(cloud_optical_depth,aerial_sampler,uv,0.0);
+        let border=max(0.001,cloud_field.path_border.w);
+        var margin=vec2(border/span);
+        var tau=cloud_remaining(moments.rgb,ray.z);
+        if focus>0.0 {
+            // Project the border as well as the ray. A fixed fraction
+            // of a tall section would fade a low Sun at the eye.
+            margin.y=(border*abs(sun.y)+80.0*section.slope.x)/section.span;
+            let ice=cloud_field.near.yz;
+            let above=saturate((ice.y-world_point.y)/max(1.0,ice.y-ice.x));
+            tau+=moments.a*above;
+        }
+        let edge=min(ray.xy,1.0-ray.xy)/margin;
+        let weight=smoothstep(0.0,1.0,min(edge.x,edge.y));
+        return mix(exp(-max(0.0,cloud_field.far.x)),exp(-tau),weight);
     }
     var distance=0.0;
     let bend=cloud_field.far.w;

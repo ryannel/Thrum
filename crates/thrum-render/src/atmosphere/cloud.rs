@@ -15,7 +15,7 @@ const CLOUD_FIELD_BYTES: usize = size_of::<CloudField>();
 /// first three heights of `near`. Depth at the last height is zero.
 /// The successive heights must increase. All five points share one ray.
 ///
-/// A deck with no independent upper source may instead set `far[2] = 2`.
+/// A deck or a mixed layer can set `far[2] = 2`.
 /// Project onto the section normal to the Sun through the region centre.
 /// RGB holds depth and its first two unnormalised moments in units of
 /// 10 km of travel. `near[3]` is the world ceiling, `middle[0]` the signed
@@ -23,6 +23,10 @@ const CLOUD_FIELD_BYTES: usize = size_of::<CloudField>();
 /// The path direction retains the positive slope used for aerial sampling.
 /// The section uses [`super::GPU_CLOUD_SECTION_SHADER_SOURCE`] both ways.
 /// Its region follows the observer with zero plane displacement.
+/// A centred section sets `near[0]` to the datum. In a tall section
+/// `near[0]` is the datum minus the focus height. The last channel
+/// holds separate ice depth between `near[1]` and `near[2]` in world
+/// metres. Equal heights indicate no separate ice.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuSunMapping {

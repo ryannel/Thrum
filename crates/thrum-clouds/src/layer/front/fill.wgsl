@@ -26,23 +26,25 @@ fn thermal(id:vec3<u32>,size:vec3<u32>){
     let stop=bins[i+1u];
     let point=air_point((vec3<f32>(id)+0.5)/vec3<f32>(size),storm);
     var amount=0.0;
+    var curvature=vec3(0.0);
+    let extent=vec3(storm.overturn.x,1.0/max(1e-8,storm.air.w),storm.overturn.x)/vec3<f32>(size);
     for (var k=bins[i]; k<stop; k++){
         let p=parcels[bins[k]];
         let raw=point-p.centre.xyz;
         let delta=raw.xz-storm.overturn.x*round(raw.xz/storm.overturn.x);
         let v=vec3(delta.x,raw.y,delta.y)*p.inverse.xyz;
         let base=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
-        amount=max(amount,p.composition.x*base*max(0.0,1.0-dot(v,v)));
+        let peak=p.composition.x*base;
+        let here=peak*max(0.0,1.0-dot(v,v));
+        if here>amount {
+            let span=extent*p.inverse.xyz;
+            curvature=peak*span*span;
+            amount=here;
+        }
     }
-    if amount>0.0 {
-        // Both horizontal erosion wavelengths divide the period exactly.
-        let flow=point-vec3(0.0,storm.lift.z,0.0);
-        let head=textureSampleLevel(billows,periodic_filter,flow*(3.0/storm.overturn.x),0.0);
-        let tuft=textureSampleLevel(billows,periodic_filter,(flow+690.0*(storm.overturn.x/AIR_WIDTH)*(head.agb-0.5))*(6.0/storm.overturn.x),0.0);
-        let curl=0.52*head.r+0.48*tuft.a;
-        amount=clamp(amount+smoothstep(0.0,0.21,amount)*(curl-0.50)*0.82,0.0,1.0);
-    }
-    textureStore(air_mass,id,vec4(amount,0.0,0.0,0.0));
+    // The strongest thermal supplies the quadratic coefficient
+    // of each axis in voxel units. The view adds finer billows.
+    textureStore(air_mass,id,vec4(amount,curvature));
 }
 
 // The continuous outflow of IceSpread::profile. Solve directly for
@@ -111,10 +113,10 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
             mixture=max(mixture,local);
         }
     }
-    // Deform the bulk density once so that the cast shadow and interior
-    // lighting see the same broad shapes as the view. Keep the floor and
-    // support of every constituent. Air without condensate stays clear.
-    if mixture.x>0.0 {
+    // A front with a resolved mixed layer already contains the
+    // local gusts and separate thermals. A second broad displacement
+    // can erase the dying stems. Keep the finer variation in the view.
+    if mixture.x>0.0 && storm.levels.x>=0.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/(18400.0*path_scale(storm)),0.0);
         let variation=0.6*mass.r+0.4*mass.a-0.50;

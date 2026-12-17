@@ -1101,8 +1101,9 @@ deck got full sunlight while its foot was dark. The front supplies
 with a sunlight field. Both forms use the same RGBA16F texture and
 one filtered lookup. Neither changes the committed weather.
 
-**Several sources.** Use four cumulative depths along one true Sun ray
-for convective cells, a mixed layer or independently moving ice. Trace downward
+**A height profile.** Use four cumulative depths along one true Sun ray
+for a storm without surrounding thermals, an ice veil alone or a lifted
+sheet under separate ice. Trace downward
 through the same cloud grids as the view. Count the part of a step
 above each height. Stop early only after the deepest path reaches
 optical depth 12. Ice from the independent upper supply adds its
@@ -1113,7 +1114,8 @@ A Metal receiver test draws through the scenery bindings and reads
 the submitted linear light factor at the near and far landmarks.
 Compare with a 15 m midpoint integral of the CPU weather, both under
 the travelling veil and on the pass under two independently moving layers.
-Also check the ridge, marine rolls and sunset through a long bank.
+Also check the ridge, marine rolls, sunset through a long bank, a
+shallow thermal 38 km offshore and the last stem in a passing storm.
 The volume deposit, detail and filtering still limit agreement with the
 continuous parcel shapes. Sharp edges need separate motion checks.
 
@@ -1163,6 +1165,37 @@ Allow 40 taps at Low and 64 at Medium. The higher settings take
 along the curved path as the weather grid becomes coarser. There is
 no second texture or pass. The extra cost is in these taps and the
 projection and variance arithmetic at the receivers.
+
+**Mixed layer and passing storms.** Use the same section for the
+mixed layer and any finite storm crossing it. The inputs decide the
+projection before the first active thermal. Focus its vertical sampling
+at one tenth of the column height. Project the border with the signed
+Sun direction so a tall column cannot make the coverage fade at the
+eye. Trace over the union of the two occupied ranges including the
+part behind the section. Skip any gap in that union. Keep the depth
+of independent high ice in the fourth channel, counting the fraction
+above the receiver separately. This avoids stretching the lower
+profile through the clear air above the thermals. Clumps inside
+the lower profile still share the single interval approximation.
+
+The mixed-layer source already resolves the large thermal heads.
+Keep the local gust on each deep parcel and the fine billows in the
+view. A second broad deformation of the combined bank could erase
+a shallow shadow or a dissolving stem. Store the coefficients of
+the strongest thermal's parabola in the three unused channels of
+the density texture. In each axis, linear interpolation of
+*a − b x²* at fraction *f* loses *b f (1−f)* for a unit voxel.
+Add this loss back for the optical probes. At a floor, intersection
+or edge the filtered coefficients approximate the local curvature.
+Small, clipped heads may still occupy only part of one voxel.
+
+The nominal count is 40, 64 or 96 from Low through High and above.
+A long path can take up to twice as many steps to approach one
+per horizontal voxel. An opaque path stops early. The receiver
+still reads the same texture once. The producer uses
+the existing density and lighting storage. Compare the extra
+arithmetic and longer storm paths against the saved bulk noise taps
+on the same device, with capture off.
 
 At sunset a long ray through a gap under a cloud can meet the same
 deck again beyond the tangent. The cloud lighting cache follows the
