@@ -504,7 +504,7 @@
         {
           "verdict": "fail",
           "commit": "2c3944f174bd28726f0f57a334a266490b231bc8",
-          "review": ".orchestrate/evidence/NPC/WP5-review.md",
+          "review": ".orchestrate/evidence/NPC/WP5-review-1.md",
           "items": {
             "WP5.1": "pass",
             "WP5.2": "pass",
@@ -536,6 +536,35 @@
             "turns": 1
           },
           "at": "2026-12-17T02:33:27Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "d5754fec7595a5cd1e7244166426f4314fd4d753",
+          "review": ".orchestrate/evidence/NPC/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "pass",
+            "WP5.8": "pass"
+          },
+          "summary": "WP5 passes. The earlier Must Fix on `WP5.7` is resolved: the walker now descends behind `boulder[10]` and `boulder[9]` with `96` blocked sight rays and zero sightings before stepping into open view north of the herd at tick `1209`, the nearest north-facing animals bolt first followed by the rest across `0.93 s`, all `18` animals flee south away from the walker as one group (`0` animal-ticks running toward the walker, `0` stragglers beside him), and the herd holds in the southern meadow after his departure until percept memory expires at tick `1947` before drifting back to the riverbank. My own four `1280x720` Mac Metal T2 realtime sequences (normal afternoon, low sun at `17.36h`, and wide valley distance), `10 fps` onset strips, full-valley CPU probe, and touched Nextest suites confirm that `WP5.7` passes alongside `WP5.1`\u2013`WP5.6` and `WP5.8`.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24093334,
+            "output": 33960,
+            "turns": 1
+          },
+          "at": "2026-12-17T04:21:47Z"
         }
       ],
       "authorised": {
@@ -564,6 +593,13 @@
           "output": 686237,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d5754fec7595a5cd1e7244166426f4314fd4d753",
+        "review": ".orchestrate/evidence/NPC/WP5-review.md",
+        "checked": "6d9abcf6a82b0a6df6123ecc2db25ebf8afc7ebb",
+        "at": "2026-12-17T04:21:47Z"
       }
     },
     "WP6": {

@@ -1263,7 +1263,7 @@
     {
       "id": "WP5",
       "name": "A character sees and hears a walker, remembers where it went and forgets in time",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness for senses and memory: what is sensed, when and at what cost in rays is the same on every device. In the valley the herd notices a walker as deer notice the player in Red Dead Redemption 2: the ones that can see it first, the herd bolting together, and calm returning only after a while.",
       "items": [
         {
@@ -1426,7 +1426,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "Reworked walker approach, sight-ray height, and rally placement so boulder[10]/boulder[9] physically occlude sight during approach (96 blocked rays, 0 sightings before emergence at tick 1209) and all 18 deer flee south as one group away from the walker with zero animals running toward/through the walker and zero stragglers (ran_toward_walker=0 vs 811 in round 1; staggered onset ticks 1208..1264; full 18/18 memory hold after walker leaves; calm_tick=1947; calm staggered return to riverbank). Verified via 4 complete 24s Mac Metal T2 realtime 1280x720 captures from above and across the river (.orchestrate/evidence/NPC/WP5/rework/valley/), full-timeline contact sheets and native keyframes inspected point-by-point in .orchestrate/evidence/NPC/WP5/rework/inspect-mac.md, corroborated by headless trace .orchestrate/evidence/NPC/WP5/rework/probe_walker.txt.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP5-review.md"
         },
         {
@@ -1453,14 +1453,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Valley herd sights the walker uphill before he reaches the boulders, southern animals sprint toward and into the oncoming walker to reach northern-only rally spots, and three southern stragglers linger beside him instead of fleeing with the group",
-          "item": "WP5.7",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP12",
