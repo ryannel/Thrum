@@ -433,13 +433,15 @@ impl DeviceCapabilities {
     pub(crate) fn resolve_ray_structure(&self, requested: bool) -> RayStructureSelection {
         if !requested {
             RayStructureSelection::NotRequested
-        } else if self.recipe != Ok(Recipe::AppleTile) {
-            RayStructureSelection::UnsupportedRecipe
         } else if !self
             .features
             .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
         {
+            // A device that cannot trace names that first: it is why the launch kept
+            // the recipe of a launch with no ray selection.
             RayStructureSelection::MissingRayQuery
+        } else if self.recipe != Ok(Recipe::AppleTile) {
+            RayStructureSelection::UnsupportedRecipe
         } else {
             RayStructureSelection::Enabled
         }

@@ -231,7 +231,7 @@ fn screen_occlusion_gpu_draws_contact_and_preserves_open_ground() {
     );
     assert_eq!(
         on.prepared.ambient_occlusion_selection().fallback,
-        Some(RayStructureSelection::UnsupportedRecipe)
+        Some(RayStructureSelection::MissingRayQuery)
     );
     assert_eq!(on.frame(true), open, "first frame has no occlusion history");
     let settled = on.settled();

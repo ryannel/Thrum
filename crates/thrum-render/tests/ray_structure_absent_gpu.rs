@@ -176,13 +176,24 @@ mod metal {
                 .all(|usage| !usage.contains(wgpu::BufferUsages::BLAS_INPUT))
         );
 
-        for (device, queue, caps) in [
-            (&ordinary, &ordinary_queue, &ordinary_caps),
-            (&device, &queue, &caps),
+        // A device without ray queries names that first; one with them names the recipe.
+        for (device, queue, caps, refused) in [
+            (
+                &ordinary,
+                &ordinary_queue,
+                &ordinary_caps,
+                RayStructureSelection::MissingRayQuery,
+            ),
+            (
+                &device,
+                &queue,
+                &caps,
+                RayStructureSelection::UnsupportedRecipe,
+            ),
         ] {
             for (requested, selection) in [
                 (false, RayStructureSelection::NotRequested),
-                (true, RayStructureSelection::UnsupportedRecipe),
+                (true, refused),
             ] {
                 scene.ray_structure = requested;
                 let (prepared, target) = support::prepare(device, queue, caps, &scene);
