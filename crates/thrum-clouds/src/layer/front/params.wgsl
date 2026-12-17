@@ -114,8 +114,9 @@ fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
 
 // Saturation curve shared by the coarse lighting and the fine ray.
 // Thin margins mix out before the warmer, denser interior.
+const LIQUID_EDGE=0.112f;
 fn liquid_extinction(amount: f32) -> f32 {
-    return smoothstep(0.112,0.58,amount);
+    return smoothstep(LIQUID_EDGE,0.58,amount);
 }
 
 // Represent ice in units of the dense liquid optical coefficient.

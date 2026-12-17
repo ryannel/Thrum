@@ -49,8 +49,20 @@ fn sky_incident()->vec3<f32>{
     return (sky_ring(axis,0.21132486)+sky_ring(axis,0.78867513))*(1.0/6.0);
 }
 
+// Bound the largest possible density increase. The filtered billows
+// are unorm. For t in [0,1] the detail ramp t*t*(3-2*t) <= 3*t*t.
+// A future change to either ramp must keep the skipped interval clear.
+const EDGE_GAIN=1.15f;
+const EDGE_START=0.01f;
+const EDGE_END=0.34f;
+const BILLOW_BIAS=0.51f;
+const CLEAR_LIMIT=0.06f;
+const CLEAR_T=(CLEAR_LIMIT-EDGE_START)/(EDGE_END-EDGE_START);
+const_assert EDGE_START<CLEAR_LIMIT && CLEAR_LIMIT<EDGE_END;
+const_assert CLEAR_LIMIT+EDGE_GAIN*3.0*CLEAR_T*CLEAR_T*(1.0-BILLOW_BIAS)<LIQUID_EDGE;
+
 fn cloud_density(amount:f32, variation:f32, detail:f32)->f32{
-    return liquid_extinction(amount+detail*(variation-0.51));
+    return liquid_extinction(amount+detail*(variation-BILLOW_BIAS));
 }
 
 fn liquid_variation(large:f32, small:vec4<f32>)->f32{
@@ -163,37 +175,84 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let advance=mix(max(span,158.0),span,smoothstep(0.0,0.025,support));
         distance+=advance;
         if support<0.0005 {continue;}
-        let altitude=clamp(p.y/10500.0,0.0,1.0);
-        let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
-        let flow=select(advect_billows(p,storm),eddy,thermal);
-        // A trilinear tap covers two texels per axis. Match the variance
-        // of a box-filtered mip plus linear interpolation to the length
-        // of the integration segment and the pixel width in the other axes.
-        let width=at*width_per_metre;
-        let footprint=sqrt(span*span+2.0*width*width)/3.0;
-        let lod=max(vec2(0.0),log2(footprint*texels_per_metre));
-        let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
-        let uvw=flow+vec3(470.0,290.0,470.0)*(large.agb-0.5);
-        let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
-        let breakup=liquid_variation(large.r,small);
-        var liquid=field.r;
-        var frozen=0.0;
-        if !thermal && p.y>storm.phases.w && field.r>0.0 {
-            // Liquid towers can protrude through the spreading ice.
-            let parts=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0);
-            liquid=min(liquid,parts.r);
-            if parts.g>0.0 {
-                let extent=length(ice_axes(ray,storm.outflow.xy))*span;
-                let coverage=sqrt(extent*extent+2.0*width*width)/3.0;
-                let level=max(0.0,log2(coverage*texels_per_metre.y*(3120.0/3900.0)));
-                let strand=textureSampleLevel(billows,periodic_filter,ice_coordinates(p,storm)/3900.0,level);
-                frozen=ice_extinction(parts.g)*(1.0+1.3*(strand.r-0.52));
+        let solar=mix(mix(low_sun,mid_sun,clamp((p.y-550.0)/3150.0,0.0,1.0)),
+                      top_sun,clamp((p.y-3700.0)/7600.0,0.0,1.0));
+        let direct=min(1.0,field.g/support);
+        let sky_view=min(1.0,field.b/support);
+        var cloud_mass=0.0;
+        var ice=0.0;
+        var lit_cloud=vec3(0.0);
+        // Skip the liquid work in clear and rain-only samples.
+        // Never cull thin ice or change the rain step.
+        let can_freeze=!thermal && p.y>storm.phases.w && field.r>0.0;
+        if field.r>CLEAR_LIMIT || can_freeze {
+            let altitude=clamp(p.y/10500.0,0.0,1.0);
+            let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
+            let flow=select(advect_billows(p,storm),eddy,thermal);
+            // A trilinear tap covers two texels per axis. Match the variance
+            // of a box-filtered mip plus linear interpolation to the length
+            // of the integration segment and the pixel width in the other axes.
+            let width=at*width_per_metre;
+            let footprint=sqrt(span*span+2.0*width*width)/3.0;
+            let lod=max(vec2(0.0),log2(footprint*texels_per_metre));
+            let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
+            let uvw=flow+vec3(470.0,290.0,470.0)*(large.agb-0.5);
+            let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
+            let breakup=liquid_variation(large.r,small);
+            var liquid=field.r;
+            var frozen=0.0;
+            if can_freeze {
+                // Liquid towers can protrude through the spreading ice.
+                let parts=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0);
+                liquid=min(liquid,parts.r);
+                if parts.g>0.0 {
+                    let extent=length(ice_axes(ray,storm.outflow.xy))*span;
+                    let coverage=sqrt(extent*extent+2.0*width*width)/3.0;
+                    let level=max(0.0,log2(coverage*texels_per_metre.y*(3120.0/3900.0)));
+                    let strand=textureSampleLevel(billows,periodic_filter,ice_coordinates(p,storm)/3900.0,level);
+                    frozen=ice_extinction(parts.g)*(1.0+1.3*(strand.r-0.52));
+                }
             }
+            let detail=(EDGE_GAIN-0.61*smoothstep(0.40,0.80,liquid))
+                      *smoothstep(EDGE_START,EDGE_END,liquid);
+            let water_mass=cloud_density(liquid,breakup,detail);
+            cloud_mass=max(water_mass,frozen);
+            ice=frozen/max(1e-6,cloud_mass);
+            var beam_path=direct;
+            var skylight=sky_view;
+            var bounce=min(1.0,field.a/max(1e-6,field.r));
+            if !coarse && cloud_mass>0.001 && ice<0.999 {
+                // The broad calculation already includes the local column.
+                // Replace its optical thickness by the directed neighbour's
+                // value. This ratio is one in a homogeneous medium.
+                let sigma=0.009*(1.0-ice);
+                // Estimate unresolved diffuse attenuation about the mean of
+                // the filtered path density and the local water sample.
+                let broad=0.5*(liquid_extinction(liquid)+water_mass);
+                if direct>0.01 {
+                    let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,liquid,detail,large.r,lod);
+                    let delta=190.0*sigma*(toward-cloud_mass);
+                    beam_path=min(1.0,direct*exp(-0.15*delta));
+                }
+                let up=neighbor_mass(flow,uvw,vec3(0.0,117.5,0.0),liquid,detail,large.r,lod);
+                let down=neighbor_mass(flow,uvw,vec3(0.0,-84.0,0.0),liquid,detail,large.r,lod);
+                let top=0.67*235.0*sigma;
+                let bottom=0.67*168.0*sigma;
+                skylight=min(1.0,sky_view*exp(top*(broad-up)));
+                bounce=min(1.0,bounce*exp(bottom*(broad-down)));
+            }
+            let beam=pow(beam_path,6.66667);
+            // Higher orders need a second scattering event before a
+            // photon escapes the thinning edge. Estimate that probability
+            // across a short path in the surrounding condensed water.
+            let escape=exp(-0.009*340.0*mix(liquid,water_mass,0.50));
+            let retention=1.0-escape*(1.0-ice);
+            let scattered=retention*(secondary*pow(beam_path,3.8)+diffuse*beam_path)
+                        +0.014*sqrt(beam_path);
+            lit_cloud=solar*(beam*phase+scattered)
+                        +ambient*(0.038+(0.48+0.34*retention)*skylight*sqrt(skylight)+0.035*altitude)
+                        +lower*(backscatter*bounce);
         }
-        let detail=(1.15-0.61*smoothstep(0.40,0.80,liquid))*smoothstep(0.01,0.34,liquid);
-        let water_mass=cloud_density(liquid,breakup,detail);
-        let cloud_mass=max(water_mass,frozen);
-        let ice=frozen/max(1e-6,cloud_mass);
         if rain>0.001 {
             // Follow the same sloping characteristic as the deposited
             // shaft. At every height recover the point of release.
@@ -216,44 +275,6 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         }
         let sigma=0.009*cloud_mass+RAIN_SIGMA*rain;
         if sigma<=0.0 { continue; }
-        let solar=mix(mix(low_sun,mid_sun,clamp((p.y-550.0)/3150.0,0.0,1.0)),
-                      top_sun,clamp((p.y-3700.0)/7600.0,0.0,1.0));
-        let direct=min(1.0,field.g/support);
-        let sky_view=min(1.0,field.b/support);
-        var beam_path=direct;
-        var skylight=sky_view;
-        var bounce=min(1.0,field.a/max(1e-6,field.r));
-        if !coarse && cloud_mass>0.001 && ice<0.999 {
-            // The broad calculation already includes the local column.
-            // Replace its optical thickness by the directed neighbour's
-            // value. This ratio is one in a homogeneous medium.
-            let sigma=0.009*(1.0-ice);
-            // Estimate unresolved diffuse attenuation about the mean of
-            // the filtered path density and the local water sample.
-            let broad=0.5*(liquid_extinction(liquid)+water_mass);
-            if direct>0.01 {
-                let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,liquid,detail,large.r,lod);
-                let delta=190.0*sigma*(toward-cloud_mass);
-                beam_path=min(1.0,direct*exp(-0.15*delta));
-            }
-            let up=neighbor_mass(flow,uvw,vec3(0.0,117.5,0.0),liquid,detail,large.r,lod);
-            let down=neighbor_mass(flow,uvw,vec3(0.0,-84.0,0.0),liquid,detail,large.r,lod);
-            let top=0.67*235.0*sigma;
-            let bottom=0.67*168.0*sigma;
-            skylight=min(1.0,sky_view*exp(top*(broad-up)));
-            bounce=min(1.0,bounce*exp(bottom*(broad-down)));
-        }
-        let beam=pow(beam_path,6.66667);
-        // Higher orders need a second scattering event before a
-        // photon escapes the thinning edge. Estimate that probability
-        // across a short path in the surrounding condensed water.
-        let escape=exp(-0.009*340.0*mix(liquid,water_mass,0.50));
-        let retention=1.0-escape*(1.0-ice);
-        let scattered=retention*(secondary*pow(beam_path,3.8)+diffuse*beam_path)
-                    +0.014*sqrt(beam_path);
-        let lit_cloud=solar*(beam*phase+scattered)
-                    +ambient*(0.038+(0.48+0.34*retention)*skylight*sqrt(skylight)+0.035*altitude)
-                    +lower*(backscatter*bounce);
         let lit_rain=ambient*(0.18+0.55*sky_view)+solar*phase*direct*0.42;
         let rain_share=clamp(RAIN_SIGMA*rain/sigma,0.0,1.0);
         let source=mix(lit_cloud,lit_rain,rain_share);

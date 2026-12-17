@@ -579,6 +579,18 @@ sample compare the extinction here with that along the Sun, up and down.
 Apply the change in optical depth to the cached beam, and a ratio of diffuse
 transmissions to the two hemispheres. The latter uses the mean of the filtered
 density and the current fine density as the reference for the short segment.
+After separating rain, bound the largest positive perturbation possible in
+the filtered liquid. For a liquid fraction at most 0.06 the detail ramp
+is at most 3 × (0.05 / 0.33)². Even with maximum noise the perturbed
+amount remains below the extinction threshold of 0.112. Assert this
+inequality at shader compilation. Skip both billow reads and the liquid
+lighting there unless ice can contribute. Keep the step length, the
+interpolated light paths for rain and the thin tail of ice. Compare the
+[open sea](../../../.orchestrate/evidence/CLOUDS/sky-16/rainlight-30.md)
+and [valley](../../../.orchestrate/evidence/CLOUDS/sky-16/shaft-30d.md)
+measurements with capture off. The trace saved time in rain. The dry
+results overlap.
+
 During the fall, mix smaller variations moving with the drops into the release pattern
 and reduce contrast with distance fallen. Long bright gaps traced back to the same
 opening at the top otherwise look like rays of sunlight.
