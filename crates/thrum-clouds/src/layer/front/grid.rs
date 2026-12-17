@@ -49,6 +49,57 @@ pub(super) struct Grid {
 }
 
 impl Grid {
+    /// Depth at zero is always retained for surface receivers. Use the
+    /// source bounds so passing a cloud or moving the eye never shifts
+    /// the intervals. Spend the shortest intervals where receivers cross
+    /// the bank and include the tops of independent higher layers.
+    pub(super) fn shadow_levels(
+        &self,
+        storm: bool,
+        depth: f32,
+        layers: u8,
+        air: [f32; 4],
+        upper: [f32; 4],
+    ) -> [f32; 4] {
+        let floor = self.low[1];
+        let ceiling = floor + self.span[1];
+        let middle = if air[3] > 0. {
+            air[2] + 1. / air[3]
+        } else {
+            0.
+        };
+        let base = upper[2] - upper[3];
+        let top = ceiling.max(middle).max(upper[2]).max(1.);
+        let mut heights = if storm {
+            // Reserve resolution for low shower shafts and the inflow base.
+            [0.05 * top, 0.15 * top, 0.4 * top, top]
+        } else if layers == 2 && depth > 0. {
+            // Cap, intervening air and lee wave.
+            [
+                floor + depth,
+                floor + 2. * depth,
+                ceiling - 1.5 * depth,
+                top,
+            ]
+        } else if depth > 0. {
+            [0.35 * depth, 0.85 * depth, ceiling.min(1.3 * depth), top]
+        } else if middle > 0. {
+            [air[2], middle, base, top]
+        } else {
+            [base, base + upper[3] / 3., base + 2. * upper[3] / 3., top]
+        };
+        // Preserve the clear layer below the ice when there is no
+        // independent deep volume. Fall back to ordered subdivisions
+        // when two supports overlap or a layer is absent.
+        if depth > 0. && upper[2] > ceiling {
+            heights[2] = ceiling;
+        }
+        if heights[0] <= 0. || heights.windows(2).any(|ab| ab[0] >= ab[1]) {
+            heights = [0.25 * top, 0.5 * top, 0.75 * top, top];
+        }
+        heights
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "finite, bounded sounding and wind range"
@@ -158,6 +209,7 @@ pub(super) struct Parameters {
     pub overturn: [f32; 4],
     pub lift: [f32; 4],
     pub occupied: [[f32; 4]; 2],
+    pub levels: [f32; 4],
 }
 
 /// Prefix offsets, a final sentinel, then masks for the storm and ordinary
@@ -390,6 +442,33 @@ mod tests {
     }
 
     #[test]
+    fn shadow_profiles_cover_the_column_and_resolve_low_cloud() {
+        let grid = |bottom: f32, top: f32| Grid {
+            low: [0., bottom, 0.],
+            span: [0., top - bottom, 0.],
+            period: 0.,
+        };
+        let empty = [0.; 4];
+        let ice = [0., 0., 10200., 1600.];
+        let bank = grid(-20., 92.).shadow_levels(false, 44., 1, empty, empty);
+        let storm = grid(-500., 14100.).shadow_levels(true, 0., 0, empty, ice);
+        let lens = grid(930., 6320.).shadow_levels(false, 1060., 2, empty, empty);
+        let veil = grid(-1., 1.).shadow_levels(false, 0., 0, empty, ice);
+        let crossings = grid(-1., 1.).shadow_levels(false, 0., 0, [0., 0., 4200., 1. / 690.], ice);
+        let rain = grid(-420., 4130.).shadow_levels(false, 3680., 1, empty, ice);
+        for heights in [bank, storm, lens, veil, crossings, rain] {
+            assert!(heights[0] > 0.);
+            assert!(heights.windows(2).all(|ab| ab[1] > ab[0]));
+        }
+        assert!(bank[1] < 44. && bank[2] > 44. && bank[3] >= 92.);
+        assert!(storm[0] < 800. && storm[1] > 1200. && storm[3] >= 14100.);
+        assert!(lens[0] < 2300. && lens[1] > 2300. && lens[3] >= 6320.);
+        assert!(veil[0] >= 8599. && veil[3] >= 10200.);
+        assert!(crossings[0] <= 4200. && crossings[1] >= 4890. && crossings[2] >= 8599.);
+        assert!(rain[2] >= 4130. && rain[3] >= 10200.);
+    }
+
+    #[test]
     fn tile_index_lists_every_intersecting_support_and_clears_on_reset() {
         let source = Front::new(
             39,
@@ -572,6 +651,33 @@ fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> AerialStub {
 }
 fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
 ";
+        macro_rules! layout {
+            ($t:ty, $($field:ident),+) => {
+                [$( (stringify!($field), std::mem::offset_of!($t, $field)) ),+]
+            };
+        }
+        let params = layout!(
+            super::Parameters,
+            origin,
+            direction,
+            minimum,
+            span,
+            sun,
+            receiver,
+            detail,
+            outflow,
+            phases,
+            air,
+            upper,
+            lag,
+            plume,
+            deck,
+            overturn,
+            lift,
+            occupied,
+            levels
+        );
+        let parcel = layout!(SourceParcel, centre, inverse, composition, drift);
         for (source, uses_field) in [
             (shader() + include_str!("fill.wgsl"), true),
             (shader() + include_str!("light.wgsl"), true),
@@ -591,9 +697,9 @@ fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
             if !uses_field {
                 continue;
             }
-            for (name, size) in [
-                ("FrontParams", size_of::<super::Parameters>()),
-                ("SourceParcel", size_of::<SourceParcel>()),
+            for (name, size, fields) in [
+                ("FrontParams", size_of::<super::Parameters>(), &params[..]),
+                ("SourceParcel", size_of::<SourceParcel>(), &parcel[..]),
             ] {
                 let record = module
                     .types
@@ -601,10 +707,15 @@ fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
                     .find(|(_, ty)| ty.name.as_deref() == Some(name))
                     .unwrap()
                     .1;
-                let naga::TypeInner::Struct { span, .. } = record.inner else {
+                let naga::TypeInner::Struct { span, ref members } = record.inner else {
                     panic!("{name} must be a struct")
                 };
                 assert_eq!(size, span as usize);
+                assert_eq!(members.len(), fields.len());
+                for (member, &(field, offset)) in members.iter().zip(fields) {
+                    assert_eq!(member.name.as_deref(), Some(field));
+                    assert_eq!(member.offset as usize, offset, "{name}.{field}");
+                }
             }
         }
     }

@@ -521,14 +521,14 @@ impl Gpu {
         let width = 32000.0;
         let texel = width / self.ground.width() as f32;
         let snap = |v: f32| (v / texel).floor() * texel - width * 0.5;
-        let plane = sheet.map_or(580.0, |layer| {
-            (layer.depth_scale() as f32 * 0.16).min(580.0)
-        });
+        // Centre the map at the eye's projection on the datum. The
+        // camera may be high above it, especially at a low Sun.
+        let distance = (y - frame.camera[1]) / sy.max(1e-4);
         let receiver = [
-            snap(frame.camera[0]),
-            snap(frame.camera[2]),
+            snap(frame.camera[0] + distance * sx),
+            snap(frame.camera[2] + distance * sz),
             width,
-            y + plane,
+            y,
         ];
         let [along, ascent, normal] = source.detail_velocity().map(|v| v as f32);
         let [u, v] = source.outflow_velocity().map(|v| v as f32);
@@ -564,7 +564,15 @@ impl Gpu {
         lift[3] = self.bins.rain_top;
         let [upper, lag, plume] =
             Self::upload_ice(&self.queue, &self.ice, ice, [x, y, z], [nx, nz]);
+        let levels = self.grid.shadow_levels(
+            source.has_cold_pool(),
+            deck[3],
+            source.deck_layers(),
+            air,
+            upper,
+        );
         let params = Parameters {
+            levels,
             plume,
             deck,
             overturn,
@@ -612,6 +620,8 @@ impl Gpu {
                 f32::from(u8::from(active && sy > 0.0)),
             ],
             path_border: [sx, sy, sz, 2400.0],
+            far: [0.0, 0.0, 1.0, 0.0],
+            near: levels.map(|height| y + height),
             ..GpuSunMapping::zeroed()
         };
         let rain = sample

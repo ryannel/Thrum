@@ -187,6 +187,50 @@ fn samples(
         .collect()
 }
 
+// The left ray crosses two layers, with clear air from 0.75 to
+// 1.25 m. The right ray is clear. Use the same receivers for the
+// CPU plane and the two projections of the GPU field.
+fn layered(device: &wgpu::Device, queue: &wgpu::Queue, sun: [f32; 3]) -> SunOpticalDepth {
+    use crate::atmosphere::GpuSunMapping;
+    use wgpu::util::DeviceExt as _;
+    let mapping = GpuSunMapping {
+        region: [-1., -1., 1., 1.],
+        plane_drift: [0., 0., 0., 1.],
+        path_border: [sun[0], sun[1], sun[2], 0.1],
+        far: [0., 0., 1., 0.],
+        near: [0.25, 0.75, 1.25, 2.],
+        middle: [0.; 4],
+    };
+    let params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some("two layers"),
+        contents: bytemuck::bytes_of(&mapping),
+        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::STORAGE,
+    });
+    let optical_depth = [4., 3., 1., 1., 0., 0., 0., 0.]
+        .map(|v| half::f16::from_f32(v * std::f32::consts::LN_2).to_bits());
+    let field = device.create_texture_with_data(
+        queue,
+        &wgpu::TextureDescriptor {
+            label: Some("inclined Sun paths"),
+            size: wgpu::Extent3d {
+                width: 2,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::STORAGE_BINDING,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        bytemuck::cast_slice(&optical_depth),
+    );
+
+    SunOpticalDepth::from_gpu(field, params, 4).unwrap()
+}
+
 #[test]
 fn metal_cloud_factor_uses_receiver_ray_and_returns_exact_clear_support() {
     pollster::block_on(async {
@@ -231,7 +275,30 @@ fn metal_cloud_factor_uses_receiver_ray_and_returns_exact_clear_support() {
             2,
         )
         .unwrap();
+        let vertical = [0., 1., 0.];
+        let oblique = glam::Vec3::new(0.5, 1., 0.).normalize().to_array();
         for (label, field, sun, expected) in [
+            (
+                "layers above the receiver",
+                layered(&device, &queue, vertical),
+                vertical,
+                [
+                    0.0625,
+                    1.,
+                    std::f32::consts::FRAC_1_SQRT_2,
+                    1.,
+                    1.,
+                    1.,
+                    0.25,
+                    0.25,
+                ],
+            ),
+            (
+                "project backwards to the same inclined ray",
+                layered(&device, &queue, oblique),
+                oblique,
+                [0.0625, 1., 0.5, 1., 1., 1., 0.25, 0.25],
+            ),
             (
                 "zero optical depth",
                 SunOpticalDepth::new([2, 2], &[0.0; 4], 1.0, [-1.0, -1.0, 1.0, 1.0], 0.01, 3)

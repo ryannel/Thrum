@@ -385,12 +385,24 @@ cloud-factor function at each lit march sample's world position. Without one, th
 are exactly today's. WP5 does not move the volume onto per-sample air transmittance; that would change every
 scene with a volume and nobody asked for it.
 
-**Where the factor is exactly 1.** A receiver at or above the plane, a read that falls outside the validity
+**Where the factor is exactly 1 for the WP5 plane.** A receiver at or above the plane, a read that falls outside the validity
 region, a frame the provider marks invalid, and a true Sun below the provider's lowest valid elevation all get no
 cloud shade: the factor is exactly 1, never a clamped edge value. The read moves further from the receiver as
 the Sun lowers and has no answer at a horizontal Sun, which is why the provider declares a lowest elevation. The
 provider owns continuity at these limits, by bringing `tau` to zero toward the region's edge and toward its
 lowest elevation. With the Sun behind the planet the direct term is already zero. WP5 supports one plane.
+
+**Receivers inside a cloud.** The GPU provider can use the four channels
+of the Sun texture for a [height profile](../CLOUDS/DESIGN.md#shadows-above-the-datum)
+instead of using one channel for a plane or a tiled atlas. In this mode
+the plane locates the start of the recorded path. Project along the
+same line, even from above the datum. The four channels hold cumulative
+depth to the Sun at the datum and three higher points. A fifth height
+has zero remaining depth. Interpolate depth linearly by receiver height
+then apply the cloud factor once. Below the datum use the first depth.
+At and above the last height return one. The profile shares the GPU
+path's continuous validity border and the existing filtered texture read.
+A separate ground band, where present, continues to replace that result.
 
 **Absent means absent.** Provider presence is a scene-build fact. Without a provider the forward shader and the
 cooked-volume shader are composed without the lookup, as they are today, so there is no added texture, binding or

@@ -188,16 +188,24 @@ fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
     let xz=storm.receiver.xy+(vec2<f32>(id.xy)+0.5)*(storm.receiver.z/vec2<f32>(size));
     let origin=frontal_position(vec3(xz.x,storm.receiver.w,xz.y),storm);
     let bounds=intervals(origin,storm.sun.xyz,storm);
-    var tau=0.0;
+    // Four receivers, one ray. March towards the surface so an
+    // opaque bank below a high receiver cannot terminate its path.
+    let starts=vec4(0.0,storm.levels.xyz);
+    var tau=vec4(0.0);
     if bounds.y>bounds.x && storm.sun.w>0.0 {
         let gap=max(0.0,bounds.w-bounds.z);
         let step=(bounds.y-bounds.x-gap)/40.0;
-        for(var i=0u;i<40u && tau<12.0;i++) {
-            let at=bounds.x+(f32(i)+0.5)*step;
+        let rise=max(1e-5,step*storm.sun.y);
+        for(var i=0u;i<40u && tau.x<12.0;i++) {
+            let at=bounds.y-gap-(f32(i)+0.5)*step;
             let position=origin+select(at,at+gap,at>=bounds.z)*storm.sun.xyz;
-            tau+=field_sigma(position)*step;
+            let covered=saturate(vec4(0.5)+(vec4(position.y)-starts)/rise);
+            tau+=field_sigma(position)*step*covered;
         }
     }
-    if tau<12.0 {tau+=ice_shadow(origin);}
-    textureStore(shadow_field,id.xy,vec4(tau*storm.sun.w,0.0,0.0,0.0));
+    if storm.lag.z>0.0 {
+        let fraction=saturate((vec4(storm.upper.z)-starts)/max(1.0,storm.upper.w));
+        tau+=fraction*ice_shadow(origin);
+    }
+    textureStore(shadow_field,id.xy,tau*storm.sun.w);
 }

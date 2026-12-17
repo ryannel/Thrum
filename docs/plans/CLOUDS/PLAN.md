@@ -17,9 +17,9 @@ shelf under the isolated tower, the diffuse detached ice, bands near
 the obscured Sun and the sharp change in light at the coast. Check the
 scale and spacing of the high cloudlets, the sparse middle clumps and the
 visibility of the solar disc through thin ice. The first warm front
-shows bright distant summits and repeated steps in the bright underside.
-Qualify receiving surfaces within and above a bank before treating a
-single projection plane as sufficient. Inspect the near-white dawn over
+showed bright distant summits and repeated steps in the bright underside.
+Compare the [height profile](DESIGN.md#shadows-above-the-datum) with
+the survey on edges and gaps at low Sun angles. Inspect the near-white dawn over
 the lake and the straight marine rolls at sunset. Compare the motion of the
 ridge lens edge with the much faster flow through the crest. Record
 missing capabilities before tuning. These scenes alone cannot qualify

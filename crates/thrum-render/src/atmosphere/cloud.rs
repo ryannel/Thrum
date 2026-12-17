@@ -10,6 +10,10 @@ const CLOUD_FIELD_BYTES: usize = size_of::<CloudField>();
 /// GPU provider mapping. Plain fields use `far[1] = 0`. An atlas uses
 /// `far[1] = 1`, with near, middle and outer windows in the top-left,
 /// top-right and bottom-left quadrants of the texture, respectively.
+/// A height profile sets `far[2]` to one instead. Its four lanes store
+/// cumulative optical depth to the Sun at the reference plane and the
+/// first three heights of `near`. Depth at the last height is zero.
+/// The successive heights must increase. All five points share one ray.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuSunMapping {
@@ -19,9 +23,9 @@ pub struct GpuSunMapping {
     pub plane_drift: [f32; 4],
     /// Unit path direction and outer border width in metres.
     pub path_border: [f32; 4],
-    /// Far optical depth, atlas flag, and padding.
+    /// Far optical depth, atlas flag, height profile flag and padding.
     pub far: [f32; 4],
-    /// Near window minimum XZ, width in metres, and padding.
+    /// Near atlas window (minimum XZ, width and padding) or four world heights.
     pub near: [f32; 4],
     /// Middle window minimum XZ, width in metres, and padding.
     pub middle: [f32; 4],
@@ -29,13 +33,16 @@ pub struct GpuSunMapping {
 
 /// A provider's sampled optical depth along the current true Sun ray.
 ///
-/// The field applies below one horizontal plane. World XZ is projected along
+/// The field uses one horizontal reference plane. World XZ is projected along
 /// the Sun to that plane, then displaced into the field's declared region.
 /// In the CPU-fed form, samples outside that region, at/above the plane,
 /// marked invalid, or below the minimum Sun elevation receive exactly unit
 /// transmission. Its provider should fade optical depth to zero at those limits.
 /// GPU-fed fields instead supply their own path direction and continuous border
 /// blend to a far transmittance; they remain sampled below their direction's floor.
+/// With a GPU height profile the projection can run backwards along the
+/// same line. Receivers within the profile lose only the light intercepted
+/// above them and those at or above its top see the unattenuated Sun.
 /// Values are stored as filtered fp16 optical depth, independently of exposure.
 #[derive(Clone, Debug)]
 pub struct SunOpticalDepth {

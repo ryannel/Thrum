@@ -22,7 +22,9 @@ fn atlas_weight(point:vec2<f32>,region:vec4<f32>)->f32 {
 }
 
 fn cloud_plane_factor(world_point:vec3<f32>)->f32 {
-    if !cloud_path_supported() || world_point.y>=cloud_field.plane_drift.x {return 1.0;}
+    let profile=cloud_field.far.z!=0.0;
+    let ceiling=select(cloud_field.plane_drift.x,cloud_field.near.w,profile);
+    if !cloud_path_supported() || world_point.y>=ceiling {return 1.0;}
     let direction=cloud_field.path_border.xyz;
     let distance=(cloud_field.plane_drift.x-world_point.y)/direction.y;
     let point=world_point.xz+direction.xz*distance-cloud_field.plane_drift.yz;
@@ -36,6 +38,16 @@ fn cloud_plane_factor(world_point:vec3<f32>)->f32 {
         tau=atlas_tau(point,outer,vec2<f32>(0.0,1.0));
         tau=mix(tau,atlas_tau(point,cloud_field.middle,vec2<f32>(1.0,0.0)),atlas_weight(point,cloud_field.middle));
         tau=mix(tau,atlas_tau(point,cloud_field.near,vec2<f32>(0.0)),atlas_weight(point,cloud_field.near));
-    }else{tau=max(0.0,textureSampleLevel(cloud_optical_depth,aerial_sampler,clamp(uv,vec2<f32>(0.0),vec2<f32>(1.0)),0.0).r);}
+    }else{
+        let depths=textureSampleLevel(cloud_optical_depth,aerial_sampler,saturate(uv),0.0);
+        tau=max(0.0,depths.r);
+        if profile {
+            // Difference cumulative depths on the same ray. Count the
+            // fraction of each interval that lies above this receiver.
+            let lo=vec4(cloud_field.plane_drift.x,cloud_field.near.xyz);
+            let above=saturate((cloud_field.near-world_point.y)/max(vec4(1e-5),cloud_field.near-lo));
+            tau=max(0.0,dot(depths-vec4(depths.yzw,0.0),above));
+        }
+    }
     return mix(exp(-max(0.0,cloud_field.far.x)),exp(-tau),w);
 }

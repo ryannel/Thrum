@@ -694,7 +694,7 @@ leaves the cloud before this limit.
 The two front scenes request [overcast adaptation](../ATMOSPHERE/DESIGN.md#adapting-to-an-overcast-sky)
 from the renderer. The same sky overlay used by ambient lighting and reflections tells the
 display how much of the upper hemisphere remains open.
-A separate ground projection writes the existing Sun optical-depth product. The sky-light cube
+A separate [height profile](#shadows-above-the-datum) writes the existing Sun optical-depth product. The sky-light cube
 and the depth-limited player view read the same filtered field. Only the player view takes the
 camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.
 The camera trace also records distance and the shares of extinction due to
@@ -900,6 +900,31 @@ removes its thin edges. Two horizontal grids describe the cap and the
 elevated lens. This raises the upload from 144 to 288 KiB and uses 64
 vertical samples in the existing lighting field. Empty air in between
 remains empty in the point query and deposit.
+
+### Shadows above the datum
+
+The coast, high pass and lake climb exposed a horizontal seam where
+receivers rose above the old shadow plane. A mountain inside a rain
+deck got full sunlight while its foot was dark. The front now supplies
+[ATMOSPHERE](../ATMOSPHERE/DESIGN.md#environment-identity-and-products)
+with four cumulative depths along one true Sun ray. Trace downward
+through the same cloud grids as the view. Count the part of a step
+above each height. Stop early only after the deepest path reaches
+optical depth 12. Ice from the independent upper supply adds its
+depth once, in proportion to the remaining layer thickness. This
+approximates the vertical distribution within one ice column.
+
+Keep the reference plane at the weather datum and centre the 32 km
+window at the eye projected along the Sun line. Snap by whole texels.
+Fix the sample heights from the source bounds and characteristic
+depths, independently of camera motion and the passing cloud shapes.
+Resolve metres around a shallow inversion, the cap and lens on a ridge,
+and the lower kilometres of a deep storm. Light above the top is
+unobstructed. A thin gap between the sample heights can still disappear.
+The 40-step limit, RGBA16F texture and one receiver lookup stay the
+same. The per-step arithmetic now covers four values and the front
+uniform grows by 16 bytes. The base channel alone supplies the
+ground return used to light clouds from below.
 
 ### Measuring the passage
 
