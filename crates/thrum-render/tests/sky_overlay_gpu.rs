@@ -124,12 +124,17 @@ fn metal_filters_constant_and_half_sky_in_physical_units() {
             let actual = probe(&gpu.device, &gpu.queue, &env, &normals, &query, 4);
             let mut m0 = [0.0; 3];
             let mut horizontal = [0.0; 3];
+            let mut upper_luminance = 0.0;
             let mut diffuse = vec![[0.0; 3]; normals.len()];
             let mut coefficients = [[0.0; 3]; 9];
             let solid_angle = 4.0 * std::f64::consts::PI / f64::from(rows * sectors);
             for (direction, clear) in directions.iter().zip(&clear_sky) {
                 let [x, y, z, _] = direction.map(f64::from);
                 let radiance = source(!is_half || x < 0.0, *clear);
+                if y > 0.0 {
+                    let [r, g, b] = radiance;
+                    upper_luminance += (0.2126 * r + 0.7152 * g + 0.0722 * b) * solid_angle;
+                }
                 let basis = [
                     0.25,
                     x * 0.5,
@@ -170,6 +175,12 @@ fn metal_filters_constant_and_half_sky_in_physical_units() {
                 &[[0.0; 4]; 9],
                 &coeff_query,
                 1,
+            );
+            let mean = upper_luminance / std::f64::consts::TAU;
+            let stored = f64::from(gpu_coefficients[5][3]);
+            assert!(
+                (mean - stored).abs() <= 0.02 * mean,
+                "upper hemisphere half={is_half} measured {stored} expected {mean}"
             );
             for (index, (reference, actual)) in
                 coefficients.iter().zip(&gpu_coefficients).enumerate()

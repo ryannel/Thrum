@@ -461,6 +461,7 @@ impl super::SyntheticTargetInputs {
                 &mut graph,
                 &mut prepared_keys,
                 uniform,
+                &light[1],
                 shadow
                     .as_ref()
                     .map(|maps| (maps, 2, shadow::SAMPLE_BYTES as u64)),

@@ -20,6 +20,7 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
     let solar=atmosphere.sun_lux.w*atmosphere.colour_pre_exposure.rgb;
     var sum=vec4(0.0);
     var clear_lux = 0.0;
+    var upper_mean = 0.0;
     for(var sample=0u;sample<4u;sample++) {
         let direction = overlay_meter_direction(index + sample * 64u);
         let mu = direction.y;
@@ -31,7 +32,11 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
             // The fourth lane integrates cloud cover over a horizontal
             // receiver. Reuse this direction and transmission. Radiance
             // and the physical meter are independent of display policy.
-            sum += vec4(clear_rgb * layer.a + layer.rgb, 1.0-layer.a) * (mu*2.0*PI/256.0);
+            let lit = clear_rgb * layer.a + layer.rgb;
+            sum += vec4(lit, 1.0-layer.a) * (mu*2.0*PI/256.0);
+            // Equal solid angles. Air needs the sky mean without the
+            // horizontal receiver's cosine. Exclude the direct solar disc.
+            upper_mean += dot(lit, REC709_LUMA) * (1.0 / 256.0);
             clear_lux += dot(clear_rgb, REC709_LUMA) * (mu*2.0*PI/256.0);
         } else {
             sum += clear*(mu*2.0*PI/256.0);
@@ -66,6 +71,9 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
             15.0/16.0*direction.y*direction.z);
         for(var i=0u;i<9u;i++) { local[i]+=weighted*basis[i]; }
     }
+    // The overlay radiance has already been decoded. Clear skies
+    // still need lane four for the spectral sky LUT.
+    if cloudy { local[0].w = upper_mean; }
     moments[index]=local;
     workgroupBarrier();
     for(var stride=32u;stride>0u;stride/=2u) {
@@ -99,6 +107,7 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
         write_overlay_light(horizontal, clear_meter[0], cloudy);
         if cloudy {
             environment_light.sky_diffuse[4].w = clamp(irradiance[0].w / PI, 0.0, 1.0);
+            environment_light.sky_diffuse[5].w = moments[0][0].w;
         }
     }
     workgroupBarrier();

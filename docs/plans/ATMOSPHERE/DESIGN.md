@@ -1342,6 +1342,40 @@ within 1.1%, against 3.7% with history on each cell's own result (part III). His
 submitted frames, and a cut, a new epoch, a replaced device or a provider's reset marks it invalid, after which
 the volume is filled from that frame alone and settles within a declared number of frames.
 
+**Diffuse light below a cloud deck.** The clear multiple-scattering table assumes
+an open sky. In the [coastal passages](../CLOUDS/DESIGN.md#eight-passages) that
+left a bright blue band under solid rain cloud after the direct beam was
+already blocked. A GPU profile with a finite top and an active sky overlay
+now supplies a second estimate for the daytime diffuse air source.
+
+Use the 256 equal-solid-angle directions that already measure the overlay
+above the horizon. Keep their unweighted mean luminance $L$ in the spare
+fourth component of sky coefficient 5. The existing cosine-weighted
+irradiance $E$ still lights the ground. With the atmosphere's Lambert
+reflectance of 0.1, the diffuse mean incident on the air is
+$(L + 0.1 E / \pi) / 2$. Neither term includes the direct disc. Divide by
+normal solar irradiance at the top of the atmosphere for the transport
+units. Bound this estimate at 0.5 per steradian so the per-band in-scatter
+from unit sunlight stays below $3.582 + 0.5$ before projection. A zero
+Sun leaves the clear solution intact.
+
+Multiply the mean by the local spectral scattering coefficients. Blend from
+the clear source by projected cloud cover, fading smoothly to zero from
+the profile datum to its top and through the provider's lowest 0.04 of Sun
+sine. This is a grey, isotropic approximation for broad cover. The eye's
+sky can misrepresent local light in a distant gap. Keep direct visibility
+spatial and separate. The diffuse difference goes into the current joint
+air and medium integral and the non-direct bank. Keep the clear source in
+the terminal baseline and only jittered direct shadow in air history.
+
+The sky reduction uses its current samples and one spare reduction lane.
+Only the GPU field variant reads the existing environment buffer in the
+volume pass. It adds scalar work per ray and two four-channel source
+differences per cell, with no new textures, passes or history. The Metal
+overlay tests compare the angular mean to independent integration and vary
+overcast radiance at fixed optical depth, checking constant transmission
+and the linear response at 500 m, 8 km and 24 km.
+
 **Rays that leave the volume.** The scene draws its sky through clear, unshadowed air, and draws stars over it
 as added light. Along a ray that leaves, the volume's joint pair `(T_joint, S_joint)` stands in for the near
 part of that air. So the volume also integrates the clear baseline, `(T_base, S_base)`, by the same step from

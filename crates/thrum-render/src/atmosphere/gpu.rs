@@ -549,9 +549,10 @@ impl AtmospherePrepared {
         view: &SyntheticView,
         cascades: bool,
         cloud: Option<(&super::SunOpticalDepth, &super::CloudPrepared)>,
+        sky: &wgpu::Buffer,
     ) {
         if self.frame.view_volume() {
-            let mut volume = view_volume::ViewVolume::new(device, self, cascades, cloud);
+            let mut volume = view_volume::ViewVolume::new(device, self, cascades, cloud, sky);
             volume.update(
                 queue,
                 self.environment.epoch(),

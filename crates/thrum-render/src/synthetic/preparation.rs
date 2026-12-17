@@ -402,6 +402,7 @@ impl PreparedSynthetic {
                 &scene.view,
                 shadow_enabled,
                 scene.sun_optical_depth.as_ref().zip(cloud.as_ref()),
+                &environment_light,
             );
             if prepared_draws {
                 air.prepare_draws(device);

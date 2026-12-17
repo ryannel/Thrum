@@ -1,4 +1,5 @@
 //! Haze scales only the solar part of the lent aerial decode.
+mod overcast;
 mod support;
 mod world_light_fixture;
 
@@ -126,6 +127,7 @@ async fn broad_cover_changes_only_display_gain(gpu: &thrum_test_support::Opened)
 fn sky_overlay_with_sun_path() {
     if let Some(gpu) = metal() {
         pollster::block_on(combined_lighting(&gpu));
+        pollster::block_on(overcast::check(&gpu));
     }
 }
 

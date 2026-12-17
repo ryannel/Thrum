@@ -45,6 +45,7 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let phase = scattering_phase(dot(direction, sun));
     let limit = min(32000.0, top_distance(h, direction.y));
     let cloud_projection = volume_cloud_projection(direction);
+    let sky = volume_sky_light();
     var baseline = empty_ray();
     var joint_medium = empty_ray();
     var multi_ray = empty_ray();
@@ -93,8 +94,16 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             let mie_hi = aerosol.scattering[1] * densities.y;
             let single_lo = (rayleigh_lo * phase.x + mie_lo * phase.y) * direct[0];
             let single_hi = (rayleigh_hi * phase.x + mie_hi * phase.y) * direct[1];
-            let multi_lo = (rayleigh_lo + mie_lo) * spectral_lut(uv, 0u, multiple_scattering, lut_sampler) / MULTIPLE_LUT_GAIN;
-            let multi_hi = (rayleigh_hi + mie_hi) * spectral_lut(uv, 1u, multiple_scattering, lut_sampler) / MULTIPLE_LUT_GAIN;
+            let clear_lo = (rayleigh_lo + mie_lo) * spectral_lut(uv, 0u, multiple_scattering, lut_sampler) / MULTIPLE_LUT_GAIN;
+            let clear_hi = (rayleigh_hi + mie_hi) * spectral_lut(uv, 1u, multiple_scattering, lut_sampler) / MULTIPLE_LUT_GAIN;
+            // Preserve the clear baseline for the terminal sky subtraction.
+            // This diffuse difference is instantaneous. Only the direct
+            // shadow below is jittered and belongs in the history.
+            let cover = sky.y * volume_sky_cover(eye.y + direction.y * middle);
+            let add_lo = cover * ((rayleigh_lo + mie_lo) * sky.x - clear_lo);
+            let add_hi = cover * ((rayleigh_hi + mie_hi) * sky.x - clear_hi);
+            let multi_lo = clear_lo + add_lo;
+            let multi_hi = clear_hi + add_hi;
             let change = (visibility - 1.0) * VOLUME_HISTORY_GAIN;
             source = volume_source_history(eye + direction * middle, single_lo * change, single_hi * change);
             // Clamp stale source density to the amount of sunlight available in
@@ -134,10 +143,10 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             }
             multi_ray.lo = extend_ray(multi_ray.lo, integrate_segment(multi_lo, sigma_lo + vec4(medium.x), delta));
             multi_ray.hi = extend_ray(multi_ray.hi, integrate_segment(multi_hi, sigma_hi + vec4(medium.x), delta));
-            baseline.lo = extend_ray(baseline.lo, integrate_segment(single_lo + multi_lo, sigma_lo, delta));
-            baseline.hi = extend_ray(baseline.hi, integrate_segment(single_hi + multi_hi, sigma_hi, delta));
-            correction.lo = extend_ray(correction.lo, integrate_segment(source[0] / VOLUME_HISTORY_GAIN, sigma_lo, delta));
-            correction.hi = extend_ray(correction.hi, integrate_segment(source[1] / VOLUME_HISTORY_GAIN, sigma_hi, delta));
+            baseline.lo = extend_ray(baseline.lo, integrate_segment(single_lo + clear_lo, sigma_lo, delta));
+            baseline.hi = extend_ray(baseline.hi, integrate_segment(single_hi + clear_hi, sigma_hi, delta));
+            correction.lo = extend_ray(correction.lo, integrate_segment(source[0] / VOLUME_HISTORY_GAIN + add_lo, sigma_lo, delta));
+            correction.hi = extend_ray(correction.hi, integrate_segment(source[1] / VOLUME_HISTORY_GAIN + add_hi, sigma_hi, delta));
             throughput *= exp(-surface_extinction(densities) * delta);
             if night_control.x != 0u || VOLUME_HAS_MEDIUM {
                 let sigma = sigma_hi.x + medium.x;

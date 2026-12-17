@@ -353,6 +353,7 @@ impl AtmospherePrepared {
         graph: &mut FrameGraph,
         keys: &mut BTreeSet<PipelineKey>,
         uniform: &ResourceId,
+        sky: &ResourceId,
         shadow: Option<(&ResourceId, u32, u64)>,
         cloud: Option<&super::CloudPrepared>,
         sun_path_reads: Option<&[Access; 2]>,
@@ -383,6 +384,13 @@ impl AtmospherePrepared {
             0..super::gpu::aerosol::BYTES,
             AccessKind::UniformRead,
         ));
+        if cloud.is_some_and(|c| c.variant().gpu()) {
+            accesses.push(Access::new(
+                sky.clone(),
+                0..crate::light::ENVIRONMENT_BYTES,
+                AccessKind::UniformRead,
+            ));
+        }
         accesses.extend(volume.graph_reads_and_writes(graph)?);
         accesses.extend(volume.medium_read(graph, medium_read)?);
         for (index, texture) in self.aerial_textures.iter().enumerate() {

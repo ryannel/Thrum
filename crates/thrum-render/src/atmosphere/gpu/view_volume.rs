@@ -245,6 +245,15 @@ fn write_volume(binding: u32) -> wgpu::BindGroupLayoutEntry {
 }
 
 pub(crate) fn source(cascades: bool, cloud: CloudVariant, medium: bool, near: u32) -> String {
+    let exchange = if cloud.gpu() {
+        concat!(
+            wgsl!("environment_light.wgsl"),
+            wgsl!("atmosphere/volume_sky_light.wgsl")
+        )
+    } else {
+        "fn volume_sky_light() -> vec2<f32> { return vec2(0.0); }
+         fn volume_sky_cover(world_y: f32) -> f32 { return 0.0; }"
+    };
     let ground = cloud.ground();
     let cascade = if cascades {
         concat!(
@@ -304,7 +313,7 @@ pub(crate) fn source(cascades: bool, cloud: CloudVariant, medium: bool, near: u3
         }"
     };
     format!(
-        "{}\n{}{}\n{cascade}\n{cloud}\n{surface}\nconst VOLUME_HAS_MEDIUM = {medium};\n{medium_code}",
+        "{}\n{}{}\n{cascade}\n{cloud}\n{exchange}\n{surface}\nconst VOLUME_HAS_MEDIUM = {medium};\n{medium_code}",
         super::aerosol::aerial_source(wgsl!("atmosphere/view_volume.wgsl")),
         wgsl!("atmosphere/volume_history.wgsl"),
         grid_source_with_near(near),
@@ -414,6 +423,7 @@ impl ViewVolume {
         air: &super::AtmospherePrepared,
         cascades: bool,
         cloud: Option<(&SunOpticalDepth, &CloudPrepared)>,
+        sky: &wgpu::Buffer,
     ) -> Self {
         use wgpu::{ShaderStages as Stages, TextureViewDimension as Dim};
         let motion = device.create_buffer(&wgpu::BufferDescriptor {
@@ -474,6 +484,14 @@ impl ViewVolume {
             binding::uniform(15, Stages::COMPUTE, MOTION_BYTES),
         ];
         entries.extend(super::night::layout_entries());
+        let weather = cloud.is_some_and(|(_, c)| c.variant().gpu());
+        if weather {
+            entries.push(binding::uniform(
+                17,
+                Stages::COMPUTE,
+                crate::light::ENVIRONMENT_BYTES,
+            ));
+        }
         if medium.is_some() {
             entries.push(read_texture(16, Dim::D2Array));
         }
@@ -568,6 +586,9 @@ impl ViewVolume {
             .into_iter()
             .chain(air.night.bindings())
             .collect::<Vec<_>>();
+            if weather {
+                entries.push(buffer_entry(17, sky));
+            }
             let medium_view = medium.as_ref().map(super::medium::array_view);
             if let Some(view) = &medium_view {
                 entries.push(texture_entry(16, view));
@@ -753,11 +774,17 @@ mod tests {
 
     #[test]
     fn volume_history_layout_and_portable_sources_validate() {
-        for cascades in [false, true] {
+        for (cascades, cloud, medium) in [
+            (false, CloudVariant::Absent, false),
+            (true, CloudVariant::Absent, false),
+            (true, CloudVariant::Sampled, false),
+            (false, CloudVariant::Gpu, false),
+            (true, CloudVariant::GpuGround, true),
+        ] {
             let module = wgpu::naga::front::wgsl::parse_str(&source(
                 cascades,
-                CloudVariant::Absent,
-                false,
+                cloud,
+                medium,
                 NEAR_INTERVALS,
             ))
             .expect("view volume WGSL");
@@ -767,6 +794,15 @@ mod tests {
             )
             .validate(&module)
             .expect("portable view volume");
+            let sky = module.global_variables.iter().find_map(|(_, variable)| {
+                (variable.name.as_deref() == Some("sky_air")).then_some(variable)
+            });
+            assert_eq!(sky.is_some(), cloud.gpu());
+            if let Some(sky) = sky {
+                let binding = sky.binding.as_ref().expect("sky buffer binding");
+                assert_eq!((binding.group, binding.binding), (0, 17));
+                assert_eq!(sky.space, wgpu::naga::AddressSpace::Uniform);
+            }
             let ty = module
                 .types
                 .iter()
