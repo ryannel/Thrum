@@ -62,6 +62,23 @@ fn peak(site: Site, tier: usize, i: u32, j: u32, trail: bool) -> Vec3 {
 }
 
 impl Mesh {
+    // The highest actual vertices on three spurs in the forward sector.
+    // The sea opens farther east. The lake has a saddle there instead.
+    pub(in super::super) fn landmarks(site: Site) -> [[f32; 3]; 3] {
+        let at = |tier: usize, start: u32, end: u32| {
+            (start..=end)
+                .flat_map(|i| (1..DEPTH).map(move |j| peak(site, tier, i, j, true)))
+                .max_by(|a, b| a.y.total_cmp(&b.y))
+                .expect("a nonempty horizon sector")
+                .to_array()
+        };
+        if site == Site::Sea {
+            [at(1, 340, 349), at(2, 352, 367), at(2, 339, 367)]
+        } else {
+            [at(0, 357, 382), at(1, 358, 374), at(2, 366, 382)]
+        }
+    }
+
     pub(super) fn horizon(&mut self, site: Site) {
         let trail = self.weather_trail;
         for tier in 0..3 {

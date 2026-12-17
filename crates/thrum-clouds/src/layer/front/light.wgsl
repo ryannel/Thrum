@@ -26,7 +26,7 @@ fn ice_shadow(point:vec3<f32>) -> f32 {
 }
 
 fn coarse_sigma(sample: vec3<f32>) -> f32 {
-    let amount = max(sample.r, sample.g*0.68);
+    let amount = max(sample.r, sample.g*ICE_WEIGHT);
     let cloud=max(liquid_extinction(sample.r),ice_extinction(sample.g));
     return WATER_SIGMA * cloud + sample.b * (1.0-amount) * RAIN_SIGMA;
 }

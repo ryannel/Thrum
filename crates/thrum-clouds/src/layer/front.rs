@@ -2,6 +2,8 @@
 //! A model sample supplies all views, lighting and ground optical depth.
 mod graph;
 mod grid;
+mod optics;
+pub use optics::front_extinction;
 mod prepare;
 mod shower;
 

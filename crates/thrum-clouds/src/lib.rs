@@ -11,7 +11,7 @@ mod weather;
 mod weather_volume;
 
 pub use ground::{GroundConfig, GroundField, GroundProducts};
-pub use layer::front::FrontReport;
+pub use layer::front::{FrontReport, front_extinction};
 pub use layer::light_cache::{LightRecord, LocalLight};
 pub use layer::{SkyProducts, SkyProfile};
 #[cfg(target_arch = "wasm32")]

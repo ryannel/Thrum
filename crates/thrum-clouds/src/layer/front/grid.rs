@@ -342,9 +342,9 @@ impl Bins {
 
 pub(super) fn shader() -> String {
     format!(
-        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\nconst RAIN_SIGMA:f32={};\n{}",
+        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}{}",
         MixedLayer::PERIOD,
-        super::shower::EXTINCTION,
+        super::optics::shader(),
         include_str!("params.wgsl")
     )
 }

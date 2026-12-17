@@ -56,7 +56,7 @@ pub(crate) fn elevation(x: f32, z: f32) -> f32 {
     ledge + (raw - ledge) * blend * blend * (3.0 - 2.0 * blend)
 }
 
-fn eye(seconds: f32) -> [f32; 3] {
+pub(super) fn eye(seconds: f32) -> [f32; 3] {
     let along = (seconds.clamp(0.0, 20.0) - 10.0) * 1.12;
     let (x, z) = (TRAIL[0] + along, TRAIL[1] - 0.75 * along);
     [x, elevation(x, z) + 1.62, z]
@@ -73,8 +73,7 @@ pub(super) fn game(take: Passage) -> Result<SkyGame, Box<dyn Error>> {
         sky.temporal_inputs = true;
     })
     .with_endpoint_sky(move |endpoint, phase, sky| {
-        let at = (endpoint.tick as f64 + f64::from(phase) - 1.0).max(0.0) / 60.0;
-        let elapsed = if take.walking() { at.min(20.0) } else { 0.0 };
+        let elapsed = take.elapsed(endpoint.tick, phase);
         take.view(eye(elapsed as f32), elapsed, endpoint.tick, sky);
     })
     .with_ground(None)

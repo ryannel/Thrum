@@ -165,6 +165,16 @@ struct Walk {
 }
 
 impl Walk {
+    fn follow(&mut self, pass: crate::clouds::passage::Passage) {
+        self.play = pass.walking();
+        self.route = if pass.climb() {
+            Traverse::Climb
+        } else {
+            Traverse::Overlook
+        };
+        self.contact = self.play;
+    }
+
     fn inflow(self) -> f64 {
         if !self.flood {
             self.supply
@@ -678,6 +688,25 @@ fn walk_controls(
     })
 }
 
+pub(crate) fn weather_eye(
+    site: Site,
+    pass: crate::clouds::passage::Passage,
+) -> Result<impl Fn(f64) -> [f32; 3], Box<dyn Error>> {
+    let (map, _) = bed::prepare(site, None).map_err(|e| format!("{e:?}"))?;
+    let bed = map.bed().clone();
+    let clearance = crate::floating::Landscape::weather_clearance(site, &bed);
+    let mut observer = Walk::new();
+    observer.follow(pass);
+    Ok(move |seconds| {
+        Walk {
+            seconds,
+            ..observer
+        }
+        .camera(site, &bed, &clearance)
+        .position
+    })
+}
+
 pub(crate) fn weather_walk(
     site: Site,
     pass: crate::clouds::passage::Passage,
@@ -758,22 +787,14 @@ fn from_map(
     let game = if let Some(pass) = passage {
         // The fixed camera observes the real shore without a second, invisible
         // walker kicking up waves. The walking view follows the normal trail.
-        let mut observer = state.lock().map_err(|_| "shore walk")?;
-        observer.play = pass.walking();
-        observer.route = if pass.climb() {
-            Traverse::Climb
-        } else {
-            Traverse::Overlook
-        };
-        observer.contact = observer.play;
-        drop(observer);
+        state.lock().map_err(|_| "shore walk")?.follow(pass);
         SkyGame::new(panel, initial, |_, sky| {
             sky.temporal_inputs = true;
             sky.exposure_compensation_ev = 1.25;
         })
         .with_endpoint_sky(move |endpoint, alpha, sky| {
             let mut walk = *path.lock().expect("walk");
-            walk.seconds = (walk.seconds - (1.0 - f64::from(alpha)) / 60.0).max(0.0);
+            walk.seconds = pass.elapsed(endpoint.tick, alpha);
             let eye = walk.camera(site, &bed, &clearance).position;
             pass.view(eye, walk.seconds, endpoint.tick, sky);
         })

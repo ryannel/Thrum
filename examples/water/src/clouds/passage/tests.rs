@@ -274,3 +274,100 @@ fn the_downwind_lens_holds_while_air_flows_through_and_the_cap_drives_off_first(
         }
     }
 }
+
+#[test]
+fn the_survey_turns_the_camera_and_follows_the_sun_without_moving_the_air() {
+    for name in ["squall", "lifting", "ridge"] {
+        let here = |tag: &str| format!("{name}{tag}").parse::<Passage>().unwrap();
+        let take = here(".at1200");
+        let survey = take.survey().unwrap();
+        let walk = here(".walk.at1200").survey().unwrap();
+        let solar = here(".solar.at1200").survey().unwrap();
+        assert_eq!(walk.landmarks, survey.landmarks);
+        let start = survey.sky(0, 0.);
+        assert_eq!(start, survey.sky(1200, 0.));
+        assert_eq!(start, walk.sky(0, 0.));
+        assert_ne!(start.camera, walk.sky(500, 0.).camera);
+        assert_ne!(
+            solar.sky(0, 0.).toward_sun(),
+            solar.sky(1200, 0.).toward_sun()
+        );
+        let [near, _, far] = survey.landmarks.map(glam::Vec3::from);
+        let origin = glam::Vec3::from(start.camera.position);
+        assert!(near.distance(origin) < far.distance(origin));
+        assert_eq!(
+            at(&format!("{name}.at1200")),
+            at(&format!("{name}.solar.at1200.walk"))
+        );
+    }
+}
+
+#[test]
+fn steady_forcing_survives_pause_resume_and_seeking_in_every_passage() {
+    for (name, tick) in [
+        ("tower", 1200),
+        ("squall", 1280),
+        ("veil", 2400),
+        ("winds", 950),
+        ("closing", 20700),
+        ("lifting", 3580),
+        ("streets", 3745),
+        ("ridge", 840),
+    ] {
+        let (source, mut state) = name.parse::<Passage>().unwrap().weather().unwrap();
+        let mut replay = state.clone();
+        let advance = |state: &mut thrum_cloud_model::State, end: u64| {
+            for i in state.tick() + 1..=end {
+                state.step(i, 0.016_666_667).unwrap();
+            }
+        };
+        advance(&mut state, tick);
+        advance(&mut replay, tick / 2);
+        let held = source.frame(&replay);
+        assert_eq!(held, source.frame(&replay));
+        advance(&mut replay, tick);
+        let live = source.frame(&state);
+        assert_eq!(live, source.frame(&replay));
+        let sought = at(&format!("{name}.at{tick}"));
+        // An integer weather second differs from an integral number of
+        // rounded 16,666,667 ns steps by at most 0.000432 s over six hours.
+        for point in [
+            [0., 1.62, 0.],
+            [0., 36., 0.],
+            [600., 830., -380.],
+            [6450., 4430., -1680.],
+            [0., 9560., 0.],
+        ] {
+            for (a, b) in live
+                .concentrations(point)
+                .unwrap()
+                .into_iter()
+                .zip(sought.concentrations(point).unwrap())
+            {
+                assert!((a - b).abs() < 0.0002, "{name} {point:?}: {a} versus {b}");
+            }
+        }
+    }
+}
+
+#[test]
+fn coarse_extinction_distinguishes_air_ice_and_rain_without_mutating_the_field() {
+    use thrum_clouds::front_extinction;
+    let empty = at("clear");
+    assert!(front_extinction(&empty, [f64::NAN, 0., 0.]).is_err());
+    let eye = [0., 1.5, 0.];
+    assert_eq!(front_extinction(&empty, eye).unwrap(), 0.);
+    let wet = at("closing.at21600");
+    let dry = at("closing.control.at21600");
+    assert!(front_extinction(&wet, eye).unwrap() > 0.);
+    assert_eq!(front_extinction(&dry, eye).unwrap(), 0.);
+    let veil = at("veil.at2700");
+    let top = veil.cirrus().unwrap();
+    let point = [0., top.origin()[1] - 0.5 * top.depth(), 0.];
+    let (other, crystals) = veil.constituents(point).unwrap();
+    assert_eq!(other, [0.; 3]);
+    assert!(crystals > 0.);
+    assert_eq!(veil.concentrations(point).unwrap()[1], crystals);
+    let tau = front_extinction(&veil, point).unwrap() * top.depth();
+    assert!((tau - crystals * top.optical_depth()).abs() < 1.0e-9);
+}

@@ -95,6 +95,13 @@ impl Landscape {
         )
     }
 
+    pub(crate) fn weather_clearance(site: Site, bed: &Bed) -> Clearance {
+        mesh::Mesh::prepare_stones(site, bed).1
+    }
+    pub(crate) fn weather_landmarks(site: Site) -> [[f32; 3]; 3] {
+        mesh::Mesh::landmarks(site)
+    }
+
     pub(crate) fn weather_trail(&mut self) {
         if let Some(shore) = &mut self.shore {
             shore.stones.weather_trail = true;

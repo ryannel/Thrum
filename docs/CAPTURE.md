@@ -356,6 +356,40 @@ change preset or `--off` to omit the cloud contribution. Use the same
 take and flags on the other target. Keep the movie, `take.json` and
 the named submissions file together.
 
+### Weather comparison runner
+
+Use `python3 scripts/weather_battery.py --list` for the event recordings,
+controls, second seed, walks, solar replays and lighting references. The
+schedule comes from the same durations and forcing as the scenes. On a
+clean revision run one or both targets. Select `--event` and `--view` as
+often as needed. Omit them for the whole battery. Under a shared device
+lease split long recordings into separate calls within the lease limit.
+
+```sh
+python3 scripts/weather_battery.py --output tmp/sky --event ridge --target metal
+python3 scripts/weather_battery.py --output tmp/sky --event ridge --target chrome
+python3 scripts/weather_battery.py --output tmp/sky --event ridge --verify
+```
+
+Reusing the output directory verifies complete takes before continuing.
+Keep failed partial takes apart for diagnosis. The default time lapse
+records 20 fps at 960 × 540 and the walks record 30 fps. Use `--full`
+for 2560 × 1440 and `--quality low|medium|high|ultra` to change the preset.
+
+Beside each movie, `survey.json` holds the CPU replay of the camera,
+illumination and air at about half-second intervals and both endpoints.
+The runner checks the submitted tick and order of every image. On Metal it
+also checks the observed airborne rain at the eye against the replay.
+Chrome retains the page, image and clock receipts. The weather survey
+is the same independent reconstruction on both targets.
+
+`cargo run --release -p water-scene --example weather_survey -- squall 1800 30`
+prints the same readings without a device. Supply the selector, last
+world tick and interval in ticks. Each range spans consecutive samples above the receiver with concentration
+greater than 0.001. Gaps separate the layers. Concentrations
+are fractions. The light reading integrates the coarse medium only.
+See the [comparison design](plans/CLOUDS/DESIGN.md#what-counts-as-a-pass).
+
 ### Other sea and shore views
 
 For an ocean horizon use `THRUM_WATER_CLOUDS=front THRUM_WATER_FRONT_TIME=320 THRUM_WATER_WEATHER_SPEED=60 ./dev scene examples/water`.

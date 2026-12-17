@@ -901,6 +901,35 @@ elevated lens. This raises the upload from 144 to 288 KiB and uses 64
 vertical samples in the existing lighting field. Empty air in between
 remains empty in the point query and deposit.
 
+### Measuring the passage
+
+The [runner](../../CAPTURE.md#weather-comparison-runner) takes its schedule
+from the selectors. Each submitted frame has a tick and a submission
+number. The independent CPU survey repeats every simulation step, with
+no device or pixel readback, and records the air at the selected ticks.
+Four stations follow each event. One walks with the camera. The others
+are a near landmark, a shoulder and a far landmark on the actual terrain.
+On the coast the last two are at 536 and 783 m. The two sides of a
+projected shadow can have different arrival times.
+
+The vertical probe records separate connected ranges of liquid, ice and
+precipitation, together with the local and peak concentrations. Its 30 m
+sample spacing shrinks with a shallow deck. The two light paths integrate
+coarse extinction to the eye and to the Sun by midpoint quadrature.
+One ray stops at 100 km and optical depths saturate at 40. The reported
+fraction of direct sunlight only includes cloud and suspended rain.
+Thin ice uses the release field and its vertical optical depth. Outflow
+ice uses its own concentration curve. The lighting grid and reference
+share their coefficients. The reference omits terrain blocking, clear
+air, multiple scattering, erosion and display adaptation. Pixel and
+observer comparisons still need the renderer.
+
+The two light references keep the same coast as the squall. Replay at
+fixed and moving Sun. Include both dawn replays of the lake, with and
+without heating. The fixed 60× recording and the 1× walk have different
+water histories. Compare weather at the same age and water across the
+two targets on the same route.
+
 ### Three places to return to
 
 Use Thrum-owned proving scenes. Keep the same horizon, lens and landmarks

@@ -11,8 +11,8 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 All [eight passages](../../CAPTURE.md#weather-passages) and two lighting
 controls share the runner. Complete the [motion comparisons](DESIGN.md#what-counts-as-a-pass)
-for each control, second seed, walk and solar replay. Add the survey of
-light, layers and precipitation to each recording. Check the
+for each control, second seed, walk and solar replay. Compare the [survey](DESIGN.md#measuring-the-passage)
+with sunlight, layer bounds and precipitation in the recordings. Check the
 shelf under the isolated tower, the diffuse detached ice, bands near
 the obscured Sun and the sharp change in light at the coast. Check the
 scale and spacing of the high cloudlets, the sparse middle clumps and the

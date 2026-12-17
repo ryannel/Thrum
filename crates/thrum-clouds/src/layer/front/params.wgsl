@@ -117,11 +117,6 @@ fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
     return vec3(fibres.x,point.y*1.65,fibres.y);
 }
 
-// Geometric-optics extinction 3 L / (2 rho r_eff). At the dense
-// end of the filtered cloud use 0.20 g/m³ and a 10 µm radius.
-const WATER_SIGMA=3.0*0.0002/(2.0*1000.0*10.0e-6);
-const ICE_SIGMA=0.00405;
-
 // Lengths in metres. The view revisits the first probes made by
 // the lighting pass. The compressed beam stores exp(-BEAM_RATE*tau).
 const BEAM_RATE=0.15;
@@ -135,15 +130,14 @@ const SKY_LONG_WEIGHT=0.74;
 
 // Saturation curve shared by the coarse lighting and the fine ray.
 // Thin margins mix out before the warmer, denser interior.
-const LIQUID_EDGE=0.112f;
 fn liquid_extinction(amount: f32) -> f32 {
-    return smoothstep(LIQUID_EDGE,0.58,amount);
+    return smoothstep(LIQUID_EDGE,LIQUID_CORE,amount);
 }
 
 // Represent ice in units of the dense liquid optical coefficient.
 // Retain a continuous thin tail as the anvil spreads and dries out.
 fn ice_extinction(ice:f32)->f32{
-    return (ICE_SIGMA/WATER_SIGMA)*ice*(0.12+0.88*ice);
+    return (ICE_SIGMA/WATER_SIGMA)*ice*(ICE_TAIL+(1.0-ICE_TAIL)*ice);
 }
 
 fn ice_coordinates(point: vec3<f32>, field: FrontParams) -> vec3<f32> {

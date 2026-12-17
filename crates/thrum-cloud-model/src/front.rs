@@ -529,6 +529,18 @@ impl FrontFrame {
     /// # Errors
     /// Refuses non-finite coordinates.
     pub fn concentrations(&self, world: [f64; 3]) -> Result<[f64; 3], Error> {
+        let (mut value, crystals) = self.constituents(world)?;
+        value[1] = value[1].max(crystals);
+        Ok(value)
+    }
+
+    /// Liquid, outflow ice and precipitation, plus the separate fraction of
+    /// crystals from the upper supply. The two kinds of ice have different
+    /// optical coefficients even when they occupy the same space.
+    ///
+    /// # Errors
+    /// Refuses non-finite coordinates.
+    pub fn constituents(&self, world: [f64; 3]) -> Result<([f64; 3], f64), Error> {
         if !world.iter().all(|v| v.is_finite()) {
             return Err(Error::Invalid);
         }
@@ -543,17 +555,17 @@ impl FrontFrame {
             let [u, h, v] = std::array::from_fn(|i| world[i] - origin[i]);
             out[0] = out[0].max(layer.concentration([nz * u - nx * v, h, nx * u + nz * v]));
         }
-        if let Some(ice) = self.cirrus() {
+        let crystals = self.cirrus().map_or(0.0, |ice| {
             let origin = ice.origin();
             let [u, h, v] = std::array::from_fn(|i| world[i] - origin[i]);
-            out[1] = ice.concentration([nz * u - nx * v, h, nx * u + nz * v]);
-        }
+            ice.concentration([nz * u - nx * v, h, nx * u + nz * v])
+        });
         for parcel in &self.parcels {
             let density = parcel.at(local);
             let value = &mut out[parcel.phase as usize];
             *value = value.max(density);
         }
-        Ok(out)
+        Ok((out, crystals))
     }
 }
 

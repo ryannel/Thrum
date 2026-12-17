@@ -1,0 +1,45 @@
+//! Geometric-optics estimate for a coarse sample before erosion.
+//! The CPU reference integrates through the continuous supports. The
+//! GPU deposits and filters the same material on the lighting lattice.
+use thrum_cloud_model::{Error, FrontFrame};
+
+// At the dense end of the filtered cloud use 0.20 g/m³ and a 10 µm
+// radius. Geometric-optics extinction 3 L / (2 rho r_eff), per metre.
+const WATER_SIGMA: f64 = 3.0 * 0.0002 / (2.0 * 1000.0 * 10.0e-6);
+const ICE_SIGMA: f64 = 0.00405;
+const LIQUID_EDGE: f64 = 0.112;
+const LIQUID_CORE: f64 = 0.58;
+const ICE_TAIL: f64 = 0.12;
+const ICE_WEIGHT: f64 = 0.68;
+
+/// Coarse frontal extinction per metre at a world-space point. Includes
+/// both sources of ice and the suspended rain in open air. A reference
+/// for light transport, with no visibility or water delivery authority.
+///
+/// # Errors
+/// Returns the point query's error for a non-finite coordinate.
+pub fn front_extinction(frame: &FrontFrame, point: [f64; 3]) -> Result<f64, Error> {
+    let ([liquid, ice, rain], crystals) = frame.constituents(point)?;
+    let t = ((liquid - LIQUID_EDGE) / (LIQUID_CORE - LIQUID_EDGE)).clamp(0., 1.);
+    let cloud = WATER_SIGMA * t * t * (3. - 2. * t);
+    let anvil = ICE_SIGMA * ice * (ICE_TAIL + (1. - ICE_TAIL) * ice);
+    let drops = f64::from(super::shower::EXTINCTION) * rain * (1. - liquid.max(ice * ICE_WEIGHT));
+    let high = frame
+        .cirrus()
+        .map_or(0., |layer| crystals * layer.optical_depth() / layer.depth());
+    Ok(cloud.max(anvil) + drops + high)
+}
+
+pub(super) fn shader() -> String {
+    format!(
+        "const WATER_SIGMA:f32={WATER_SIGMA};
+const ICE_SIGMA:f32={ICE_SIGMA};
+const LIQUID_EDGE:f32={LIQUID_EDGE};
+const LIQUID_CORE:f32={LIQUID_CORE};
+const ICE_TAIL:f32={ICE_TAIL};
+const ICE_WEIGHT:f32={ICE_WEIGHT};
+const RAIN_SIGMA:f32={};
+",
+        super::shower::EXTINCTION
+    )
+}
