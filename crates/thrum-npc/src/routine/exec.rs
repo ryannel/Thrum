@@ -5,177 +5,27 @@ use thrum_core::profile::Number;
 use thrum_sim3d::Vector3;
 
 use crate::{
-    About, BaseMover, BodyReleased, CarryCommand, Choice, ClaimEnded, ClaimRequests, DayClock,
-    Entity, ForceDormant, HoldRefused, HoldRequests, Holds, Memory, Mind, Noise, NpcError, Reason,
-    Scoring, SpotRef, Spots, SteeringWant, ThinkView, Tier, TierConfig, TierCounts, ToldPercept,
-    Wake, Want, Why, decide_mover, n, think,
+    About, BaseMover, Choice, ClaimEnded, DayClock, Entity, HoldRefused, Holds, Memory, Mind,
+    Reason, Scoring, SpotRef, Spots, SteeringWant, ThinkView, ToldPercept, Wake, Want, Why,
+    decide_mover, n, think,
 };
 
+pub use super::outbox::{ActOutbox, NoiseRequest, RoutineEnded};
 pub(super) use super::steps::find_claim_target;
 
 use super::{
-    crossing::{
-        CrossingTick, DefaultCrossingRequest, OpenGateRequest, close_crossing_if_active,
-        step_crossing_or_gate,
-    },
+    crossing::{CrossingTick, close_crossing_if_active, step_crossing_or_gate},
     cursor::{ActiveRoutine, AfterExit, Cursor, ExitState, FrameState, PendingStart, SideStack},
     record::{ActiveStepRecord, Doing, EndedRecord, ExitRecord, RunningRecord},
     side::{close_side_if_active, finish_side_claims, run_side_steps},
     steps::{enclosing_subroutine_depth, run_move_or_claim_leaf},
+    tiered::{run_asleep_until, run_wait_until_moment},
     types::{
         CustomStepCtx, EndStepCtx, Ending, ExitActivity, FailReason, Repeat, RoutineFailure,
-        RoutineId, RoutineSet, SleepUntil, StartRefused, Step, StepKind, StepOutcome, StepView,
+        RoutineId, RoutineSet, StartRefused, Step, StepKind, StepOutcome, StepView,
     },
     wants::{ActivityId, CharacterWants, NavGate, NavLink, RouteStatus, WantSet},
 };
-
-/// Noise request emitted by `StepKind::Noise` during an act pass.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NoiseRequest {
-    /// Character that made the noise.
-    pub character: Entity,
-    /// Game-defined noise kind.
-    pub kind: u16,
-    /// Hearing radius.
-    pub radius: Number,
-    /// Position where the noise was made.
-    pub place: Vector3,
-    /// Optional percept carried by this noise when `tell_target` was requested.
-    pub telling: Option<ToldPercept>,
-}
-
-impl NoiseRequest {
-    /// Convert this act-pass noise request into a [`Noise`] for the sense pass.
-    ///
-    /// # Errors
-    /// [`NpcError::Senses`] when `radius`, `place`, or `telling` is invalid.
-    pub fn to_noise(self) -> Result<Noise, NpcError> {
-        let mut noise = Noise::new(self.place, self.radius, self.kind, Some(self.character))?;
-        if let Some(told) = self.telling {
-            noise = noise.with_told(told);
-            noise.validate()?;
-        }
-        Ok(noise)
-    }
-}
-
-/// Sleep request emitted by `StepKind::AsleepUntil` so the host marks the character Dormant.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SleepRequest {
-    /// Character requesting dormancy.
-    pub character: Entity,
-    /// Until-tick or until-moment dormant limit.
-    pub until: ForceDormant,
-}
-
-/// Event emitted by the act pass when a routine ends.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct RoutineEnded {
-    /// Character whose routine ended.
-    pub character: Entity,
-    /// The routine's option or standalone name ID.
-    pub routine: RoutineId,
-    /// How the routine ended.
-    pub ending: Ending,
-    /// For a failure, time-out, or interruption, the name of the step where it ended.
-    pub step: Option<&'static str>,
-    /// What the routine was about.
-    pub about: About,
-    /// The place what the routine was about had on the tick it ended.
-    pub about_place: Option<Vector3>,
-    /// The spot the routine held as it ended (before release).
-    pub held_spot: Option<SpotRef>,
-    /// The carried thing the routine held as it ended (before put-down).
-    pub carried: Option<Entity>,
-    /// The body the routine held as it ended (before let-go).
-    pub held_body: Option<Entity>,
-}
-
-/// Per-worker / per-pass outbox collected in Phase 1 and settled in entity order in Phase 2.
-#[derive(Clone, Debug)]
-pub struct ActOutbox<Evt = ()> {
-    /// Spot claims requested this pass, settled in entity order.
-    pub claims: ClaimRequests,
-    /// Spot releases requested this pass, applied before claims settle.
-    pub releases: Vec<(Entity, SpotRef)>,
-    /// Carried-thing and held-body claims requested this pass, settled in entity order.
-    pub hold_requests: HoldRequests,
-    /// Carried-thing and held-body releases `(holder, target, put_down_place)`.
-    pub hold_releases: Vec<(Entity, Entity, Vector3)>,
-    /// Carried-thing attach transitions `(carrier, thing)` on arrival.
-    pub hold_attaches: Vec<(Entity, Entity)>,
-    /// Host commands for attaching or putting down carried things.
-    pub carry_commands: Vec<CarryCommand>,
-    /// Events emitted when held bodies are released.
-    pub body_released: Vec<BodyReleased>,
-    /// Default crossing requests for links with no declared crossing routine.
-    pub default_crossings: Vec<DefaultCrossingRequest>,
-    /// One-shot open-gate requests for shut gates with no declared gate routine.
-    pub open_gates: Vec<OpenGateRequest>,
-    /// Noise requests emitted by `StepKind::Noise`.
-    pub noises: Vec<NoiseRequest>,
-    /// Sleep requests emitted by `StepKind::AsleepUntil`.
-    pub sleep_requests: Vec<SleepRequest>,
-    /// Game events sent by `SendEvent` or `Custom` steps and their ending functions.
-    pub step_events: Vec<(Entity, Evt)>,
-    /// One event for each routine that ended this pass.
-    pub ended: Vec<RoutineEnded>,
-}
-
-impl<Evt> Default for ActOutbox<Evt> {
-    fn default() -> Self {
-        Self {
-            claims: ClaimRequests::default(),
-            releases: Vec::new(),
-            hold_requests: HoldRequests::default(),
-            hold_releases: Vec::new(),
-            hold_attaches: Vec::new(),
-            carry_commands: Vec::new(),
-            body_released: Vec::new(),
-            default_crossings: Vec::new(),
-            open_gates: Vec::new(),
-            noises: Vec::new(),
-            sleep_requests: Vec::new(),
-            step_events: Vec::new(),
-            ended: Vec::new(),
-        }
-    }
-}
-
-impl<Evt> ActOutbox<Evt> {
-    /// Merge another worker's outbox into this one.
-    pub fn append(&mut self, other: &mut Self) {
-        self.claims.append(&mut other.claims);
-        self.releases.append(&mut other.releases);
-        self.hold_requests.append(&mut other.hold_requests);
-        self.hold_releases.append(&mut other.hold_releases);
-        self.hold_attaches.append(&mut other.hold_attaches);
-        self.carry_commands.append(&mut other.carry_commands);
-        self.body_released.append(&mut other.body_released);
-        self.default_crossings.append(&mut other.default_crossings);
-        self.open_gates.append(&mut other.open_gates);
-        self.noises.append(&mut other.noises);
-        self.sleep_requests.append(&mut other.sleep_requests);
-        self.step_events.append(&mut other.step_events);
-        self.ended.append(&mut other.ended);
-    }
-
-    /// Clear all buffers for reuse on the next tick.
-    pub fn clear(&mut self) {
-        self.releases.clear();
-        self.hold_requests.clear();
-        self.hold_releases.clear();
-        self.hold_attaches.clear();
-        self.carry_commands.clear();
-        self.body_released.clear();
-        self.default_crossings.clear();
-        self.open_gates.clear();
-        self.noises.clear();
-        self.sleep_requests.clear();
-        self.step_events.clear();
-        self.ended.clear();
-    }
-}
 
 /// Read-only per-character inputs to the act pass.
 pub struct ActInput<'a, Ctx> {
@@ -288,78 +138,6 @@ impl<'a, Char, State, Val, Evt> ActState<'a, Char, State, Val, Evt> {
         self.day_clock = day_clock;
         self
     }
-}
-
-/// Run the think pass for a character with a routine under simulation level of detail.
-///
-/// Dormant characters are never scored. Full, Reduced and Far characters are scored at their
-/// tier's cadence (or immediately when marked to think now), recording the run in
-/// `tier_counts.think`.
-pub fn think_with_routine_tiered<Ctx, Char, State, Val, Evt>(
-    character: Entity,
-    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
-    target: (&mut Choice, &mut Cursor<State, Val>),
-    context: (Option<&Holds>, Option<&Memory>),
-    tiered: (Tier, &TierConfig, &mut TierCounts),
-    tick_mind: (u64, &Mind<'_>),
-    scoring: (
-        &mut Scoring,
-        Option<&mut Why>,
-        impl FnOnce(&ThinkView, &mut Scoring),
-    ),
-) -> bool {
-    let (tier, config, tier_counts) = tiered;
-    let (tick, mind) = tick_mind;
-    let (scoring, why, score) = scoring;
-    let Some(cadence) = config.think_cadence(tier, mind.cadence) else {
-        target.0.changed = false;
-        return false;
-    };
-    let tiered_mind = Mind { cadence, ..*mind };
-    let ran = think_with_routine_and_memory(
-        character,
-        routines,
-        target,
-        context,
-        tick,
-        &tiered_mind,
-        scoring,
-        score,
-        why,
-    );
-    if ran {
-        tier_counts.think[tier.index()] += 1;
-    }
-    ran
-}
-
-/// Run the act pass for one character under simulation level of detail.
-///
-/// - [`Tier::Dormant`]: no step runs.
-/// - [`Tier::Full`]: runs every tick.
-/// - [`Tier::Reduced`] and [`Tier::Far`]: runs on the tier's interval (or on the tick the
-///   character woke from Dormant), with custom steps told the exact ticks since they last ran.
-///
-/// Records the run in `tier_counts.act`. Returns whether the act pass ran this tick.
-pub fn act_character_tiered<Ctx, Char, State, Val, Evt>(
-    routines: &RoutineSet<Ctx, Char, State, Val, Evt>,
-    input: &ActInput<'_, Ctx>,
-    state: &mut ActState<'_, Char, State, Val, Evt>,
-    tiered: (Tier, &TierConfig, &mut TierCounts),
-    number: u32,
-    woke_this_tick: bool,
-) -> bool
-where
-    State: Default,
-    Val: Default,
-{
-    let (tier, config, tier_counts) = tiered;
-    if !config.act_due(tier, number, input.tick, woke_this_tick) {
-        return false;
-    }
-    act_character(routines, input, state);
-    tier_counts.act[tier.index()] += 1;
-    true
 }
 
 /// Run the think pass for a character that may have a running routine or be held by another
@@ -1935,76 +1713,6 @@ where
             state.outbox,
         ),
     }
-}
-
-fn run_wait_until_moment<Ctx, State, Val>(
-    moment: &super::types::Arg<Number, Ctx, Val>,
-    active: &mut ActiveRoutine<State, Val>,
-    leaf_info: (usize, bool),
-    input: &ActInput<'_, Ctx>,
-    ctx: (Option<&Holds>, Option<&Memory>, Option<&DayClock>),
-) -> LeafTick {
-    let (leaf_idx, first_tick) = leaf_info;
-    let (holds, memory, day_clock) = ctx;
-    let started_tick = active.frames[leaf_idx].started_tick;
-    if first_tick {
-        let view = make_view(input, active, holds, memory, started_tick);
-        let target = moment.resolve(&view);
-        active.frames[leaf_idx].resolved.place =
-            Some(Vector3::new(target, Number::ZERO, Number::ZERO));
-    }
-    let target = active.frames[leaf_idx]
-        .resolved
-        .place
-        .map_or(Number::ZERO, |p| p.x);
-    if day_clock.is_some_and(|c| c.reached(target)) {
-        LeafTick::Ended(Ending::Succeeded)
-    } else {
-        LeafTick::Running
-    }
-}
-
-fn run_asleep_until<Ctx, State, Val, Evt>(
-    until: &SleepUntil<Ctx, Val>,
-    active: &mut ActiveRoutine<State, Val>,
-    leaf_info: (usize, bool),
-    input: &ActInput<'_, Ctx>,
-    ctx: (Option<&Holds>, Option<&Memory>, Option<&DayClock>),
-    outbox: &mut ActOutbox<Evt>,
-) -> LeafTick {
-    let (leaf_idx, first_tick) = leaf_info;
-    let (holds, memory, day_clock) = ctx;
-    let started_tick = active.frames[leaf_idx].started_tick;
-    if !first_tick {
-        return LeafTick::Ended(Ending::Succeeded);
-    }
-    let view = make_view(input, active, holds, memory, started_tick);
-    match until {
-        SleepUntil::Tick(arg) => {
-            let target_tick = arg.resolve(&view);
-            active.frames[leaf_idx].resolved.duration = Some(target_tick);
-            if input.tick >= target_tick {
-                return LeafTick::Ended(Ending::Succeeded);
-            }
-            outbox.sleep_requests.push(SleepRequest {
-                character: input.character,
-                until: ForceDormant::Tick(target_tick),
-            });
-        }
-        SleepUntil::Moment(arg) => {
-            let target_moment = arg.resolve(&view);
-            active.frames[leaf_idx].resolved.place =
-                Some(Vector3::new(target_moment, Number::ZERO, Number::ZERO));
-            if day_clock.is_some_and(|c| c.reached(target_moment)) {
-                return LeafTick::Ended(Ending::Succeeded);
-            }
-            outbox.sleep_requests.push(SleepRequest {
-                character: input.character,
-                until: ForceDormant::Moment(target_moment),
-            });
-        }
-    }
-    LeafTick::Running
 }
 
 fn run_simple_leaf<Ctx, Char, State, Val, Evt>(
