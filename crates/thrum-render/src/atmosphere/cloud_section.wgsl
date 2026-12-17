@@ -67,3 +67,31 @@ fn cloud_remaining(moments:vec3<f32>,travel:f32)->f32{
     let above=saturate(0.5+(centre-travel*CLOUD_TRAVEL)*inverseSqrt(12.0*variance));
     return moments.x*above;
 }
+
+fn cloud_layer(m:vec4<f32>,travel:f32)->f32{
+    if m.x<=0.0 {return 0.;}
+    let mass=max(1e-7,m.x);
+    let centre=m.y/mass;
+    let var_t=max(1e-8,m.z/mass-centre*centre);
+    let dx=centre-travel*CLOUD_TRAVEL;
+    let skew=m.w/mass;
+    // Each slab lies within 2 standard deviations plus 4/3
+    // of the asymmetry from the mean. Receivers outside this
+    // bound see the entire path or none of it.
+    let outside=abs(dx)-(4.0/3.0)*abs(skew);
+    if outside>0.0 && outside*outside>4.0*var_t {
+        return select(0.0,m.x,dx>0.0);
+    }
+    // A symmetric interval splits into two touching halves,
+    // each with 1/4 of its variance. Asymmetry opens the gap.
+    let fraction=0.25*var_t/(var_t+skew*skew);
+    let width2=max(1e-8,12.0*fraction*var_t);
+    // Remove the shared within-slab variance. Match mean,
+    // residual variance and the third central moment with two
+    // point masses. The centres are mean + diff ± gap.
+    let diff=0.5*skew/(1.0-fraction);
+    let gap=sqrt(diff*diff+(1.0-fraction)*var_t);
+    let split=0.5-0.5*diff/gap;
+    let front=saturate(vec2f(0.5)+(vec2f(dx+diff)+vec2(-gap,gap))*inverseSqrt(width2));
+    return m.x*mix(front.x,front.y,split);
+}

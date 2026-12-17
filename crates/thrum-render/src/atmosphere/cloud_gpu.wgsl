@@ -38,14 +38,17 @@ fn cloud_plane_factor(world_point:vec3<f32>)->f32 {
         let moments=textureSampleLevel(cloud_optical_depth,aerial_sampler,uv,0.0);
         let border=max(0.001,cloud_field.path_border.w);
         var margin=vec2(border/span);
-        var tau=cloud_remaining(moments.rgb,ray.z);
+        var tau=0.0;
         if focus>0.0 {
+            tau=cloud_remaining(moments.rgb,ray.z);
             // Project the border as well as the ray. A fixed fraction
             // of a tall section would fade a low Sun at the eye.
             margin.y=(border*abs(sun.y)+80.0*section.slope.x)/section.span;
             let ice=cloud_field.near.yz;
             let above=saturate((ice.y-world_point.y)/max(1.0,ice.y-ice.x));
             tau+=moments.a*above;
+        } else {
+            tau=cloud_layer(moments,ray.z);
         }
         let edge=min(ray.xy,1.0-ray.xy)/margin;
         let weight=smoothstep(0.0,1.0,min(edge.x,edge.y));

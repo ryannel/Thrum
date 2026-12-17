@@ -154,7 +154,11 @@ fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
         edge=max(abs(ray.x-0.5),abs(ray.y-0.5));
         let uv=cloud_uv(section,saturate(ray.xy));
         let sample=textureSampleLevel(ground_depth,linear_clamp,uv,0.0);
-        tau=cloud_remaining(sample.rgb,ray.z)+sample.a;
+        if storm.levels.x<0.0 {
+            tau=cloud_remaining(sample.rgb,ray.z)+sample.a;
+        } else {
+            tau=cloud_layer(sample,ray.z);
+        }
     } else {
         let n=storm.direction.xy;
         let world=storm.origin.xz+vec2(n.y,-n.x)*footprint.x+n*footprint.y;

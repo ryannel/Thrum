@@ -18,6 +18,9 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
         ("veil.at1680", 0.055),
         ("ridge.at180", 0.08),
         ("streets.at1110", 0.10),
+        // At the summit a thin sunward roll is separated from
+        // a much denser roll behind the observer by a clear gap.
+        ("streets.solar.at1200", 0.15),
         ("streets.solar.at1980", 0.08),
         // The last wet column still covers the rising branch of
         // the curved cloud-only path beyond the low point.

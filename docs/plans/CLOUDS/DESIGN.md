@@ -1193,14 +1193,33 @@ projection works even when a ray misses the datum. The observer's
 tangent approximates the local tangent across the window. The
 centre samples four times as densely along either transverse axis.
 
-Trace from the sunward edge. Store optical depth and its first two
-moments in *t*. Integrate a uniform density through each step including
-its width, truncating the last step at depth 12. Filter the integrals
-before taking their ratios. At a receiver use the uniform interval
-with the same mean and variance to estimate the remaining depth.
-Use the same reconstruction for ground return. Several detached
-clumps on one ray can merge in this estimate. A sharp edge in one
-column can spread to its neighbour. In the deck deposit, limit
+Trace from the sunward edge, limiting the integral to optical depth 12.
+Keep depth and its first two unnormalised moments in *t*. Integrate
+over each occupied step including its actual width after truncation.
+Filter the integrals before taking their ratios. For a local deck
+such as valley fog, match a uniform interval to the mean and variance.
+
+On a curved path through an extensive deck, an intervening summit
+can receive full sunlight in that estimate even with a thin bank
+between it and the Sun. Keep a measure of asymmetry in the fourth
+channel. Accumulate around the first occupied step to avoid losing
+a distant narrow bank to cancellation. Each step of width *w* and
+centre *z* contributes its depth times *z(z² + w²/4)* to the third
+moment. Divide the central third moment by the variance to get a
+signed distance *K*. Filter *K* weighted by optical depth. This
+ratio fits in half precision over the full range of the path.
+
+Approximate the distribution by two uniform intervals of equal
+width. For variance *v*, give each interval a fraction
+*f = v / (4(v + K²))* of that variance. This choice makes them two
+touching halves when *K* is zero and narrows them as the asymmetry
+grows. The remaining variance is *u = (1 − f)v*. Place their centres
+at the mean plus *d ± g*, where *d = K / (2(1 − f))* and
+*g = √(u + d²)*. Put fraction *(1 − d/g)/2* in the sunward interval.
+These weights recover the first three moments within a texel.
+Clip both intervals at the receiver and apply the same estimate
+to ground return. A pair of symmetric banks can still merge and
+sharp edges can spread across adjacent rays. In the deck deposit, limit
 turbulence to the distance from the nearest clear or saturated
 threshold. This keeps both limits set by the weather.
 
@@ -1208,7 +1227,8 @@ Allow 40 taps at Low and 64 at Medium. The higher settings take
 64 locally and 96 across extensive decks, with spacing increasing
 along the curved path as the weather grid becomes coarser. There is
 no second texture or pass. The extra cost is in these taps and the
-projection and variance arithmetic at the receivers.
+projection and interval arithmetic at the receivers. A bound on both
+intervals avoids solving for their centres away from the deck.
 
 **Mixed layer and passing storms.** Use the same section for the
 mixed layer and any finite storm crossing it. The inputs decide the

@@ -23,7 +23,10 @@ const CLOUD_FIELD_BYTES: usize = size_of::<CloudField>();
 /// The path direction retains the positive slope used for aerial sampling.
 /// The section uses [`super::GPU_CLOUD_SECTION_SHADER_SOURCE`] both ways.
 /// Its region follows the observer with zero plane displacement.
-/// A centred section sets `near[0]` to the datum. In a tall section
+/// A centred section sets `near[0]` to the datum. For a curved deck
+/// channel A stores depth times the third central moment divided by
+/// variance, in the same travel units. Zero gives one continuous
+/// interval, as on a local deck. In a tall section
 /// `near[0]` is the datum minus the focus height. The last channel
 /// holds separate ice depth between `near[1]` and `near[2]` in world
 /// metres. Equal heights indicate no separate ice.

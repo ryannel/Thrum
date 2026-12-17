@@ -416,7 +416,10 @@ of the region with the shared shader functions. Use the signed Sun
 elevation and the surface drop per squared horizontal metre. The
 path slope used to space aerial samples remains positive through
 the horizon on a curved deck. One filtered lookup gives the remaining
-depth by matching a uniform interval to the moments. Apply the same
+depth. Match a uniform interval locally. On a centred section with
+surface curvature use the fourth channel for the depth-weighted ratio
+of the third central moment to the variance. Estimate the remaining
+depth in two intervals from those moments. Apply the same
 upper cutoff, border blend, ground replacement and single cloud factor.
 A tall section can focus the vertical sampling nearer to the surface
 and project its border onto the same section. Its fourth channel holds

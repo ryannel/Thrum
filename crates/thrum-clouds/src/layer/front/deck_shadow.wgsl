@@ -1,6 +1,6 @@
-// A section through a deck stores the extinction-weighted first
-// and second moments of travel along each solar ray. This locates
-// the dense part of a roll between fixed height samples.
+// A section through a deck stores how extinction varies along
+// each solar ray. This locates the dense part of a roll between
+// fixed height samples. Extensive decks can cross several rolls.
 fn deck_section() -> CloudSection {
     let curve=select(0.0,PLANET_BEND,storm.overturn.w>0.0);
     return cloud_section(storm.sun.xyz,storm.receiver.z,storm.levels.w,curve,-storm.levels.x);
@@ -49,14 +49,14 @@ fn deck_distance(q:f32,k:f32)->f32{
     return q*(1.0+k*abs(q));
 }
 
-fn deposit_segment(moments:vec3<f32>,edge:f32,width:f32,sigma:f32)->vec3<f32>{
+fn deposit_segment(moments:vec4<f32>,edge:f32,width:f32,sigma:f32)->vec4<f32>{
     if sigma<=0.0 {return moments;}
-    // Retain only the sunward part of the final segment. Integrate
-    // both moments over its width, including within-step variance.
+    // Integrate the uniform portion of this step before the depth
+    // limit, including its contribution to variance and skew.
     let used=min(width,(12.0-moments.x)/sigma);
     let z=(edge-0.5*used)*CLOUD_TRAVEL;
     let w=used*CLOUD_TRAVEL;
-    return moments+sigma*used*vec3(1.0,z,z*z+w*w/12.0);
+    return moments+sigma*used*vec4(1.0,z,z*z+w*w/12.0,z*(z*z+w*w/4.0));
 }
 
 // A finite deep field and the surrounding mixed layer can leave a
@@ -74,7 +74,7 @@ fn mixed_shadow(origin:vec3<f32>,ray:vec3<f32>,count:u32)->vec4<f32>{
     // with an upper bound on the extra work.
     let cell=storm.overturn.x/f32(textureDimensions(air_mass).x);
     let step=max(stride/2.0,min(stride,cell));
-    var moments=vec3(0.0);
+    var moments=vec4(0.0);
     for(var i=0u;i<count*2u && step>0.0 && moments.x<12.0;i++){
         let at=hit.y-gap-f32(i)*step;
         let width=min(step,at-hit.x);
@@ -87,7 +87,7 @@ fn mixed_shadow(origin:vec3<f32>,ray:vec3<f32>,count:u32)->vec4<f32>{
     // A separate ice layer must not bridge the clear air above
     // a thermal. Retain its own depth in the remaining channel.
     let ice=ice_shadow(start,4u+2u*u32(storm.detail.w),before);
-    return vec4(moments,ice);
+    return vec4(moments.rgb,ice);
 }
 
 fn section_shadow(uv:vec2<f32>)->vec4<f32>{
@@ -121,14 +121,32 @@ fn section_shadow(uv:vec2<f32>)->vec4<f32>{
     let end=deck_coord(clip.y,k);
     let delta=(end-deck_coord(clip.x,k))/f32(count);
     var last=clip.y;
-    var moments=vec3(0.0);
+    var moments=vec4(0.0);
+    var anchor=0.0;
     for(var i=0u;i<count && moments.x<12.0;i++){
         let next=deck_distance(end-f32(i+1u)*delta,k);
         let step=max(0.0,last-next);
         let p=along_ray(origin,ray,0.5*(last+next),curve);
         let sigma=coarse_sigma(textureSampleLevel(bank,linear_clamp,frontal_uv(p,storm),0.0).rgb);
-        moments=deposit_segment(moments,last,step,sigma);
+        // Shift to the first non-empty interval. A small distant
+        // bank can otherwise lose its third moment to cancellation.
+        if k>0.0 && moments.x==0.0 && sigma>0.0 {anchor=last;}
+        moments=deposit_segment(moments,last-anchor,step,sigma);
         last=next;
     }
-    return vec4(moments*storm.sun.w,0.0);
+    // Retain a continuous interval for local decks such as fog.
+    if k==0.0 {return vec4(moments.rgb*storm.sun.w,0.0);}
+    let centre=moments.y/max(1e-7,moments.x);
+    let variance=max(0.0,moments.z-centre*moments.y);
+    let third=moments.w-centre*(3.0*variance+centre*moments.y);
+    // The third central moment divided by variance is a signed
+    // distance bounded by the length of the path. Store the ratio
+    // weighted by optical depth, in the same units as the first.
+    let limit=(storm.span.w+0.5*storm.receiver.z)*CLOUD_TRAVEL;
+    let shift=clamp(third/max(1e-10,variance),-limit,limit);
+    let t=anchor*CLOUD_TRAVEL;
+    moments.w=moments.x*shift;
+    moments.z+=t*(2.0*moments.y+t*moments.x);
+    moments.y+=t*moments.x;
+    return moments*storm.sun.w;
 }
