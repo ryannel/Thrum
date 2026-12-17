@@ -3845,9 +3845,12 @@ thrum-npc::it	tier_work::each_tier_runs_only_its_table_and_counts_every_kernel	c
 thrum-npc::it	tier_work::dormant_itineraries_match_tick_by_tick_stepping	cpu	workspace	crates/thrum-npc/tests/tier_work.rs
 thrum-npc::it	tier_work::falling_dormant_adopts_remaining_path_and_grid_and_waking_work	cpu	workspace	crates/thrum-npc/tests/tier_work.rs
 thrum-npc::it	tier_work::scoring_elapsed_ticks_grows_need_equally_in_all_four_tiers	cpu	workspace	crates/thrum-npc/tests/tier_work.rs
+thrum-npc::it	tier_work::second_fall_restarts_a_game_itinerary_from_where_the_character_is	cpu	workspace	crates/thrum-npc/tests/tier_work.rs
+thrum-npc::it	tier_work::second_fall_adopts_the_hosts_current_route_and_drops_the_old_one	cpu	workspace	crates/thrum-npc/tests/tier_work.rs
 thrum-npc::it	tier_routines::routine_step_cadence_and_elapsed_across_tiers	cpu	workspace	crates/thrum-npc/tests/tier_routines.rs
 thrum-npc::it	tier_routines::wait_timeout_and_custom_elapsed_across_dormant_sleep_and_rewind	cpu	workspace	crates/thrum-npc/tests/tier_routines.rs
 thrum-npc::it	tier_routines::goto_falls_dormant_adopts_route_and_succeeds_on_wake	cpu	workspace	crates/thrum-npc/tests/tier_routines.rs
+thrum-npc::it	tier_routines::second_goto_after_an_earlier_dormant_spell_follows_its_own_route	cpu	workspace	crates/thrum-npc/tests/tier_routines.rs
 thrum-npc::it	tier_events::fell_dormant_event_allows_rule_to_assign_itinerary_on_that_tick	cpu	workspace	crates/thrum-npc/tests/tier_events.rs
 thrum-npc::it	tier_events::itinerary_wait_until_tick_ends_on_that_tick_and_matches_stepping	cpu	workspace	crates/thrum-npc/tests/tier_events.rs
 thrum-npc::it	tier_events::noise_wakes_only_matching_dormant_in_radius_and_examines_only_touched_cells	cpu	workspace	crates/thrum-npc/tests/tier_events.rs

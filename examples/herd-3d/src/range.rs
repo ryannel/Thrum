@@ -96,62 +96,42 @@ fn rest_of_day(itinerary: &Itinerary, first_stop: u8) -> Itinerary {
     Itinerary::new(stops, itinerary.speed, itinerary.looping).expect("rest of day")
 }
 
-fn f64_of(x: N) -> f64 {
-    f64::from(f32::from_bits(x.to_bits()))
-}
-
 /// An account of a looping itinerary of plain and tick-count waits, independent of `thrum-npc`:
-/// the character starts at `start` heading for stop 0 and is stepped `ticks` ticks in double
-/// precision. Each tick it walks `speed × dt` toward its stop and arrives when the stop is within
-/// that step (to the ten-thousandth of a step `thrum-npc` allows for rounding); a wait of `w`
-/// ticks holds it there for the next `w` ticks.
-fn walk_itinerary_f64(itinerary: &Itinerary, start: V, ticks: u64) -> V {
-    let step = f64_of(itinerary.speed) * f64_of(dt());
-    let stops: Vec<([f64; 3], u64)> = itinerary
-        .stops
-        .iter()
-        .map(|s| {
-            let wait = match s.wait {
-                ItineraryWait::None => 0,
-                ItineraryWait::Ticks(w) => w,
-                other => panic!("range itineraries use no {other:?}"),
-            };
-            (
-                [f64_of(s.place.x), f64_of(s.place.y), f64_of(s.place.z)],
-                wait,
-            )
-        })
-        .collect();
-    let mut at = [f64_of(start.x), f64_of(start.y), f64_of(start.z)];
-    let mut stop = 0_usize;
-    let mut waiting = 0_u64;
+/// the character starts at `start` heading for stop 0 and is stepped `ticks` ticks. Each tick it
+/// walks `speed × dt` toward its stop and arrives when the stop is within that step (to the
+/// ten-thousandth of a step `thrum-npc` allows for rounding); a wait of `w` ticks holds it there
+/// for the next `w` ticks. Its place on a segment is the segment's start plus a whole count of
+/// steps, so no rounding accumulates over a long segment far from the origin.
+fn walk_itinerary(itinerary: &Itinerary, start: V, ticks: u64) -> V {
+    let step = itinerary.speed * dt();
+    let slack = step / n(10_000);
+    let count = itinerary.stops.len();
+    let (mut from, mut at) = (start, start);
+    let (mut stop, mut taken, mut waiting) = (0_usize, 0_i32, 0_u64);
     for _ in 0..ticks {
         if waiting > 0 {
             waiting -= 1;
             if waiting == 0 {
-                stop = (stop + 1) % stops.len();
+                stop = (stop + 1) % count;
             }
             continue;
         }
-        let (place, wait) = stops[stop];
-        let delta = [place[0] - at[0], place[1] - at[1], place[2] - at[2]];
-        let dist = (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt();
-        if dist <= step * (1.0 + 1e-4) {
-            at = place;
-            if wait == 0 {
-                stop = (stop + 1) % stops.len();
-            } else {
-                waiting = wait;
+        let target = itinerary.stops[stop];
+        let delta = target.place - from;
+        let dist = delta.length();
+        if step * n(taken + 1) >= dist - slack {
+            (from, at, taken) = (target.place, target.place, 0);
+            match target.wait {
+                ItineraryWait::None | ItineraryWait::Ticks(0) => stop = (stop + 1) % count,
+                ItineraryWait::Ticks(w) => waiting = w,
+                other => panic!("range itineraries use no {other:?}"),
             }
         } else {
-            for (a, d) in at.iter_mut().zip(delta) {
-                *a += d / dist * step;
-            }
+            taken += 1;
+            at = from + delta * (step * n(taken) / dist);
         }
     }
-    #[allow(clippy::cast_possible_truncation)]
-    let axis = |x: f64| N::literal(x as f32);
-    V::new(axis(at[0]), axis(at[1]), axis(at[2]))
+    at
 }
 
 /// The scene's record of a character's current or last Dormant spell: where and when it began and
@@ -489,55 +469,12 @@ impl Scene {
                 }
             }
         }
-        // Witness every place the pass gave against the itinerary stepped tick by tick from the
-        // start of the spell (an account independent of the pass's own cursor).
-        for dp in tier_pass.dormant_places() {
-            let idx = dp.character.0 as usize;
-            if tiers_next[idx].tier() == Tier::Dormant {
-                obs.dormant_places_checked += 1;
-                let expected = self.stepped_place(idx, &spells_next[idx]);
-                if (dp.place - expected).length() > N::ONE / n(1000) {
-                    obs.dormant_place_mismatch += 1;
-                }
-            }
-        }
-        for ev in tier_pass.events() {
-            match *ev {
-                TierEvent::Woke {
-                    character,
-                    place,
-                    reason,
-                    ..
-                } => {
-                    let idx = character.0 as usize;
-                    if reason == WakeReason::PointOfInterest {
-                        obs.woken_by_poi += 1;
-                        if spells_next[idx].count >= 2 {
-                            obs.woken_after_refall += 1;
-                        }
-                    }
-                    self.witness_wake(idx, place, &spells_next[idx], &mut obs);
-                    // Awake, it walks on from the stop the rest of its day was heading for.
-                    wp_next[idx] = self.awake_waypoint(&tiers_next[idx], &spells_next[idx]);
-                }
-                TierEvent::FellDormant { character, .. } => {
-                    // The scene's rule after the tier pass gives it the rest of its day from here.
-                    let idx = character.0 as usize;
-                    let first_stop = wp_next[idx] % 4;
-                    tiers_next[idx].set_itinerary(
-                        rest_of_day(&self.itineraries[idx], first_stop),
-                        positions[idx],
-                        self.command.tick,
-                    );
-                    spells_next[idx] = DormantSpell {
-                        tick: self.command.tick,
-                        position: positions[idx],
-                        first_stop,
-                        count: spells_next[idx].count + 1,
-                    };
-                }
-            }
-        }
+        self.rest_of_day_and_witness(
+            &tier_pass,
+            &positions,
+            (&mut tiers_next, &mut wp_next, &mut spells_next),
+            &mut obs,
+        );
 
         let cur_tiers: Vec<Tier> = tiers_next.iter().map(TierState::tier).collect();
 
@@ -634,11 +571,11 @@ impl Scene {
     }
 
     /// Where the rest of the day begun at `spell` puts character `idx` on this tick, stepped tick
-    /// by tick from the spell's start in double precision by the scene's own walker.
+    /// by tick from the spell's start by the scene's own walker.
     fn stepped_place(&self, idx: usize, spell: &DormantSpell) -> V {
         let itinerary = rest_of_day(&self.itineraries[idx], spell.first_stop);
         let ticks = self.command.tick.saturating_sub(spell.tick);
-        walk_itinerary_f64(&itinerary, spell.position, ticks)
+        walk_itinerary(&itinerary, spell.position, ticks)
     }
 
     fn witness_wake(&self, idx: usize, place: V, spell: &DormantSpell, obs: &mut Observations) {
@@ -653,6 +590,67 @@ impl Scene {
         let stops = u32::try_from(self.itineraries[0].stops.len()).expect("stops");
         let stop = (u32::from(spell.first_stop) + state.itinerary_cursor().stop) % stops;
         u8::try_from(stop).expect("u8")
+    }
+
+    /// The scene's rule after the tier pass: give each character that fell Dormant the rest of its
+    /// day, and walk each woken one on from its itinerary's stop. Witness every place the pass gave.
+    fn rest_of_day_and_witness(
+        &self,
+        tier_pass: &TierPass,
+        positions: &[V],
+        state: (&mut [TierState], &mut [u8], &mut [DormantSpell]),
+        obs: &mut Observations,
+    ) {
+        let (tiers_next, wp_next, spells_next) = state;
+        // Witness every place the pass gave against the itinerary stepped tick by tick from the
+        // start of the spell (an account independent of the pass's own cursor).
+        for dp in tier_pass.dormant_places() {
+            let idx = dp.character.0 as usize;
+            if tiers_next[idx].tier() == Tier::Dormant {
+                obs.dormant_places_checked += 1;
+                let expected = self.stepped_place(idx, &spells_next[idx]);
+                if (dp.place - expected).length() > N::ONE / n(1000) {
+                    obs.dormant_place_mismatch += 1;
+                }
+            }
+        }
+        for ev in tier_pass.events() {
+            match *ev {
+                TierEvent::Woke {
+                    character,
+                    place,
+                    reason,
+                    ..
+                } => {
+                    let idx = character.0 as usize;
+                    if reason == WakeReason::PointOfInterest {
+                        obs.woken_by_poi += 1;
+                        if spells_next[idx].count >= 2 {
+                            obs.woken_after_refall += 1;
+                        }
+                    }
+                    self.witness_wake(idx, place, &spells_next[idx], obs);
+                    // Awake, it walks on from the stop the rest of its day was heading for.
+                    wp_next[idx] = self.awake_waypoint(&tiers_next[idx], &spells_next[idx]);
+                }
+                TierEvent::FellDormant { character, .. } => {
+                    // The scene's rule after the tier pass gives it the rest of its day from here.
+                    let idx = character.0 as usize;
+                    let first_stop = wp_next[idx] % 4;
+                    tiers_next[idx].set_itinerary(
+                        rest_of_day(&self.itineraries[idx], first_stop),
+                        positions[idx],
+                        self.command.tick,
+                    );
+                    spells_next[idx] = DormantSpell {
+                        tick: self.command.tick,
+                        position: positions[idx],
+                        first_stop,
+                        count: spells_next[idx].count + 1,
+                    };
+                }
+            }
+        }
     }
 
     fn steer_and_avoid(

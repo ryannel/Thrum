@@ -647,15 +647,12 @@ impl TierState {
                 (!host_path.is_empty() && path_speed > Number::ZERO && path_speed.is_finite())
                     .then(|| Itinerary::from_path(host_path, path_speed).ok())
                     .flatten();
-            match adopted {
-                Some(it) => {
-                    self.set_itinerary(it, position, tick);
-                    self.itinerary_adopted = true;
-                }
-                None => {
-                    self.clear_itinerary();
-                    self.itinerary_cursor = ItineraryCursor::new(position, tick);
-                }
+            if let Some(it) = adopted {
+                self.set_itinerary(it, position, tick);
+                self.itinerary_adopted = true;
+            } else {
+                self.clear_itinerary();
+                self.itinerary_cursor = ItineraryCursor::new(position, tick);
             }
             return;
         }
