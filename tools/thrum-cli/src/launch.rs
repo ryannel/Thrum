@@ -622,18 +622,35 @@ fn game_binary(
             .find(|target| target["name"] == cargo.game["default_run"])
             .ok_or("the game must declare one binary or set default-run")?,
     };
-    let name = text(target, "name")?;
-    let mut build = cargo.command("build");
+    let live_web = dev && mode == Mode::Web;
+    let library = if live_web {
+        web::dev_entry::library(cargo, target)
+    } else {
+        None
+    };
+    let name = text(library.unwrap_or(target), "name")?;
+    let mut build = cargo.command(if library.is_some() { "rustc" } else { "build" });
     cargo.assets.apply(&mut build);
     build.args([
         "--locked",
         "-p",
         text(cargo.game, "name")?,
-        "--bin",
-        name,
         "--message-format=json",
     ]);
-    let live_web = dev && mode == Mode::Web;
+    build.env_remove("THRUM_DEV_WEB_LIBRARY");
+    let kind = if library.is_some() {
+        // The library and binary can have the same wasm file name. Keep
+        // their artifacts separate, including when a custom main is added.
+        let output = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-web-library");
+        build
+            .args(["--lib", "--crate-type=cdylib", "--target-dir"])
+            .arg(output)
+            .env("THRUM_DEV_WEB_LIBRARY", "1");
+        "cdylib"
+    } else {
+        build.args(["--bin", name]);
+        "bin"
+    };
     if live_web {
         crate::rules::warm::dev_inputs(cargo, &mut build);
     } else if !dev {
@@ -690,7 +707,7 @@ fn game_binary(
             artifact["reason"] == "compiler-artifact"
                 && artifact["package_id"] == cargo.game["id"]
                 && artifact["target"]["name"] == name
-                && has_kind(&artifact["target"], "bin")
+                && has_kind(&artifact["target"], kind)
         })
         .ok_or("Cargo did not emit the game executable")?;
     let path = if mode == Mode::Web {

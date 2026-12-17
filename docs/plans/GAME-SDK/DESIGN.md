@@ -8963,6 +8963,12 @@ stay intact across four rungs:
    validation call before handoff, eliminating `probe::build` (`--cfg=thrum_rules_probe` plus `rules-entry`)
    from the reload loop so the game crate compiles once instead of twice. On failure, the candidate is
    discarded and the live game continues uninterrupted at its current tick.
+
+   In Chrome, removing the probe still left two stale Cargo targets on every save. The generated
+   binary only calls the library's `game().run()`. For that exact token sequence, compile the
+   library as a development wasm `cdylib` with that same start function and its own output directory.
+   Cargo remains responsible for dependency selection, feature checks and linking. A custom `main`
+   keeps its original executable and its full unit count, as do ordinary builds and exports.
    A level-map ID alone survives a change to the cells it names. On a real edit this let the
    candidate replace collision under a kept world. The development image records a per-map digest
    of the solid cells in the loaded level recipe, including their world centres, size, layer and

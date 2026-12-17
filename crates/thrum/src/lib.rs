@@ -276,6 +276,8 @@ pub mod prelude {
 /// ```
 #[doc(hidden)]
 pub mod __derive {
+    // The development launcher is generated inside the game crate. Do not
+    // require a separate binding-generator dependency in every game.
     pub use crate::__thrum_dev_fields as dev_fields;
     pub use crate::content::{
         Catalog as ContentCatalog, ContentField, ContentFields, ContentInput, ContentShape,
@@ -291,6 +293,8 @@ pub mod __derive {
     #[cfg(feature = "dev")]
     #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
     pub use serde_json::Value as DevValue;
+    #[cfg(all(feature = "dev", feature = "play", target_arch = "wasm32"))]
+    pub use wasm_bindgen as WebBinding;
 
     pub use crate::data::{
         DataReader, DataWriter, FrameComponent, InvalidData, WritableComponent, schema_id,

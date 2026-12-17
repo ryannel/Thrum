@@ -19,6 +19,7 @@ use super::{Edits, Session};
 use crate::{Result, args::GameCommand, catalog::AssetWatch, rules::Cargo, tools_page};
 
 mod candidate;
+pub(super) mod dev_entry;
 
 const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;

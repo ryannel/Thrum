@@ -348,6 +348,7 @@ thrum-audio::it	record::same_event_two_plays_are_matched_by_play_number	cpu	work
 thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_intact	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
 thrum-cli	launch::web::candidate::tests::a_tab_handoff_waits_for_the_replacement_to_attach	cpu	workspace	tools/thrum-cli/src/launch/web/candidate.rs
+thrum-cli	launch::web::dev_entry::tests::only_a_plain_forwarder_can_use_the_single_library_build	cpu	workspace	tools/thrum-cli/src/launch/web/dev_entry.rs
 thrum-cli	mcp::tests::only_a_picture_moves_png_bytes_to_image_content	cpu	workspace	tools/thrum-cli/src/mcp.rs
 thrum-cli	mcp::trace::pixels::tests::submitted_pairs_measure_alpha_and_preserve_other_probes	cpu	workspace	tools/thrum-cli/src/mcp/trace/pixels.rs
 thrum-cli	mcp::trace::tests::text_trace_names_the_input_reader_and_its_isolated_write	cpu	workspace	tools/thrum-cli/src/mcp/trace.rs
