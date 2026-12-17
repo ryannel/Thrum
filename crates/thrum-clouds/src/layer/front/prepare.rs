@@ -274,7 +274,7 @@ fn field_kernels(
     device: &DeviceSite,
     params: &wgpu::Buffer,
     parcels: &wgpu::Buffer,
-    indices: &wgpu::Buffer,
+    [indices, columns]: [&wgpu::Buffer; 2],
     field: [&wgpu::TextureView; 2],
     air: [&wgpu::TextureView; 3],
     noise: &Noise,
@@ -302,6 +302,7 @@ fn field_kernels(
             noise.bind(4),
             sampler(5, &noise.sampler),
             tex(6, shallow),
+            buf(7, columns),
         ],
     );
     let (light, shadow) = propagate(
@@ -316,6 +317,38 @@ fn field_kernels(
     );
 
     (fill, light, shadow, filter)
+}
+
+fn source_buffers(
+    device: &DeviceSite,
+    source: &thrum_cloud_model::Front,
+    cells: [u32; 3],
+) -> [wgpu::Buffer; 3] {
+    let parcels = buffer(
+        device,
+        "front parcels",
+        Bins::SOURCE_BYTES,
+        wgpu::BufferUsages::STORAGE,
+    );
+    let indices = buffer(
+        device,
+        "front tiles",
+        Bins::INDEX_BYTES,
+        wgpu::BufferUsages::STORAGE,
+    );
+    let count = if source.has_deck() {
+        u64::from(cells[0]) * u64::from(cells[2])
+    } else {
+        1
+    };
+    let columns = buffer(
+        device,
+        "lifted layer",
+        16 * count,
+        wgpu::BufferUsages::STORAGE,
+    );
+
+    [parcels, indices, columns]
 }
 
 impl Sky {
@@ -353,18 +386,8 @@ impl Sky {
             size_of::<Parameters>() as u64,
             wgpu::BufferUsages::UNIFORM,
         );
-        let parcels = buffer(
-            device,
-            "front parcels",
-            Bins::SOURCE_BYTES,
-            wgpu::BufferUsages::STORAGE,
-        );
-        let indices = buffer(
-            device,
-            "front tiles",
-            Bins::INDEX_BYTES,
-            wgpu::BufferUsages::STORAGE,
-        );
+        let cells = grid::volume(&self.source);
+        let [parcels, indices, columns] = source_buffers(device, &self.source, cells);
         let view = layer::parameter_buffer(device);
         let shower_light = buffer(
             device,
@@ -373,8 +396,8 @@ impl Sky {
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::UNIFORM,
         );
         let transport = layer::prepare::transport_textures(device, capacity, false);
-        let density = volume(device, "frontal condensate", SIZE);
-        let lighting = volume(device, "frontal lighting", SIZE);
+        let density = volume(device, "frontal condensate", cells);
+        let lighting = volume(device, "frontal lighting", cells);
         let ice = cirrus_texture(device);
         let releases = ice.create_view(&wgpu::TextureViewDescriptor::default());
         let shallow_density = volume(device, "mixed layer condensate", grid::MIXED);
@@ -387,7 +410,7 @@ impl Sky {
             device,
             &params,
             &parcels,
-            &indices,
+            [&indices, &columns],
             [&mid, &lit],
             [&shallow, &bright, &releases],
             &noise,
@@ -491,6 +514,7 @@ impl Sky {
                 view,
                 parcels,
                 indices,
+                columns,
                 transport,
                 noise,
                 ground,

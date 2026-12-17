@@ -922,3 +922,90 @@ fn layer_profiles_reject_bad_bounds_and_do_not_create_water_in_dry_or_warm_air()
     assert_eq!(sample.concentrations([0., 3500., 0.]).unwrap(), [0.; 3]);
     assert_eq!(sample, dry.frame(&state(90.)));
 }
+
+#[test]
+fn closing_requires_relative_ascent_and_a_valid_moist_layer() {
+    use thrum_cloud_model::Overrun;
+    let wedge = Overrun {
+        normal: [1., 0.],
+        offset: -80000.,
+        speed: 12.,
+        slope: 0.007,
+        ceiling: 3900.,
+        below: 1.0,
+    };
+    let column = Front::stratified(6, AIR).unwrap();
+    let weather = |wind: f64| {
+        State::new(
+            Parameters {
+                coverage: 1.,
+                wind: [wind, 0.],
+                kind: 1.,
+                time_scale: 1.,
+            },
+            2.,
+            0,
+        )
+        .unwrap()
+    };
+    for bad in [
+        Overrun {
+            normal: [1., 1.],
+            ..wedge
+        },
+        Overrun {
+            offset: f64::NAN,
+            ..wedge
+        },
+        Overrun {
+            speed: -1.,
+            ..wedge
+        },
+        Overrun {
+            slope: 0.1,
+            ..wedge
+        },
+        Overrun {
+            below: -1.,
+            ..wedge
+        },
+        Overrun {
+            ceiling: AIR.cap + 1.,
+            ..wedge
+        },
+    ] {
+        assert!(column.clone().with_overrun(bad).is_err());
+    }
+    assert!(
+        Front::new(6, AIR, POOL)
+            .unwrap()
+            .with_overrun(wedge)
+            .is_err()
+    );
+    let wet = column.clone().with_overrun(wedge).unwrap();
+    let mut f = wet.frame(&weather(23.));
+    let eye = [0., 2100., 0.];
+    assert!(f.concentrations(eye).unwrap()[0] > 0.3);
+    let extent = f.deck().unwrap().width() * 0.5;
+    for x in [-extent, extent, 1e15] {
+        assert_eq!(f.concentrations([x, 2100., 0.]).unwrap(), [0.; 3]);
+    }
+    for wind in [11., 12.] {
+        wet.sample_into(&weather(wind), &mut f);
+        assert!(
+            f.deck()
+                .unwrap()
+                .columns()
+                .iter()
+                .all(|c| c[2] == 0. && c[3] == 0.)
+        );
+    }
+    let flat = column
+        .clone()
+        .with_overrun(Overrun { slope: 0., ..wedge })
+        .unwrap();
+    flat.sample_into(&weather(23.), &mut f);
+    assert_eq!(f.concentrations(eye).unwrap(), [0.; 3]);
+    column.sample_into(&weather(23.), &mut f);
+    assert_eq!(column.frame(&weather(23.)), f);
+}

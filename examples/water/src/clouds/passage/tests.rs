@@ -126,3 +126,39 @@ fn reversing_the_middle_wind_leaves_the_ice_and_local_overturning_alone() {
     assert!(a[0] > 0.05 && (a[0] - b[0]).abs() < 1e-10);
     assert_eq!(a[1..], [0.; 2]);
 }
+
+#[test]
+fn closing_reaches_rain_after_ice_and_the_dry_subcloud_layer_only_changes_the_fall() {
+    let (a, mut state) = "closing".parse::<Passage>().unwrap().weather().unwrap();
+    let (b, _) = "closing.control"
+        .parse::<Passage>()
+        .unwrap()
+        .weather()
+        .unwrap();
+    let mut wet = a.frame(&state);
+    let mut dry = b.frame(&state);
+    let mut peak = 0.0_f64;
+    let mut virga = 0.0_f64;
+    let aloft = |f: &FrontFrame, y| f.concentrations([0., y, 0.]).unwrap();
+    assert_eq!(aloft(&wet, 3300.), [0.; 3]);
+    assert!(aloft(&wet, 9300.)[1] > 0.);
+    for tick in 1..=360 {
+        state.step(tick, 1.).unwrap();
+        a.sample_into(&state, &mut wet);
+        b.sample_into(&state, &mut dry);
+        assert_eq!(wet.cirrus(), dry.cirrus());
+        assert_eq!(wet.deck().unwrap().columns(), dry.deck().unwrap().columns());
+        assert_eq!(aloft(&dry, 2.)[2], 0.);
+        peak = peak.max(aloft(&wet, 2.)[2]);
+        let n = thrum_cloud_model::Deck::SIDE;
+        let base = wet.deck().unwrap().columns()[(n / 2) * (1 + n)][0];
+        virga = virga.max(aloft(&dry, f64::from(base) - 125.)[2]);
+        if tick == 120 {
+            assert!(aloft(&wet, 3450.)[0] > 0.1);
+            assert_eq!(peak, 0.);
+        }
+    }
+    assert!(peak > 0.3 && virga > 0.1);
+    assert_eq!(wet, at("closing.at21600"));
+    assert_eq!(dry, at("closing.control.at21600.walk"));
+}

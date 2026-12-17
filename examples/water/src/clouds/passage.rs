@@ -7,7 +7,9 @@ use crate::shore::Site;
 pub(crate) mod pass;
 use std::{error::Error, str::FromStr, sync::Arc};
 use thrum_app::sky::{Camera, ContentStatus, Sky};
-use thrum_cloud_model::{ColdPool, ElevatedLayer, Front, IceFeed, Parameters, Sounding, State};
+use thrum_cloud_model::{
+    ColdPool, ElevatedLayer, Front, IceFeed, Overrun, Parameters, Sounding, State,
+};
 use thrum_clouds::Shade;
 
 /// The window takes the same value as the page's `passage` parameter.
@@ -22,6 +24,7 @@ enum Event {
     Squall,
     Veil,
     Winds,
+    Closing,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -47,6 +50,7 @@ impl FromStr for Passage {
             Some("squall") => Event::Squall,
             Some("veil") => Event::Veil,
             Some("winds") => Event::Winds,
+            Some("closing") => Event::Closing,
             _ => return Err("unknown weather passage"),
         };
         let (mut seed, mut start, mut rate) = (None, None, None);
@@ -101,6 +105,8 @@ pub struct Forcing {
     pub ice: Option<IceFeed>,
     /// Independently moving elevated convection.
     pub middle: Option<ElevatedLayer>,
+    /// A shallow frontal inversion and the cool air underneath it.
+    pub wedge: Option<Overrun>,
     /// Trigger time in weather seconds relative to the start.
     pub trigger: f64,
     /// Transport, coverage and clock ratio.
@@ -118,13 +124,14 @@ impl Passage {
             Event::Squall => 1800,
             Event::Veil => 5400,
             Event::Winds => 2400,
+            Event::Closing => 21600,
         }
     }
 
     fn site(self) -> Option<Site> {
         match self.event {
             Event::Tower => Some(Site::Lake),
-            Event::Squall | Event::Veil => Some(Site::Sea),
+            Event::Squall | Event::Veil | Event::Closing => Some(Site::Sea),
             Event::Winds => None,
         }
     }
@@ -162,6 +169,7 @@ impl Passage {
             },
             ice: None,
             middle: None,
+            wedge: None,
         };
         match self.event {
             Event::Tower | Event::Squall => {
@@ -199,6 +207,31 @@ impl Passage {
                     water_path: 19.0,
                     shear: if self.control { [0.0; 2] } else { [9.0, 4.0] },
                     buoyancy: 0.0,
+                });
+            }
+            Event::Closing => {
+                // A gentle warm conveyor crosses a 1 in 100 slope.
+                // The leading edge starts 442 km offshore. The colder
+                // air below it can absorb falling rain.
+                forcing.air.temperature = 16.0;
+                forcing.air.dew_point = 13.0;
+                forcing.parameters.wind = [-29., 2.];
+                forcing.air.shear = [-4., 4.];
+                forcing.ice = Some(IceFeed {
+                    centre: [189_000., -34000.],
+                    radius: 219_000.,
+                    depth: 1750.,
+                    water_path: 24.,
+                    shear: [4., 6.],
+                    buoyancy: 0.,
+                });
+                forcing.wedge = Some(Overrun {
+                    normal: [-1., 0.],
+                    offset: -442_000.,
+                    speed: 20.,
+                    slope: 0.010,
+                    ceiling: 3680.,
+                    below: if self.control { 23. } else { 0.75 },
                 });
             }
             Event::Winds => {
@@ -244,6 +277,9 @@ impl Passage {
         } else {
             Front::stratified(self.seed, forcing.air)?
         };
+        if let Some(front) = forcing.wedge {
+            source = source.with_overrun(front)?;
+        }
         if let Some(ice) = forcing.ice {
             source = source.with_ice_feed(ice)?;
         }
@@ -265,6 +301,7 @@ impl Passage {
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
             Event::Veil => (55.0, 24.0, 15.0, 67.0, 16.9),
             Event::Winds => (44.0, 32.0, 32.0, 118.0, 15.3),
+            Event::Closing => (55., 17., 23., 68., 9.2),
         };
         let (pan, tilt) = if self.walk {
             let ease = |at: f64, over: f64| {

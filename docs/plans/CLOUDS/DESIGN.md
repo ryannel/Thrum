@@ -809,6 +809,38 @@ the surface layer use the new base, horizontal period and steering wind.
 The pass trail and mesh share one height function. Camera altitude
 feeds the same atmosphere as the coast and lake.
 
+### A warm front
+
+For the coastal overrun the leading line advances with the cold wedge.
+Its slope times the relative normal speed gives sustained ascent. At a
+point ahead of the line add the height of the wedge to the warm air's
+condensation height. This experiment uses [a 1 in 100 slope](https://www.weather.gov/media/zhu/ZHU_Training_Page/Met_Tutorials/AF-Trainee.pdf#page=96).
+The incoming air moves at 29 m/s across a boundary advancing at 20 m/s,
+giving 0.09 m/s of lift. The upper feed arrives on its own wind. Below
+the ceiling, the depth of the saturated layer, the ascent and the
+advected moisture anomaly set the liquid content and the excess available
+for precipitation. Air moving along or behind the front supplies no lift.
+
+The [evaporation of falling drops](https://doi.org/10.1029/2020JE006653)
+depends on the air below cloud. Here the squared radius of a representative
+drop falls linearly with distance times relative humidity deficit. The
+remaining volume scales with the three-halves power of that area. The
+290 m dry limit and bulk condensation and coalescence curves are model
+assumptions. This is a prescribed, locally steady column. It does not
+track size distributions, a melting level, depleted humidity, wind changes
+during the fall or surface accumulation. The control alters only humidity
+below cloud. The upper releases and each column above base must match.
+
+A 96 × 96 grid covers the observation site. The CPU prepares four
+32-bit values per column at presentation time from the committed state.
+A point query samples the four surrounding vertical profiles. The
+renderer uploads 144 KiB and expands those profiles through 40 levels
+in the existing deposition pass. The filtered lighting field, Sun map,
+sky light and main view all read from it. The 96 km domain has a clear
+outer apron. Distant slant views and subcell edges are approximations.
+A column without a deep source keeps a small clear binding. A frame
+without a mixed layer omits the shallow workgroups.
+
 ### Three places to return to
 
 Use Thrum-owned proving scenes. Keep the same horizon, lens and landmarks

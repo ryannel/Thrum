@@ -3,11 +3,13 @@
 //! at the committed weather time. There is no view-dependent simulation or GPU readback.
 mod ascent;
 mod cirrus;
+mod deck;
 mod ice;
 mod mixed;
 mod outflow;
 
 pub use cirrus::{Cirrus, IceFeed, IcePlume};
+pub use deck::{Deck, Overrun};
 pub use ice::IceSpread;
 pub use mixed::{ElevatedLayer, MixedLayer};
 mod parcels;
@@ -76,6 +78,7 @@ pub struct Front {
     air: Sounding,
     supply: Option<mixed::Supply>,
     ice: Option<cirrus::Source>,
+    deck: Option<deck::Supply>,
     origin: [f64; 3],
     normal: [f64; 2],
     speed: f64,
@@ -161,6 +164,7 @@ pub struct Parcel {
 pub struct FrontFrame {
     layer: MixedLayer,
     ice: Cirrus,
+    deck: Deck,
     origin: [f64; 3],
     normal: [f64; 2],
     parcels: Vec<Parcel>,
@@ -177,6 +181,11 @@ impl Cell {
 impl Front {
     /// Mean terminal speed of the liquid shower in metres per weather second.
     pub const RAIN_FALL_SPEED: f64 = 7.0;
+    /// Whether a cold pool can supply convective cells.
+    pub fn has_cold_pool(&self) -> bool {
+        !self.cells.is_empty()
+    }
+
     /// Maximum number of simultaneously active supports in this profile.
     pub const MAX_PARCELS: usize = CELLS * parcels::PER_CELL;
 
@@ -184,6 +193,9 @@ impl Front {
     /// metres). Reserve a fixed volume in this box even when most cells are
     /// dry. Include lateral outflow at the cap and the last pulse of a cell.
     pub fn bounds(&self) -> [[f64; 3]; 2] {
+        if let Some(deck) = &self.deck {
+            return deck.bounds();
+        }
         if self.cells.is_empty() {
             // The independent layers have their own vertical bounds.
             // Keep the unused deep grid's transform invertible.
@@ -253,6 +265,7 @@ impl Front {
             seed,
             air,
             supply: None,
+            deck: None,
             ice: None,
             origin: [0.0; 3],
             normal: [0.0, 1.0],
@@ -373,6 +386,7 @@ impl Front {
             seed,
             air,
             supply: None,
+            deck: None,
             ice: None,
             origin: pool.origin,
             normal,
@@ -435,6 +449,7 @@ impl Front {
         let mut frame = FrontFrame {
             layer: MixedLayer::default(),
             ice: Cirrus::default(),
+            deck: Deck::default(),
             origin: self.origin,
             normal: self.normal,
             parcels: Vec::with_capacity(CELLS * parcels::PER_CELL),
@@ -457,6 +472,10 @@ impl Front {
         frame.normal = self.normal;
         self.sample_layer(state, &mut frame.layer);
         self.sample_ice(state, &mut frame.ice);
+        self.sample_deck(state, &mut frame.deck);
+        if self.deck.is_some() {
+            frame.origin = self.origin;
+        }
         frame.parcels.clear();
         let controls = state.parameters();
         let cap = self.outflow_velocity();
@@ -494,6 +513,11 @@ impl FrontFrame {
         (!self.ice.releases().is_empty()).then_some(&self.ice)
     }
 
+    /// A lifted sheet sampled at this time, including currently dry columns.
+    pub fn deck(&self) -> Option<&Deck> {
+        (!self.deck.columns().is_empty()).then_some(&self.deck)
+    }
+
     /// Active supports in the deep front only. A clear or expired line has none.
     pub fn parcels(&self) -> &[Parcel] {
         &self.parcels
@@ -511,11 +535,13 @@ impl FrontFrame {
         let [nx, nz] = self.normal;
         let [x, y, z] = std::array::from_fn(|i| world[i] - self.origin[i]);
         let local = [nz * x - nx * z, y, nx * x + nz * z];
-        let mut out = [0.0_f64; 3];
+        let mut out = self
+            .deck()
+            .map_or([0.; 3], |sheet| sheet.concentrations(world));
         if let Some(layer) = self.mixed_layer() {
             let origin = layer.origin();
             let [u, h, v] = std::array::from_fn(|i| world[i] - origin[i]);
-            out[0] = layer.concentration([nz * u - nx * v, h, nx * u + nz * v]);
+            out[0] = out[0].max(layer.concentration([nz * u - nx * v, h, nx * u + nz * v]));
         }
         if let Some(ice) = self.cirrus() {
             let origin = ice.origin();

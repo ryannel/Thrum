@@ -12,6 +12,7 @@ struct FrontParams {
     upper: vec4<f32>,     // shift to cap wind frame XZ, top and depth
     lag: vec4<f32>,       // trailing ice offset XZ, peak optical depth, inverse period
     plume: vec4<f32>,     // upper supply centre XZ, inverse radius, mixing fraction
+    deck: vec4<f32>, // material travel XZ, evaporation per metre, deck enable
     overturn: vec4<f32>,  // period of the liquid layer
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
@@ -154,6 +155,7 @@ fn ice_coordinates(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
 // displacement must be a translation, otherwise the texture flattens out
 // when integrated ascent reaches the height of the cloud.
 fn advect_billows(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
+    if field.deck.w>0.0 {return point-vec3(field.deck.x,0.0,field.deck.y);}
     let fraction=smoothstep(0.0,field.span.y,point.y);
     return point-field.detail.xyz*vec3(fraction,1.0,fraction);
 }

@@ -503,6 +503,7 @@ thrum-cloud-model::it	front::a_warm_inversion_can_stop_ascent_without_freezing_t
 thrum-cloud-model::it	front::the_mixed_layer_requires_heat_and_reaches_the_common_dew_point	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::turning_over_twice_as_fast_preserves_the_thermal_cycle_and_tracks_the_air	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::shallow_cloud_is_continuous_across_a_repeating_region_in_world_space	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::closing_requires_relative_ascent_and_a_valid_moist_layer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::detached_cloud_stays_with_the_air_as_the_line_runs_ahead	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::cirrus_ages_along_the_falling_crystals_and_tracks_the_upper_wind	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::high_ice_queries_follow_a_quadratic_trail_and_wrap	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
@@ -2892,6 +2893,7 @@ v1-game::view_volume_sky_gpu	metal_medium_corrects_sky_and_sun_and_attenuates_ad
 v1-game::view_volume_sky_gpu	metal_sky_applies_the_sampled_terminal_pair_exactly_once	device	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/tests/view_volume/view_volume_sky_gpu.rs
 v1-game::wet_provider_gpu	registered_dry_wetness_preserves_default_game_pixels	device	workspace	examples/v1-game/tests/wet_provider_gpu.rs
 water-scene	channel::tests::chart_connects_the_authored_island	cpu	workspace	examples/water/src/channel.rs
+water-scene	clouds::passage::tests::closing_reaches_rain_after_ice_and_the_dry_subcloud_layer_only_changes_the_fall	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::reversing_the_middle_wind_leaves_the_ice_and_local_overturning_alone	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_cap_alone_arrests_development_and_the_upper_ice_outlives_the_shower	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear	cpu	workspace	examples/water/src/clouds/passage/tests.rs

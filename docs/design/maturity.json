@@ -3637,9 +3637,9 @@
       "experienced_quality": "not_reviewed",
       "platform_performance": "not_run",
       "passage_evidence": {
-        "implementation": "The water example hosts tower, squall, ice veil and crossing wind passages. A finite source feeds sheared ice above a separately steered mixed layer. An isolated feeder and a finite line share ascent, rain, wind history and the sky kit's endpoint sampler.",
-        "correctness": "CPU tests compare wind history after seeking, dry and wet stations on the same line, low and high caps, mean transport with and without shear, a reversed middle wind and independent forcing, camera and seed selection.",
-        "visuals": "Development sequences at fixed ticks on Metal and Chrome show rising heads, detached ice, darkening at the coast and clearing. The shallow shelf, diffuse anvil, low-Sun bands and light transition need work. Initial Metal views show streaks disappearing without shear. The glare, regular high grains and sparse middle clumps need work.",
+        "implementation": "The water example hosts tower, squall, ice veil, crossing winds and a six-hour warm front. A finite source feeds sheared ice above a separately steered mixed layer. An isolated feeder and a finite line share ascent, rain, wind history and the sky kit's endpoint sampler.",
+        "correctness": "CPU tests compare wind history after seeking, dry and wet stations on the same line, low and high caps, mean transport with and without shear, a reversed middle wind, relative ascent across a cool wedge, rain with and without subcloud evaporation to completion, and independent forcing, camera and seed selection.",
+        "visuals": "Development sequences at fixed ticks on Metal and Chrome show rising heads, detached ice, darkening at the coast and clearing. The shallow shelf, diffuse anvil, low-Sun bands and light transition need work. Initial Metal views show streaks disappearing without shear. The glare, regular high grains and sparse middle clumps need work. Metal scouts show the sea reflection losing the Sun under the thickening deck and the horizon closing in rain. Bands toward the Sun and bright distant peaks remain visible.",
         "device": "Apple M3 Max, 960 × 540 submitted observations. Fixed-clock recording provides no cadence result."
       },
       "front_evidence": {

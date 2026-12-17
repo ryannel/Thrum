@@ -111,6 +111,7 @@ struct Gpu {
     view: wgpu::Buffer,
     parcels: wgpu::Buffer,
     indices: wgpu::Buffer,
+    columns: wgpu::Buffer,
     transport: [wgpu::Texture; 2],
     noise: Noise,
     ground: wgpu::Texture,
@@ -257,8 +258,20 @@ impl SceneContribution for Sky {
         frame: &ContributionFrame,
     ) {
         let Some(gpu) = &self.gpu else { return };
-        let [w, h, d] = grid::SIZE;
-        let groups = [w / 8, h / 4, d / 4 + grid::EXTRA_GROUPS];
+        let [w, h, d] = [
+            gpu.density.width(),
+            gpu.density.height(),
+            gpu.density.depth_or_array_layers(),
+        ];
+        // The small volume uses a linear tail behind the last bank slab.
+        // Unused levels are never sampled when the layer has no sources.
+        let [u, v, s] = grid::MIXED;
+        let extra = if gpu.bins.sources.len() > gpu.bins.line_count {
+            (u * v * s).div_ceil(w * h * 4)
+        } else {
+            0
+        };
+        let groups = [w / 8, h / 4, d / 4 + extra];
         let (kernel, groups) = match index {
             0 => (&gpu.fill, groups),
             2 => (&gpu.light, groups),
@@ -347,6 +360,7 @@ impl Gpu {
                 bytes(&self.shallow_density, 4) + bytes(&self.shallow_lighting, 4),
             ),
             ("front noise".into(), self.noise.bytes()),
+            ("lifted layer".into(), self.columns.size()),
             (
                 "front view transport and depth".into(),
                 self.transport.iter().map(|t| bytes(t, 8)).sum(),
@@ -440,7 +454,21 @@ impl Gpu {
         });
         self.bins.fill(self.grid, sample);
         let ice = sample.and_then(FrontFrame::cirrus);
-        let active = !self.bins.sources.is_empty() || ice.is_some();
+        let sheet = sample.and_then(FrontFrame::deck);
+        let mut deck = [0.; 4];
+        if let Some(layer) = sheet {
+            let [u, v] = layer.travel();
+            deck = [u as f32, v as f32, layer.evaporation() as f32, 1.0];
+            self.queue
+                .write_buffer(&self.columns, 0, bytemuck::cast_slice(layer.columns()));
+            let grid = self.grid;
+            self.bins.occupied[0][..3].copy_from_slice(&grid.low);
+            for i in 0..3 {
+                self.bins.occupied[1][i] = grid.low[i] + grid.span[i];
+            }
+            self.bins.rain_top = self.bins.occupied[1][1];
+        }
+        let active = !self.bins.sources.is_empty() || ice.is_some() || sheet.is_some();
         if !self.bins.sources.is_empty() {
             self.queue
                 .write_buffer(&self.parcels, 0, bytemuck::cast_slice(&self.bins.sources));
@@ -513,6 +541,7 @@ impl Gpu {
             Self::upload_ice(&self.queue, &self.ice, ice, [x, y, z], [nx, nz]);
         let params = Parameters {
             plume,
+            deck,
             overturn,
             upper,
             lag,
@@ -523,7 +552,12 @@ impl Gpu {
             outflow: [ix * scale, iz * scale, time * u, time * v],
             phases: self.bins.phases,
             direction: [nx, nz, step, 340.0],
-            minimum: [lx, ly, lz, f32::from(u8::from(self.bins.line_count > 0))],
+            minimum: [
+                lx,
+                ly,
+                lz,
+                f32::from(u8::from(self.bins.line_count > 0 || sheet.is_some())),
+            ],
             span: [dx, dy, dz, 90000.0],
             sun: [
                 nz * sx - nx * sz,
@@ -576,9 +610,17 @@ impl Gpu {
                 + self.mapping.size()
                 + size_of_val(&self.bins.sources[..]) as u64
                 + size_of_val(&self.bins.indices[..]) as u64
+                + sheet.map_or(0, |a| size_of_val(a.columns()) as u64)
                 + ice.map_or(0, |a| size_of_val(a.releases()) as u64),
         };
-        let now = Origins::at([x, z], sample);
+        let now = Origins::at(
+            if sheet.is_some() {
+                [deck[0], deck[1]]
+            } else {
+                [x, z]
+            },
+            sample,
+        );
         self.pending = active.then_some(now);
         let view = Uniform {
             weather: drops.records,

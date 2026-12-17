@@ -6,6 +6,18 @@
 @group(0) @binding(5) var periodic_filter: sampler;
 
 @group(0) @binding(6) var air_mass: texture_storage_3d<rgba8unorm, write>;
+@group(0) @binding(7) var<storage, read> columns: array<vec4<f32>>;
+
+// A vertical profile at each horizontal lattice point. The point
+// query applies the same height law before horizontal interpolation.
+fn lifted(profile: vec4<f32>, y:f32)->vec3<f32>{
+    if profile.y<=profile.x || y>=profile.y { return vec3(0.0); }
+    let h=(y-profile.x)/(profile.y-profile.x);
+    let liquid=profile.z*smoothstep(0.0,1.0,5.0*h)*smoothstep(0.0,1.0,4.0*(1.0-h));
+    let area=max(0.0,1.0-max(0.0,profile.x-y)*storm.deck.z);
+    let rain=profile.w*area*sqrt(area)*smoothstep(0.0,1.0,1.0-6.0*h);
+    return vec3(liquid,0.0,rain);
+}
 
 fn thermal(id:vec3<u32>,size:vec3<u32>){
     let tile=id/FRONT_TILE;
@@ -67,7 +79,10 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     let stop=bins[i+1u];
     let point=storm.minimum.xyz + (vec3<f32>(id)+0.5) * (storm.span.xyz / vec3<f32>(size));
     var mixture=vec3(0.0);
-    for (var k=bins[i]; k<stop; k++) {
+    if storm.deck.w>0.0 {
+        mixture=lifted(columns[id.x+size.x*id.z],point.y);
+    }
+    for (var k=bins[i]; k<stop && storm.deck.w==0.0; k++) {
         let entry=bins[k];
         let base=(entry>>FRONT_GROUP)*FRONT_GROUP;
         var bits=entry&((1u<<FRONT_GROUP)-1u);

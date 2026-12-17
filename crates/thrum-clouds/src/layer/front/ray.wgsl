@@ -275,7 +275,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             // Follow the same sloping characteristic as the deposited
             // shaft. At every height recover the point of release.
             let fraction=clamp(1.0-p.y*storm.phases.z,0.0,1.0);
-            let release=p.xz-storm.phases.xy*fraction;
+            let release=p.xz-storm.phases.xy*fraction-storm.deck.xy;
             let veil=textureSampleLevel(billows,periodic_filter,
                 vec3(release.x,(p.y+storm.origin.w)*0.18,release.y)/6400.0,0.0);
             // The volume supplies the coherent shaft. Mix out release-point

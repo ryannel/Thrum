@@ -21,10 +21,23 @@ const GROUP: u32 = 27;
 const GROUPS: usize = thrum_cloud_model::Front::MAX_PARCELS.div_ceil(GROUP as usize);
 const _: () = assert!(GROUPS <= 1 << (u32::BITS - GROUP));
 const INDEX_CAPACITY: usize = COUNT + 1 + GROUPS * BANK_COUNT + MixedLayer::MAX_PARCELS * PER_HEAD;
-/// Pack the small volume behind the bank in the same dispatch. The
-/// shader unwraps this tail to its own 3D coordinates.
-pub(super) const EXTRA_GROUPS: u32 =
-    (MIXED[0] * MIXED[1] * MIXED[2]).div_ceil(SIZE[0] * SIZE[1] * 4);
+// The density texture and column lattice have the same horizontal
+// centres. A column with neither deck nor line needs only a clear
+// tile in the deep binding.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a fixed 96 by 96 column lattice"
+)]
+pub(super) fn volume(source: &thrum_cloud_model::Front) -> [u32; 3] {
+    if source.has_cold_pool() {
+        SIZE
+    } else if source.has_deck() {
+        let n = thrum_cloud_model::Deck::SIDE as u32;
+        [n, 40, n]
+    } else {
+        [64, 8, 8]
+    }
+}
 
 /// Clamp the grid to the selected source's domain at setup, never to the
 /// camera. The filtering apron falls outside all parcel bounds.
@@ -42,6 +55,13 @@ impl Grid {
     )]
     pub(super) fn new(source: &thrum_cloud_model::Front) -> Self {
         let [lo, hi] = source.bounds();
+        if source.has_deck() {
+            return Self {
+                low: lo.map(|v| v as f32),
+                period: MixedLayer::PERIOD as f32,
+                span: std::array::from_fn(|i| (hi[i] - lo[i]) as f32),
+            };
+        }
         let padding: [f64; 3] =
             std::array::from_fn(|i| (hi[i] - lo[i]) * 2.0 / f64::from(SIZE[i] - 4));
         Self {
@@ -134,6 +154,7 @@ pub(super) struct Parameters {
     pub upper: [f32; 4],
     pub lag: [f32; 4],
     pub plume: [f32; 4],
+    pub deck: [f32; 4],
     pub overturn: [f32; 4],
     pub lift: [f32; 4],
     pub occupied: [[f32; 4]; 2],
