@@ -128,7 +128,7 @@ impl Grid {
         let mut heights = if storm {
             // Reserve resolution for low shower shafts and the inflow base.
             [0.05 * top, 0.15 * top, 0.4 * top, top]
-        } else if layers == 2 && depth > 0. {
+        } else if layers >= 2 && depth > 0. {
             // Cap, intervening air and lee wave.
             [
                 floor + depth,

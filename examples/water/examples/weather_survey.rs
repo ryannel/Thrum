@@ -31,6 +31,7 @@ fn describe(take: Passage) -> Value {
             "sunrise_s":s.sunrise,"heat_w_m2":s.heat})),
         "marine":f.marine.map(|s|json!({"depth_m":s.depth,"inland":s.inland,"coast_m":s.coast,
             "heat_w_m2":s.heat,"contrast_w_m2":s.contrast,"shear_m_s":s.shear})),
+        "upper_ridge":f.upper_ridge.map(|s|json!({"level_m":s.level,"deficit_k":s.deficit})),
         "ridge":f.ridge.map(|s|json!({"summit_m":s.summit,"across":s.across,"foot_m":s.elevation,
             "height_m":s.height,"width_m":s.width,"length_m":s.length,"level_m":s.level,
             "supply_m":s.supply})),
@@ -223,6 +224,7 @@ fn catalogue() -> Result<()> {
         // The fixed runs expose crossings too short to judge at 60×,
         // as well as a moving sky best checked against a turning camera.
         match event {
+            "ridge" => add("layers", format!("{event}.layers"), full)?,
             "lifting" => add("cold-dawn", format!("{event}.solar.control"), full)?,
             "squall" => add("shade", format!("{event}.at758.rate1"), 20)?,
             "closing" => add("shadow", format!("{event}.at19680"), 25)?,

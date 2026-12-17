@@ -1356,6 +1356,37 @@ fn the_wave_requires_a_moist_stable_layer_and_a_finite_barrier() {
     };
     let source = unit.clone().with_ridge(ridge).unwrap();
     assert_eq!(source.deck_layers(), 2);
+    let layer = thrum_cloud_model::RidgeLayer {
+        level: 4100.,
+        deficit: 0.5,
+    };
+    assert!(unit.clone().with_upper_ridge_layer(layer).is_err());
+    for bad in [
+        thrum_cloud_model::RidgeLayer {
+            level: ridge.level,
+            ..layer
+        },
+        thrum_cloud_model::RidgeLayer {
+            level: 2. * ridge.level,
+            ..layer
+        },
+        thrum_cloud_model::RidgeLayer {
+            level: f64::NAN,
+            ..layer
+        },
+        thrum_cloud_model::RidgeLayer {
+            deficit: -1.,
+            ..layer
+        },
+        thrum_cloud_model::RidgeLayer {
+            deficit: f64::INFINITY,
+            ..layer
+        },
+    ] {
+        assert!(source.clone().with_upper_ridge_layer(bad).is_err());
+    }
+    let stacked = source.clone().with_upper_ridge_layer(layer).unwrap();
+    assert_eq!(stacked.deck_layers(), 3);
     let mut f = source.frame(&flow(-16.));
     let wet = |x: &thrum_cloud_model::FrontFrame| {
         x.deck()
@@ -1368,6 +1399,9 @@ fn the_wave_requires_a_moist_stable_layer_and_a_finite_barrier() {
             .count()
     };
     assert_eq!(wet(&f), 2);
+    stacked.sample_into(&flow(-16.), &mut f);
+    assert_eq!(wet(&f), 3);
+    assert_eq!(stacked.frame(&flow(-16.)), f);
     source.sample_into(&flow(-16.), &mut f);
     assert_eq!(source.frame(&flow(-16.)), f);
     source.sample_into(&state(0.), &mut f);

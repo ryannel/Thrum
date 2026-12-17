@@ -9,7 +9,7 @@ mod mixed;
 mod outflow;
 
 pub use cirrus::{Cirrus, IceFeed, IcePlume};
-pub use deck::{Deck, Inversion, Marine, Overrun, Ridge};
+pub use deck::{Deck, Inversion, Marine, Overrun, Ridge, RidgeLayer};
 pub use ice::IceSpread;
 pub use mixed::{ElevatedLayer, MixedLayer};
 mod parcels;

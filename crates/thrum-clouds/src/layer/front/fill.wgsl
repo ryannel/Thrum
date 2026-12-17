@@ -81,11 +81,27 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     let stop=bins[i+1u];
     let point=frontal_point((vec3<f32>(id)+0.5)/vec3<f32>(size),storm);
     var mixture=vec3(0.0);
+    var stream=0.0;
     if storm.deck.w>0.0 {
         let slot=id.x+size.x*id.z;
-        mixture=lifted(columns[slot],point.y);
+        var profile=columns[slot];
+        mixture=lifted(profile,point.y);
         if storm.overturn.z>1.0 {
-            mixture=max(mixture,lifted(columns[slot+size.x*size.z],point.y));
+            // A ridge has no rain. Use the spare channel to
+            // follow the air through a stationary wave. Encode
+            // one interval per band and the signed height within it.
+            var layer=0.0;
+            for(var i=1u;i<u32(storm.overturn.z);i++){
+                let row=columns[slot+i*size.x*size.z];
+                let liquid=lifted(row,point.y);
+                if liquid.x>mixture.x {
+                    layer=f32(i);
+                    profile=row;
+                    mixture=liquid;
+                }
+            }
+            let h=(point.y-0.5*(profile.x+profile.y))/storm.deck.w;
+            stream=(layer+0.5+0.5*h)/storm.overturn.z;
         }
     }
     for (var k=bins[i]; k<stop && storm.deck.w==0.0; k++) {
@@ -113,10 +129,10 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
             mixture=max(mixture,local);
         }
     }
-    // Mixed layers and extensive decks already carry resolved
-    // overturning. Moving a column across the liquid thresholds
-    // a second time erases the sunlight gaps between rolls.
-    if mixture.x>0.0 && storm.levels.x>=0.0 && storm.overturn.w<=0.0 {
+    // Mixed layers, extensive decks and the ridge already
+    // carry variations in lift. Moving a column across the
+    // liquid thresholds twice erases the sunlight gaps.
+    if mixture.x>0.0 && storm.levels.x>=0.0 && storm.overturn.w<=0.0 && storm.overturn.z<=1.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/(18400.0*path_scale(storm)),0.0);
         let variation=0.6*mass.r+0.4*mass.a-0.50;
@@ -145,8 +161,9 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         let clump=smoothstep(0.20,0.82,broken);
         mixture.y=clamp(mixture.y*(0.13+1.50*clump),0.0,1.0);
     }
-    // Reserve room for the lower light path in the lighting volume.
-    // Interpolate the rain fraction after accounting for occupied water.
+    // Elsewhere the extra channel separates falling rain
+    // from suspended water after filtering the lighting field.
     let rain=mixture.z*(1.0-max(mixture.x,0.68*mixture.y));
-    textureStore(coarse,id,vec4(mixture,rain));
+    let transport=select(rain,stream*mixture.x,storm.overturn.z>1.0);
+    textureStore(coarse,id,vec4(mixture,transport));
 }

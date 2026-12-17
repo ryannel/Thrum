@@ -12,7 +12,7 @@ pub use survey::Survey;
 use thrum_app::sky::{Camera, ContentStatus, Sky};
 use thrum_cloud_model::{
     ColdPool, ElevatedLayer, Front, IceFeed, Inversion, Marine, Overrun, Parameters, Ridge,
-    Sounding, State,
+    RidgeLayer, Sounding, State,
 };
 use thrum_clouds::Shade;
 
@@ -33,7 +33,7 @@ enum Event {
     Streets,
     Clear,
     Overcast,
-    Ridge,
+    Ridge { layers: bool },
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -54,7 +54,7 @@ impl FromStr for Passage {
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         let mut parts = name.split('.');
-        let event = match parts.next() {
+        let mut event = match parts.next() {
             Some("tower") => Event::Tower,
             Some("squall") => Event::Squall,
             Some("veil") => Event::Veil,
@@ -64,7 +64,7 @@ impl FromStr for Passage {
             Some("streets") => Event::Streets,
             Some("clear") => Event::Clear,
             Some("overcast") => Event::Overcast,
-            Some("ridge") => Event::Ridge,
+            Some("ridge") => Event::Ridge { layers: false },
             _ => return Err("unknown weather passage"),
         };
         let (mut seed, mut start, mut rate) = (None, None, None);
@@ -74,6 +74,9 @@ impl FromStr for Passage {
                 "control" if !control => control = true,
                 "walk" if !walk => walk = true,
                 "solar" if !solar => solar = true,
+                "layers" if matches!(event, Event::Ridge { layers: false }) => {
+                    event = Event::Ridge { layers: true };
+                }
                 _ if part.starts_with("seed") && seed.is_none() => {
                     seed = Some(part[4..].parse().map_err(|_| "invalid seed")?);
                 }
@@ -127,6 +130,8 @@ pub struct Forcing {
     pub marine: Option<Marine>,
     /// A finite mountain barrier with a moist layer above it.
     pub ridge: Option<Ridge>,
+    /// A second upstream moisture maximum in stable air.
+    pub upper_ridge: Option<RidgeLayer>,
     /// Trigger time in weather seconds relative to the start.
     pub trigger: f64,
     /// Transport, coverage and clock ratio.
@@ -145,7 +150,7 @@ impl Passage {
             Event::Winds => 2400,
             Event::Closing => 21600,
             Event::Lifting => 7200,
-            Event::Ridge => 2700,
+            Event::Ridge { .. } => 2700,
             // The moving Sun observation continues for an extra
             // hour to expose nightglow and stars behind cloud gaps.
             Event::Streets | Event::Clear | Event::Overcast if self.solar => 9000,
@@ -162,7 +167,7 @@ impl Passage {
             | Event::Streets
             | Event::Clear
             | Event::Overcast => Some(Site::Sea),
-            Event::Winds | Event::Ridge => None,
+            Event::Winds | Event::Ridge { .. } => None,
         }
     }
 
@@ -207,6 +212,7 @@ impl Passage {
             inversion: None,
             marine: None,
             ridge: None,
+            upper_ridge: None,
         };
         match self.event {
             Event::Tower | Event::Squall => {
@@ -250,11 +256,17 @@ impl Passage {
                 });
             }
             Event::Clear => {}
-            Event::Ridge => {
+            Event::Ridge { layers } => {
                 forcing.air.temperature = 9.;
                 forcing.air.dew_point = 6.;
                 forcing.air.lapse_rate = 4.2;
                 forcing.parameters.wind = if self.control { [0., 14.] } else { [14., 0.] };
+                if layers {
+                    forcing.upper_ridge = Some(RidgeLayer {
+                        level: 3900.,
+                        deficit: 2.95,
+                    });
+                }
                 forcing.ridge = Some(Ridge {
                     summit: pass::SUMMIT.map(f64::from),
                     across: [1., 0.],
@@ -366,6 +378,9 @@ impl Passage {
         };
         if let Some(ridge) = forcing.ridge {
             source = source.with_ridge(ridge)?;
+            if let Some(band) = forcing.upper_ridge {
+                source = source.with_upper_ridge_layer(band)?;
+            }
         }
         if let Some(layer) = forcing.inversion {
             source = source.with_inversion(layer)?;
@@ -406,7 +421,7 @@ impl Passage {
             Event::Veil => (55.0, 24.0, 15.0, 67.0, 16.9),
             Event::Winds => (23.0, 32.0, 32.0, 118.0, 15.3),
             Event::Closing => (55., 17., 23., 68., 9.2),
-            Event::Ridge => (23., 14., 22., -18., 15.75),
+            Event::Ridge { .. } => (19., 17., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
             Event::Streets | Event::Overcast | Event::Clear => {
                 (28., 18., 18., Self::COAST_AZIMUTH, 17.43)
@@ -420,6 +435,12 @@ impl Passage {
             let turn = ease(3.0, 5.5) - ease(11.0, 6.0);
             if matches!(self.event, Event::Veil | Event::Winds) {
                 (-80.0 * turn, (78.0 - pitch) * turn)
+            } else if matches!(self.event, Event::Ridge { .. }) {
+                // Look across the cap to the downwind lens, then
+                // put both sides of the ridge back in view.
+                let cap = ease(0.5, 4.) - ease(6., 5.);
+                let wave = ease(6., 5.) - ease(14., 5.);
+                (-35. * cap + 32. * wave, -13. * cap + 11. * wave)
             } else if self.climb() {
                 (-131.0 * turn, -6.0 * turn)
             } else {
@@ -436,7 +457,7 @@ impl Passage {
         let fov = match self.event {
             Event::Winds => 78.0,
             Event::Tower => 67.0,
-            Event::Veil | Event::Ridge => 71.0,
+            Event::Veil | Event::Ridge { .. } => 71.0,
             _ => 59.0,
         };
         sky.camera = Camera::look_at(eye, [a + x * 128.0, b + y * 128.0, c - z * 128.0], fov);

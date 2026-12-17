@@ -7,6 +7,20 @@ use thrum_render::{runtime::CaptureLimits, synthetic::CaptureSource};
 use water_scene::clouds::passage::Passage;
 
 pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
+    // These probes bracket the upper lens on a single ray.
+    // The lower one sits in clear air between the two profiles.
+    for (name, lit) in [("ridge.at900", true), ("ridge.layers.at900", false)] {
+        let take = name.parse::<Passage>().expect("ridge passage");
+        let sun = take.survey().expect("ridge survey").sky(0, 0.).toward_sun();
+        let centre = [6450., 5250., -1680.];
+        let sites = [-1050., 1500.].map(|d| std::array::from_fn(|i| centre[i] + d * sun[i]));
+        let [below, above] = observe(gpu, take, sites);
+        assert!(above > 0.95, "{name} above {above}");
+        assert!(
+            if lit { below > 0.95 } else { below < 0.08 },
+            "{name} below {below}"
+        );
+    }
     // At the pass the parcel is above the first half-period of
     // travel from the shadow datum. Over the sea the direct beam
     // crosses several release cells on one sheared ice trail.

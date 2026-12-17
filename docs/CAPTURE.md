@@ -323,7 +323,8 @@ gives the inspection list. Choose `tower` (50 minutes at the lake),
 `squall` (30 minutes at the coast), `veil` (90 minutes at the coast),
 `winds` (40 minutes on the high pass), `closing` (six hours at the coast),
 `lifting` (two hours at the lake), `streets` (90 minutes at the coast) or
-`ridge` (45 minutes on the high pass).
+`ridge` (45 minutes on the high pass). Compare `ridge.layers` against
+`ridge` at the far landmark to inspect two separate elevated lenses.
 `clear` and `overcast` keep the coastal lookout for the lighting references.
 Use `lifting.solar` to start 15 minutes before dawn and `streets.solar`
 to cross sunset and twilight. The `streets.solar`, `clear.solar` and

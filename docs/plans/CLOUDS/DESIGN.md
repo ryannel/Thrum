@@ -1129,12 +1129,34 @@ choices. This is a reduced model of [standing waves](https://weather.metoffice.g
 It does not resolve rotors or compute trapping from an evolving vertical
 sounding. Changes in wind are instantaneous in the wave solution.
 
-Parcel travel advects variations in moisture and the trailing edge of
-the supply. The air can pass through a stationary lens. Drying first
-removes its thin edges. Two horizontal grids describe the cap and the
-elevated lens. This raises the upload from 144 to 288 KiB and uses 64
-vertical samples in the existing lighting field. Empty air in between
-remains empty in the point query and deposit.
+For a moist band at height *h* above the foot, let *A* be the signed
+displacement at *H*. Lift the centre by *A sin(mh)*. Stretch its depth
+by the derivative of the height map, *1 + mA cos(mh)*. An optional
+second moisture maximum above *H* and below the next node *2H* is
+displaced and compressed by the same wave. Its own dew point depression
+sets how much lift it needs. Compute the profiles separately before
+taking their union. An unsaturated interval stays clear.
+
+The [through-flow](https://www.metoffice.gov.uk/blog/2026/deep-dive-from-mountain-waves-to-mammatus)
+carries moisture variations and the trailing edge of the supply across
+both levels. The lens can stand still while the air moves through it.
+Mixing in the view follows the product of the modal strain scale *mR*
+and the ratio of buoyancy speed *NR* to crossing speed, clamped to
+one. *R* is the reduced relief. Zero crossing speed gives zero mixing.
+This is a measure of disturbance for detail below the grid scale.
+
+A ridge deck carries no rain. In that case the fourth channel of the
+phase volume holds a height relative to the strongest profile's centre,
+weighted by liquid. Each band has its own range. One filtered read at
+an occupied liquid sample lets the fine structure move with the air
+along that curved surface in both the view and the reflection. The
+coarse lighting pass follows the column directly.
+
+One 96 × 96 grid of four floats per layer gives 288 KiB for the cap
+and one lens or 432 KiB with two elevated bands. Both use 64 vertical
+samples in the existing volume. The extra layer costs another profile
+evaluation per column on the CPU and per voxel at deposit. It adds no
+lighting field, pass or ray steps.
 
 ### Shadows above the datum
 
@@ -1371,6 +1393,11 @@ arrival time. Never schedule a cloud's appearance from the camera track.
 | 6. Valley lifting · valley · 2 h | Start in damp, still air before dawn. Let surface heating and mixing grow after sunrise. Climb through the bank and return to the same lake view. | Fog first hides the shore. A lifted stratus base exposes the shore while the ridge stays hidden. Holes widen and low fragments evaporate. The lake and distant air clear in step. | Withhold morning surface heating while keeping solar illumination. The inversion and low cloud should persist longer. |
 | 7. Broken streets · coast · 90 min | Let a moist, capped marine layer cross a warmer shore. Walk across the wind beneath a rolling stratocumulus deck. | Connected rolls open into streets of shallow cumulus. Clear lanes pass across sea and land. New puffs rise from below as older ones fray. Long shadows travel with their casters. | Remove the land heating contrast. Follow the deck farther inland and compare the clearing rate. |
 | 8. Ridge wave · high pass · 45 min | Carry stable, moist air across the ridge, then reduce upstream humidity. Hold the summit as air rises on one side and descends on the other. | A lens of altocumulus forms downwind. Air streams through a nearly stationary crest. A low cap obscures the ridge locally. The lens thins from its edges as the supply dries. | Turn the wind along the ridge at the same speed. The sustained cross-ridge lens should weaken. |
+
+Also replay `ridge.layers` with the original wind. Add one moist band
+900 m above the first elevated layer. At the far landmark check that
+two levels condense with a dry gap and that neither lower profile
+moves when the extra moisture is supplied.
 
 The [UCAR frontal sequences](https://scied.ucar.edu/learning-zone/clouds/cloud-form-weather-fronts)
 and [NWS cell life cycle](https://www.weather.gov/spotterguide/life) guide

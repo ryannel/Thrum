@@ -9,7 +9,7 @@ mod boundary;
 mod ridge;
 mod rolls;
 pub use boundary::{Inversion, Marine};
-pub use ridge::Ridge;
+pub use ridge::{Ridge, RidgeLayer};
 
 const SIDE: usize = 96;
 const AREA: usize = SIDE * SIDE;
@@ -39,7 +39,7 @@ enum Lift {
     Overrun(Overrun),
     Inversion(Inversion),
     Marine(Marine),
-    Ridge(Ridge),
+    Ridge(Ridge, Option<RidgeLayer>),
 }
 
 #[derive(Clone, Debug)]
@@ -190,12 +190,15 @@ impl Deck {
             [liquid, falling]
         };
         let union = |i| {
-            let a = sample(i);
+            let mut water = sample(i);
             if self.columns.len() == AREA {
-                return a;
+                return water;
             }
-            let b = sample(i + AREA);
-            [a[0].max(b[0]), a[1].max(b[1])]
+            for j in (i + AREA..self.columns.len()).step_by(AREA) {
+                let other = sample(j);
+                water = [water[0].max(other[0]), water[1].max(other[1])];
+            }
+            water
         };
         let [a, b, c, d] = [at, at + 1, at + SIDE, at + SIDE + 1].map(union);
         let mix = |i: usize| {
@@ -213,7 +216,7 @@ impl Deck {
     clippy::cast_possible_truncation,
     reason = "bounded, seeded noise tile"
 )]
-fn patches(seed: u32) -> Arc<[Pair]> {
+fn patches(seed: u32, wave_source: bool) -> Arc<[Pair]> {
     let at = |x: usize, z: usize, period: usize, stream: u32| {
         let locate = |i: usize| {
             let span = SIDE / period;
@@ -240,7 +243,12 @@ fn patches(seed: u32) -> Arc<[Pair]> {
         .map(|i| {
             [182, 187].map(|stream| {
                 let wave = |n| at(i % SIDE, i / SIDE, n, stream);
-                (wave(4) + 0.66 * wave(12) + 0.34 * wave(32)) as f32
+                if wave_source {
+                    // Sample several moisture variations across a single lee wave.
+                    (0.85 * wave(16) + 0.75 * wave(32) + 0.4 * wave(48)) as f32
+                } else {
+                    (wave(4) + 0.66 * wave(12) + 0.34 * wave(32)) as f32
+                }
             })
         })
         .collect()
@@ -274,7 +282,7 @@ impl Front {
         }
         self.deck = Some(Supply {
             lift: mode,
-            patches: patches(self.seed),
+            patches: patches(self.seed, matches!(mode, Lift::Ridge(..))),
         });
         Ok(self)
     }
@@ -282,7 +290,7 @@ impl Front {
     /// Number of horizontal grids per field sample for the lifted layers.
     pub fn deck_layers(&self) -> u8 {
         match self.deck.as_ref().map(|s| s.lift) {
-            Some(Lift::Ridge(_)) => 2,
+            Some(Lift::Ridge(_, extra)) => 2 + u8::from(extra.is_some()),
             Some(_) => 1,
             None => 0,
         }
@@ -318,12 +326,9 @@ impl Front {
                 deck.scale = layer.depth;
                 return layer.columns(supply, deck, state, base, self.seed);
             }
-            Lift::Ridge(ridge) => {
+            Lift::Ridge(ridge, extra) => {
                 deck.scale = ridge.height;
-                // Shear and supply vary at fixed locations. Laminar
-                // displacement has less turbulent erosion than a roll.
-                deck.mixing = 0.19;
-                return ridge.columns(supply, deck, state, self.air);
+                return ridge.columns(supply, deck, state, self.air, extra);
             }
             Lift::Overrun(f) => f,
         };
@@ -360,7 +365,7 @@ impl Supply {
     fn axis(&self) -> Axis {
         let width = match self.lift {
             Lift::Overrun(_) => 96000.,
-            Lift::Ridge(f) => (f.width * 32.).clamp(24000., 72000.),
+            Lift::Ridge(f, _) => (f.width * 32.).clamp(24000., 72000.),
             Lift::Inversion(f) => (f.depth * 64.).clamp(1600., 10000.),
             Lift::Marine(f) => (f.depth * 32.).clamp(12000., 56000.),
         };
@@ -375,9 +380,9 @@ impl Supply {
         let w = self.axis().radius;
         let [lo, hi] = match self.lift {
             Lift::Overrun(f) => [-420., f.ceiling + 450.],
-            Lift::Ridge(f) => [
+            Lift::Ridge(f, upper) => [
                 f.elevation - 0.25 * f.height,
-                f.elevation + f.level + 2.0 * f.height,
+                f.elevation + upper.map_or(f.level, |b| b.level) + 2.0 * f.height,
             ],
             Lift::Inversion(f) => [-0.45 * f.depth, 2.1 * f.depth],
             Lift::Marine(f) => f.bounds(base),

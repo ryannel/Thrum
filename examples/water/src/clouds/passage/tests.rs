@@ -18,6 +18,8 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
         "tower.seed7.seed3",
         "tower.rate61",
         "tower.walk.walk",
+        "tower.layers",
+        "ridge.layers.layers",
     ] {
         assert!(s.parse::<Passage>().is_err(), "{s}");
     }
@@ -292,6 +294,35 @@ fn the_downwind_lens_holds_while_air_flows_through_and_the_cap_drives_off_first(
 }
 
 #[test]
+fn the_elevated_moist_layer_condenses_across_a_clear_gap_without_moving_the_lower_clouds() {
+    let dry = "ridge".parse::<Passage>().unwrap().forcing();
+    let mut wet = "ridge.layers".parse::<Passage>().unwrap().forcing();
+    assert!(wet.upper_ridge.take().is_some());
+    assert_eq!(dry, wet);
+    let at_level = |field: &FrontFrame, y| field.concentrations([6450., y, -1680.]).unwrap()[0];
+    let area = thrum_cloud_model::Deck::SIDE.pow(2);
+    for seed in [33, 39] {
+        for t in [0, 900, 1530, 2700] {
+            let one = at(&format!("ridge.at{t}.seed{seed}"));
+            let two = at(&format!("ridge.layers.at{t}.seed{seed}"));
+            let deck = two.deck().unwrap();
+            assert_eq!(deck.columns().len(), 3 * area);
+            assert_eq!(one.deck().unwrap().columns(), &deck.columns()[..2 * area]);
+            assert_eq!(at_level(&one, 5250.), 0.);
+            assert_eq!(at_level(&two, 4860.), 0.);
+            if t == 2700 {
+                assert!(deck.columns().iter().all(|c| c[2] == 0.));
+            } else {
+                assert!(at_level(&two, 4430.) > 0.27);
+                assert!(at_level(&two, 5250.) > 0.27);
+            }
+        }
+        let along = at(&format!("ridge.control.layers.at900.seed{seed}"));
+        assert!(along.deck().unwrap().columns().iter().all(|c| c[2] == 0.));
+    }
+}
+
+#[test]
 fn the_coast_runs_into_night_around_a_single_fixed_pole() {
     use glam::{Mat3, Vec3};
     for name in ["clear", "overcast", "streets"] {
@@ -361,6 +392,7 @@ fn steady_forcing_survives_pause_resume_and_seeking_in_every_passage() {
         ("lifting", 3580),
         ("streets", 3745),
         ("ridge", 840),
+        ("ridge.layers", 840),
     ] {
         let (source, mut state) = name.parse::<Passage>().unwrap().weather().unwrap();
         let mut replay = state.clone();

@@ -201,7 +201,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         // Reconstruct water and rain separately only where they can
         // overlap. This retains four channels per cached lighting cell.
         var rain=0.0;
-        if field.r>0.0 && p.y<storm.lift.w {
+        if field.r>0.0 && p.y<storm.lift.w && storm.overturn.z<=1.0 {
             rain=min(field.r,textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0).a);
             field.r-=rain;
         }
@@ -238,7 +238,15 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         if field.r>CLEAR_LIMIT || can_freeze {
             let altitude=clamp(p.y/10500.0,0.0,1.0);
             let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
-            let flow=select(advect_billows(p,storm),eddy,thermal)/scale;
+            var flow=select(advect_billows(p,storm),eddy,thermal)/scale;
+            if storm.overturn.z>1.0 && !thermal {
+                // The ridge stores the flow coordinate weighted
+                // by liquid to keep dry neighbours from pulling
+                // the pattern away from a thinning edge.
+                let v=textureSampleLevel(phases,field_filter,frontal_uv(p,storm),0.0).a;
+                let strand=2.0*storm.overturn.z*v/field.r-1.0;
+                flow.y=strand*storm.deck.w/scale;
+            }
             // A trilinear tap covers two texels per axis. Match the variance
             // of a box-filtered mip plus linear interpolation to the length
             // of the integration segment and the pixel width in the other axes.
