@@ -131,9 +131,9 @@ impl WildlifeDriver {
             "perched": self.wildlife.flock().birds().iter().filter(|b| b.perched).count(),
             "options": self.wildlife.turns().map(|t| t.deer_options().collect::<Vec<_>>()),
             "drank": self.wildlife.turns().map(|t| t.thirst().map(|n| n.turns).collect::<Vec<_>>()),
-            "walker_active": self.wildlife.walker().map(|w| w.active()),
-            "walker_alarmed": self.wildlife.walker().map(|w| w.alarmed()),
-            "fleeing": herd.animals().iter().filter(|a| a.fleeing).count(),
+            "walker_active": self.wildlife.walker().map(super::ValleyWalker::active),
+            "walker_alarmed": self.wildlife.walker().map(super::ValleyWalker::alarmed),
+            "fleeing": herd.animals().iter().filter(|a| a.pace_scale > Number::ONE).count(),
             "digest": format!("{:016x}", self.wildlife.digest()),
         })
     }

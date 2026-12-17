@@ -224,8 +224,8 @@ pub struct Animal {
     pub backing: Option<Vector3>,
     /// Whether it has reached its errand's approach and steps down to the spot.
     pub down: bool,
-    /// Whether this animal is currently bolting from a threat (uses flee pace).
-    pub fleeing: bool,
+    /// Multiplier on walking speed (1.0 normally, 2.0 while bolting).
+    pub pace_scale: Number,
     tuning: Tuning,
 }
 
@@ -897,7 +897,7 @@ impl Herd {
                 errand: None,
                 backing: None,
                 down: false,
-                fleeing: false,
+                pace_scale: Number::ONE,
                 tuning,
             });
         }
@@ -1089,45 +1089,7 @@ impl Herd {
 
         mark(Phase::Neighbours);
         let radius = agent.radius;
-        self.colliders.clear();
-        self.members.clear();
-        for (slot, animal) in self.animals.iter().enumerate() {
-            let slot = u32::try_from(slot).expect("a small herd");
-            self.colliders.push(Collider {
-                slot,
-                shape: Shape::Sphere {
-                    center: animal.foot,
-                    radius,
-                },
-            });
-            self.members.push((slot, animal.foot));
-        }
-        self.index.build(&self.colliders).expect("herd index");
-        counts.gather = if let Some((walker_foot, _)) = self.walker {
-            let walker_col = [Collider {
-                slot: 0,
-                shape: Shape::Sphere {
-                    center: walker_foot,
-                    radius,
-                },
-            }];
-            self.walker_index
-                .build(&walker_col)
-                .expect("walker layer index");
-            self.pass
-                .gather_3d_layers(
-                    group(),
-                    &self.index,
-                    &[&self.walker_index],
-                    &self.members,
-                    executor,
-                )
-                .expect("neighbour pass with walker layer")
-        } else {
-            self.pass
-                .gather_3d(group(), &self.index, &self.members, executor)
-                .expect("neighbour pass")
-        };
+        counts.gather = self.gather_neighbours(radius, executor);
 
         mark(Phase::Steering);
         self.avoiders.clear();
@@ -1455,16 +1417,54 @@ impl Herd {
         self.requests.clear();
         for (i, animal) in self.animals.iter().enumerate() {
             let wanted = self.steer(i, animal);
-            let max_speed = if animal.fleeing {
-                animal.tuning.speed * num(2.0)
-            } else {
-                animal.tuning.speed
-            };
+            let max_speed = animal.tuning.speed * animal.pace_scale;
             self.requests.push(AvoidRequest {
                 me: self.avoiders[i],
                 wanted: plane(wanted),
                 speed: max_speed,
             });
+        }
+    }
+
+    fn gather_neighbours(&mut self, radius: Number, executor: Executor) -> GatherCounts {
+        self.colliders.clear();
+        self.members.clear();
+        for (slot, animal) in self.animals.iter().enumerate() {
+            let slot = u32::try_from(slot).expect("a small herd");
+            self.colliders.push(Collider {
+                slot,
+                shape: Shape::Sphere {
+                    center: animal.foot,
+                    radius,
+                },
+            });
+            self.members.push((slot, animal.foot));
+        }
+        self.index.build(&self.colliders).expect("herd index");
+        if let Some((walker_foot, _)) = self.walker {
+            let walker_col = [Collider {
+                slot: 0,
+                shape: Shape::Sphere {
+                    center: walker_foot,
+                    radius,
+                },
+            }];
+            self.walker_index
+                .build(&walker_col)
+                .expect("walker layer index");
+            self.pass
+                .gather_3d_layers(
+                    group(),
+                    &self.index,
+                    &[&self.walker_index],
+                    &self.members,
+                    executor,
+                )
+                .expect("neighbour pass with walker layer")
+        } else {
+            self.pass
+                .gather_3d(group(), &self.index, &self.members, executor)
+                .expect("neighbour pass")
         }
     }
 
@@ -1474,9 +1474,7 @@ impl Herd {
             return Vector3::ZERO;
         }
         let mut tuning = me.tuning;
-        if me.fleeing {
-            tuning.speed = tuning.speed * num(2.0);
-        }
+        tuning.speed = tuning.speed * me.pace_scale;
         let speed = tuning.speed;
         if let Some(to) = me.stepping() {
             // A careful step down the bank or back up it.
@@ -1607,7 +1605,7 @@ impl Herd {
     /// Set whether member `i` is currently bolting (faster flee pace).
     pub fn set_fleeing(&mut self, i: usize, fleeing: bool) {
         if let Some(animal) = self.animals.get_mut(i) {
-            animal.fleeing = fleeing;
+            animal.pace_scale = if fleeing { num(2.0) } else { Number::ONE };
         }
     }
 

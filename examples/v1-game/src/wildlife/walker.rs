@@ -117,6 +117,9 @@ enum WalkPhase {
 
 impl ValleyWalker {
     /// Create the valley walker and initialise the herd's senses and rally places on the mesh.
+    ///
+    /// # Panics
+    /// If the constant sight or cadence declarations are invalid.
     #[must_use]
     pub fn new(valley: &NavValley, herd: &Herd) -> Self {
         let fixed = valley.fixed(herd.gate_closed());
@@ -194,6 +197,9 @@ impl ValleyWalker {
     }
 
     /// Advance the walker, run the herd's sense pass, and apply the fleeing/returning rules.
+    ///
+    /// # Panics
+    /// If building the collider indexes or stepping the sense pass fails on finite valley poses.
     pub fn tick(&mut self, valley: &NavValley, herd: &mut Herd) {
         let tick = herd.ticks();
         let fixed = valley.fixed(herd.gate_closed());
@@ -323,7 +329,7 @@ impl ValleyWalker {
                     match freshest_threat {
                         None => freshest_threat = Some((p.tick, p.place)),
                         Some((best, _)) if p.tick > best => {
-                            freshest_threat = Some((p.tick, p.place))
+                            freshest_threat = Some((p.tick, p.place));
                         }
                         _ => {}
                     }
@@ -342,10 +348,14 @@ impl ValleyWalker {
                     // staggered by distance to the walker and keyed random so they never snap on
                     // one frame.
                     let dist = across(animals[i].foot, self.foot);
-                    let dist_delay = (dist * num(1.2)).to_i32().clamp(0, 24) as u64;
-                    let jitter = (random(SEED, 0, i as u128, 1) * n(22))
-                        .to_i32()
-                        .clamp(0, 22) as u64;
+                    let dist_delay =
+                        u64::try_from((dist * num(1.2)).to_i32().clamp(0, 24)).unwrap_or(0);
+                    let jitter = u64::try_from(
+                        (random(SEED, 0, i as u128, 1) * n(22))
+                            .to_i32()
+                            .clamp(0, 22),
+                    )
+                    .unwrap_or(0);
                     self.reactions[i].bolt_at = Some(tick + 12 + dist_delay + jitter);
                 }
             }
@@ -374,24 +384,27 @@ impl ValleyWalker {
         } else if was_alarmed {
             // Percepts have aged out and alarm just cleared: schedule a calm staggered return.
             self.counts.calm_tick = Some(tick);
-            for i in 0..count {
-                if self.reactions[i].fleeing {
-                    let jitter = (random(SEED, 1, i as u128, 2) * n(90))
-                        .to_i32()
-                        .clamp(0, 90) as u64;
-                    self.reactions[i].return_at = Some(tick + 30 + jitter);
+            for (i, reaction) in self.reactions.iter_mut().enumerate().take(count) {
+                if reaction.fleeing {
+                    let jitter = u64::try_from(
+                        (random(SEED, 1, i as u128, 2) * n(90))
+                            .to_i32()
+                            .clamp(0, 90),
+                    )
+                    .unwrap_or(0);
+                    reaction.return_at = Some(tick + 30 + jitter);
                 }
             }
         } else {
             // Calm: return any deer whose staggered return tick has arrived.
-            for i in 0..count {
-                if let Some(ret) = self.reactions[i].return_at
+            for (i, reaction) in self.reactions.iter_mut().enumerate().take(count) {
+                if let Some(ret) = reaction.return_at
                     && tick >= ret
                 {
-                    self.reactions[i].return_at = None;
-                    self.reactions[i].fleeing = false;
-                    self.reactions[i].bolt_at = None;
-                    self.reactions[i].saw_at = None;
+                    reaction.return_at = None;
+                    reaction.fleeing = false;
+                    reaction.bolt_at = None;
+                    reaction.saw_at = None;
                     herd.set_fleeing(i, false);
                     herd.send_back(i);
                 }
