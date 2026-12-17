@@ -1458,7 +1458,7 @@
     {
       "id": "WP12",
       "name": "A guard chases what it knows: round a corner it searches from where it last saw the walker, and a shout sends the watch to that place",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Correctness for knowledge: a character goes to where it believes a thing is and never to where the thing truly is unseen, the same on every device. The behaviour is the guard's in Thief and Splinter Cell who loses the player at a corner: he runs to where he last saw them, stops, and searches from there.",
       "items": [
         {
