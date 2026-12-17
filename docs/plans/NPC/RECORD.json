@@ -544,9 +544,9 @@
         "at": "2026-12-10T22:33:43Z"
       },
       "ready_for_review": {
-        "commit": "9b3eb048153e7afdda76f3ed6944016b066b95e3",
-        "checked": "9b3eb048153e7afdda76f3ed6944016b066b95e3",
-        "at": "2026-12-17T01:45:53Z",
+        "commit": "6d9abcf6a82b0a6df6123ecc2db25ebf8afc7ebb",
+        "checked": "6d9abcf6a82b0a6df6123ecc2db25ebf8afc7ebb",
+        "at": "2026-12-17T03:50:27Z",
         "host": "antigravity",
         "model": "gemini-4-neon",
         "effort": "medium",
@@ -554,15 +554,15 @@
         "cli": null,
         "path": "headless",
         "usage": {
-          "cached": 92050067,
-          "output": 415657,
-          "turns": 2
+          "cached": 62161172,
+          "output": 270580,
+          "turns": 1
         },
         "session_usage": {
           "input": 0,
-          "cached": 92050067,
-          "output": 415657,
-          "turns": 2
+          "cached": 154211239,
+          "output": 686237,
+          "turns": 3
         }
       }
     },
