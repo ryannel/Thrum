@@ -46,8 +46,8 @@ fn field_sigma(point:vec3<f32>)->f32{
 
 fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
     var depth = 0.0;
-    var step = SUN_STEP;
-    var distance = SUN_OFFSET;
+    var step = SUN_STEP*path_scale(storm);
+    var distance = SUN_OFFSET*path_scale(storm);
     for (var i=0u;i<13u && depth<42.0;i++) {
         depth += field_sigma(point + ray*(distance+0.5*step))*step;
         distance += step;
@@ -62,7 +62,7 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
 // decays more slowly than the unscattered beam.
 fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
     var path=0.0;
-    var stride=SKY_STEP;
+    var stride=SKY_STEP*path_scale(storm);
     var distance=0.0;
     var near=0.0;
     // Depth 33 still transmits 13% on the long path. Integrate every
@@ -109,7 +109,7 @@ fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
     let down=normalize(direction);
     var depth=0.0;
     var distance=0.0;
-    var step=GROUND_STEP;
+    var step=GROUND_STEP*path_scale(storm);
     for(var i=0u;i<5u && distance<path && depth<8.0;i++){
         let span=min(step,path-distance);
         depth+=field_sigma(point+down*(distance+0.5*span))*span;

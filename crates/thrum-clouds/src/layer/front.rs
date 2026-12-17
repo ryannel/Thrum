@@ -384,6 +384,36 @@ impl Gpu {
         clippy::cast_possible_truncation,
         reason = "bounded active front and wrapped noise offsets fit the GPU view"
     )]
+    fn upload_deck(
+        queue: &wgpu::Queue,
+        columns: &wgpu::Buffer,
+        grid: Grid,
+        bins: &mut Bins,
+        sheet: Option<&thrum_cloud_model::Deck>,
+    ) -> [f32; 4] {
+        let mut deck = [0.; 4];
+        if let Some(layer) = sheet {
+            let [u, v] = layer.travel();
+            deck = [
+                u as f32,
+                v as f32,
+                layer.evaporation() as f32,
+                layer.depth_scale() as f32,
+            ];
+            queue.write_buffer(columns, 0, bytemuck::cast_slice(layer.columns()));
+            bins.occupied[0][..3].copy_from_slice(&grid.low);
+            for i in 0..3 {
+                bins.occupied[1][i] = grid.low[i] + grid.span[i];
+            }
+            bins.rain_top = bins.occupied[1][1];
+        }
+        deck
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded active front and wrapped noise offsets fit the GPU view"
+    )]
     fn upload_ice(
         queue: &wgpu::Queue,
         texture: &wgpu::Texture,
@@ -455,19 +485,7 @@ impl Gpu {
         self.bins.fill(self.grid, sample);
         let ice = sample.and_then(FrontFrame::cirrus);
         let sheet = sample.and_then(FrontFrame::deck);
-        let mut deck = [0.; 4];
-        if let Some(layer) = sheet {
-            let [u, v] = layer.travel();
-            deck = [u as f32, v as f32, layer.evaporation() as f32, 1.0];
-            self.queue
-                .write_buffer(&self.columns, 0, bytemuck::cast_slice(layer.columns()));
-            let grid = self.grid;
-            self.bins.occupied[0][..3].copy_from_slice(&grid.low);
-            for i in 0..3 {
-                self.bins.occupied[1][i] = grid.low[i] + grid.span[i];
-            }
-            self.bins.rain_top = self.bins.occupied[1][1];
-        }
+        let deck = Self::upload_deck(&self.queue, &self.columns, self.grid, &mut self.bins, sheet);
         let active = !self.bins.sources.is_empty() || ice.is_some() || sheet.is_some();
         if !self.bins.sources.is_empty() {
             self.queue
@@ -501,11 +519,14 @@ impl Gpu {
         let width = 32000.0;
         let texel = width / self.ground.width() as f32;
         let snap = |v: f32| (v / texel).floor() * texel - width * 0.5;
+        let plane = sheet.map_or(580.0, |layer| {
+            (layer.depth_scale() as f32 * 0.16).min(580.0)
+        });
         let receiver = [
             snap(frame.camera[0]),
             snap(frame.camera[2]),
             width,
-            y + 580.0,
+            y + plane,
         ];
         let [along, ascent, normal] = source.detail_velocity().map(|v| v as f32);
         let [u, v] = source.outflow_velocity().map(|v| v as f32);
@@ -515,6 +536,7 @@ impl Gpu {
         let lag = ix.hypot(iz);
         let scale = (1.0 / (lag + 490.0) / lag.max(1e-6)).sqrt();
         let mut overturn = [thrum_cloud_model::MixedLayer::PERIOD as f32, 0.0, 0.0, 0.0];
+        overturn[1] = sheet.map_or(1.0, |layer| layer.mixing() as f32);
         let mut air = [0.0; 4];
         let mut lift = [0.0; 4];
         if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {

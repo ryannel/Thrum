@@ -8,7 +8,8 @@ pub(crate) mod pass;
 use std::{error::Error, str::FromStr, sync::Arc};
 use thrum_app::sky::{Camera, ContentStatus, Sky};
 use thrum_cloud_model::{
-    ColdPool, ElevatedLayer, Front, IceFeed, Overrun, Parameters, Sounding, State,
+    ColdPool, ElevatedLayer, Front, IceFeed, Inversion, Marine, Overrun, Parameters, Sounding,
+    State,
 };
 use thrum_clouds::Shade;
 
@@ -25,6 +26,10 @@ enum Event {
     Veil,
     Winds,
     Closing,
+    Lifting,
+    Streets,
+    Clear,
+    Overcast,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -51,6 +56,10 @@ impl FromStr for Passage {
             Some("veil") => Event::Veil,
             Some("winds") => Event::Winds,
             Some("closing") => Event::Closing,
+            Some("lifting") => Event::Lifting,
+            Some("streets") => Event::Streets,
+            Some("clear") => Event::Clear,
+            Some("overcast") => Event::Overcast,
             _ => return Err("unknown weather passage"),
         };
         let (mut seed, mut start, mut rate) = (None, None, None);
@@ -107,6 +116,10 @@ pub struct Forcing {
     pub middle: Option<ElevatedLayer>,
     /// A shallow frontal inversion and the cool air underneath it.
     pub wedge: Option<Overrun>,
+    /// A finite heat budget under a cool inversion.
+    pub inversion: Option<Inversion>,
+    /// Shallow convective layer crossing a coast.
+    pub marine: Option<Marine>,
     /// Trigger time in weather seconds relative to the start.
     pub trigger: f64,
     /// Transport, coverage and clock ratio.
@@ -122,18 +135,28 @@ impl Passage {
         match self.event {
             Event::Tower => 3000,
             Event::Squall => 1800,
-            Event::Veil => 5400,
             Event::Winds => 2400,
             Event::Closing => 21600,
+            Event::Lifting => 7200,
+            Event::Veil | Event::Streets | Event::Clear | Event::Overcast => 5400,
         }
     }
 
     fn site(self) -> Option<Site> {
         match self.event {
-            Event::Tower => Some(Site::Lake),
-            Event::Squall | Event::Veil | Event::Closing => Some(Site::Sea),
+            Event::Tower | Event::Lifting => Some(Site::Lake),
+            Event::Squall
+            | Event::Veil
+            | Event::Closing
+            | Event::Streets
+            | Event::Clear
+            | Event::Overcast => Some(Site::Sea),
             Event::Winds => None,
         }
+    }
+
+    pub(crate) fn climb(self) -> bool {
+        self.event == Event::Lifting
     }
 
     pub(crate) fn walking(self) -> bool {
@@ -170,6 +193,8 @@ impl Passage {
             ice: None,
             middle: None,
             wedge: None,
+            inversion: None,
+            marine: None,
         };
         match self.event {
             Event::Tower | Event::Squall => {
@@ -207,6 +232,32 @@ impl Passage {
                     water_path: 19.0,
                     shear: if self.control { [0.0; 2] } else { [9.0, 4.0] },
                     buoyancy: 0.0,
+                });
+            }
+            Event::Clear => {}
+            Event::Lifting => {
+                forcing.air.temperature = 8.;
+                forcing.air.dew_point = 8.;
+                forcing.parameters.wind = [0.35, -0.13];
+                forcing.inversion = Some(Inversion {
+                    depth: 44.,
+                    cooling: 0.22,
+                    sunrise: 900.,
+                    heat: if self.control { 0. } else { 82. },
+                });
+            }
+            Event::Streets | Event::Overcast => {
+                let even = self.event == Event::Overcast;
+                forcing.air.temperature = 14.;
+                forcing.air.dew_point = if even { 9. } else { 9.42 };
+                forcing.parameters.wind = if even { [0.; 2] } else { [-0.42, 6.6] };
+                forcing.marine = Some(Marine {
+                    depth: if even { 1520. } else { 720. },
+                    inland: [-1., 0.],
+                    coast: 0.,
+                    heat: if even { 0. } else { 126. },
+                    contrast: if even || self.control { 0. } else { 284. },
+                    shear: if even { 0. } else { 6. },
                 });
             }
             Event::Closing => {
@@ -277,6 +328,12 @@ impl Passage {
         } else {
             Front::stratified(self.seed, forcing.air)?
         };
+        if let Some(layer) = forcing.inversion {
+            source = source.with_inversion(layer)?;
+        }
+        if let Some(layer) = forcing.marine {
+            source = source.with_marine_layer(layer)?;
+        }
         if let Some(front) = forcing.wedge {
             source = source.with_overrun(front)?;
         }
@@ -302,6 +359,8 @@ impl Passage {
             Event::Veil => (55.0, 24.0, 15.0, 67.0, 16.9),
             Event::Winds => (44.0, 32.0, 32.0, 118.0, 15.3),
             Event::Closing => (55., 17., 23., 68., 9.2),
+            Event::Lifting => (60., 6., 11., 110., 5.75),
+            Event::Streets | Event::Overcast | Event::Clear => (28., 18., 18., 82., 17.43),
         };
         let (pan, tilt) = if self.walk {
             let ease = |at: f64, over: f64| {
@@ -311,6 +370,8 @@ impl Passage {
             let turn = ease(3.0, 5.5) - ease(11.0, 6.0);
             if matches!(self.event, Event::Veil | Event::Winds) {
                 (-80.0 * turn, (78.0 - pitch) * turn)
+            } else if self.climb() {
+                (-131.0 * turn, -6.0 * turn)
             } else {
                 (-119.0 * turn, 13.0 * ease(0.0, 3.0) - 27.0 * turn)
             }
@@ -332,7 +393,7 @@ impl Passage {
         sky.sun_azimuth_degrees = azimuth;
         if self.solar {
             let seconds = f64::from(self.start) + tick as f64 * f64::from(self.rate) / 60.0;
-            sky.sun_azimuth_degrees -= 90.0;
+            sky.sun_azimuth_degrees += if self.climb() { 90.0 } else { -90.0 };
             crate::settings::place_sun(hour + (seconds / 3600.0) as f32, sky);
         }
     }

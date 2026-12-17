@@ -499,6 +499,7 @@ thrum-cloud-model::it	forest_phase::fastest_wraps_the_sun_without_accelerating_w
 thrum-cloud-model::it	forest_phase::refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::replay_matches_through_f1_pause_hold_and_jump	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	front::a_local_trigger_spreads_with_the_density_current	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::a_surface_layer_validates_its_heat_budget_and_stays_out_of_the_cold_pool	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::a_warm_inversion_can_stop_ascent_without_freezing_the_outflow	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_mixed_layer_requires_heat_and_reaches_the_common_dew_point	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::turning_over_twice_as_fast_preserves_the_thermal_cycle_and_tracks_the_air	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
@@ -2895,10 +2896,13 @@ v1-game::wet_provider_gpu	registered_dry_wetness_preserves_default_game_pixels	d
 water-scene	channel::tests::chart_connects_the_authored_island	cpu	workspace	examples/water/src/channel.rs
 water-scene	clouds::passage::tests::closing_reaches_rain_after_ice_and_the_dry_subcloud_layer_only_changes_the_fall	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::reversing_the_middle_wind_leaves_the_ice_and_local_overturning_alone	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_bank_lifts_before_breaking_and_needs_surface_heating	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_cap_alone_arrests_development_and_the_upper_ice_outlives_the_shower	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_land_heating_opens_more_streets_inland_under_the_same_wind	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_passage_is_unambiguous_and_the_walk_runs_in_real_time	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_same_shower_reaches_only_one_station	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_two_lighting_references_are_stationary_at_fixed_sun	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	floating::dock::barrel::film::tests::swept_bubbles_cross_the_seam_and_centre_without_gaining_area	cpu	workspace	examples/water/src/floating/dock/barrel/film.rs
 water-scene	floating::dock::barrel::tests::tap_arrival_follows_the_moving_fill_and_all_launched_water_is_accounted_for	cpu	workspace	examples/water/src/floating/dock/barrel.rs
 water-scene	floating::dock::berth::tests::flooded_boat_comes_to_rest_on_the_drawn_bed	cpu	workspace	examples/water/src/floating/dock/berth.rs

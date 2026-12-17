@@ -5,6 +5,9 @@ use super::{Front, smooth};
 use crate::{Error, State, field::lattice_random};
 use std::sync::Arc;
 
+mod boundary;
+pub use boundary::{Inversion, Marine};
+
 const SIDE: usize = 96;
 const AREA: usize = SIDE * SIDE;
 type Pair = [f32; 2];
@@ -28,9 +31,16 @@ pub struct Overrun {
     pub below: f64,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Lift {
+    Overrun(Overrun),
+    Inversion(Inversion),
+    Marine(Marine),
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Supply {
-    front: Overrun,
+    lift: Lift,
     // Periodic, advected perturbations to parcel lift and moisture.
     patches: Arc<[Pair]>,
 }
@@ -42,6 +52,8 @@ pub struct Deck {
     width: f64,
     travel: [f64; 2],
     evaporation: f64,
+    scale: f64,
+    mixing: f64,
     columns: Vec<[f32; 4]>,
 }
 
@@ -62,6 +74,16 @@ impl Deck {
     /// Reciprocal distance to complete evaporation in the lower air, m⁻¹.
     pub fn evaporation(&self) -> f64 {
         self.evaporation
+    }
+
+    /// Vertical length of overturning eddies, metres.
+    pub fn depth_scale(&self) -> f64 {
+        self.scale
+    }
+
+    /// Unresolved mixing, from still to fully overturning air.
+    pub fn mixing(&self) -> f64 {
+        self.mixing
     }
 
     /// Cloud base, top (metres), peak liquid and rain at base (fractions).
@@ -151,7 +173,7 @@ impl Front {
     /// # Errors
     /// Refuses a cold pool, non-unit direction, slope above 1 in 30,
     /// a ceiling above the cap or unsupported speed, reach or humidity.
-    pub fn with_overrun(mut self, front: Overrun) -> Result<Self, Error> {
+    pub fn with_overrun(self, front: Overrun) -> Result<Self, Error> {
         let [x, z] = front.normal;
         if !self.cells.is_empty()
             || !(0.999_999..=1.000_001).contains(&x.hypot(z))
@@ -163,8 +185,15 @@ impl Front {
         {
             return Err(Error::Invalid);
         }
+        self.lift(Lift::Overrun(front))
+    }
+
+    fn lift(mut self, mode: Lift) -> Result<Self, Error> {
+        if self.has_cold_pool() {
+            return Err(Error::Invalid);
+        }
         self.deck = Some(Supply {
-            front,
+            lift: mode,
             patches: patches(self.seed),
         });
         Ok(self)
@@ -177,27 +206,43 @@ impl Front {
 
     pub(super) fn sample_deck(&self, state: &State, deck: &mut Deck) {
         deck.columns.clear();
+        deck.evaporation = 0.;
+        deck.scale = 0.;
+        deck.mixing = 0.;
         let Some(supply) = &self.deck else {
             deck.width = 0.;
             deck.travel = [0.; 2];
-            deck.evaporation = 0.;
             return;
         };
-        let movement = state.travel();
+        deck.travel = state.travel();
+        deck.width = supply.width();
+        deck.mixing = 1.;
+        let base = self.air.base();
+        let f = match supply.lift {
+            Lift::Inversion(layer) => {
+                deck.scale = layer.depth;
+                return layer.columns(supply, deck, state, base);
+            }
+            Lift::Marine(layer) => {
+                let w = (9.81 * (layer.heat + layer.contrast) * layer.depth / (288. * 1.2 * 1005.))
+                    .cbrt();
+                deck.mixing = smooth(w / 1.1);
+                deck.scale = layer.depth;
+                return layer.columns(supply, deck, state, base);
+            }
+            Lift::Overrun(f) => f,
+        };
         let controls = state.parameters();
-        let f = supply.front;
         let [nx, nz] = f.normal;
         let relative = nx * controls.wind[0] + nz * controls.wind[1] - f.speed;
         let ascent = f.slope * relative.max(0.);
         let position = f.offset + state.time() * f.speed;
-        let base = self.air.base();
         let moisture = smooth(controls.coverage);
         // Ventilated small drops lose squared radius in proportion
         // to the saturation deficit. Use a single representative size
         // with 290 m fall length in completely dry air.
         deck.evaporation = (1.0 - (-0.066 * f.below).exp()) / 290.0;
-        deck.width = Supply::WIDTH;
-        deck.travel = movement;
+        deck.scale = f.ceiling;
         let retention = ascent / (ascent + 0.07);
         let profile = |x: f64, z: f64, [lift, humidity]: [f64; 2]| {
             let rise = (nx * x + nz * z - position).max(0.) * f.slope;
@@ -217,10 +262,21 @@ impl Front {
 }
 
 impl Supply {
-    const WIDTH: f64 = 96000.0;
+    fn width(&self) -> f64 {
+        match self.lift {
+            Lift::Overrun(_) => 96000.,
+            Lift::Inversion(f) => (f.depth * 64.).clamp(1600., 10000.),
+            Lift::Marine(f) => (f.depth * 32.).clamp(12000., 56000.),
+        }
+    }
     pub(super) fn bounds(&self) -> [[f64; 3]; 2] {
-        let w = Self::WIDTH * 0.5;
-        [[-w, -420., -w], [w, self.front.ceiling + 450., w]]
+        let w = self.width() * 0.5;
+        let [lo, hi] = match self.lift {
+            Lift::Overrun(f) => [-420., f.ceiling + 450.],
+            Lift::Inversion(f) => [-0.45 * f.depth, 2.1 * f.depth],
+            Lift::Marine(f) => [-0.12 * f.depth, 1.9 * f.depth],
+        };
+        [[-w, lo, -w], [w, hi, w]]
     }
 
     #[expect(
@@ -230,7 +286,7 @@ impl Supply {
     )]
     fn sample(&self, deck: &mut Deck, model: impl Fn(f64, f64, [f64; 2]) -> [f64; 4]) {
         let side = f64::from(SIDE as u32);
-        let step = Self::WIDTH / side;
+        let step = deck.width / side;
         let [u, v] = deck.travel.map(|a| (-a / step).rem_euclid(side));
         let coord = |i: usize| (f64::from(i as u32) + 0.5 - side * 0.5) * step;
         let field = &self.patches;

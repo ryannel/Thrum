@@ -12,8 +12,8 @@ struct FrontParams {
     upper: vec4<f32>,     // shift to cap wind frame XZ, top and depth
     lag: vec4<f32>,       // trailing ice offset XZ, peak optical depth, inverse period
     plume: vec4<f32>,     // upper supply centre XZ, inverse radius, mixing fraction
-    deck: vec4<f32>, // material travel XZ, evaporation per metre, deck enable
-    overturn: vec4<f32>,  // period of the liquid layer
+    deck: vec4<f32>, // material travel XZ, evaporation per metre, deck depth scale
+    overturn: vec4<f32>,  // mixed period and deck turbulence
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
 }
@@ -149,6 +149,12 @@ fn ice_extinction(ice:f32)->f32{
 fn ice_coordinates(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
     let shift=field.outflow.zw;
     return ice_axes(point-vec3(shift.x,0.0,shift.y),field.outflow.xy);
+}
+
+// Resolve the same fraction of a shallow cloud's overturning depth
+// in the optical probes, main ray and reflected sky.
+fn path_scale(field:FrontParams)->f32{
+    return select(1.0,min(field.deck.w/1000.0,1.0),field.deck.w>0.0);
 }
 
 // Advection in the local frame. Shear varies across the column. Vertical

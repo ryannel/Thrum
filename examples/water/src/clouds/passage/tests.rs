@@ -162,3 +162,73 @@ fn closing_reaches_rain_after_ice_and_the_dry_subcloud_layer_only_changes_the_fa
     assert_eq!(wet, at("closing.at21600"));
     assert_eq!(dry, at("closing.control.at21600.walk"));
 }
+
+#[test]
+fn the_bank_lifts_before_breaking_and_needs_surface_heating() {
+    let liquid = |f: &FrontFrame, y| f.concentrations([0., y, 0.]).unwrap()[0];
+    let wet = at("lifting");
+    let lifted = at("lifting.at3600.solar");
+    let gone = at("lifting.at7200");
+    assert!(liquid(&wet, 1.6) > 0.3);
+    assert_eq!(liquid(&lifted, 1.6), 0.0);
+    assert!(liquid(&lifted, 36.0) > 0.3);
+    assert_eq!(lifted, at("lifting.at3600.walk"));
+    assert_eq!(liquid(&gone, 36.), 0.);
+    assert!(liquid(&at("lifting.control.at7200.solar"), 1.6) > 0.3);
+    assert_eq!(at("lifting.at899"), at("lifting.at899.control"));
+}
+
+#[test]
+fn the_land_heating_opens_more_streets_inland_under_the_same_wind() {
+    let n = thrum_cloud_model::Deck::SIDE;
+    let count = |f: &FrontFrame, land: bool| {
+        f.deck()
+            .unwrap()
+            .columns()
+            .chunks_exact(n)
+            .skip(n / 8)
+            .take(n * 3 / 4)
+            .map(|row| {
+                let x = if land { n / 8 } else { n / 2 };
+                row[x..x + n * 3 / 8].iter().filter(|c| c[2] > 0.18).count()
+            })
+            .sum::<usize>()
+    };
+    for seed in [33, 39] {
+        let start = at(&format!("streets.seed{seed}"));
+        let warm = at(&format!("streets.at5400.seed{seed}"));
+        let control = at(&format!("streets.control.at5400.seed{seed}"));
+        assert_eq!(
+            warm.deck().unwrap().travel(),
+            control.deck().unwrap().travel()
+        );
+        assert!(count(&start, true) > count(&warm, true) * 2);
+        let inland = count(&control, true) - count(&warm, true);
+        let offshore = count(&control, false).abs_diff(count(&warm, false));
+        assert!(inland > offshore * 3 && inland > n * n / 24);
+    }
+}
+
+#[test]
+fn the_two_lighting_references_are_stationary_at_fixed_sun() {
+    let field = at("overcast");
+    let deck = field.deck().unwrap();
+    let n = thrum_cloud_model::Deck::SIDE;
+    let clear = at("clear");
+    assert_eq!(deck.mixing(), 0.0);
+    assert!(at("streets").deck().unwrap().mixing() > 0.0);
+    assert!(
+        clear.parcels().is_empty()
+            && clear.deck().is_none()
+            && clear.mixed_layer().is_none()
+            && clear.cirrus().is_none()
+    );
+    assert_eq!(at("overcast.at4800"), field);
+    let centre = deck.columns()[(n + 1) * (n / 2)];
+    assert!(centre[2] > 0.4 && centre[3] == 0.);
+    for row in deck.columns().chunks_exact(n).skip(8).take(n - 16) {
+        for column in &row[8..n - 8] {
+            assert_eq!(*column, centre);
+        }
+    }
+}

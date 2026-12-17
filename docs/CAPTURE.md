@@ -321,7 +321,11 @@ Each passage selects a site, weather source and camera. Omit other scene selecto
 The [weather comparison](plans/CLOUDS/DESIGN.md#cloud-and-weather-transition-tests)
 gives the inspection list. Choose `tower` (50 minutes at the lake),
 `squall` (30 minutes at the coast), `veil` (90 minutes at the coast),
-`winds` (40 minutes on the high pass) or `closing` (six hours at the coast).
+`winds` (40 minutes on the high pass), `closing` (six hours at the coast),
+`lifting` (two hours at the lake), or `streets` (90 minutes at the coast).
+`clear` and `overcast` keep the coastal lookout for the lighting references.
+Use `lifting.solar` to start 15 minutes before dawn and `streets.solar`
+to cross sunset and twilight.
 
 The default is a fixed lookout at 60×, seed 33, with the Sun held.
 Append `.control` for the one change in the comparison table, `.seed39`

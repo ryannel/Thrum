@@ -112,9 +112,9 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     // support of every constituent. Air without condensate stays clear.
     if mixture.x>0.0 {
         let flow=advect_billows(point,storm);
-        let mass=textureSampleLevel(billows,periodic_filter,flow/18400.0,0.0);
+        let mass=textureSampleLevel(billows,periodic_filter,flow/(18400.0*path_scale(storm)),0.0);
         let support=smoothstep(0.0,0.30,mixture.x);
-        mixture.x=clamp(mixture.x+0.84*support*(0.6*mass.r+0.4*mass.a-0.50),0.0,1.0);
+        mixture.x=clamp(mixture.x+0.84*storm.overturn.y*support*(0.6*mass.r+0.4*mass.a-0.50),0.0,1.0);
     }
     if mixture.y>0.0 {
         // The large clumps travel with the upper air. Shear only

@@ -126,7 +126,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let low_sun=sun_irradiance(datum+vec3(0.0,550.0,0.0));
     let mid_sun=sun_irradiance(datum+vec3(0.0,3700.0,0.0));
     let top_sun=sun_irradiance(datum+vec3(0.0,11300.0,0.0));
-    let base_step=select(storm.direction.z,storm.direction.w,coarse);
+    let scale=path_scale(storm);
+    let base_step=select(storm.direction.z,storm.direction.w,coarse)*scale;
     let step_limit=select(252u,88u,coarse);
     // A residual useful for ordinary sky can still transmit a glaring
     // solar disc. In its neighbourhood integrate down below half-float
@@ -183,7 +184,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             }
         }
         let support=field.r+rain;
-        let advance=mix(max(span,158.0),span,smoothstep(0.0,0.025,support));
+        let advance=mix(max(span,158.0*scale),span,smoothstep(0.0,0.025,support));
         distance+=advance;
         if support<0.0005 {continue;}
         let solar=mix(mix(low_sun,mid_sun,clamp((p.y-550.0)/3150.0,0.0,1.0)),
@@ -199,12 +200,12 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         if field.r>CLEAR_LIMIT || can_freeze {
             let altitude=clamp(p.y/10500.0,0.0,1.0);
             let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
-            let flow=select(advect_billows(p,storm),eddy,thermal);
+            let flow=select(advect_billows(p,storm),eddy,thermal)/scale;
             // A trilinear tap covers two texels per axis. Match the variance
             // of a box-filtered mip plus linear interpolation to the length
             // of the integration segment and the pixel width in the other axes.
             let width=at*width_per_metre;
-            let footprint=sqrt(span*span+2.0*width*width)/3.0;
+            let footprint=sqrt(span*span+2.0*width*width)/(3.0*scale);
             let lod=max(vec2(0.0),log2(footprint*texels_per_metre));
             let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
             let uvw=flow+vec3(470.0,290.0,470.0)*(large.agb-0.5);
@@ -225,7 +226,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 }
             }
             let detail=(EDGE_GAIN-0.61*smoothstep(0.40,0.80,liquid))
-                      *smoothstep(EDGE_START,EDGE_END,liquid);
+                      *smoothstep(EDGE_START,EDGE_END,liquid)*select(storm.overturn.y,1.0,thermal);
             let water_mass=cloud_density(liquid,breakup,detail);
             cloud_mass=max(water_mass,frozen);
             ice=frozen/max(1e-6,cloud_mass);
@@ -236,7 +237,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 // The broad calculation already includes the local column.
                 // Replace its optical thickness by the directed neighbour's
                 // value. This ratio is one in a homogeneous medium.
-                let sigma=WATER_SIGMA*(1.0-ice);
+                let sigma=WATER_SIGMA*(1.0-ice)*scale;
                 // Estimate unresolved diffuse attenuation about the mean of
                 // the filtered path density and the local water sample.
                 let broad=0.5*(liquid_extinction(liquid)+water_mass);
@@ -255,13 +256,13 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             }
             // Fill the interval before the cached Sun path with
             // the local extinction. It affects every scattering order.
-            beam_path*=exp(-BEAM_RATE*WATER_SIGMA*SUN_OFFSET*cloud_mass);
+            beam_path*=exp(-BEAM_RATE*WATER_SIGMA*SUN_OFFSET*scale*cloud_mass);
             let beam=pow(beam_path,1.0/BEAM_RATE);
             // The third-order lobe needs two earlier collisions.
             // Approximate that probability on a short uniform chord.
             // Near-forward events deflect little. For the diffuse tail
             // use the probability of losing directional memory instead.
-            let tau=WATER_SIGMA*340.0*mix(liquid,water_mass,0.50);
+            let tau=WATER_SIGMA*340.0*scale*mix(liquid,water_mass,0.50);
             let liquid_share=1.0-ice;
             let twice=1.0-liquid_share*(1.0+tau)*exp(-tau);
             let retention=1.0-liquid_share*exp(-(1.0-cosine)*tau);

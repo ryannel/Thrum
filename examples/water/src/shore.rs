@@ -93,6 +93,7 @@ pub(crate) use film::BankFilm;
 #[derive(Clone, Copy)]
 enum Traverse {
     Overlook,
+    Climb,
     Along,
     Across,
     Ride { exit: bool },
@@ -232,6 +233,11 @@ impl Walk {
 
     fn point(self, site: Site) -> [f64; 2] {
         let p = self.fraction(site);
+        if matches!(self.route, Traverse::Climb) {
+            let t = 1.0 - (2.0 * p - 1.0).abs();
+            let z = 1.2 + 4.9 * t;
+            return [site.bank(z) - 2.4 - 12.4 * t, z];
+        }
         if matches!(self.route, Traverse::Overlook) {
             // Start above the waterline and join the shore trail. Keep the
             // observer on the surveyed bed throughout the descent.
@@ -754,7 +760,11 @@ fn from_map(
         // walker kicking up waves. The walking view follows the normal trail.
         let mut observer = state.lock().map_err(|_| "shore walk")?;
         observer.play = pass.walking();
-        observer.route = Traverse::Overlook;
+        observer.route = if pass.climb() {
+            Traverse::Climb
+        } else {
+            Traverse::Overlook
+        };
         observer.contact = observer.play;
         drop(observer);
         SkyGame::new(panel, initial, |_, sky| {

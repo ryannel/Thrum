@@ -1009,3 +1009,73 @@ fn closing_requires_relative_ascent_and_a_valid_moist_layer() {
     column.sample_into(&weather(23.), &mut f);
     assert_eq!(column.frame(&weather(23.)), f);
 }
+
+#[test]
+fn a_surface_layer_validates_its_heat_budget_and_stays_out_of_the_cold_pool() {
+    use thrum_cloud_model::{Inversion, Marine};
+    let unit = Front::stratified(33, AIR).unwrap();
+    let fog = Inversion {
+        depth: 39.,
+        cooling: 0.4,
+        heat: 60.,
+        sunrise: 240.,
+    };
+    let sea = Marine {
+        depth: 960.,
+        heat: 71.,
+        contrast: 150.,
+        inland: [1., 0.],
+        coast: -47.,
+        shear: 5.,
+    };
+    for bad in [
+        Inversion { depth: -1., ..fog },
+        Inversion {
+            heat: f64::INFINITY,
+            ..fog
+        },
+        Inversion {
+            sunrise: f64::NAN,
+            ..fog
+        },
+        Inversion { cooling: 9., ..fog },
+    ] {
+        assert!(unit.clone().with_inversion(bad).is_err());
+    }
+    for bad in [
+        Marine { depth: 0., ..sea },
+        Marine {
+            inland: [0.; 2],
+            ..sea
+        },
+        Marine { heat: -1., ..sea },
+        Marine {
+            contrast: f64::NAN,
+            ..sea
+        },
+        Marine { shear: 41., ..sea },
+    ] {
+        assert!(unit.clone().with_marine_layer(bad).is_err());
+    }
+    assert!(
+        Front::isolated(33, AIR, POOL)
+            .unwrap()
+            .with_inversion(fog)
+            .is_err()
+    );
+    assert!(
+        Front::new(33, AIR, POOL)
+            .unwrap()
+            .with_marine_layer(sea)
+            .is_err()
+    );
+    let mut sample = unit
+        .clone()
+        .with_marine_layer(sea)
+        .unwrap()
+        .frame(&state(450.));
+    let bank = unit.with_inversion(fog).unwrap();
+    bank.sample_into(&state(450.), &mut sample);
+    assert_eq!(sample, bank.frame(&state(450.)));
+    assert_eq!(sample.deck().unwrap().depth_scale(), fog.depth);
+}

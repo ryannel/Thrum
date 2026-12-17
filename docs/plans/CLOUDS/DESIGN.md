@@ -841,6 +841,39 @@ outer apron. Distant slant views and subcell edges are approximations.
 A column without a deep source keeps a small clear binding. A frame
 without a mixed layer omits the shallow workgroups.
 
+### Low cloud and heat
+
+One column profile can also describe the top and base of the damp
+boundary layer. The surface heat budget belongs to the weather recipe.
+The controlled lamp stays fixed even during a warming run. The solar
+replay places the Sun on the equinox orbit at the same time of day as
+the heating. Withhold the heat flux for the control and let the Sun rise
+on both. This prescribed experiment has no feedback from cloud shade to
+ground temperature.
+
+In the valley [surface warming lifts fog into stratus](https://www.weather.gov/media/zhu/ZHU_Training_Page/Met_Tutorials/Meteorological_Techniques.pdf#page=20).
+The integrated sensible heat since sunrise warms the mixed air below
+the inversion. Its depth and volumetric heat capacity set the temperature
+rise. The condensation level starts below ground and lifts through the
+trail. The last fragments disappear where that level reaches the top
+of the mixed layer. This column replaces the deep line, with no second
+mist volume. The ordinary ground profile remains available separately.
+
+At the coast use the wind integral and a smoothed shore to estimate the
+fraction of a parcel's steady journey over land. The mean flux warms that
+column. Convection and shear organise the [rolls along the flow](https://journals.ametsoc.org/view/journals/atsc/69/1/jas-d-11-070.1.xml).
+Each renewal uses the depth divided by the convective velocity scale.
+A spacing of 3.4 layer depths, the shore mixing distance and the mode of
+roll formation are reduced-model assumptions. At zero heat and wind
+the overcast reference has no thermal variation. It retains the finite
+field edge. Clear air uses the same scene without condensation.
+
+The deposit uses the same column count. The footprint shrinks with the
+layer. At a 44 m inversion the high-quality near step is about 3 m in
+place of 67 m. Scale the lighting probes, erosion lengths and reflected
+view steps with it. These shallow frames can spend much longer inside
+cloud. Measure them separately.
+
 ### Three places to return to
 
 Use Thrum-owned proving scenes. Keep the same horizon, lens and landmarks
