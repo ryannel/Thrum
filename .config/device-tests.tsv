@@ -525,6 +525,7 @@ thrum-cloud-model::it	front::sampling_is_repeatable_and_transport_tracks_committ
 thrum-cloud-model::it	front::the_fixed_domain_contains_every_active_support_including_shear_and_fallout	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_formation_and_decay_of_the_bank_are_continuous_across_a_tick	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_same_lift_can_produce_clear_air_a_low_bank_or_deep_convection	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::the_sheared_ice_trail_integrates_dry_air_along_the_fall	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::upper_wind_deflects_anvil_and_keeps_surface_position	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::wind_turns_a_rising_head_more_than_its_attached_feeder	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	ground_absent::absent_and_zero_are_bit_identical_for_cells_deck_and_placed	cpu	workspace	crates/thrum-cloud-model/tests/ground_absent.rs

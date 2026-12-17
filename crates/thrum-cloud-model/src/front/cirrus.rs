@@ -8,7 +8,13 @@ const SIDE: u32 = 32;
 const PERIOD: f64 = 131_072.0;
 const BANDS: usize = 4;
 const SINK: f64 = 0.4;
-type Modes = [[f64; 2]; BANDS];
+#[derive(Clone, Copy, Debug)]
+struct Modes {
+    waves: [[f64; 2]; BANDS],
+    // Moisture variations ride with the air supplying the heads.
+    // The local lift changes with time even on the same streamline.
+    vapour: f64,
+}
 
 /// An upper moist patch carried by the mean wind of the ice layer.
 /// Coordinates and shear are in the column's horizontal axes.
@@ -116,14 +122,20 @@ impl Cirrus {
         if !(0.0..1.0).contains(&f) || self.releases.is_empty() {
             return 0.0;
         }
-        // At release the centre was closer to the top wind by half
-        // the shear times the age. Subtract that from the f² lag.
-        // The available water path decreases towards the edges of the
-        // supply. A weak release can entirely sublimate in subsiding,
-        // unsaturated air before the nominal dry boundary is reached.
-        let deficit = self.plume.map_or(0.0, |p| {
-            let at = |v: f64, i: usize| (v - p.centre[i] + self.lag[i] * f * (f - 1.0)) / p.radius;
-            at(x, 0).powi(2) + at(z, 1).powi(2)
+        // In coordinates moving with the moist supply, a crystal
+        // released at p follows p + k*s*(1-s) at age s. Integrate the
+        // squared distance from the moist core over its entire fall.
+        let (deficit, loss) = self.plume.map_or((0.0, 0.0), |plume| {
+            let at = |v: f64, i: usize| {
+                let kf = self.lag[i] * f / plume.radius;
+                let p = (v - plume.centre[i]) / plume.radius + kf * (f - 1.0);
+                let mean = p + kf * (0.5 - f / 3.0);
+                let variance = kf * kf * (1.0 / 12.0 - f / 6.0 + 4.0 / 45.0 * f * f);
+                (p * p, mean * mean + variance)
+            };
+            let (dx, lx) = at(x, 0);
+            let (dz, lz) = at(z, 1);
+            (dx + dz, f * (lx + lz))
         });
         if deficit >= 1.0 {
             return 0.0;
@@ -144,10 +156,11 @@ impl Cirrus {
         };
         let a = mix(sample(ix, iz), sample(ix + 1, iz), u);
         let b = mix(sample(ix, iz + 1), sample(ix + 1, iz + 1), u);
-        // A linear fall through a fixed deficit consumes a fraction
-        // proportional to the crystal age. The release itself draws
-        // from the fraction of the incoming supply that is moist.
-        let surviving = (1.0 - deficit) * (mix(a, b, v) / 255.0 - f * deficit).max(0.0);
+        // A release spends its initial ice surplus overcoming the
+        // local deficit. Diffusion then reduces projected area in
+        // proportion to the accumulated exposure to dry air.
+        let deposit = mix(a, b, v) / 255.0;
+        let surviving = (deposit - deficit - loss).max(0.0);
         surviving * 4.0 * f * (1.0 - f)
     }
 }
@@ -192,9 +205,12 @@ impl Front {
         self.ice = (peak > 0.0).then(|| {
             let modes = (0..SIDE * SIDE)
                 .map(|id| {
-                    [4, 8, 16, 32].map(|size| {
-                        [84, 85].map(|stream| mode(self.seed, id % SIDE, id / SIDE, size, stream))
-                    })
+                    let (x, z) = (id % SIDE, id / SIDE);
+                    Modes {
+                        waves: [4, 8, 16, 32]
+                            .map(|size| [84, 85].map(|stream| mode(self.seed, x, z, size, stream))),
+                        vapour: lattice_random(self.seed, x, z, SIDE, 86) - 0.5,
+                    }
                 })
                 .collect();
             Source {
@@ -298,11 +314,11 @@ impl Front {
         });
         ice.releases.extend(source.modes.iter().map(|modes| {
             ages.map(|phase| {
-                let mut lift = 0.0;
-                for ([a, b], [s, c]) in modes.iter().zip(phase) {
-                    lift += a * s + b * c;
+                let mut surplus = if feed.is_some() { modes.vapour } else { 0.0 };
+                for ([a, b], [s, c]) in modes.waves.iter().zip(phase) {
+                    surplus += a * s + b * c;
                 }
-                let deposit = smooth((lift + edge) / span);
+                let deposit = smooth((surplus + edge) / span);
                 (255.0 * coverage * deposit).round() as u8
             })
         }));

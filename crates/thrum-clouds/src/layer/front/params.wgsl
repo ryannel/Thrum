@@ -38,10 +38,18 @@ fn ice_density(source:vec3<f32>, distance:f32, field: FrontParams,
     let weights=max(vec4(0.0),1.0-abs(vec4(0.0,1.0,2.0,3.0)-age));
     let horizon=1.0-smoothstep(0.70*field.span.w,field.span.w,distance);
     // 6 f(1-f) integrates to one through the depth of a full column.
+    let envelope=UPPER_NORMALIZATION*4.0*f*(1.0-f)*horizon;
+    let deposit=dot(ages,weights);
+    if field.plume.z==0.0 {return deposit*envelope;}
+    // Cirrus::concentration uses the same mean square distance
+    // along the trajectory in the frame of the moisture supply.
     let radius_xy=(source.xy-field.plume.xy-f*field.lag.xy)*field.plume.z;
-    let deficit=min(1.0,dot(radius_xy,radius_xy));
-    let surviving=(1.0-deficit)*max(0.0,dot(ages,weights)-f*deficit);
-    return UPPER_NORMALIZATION*surviving*4.0*f*(1.0-f)*horizon;
+    let deficit=dot(radius_xy,radius_xy);
+    let kf=field.lag.xy*(f*field.plume.z);
+    let mean=radius_xy+kf*(0.5-f/3.0);
+    let variance=dot(kf,kf)*(1.0/12.0-f/6.0+(4.0/45.0)*f*f);
+    let loss=f*(dot(mean,mean)+variance);
+    return max(0.0,deposit-deficit-loss)*envelope;
 }
 
 struct SourceParcel {

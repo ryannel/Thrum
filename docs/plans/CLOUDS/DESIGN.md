@@ -851,14 +851,32 @@ finite patch arriving and leaving supplies the rise and fall in ice water
 path at the observer. The 40 µm equivalent radius and 0.4 m/s settling
 speed are bulk approximations. Fine structure remains a visual estimate.
 
-The finite feed starts with a moist fraction `1 − d`, with `d` the
-squared fractional radius clamped to one. At age `f` the deficit has
-consumed `f d` of the available release, down to zero. This linear loss
-is a bulk approximation for sublimation and breaks the oldest fall
-streaks first. Both the survey and GPU sample the four release ages.
-Concentration peaks at one with a vertical envelope of `4 f (1 − f)`.
-Its mean is two thirds, so both optical integrals multiply by 1.5
-to recover the specified path through a full column.
+A finite feed also carries a moisture anomaly with the crystal heads.
+[Aircraft sampling](https://acp.copernicus.org/articles/14/2639/2014/)
+finds pronounced horizontal moisture variations within and around
+supersaturated air. Use a seeded, uniform anomaly of ±0.5 in the same
+dimensionless units as the lifting modes at each release site. The wave
+motion changes under the same moisture pattern. This amplitude is a model
+choice. The four release strengths still fit a single filtered read.
+One extra scalar per site costs 8 KiB per prepared source on the CPU.
+
+Use projected ice area to estimate extinction. For a sphere under fixed
+thermal and diffusion coefficients, neglecting curvature, the
+[diffusion equation, A1](https://acp.copernicus.org/articles/22/8819/2022/)
+gives mass loss proportional to radius times undersaturation. Since mass
+scales with the cube of radius, area loss is linear in accumulated deficit.
+
+Let `p` be the displacement at release from the centre of the moist supply,
+in radii. Use `|p|²` as a proxy for the local deficit. Subtract it from
+the release strength to get the initial available area. At age `u` the
+crystal is at `p + k u (1 − u)`, with `k = sT / (2R)` for supply radius
+`R`. Subtract the integral of the squared displacement from zero to age
+`f`, clamping the remainder at zero. The CPU and GPU evaluate it once
+as `f` times the sum of squared mean and variance. This makes the loss
+sensitive to the direction of travel across the moist air without tracing
+extra steps. With no shear it reduces to `f |p|²`. A full column still
+peaks at one with a vertical envelope of `4 f (1 − f)`. The optical
+integrals multiply by 1.5 to recover the specified path.
 
 The sensor for direct sunlight still sees the full unscattered depth.
 For views and reflections assume large ice crystals and a narrow

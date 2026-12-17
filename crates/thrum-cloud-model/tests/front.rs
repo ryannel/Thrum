@@ -944,20 +944,82 @@ fn older_fall_streaks_are_first_to_clear_at_the_dry_edge() {
     for (i, age) in [0.125, 0.375, 0.625, 0.875].into_iter().enumerate() {
         let p = [half, AIR.cap - 1600. * age, half];
         let raw = f64::from(ice.releases()[0][i]) / 255.;
-        let expected = 4. * age * (1. - age) * (1. - deficit) * (raw - age * deficit).max(0.);
+        let expected = 4. * age * (1. - age) * (raw - deficit - age * deficit).max(0.);
         assert!((centre.constituents(p).unwrap().1 - expected).abs() < 1e-10);
         let point = [0., AIR.cap - 1600. * age, 0.];
         let value = |f: &thrum_cloud_model::FrontFrame| f.constituents(point).unwrap().1;
         let release = value(&centre);
-        // Same initial air and same four releases. At half radius a
-        // quarter of the supply is dry. Older crystals lose more ice.
-        let loss = 0.25 * age * (4. * age * (1. - age));
-        let expected = 0.75 * (release - loss).max(0.);
+        // One quarter less available at release. The same deficit
+        // keeps consuming projected area for as long as crystals fall.
+        let loss = 0.25 * (1. + age) * (4. * age * (1. - age));
+        let expected = (release - loss).max(0.);
         assert!((value(&outer) - expected).abs() < 1e-10);
         assert_eq!(value(&dry), 0.);
         survived += usize::from(expected > 0.);
     }
     assert!(survived > 0);
+}
+
+#[test]
+fn the_sheared_ice_trail_integrates_dry_air_along_the_fall() {
+    // At 0.4 m/s this layer takes 4000 s to cross. Relative to the
+    // middle wind the velocity at fall fraction t is (0.5 - t) * shear.
+    let sample = |centre| {
+        Front::stratified(33, AIR)
+            .unwrap()
+            .with_ice_feed(thrum_cloud_model::IceFeed {
+                centre,
+                radius: 24_000.,
+                depth: 1600.,
+                water_path: 15.,
+                shear: [8., -6.],
+                buoyancy: 0.,
+            })
+            .unwrap()
+            .frame(&state(0.))
+    };
+    let core = sample([0.; 2]);
+    let ice = core.cirrus().unwrap();
+    let side = thrum_cloud_model::Cirrus::SIDE;
+    let spacing = ice.period() / f64::from(side);
+    let age = 0.875;
+    let (index, deposit) = (0_u32..)
+        .zip(ice.releases())
+        .max_by_key(|(_, a)| a[3])
+        .unwrap();
+    let head = [index % side, index / side].map(|i| (f64::from(i) + 0.5) * spacing);
+    let release = f64::from(deposit[3]) / 255.0;
+    let point = [
+        head[0] - 16000. * age * age,
+        AIR.cap - 1600. * age,
+        head[1] + 12000. * age * age,
+    ];
+
+    let compare = |x: f64, z: f64| {
+        // Hold the exact release site on the lattice. Move the moist core
+        // so the crystal starts on either side of it with the same supply.
+        let field = sample([head[0] - 16000. * age - x, head[1] + 12000. * age - z]);
+        let actual = field.constituents(point).unwrap().1;
+        let dt = age / 2048.;
+        let mut loss = 0.;
+        let mut position = [x, z];
+        let deficit = |[u, v]: [f64; 2]| (u * u + v * v) / (24000. * 24000.);
+        for step in 0..2048 {
+            let at = (f64::from(step) + 0.5) * dt;
+            let drift = (0.5 - at) * dt * 4000.;
+            let next = [position[0] + 8. * drift, position[1] - 6. * drift];
+            loss += 0.5 * dt * (deficit(position) + deficit(next));
+            position = next;
+        }
+        let remaining = (release - deficit([x, z]) - loss).max(0.);
+        let expected = 4. * age * (1. - age) * remaining;
+        assert!((actual - expected).abs() < 1e-7, "{actual} vs {expected}");
+        actual
+    };
+    let towards = compare(-7200., 5400.);
+    let away = compare(7200., -5400.);
+    assert!(towards > away && away > 0.);
+    assert_eq!(compare(24000., 0.), 0.);
 }
 
 #[test]
