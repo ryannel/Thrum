@@ -1959,7 +1959,7 @@
     {
       "id": "WP90",
       "name": "An agent edits game code, shaders, scenes or assets and sees the result in seconds, with or without a window, on Mac and Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Talos agent inner-loop latency and Flutter stateful hot reload: warm edits to cooked art, WGSL shader hooks and .ron scenes/content promote in sub-second time with zero Rust rebuild, and warm Rust rule or frame-function edits promote in seconds into both thrum run and windowless or windowed thrum mcp sessions on Mac and Chrome with public Rust semantics and D1 determinism intact.",
       "items": [
         {
