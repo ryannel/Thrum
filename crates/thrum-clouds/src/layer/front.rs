@@ -533,10 +533,11 @@ impl Gpu {
         let [along, ascent, normal] = source.detail_velocity().map(|v| v as f32);
         let [u, v] = source.outflow_velocity().map(|v| v as f32);
         // Advection translates every scale. The change in wind across
-        // the layer stretches the finer strands over their 490 m scale.
+        // the layer stretches the finer strands over their 195 m scale.
         let [ix, iz] = source.outflow_shear().map(|v| v as f32);
         let lag = ix.hypot(iz);
-        let scale = (1.0 / (lag + 490.0) / lag.max(1e-6)).sqrt();
+        let fibre = optics::ICE_PERIOD / 20.0;
+        let scale = (1.0 / (lag + fibre) / lag.max(1e-6)).sqrt();
         let mut overturn = [thrum_cloud_model::MixedLayer::PERIOD as f32, 0.0, 0.0, 0.0];
         overturn[1] = sheet.map_or(1.0, |layer| layer.mixing() as f32);
         overturn[2] = f32::from(source.deck_layers());

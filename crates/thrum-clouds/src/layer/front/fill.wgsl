@@ -125,12 +125,12 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         // stretches the finer strands, which curl around those clumps.
         let air=point-vec3(storm.outflow.z,0.0,storm.outflow.w);
         let cell=storm.span.xyz/vec3<f32>(size);
-        let width=length(cell*vec3(1.0,1.65,1.0))*f32(textureDimensions(billows,0).x)/3.0;
+        let width=length(cell*vec3(1.0,ICE_VERTICAL,1.0))*f32(textureDimensions(billows,0).x)/3.0;
         let lod=max(vec2(0.0),log2(width/vec2(23500.0,7200.0)));
         let tuft=textureSampleLevel(billows,periodic_filter,air/23500.0,lod.x);
         let swept=ice_axes(air+vec3(2100.0,480.0,2100.0)*(tuft.agb-0.5),storm.outflow.xy);
         let fibres=textureSampleLevel(billows,periodic_filter,swept/7200.0,lod.y);
-        let broken=0.37*tuft.a+0.21*tuft.r+0.42*fibres.r;
+        let broken=0.25*tuft.r+0.75*fibres.r;
         let clump=smoothstep(0.20,0.82,broken);
         mixture.y=clamp(mixture.y*(0.13+1.50*clump),0.0,1.0);
     }

@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn sloping_arc_has_one_long_axis_and_a_finite_mixing_width() {
         let cell = sample(7.0);
-        let roll = cell.roll;
+        let roll = cell.roll.unwrap();
         for head in [1700.0, 5000.0] {
             let height = roll.radius.min(head / 3.5);
             let at = |angle| roll.packet(&cell, head, 1.0, 0.0, angle / roll.rate);
@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn scud_mixes_across_the_interface_and_lifts_into_the_flow() {
         let cell = sample(7.0);
-        let roll = cell.roll;
+        let roll = cell.roll.unwrap();
         let interval = FRAC_PI_4 / roll.rate;
         let at = |step: f64| roll.scud(&cell, 2550.0, -1.0, 0.0, step * interval);
         let entering = at(0.5);
@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn leading_air_rises_over_the_nose_and_returns_to_the_feeder() {
         let cell = sample(3.0);
-        let roll = cell.roll;
+        let roll = cell.roll.unwrap();
         let at = |angle| roll.packet(&cell, 2550.0, 1.0, 0.0, angle / roll.rate);
         let low = at(0.1);
         let nose = at((cell.inflow() / (roll.rate * roll.radius)).acos());
@@ -295,13 +295,13 @@ mod tests {
         assert!(rear.centre[2] < cell.offset && rear.centre[1] < top.centre[1]);
         assert!(at(0.0).concentration.abs() < 1e-12);
         assert!(at(3.0 * FRAC_PI_2).concentration.abs() < 1e-12);
-        let stronger = sample(12.0).roll;
+        let stronger = sample(12.0).roll.unwrap();
         assert!((stronger.rate / roll.rate - 2.0).abs() < 1e-12);
         let base = cell.ascent.base;
         assert!((at(0.0).floor - base).abs() < 1e-10);
         assert!(top.floor < nose.floor && nose.floor < low.floor);
         assert!(stronger.saturation(base, 500.0, 1000.0) < roll.saturation(base, 500.0, 1000.0));
         assert!(roll.saturation(base, 350.0, 1000.0) < roll.saturation(base, 500.0, 1000.0));
-        assert!(sample(0.0).roll.rate.abs() < 1e-12);
+        assert!(sample(0.0).roll.unwrap().rate.abs() < 1e-12);
     }
 }

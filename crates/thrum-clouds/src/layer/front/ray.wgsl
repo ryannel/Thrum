@@ -115,6 +115,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let phase=0.955*phase_hg(0.90,mu)+0.045*phase_hg(-0.20,mu);
     let secondary=0.74*phase_hg(0.615,mu);
     let diffuse=0.48*phase_hg(0.274,mu);
+    // Bulk ice uses the full asymmetry here. The anvil shares its
+    // unscaled beam and optical depth with the lighting volume.
+    let ice_phase=vec3(phase_hg(0.75,mu),0.74*phase_hg(0.422,mu),0.48*phase_hg(0.10,mu));
     let ambient=sky_incident();
     // The lower hemisphere of the atmosphere lookup already includes
     // the illuminated ground. The outgoing light lobe favours the sky
@@ -223,9 +226,13 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 if parts.g>0.0 {
                     let extent=length(ice_axes(ray,storm.outflow.xy))*span;
                     let coverage=sqrt(extent*extent+2.0*width*width)/3.0;
-                    let level=max(0.0,log2(coverage*texels_per_metre.y*(3120.0/3900.0)));
-                    let strand=textureSampleLevel(billows,periodic_filter,ice_coordinates(p,storm)/3900.0,level);
-                    frozen=ice_extinction(parts.g)*(1.0+1.3*(strand.r-0.52));
+                    let level=max(0.0,log2(coverage*texels_per_metre.y*(3120.0/ICE_PERIOD)));
+                    let strand=textureSampleLevel(billows,periodic_filter,ice_coordinates(p,storm)/ICE_PERIOD,level);
+                    // The middle octave is 195 m across. Strain follows
+                    // the travel across the layer. The vertical scale
+                    // spans the depth of a typical aging sheet.
+                    let trail=smoothstep(0.20,0.80,mix(strand.r,strand.g,0.8));
+                    frozen=ice_extinction(parts.g)*2.0*trail;
                 }
             }
             let detail=(EDGE_GAIN-0.61*smoothstep(0.40,0.80,liquid))
@@ -265,13 +272,16 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             // Approximate that probability on a short uniform chord.
             // Near-forward events deflect little. For the diffuse tail
             // use the probability of losing directional memory instead.
-            let tau=WATER_SIGMA*340.0*scale*mix(liquid,water_mass,0.50);
-            let liquid_share=1.0-ice;
-            let twice=1.0-liquid_share*(1.0+tau)*exp(-tau);
-            let retention=1.0-liquid_share*exp(-(1.0-cosine)*tau);
-            let scattered=twice*secondary*pow(beam_path,3.8)
-                         +retention*diffuse*beam_path+0.014*sqrt(beam_path);
-            lit_cloud=solar*(beam*phase+scattered)
+            // The collision probability must tend to zero in thin
+            // ice too. Use extinction on the chord for either phase.
+            let tau=WATER_SIGMA*340.0*scale*mix(0.5*(liquid+water_mass),frozen,ice);
+            let g=mix(cosine,0.75,ice);
+            let response=mix(vec3(phase,secondary,diffuse),ice_phase,ice);
+            let twice=1.0-(1.0+tau)*exp(-tau);
+            let retention=1.0-exp(-(1.0-g)*tau);
+            let scattered=twice*response.y*pow(beam_path,3.8)
+                         +retention*response.z*beam_path+0.014*sqrt(beam_path);
+            lit_cloud=solar*(beam*response.x+scattered)
                         +ambient*((0.48+0.34*retention)*skylight+0.035*altitude)
                         +lower*(backscatter*bounce);
         }

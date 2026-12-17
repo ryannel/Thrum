@@ -62,6 +62,14 @@ impl Emission<'_> {
         // spreading to the moist envelope up to the feeder width.
         let spread = 0.5 * core * entrainment(core);
         let width = |rise: f64| (core + 0.18 * r + spread * rise).min(r);
+        let train = Train::new(path, 2. * core / r * cell.turnover);
+        // Where there is no saturated line to draw from, the root
+        // cannot fill sooner than the inflow crosses it. Both flanks
+        // have their own age and condensation time.
+        let fed = cell.moist_reach(stage - train.saturation);
+        if fed <= 0. {
+            return;
+        }
         let x = cell.along + side * r;
         let z = self.feeder_z(phase);
         // Fit a secant of the wind path over each overlapping stem.
@@ -77,7 +85,7 @@ impl Emission<'_> {
             // as in the buoyancy budget.
             let level = f64::midpoint(low, high) * reach;
             let protection = (-entrainment(core) * level).exp();
-            let root = width(level) * weight;
+            let root = (width(level) * weight).min(fed);
             self.out.push(Parcel {
                 phase: Condensate::Cloud,
                 centre: [
@@ -95,7 +103,6 @@ impl Emission<'_> {
         }
         // Use the time needed to replace one core diameter of rising
         // fluid. Slow, deep columns group nearby pulses into one support.
-        let train = Train::new(path, 2. * core / r * cell.turnover);
         for (release, roll) in train.pulses(stage) {
             let rise = (path.height(stage - release) - base) * self.convection;
             if rise <= 0. {

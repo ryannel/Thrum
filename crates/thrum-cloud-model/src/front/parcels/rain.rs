@@ -87,7 +87,9 @@ impl Emission<'_> {
         // One inclined support between the youngest and oldest releases.
         let a = cell.moisture_path(self.shear, youngest);
         let b = cell.moisture_path(self.shear, oldest);
-        let width = HALF_WIDTH * cell.radius;
+        // A single pocket can span at most the length of the
+        // surviving stream of inflow, including while it drains.
+        let width = (HALF_WIDTH * cell.radius).min(cell.moist_reach(half));
         self.out.push(Parcel {
             phase: Condensate::Cloud,
             centre: std::array::from_fn(|i| f64::midpoint(a[i], b[i])),

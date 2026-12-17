@@ -13,7 +13,8 @@ All [eight passages](../../CAPTURE.md#weather-passages) and two lighting
 controls share the runner. Complete the [motion comparisons](DESIGN.md#what-counts-as-a-pass)
 for each control, second seed, walk and solar replay. Compare the [survey](DESIGN.md#measuring-the-passage)
 with sunlight, layer bounds and precipitation in the recordings. Check the
-shelf under the isolated tower, the diffuse detached ice, bands near
+rain under the isolated tower as its source contracts, the fine ice
+in the detached anvil, bands near
 the obscured Sun and the sharp change in light at the coast. Check the
 scale and spacing of the high cloudlets, the sparse middle clumps and the
 visibility of the solar disc through thin ice. Compare the [height

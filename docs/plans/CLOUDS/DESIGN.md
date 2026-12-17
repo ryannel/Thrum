@@ -507,6 +507,20 @@ the liquid threshold for sparse ice and adding noise to its concentration
 left a bright, regularly interrupted fringe on decaying lobes. Multiply
 the ice concentration by the filtered variation. Filter at the grid spacing
 during deposition and along the wind-stretched ray in the view.
+The 20-cell octave of a 3.9 km tile gives a transverse scale of
+195 m. Stretch that scale by the relative displacement across the
+sheet. A vertical correlation length of about three such widths
+keeps the strands visible through its thinning depth. The deposit
+and both rays still use the same three-dimensional tile. This changes
+the coordinates and weights of existing reads.
+
+For a liquid or frozen segment with local optical depth *τ*, use
+1 − (1 + *τ*) exp(−*τ*) for the probability of at least two collisions
+in the 340 m neighbourhood. Taking that probability as one for thin
+ice left detached cloud glowing as it dried. Use a mean cosine of
+0.75 for the anvil, with the original optical depth because the
+lighting volume traces the full direct beam. The separate thin ice
+path can split out the narrow forward peak analytically.
 
 ### Cost and ownership
 
@@ -784,7 +798,16 @@ integral from time zero. Seed and forcing determine the scene.
 
 For a local pocket of inflow the solver prepares just the central column
 of the line, including its two flanks, without neighbouring cold heads.
-The inversion height is the single change in the comparison. For the
+Only a line starts with saturated lanes across its leading edge. Without
+those lanes each stem can fill out by at most the inflow speed times
+its own time above saturation. The extra support above the rain spans
+at most the length of the surviving inflow stream. Both limits use half
+the speed of the cold current. They change the cloud while preserving
+the trajectory of the falling drops. The pocket omits the roll and
+feeding layer and retains the moist fragments released by the rain.
+The lake station looks through the saddle so that the base of the
+shower and the spreading ice remain in view. The inversion height is
+the single change in the comparison. For the
 coastal line the control observes the same front from a station 2.25 km
 alongshore. Both stations use the same local coastal survey. A shaft can
 remain in view while the air around the camera is dry.

@@ -110,6 +110,9 @@ impl Emission<'_> {
 
     fn gust(&mut self, rise: f64) {
         let cell = self.cell;
+        // The shelf represents the joined moist lanes of the gust
+        // front. A local lift has no saturated inflow along the line.
+        let Some(roll) = cell.roll else { return };
         let r = cell.radius;
         let base = cell.ascent.base;
         let depth = rise * (0.18 + 0.82 * self.convection);
@@ -137,7 +140,7 @@ impl Emission<'_> {
                 descent: [0.0; 3],
             });
         }
-        cell.roll.emit(cell, head, self.age, feed, self.out);
+        roll.emit(cell, head, self.age, feed, self.out);
     }
 
     /// Air lifted at different times arrives at different positions.
@@ -289,6 +292,17 @@ mod tests {
         assert!((half.radii[1] - 0.5 * cloud.radii[1]).abs() < 1e-8);
         assert!((half.centre[1] + half.radii[1] - cloud.centre[1] - cloud.radii[1]).abs() < 1e-8);
         assert_eq!(sample(&cell, end), []);
+        let mut pocket = cell.clone();
+        pocket.roll = None;
+        for dt in [0.1 * transit, 0.01 * transit] {
+            let time = end - dt;
+            let single = sample(&pocket, time);
+            let line = sample(&cell, time);
+            assert_eq!(single[1], line[1]);
+            assert_eq!(single[0].centre, line[0].centre);
+            assert!((single[0].radii[0] * 2. - dt * pocket.inflow()).abs() < 1e-8);
+            assert!(single[0].radii[2] < line[0].radii[2]);
+        }
         // A shower lasting less than one transit still has a source.
         cell.supply = onset + 10.0;
         let brief = sample(&cell, cell.supply + super::SHOWER_TAIL - 25.0);

@@ -48,6 +48,22 @@ fn the_cap_alone_arrests_development_and_the_upper_ice_outlives_the_shower() {
     };
     assert_eq!(phases("tower"), [false; 3]);
     assert_eq!(phases("tower.at450"), [true, false, false]);
+    // Follow this feeder from its first condensation. No broad
+    // saturated shelf should precede the updraft. The available
+    // inflow bounds each root until the initial column fills.
+    let pool = storm.pool.unwrap();
+    let speed = (9.81 * pool.depth * pool.deficit / (273.15 + storm.air.temperature)).sqrt();
+    let first = (0..=300)
+        .step_by(5)
+        .find(|age| !at(&format!("tower.at{age}")).parcels().is_empty())
+        .expect("growing feeder");
+    for age in [first, 300, 400] {
+        let field = at(&format!("tower.at{age}"));
+        let reach = 0.5 * speed * f64::from(age + 5 - first);
+        assert!(field.parcels().iter().all(|p| {
+            p.phase == Condensate::Cloud && p.radii[0] <= reach && p.radii[2] <= 1.05 * reach
+        }));
+    }
     assert_eq!(phases("tower.at1200"), [true; 3]);
     assert_eq!(phases("tower.control.at1200"), [true, false, false]);
     assert_eq!(phases("tower.at2400"), [false, false, true]);

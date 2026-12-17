@@ -114,9 +114,10 @@ fn fading(p:vec3<f32>, field:FrontParams)->f32{
 
 // Advection is separate from deformation by wind shear. Projecting
 // onto the weighted shear axis stretches the fine filaments.
+const ICE_VERTICAL=0.33;
 fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
     let fibres=point.xz-wind*dot(point.xz,wind);
-    return vec3(fibres.x,point.y*1.65,fibres.y);
+    return vec3(fibres.x,point.y*ICE_VERTICAL,fibres.y);
 }
 
 // Lengths in metres. The view revisits the first probes made by

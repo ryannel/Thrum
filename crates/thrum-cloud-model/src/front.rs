@@ -101,7 +101,7 @@ struct Cell {
     phase: f64,
     // Source size and transit time through the head of the cold pool.
     depth: f64,
-    roll: roll::Roll,
+    roll: Option<roll::Roll>,
     advance: f64,
     turnover: f64,
     organisation: f64,
@@ -175,6 +175,16 @@ impl Cell {
     // of the boundary. Free air above it sees the full advance.
     fn inflow(&self) -> f64 {
         0.5 * self.advance
+    }
+
+    /// A local pocket can only saturate as far as the inflow travels.
+    /// The joined lanes of a line are already moist across their width.
+    fn moist_reach(&self, seconds: f64) -> f64 {
+        if self.roll.is_some() {
+            f64::INFINITY
+        } else {
+            self.inflow() * seconds.max(0.)
+        }
     }
 }
 
@@ -285,7 +295,8 @@ impl Front {
 
     /// Lift one feeder and its flanks in a local pocket of moist air.
     /// Use the same centre sounding, lift, and random draws as the middle
-    /// of a full line. There is no neighbouring cold head to deflect it.
+    /// of a full line. The narrow pocket cannot maintain the saturated
+    /// shelf that spans neighbouring cells. Its shower still sheds scud.
     ///
     /// # Errors
     /// Accepts the same soundings and cold pools as [Self::new].
@@ -360,7 +371,7 @@ impl Front {
                 supply: 1050.0 + 680.0 * hash(5),
                 radius,
                 depth: pool.depth,
-                roll: roll::Roll::new(pool.deficit, pool.depth, radius, lift),
+                roll: (!isolated).then(|| roll::Roll::new(pool.deficit, pool.depth, radius, lift)),
                 advance: speed,
                 turnover: radius / lift.max(1.0),
                 organisation,
