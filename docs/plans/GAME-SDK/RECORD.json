@@ -5682,6 +5682,22 @@
         "by": "plan",
         "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 3 Must Fix ",
         "at": "2026-12-15T21:40:09Z"
+      },
+      "ready_for_review": {
+        "commit": "590bab602fd1b0504d709519fc99bf84c247d801",
+        "checked": "590bab602fd1b0504d709519fc99bf84c247d801",
+        "at": "2026-12-17T22:56:14Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {},
+        "cli": "2.1.319 (Claude Code)"
+      },
+      "done": {
+        "by": "checks",
+        "commit": "590bab602fd1b0504d709519fc99bf84c247d801",
+        "checked": "590bab602fd1b0504d709519fc99bf84c247d801",
+        "at": "2026-12-17T22:56:14Z"
       }
     },
     "WP92": {

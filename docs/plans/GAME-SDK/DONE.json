@@ -2003,7 +2003,7 @@
     {
       "id": "WP91",
       "name": "An agent traces where a key press or touch went across UI, rules and screen state at a chosen replay tick",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Talos causal input tracing and deterministic replay debugging: replaying any D1 recording uninstrumented to T - 1 and instrumenting tick T alone explains which UI node, frame handler or action binding consumed or suppressed an input, which rules read it and what each wrote, and what changed in semantic presentation, with zero idle runtime cost and bit-identical tick digests.",
       "items": [
         {
