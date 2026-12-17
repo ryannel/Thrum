@@ -266,6 +266,9 @@ impl Screen {
                 )?),
             }
         }
+        if !observe && !events.is_empty() {
+            Self::clear_requests(game);
+        }
         Ok(())
     }
 
@@ -280,6 +283,13 @@ impl Screen {
         }
         self.extent = self.endpoint.unwrap_or_else(|| size.map(|v| v as u32));
         Ok(())
+    }
+
+    // The test speaker and pad collect one-shot requests until read.
+    // Only voices still playing are part of the before picture.
+    fn clear_requests(game: &mut TestGame) {
+        game.screen.speaker.get_mut().played.clear();
+        crate::frame::pad::clear_pulses(&game.screen.input.remap);
     }
 
     fn before(&mut self, game: &mut TestGame, events: &[Observation]) -> Result<usize> {
@@ -302,6 +312,7 @@ impl Screen {
         // recording has no such submission, so build its initial interface.
         if !self.drew {
             self.picture(game)?;
+            Self::clear_requests(game);
         } else if self.submitted.is_some_and(|size| size != self.extent) {
             self.display.draw_layout(game, self.extent, true)?;
             self.display.submit_layout(self.now);

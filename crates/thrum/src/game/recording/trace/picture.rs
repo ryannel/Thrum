@@ -102,6 +102,23 @@ impl Screen {
                 })
                 .collect::<Vec<_>>()
         );
+        self.drawn_world(game, &projection, &mut items);
+        for voice in game.screen.speaker.borrow().sounding() {
+            items[format!("sound/{:032x}", voice.entity.0)] = json!({"sound":format!("{:?}",voice.sound),"volume":voice.volume,
+                "pitch":voice.pitch,"held":voice.held,"at":voice.at.dev_read()});
+        }
+        items["sounds"]=json!(game.screen.speaker.borrow().played.iter().map(|s|json!({"sound":format!("{:?}",s.sound),"volume":s.volume,"pitch":s.pitch,"radius":s.radius,"limit":s.limit,"at":s.at.dev_read()})).collect::<Vec<_>>());
+        items["rumble"] = json!(
+            crate::frame::pad::take_rumble(&game.screen.input.remap)
+                .iter()
+                .map(|p| json!({"strength":p.strength,"seconds":p.seconds}))
+                .collect::<Vec<_>>()
+        );
+        items
+    }
+
+    fn drawn_world(&self, game: &TestGame, projection: &Projection, items: &mut Value) {
+        let state = &game.authority.state;
         let world = game.runtime.read();
         let mut entities = Vec::new();
         crate::runtime::collect_entities(&world, &mut entities);
@@ -167,6 +184,12 @@ impl Screen {
                     "tint":dressing.and_then(|d|d.tint).unwrap_or(sprite.tint).dev_read()});
             }
         }
+        items["effects"]=json!(looks.bursts.iter().map(|burst| {
+            let (position,size)=burst.quad();
+            let pose=Pose2d{position,scale:1.0,..Pose2d::default()};
+            let (world, screen)=projection.bounds(pose,size,size.map(|v|v*0.5));
+            json!({"effect":format!("{:?}",burst.effect),"position":position,"color":burst.color.dev_read(),"world_bounds":world,"bounds":screen})
+        }).collect::<Vec<_>>());
         let program = &game.authority.program;
         let (tiles, _) = program.level(state.scene);
         for (piece, layer) in state.level.drawn_layers(tiles) {
@@ -177,17 +200,5 @@ impl Screen {
                 items[format!("tile/{piece:?}/{:?}",pose.position)]=json!({"asset":sheet,"frame":tile,"top":top,"position":pose.position,"bounds":screen,"world_bounds":world});
             });
         }
-        for voice in game.screen.speaker.borrow().sounding() {
-            items[format!("sound/{:032x}", voice.entity.0)] = json!({"sound":format!("{:?}",voice.sound),"volume":voice.volume,
-                "pitch":voice.pitch,"held":voice.held,"at":voice.at.dev_read()});
-        }
-        items["sounds"]=json!(game.screen.speaker.borrow().played.iter().map(|s|json!({"sound":format!("{:?}",s.sound),"volume":s.volume,"at":s.at.dev_read()})).collect::<Vec<_>>());
-        items["rumble"] = json!(
-            crate::frame::pad::take_rumble(&game.screen.input.remap)
-                .iter()
-                .map(|p| json!({"strength":p.strength,"seconds":p.seconds}))
-                .collect::<Vec<_>>()
-        );
-        items
     }
 }

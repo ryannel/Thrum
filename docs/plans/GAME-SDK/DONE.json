@@ -2003,7 +2003,7 @@
     {
       "id": "WP91",
       "name": "An agent traces where a key press or touch went across UI, rules and screen state at a chosen replay tick",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Talos causal input tracing and deterministic replay debugging: replaying any D1 recording uninstrumented to T - 1 and instrumenting tick T alone explains which UI node, frame handler or action binding consumed or suppressed an input, which rules read it and what each wrote, and what changed in semantic presentation, with zero idle runtime cost and bit-identical tick digests.",
       "items": [
         {
@@ -2011,8 +2011,8 @@
           "statement": "Across crates/thrum-ui and crates/thrum (--features dev): (a) thrum_ui::Router's read-only disposition witness (seam ruling 19) reports activated, cancelled, passed_to_game and every UI suppression variant (disabled_control, disarmed_scope via Router::open(..., armed_at), exclusive_scope, slid_off_control, suspended_contact) without altering routing or layout; (b) Committed in Recording records optional screen_events in dev, --record and TestScreen runs while older Format 1 recordings without screen_events load and replay to bit-identical world digests and rule-set identities; and (c) tracing a chosen committed tick T in crates/thrum (advancing screen-local state across recorded screen_events on ticks 1..T - 1, and evaluating either recorded screen_events or an injected probe key, pad control, pointer click or touch (x, y) with viewport size at tick T) reports Stage 1 routing across every SDK-reachable path: modal button activation (NodeId, label/ChoiceKey, drawn and hit bounds, and queued Outbox Command, Offer Reply or Request), UI swallowing without activation (disabled_control, exclusive_modal_scrim mapped from Router's exclusive_scope, slid_off_control, suspended_contact), touch-overlay Touch::stick and Touch::button hits, LocalActions frame-handler reads and Screen<T> writes, gameplay suppression (paused_screen_ignores_new_press, inactive_context naming active vs required InputContext, pointer_capture_gesture, unbound_input), sampled Actions transitions (Button pressed/held/released, Axis, Stick, Heading), and admitted_recording fallback on headless input-only recordings. Guard: merge-tier CPU Router witness tests in thrum-ui and Stage-1 UI, handler and action-routing trace tests in thrum-engine::it.",
           "check": "cargo nextest run --locked --offline -p thrum-ui -E 'test(/disposition/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^input_trace_routing::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Both nextest guards passed. .orchestrate/evidence/GAME-SDK/WP91/README.md lists the Router and SDK cases, wp91-ui.log and wp91-routing.log. The image case reconstructs a local modal before consuming Enter. Earlier Format 1 files and input-only runs use the admitted actions.",
           "verdict": "",
           "review": ""
         },
@@ -2021,8 +2021,8 @@
           "statement": "Replaying uninstrumented to T - 1 (across both start-rooted recordings and WP30 image-rooted reload recordings) and instrumenting tick T alone proves: (a) Stage 2 lists every rule in scene written order with exact execution or skip reason (paused, inactive_phase, cadence, condition_false), identifies the rules that read the traced input (Inputs<A>, control &A, Commands<C>, Offers::accept), and computes each rule's isolated Signature-scoped world diff across Program's post-rule barrier via WP28's Value::read_fields (dev_read) and Data::same_encoding (entities spawned/despawned/enabled/disabled/reparented, component and resource before -> after fields, emitted Events<E>, phase/scene transitions, and LevelMut2d piece and tile edits); (b) Stage 3 computes the deterministic CPU 2D/UI semantic screen diff between T - 1 and T at fraction 1.0 (Camera2d pose/projection before -> after, extracted sprites, 2D shapes and tiles added/removed/moved with world and projected screen bounds, UI modal/focus/control text/enabled/InputContext diffs, and Shown<Sound>/Audio/rumble requests); (c) traced tick T commits the exact same world digest as uninstrumented play_recording at tick T (or an uninstrumented step of the same counterfactual TickInputs when an injected probe alters tick T's input); and (d) counter guards confirm zero trace allocations, zero extra clock reads and zero world clones during normal play and during ticks 0..T - 1. Guard: merge-tier CPU Stage-2 rule attribution, Stage-3 2D/UI semantic screen-diff, digest-equality and zero-overhead tests in thrum-engine::it.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^input_trace_rules::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "The rules guard passed for both start and WP30 image roots. .orchestrate/evidence/GAME-SDK/WP91/wp91-rules.log and README.md cover rule barriers, CPU projection, digest comparisons, profile work and the prefix allocation counters.",
           "verdict": "",
           "review": ""
         }

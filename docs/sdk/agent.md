@@ -67,10 +67,12 @@ screen handles the key, including any pause gate.
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,
 which maps they borrowed, and their writes. A map borrow identifies the bound
-fields the rule could read. In `screen.changes` a sprite, shape or tile has
+fields the rule could read. In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
+A `sound/<entity>` entry describes a continuing voice. The `sounds` and
+`rumble` lists contain requests made across this input and its resulting picture.
 With pictures, `screen.pixels` compares the two submitted frames at
 fraction one. Its bounds are inclusive left, top, right and bottom pixel
 coordinates, or null if nothing changed. MCP returns the earlier image first.

@@ -100,9 +100,9 @@ impl Display {
         let id = match raw {
             Raw::Activate(id) => *id,
             Raw::ClickLabel(label) => {
-                TestTarget::Label(label.clone()).resolve(&game.screen.interface.borrow())?
+                TestTarget::Label(label.as_str()).resolve(&game.screen.interface.borrow())?
             }
-            Raw::ChooseKey(name) => TestTarget::Key(name.clone(), key_id(name))
+            Raw::ChooseKey(name) => TestTarget::Key(name.as_str(), key_id(name))
                 .resolve(&game.screen.interface.borrow())?,
             _ => unreachable!("named activation"),
         };

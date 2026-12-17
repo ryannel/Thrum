@@ -2008,8 +2008,8 @@ impl Source {
             });
         }
         for burst in &looks.bursts {
-            let center = [burst.position.x.float(), burst.position.y.float()];
-            rows.push(rectangle(center, [0.28, 0.14], burst.color, 2));
+            let (center, size) = burst.quad();
+            rows.push(rectangle(center, size, burst.color, 2));
         }
         Ok(Picture {
             view: SpriteView {

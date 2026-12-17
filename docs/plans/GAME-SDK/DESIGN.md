@@ -9109,6 +9109,11 @@ The trace produces one structured JSON report (and concise human summary on the 
      focused node, control text/enabled changes and active `InputContext`; and emitted `Shown<Sound>`, `Audio`
      or pad rumble requests, extended in WP4 to 3D scenes (`Camera3d` pose/projection and moving entity or
      stationary `scene.place` `Model`s with world and projected screen bounds) and in WP16 to `Level3d` pieces.
+   - Keep playing voices and drawn effects in both pictures. Project temporary effects with the same
+     quad as the host. One-shot sound and rumble requests start with an empty list at the first picture.
+     Comparing the test speaker's accumulated list included old sounds, and comparing two equal pulses
+     could suppress a new request. Discard these queues while replaying the prefix and collect only
+     the requests made across the selected input and its resulting picture.
    - When `--pictures <dir>` (CLI) or `pictures: true` (`thrum mcp` `trace_input`) is requested on Mac
      (`offscreen` Metal) or Chrome (`chrome-webgpu`), renders and captures tick `T - 1` and tick `T` at
      fraction `1.0` through `T2-CAPTURE`, returning both PNG paths (or MCP image attachments), their T2

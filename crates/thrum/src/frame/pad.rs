@@ -891,6 +891,15 @@ impl FrameArgument for Rumble<'_> {
     }
 }
 
+#[cfg(all(
+    feature = "dev",
+    feature = "ui",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+pub(crate) fn clear_pulses(remap: &RefCell<Remap>) {
+    remap.borrow_mut().rumble.clear();
+}
+
 /// Take the rumble pulses sent since the last call.
 pub(crate) fn take_rumble(remap: &RefCell<Remap>) -> Vec<RumblePulse> {
     std::mem::take(&mut remap.borrow_mut().rumble)

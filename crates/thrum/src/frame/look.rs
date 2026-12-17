@@ -325,6 +325,19 @@ pub(crate) struct Burst {
     visible_since: Option<f32>,
 }
 
+#[cfg(all(
+    feature = "play",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+impl Burst {
+    pub(crate) fn quad(self) -> ([f32; 2], [f32; 2]) {
+        (
+            [self.position.x.float(), self.position.y.float()],
+            [0.28, 0.14],
+        )
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Looks {
     pub(crate) dressing: BTreeMap<Entity, Dressing>,

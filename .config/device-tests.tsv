@@ -1032,6 +1032,7 @@ thrum-engine::it	input_trace_routing::a_trigger_probe_supplies_travel_and_keeps_
 thrum-engine::it	input_trace_routing::an_older_held_contact_stays_suspended_through_the_opening_frame	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::disabled_and_slid_off_contacts_stay_with_the_modal	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::gameplay_suppression_explains_the_active_context_pause_and_mouse_gesture	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::image_root_replays_the_local_menu_before_routing_the_next_press	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::key_and_local_write_do_not_change_recorded_authority	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::legacy_format_one_without_screen_events_preserves_every_digest	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::malformed_probe_and_wrong_tick_refuse	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
@@ -1047,8 +1048,10 @@ thrum-engine::it	input_trace_routing::replacing_a_navigation_button_does_not_kee
 thrum-engine::it	input_trace_routing::replacing_an_input_still_admits_the_previous_frames_queued_command_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::routes_a_modal_contact_after_reconstructing_the_frame_local_write	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::the_activating_frame_queues_a_typed_scene_request_and_replaces_the_modal	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::the_selected_picture_reports_its_own_sounds_and_repeated_rumble	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_rules::control_does_not_claim_unread_inputs_or_hide_a_separate_read	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::every_skip_reason_stays_in_written_order	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::image_root_reconstructs_screen_and_admits_the_original_tick	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::only_selected_tick_reports_each_write_and_action_reader	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::post_barrier_attribution_covers_structural_edits_level_events_and_phase_change	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs

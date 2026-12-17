@@ -70,22 +70,22 @@ pub(crate) struct Group {
     pub(crate) elements: Vec<Element>,
 }
 
-pub(crate) enum TestTarget {
-    Label(String),
-    Key(String, u64),
+pub(crate) enum TestTarget<S = String> {
+    Label(S),
+    Key(S, u64),
 }
 
-impl TestTarget {
+impl<S: AsRef<str>> TestTarget<S> {
     pub(crate) fn matches(&self, control: &Control) -> bool {
         match self {
-            Self::Label(label) => control.label == *label,
+            Self::Label(label) => control.label == label.as_ref(),
             Self::Key(_, key) => control.key == Some(*key),
         }
     }
 
     pub(crate) fn label(&self) -> &str {
         match self {
-            Self::Label(label) | Self::Key(label, _) => label,
+            Self::Label(label) | Self::Key(label, _) => label.as_ref(),
         }
     }
 

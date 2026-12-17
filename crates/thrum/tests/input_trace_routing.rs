@@ -733,3 +733,71 @@ fn replacing_an_input_still_admits_the_previous_frames_queued_command_once() -> 
     assert_eq!(probe["digest"], format!("{:016x}", game.digest()));
     Ok(())
 }
+
+#[test]
+fn the_selected_picture_reports_its_own_sounds_and_repeated_rumble() -> Result {
+    fn signal() -> Game {
+        base().scene(|scene: &mut Scene| {
+            scene.each_frame(|mut audio: Audio<'_>, mut rumble: Rumble<'_>| {
+                audio.play(SoundAsset::new("bell")).volume(0.5).pitch(1.25);
+                rumble.pulse(0.5, 0.1);
+            });
+        })
+    }
+    let mut game = signal().test()?;
+    game.start_recording()?;
+    game.screen().pad_connected(true);
+    game.screen().picture(true)?;
+    game.step()?;
+    game.step()?;
+    let run = game.finish_recording().expect("started");
+    let report: Value =
+        serde_json::from_str(&signal().trace_input(run, 2, None, [640, 480])?).expect("trace");
+    let changes = report["screen"]["changes"].as_array().expect("changes");
+    let change = |path: &str| {
+        changes
+            .iter()
+            .find(|row| row["path"] == path)
+            .expect("one-shot request")
+    };
+    for path in ["sounds", "rumble"] {
+        let row = change(path);
+        assert_eq!(row["before"], serde_json::json!([]), "{changes:?}");
+        assert_eq!(row["after"].as_array().unwrap().len(), 1, "{changes:?}");
+    }
+    assert_eq!(change("sounds")["after"][0]["pitch"], 1.25);
+    assert_eq!(change("rumble")["after"][0]["strength"], 0.5);
+    assert_eq!(report["digest"], format!("{:016x}", game.digest()));
+    Ok(())
+}
+
+#[test]
+fn image_root_replays_the_local_menu_before_routing_the_next_press() -> Result {
+    let mut before = description().test()?;
+    before.step_ticks(11)?;
+    let handoff = before.__take_reload_handoff()?;
+    let (mut kept, restored, diagnostic, _, _) = description().__start_for_reload(&handoff)?;
+    assert!(restored, "{diagnostic:?}");
+    kept.start_recording()?;
+    kept.screen().key(Key::Escape, true);
+    kept.screen().picture(true)?;
+    kept.step()?;
+    kept.screen().key(Key::Enter, true);
+    kept.screen().picture(true)?;
+    kept.step()?;
+    let run = kept
+        .finish_recording()
+        .expect("recording from the installed world");
+    assert!(run.starts_from_image());
+    let report: Value =
+        serde_json::from_str(&description().trace_input(run, 13, Some("key:Enter"), [640, 480])?)
+            .expect("trace");
+    let event = &report["routing"]["events"][0];
+    assert_eq!(report["routing"]["source"], "screen_events");
+    assert_eq!(event["disposition"], "activated", "{report}");
+    assert_eq!(event["label"], "Buy");
+    assert_eq!(report["rules"][0]["reads"][0]["kind"], "Commands");
+    assert_eq!(report["digest"], format!("{:016x}", kept.digest()));
+    assert_eq!(report["digest"], report["recorded_digest"]);
+    Ok(())
+}

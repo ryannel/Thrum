@@ -400,11 +400,13 @@ fn presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests() -> 
                 scene.each_frame(
                     |signals: Events<'_, Signal>,
                      mut camera: Screen<'_, Camera2d>,
+                     mut draw: Draw2d<'_>,
                      mut audio: Audio<'_>,
                      mut rumble: Rumble<'_>,
                      mut ui: Ui<'_>| {
                         if signals.read().next().is_some() {
                             *camera = Camera2d::fit_height(12.0).centered_on(vec2(1, 1));
+                            draw.burst(EffectAsset::new("glint"), vec2(1, 1));
                             audio.play(SoundAsset::new("coin"));
                             rumble.pulse(0.7, 0.2);
                             ui.modal("Found", |ui| {
@@ -435,6 +437,16 @@ fn presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests() -> 
     assert!(ui("controls")["node"].is_number());
     assert_eq!(ui("controls")["node"], ui("layout")["node"]);
     assert!(ui("layout").get("key").is_none());
+    let effect = ui("effects");
+    assert_eq!(effect["effect"], "glint");
+    assert_eq!(effect["position"], serde_json::json!([1.0, 1.0]));
+    let projected = &effect["bounds"];
+    for (i, pixel) in [314.4, 237.2, 11.2, 5.6].into_iter().enumerate() {
+        assert!(
+            (projected[i].as_f64().unwrap() - pixel).abs() < 0.001,
+            "{effect}"
+        );
+    }
     for path in [
         "camera", "controls", "layout", "modal", "focus", "context", "sprite/", "sound/", "sounds",
         "rumble", "tile/",
@@ -639,5 +651,33 @@ fn control_does_not_claim_unread_inputs_or_hide_a_separate_read() -> Result {
         reads(&same),
         [("control", "Walk"), ("Inputs", "Walk")].into()
     );
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn image_root_reconstructs_screen_and_admits_the_original_tick() -> Result {
+    let mut game = description().test()?;
+    game.step_ticks(11)?;
+    let handoff = game.__take_reload_handoff()?;
+    let (mut kept, restored, diagnostic, _, _) = description().__start_for_reload(&handoff)?;
+    assert!(restored, "{diagnostic:?}");
+    assert_eq!(kept.committed_tick(), 11);
+    kept.start_recording()?;
+    kept.step_ticks(3)?;
+    kept.screen().key(Key::D, true);
+    kept.step()?;
+    let run = kept.finish_recording().unwrap();
+    assert!(run.starts_from_image());
+    let report: Value =
+        serde_json::from_str(&description().trace_input(run, 15, Some("key:D"), [640, 480])?)
+            .unwrap();
+    assert_eq!(report["routing"]["source"], "screen_events");
+    assert_eq!(
+        report["rules"][0]["reads"][0]["bound_fields"],
+        serde_json::json!(["x"])
+    );
+    assert_eq!(report["digest"], format!("{:016x}", kept.digest()));
+    assert_eq!(report["digest"], report["recorded_digest"]);
     Ok(())
 }
