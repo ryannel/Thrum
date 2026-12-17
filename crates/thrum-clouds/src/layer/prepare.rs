@@ -803,7 +803,7 @@ pub(super) fn compose(
             .into(),
         ),
     });
-    let compose = compose_pipeline(surface, input, &compose_layout, &compose_shader);
+    let compose = compose_pipeline(surface, input, &compose_layout, &compose_shader, true);
     (compose, compose_group, compose_layout.into_raw())
 }
 
@@ -814,6 +814,7 @@ pub(super) fn compose_pipeline(
     input: &wgpu::BindGroupLayout,
     compose_layout: &wgpu::BindGroupLayout,
     compose_shader: &wgpu::ShaderModule,
+    write_motion: bool,
 ) -> wgpu::RenderPipeline {
     let device = surface.device;
     let compose_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -836,6 +837,9 @@ pub(super) fn compose_pipeline(
         })
     });
     if let Some(motion) = &mut targets[1] {
+        if !write_motion {
+            motion.write_mask = wgpu::ColorWrites::empty();
+        }
         motion.blend = Some(wgpu::BlendState {
             color: wgpu::BlendComponent {
                 src_factor: wgpu::BlendFactor::SrcAlpha,

@@ -28,7 +28,7 @@ fn ice_shadow(point:vec3<f32>) -> f32 {
 fn coarse_sigma(sample: vec3<f32>) -> f32 {
     let amount = max(sample.r, sample.g*0.68);
     let cloud=max(liquid_extinction(sample.r),ice_extinction(sample.g));
-    return 0.009 * cloud + sample.b * (1.0-amount) * 0.00067;
+    return 0.009 * cloud + sample.b * (1.0-amount) * RAIN_SIGMA;
 }
 
 // Both the deep and shallow source are water. In a shared cell use

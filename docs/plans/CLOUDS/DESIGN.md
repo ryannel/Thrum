@@ -561,6 +561,48 @@ footprint. This costs up to one more filtered deposit read per wet step and
 up to twenty cloud probes per lit cell, without another pass or volume.
 These are approximations to transport.
 
+#### Rain in the open air
+
+At an outdoor eye, query the committed airborne rain fraction. Assume a
+uniform local rate within 8 m. A 16 m periodic box follows the observer.
+Hash each sample's world position, integrate the committed surface wind
+and four equal optical shares falling at 5.5, 6.5, 7.5 and 8.5 m/s. Their
+mean is the 7 m/s used to carry the shaft. Wrap the difference between
+travel and eye position in double precision. An eye turn, a change in
+wind or a held view preserves the positions. Interpolate the latest
+interval or predict with its last velocity for the display phase. Even
+in a time lapse these streaks cross the view in world seconds. Acceleration
+moves the weather envelope and changes the number visible.
+
+Budget 4096, 8192 or 16384 representative samples at full concentration
+depending on quality. Multiply this count by the rain fraction and fade
+the last sample. At zero, skip the draw. Each gets the same share of the
+volume times the extinction at full concentration (0.00067 per metre).
+Project this area and spread it along the projected displacement during
+a 1/80 s shutter and across a pixel filter. This approximates the
+[exposure of moving rain](https://www1.cs.columbia.edu/CAVE/publications/pdfs/Garg_IJCV07.pdf#page=4).
+Resolve the streaks between a 0.6–1.8 m fade in and a 6–8 m fade out. Subtract
+the integral of that window from the continuous rain in the first view
+segment. Other lighting paths retain continuous extinction.
+
+One trace invocation writes sky irradiance divided by π and the attenuated
+solar beam at the eye into 32 bytes. Use this incident light across the box
+with a forward lobe for sunlight. A second draw in the composition pass tests
+each streak against opaque depth and water. Accumulate radiance and transmission
+in the same scene units and increase reactivity while preserving underlying
+motion. The upload uses existing view words. The tick tracks 16 additional
+bytes for the real-time wind integral. The extra CPU work per view is bounded
+by one model query. There is no particle storage or readback.
+
+This near-field approximation neglects changes in illumination across the box
+and air haze over the first metres. A very close streak can saturate its
+opacity and a sloping shaft can be sparse at its edge. Restrict it to open
+air. The point concentration is dimensionless. This profile has no shelter
+map, interval mass, surface wetting or rain rings. The separate authored
+vertical rain profile owns its own exposure and streaks. Keep them mutually
+exclusive until one interval source can supply both under
+[C09](../../design/CONTRACTS.md#c09-environmental-fields-and-physical-exchange--e1-with-p3).
+
 The solar disc is much brighter than the sky. A residual transmission of 0.001 can
 leave a conspicuous pinpoint after tone mapping. Integrate to 1e−8 near the disc,
 including neighbouring filter taps. Keep the actual transmission wherever the ray

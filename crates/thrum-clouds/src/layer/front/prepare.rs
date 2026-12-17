@@ -141,6 +141,7 @@ pub(super) fn view_source(environment: &str, overlay: bool) -> String {
         environment,
         &grid::shader(),
         include_str!("../params.wgsl"),
+        include_str!("shower_common.wgsl"),
         include_str!("ray.wgsl"),
         main,
     ]
@@ -206,13 +207,24 @@ pub(super) fn compose_source() -> String {
     .join("\n")
 }
 
+pub(super) fn shower_source() -> String {
+    [
+        include_str!("../params.wgsl"),
+        include_str!("../view.wgsl"),
+        include_str!("shower_common.wgsl"),
+        include_str!("shower.wgsl"),
+    ]
+    .join("\n")
+}
+
 fn compose(
     surface: &SceneSurface<'_>,
     params: &wgpu::Buffer,
+    shower: &wgpu::Buffer,
     targets: &[wgpu::TextureView; 2],
     filter: &wgpu::Sampler,
     input: &wgpu::BindGroupLayout,
-) -> (wgpu::RenderPipeline, wgpu::BindGroup) {
+) -> (wgpu::RenderPipeline, wgpu::RenderPipeline, wgpu::BindGroup) {
     let device = surface.device;
     let texture = |i| {
         binding::texture(
@@ -225,7 +237,8 @@ fn compose(
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(layer::COMPOSE),
         entries: &[
-            binding::uniform(0, Stage::FRAGMENT, params.size()),
+            binding::uniform(0, Stage::VERTEX_FRAGMENT, params.size()),
+            binding::uniform(4, Stage::VERTEX, shower.size()),
             texture(1),
             texture(2),
             binding::sampler(3, Stage::FRAGMENT, wgpu::SamplerBindingType::Filtering),
@@ -239,14 +252,20 @@ fn compose(
             tex(1, &targets[0]),
             tex(2, &targets[1]),
             sampler(3, filter),
+            buf(4, shower),
         ],
     });
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(layer::COMPOSE),
         source: wgpu::ShaderSource::Wgsl(compose_source().into()),
     });
+    let drops = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("open-air shower"),
+        source: wgpu::ShaderSource::Wgsl(shower_source().into()),
+    });
     (
-        layer::prepare::compose_pipeline(surface, input, &layout, &shader),
+        layer::prepare::compose_pipeline(surface, input, &layout, &shader, true),
+        layer::prepare::compose_pipeline(surface, input, &layout, &drops, false),
         group,
     )
 }
@@ -347,6 +366,12 @@ impl Sky {
             wgpu::BufferUsages::STORAGE,
         );
         let view = layer::parameter_buffer(device);
+        let shower_light = buffer(
+            device,
+            "local rain light",
+            32,
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::UNIFORM,
+        );
         let transport = layer::prepare::transport_textures(device, capacity, false);
         let density = volume(device, "frontal condensate", SIZE);
         let lighting = volume(device, "frontal lighting", SIZE);
@@ -398,6 +423,7 @@ impl Sky {
             ),
             texture_slot(6, View::D2Array, format),
             texture_slot(7, View::D2Array, format),
+            binding::storage(11, Stage::COMPUTE, false, shower_light.size()),
         ];
         let resources = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("front light and view"),
@@ -420,6 +446,7 @@ impl Sky {
             tex(10, &releases),
             tex(6, &targets[0]),
             tex(7, &targets[1]),
+            buf(11, &shower_light),
         ];
         let trace = kernel(
             device,
@@ -453,7 +480,8 @@ impl Sky {
             ],
             &entries[..9],
         );
-        let (compose, blend) = compose(surface, &view, &targets, &filter, &input);
+        let (compose, streaks, blend) =
+            compose(surface, &view, &shower_light, &targets, &filter, &input);
         Ok((
             Gpu {
                 queue: surface.queue.clone(),
@@ -480,6 +508,8 @@ impl Sky {
                 faces,
                 reflect,
                 compose,
+                streaks,
+                shower_light,
                 blend,
                 grid,
                 bins: Bins::new(),

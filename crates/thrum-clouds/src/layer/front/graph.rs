@@ -74,6 +74,19 @@ impl Gpu {
         let bins = buffer(&self.indices, A::StorageRead);
         let mapping = buffer(&self.mapping, A::UniformRead);
         let view = buffer(&self.view, A::UniformRead);
+        let shower = graph.resources.len();
+        let size = self.shower_light.size();
+        graph.resources.push((
+            D::Buffer {
+                bytes: size,
+                usage: self.shower_light.usage(),
+            },
+            S::Persistent {
+                owner: shower as u64,
+                epoch: self.generation,
+                initialized: false,
+            },
+        ));
         let write = |i| access(i, A::StorageWrite, 1);
         let read = |i| access(i, A::SampledRead, 1);
         graph.passes.push(compute(
@@ -140,12 +153,18 @@ impl Gpu {
                 read(ice),
                 write(transport),
                 write(depth),
+                access(shower, A::StorageWrite, size),
             ],
         ));
         graph.after_opaque.push(declaration(
             COMPOSE,
             AfterOpaqueKind::Render,
-            vec![view, read(transport), read(depth)],
+            vec![
+                view,
+                read(transport),
+                read(depth),
+                access(shower, A::UniformRead, size),
+            ],
         ));
         graph
     }

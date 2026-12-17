@@ -94,7 +94,8 @@ fn trace_work(fixture: &super::support::Fixture, weather: &thrum_clouds::Weather
 
     if let Some(front) = weather.front_report() {
         return json!({"active_extent":front.extent,"front_quality":front.quality,
-            "parcels":front.parcels,"upload_bytes":front.upload_bytes});
+            "parcels":front.parcels,"upload_bytes":front.upload_bytes,
+            "rain":front.rain,"streaks":front.streaks});
     }
     let sky = weather.sky_products().expect("submitted sky");
     assert_eq!(sky.trace_stride, 1);

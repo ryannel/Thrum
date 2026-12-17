@@ -15,6 +15,11 @@ the clear sector under the shelf and out into broken cloud. Check play speed and
 accelerated weather separately. Follow the [shore walk](../../CAPTURE.md) on both targets
 and check the label and timestamps on each take. Compare the spatial and
 average air settings on the same route as the shadow crosses the ridge.
+Check the first drops at the eye against the approaching shaft. Follow them past
+the terrain and water at play speed and during a weather time lapse. Check for
+excess glare, trails in reconstruction and apparent rain in dry air. Resolve
+roofs and first-hit water and ground response through one physical source before
+using this front in a sheltered or wettable scene.
 Look back into the thinning anvil and
 through the high ice after passage. Check that sloping updrafts stay attached during growth
 and that the tallest cells develop at different times across the line. Compare distributed

@@ -314,8 +314,9 @@ impl Bins {
 
 pub(super) fn shader() -> String {
     format!(
-        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}",
+        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\nconst RAIN_SIGMA:f32={};\n{}",
         MixedLayer::PERIOD,
+        super::shower::EXTINCTION,
         include_str!("params.wgsl")
     )
 }
@@ -536,6 +537,7 @@ struct AerialStub {
 }
 @group(0) @binding(0) var<uniform> atmosphere: AtmosphereStub;
 fn environment_storage_scale() -> f32 { return 1.0; }
+fn environment_diffuse(n: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
 fn environment_clear_sky_radiance(dir: vec3<f32>) -> vec3<f32> { return vec3(0.0); }
 fn environment_aerial(world: vec3<f32>, uv: vec2<f32>) -> AerialStub {
     return AerialStub(vec3(1.0), vec3(0.0));
@@ -548,6 +550,7 @@ fn sun_irradiance(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
             (view_source(environment, false), true),
             (view_source(environment, true), true),
             (super::super::prepare::compose_source(), false),
+            (super::super::prepare::shower_source(), false),
         ] {
             let module = naga::front::wgsl::parse_str(&source)
                 .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));

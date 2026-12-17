@@ -87,7 +87,7 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
         (Preset::Ultra,true,2,[24,14]),
     ] {
         water_scene::quality::set_launch(preset.into());
-        let query=if spatial {"?clouds=front&front-time=680&front-air=spatial"} else {"?clouds=front&front-time=680"};
+        let query=if spatial {"?clouds=front&front-time=1330&front-air=spatial"} else {"?clouds=front&front-time=1330"};
         let front = Selection::from_query(query).unwrap()
             .build(false,true).expect("frontal sky");
         assert!(front.ground().is_none());
@@ -101,6 +101,7 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
         assert_eq!(report.quality,quality);
         assert_eq!(report.extent,extent);
         assert_eq!(*parcels.get_or_insert(report.parcels),report.parcels);
+        assert!(report.rain > 0.0 && report.streaks > 0, "{report:?}");
         let graph=scene.host.scene_graph().expect("compiled graph");
         let names:Vec<_>=graph.pass_names().collect();
         let index=|label:&str|names.iter().position(|name|name.ends_with(label))

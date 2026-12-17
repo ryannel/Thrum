@@ -3,6 +3,7 @@
 mod graph;
 mod grid;
 mod prepare;
+mod shower;
 
 use super::{EnvironmentProducts, Uniform};
 use crate::{WeatherInput, noise::Noise};
@@ -33,6 +34,10 @@ pub struct FrontReport {
     pub extent: [u32; 2],
     /// Number of contributing parcels at this weather tick.
     pub parcels: usize,
+    /// Airborne rain concentration at the eye, dimensionless in [0,1].
+    pub rain: f32,
+    /// Instances submitted for nearby rain. Zero outside the shaft.
+    pub streaks: u32,
     /// Bytes written to GPU buffers during this submission.
     pub upload_bytes: u64,
 }
@@ -59,6 +64,24 @@ struct Origins {
 }
 
 impl Origins {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "history follows GPU positions"
+    )]
+    fn at(line: [f32; 2], sample: Option<&FrontFrame>) -> Self {
+        Self {
+            line,
+            ice: sample.map(|a| {
+                let [u, _, v] = a.outflow_origin();
+                [u as f32, v as f32]
+            }),
+            air: sample.and_then(FrontFrame::mixed_layer).map(|a| {
+                let [u, _, v] = a.origin();
+                [u as f32, v as f32]
+            }),
+        }
+    }
+
     fn upper_drift(self, prior: Option<Self>) -> [f32; 4] {
         self.ice
             .zip(prior.and_then(|p| p.ice))
@@ -105,6 +128,8 @@ struct Gpu {
     faces: wgpu::BindGroup,
     reflect: Kernel,
     compose: wgpu::RenderPipeline,
+    streaks: wgpu::RenderPipeline,
+    shower_light: wgpu::Buffer,
     blend: wgpu::BindGroup,
     grid: Grid,
     bins: Bins,
@@ -287,6 +312,10 @@ impl SceneContribution for Sky {
             pass.set_pipeline(&gpu.compose);
             pass.set_bind_group(2, &gpu.blend, &[]);
             pass.draw(0..3, 0..1);
+            if gpu.report.streaks > 0 {
+                pass.set_pipeline(&gpu.streaks);
+                pass.draw(0..6, 0..gpu.report.streaks);
+            }
         }
     }
 
@@ -310,6 +339,7 @@ impl Gpu {
         };
         vec![
             ("front condensate".into(), bytes(&self.density, 4)),
+            ("near rain lighting".into(), self.shower_light.size()),
             ("cirrus releases".into(), bytes(&self.ice, 4)),
             ("front lighting".into(), bytes(&self.lighting, 4)),
             (
@@ -496,7 +526,19 @@ impl Gpu {
             path_border: [sx, sy, sz, 2400.0],
             ..GpuSunMapping::zeroed()
         };
+        let rain = sample
+            .filter(|_| frame.camera[1] - y < self.bins.rain_top)
+            .map_or(0.0, |field| {
+                field
+                    .concentrations(frame.camera.map(f64::from))
+                    .expect("finite view position")[2] as f32
+            });
+        let drops = state.map_or_else(shower::Shower::default, |state| {
+            shower::Shower::at(state, rain, frame.camera, quality, &frame.time)
+        });
         self.report = FrontReport {
+            rain,
+            streaks: drops.instances,
             quality,
             extent: self.active,
             parcels: self.bins.sources.len(),
@@ -507,19 +549,11 @@ impl Gpu {
                 + size_of_val(&self.bins.indices[..]) as u64
                 + ice.map_or(0, |a| size_of_val(a.releases()) as u64),
         };
-        let now = Origins {
-            line: [x, z],
-            ice: sample.map(|a| {
-                let [u, _, v] = a.outflow_origin();
-                [u as f32, v as f32]
-            }),
-            air: sample.and_then(FrontFrame::mixed_layer).map(|a| {
-                let [u, _, v] = a.origin();
-                [u as f32, v as f32]
-            }),
-        };
+        let now = Origins::at([x, z], sample);
         self.pending = active.then_some(now);
         let view = Uniform {
+            weather: drops.records,
+            physical: [sx, sy, sz, 0.0],
             drift: now.drift(self.previous),
             heights: now.upper_drift(self.previous),
             temporal: [

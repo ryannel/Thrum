@@ -1943,6 +1943,8 @@ impl BrowserGame {
                     "cloud_layer_extent": report.extent,
                     "cloud_front_parcels": report.parcels,
                     "cloud_front_upload_bytes": report.upload_bytes,
+                    "cloud_front_rain": report.rain,
+                    "cloud_front_streaks": report.streaks,
                     "world_light": game::cloud_selection(&self.page.shell).world_light(),
                 })
                 .to_string(),

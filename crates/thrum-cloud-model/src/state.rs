@@ -58,6 +58,7 @@ pub struct State {
     response: f64,
     world_transport: bool,
     travel: [f64; 2],
+    world_travel: [f64; 2],
     previous: [f64; 2],
     time: f64,
     shapes: Vec<Directed>,
@@ -84,6 +85,7 @@ impl State {
             response,
             world_transport: false,
             travel: [0.0; 2],
+            world_travel: [0.0; 2],
             previous: [0.0; 2],
             time: 0.0,
             shapes: Vec::with_capacity(limit),
@@ -151,12 +153,16 @@ impl State {
         let elapsed = dt * parameters.time_scale;
         let travel_seconds = if exact_scale.is_some() { dt } else { elapsed };
         let travel = std::array::from_fn(|i| self.travel[i] + parameters.wind[i] * travel_seconds);
-        if !travel.iter().all(|x| x.is_finite()) || !(self.time + elapsed).is_finite() {
+        let world_travel = std::array::from_fn(|i| self.world_travel[i] + parameters.wind[i] * dt);
+        if !travel.iter().chain(&world_travel).all(|x| x.is_finite())
+            || !(self.time + elapsed).is_finite()
+        {
             return Err(Error::Invalid);
         }
         self.world_transport = exact_scale.is_some();
         self.previous = self.travel;
         self.travel = travel;
+        self.world_travel = world_travel;
         self.time += elapsed;
         self.parameters = parameters;
         self.tick = tick;
@@ -246,6 +252,12 @@ impl State {
     /// Current integrated travel.
     pub fn travel(&self) -> [f64; 2] {
         self.travel
+    }
+    /// Displacement of the surface air in metres along world X and Z.
+    /// The same wind as `travel`, integrated over world seconds even if
+    /// the weather is accelerated. Independent of the chosen starting age.
+    pub fn world_travel(&self) -> [f64; 2] {
+        self.world_travel
     }
     /// Previous tick's integrated travel.
     pub fn previous_travel(&self) -> [f64; 2] {

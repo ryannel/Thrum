@@ -208,7 +208,13 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let grain=mix(veil.r,fine.r,0.65*fraction);
             rain*=1.0+(grain-0.52)*1.25/(1.0+fraction);
         }
-        let sigma=0.009*cloud_mass+0.00067*rain;
+        // The player sees individual drops over part of the near
+        // segment. The sky cube retains the whole continuous path.
+        if !coarse && cloud.weather[0].z>0.0 && i==0u && bounds.x<FAR_FADE.y {
+            let replaced=resolved_length(bounds.x+span)-resolved_length(bounds.x);
+            rain*=max(0.0,1.0-replaced/span);
+        }
+        let sigma=0.009*cloud_mass+RAIN_SIGMA*rain;
         if sigma<=0.0 { continue; }
         let solar=mix(mix(low_sun,mid_sun,clamp((p.y-550.0)/3150.0,0.0,1.0)),
                       top_sun,clamp((p.y-3700.0)/7600.0,0.0,1.0));
@@ -249,7 +255,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                     +ambient*(0.038+(0.48+0.34*retention)*skylight*sqrt(skylight)+0.035*altitude)
                     +lower*(backscatter*bounce);
         let lit_rain=ambient*(0.18+0.55*sky_view)+solar*phase*direct*0.42;
-        let rain_share=clamp(0.00067*rain/sigma,0.0,1.0);
+        let rain_share=clamp(RAIN_SIGMA*rain/sigma,0.0,1.0);
         let source=mix(lit_cloud,lit_rain,rain_share);
         let opacity=1.0-exp(-sigma*min(advance,end-distance+advance));
         let removed=total.transmission*opacity;
