@@ -34,7 +34,8 @@ async function syncContent() {
     if (!response.ok) throw new Error("Missing development content");
     window.thrumContent = await response.text();
 }
-if (window.thrumToolsUrl) {
+async function devInputs() {
+    if (!window.thrumToolsUrl) return;
     // A code promotion navigates this tab. Data promotions do not navigate.
     // Keep an ephemeral witness for dev status, outside the game's authority.
     try {
@@ -44,20 +45,25 @@ if (window.thrumToolsUrl) {
         sessionStorage.setItem("thrumPage", String(page));
         window.thrumNavigation = JSON.stringify({tab, page});
     } catch { /* Storage may be disabled. Editing still works. */ }
-    const pass = await fetch("./__thrum/pass.json", {cache: "no-store"});
+    const [pass, hooks] = await Promise.all([
+        fetch("./__thrum/pass.json", {cache: "no-store"}),
+        fetch("./__thrum/shaders.json", {cache: "no-store"}),
+        syncContent()
+    ]);
     if (!pass.ok) throw new Error("Missing checked rules receipt");
     window.thrumRulesPass = await pass.text();
-    const hooks = await fetch("./__thrum/shaders.json", {cache: "no-store"});
     if (!hooks.ok) throw new Error("Missing development shaders");
     window.thrumShaders = await hooks.text();
-    await syncContent();
 }
 const restartPath = "./entry?generation=" + generation;
-const response = await fetch("./resume?generation=" + generation, {cache: "no-store"});
+const [response, handoff, replay] = await Promise.all([
+    fetch("./resume?generation=" + generation, {cache: "no-store"}),
+    fetch("./handoff?generation=" + generation, {cache: "no-store"}),
+    fetch("./replay?generation=" + generation, {cache: "no-store"}),
+    devInputs()
+]);
 window.thrumRestartRecord = response.ok ? await response.text() : null;
-const handoff = await fetch("./handoff?generation=" + generation, {cache: "no-store"});
 window.thrumReloadHandoff = handoff.status === 200 ? await handoff.text() : null;
-const replay = await fetch("./replay?generation=" + generation, {cache: "no-store"});
 window.thrumReplay = replay.status === 200 ? new Uint8Array(await replay.arrayBuffer()) : null;
 let entryQueue = Promise.resolve();
 window.thrumReportEntry = (record, warning) => {
@@ -91,7 +97,7 @@ async function edition() {
             }
         }
     } catch {}
-    setTimeout(edition, 100);
+    setTimeout(edition, checking ? 20 : 100);
 }
 edition();
 // The game's own server relays the same dev link used by the native game.
@@ -116,7 +122,8 @@ if (window.thrumToolsUrl) {
                 incoming = report.ok ? await report.text() : "";
             }
         } catch { incoming = ""; }
-        setTimeout(exchangeDev, 15);
+        // Consume queued input now. Poll at the usual rate when idle.
+        setTimeout(exchangeDev, incoming ? 0 : 15);
     }
     exchangeDev();
 }

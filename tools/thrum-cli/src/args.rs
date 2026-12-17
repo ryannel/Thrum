@@ -29,6 +29,7 @@ pub(crate) enum Mode {
 pub(crate) struct GameCommand {
     pub(crate) mode: Mode,
     pub(crate) mcp: bool,
+    pub(crate) web_debug_names: bool,
     pub(crate) trace_size: Option<[u32; 2]>,
     pub(crate) json: bool,
     pub(crate) game_args: Vec<String>,

@@ -9059,6 +9059,58 @@ stay intact across four rungs:
   `.ron` content reloads load zero `.dylib`s. Warm `step_ms` breakdowns, compiled unit counts and machine load
   are recorded as tripwires on both Mac and Chrome.
 
+### Trying the same approach after a save
+
+The builder's question can concern a movement over several ticks. The old loop costs a trip
+back to the approach, then one input request per control change and three round trips per
+sample for stepping, a submitted picture and a read. In the Narrows exercise that was six
+extra approaches and 82 pictures for one design decision. Count from the save through
+the first affected picture and the whole sequence, including refusals and recovery.
+Keep launch, compilation, the parallel isolation check and promotion separately visible.
+
+MCP can exercise a paused solo game with ordinary timed input, step, read and picture
+requests. It can return to the approach with the same bounded history rewind a game
+test uses. Rewind restores committed simulation state and truncates the branched
+recording. Check both the returned tick and the digest. The real game shows the
+movement. Screen-local animation, external effects and physical input remain live.
+Refuse matches, streamed recordings, pending controls and unsupported save storage
+before the first step. No scene replacement, new render pass or UI routing contract
+is involved. A still uses the existing picture request directly.
+
+The cost is at most 120 ordinary steps, 32 control changes and 12 sampled submissions,
+plus one rewind in the existing history window. Group the requests for each sample in
+one broker poll. A 960 by 540 RGBA read is 2,073,600 bytes before compression. Encode
+one at a time and bound the comparison retained by MCP. A refused save preserves the
+previous comparison. A changed playhead cannot silently stand in for the old approach.
+No new work per simulation tick or public Rust game API is required. Check exact state
+and decoded pixels against individual steps on Metal and WebGPU, including after a
+fresh start. Use a fast lossless PNG encoder for the usual sprite capture. For
+large, noisy images fall back to adaptive filtering before applying the comparison
+budget. Twelve samples share an 8 MiB payload limit. A pinned comparison holds
+one such result, even if a particular call requests interleaved pairs.
+
+An owned game runs the existing reload path. For a watched game, attach can wait
+for this folder's loopback health check. An experiment waits for a watcher receipt
+across a browser navigation. Record the waiters before scanning. Answer only
+after a stable scan, a check of the accepted inputs or a refusal, and the cooker's
+publication check. The watcher alone decides to build or promote. A waiter times
+out after 120 seconds. It never gives the game a library path or advances time.
+
+The small game also paid to compile engine work on every Rust edit. In its development
+library, tree operations and sorting alone accounted for about 63 KiB of 209 KiB of
+machine code. Keep the typed dispatch at the game boundary and do the transform path
+update and content file traversal in the engine. Preserve the existing fast skip for
+inactive paths, record order, duplicate checks and exact validator results. The
+two-part Mac launcher checks the actual library before opening a device and
+publishing a startup receipt. This saves one probe build on every start. The
+development browser validates then loads the same module. Skip TypeScript output
+and debug names for this private bundle. On the generated web launcher only,
+optimize the engine package for size. It costs extra on the first build and
+reduces the code linked and transformed on every save. Leave the game profile
+and debug assertions intact. `THRUM_WEB_DEBUG_NAMES=1` restores the usual profile
+and names. Cargo still selects and builds the game and its dependencies. The
+isolated check and real startup validation still run.
+
 ## Tracing one input through a replay (WP91 and WP92)
 
 `GAME-SDK` already records authoritative admitted inputs per tick (`Recording` in WP13), inspects live entities

@@ -89,7 +89,7 @@ pub(super) fn serve(
             let next = generation + 1;
             let root = session.0.join(next.to_string());
             let rebuilt = rebuilt.and_then(|(wasm, assets)| {
-                bind(&wasm, &root)?;
+                bind(&wasm, &root, dev && !options.web_debug_names)?;
                 page.render(next, assets.has_sheets())
             });
             match rebuilt {
@@ -206,7 +206,7 @@ fn initial(
     let tools_url =
         serde_json::to_string(&tools.as_ref().map(|server| format!("{}/", server.address)))?;
     let root = session.0.join("1");
-    bind(wasm, &root)?;
+    bind(wasm, &root, dev && !options.web_debug_names)?;
     let mut scene = options.scene.as_ref().map_or_else(String::new, |scene| {
         let scene = scene
             .replace('&', "&amp;")
@@ -276,9 +276,15 @@ pub(super) fn development(
     Ok((tools.expect("MCP uses the dev link"), server))
 }
 
-fn bind(wasm: &Path, root: &Path) -> Result<()> {
+fn bind(wasm: &Path, root: &Path, compact: bool) -> Result<()> {
     fs::create_dir_all(root)?;
-    let status = Command::new("wasm-bindgen")
+    let mut command = Command::new("wasm-bindgen");
+    // The validation document and the live tab both load this module.
+    // In a debug build the symbol names alone can exceed the code size.
+    if compact {
+        command.args(["--no-typescript", "--no-demangle", "--remove-name-section"]);
+    }
+    let status = command
         .args(["--target", "web", "--out-name", "game", "--out-dir"])
         .arg(root)
         .arg(wasm)

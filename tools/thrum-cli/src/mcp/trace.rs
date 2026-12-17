@@ -104,8 +104,7 @@ impl Session<'_> {
             return Ok(refusal("T0903", "pictures must be a boolean."));
         }
         if query["live"] == true && self.running.is_none() {
-            let address = crate::tools_page::running_address(self.game)?;
-            let attached = self.start(&json!({"target":"attach","tools_url":address}))?;
+            let attached = self.start(&json!({"target":"attach"}))?;
             if attached["status"].get("error").is_some() {
                 return Ok(attached["status"].clone());
             }

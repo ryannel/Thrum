@@ -290,6 +290,16 @@ struct Records<T> {
     entries: Vec<Record<T>>,
     by_id: BTreeMap<u128, usize>,
 }
+
+// Keep index construction shared too. Generating the tree's insertion
+// machinery in the game would charge even an unrelated UI edit for it.
+fn bind_id(by_id: &mut BTreeMap<u128, usize>, key: u128, index: usize, source: &str) -> Result {
+    if by_id.insert(key, index).is_some() {
+        return Err(Error::invalid(source, "duplicate content identity"));
+    }
+    Ok(())
+}
+
 impl<T> Default for Records<T> {
     fn default() -> Self {
         Self {
@@ -334,11 +344,8 @@ impl<T: ContentType> Table for Records<T> {
         tile_names: &mut BTreeMap<u128, String>,
         glyphs: &dyn Fn(char) -> bool,
     ) -> Result {
-        self.entries.sort_by(|a, b| a.name.cmp(&b.name));
         for (index, record) in self.entries.iter_mut().enumerate() {
-            if self.by_id.insert(record.id.key, index).is_some() {
-                return Err(Error::invalid(&record.source, "duplicate content identity"));
-            }
+            bind_id(&mut self.by_id, record.id.key, index, &record.source)?;
             // Shared fixtures have already bound their immutable tile keys.
             if let RecordData::Loaded(data) = &mut record.data {
                 let mut check = FieldCheck::bind(
@@ -721,13 +728,24 @@ fn load<T: ContentType>(
     catalog: &mut Catalog,
 ) -> Result {
     catalog.table_mut::<T>();
+    load_records(folder, embedded, catalog, load_record::<T>)
+}
+
+// The choice of decoder is typed. Filesystem traversal, sorting and the
+// embedded-file filter are identical for every record type a game declares.
+fn load_records(
+    folder: &Path,
+    embedded: Option<&BTreeMap<String, String>>,
+    catalog: &mut Catalog,
+    decode: fn(&Path, &str, &mut Catalog) -> Result,
+) -> Result {
     if let Some(files) = embedded {
         for (path, text) in files {
             let path = Path::new(path);
             if path.parent() == Some(folder)
                 && path.extension().and_then(|ext| ext.to_str()) == Some("ron")
             {
-                load_record::<T>(path, text, catalog)?;
+                decode(path, text, catalog)?;
             }
         }
         return Ok(());
@@ -758,7 +776,7 @@ fn load<T: ContentType>(
                 "Make the content file readable UTF-8.",
             )
         })?;
-        load_record::<T>(&path, &text, catalog)?;
+        decode(&path, &text, catalog)?;
     }
     Ok(())
 }
@@ -816,15 +834,23 @@ fn load_record<T: ContentType>(path: &Path, text: &str, catalog: &mut Catalog) -
 
 fn insert<T: ContentType>(catalog: &mut Catalog, record: Record<T>) -> Result {
     let records = &mut catalog.table_mut::<T>().entries;
-    if records.iter().any(|known| known.name == record.name) {
+    // Files normally arrive in name order. Append those directly. Fixtures,
+    // multiple folders and a file stem shorter than its neighbours may
+    // interleave. Locate their slot during the duplicate check, avoiding a
+    // scan for every record and a separate sort compiled for each game type.
+    if records.last().is_none_or(|last| last.name < record.name) {
+        records.push(record);
+        return Ok(());
+    }
+    let Err(index) = records.binary_search_by(|known| known.name.cmp(&record.name)) else {
         return Err(Error::refused(
             "T0600",
             &record.source,
             "duplicate record name",
             "Use a unique name for each record of this type.",
         ));
-    }
-    records.push(record);
+    };
+    records.insert(index, record);
     Ok(())
 }
 

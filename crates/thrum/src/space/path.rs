@@ -256,6 +256,12 @@ pub(crate) fn submit<T: Any>(value: &T, entity: Entity, candidate: &mut crate::r
     let Some(at) = as_transform(value) else {
         return;
     };
+    submit_transform(at, entity, candidate);
+}
+
+// Keep the path maps and their update machinery in the engine. A game
+// compiling a typed rule only needs the activity and type checks above.
+fn submit_transform(at: &Transform2d, entity: Entity, candidate: &mut crate::runtime::Candidate) {
     let mut rows = candidate.space.lock().expect("transform paths");
     let updates = candidate
         .path_writes

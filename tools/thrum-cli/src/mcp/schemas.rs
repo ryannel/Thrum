@@ -7,7 +7,7 @@ type Tool = (&'static str, &'static str, &'static [Field]);
 const TOOLS: &[Tool] = &[
     (
         "start",
-        "Start paused. Default target is offscreen. Other targets are mac-metal, chrome-webgpu and attach (with tools_url).",
+        "Start paused. Default target is offscreen. Other targets are mac-metal, chrome-webgpu and attach. Attach preserves pause state. It finds this folder's game (wait_ms up to 120000) or accepts a tools_url.",
         &[
             ("target", "string", false),
             ("scene", "string", false),
@@ -16,6 +16,7 @@ const TOOLS: &[Tool] = &[
             ("host", "boolean", false),
             ("join", "string", false),
             ("tools_url", "string", false),
+            ("wait_ms", "integer", false),
         ],
     ),
     (
@@ -24,6 +25,18 @@ const TOOLS: &[Tool] = &[
         &[],
     ),
     ("stop", "Stop the game and retire its dev link.", &[]),
+    (
+        "experiment",
+        "Check saves and repeat a paused solo approach. Supply increasing frames (tick offsets 0 to 120), timed input actions (at 0 before the first tick) and optionally read a resource or entity per frame. The game steps visibly and rewinds its committed world. Screen effects stay live. Send {} after each save to repeat. Use [0] for a still. Pairs adds the previous images. Pin holds this result for later comparisons.",
+        &[
+            ("frames", "offsets", false),
+            ("actions", "actions", false),
+            ("read", "read", false),
+            ("label", "string", false),
+            ("pairs", "boolean", false),
+            ("pin", "boolean", false),
+        ],
+    ),
     (
         "check",
         "Check the rules and report findings with source spans and suggested fixes.",
@@ -80,8 +93,12 @@ const TOOLS: &[Tool] = &[
     ),
     (
         "time",
-        "Pause, resume or step. A step takes ticks, up to 120.",
-        &[("operation", "string", true), ("ticks", "integer", false)],
+        "Pause, resume or step up to 120 ticks. In a paused solo game, mark the committed world, then rewind to it within the reported limit. A reload retires the mark. Screen effects stay live.",
+        &[
+            ("operation", "string", true),
+            ("ticks", "integer", false),
+            ("mark", "string", false),
+        ],
     ),
     (
         "trace_input",
@@ -167,6 +184,23 @@ pub(super) fn list() -> Vec<Value> {
         let properties: serde_json::Map<_, _> = fields.iter().map(|&(field, kind, _)| {
             let property = match kind {
                 "" => json!({}),
+                "offsets" => json!({"type":"array","minItems":1,"maxItems":12,"uniqueItems":true,
+                    "items":{"type":"integer","minimum":0,"maximum":120}}),
+                "actions" => json!({"type":"array","maxItems":32,"items":{"type":"object",
+                    "required":["map","field","edit"],"additionalProperties":false,
+                    "properties":{
+                        "at":{"type":"integer","minimum":0,"maximum":119,"default":0},
+                        "seat":{"type":"integer","minimum":0,"default":0},
+                        "map":{"type":"string"},"field":{"type":"string"},
+                        "ticks":{"type":"integer","minimum":1,"maximum":120},
+                        "edit":{"type":"object","required":["kind"],"additionalProperties":false,
+                            "properties":{"kind":{"enum":["press","steer","hold","release"]},
+                                "x":{"type":"number"},"y":{"type":"number"}}}
+                    }}}),
+                "read" => json!({"type":"object","additionalProperties":false,
+                    "properties":{"resource":{"type":"string"},"entity":{"type":"string"},
+                        "components":{"type":"array","items":{"type":"string"}},
+                        "field":{"type":"array","items":{"type":"string"}}}}),
                 "array" => json!({"type":"array","items":{"type":"string"}}),
                 _ => json!({"type":kind}),
             };

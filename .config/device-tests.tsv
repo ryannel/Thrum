@@ -348,17 +348,25 @@ thrum-audio::it	record::recent_outcomes_are_retained_across_both_producers	cpu	w
 thrum-audio::it	record::same_event_two_plays_are_matched_by_play_number	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-audio::it	record::sound_table_errors_are_typed_and_leave_existing_sample_intact	cpu	workspace	crates/thrum-audio/tests/record.rs
 thrum-cli	catalog::tests::catalog_lists_frames_clips_and_tiles	cpu	workspace	tools/thrum-cli/src/catalog.rs
+thrum-cli	launch::live::tests::reload_keeps_compiler_findings_addressable	cpu	workspace	tools/thrum-cli/src/launch/live.rs
 thrum-cli	launch::web::candidate::tests::a_tab_handoff_waits_for_the_replacement_to_attach	cpu	workspace	tools/thrum-cli/src/launch/web/candidate.rs
 thrum-cli	launch::web::dev_entry::tests::only_a_plain_forwarder_can_use_the_single_library_build	cpu	workspace	tools/thrum-cli/src/launch/web/dev_entry.rs
+thrum-cli	mcp::experiment::tests::interleave_controls_and_steps_without_shifting_the_read_or_picture	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
+thrum-cli	mcp::experiment::tests::pairs_and_pin_keep_a_chosen_result_until_replaced_or_the_start_changes	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
+thrum-cli	mcp::experiment::tests::refuse_bad_schedules_before_any_step_or_reload	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
 thrum-cli	mcp::tests::only_a_picture_moves_png_bytes_to_image_content	cpu	workspace	tools/thrum-cli/src/mcp.rs
 thrum-cli	mcp::trace::pixels::tests::submitted_pairs_measure_alpha_and_preserve_other_probes	cpu	workspace	tools/thrum-cli/src/mcp/trace/pixels.rs
 thrum-cli	mcp::trace::tests::text_trace_names_the_input_reader_and_its_isolated_write	cpu	workspace	tools/thrum-cli/src/mcp/trace.rs
 thrum-cli	rules::tests::rules_refusal_syntax_before_expansion	cpu	workspace	tools/thrum-cli/src/rules.rs
 thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
+thrum-cli	tools_page::broker::tests::watcher_receipts_survive_navigation_and_cannot_issue_game_commands	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::arbitrary_root_expansion_is_checked_for_a_second_rules_module	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::attach_waits_for_a_live_link_and_leaves_the_owner_running	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::check_refuses_invalid_shader_before_any_game_compile	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::experiment_rewinds_after_a_refused_read_and_keeps_the_pinned_comparison	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::graph_is_reused_across_game_saves_and_revalidated_on_cargo_inputs	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::native_start_checks_the_library_before_publishing_a_receipt_or_starting_the_game	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::refused_chart_leaves_the_authority_available_for_a_corrected_record	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::saved_trace_names_the_failed_build_even_without_cargo_output	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::shader_assets_use_the_sprite_sample_prelude_for_every_file_and_diagnose_source_locations	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
@@ -392,6 +400,7 @@ thrum-cli::it	input_trace_cli::cli_live_attaches_to_the_existing_session_and_det
 thrum-cli::it	input_trace_cli::cli_refuses_out_of_range_missing_and_malformed_queries_with_codes	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::guide_and_generated_agents_teach_the_same_trace_command	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::live_buffer_exports_prior_and_latest_commits_without_advancing_or_a_file	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
+thrum-cli::it	input_trace_cli::live_buffer_keeps_only_the_repeated_branch_after_rewind	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::live_buffer_retains_the_last_segment_at_image_rollover	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::live_buffer_starts_at_a_kept_image_and_reports_only_later_ticks	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::mcp_accepts_saved_or_live_sources_and_returns_structured_diagnostics	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
@@ -999,8 +1008,10 @@ thrum-engine	game::multiplayer::tests::seats::a_two_seat_sdk_host_refuses_new_pl
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/appearance_tests.rs
 thrum-engine	game::play::hosted::interface::tests::reload_keeps_window_points_and_insets_even_after_a_ui_free_game	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/interface.rs
 thrum-engine	game::play::hosted::pictures::tests::png_wire_encoding_keeps_the_standard_alphabet_and_padding	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
+thrum-engine	game::play::hosted::pictures::tests::submitted_picture_preserves_pixels_including_transparent_rgb	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
 thrum-engine	game::recording::live::active_assets::inspect_replays_the_running_catalog_after_a_refused_save	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::clock_control::only_a_profile_subscription_reads_the_rule_clock	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
+thrum-engine	game::recording::live::retention::a_paused_mark_restores_the_same_branch_across_recording_rotation	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::retention::a_query_just_after_rotation_still_routes_against_the_submitted_menu	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::retention::frozen_paint_keeps_the_submitted_focus_through_a_discarded_draw	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::reload::tests::removing_the_last_prefab_names_the_game_declaration	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/reload.rs
@@ -1124,6 +1135,7 @@ thrum-engine::it	level_content::an_unknown_variant_names_its_nearest_declared_va
 thrum-engine::it	level_content::arrays_tuples_and_sides_load_and_nested_validators_run_after_reference_binding	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
 thrum-engine::it	level_content::authored_world_values_reach_rules_and_level_queries	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
 thrum-engine::it	level_content::only_fixture_ids_referenced_by_starting_data_have_to_resolve	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
+thrum-engine::it	level_content::out_of_order_fixtures_bind_by_name_and_refuse_a_duplicate_at_its_source	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
 thrum-engine::it	level_content::refuses_raw_float_fields	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
 thrum-engine::it	level_content::startup_refuses_unresolved_prefabs_and_ids_in_rules_and_prefab_defaults	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs
 thrum-engine::it	level_content::validates_types_glyphs_records_and_cross_record_references	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_content.rs

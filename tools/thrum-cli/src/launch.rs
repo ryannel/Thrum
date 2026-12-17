@@ -26,10 +26,14 @@ pub(crate) fn run(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     output: &Path,
-    digest: &str,
     browser: &tools_page::Browser,
     ios_env: &ios::IosEnvironment,
 ) -> Result<()> {
+    let dev = development(cargo, command);
+    if dev && editor(cargo, command) {
+        return launch_game(cargo, command, output, browser, true)?.run_edits();
+    }
+    let digest = &crate::rules::check(cargo, output)?;
     if command.mode == Mode::Serve {
         let executable = build(cargo, digest, Mode::Serve, false)?;
         let mut launch = Command::new(executable);
@@ -47,17 +51,6 @@ pub(crate) fn run(
         } else {
             Err(format!("match host exited with {status}").into())
         };
-    }
-    let dev = development(cargo, command);
-    let editor = command.bind.is_none()
-        && command.join.is_none()
-        && command.record.is_none()
-        && command.replay.is_none()
-        && (command.mode == Mode::Web
-            || matches!(command.mode, Mode::Mac | Mode::Offscreen)
-                && mac_reload::supported(cargo, dev));
-    if dev && editor {
-        return launch_game(cargo, command, output, digest, browser, true)?.run_edits();
     }
     if command.mode == Mode::Web {
         let wasm = build(cargo, digest, Mode::Web, dev)?;
@@ -179,27 +172,29 @@ impl AgentGame {
     }
 }
 
+fn editor(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
+    command.bind.is_none()
+        && command.join.is_none()
+        && command.record.is_none()
+        && command.replay.is_none()
+        && (command.mode == Mode::Web
+            || matches!(command.mode, Mode::Mac | Mode::Offscreen) && mac_reload::supported(cargo))
+}
+
 pub(super) fn agent_game(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     output: &Path,
-    digest: &str,
 ) -> Result<AgentGame> {
-    let editor = command.bind.is_none()
-        && command.join.is_none()
-        && command.record.is_none()
-        && command.replay.is_none()
-        && (command.mode == Mode::Web || mac_reload::supported(cargo, true));
     launch_game(
         cargo,
         command,
         output,
-        digest,
         &tools_page::Browser {
             unattended: true,
             ..tools_page::Browser::default()
         },
-        editor,
+        editor(cargo, command),
     )
 }
 
@@ -207,16 +202,20 @@ fn launch_game(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     output: &Path,
-    digest: &str,
     browser: &tools_page::Browser,
     editor: bool,
 ) -> Result<AgentGame> {
     let is_web = command.mode == Mode::Web;
+    let executable = || {
+        let digest = crate::rules::check(cargo, output)?;
+        game_binary(cargo, &digest, command.mode, true, !command.web_debug_names)
+            .map(|(path, _)| path)
+    };
     let session = Session::new(output)?;
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
     let mut native_parts = None;
     let (tools, web, child, fingerprint) = if is_web {
-        let executable = build(cargo, digest, Mode::Web, true)?;
+        let executable = executable()?;
         let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
         let child = command
             .mcp
@@ -234,13 +233,21 @@ fn launch_game(
         let entry = session.0.join("entry");
         let (child, fingerprint) = if editor {
             let fingerprint = mac_reload::engine_fingerprint(cargo)?;
-            let parts = mac_reload::build_parts(cargo, &session, 1, &fingerprint)?;
+            // Validate the actual library before opening a device, as on
+            // an engine restart. This avoids compiling and linking a second
+            // copy of the game just to run its startup checks.
+            let parts = crate::rules::warm::start(
+                cargo,
+                output,
+                || mac_reload::build_parts(cargo, &session, 1, &fingerprint),
+                |parts, pass| mac_reload::preflight(cargo, parts, pass),
+            )?;
             let child =
                 native_two_part(cargo.directory, cargo.assets, command, &parts, &entry, link)?;
             native_parts = Some(parts);
             (child, fingerprint)
         } else {
-            let executable = build(cargo, digest, command.mode, true)?;
+            let executable = executable()?;
             (
                 native(
                     cargo,
@@ -603,7 +610,7 @@ pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
 }
 
 fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
-    Ok(game_binary(cargo, digest, mode, dev)?.0)
+    Ok(game_binary(cargo, digest, mode, dev, false)?.0)
 }
 
 fn game_binary(
@@ -611,6 +618,7 @@ fn game_binary(
     digest: &str,
     mode: Mode,
     dev: bool,
+    compact_web: bool,
 ) -> Result<(PathBuf, Vec<String>)> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()
@@ -645,6 +653,15 @@ fn game_binary(
         // The library and binary can have the same wasm file name. Keep
         // their artifacts separate, including when a custom main is added.
         let output = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-web-library");
+        if compact_web {
+            // Pay once for a smaller engine. Every edit links and passes
+            // that code through wasm-bindgen again. Leave the game's own
+            // profile, checks and debug assertions alone.
+            build.args([
+                "--config",
+                r#"profile.dev.package.thrum-engine.opt-level="s""#,
+            ]);
+        }
         build
             .args(["--lib", "--crate-type=cdylib", "--target-dir"])
             .arg(output)

@@ -67,7 +67,9 @@ impl Changes {
         if let Some((previous, since)) = &self.pending
             && *previous == current
         {
-            if since.elapsed() >= Duration::from_millis(150) {
+            // Require a second stable observation, including for atomic editor
+            // renames. A short quiet period keeps multi-file saves together.
+            if since.elapsed() >= Duration::from_millis(60) {
                 self.pending = None;
                 self.tried = current;
                 return Ok(true);
@@ -190,6 +192,23 @@ impl Edition {
 
 impl Changes {
     pub(super) fn read(&mut self, keep_records: bool) -> Result<Edition> {
+        let (files, edition) = self.sample(keep_records)?;
+        self.tried = files;
+        self.pending = None;
+        Ok(edition)
+    }
+
+    // A client waiting to compare editions needs the bytes, even when
+    // a save preserved the timestamp. Never consume a watcher change here.
+    pub(super) fn verify(&self, accepted: &Edition) -> Result<()> {
+        let changes = self.sample(false)?.1.since(accepted);
+        if changes.code || changes.content || changes.shaders {
+            return Err("the watcher has not accepted the current files. Save again and retry the experiment".into());
+        }
+        Ok(())
+    }
+
+    fn sample(&self, keep_records: bool) -> Result<(Files, Edition)> {
         use sha2::{Digest, Sha256};
         let files = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
         let root = self.base.join("assets/content");
@@ -229,13 +248,14 @@ impl Changes {
                 }
             }
         }
-        self.tried = files;
-        self.pending = None;
-        Ok(Edition {
-            records,
-            code: code.finalize().into(),
-            content: content.finalize().into(),
-            shaders: shaders.finalize().into(),
-        })
+        Ok((
+            files,
+            Edition {
+                records,
+                code: code.finalize().into(),
+                content: content.finalize().into(),
+                shaders: shaders.finalize().into(),
+            },
+        ))
     }
 }

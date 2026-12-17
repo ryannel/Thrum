@@ -15,14 +15,15 @@ They are not part of an exported game.
 
 | Tool | What to ask it for |
 |---|---|
-| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host: true` or `join: "<ticket>"`, or attach to a running tools server with `target: "attach"` and `tools_url`. Stop releases the game or detaches. |
+| `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host: true` or `join: "<ticket>"`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
-| `time` | Use `operation` of `pause`, `resume`, or `step`. A step takes `ticks` from zero through 120. |
+| `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
+| `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with the session, submission, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
@@ -35,8 +36,11 @@ They are not part of an exported game.
 
 Use `thrum run --offscreen` for a watched Mac session without a window. The
 agent can connect to the paused game from a second process using `thrum mcp`.
-Give `start` the `attach` target with the printed `THRUM_TOOLS_URL` as
-`tools_url`. Use `time` to step and `picture` to see the last submission.
+Give `start` the arguments `{"target":"attach"}` in the same game folder.
+If the watcher is still starting, use `{"target":"attach","wait_ms":30000}`
+to wait for a live game link. The limit is 120000 ms. To choose a specific
+server, supply its loopback `tools_url` in place of `wait_ms`.
+Use `time` to pause or step and `picture` to see the next submission.
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
@@ -72,6 +76,73 @@ current recording. In `thrum run` and `thrum run --web`, the watcher applies
 saves automatically and prints a `THRUM_RELOAD=` JSON line on standard error.
 A live match, an attached tools client, an explicit recording or a replay
 cannot initiate a code swap through MCP.
+
+## Repeat a turn from the same tick
+
+Create a game with `thrum new berth --template 2d`. In `berth`, start `thrum mcp`
+and call `start` with `{"target":"offscreen"}`. Step once with `time` and
+`{"operation":"step","ticks":1}`. Try to make the ship cover more water with
+the same six-tick steering input. Call `experiment` with this plan.
+
+```json
+{
+  "label": "stock",
+  "pin": true,
+  "frames": [0, 3, 6, 12],
+  "actions": [
+    {"map": "Pilot", "field": "steer", "edit": {"kind": "steer", "x": 1}, "ticks": 6}
+  ]
+}
+```
+
+Change `Num::from(9)` to `Num::from(12)` in `src/rules.rs` and save.
+Call `experiment` with `{"pairs":true}`. Each pair shows stock, then the
+candidate, at the same tick. The game is back at the start of the turn.
+Save another speed and send `{}` to see only the new pictures. Keep the
+chosen value in source. A pin keeps one comparison in this connection
+and never rewrites a file. Verify the winner with `stop`, `start` and the
+same step and plan.
+
+For a UI, shader or art adjustment, send `{"frames":[0]}` once and `{}`
+after each save. With a watched `thrum run`, attach from the game folder, pause
+with `time`, then use the same calls. The watcher still controls promotion.
+The tool waits up to 120 seconds for its scan and asset publication.
+An owned game checks saves directly. Look at `reload.world` and `reload.reason`
+when the scene changes. A refused save reports the error, keeps the previous
+plan and, when available, shows the running game under `running`. Fix the
+source and repeat. The generated Web launcher optimizes the engine for
+size once so subsequent Rust saves link a smaller module. The first build
+can take longer. Set `THRUM_WEB_DEBUG_NAMES=1` at startup for named Wasm
+stack frames and the project's normal engine profile.
+
+### Reading a comparison
+
+- `frames` starts a plan. Choose 1 to 12 increasing offsets from 0 through
+  the smaller of 120 and the game's history length. An empty first call
+  takes a still. Omitting `frames` repeats the last successful plan. You can
+  replace its `actions` or `read` on that call.
+- `at` is the number of completed ticks before an action starts. Both
+  `at` and `seat` default to zero. A press takes one tick, a hold or steer
+  defaults to one tick, and a release takes no duration. Supply up to 32
+  actions. Insert a sample if one interval needs more than 32 requests.
+- Add `"read":{"resource":"Helm"}` in a game with a Helm resource, or use
+  `"read":{"entity":"7","components":["Health"],"field":["points"]}`
+  with a current stable entity ID and a registered component. Every
+  `samples` entry names its tick offset, submitted frame, zero-based
+  image index, optional state and elapsed `observed_ms` when the server
+  received the picture. The client receives the sequence in one result.
+  Narrow the read or use fewer pictures if it exceeds 8 MiB.
+- The previous result supplies hashes and matching readings. Use `pin:true`
+  to replace the reference and hold it, or `pin:false` to resume comparing
+  consecutive results. Check `comparison.same_actions` if you varied input.
+  A change to the starting tick or digest requires an explicit new plan.
+- Movement uses live solo development input and the same committed-world
+  rewind as game tests. Pause and finish other input first. Use one
+  controller at a time. Local UI state, sound, physical input and external
+  effects remain live. Matches, file recordings, replay, save callbacks
+  and live persistent storage cannot run a rewind trial. The trial's
+  speculative ticks leave the live trace when it rewinds. Use an ordinary
+  step to keep a tick for `trace_input`.
 
 ## Trace a key press or touch
 
@@ -213,6 +284,8 @@ list of nested field names.
 | `pause` | — | Acknowledgement of pause |
 | `resume` | — | Acknowledgement that resume was queued |
 | `step` | `ticks` | Acknowledgement after stepping |
+| `mark` | — | A paused solo cursor, digest and maximum rewind distance in ticks |
+| `rewind` | `mark?` | Digest and distance rewound to the most recent mark |
 | `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
 | `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
 | `take_reload_handoff` | — | Serialized solo world image, scene-entry handoff and committed pause state for a live code reload |

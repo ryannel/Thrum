@@ -152,6 +152,11 @@ pub(crate) enum Request {
     },
     Pause,
     Resume,
+    Mark,
+    Rewind {
+        #[serde(default)]
+        mark: Option<String>,
+    },
     Step {
         ticks: u32,
     },

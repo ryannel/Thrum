@@ -1,6 +1,7 @@
 //! Loopback tools page and routing between browser clients and the launched game.
 
 mod broker;
+pub(crate) use broker::MAX_REQUESTS;
 
 use std::{
     ffi::OsString,
@@ -10,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
-        Arc, Mutex,
+        Arc, Condvar, Mutex,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -41,11 +42,47 @@ pub(super) struct Browser {
 }
 
 #[derive(Clone, Default)]
-pub(super) struct Bridge(Arc<Mutex<Broker>>);
+pub(super) struct Bridge(Arc<Mutex<Broker>>, Arc<Condvar>);
 
 impl Bridge {
+    pub(crate) fn watching(&self) {
+        self.0.lock().expect("tools broker").watch = Some(std::collections::BTreeMap::new());
+    }
+
+    pub(crate) fn waiters(&self) -> std::collections::BTreeMap<String, u64> {
+        self.0
+            .lock()
+            .expect("tools broker")
+            .watch
+            .clone()
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn publish(&self, waiting: std::collections::BTreeMap<String, u64>, result: &Value) {
+        let mut broker = self.0.lock().expect("tools broker");
+        for (client, id) in waiting {
+            broker.receipt(&client, id, result);
+        }
+    }
+
     pub(super) fn reset(&self) {
         self.0.lock().expect("tools broker").disconnect();
+        self.1.notify_all();
+    }
+
+    /// A step, read and picture can complete separately. Sleep until a reply
+    /// arrives instead of adding a polling interval to each round trip.
+    pub(super) fn wait_for_reply(&self, client: &str, remaining: Duration) {
+        let broker = self.0.lock().expect("tools broker");
+        drop(
+            self.1
+                .wait_timeout_while(
+                    broker,
+                    remaining.min(Duration::from_millis(100)),
+                    |broker| broker.waiting(client),
+                )
+                .expect("tools broker"),
+        );
     }
 
     pub(super) fn ready(&self) -> bool {
@@ -73,7 +110,10 @@ impl Bridge {
         }
         let deadline = std::time::Instant::now() + timeout;
         while std::time::Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(15));
+            self.wait_for_reply(
+                "reload",
+                deadline.saturating_duration_since(std::time::Instant::now()),
+            );
             if let Some(events) = self.poll(&json!({
                 "client": "reload",
                 "requests": [],
@@ -93,6 +133,9 @@ impl Bridge {
             if let Ok(value) = serde_json::from_slice(message) {
                 broker.deliver(value);
             }
+        }
+        if !input.is_empty() {
+            self.1.notify_all();
         }
         as_lines(broker.outgoing())
     }
@@ -243,7 +286,7 @@ fn native(
         if let Err(error) = native_session(&mut client, bridge, address, stop, browser) {
             let _reported = writeln!(io::stderr().lock(), "tools game link: {error}");
         }
-        bridge.0.lock().expect("tools broker").disconnect();
+        bridge.reset();
     }
     Ok(())
 }
@@ -272,7 +315,10 @@ fn native_session(
                     let _reported = writeln!(io::stderr().lock(), "tools browser: {error}");
                 }
             }
-            Ok(Some(message)) => bridge.0.lock().expect("tools broker").deliver(message),
+            Ok(Some(message)) => {
+                bridge.0.lock().expect("tools broker").deliver(message);
+                bridge.1.notify_all();
+            }
             Ok(None) => break,
             Err(error)
                 if matches!(

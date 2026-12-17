@@ -43,6 +43,24 @@ fn ms(started: Instant) -> f64 {
     started.elapsed().as_secs_f64() * 1000.0
 }
 
+/// A prebuild can end immediately after the game library is built. Finish
+/// isolation first so no unfinished Clippy work is left behind at that point.
+pub(crate) fn start<T>(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    compile: impl FnOnce() -> Result<T>,
+    preflight: impl FnOnce(&T, &Value) -> Result<()>,
+) -> Result<T> {
+    let selection = check::Selection::read(cargo, output)?;
+    let pass = selection.candidate();
+    selection.isolate(cargo, output)?;
+    let built = compile()?;
+    verify(cargo, output, &pass)?;
+    preflight(&built, &pass)?;
+    check::publish(cargo, pass["digest"].as_str().expect("checked digest"))?;
+    Ok(built)
+}
+
 pub(crate) fn build<T>(
     cargo: &Cargo<'_>,
     output: &Path,
@@ -66,18 +84,7 @@ pub(crate) fn build<T>(
             .map_err(|_| "the rules check did not complete")??;
         Ok((built?, compile_ms, check_ms, ran))
     })?;
-    let graph = crate::metadata::matched_locked(cargo.directory, cargo.legacy)?;
-    // A user can save again while either child is running. Never promote
-    // a program against a graph or lifted source different from its proof.
-    if (!std::ptr::eq(graph.as_ref(), cargo.metadata)
-        && graph["resolve"] != cargo.metadata["resolve"])
-        || check::Selection::read(cargo, output)?.verified()? != pass
-    {
-        return Err(
-            "the game's rules, art or Cargo inputs changed while building. Save again to reload."
-                .into(),
-        );
-    }
+    verify(cargo, output, &pass)?;
     Ok(Candidate {
         built,
         pass,
@@ -85,4 +92,20 @@ pub(crate) fn build<T>(
         compile_ms,
         clippy_runs: u32::from(ran),
     })
+}
+
+fn verify(cargo: &Cargo<'_>, output: &Path, pass: &Value) -> Result<()> {
+    let graph = crate::metadata::matched_locked(cargo.directory, cargo.legacy)?;
+    // A user can save again while either child is running. Never promote
+    // a program against a graph or lifted source different from its proof.
+    if (!std::ptr::eq(graph.as_ref(), cargo.metadata)
+        && graph["resolve"] != cargo.metadata["resolve"])
+        || check::Selection::read(cargo, output)?.verified()? != *pass
+    {
+        return Err(
+            "the game's rules, art or Cargo inputs changed while building. Save again to reload."
+                .into(),
+        );
+    }
+    Ok(())
 }

@@ -1,0 +1,264 @@
+//! Repeat real tool input on the paused game. The only history of worlds
+//! is TestGame's undo window. This client retains a plan and one comparison.
+mod plan;
+#[cfg(test)]
+mod tests;
+use self::plan::Plan;
+use super::{Connection, Result, Session, Value, json};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use sha2::{Digest, Sha256};
+use std::time::Instant;
+
+const MAX_RESULT: usize = 8 * 1024 * 1024;
+
+#[derive(Default)]
+pub(super) struct History {
+    last: Option<Plan>,
+    reference: Option<Comparison>,
+    pinned: bool,
+    revision: u64,
+}
+
+struct Comparison {
+    label: Value,
+    plan: Plan,
+    start: Value,
+    samples: Vec<Value>,
+}
+
+fn elapsed(started: Instant) -> f64 {
+    started.elapsed().as_secs_f64() * 1000.
+}
+
+fn checked(reply: Value) -> Result<Value> {
+    if reply.get("error").is_some() {
+        return Err(reply.to_string().into());
+    }
+    Ok(reply)
+}
+
+fn error(message: &str) -> Value {
+    serde_json::from_str::<Value>(message)
+        .ok()
+        .filter(|value| value.get("error").is_some())
+        .unwrap_or_else(|| json!({"error_code":"experiment-refused","error":message}))
+}
+
+impl Session<'_> {
+    pub(super) fn experiment(&mut self, input: &Value) -> Value {
+        let start = Instant::now();
+        let mut receipt = Value::Null;
+        let result = (|| -> Result<Value> {
+            let plan = Plan::parse(input, self.experiments.last.as_ref())?;
+            receipt = self.saved_edits()?;
+            if receipt.get("error").is_some() {
+                // Keep diagnostics primary. A refused save never runs the
+                // inputs or replaces the comparison. Show what is still live.
+                match self.running_picture() {
+                    Ok(picture) => receipt["running"] = picture,
+                    Err(why) => receipt["running_error"] = why.to_string().into(),
+                }
+                return Ok(receipt.take());
+            }
+            let advancing = plan.frames != [0];
+            // A still cannot change the playhead. Read its status, fields
+            // and picture together so a one-frame edit costs one trip.
+            let (mark, first) = if advancing {
+                (checked(self.wire("mark", json!({}))?)?, None)
+            } else {
+                let mut requests = vec![json!({"request":"status"})];
+                requests.extend(plan.requests(0, 0));
+                let mut replies = self.batch(requests)?;
+                (checked(replies.remove(0))?, Some(replies))
+            };
+            let anchor = json!({"tick":mark["tick"],"digest":mark["result"]["digest"]});
+            if !advancing && mark["result"]["paused"] != true {
+                return Err("pause the game before taking an experiment picture".into());
+            }
+            if input.get("frames").is_none()
+                && let Some(previous) = &self.experiments.reference
+                && previous.start != anchor
+            {
+                return Err("the paused world changed. Reach the approach and supply frames to start a new comparison".into());
+            }
+            let tick = mark["tick"].as_u64().ok_or("missing committed tick")?;
+            if advancing
+                && *plan.frames.last().expect("frame")
+                    > mark["result"]["limit"].as_u64().unwrap_or_default()
+            {
+                return Err("last sample is beyond this game's rewind window".into());
+            }
+            // Even a refused action, read or picture must return to the mark.
+            let sampled = self.sample(&plan, start, tick, first);
+            if advancing {
+                let restored = self.wire("rewind", json!({"mark":mark["result"]["mark"]}))?;
+                if restored["tick"] != tick
+                    || restored["result"]["digest"] != anchor["digest"]
+                    || restored.get("error").is_some()
+                {
+                    return Ok(
+                        json!({"error":"Could not return to the marked world. Check status before continuing.",
+                        "error_code":"rewind-failed","expected":anchor,"reply":restored,
+                        "sample_error":sampled.err().map(|why| why.to_string())}),
+                    );
+                }
+            }
+            let current = Comparison {
+                plan,
+                label: input["label"].clone(),
+                start: anchor,
+                samples: sampled?,
+            };
+            Ok(self.experiments.compare(current, input))
+        })();
+        let mut result = result.unwrap_or_else(|why| error(&why.to_string()));
+        if !receipt.is_null() {
+            result["reload"] = receipt;
+        }
+        result["session"] = self.generation.into();
+        result["elapsed_ms"] = elapsed(start).into();
+        result
+    }
+
+    fn saved_edits(&mut self) -> Result<Value> {
+        match &mut self.running {
+            None => Err("start a game before running an experiment".into()),
+            Some(Connection::Owned(game)) => Ok(game.reload()),
+            Some(Connection::Attached { .. }) => {
+                let mut reply = checked(self.wire("await_edits", json!({}))?)?;
+                let revision = reply["result"]["revision"]
+                    .as_u64()
+                    .ok_or("missing watcher revision")?;
+                let mut receipt = reply["result"]["receipt"].take();
+                if receipt.is_null()
+                    || (revision == self.experiments.revision && receipt.get("error").is_none())
+                {
+                    receipt = json!({"reloaded":[]});
+                }
+                receipt["watch_revision"] = revision.into();
+                self.experiments.revision = revision;
+                Ok(receipt)
+            }
+        }
+    }
+
+    fn running_picture(&mut self) -> Result<Value> {
+        let mut replies = self.batch(vec![
+            json!({"request":"status"}),
+            json!({"request":"picture"}),
+        ])?;
+        let mut picture = checked(replies.pop().expect("requested picture"))?;
+        let status = checked(replies.pop().expect("requested status"))?;
+        let frame = picture["result"].take();
+        if status["result"]["paused"] != true
+            || frame["newer_tick"] != status["tick"]
+            || frame["fraction"].as_f64() != Some(1.)
+            || !frame["png"].is_string()
+            || !frame["submission"].is_u64()
+        {
+            return Err("could not confirm the paused game after the refusal".into());
+        }
+        Ok(
+            json!({"tick":status["tick"],"digest":status["result"]["digest"],"frame":frame,"image":0}),
+        )
+    }
+
+    fn sample(
+        &mut self,
+        plan: &Plan,
+        start: Instant,
+        tick: u64,
+        mut first: Option<Vec<Value>>,
+    ) -> Result<Vec<Value>> {
+        let mut at = 0;
+        let mut bytes = 0;
+        let mut samples = Vec::new();
+        for &offset in &plan.frames {
+            let mut replies = match first.take() {
+                Some(replies) => replies,
+                None => self.batch(plan.requests(at, offset))?,
+            };
+            let observed = elapsed(start);
+            if let Some(refused) = replies.iter().find(|reply| reply.get("error").is_some()) {
+                return Err(refused.to_string().into());
+            }
+            let mut picture = replies.pop().expect("picture requested");
+            let frame = picture["result"].take();
+            let target = tick.checked_add(offset).ok_or("tick overflow")?;
+            let mut row = json!({"offset":offset,"observed_ms":observed});
+            if plan.read.is_some() {
+                let mut read = replies.pop().expect("read requested");
+                if read["tick"] != target {
+                    return Err("the read missed the requested tick".into());
+                }
+                row["state"] = read["result"].take();
+            }
+            if picture["tick"] != target
+                || frame["newer_tick"] != target
+                || frame["fraction"].as_f64() != Some(1.)
+                || !frame["submission"].is_u64()
+            {
+                return Err("the submitted picture missed the requested committed tick".into());
+            }
+            let png = frame["png"].as_str().ok_or("missing submitted PNG")?;
+            bytes += png.len() + row.to_string().len();
+            if bytes > MAX_RESULT {
+                return Err(
+                    "sequence exceeds 8 MiB. Request fewer frames or a narrower read".into(),
+                );
+            }
+            row["sha256"] = format!("{:x}", Sha256::digest(STANDARD.decode(png)?)).into();
+            row["frame"] = frame;
+            samples.push(row);
+            at = offset;
+        }
+        Ok(samples)
+    }
+}
+
+impl History {
+    fn compare(&mut self, current: Comparison, input: &Value) -> Value {
+        let previous = self.reference.as_ref().filter(|prior| {
+            prior.start == current.start && prior.plan.frames == current.plan.frames
+        });
+        let mut rows = Vec::new();
+        let mut images = Vec::new();
+        for (index, sample) in current.samples.iter().enumerate() {
+            let mut row = sample.clone();
+            let png = row["frame"]
+                .as_object_mut()
+                .expect("picture")
+                .remove("png")
+                .expect("checked PNG");
+            if let Some(prior) = previous {
+                let other = &prior.samples[index];
+                row["png_changed"] = (sample["sha256"] != other["sha256"]).into();
+                row["previous_sha256"] = other["sha256"].clone();
+                if current.plan.read.is_some() && current.plan.read == prior.plan.read {
+                    row["previous_state"] = other["state"].clone();
+                }
+                if input["pairs"] == true {
+                    row["previous_image"] = images.len().into();
+                    images.push(other["frame"]["png"].clone());
+                }
+            }
+            row["image"] = images.len().into();
+            images.push(png);
+            rows.push(row);
+        }
+        let replace = previous.is_none() || !self.pinned || input.get("pin").is_some();
+        let pinned = input["pin"]
+            .as_bool()
+            .unwrap_or(self.pinned && previous.is_some());
+        let reply = json!({"start":current.start,"label":current.label,"samples":rows,
+            "comparison":previous.map(|prior|json!({"label":prior.label,
+                "same_actions":prior.plan.actions == current.plan.actions})),
+            "pinned":pinned, "images":images});
+        self.last = Some(current.plan.clone());
+        self.pinned = pinned;
+        if replace {
+            self.reference = Some(current);
+        }
+        reply
+    }
+}

@@ -710,23 +710,11 @@ impl TestGame {
                 }
                 Ok(Reply::Now(Value::Null))
             }
-            Request::Input { action } => {
-                #[cfg(feature = "multiplayer")]
-                if !matches!(self.dev_access, Access::Solo) {
-                    let local_seat = self.my_player().map(crate::Player::seat).map_err(|_| {
-                        Error::invalid("dev input", "this screen has no player seat in the match")
-                    })?;
-                    if action.seat != local_seat {
-                        return Err(Error::invalid(
-                            "dev input",
-                            "in a match, dev input can only steer this machine's own seat",
-                        ));
-                    }
-                }
-                self.queue_dev_action(action).map(Reply::Now)
-            }
+            Request::Input { action } => self.queue_dev_action(action).map(Reply::Now),
             Request::Pause => self.dev_pause().map(|()| Reply::Now(Value::Null)),
             Request::Resume => self.dev_resume().map(|()| Reply::Now(Value::Null)),
+            Request::Mark => self.dev_mark().map(Reply::Now),
+            Request::Rewind { mark } => self.dev_rewind(mark.as_deref()).map(Reply::Now),
             Request::Step { ticks } => self.dev_step(ticks).map(|()| Reply::Now(Value::Null)),
             Request::Network => self.dev_network_snapshot().map(Reply::Now),
             Request::SetNetwork {
@@ -1131,6 +1119,18 @@ impl TestGame {
     }
 
     fn queue_dev_action(&mut self, mut action: dev::SeatAction) -> Result<Value> {
+        #[cfg(feature = "multiplayer")]
+        if !matches!(self.dev_access, Access::Solo) {
+            let local_seat = self.my_player().map(crate::Player::seat).map_err(|_| {
+                Error::invalid("dev input", "this screen has no player seat in the match")
+            })?;
+            if action.seat != local_seat {
+                return Err(Error::invalid(
+                    "dev input",
+                    "in a match, dev input can only steer this machine's own seat",
+                ));
+            }
+        }
         if action.seat >= crate::player::SEAT_COUNT {
             return Err(Error::invalid("dev input", "seat is out of range"));
         }

@@ -154,6 +154,41 @@ fn export(game: &mut Game, tick: u64) -> Value {
 }
 
 #[test]
+fn live_buffer_keeps_only_the_repeated_branch_after_rewind() {
+    for mode in ["--retain-inputs", "--retain-reload"] {
+        let mut game = Game::start(true, Some(Path::new(mode)));
+        assert!(
+            game.exchange(json!({"request":"mark"}))
+                .get("error")
+                .is_some()
+        );
+        game.request(json!({"request":"pause"}));
+        let mark = game.request(json!({"request":"mark"}));
+        let at = mark["tick"].as_u64().unwrap();
+        let limit = mark["result"]["limit"].as_u64().unwrap();
+        assert!((1..=120).contains(&limit));
+        let prefix = export(&mut game, at);
+        let step = json!({"request":"step","ticks":limit});
+        let first = game.request(step.clone());
+        assert_eq!(first["tick"], at + limit);
+        let intended = export(&mut game, at + limit);
+        let stale = game.exchange(json!({"request":"rewind","mark":"wrong"}));
+        assert!(stale.get("error").is_some());
+        assert_eq!(stale["tick"], at + limit);
+        let restored = game.request(json!({"request":"rewind","mark":mark["result"]["mark"]}));
+        assert_eq!(restored["tick"], at);
+        assert_eq!(restored["result"]["digest"], mark["result"]["digest"]);
+        assert_eq!(prefix, export(&mut game, at));
+        game.request(step);
+        assert_eq!(intended, export(&mut game, at + limit));
+        game.request(json!({"request":"step","ticks":1}));
+        let expired = game.exchange(json!({"request":"rewind"}));
+        assert!(expired.get("error").is_some());
+        assert_eq!(expired["tick"], at + limit + 1);
+    }
+}
+
+#[test]
 fn live_buffer_exports_prior_and_latest_commits_without_advancing_or_a_file() {
     let mut game = Game::start(true, Some(Path::new("--retain-inputs")));
     game.request(json!({"request":"pause"}));

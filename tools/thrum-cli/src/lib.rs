@@ -29,6 +29,7 @@ pub struct ProcessEnvironment {
     path: Option<std::ffi::OsString>,
     fixture: Option<std::ffi::OsString>,
     registry: Option<std::ffi::OsString>,
+    web_debug_names: bool,
     browser: tools_page::Browser,
     ios: launch::ios::IosEnvironment,
     /// A live game's silenced output tap, passed to the Mac and simulator shells as launch options.
@@ -50,6 +51,7 @@ impl ProcessEnvironment {
                 Some("PATH") => selected.path = Some(value),
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
                 Some("THRUM_REGISTRY") => selected.registry = Some(value),
+                Some("THRUM_WEB_DEBUG_NAMES") => selected.web_debug_names = value == "1",
                 Some("THRUM_BROWSER") => selected.browser.program = Some(value),
                 Some("THRUM_BACKGROUND") => background = Some(value == "1"),
                 Some("THRUM_IOS_DEVICE") => selected.ios.device = value.into_string().ok(),
@@ -117,6 +119,7 @@ pub fn entry(
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&directory, environment)),
         Action::Game(mut game) => {
+            game.web_debug_names = environment.web_debug_names;
             std::env::current_dir()
                 .map_err(Into::into)
                 .and_then(|directory| {
@@ -155,8 +158,9 @@ fn dispatch(
         command,
         legacy,
         environment,
-        |cargo, output, digest, backend| {
+        |cargo, output, backend| {
             if command.mode == Mode::Check {
+                let digest = rules::check(cargo, output)?;
                 if command.json {
                     let response = serde_json::json!({"reason": "rules-check", "digest": digest, "success": true, "backend": backend});
                     writeln!(io::stdout().lock(), "{response}")?;
@@ -172,7 +176,6 @@ fn dispatch(
                     cargo,
                     command,
                     output,
-                    digest,
                     &environment.browser,
                     &environment.ios,
                 )
@@ -186,7 +189,7 @@ fn prepared_game<T>(
     command: &GameCommand,
     legacy: Option<&Path>,
     environment: &ProcessEnvironment,
-    ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str, &str) -> Result<T>,
+    ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str) -> Result<T>,
 ) -> Result<T> {
     let (metadata, backend) = metadata::matched(directory, legacy, command.mode)?;
     let game = metadata::package(&metadata, directory)?;
@@ -229,8 +232,7 @@ fn prepared_game<T>(
         compiler,
         path,
     };
-    let digest = rules::check(&cargo, &output)?;
-    ready(&cargo, &output, &digest, backend)
+    ready(&cargo, &output, backend)
 }
 
 /// Test the installed tool's syntax without running a command.

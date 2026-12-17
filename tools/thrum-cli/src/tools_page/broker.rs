@@ -7,11 +7,14 @@ use serde_json::{Value, json};
 
 const LEASE: Duration = Duration::from_secs(3);
 const MAX_CLIENTS: usize = 8;
-const MAX_REQUESTS: usize = 32;
+pub(crate) const MAX_REQUESTS: usize = 32;
 const MAX_EVENTS: usize = 256;
 
 #[derive(Default)]
 pub(super) struct Broker {
+    // Read-only receipts belong to the CLI watcher. They never enter
+    // the game's command stream, even during a Chrome page replacement.
+    pub(super) watch: Option<BTreeMap<String, u64>>,
     clients: BTreeMap<String, Observer>,
     routes: BTreeMap<u64, Route>,
     outgoing: VecDeque<String>,
@@ -31,6 +34,12 @@ struct Route {
 }
 
 impl Broker {
+    pub(super) fn waiting(&self, client: &str) -> bool {
+        self.clients
+            .get(client)
+            .is_some_and(|entry| entry.events.is_empty())
+    }
+
     pub(super) fn ready(&self) -> bool {
         self.heard.is_some_and(|heard| heard.elapsed() < LEASE)
     }
@@ -94,6 +103,21 @@ impl Broker {
             return;
         };
         let request = message["request"].as_str();
+        if request == Some("await_edits") {
+            if let Some(waiting) = &mut self.watch
+                && client.starts_with("mcp-attach-")
+                && !waiting.contains_key(client)
+            {
+                waiting.insert(client.to_owned(), id);
+            } else {
+                self.reject(
+                    client,
+                    id,
+                    "Attach to a watched solo game and await one receipt at a time",
+                );
+            }
+            return;
+        }
         let watch =
             match request {
                 Some("watch_entity" | "watch_profile") => true,
@@ -101,8 +125,8 @@ impl Broker {
                     "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
                     | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
                     | "trace_commit" | "trace_inspect" | "trace_recording" | "input" | "pause"
-                    | "resume" | "step" | "set_resource" | "spawn" | "despawn" | "network"
-                    | "set_network",
+                    | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn" | "despawn"
+                    | "network" | "set_network",
                 ) => false,
                 Some(
                     "take_reload_handoff" | "code_reload" | "reload_shader" | "reload_content",
@@ -161,6 +185,21 @@ impl Broker {
         }
     }
 
+    pub(super) fn receipt(&mut self, client: &str, id: u64, result: &Value) {
+        if let Some(waiting) = &mut self.watch
+            && waiting.get(client) == Some(&id)
+            && let Some(observer) = self.clients.get_mut(client)
+        {
+            waiting.remove(client);
+            if observer.events.len() >= MAX_EVENTS {
+                observer.events.pop_front();
+            }
+            observer
+                .events
+                .push_back(json!({"id": id, "result": result}));
+        }
+    }
+
     pub(super) fn deliver(&mut self, mut message: Value) {
         let Some(id) = message["id"].as_u64() else {
             return;
@@ -203,6 +242,9 @@ impl Broker {
 
     fn close(&mut self, client: &str) {
         self.clients.remove(client);
+        if let Some(waiting) = &mut self.watch {
+            waiting.remove(client);
+        }
         self.routes.retain(|&key, route| {
             if route.client != client {
                 return true;
@@ -221,6 +263,25 @@ impl Broker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn watcher_receipts_survive_navigation_and_cannot_issue_game_commands() {
+        let client = "mcp-attach-18-1";
+        let ask = json!({"client":client,"requests":[{"id":7,"request":"await_edits"}]});
+        let mut broker = Broker::default();
+        assert!(broker.poll(&ask, false).unwrap()[0].get("error").is_some());
+        broker.watch = Some(BTreeMap::new());
+        assert!(broker.poll(&ask, false).unwrap().is_empty());
+        assert!(broker.outgoing().is_empty());
+        broker.disconnect();
+        broker.receipt(client, 6, &json!({"revision": 2}));
+        broker.receipt(client, 7, &json!({"revision": 3}));
+        let events = broker
+            .poll(&json!({"client":client,"requests":[]}), false)
+            .unwrap();
+        assert_eq!(events.back().unwrap()["result"]["revision"], 3);
+        assert!(broker.watch.unwrap().is_empty());
+    }
 
     #[test]
     fn expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease() {

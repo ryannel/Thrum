@@ -22,6 +22,15 @@ PROBE
             /bin/cat >"$output" <<'HOST'
 #!/bin/sh
 while [ "$#" -gt 0 ]; do
+    if [ "$1" = --thrum-check-candidate ]; then
+        test -f "$THRUM_DEV_GAME_DYLIB" || exit 52
+        printf '%s\n' "$2" > "$THRUM_FIXTURE/preflight"
+        if [ -f "$THRUM_FIXTURE/bad-start" ]; then
+            echo 'startup conflict' >&2
+            exit 53
+        fi
+        exit 0
+    fi
     if [ "$1" = --thrum-trace-content ]; then
         /bin/cat "$2" > "$THRUM_FIXTURE/host-content"
     fi

@@ -18,6 +18,7 @@ use crate::{
     tools_page::Bridge,
 };
 
+mod experiment;
 pub(super) mod trace;
 
 const PROTOCOL: &str = "2025-11-25";
@@ -25,6 +26,38 @@ const POLL: Duration = Duration::from_millis(12);
 const DEADLINE: Duration = Duration::from_secs(15);
 const MAX_EVENTS: usize = 256;
 const MAX_REQUEST: usize = 256 * 1024;
+
+/// An agent may start the watcher and attach in immediate succession. Wait
+/// for its usual health check, including the first contact with the game.
+fn attachment(game: &Path, input: &Value) -> Result<String> {
+    if let Some(url) = input.get("tools_url") {
+        if input.get("wait_ms").is_some() {
+            return Err("wait_ms is for finding this folder's game. Omit tools_url".into());
+        }
+        return Ok(url.as_str().ok_or("tools_url must be a string")?.to_owned());
+    }
+    let ms = input
+        .get("wait_ms")
+        .map_or(Some(0), Value::as_u64)
+        .filter(|ms| *ms <= 120_000)
+        .ok_or("choose wait_ms from 0 to 120000")?;
+    let until = Instant::now() + Duration::from_millis(ms);
+    loop {
+        let address = crate::tools_page::running_address(game);
+        if address.is_ok() || ms == 0 {
+            return address;
+        }
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(format!(
+                "timed out waiting for thrum run in {} to connect to its tools server",
+                game.display()
+            )
+            .into());
+        }
+        thread::sleep(left.min(Duration::from_millis(50)));
+    }
+}
 
 pub(super) fn serve(game: &Path, environment: &ProcessEnvironment) -> Result<()> {
     let mut session = Session::new(game, environment);
@@ -71,16 +104,22 @@ fn rpc_error(id: &Value, code: i32, message: &str) -> Value {
 
 fn tool_result(name: &str, mut result: Value) -> Value {
     let failed = result.get("error").is_some();
-    let png = if name == "picture" {
-        result
-            .get_mut("result")
-            .and_then(Value::as_object_mut)
-            .and_then(|picture| picture.remove("png"))
-    } else {
-        None
-    };
+    let png = match name {
+        "picture" => result.get_mut("result"),
+        "experiment" if failed => result.pointer_mut("/running/frame"),
+        _ => None,
+    }
+    .and_then(Value::as_object_mut)
+    .and_then(|picture| picture.remove("png"));
     let mut pictures = Vec::new();
     pictures.extend(png);
+    if name == "experiment"
+        && !failed
+        && let Some(Value::Array(images)) =
+            result.as_object_mut().and_then(|row| row.remove("images"))
+    {
+        pictures.extend(images);
+    }
     if name == "trace_input"
         && !failed
         && let Some(pixels) = result.pointer_mut("/result/screen/pixels")
@@ -119,6 +158,7 @@ struct Session<'a> {
     errors: VecDeque<Value>,
     inspect_live: bool,
     auto_reload: bool,
+    experiments: experiment::History,
 }
 
 impl<'a> Session<'a> {
@@ -134,6 +174,7 @@ impl<'a> Session<'a> {
             errors: VecDeque::new(),
             inspect_live: false,
             auto_reload: false,
+            experiments: experiment::History::default(),
         }
     }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
@@ -198,6 +239,7 @@ impl<'a> Session<'a> {
         }
         match name {
             "start" => return self.start(&input),
+            "experiment" => return Ok(self.experiment(&input)),
             "trace_input" => return Ok(self.query_trace(&input)),
             "stop" => {
                 let stopped = self.close_running();
@@ -212,7 +254,7 @@ impl<'a> Session<'a> {
                         input["wait_ms"].as_u64().unwrap_or_default().min(3000),
                     );
                 loop {
-                    for mut event in self.poll(None)? {
+                    for mut event in self.poll(&[])? {
                         event["session"] = self.generation.into();
                         self.remember(event);
                     }
@@ -236,6 +278,8 @@ impl<'a> Session<'a> {
             ("time", "pause") => "pause",
             ("time", "resume") => "resume",
             ("time", "step") => "step",
+            ("time", "mark") => "mark",
+            ("time", "rewind") => "rewind",
             ("profile", "start") => "watch_profile",
             ("profile", "stop") | ("unsubscribe", _) => "stop",
             ("edit", "component") => "set_component",
@@ -250,19 +294,37 @@ impl<'a> Session<'a> {
     }
 
     fn wire(&mut self, request: &str, mut input: Value) -> Result<Value> {
-        self.serial += 1;
-        let id = self.serial;
         input
             .as_object_mut()
             .expect("input object")
             .remove("operation");
         input["request"] = request.into();
-        input["id"] = id.into();
+        Ok(self.batch(vec![input])?.pop().expect("one reply"))
+    }
+
+    /// The broker accepts an ordered list. A picture completes on a later
+    /// submission, so collect every reply by ID and keep subscriptions live.
+    fn batch(&mut self, mut pending: Vec<Value>) -> Result<Vec<Value>> {
+        let first = self.serial + 1;
+        for request in &mut pending {
+            self.serial += 1;
+            request["id"] = self.serial.into();
+        }
+        let mut answers = vec![Value::Null; pending.len()];
+        let requests = pending
+            .iter()
+            .filter_map(|row| row["request"].as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let deadline = if requests == "await_edits" {
+            Duration::from_secs(120)
+        } else {
+            DEADLINE
+        };
         let start = Instant::now();
-        let mut next = Some(input);
         loop {
-            let messages = self.poll(next.take())?;
-            let mut answer = None;
+            let messages = self.poll(&pending)?;
+            pending.clear();
             for mut message in messages {
                 message["session"] = self.generation.into();
                 if message.get("error_code").is_some() {
@@ -271,19 +333,37 @@ impl<'a> Session<'a> {
                     }
                     self.errors.push_back(message.clone());
                 }
-                if message["id"] == id && message.get("event").is_none() {
-                    answer = Some(message);
+                if message.get("event").is_none()
+                    && let Some(id) = message["id"].as_u64()
+                    && let Some(index) = id.checked_sub(first).and_then(|i| usize::try_from(i).ok())
+                    && let Some(slot) = answers.get_mut(index)
+                {
+                    *slot = message;
                 } else {
                     self.remember(message);
                 }
             }
-            if let Some(answer) = answer {
-                return Ok(answer);
+            if answers.iter().all(|answer| !answer.is_null()) {
+                return Ok(answers);
             }
-            if start.elapsed() >= DEADLINE {
-                return Err(format!("the game did not answer {request}").into());
+            if start.elapsed() >= deadline {
+                if requests == "await_edits" {
+                    return Err("timed out waiting for the thrum run watcher to finish its source scan and cooked publication".into());
+                }
+                return Err(format!("the game did not answer {requests}").into());
             }
-            thread::sleep(POLL);
+            match &self.running {
+                Some(Connection::Owned(game)) => game
+                    .tools
+                    .bridge
+                    .wait_for_reply("mcp", deadline.saturating_sub(start.elapsed())),
+                // While a watched build runs, avoid opening one HTTP
+                // connection per 12 ms for minutes on a busy machine.
+                _ if requests == "await_edits" && start.elapsed() > Duration::from_millis(300) => {
+                    thread::sleep(Duration::from_millis(45));
+                }
+                _ => thread::sleep(POLL),
+            }
         }
     }
 
@@ -299,7 +379,10 @@ impl<'a> Session<'a> {
             &command,
             None,
             self.environment,
-            |_, _, digest, _| Ok(json!({"success": true, "digest": digest, "findings": []})),
+            |cargo, output, _| {
+                let digest = crate::rules::check(cargo, output)?;
+                Ok(json!({"success": true, "digest": digest, "findings": []}))
+            },
         ) {
             Ok(result) => result,
             Err(error) => serde_json::from_str(&error.to_string()).unwrap_or_else(|_| {
@@ -323,6 +406,7 @@ impl<'a> Session<'a> {
         if self.running.is_some() {
             return Err("stop the current game before starting another".into());
         }
+        self.experiments = experiment::History::default();
         let target = input["target"].as_str().unwrap_or("offscreen");
         self.auto_reload = input["auto_reload"].as_bool().unwrap_or(false);
         if self.auto_reload
@@ -336,9 +420,7 @@ impl<'a> Session<'a> {
             );
         }
         if target == "attach" {
-            let address = input["tools_url"]
-                .as_str()
-                .ok_or("attach requires a loopback tools_url")?;
+            let address = attachment(self.game, input)?;
             let socket: std::net::SocketAddr = address
                 .trim_end_matches('/')
                 .strip_prefix("http://")
@@ -377,6 +459,7 @@ impl<'a> Session<'a> {
         };
         let mut command = GameCommand {
             mode,
+            web_debug_names: self.environment.web_debug_names,
             mcp: true,
             json: true,
             scene: input["scene"].as_str().map(str::to_owned),
@@ -448,7 +531,7 @@ impl<'a> Session<'a> {
                 &command,
                 None,
                 self.environment,
-                |cargo, path, digest, _| launch::agent_game(cargo, &command, path, digest),
+                |cargo, path, _| launch::agent_game(cargo, &command, path),
             )?;
             game.wait_for_link()?;
             game
@@ -494,6 +577,7 @@ impl<'a> Session<'a> {
     }
 
     fn close_running(&mut self) -> bool {
+        self.experiments = experiment::History::default();
         match self.running.take() {
             None => false,
             Some(Connection::Owned(_)) => true,
@@ -511,8 +595,7 @@ impl<'a> Session<'a> {
         self.events.push_back(message);
     }
 
-    fn poll(&mut self, request: Option<Value>) -> Result<VecDeque<Value>> {
-        let pending: Vec<_> = request.into_iter().collect();
+    fn poll(&mut self, pending: &[Value]) -> Result<VecDeque<Value>> {
         match self.running.as_mut().ok_or("start a game first")? {
             Connection::Owned(game) => {
                 if let Some(status) = game.exited()? {
@@ -525,7 +608,7 @@ impl<'a> Session<'a> {
                     .ok_or_else(|| "cannot open a dev link client".into())
             }
             Connection::Attached { socket, client } => {
-                poll_attached(*socket, client, &pending, false)
+                poll_attached(*socket, client, pending, false)
             }
         }
     }

@@ -164,7 +164,7 @@ fn promote_code(
 ) -> Result<Promotion> {
     if let Some(server) = &host.web {
         let built = warm::build(cargo, output, || {
-            super::web::Server::compile(cargo, &host.session, number)
+            super::web::Server::compile(cargo, &host.session, number, !command.web_debug_names)
         })?;
         let handoff = Instant::now();
         let reply = server.promote(&host.tools.bridge, cargo, &built.built, &built.pass)?;
@@ -372,6 +372,14 @@ pub(super) fn refusal(message: &str) -> Value {
             item["error"] = item["message"].clone();
             return item;
         }
+        if let Some(first) = item["findings"].as_array().and_then(|list| list.first())
+            && let Some(message) = first["message"].as_str()
+        {
+            let summary = message.to_owned();
+            item["error_code"] = first["code"].as_str().unwrap_or("reload-refused").into();
+            item["error"] = summary.into();
+            return item;
+        }
     }
     json!({"error":message,"error_code":"reload-refused"})
 }
@@ -388,6 +396,9 @@ impl AgentGame {
 
     pub(super) fn run_edits(mut self) -> Result<()> {
         use std::io::Write;
+        self.tools.bridge.watching();
+        let mut revision = 0_u64;
+        let mut latest = Value::Null;
         loop {
             if let Some(status) = self.exited()? {
                 return if status.success() {
@@ -399,14 +410,60 @@ impl AgentGame {
             if self.web.as_ref().is_some_and(super::web::Server::stopped) {
                 return Err("the game server stopped unexpectedly".into());
             }
+            // Only acknowledge clients present before this scan. The
+            // automatic watcher's promotion decision remains independent.
+            let waiting = self.tools.bridge.waiters();
             let live = self.live.as_mut().expect("watching a development game");
             let changed = live.changes.ready()?;
             if changed || (!live.changes.settling() && self.watch.published() > live.attempted) {
                 live.attempted = self.watch.published();
-                let result = self.reload();
-                let _reported = writeln!(std::io::stderr().lock(), "THRUM_RELOAD={result}");
+                latest = self.reload();
+                revision += 1;
+                let _reported = writeln!(std::io::stderr().lock(), "THRUM_RELOAD={latest}");
+                // A second save might have arrived during the build.
+                continue;
+            }
+            if !waiting.is_empty() && !live.changes.settling() {
+                // The cooker's filesystem notification may trail the save.
+                // Its ordinary publication will be seen on the next pass.
+                let settled = live.assets.synchronized(&self.watch).and_then(|_| {
+                    if latest.get("error").is_some() {
+                        Ok(())
+                    } else {
+                        live.changes.verify(&live.accepted)
+                    }
+                });
+                if self.watch.published() > live.attempted {
+                    continue;
+                }
+                let receipt = match settled {
+                    Ok(()) => &latest,
+                    Err(why) => &refusal(&why.to_string()),
+                };
+                self.tools
+                    .bridge
+                    .publish(waiting, &json!({"revision":revision,"receipt":receipt}));
             }
             thread::sleep(Duration::from_millis(45));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::refusal;
+    use serde_json::json;
+
+    #[test]
+    fn reload_keeps_compiler_findings_addressable() {
+        let checked = json!({"success": false, "findings": [
+            {"code":"E0425","message":"unknown brake","span":{"file":"rules.rs","line":68}},
+            {"code":"E0282","message":"type needed"}
+        ]});
+        let result = refusal(&checked.to_string());
+        assert_eq!(result["error"], "unknown brake");
+        assert_eq!(result["error_code"], "E0425");
+        assert_eq!(result["findings"], checked["findings"]);
+        assert_eq!(refusal("other failure")["error"], "other failure");
     }
 }

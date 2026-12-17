@@ -7,7 +7,13 @@ Use `thrum check` to validate startup and the rules. Use `thrum run` on macOS an
 `thrum run --web` for Chrome. The tool cooks the assets and writes `src/art.rs`.
 
 Use `thrum mcp` to start a solo game with `{"target":"offscreen"}`. Step to a useful tick.
-After saving, call `reload` and inspect `world`, `tick` and `reason` before using old IDs.
+To compare a turn, call `experiment` with `{"frames":[0,3,6],"actions":[{"map":"Pilot","field":"steer","edit":{"kind":"steer","x":1},"ticks":6}]}`,
+using your game's action names. It returns submitted pictures and rewinds the paused world.
+Save a change, then call `experiment` with `{"pairs":true}` for both versions or `{}` for the new pictures.
+Use `{"frames":[0]}` for a still. Keep the winning change in source.
+To use the automatic watcher in `thrum run`, start with `{"target":"attach"}` in this folder and pause first.
+
+For a manual check in an owned session, call `reload` and inspect `world`, `tick` and `reason` before using old IDs.
 Step once for a new rule to act, or call `picture` immediately for a visual edit.
 Set `"auto_reload":true` at start to check for saves before each step and picture.
 

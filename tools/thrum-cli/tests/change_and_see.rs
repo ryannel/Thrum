@@ -38,14 +38,19 @@ impl Agent {
             stdout,
         }
     }
-    fn call(&mut self, tool: &str, args: &Value) -> Value {
+    fn response(&mut self, tool: &str, args: &Value) -> Value {
         let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":tool,"arguments":args}});
         writeln!(self.child.stdin.as_mut().expect("MCP stdin"), "{request}")
             .expect("write MCP request");
         let mut line = String::new();
         self.stdout.read_line(&mut line).expect("read MCP response");
-        let reply: Value = serde_json::from_str(&line).expect("JSON response");
-        let result = reply["result"]["structuredContent"].clone();
+        let mut reply: Value = serde_json::from_str(&line).expect("JSON response");
+        reply["result"].take()
+    }
+
+    fn call(&mut self, tool: &str, args: &Value) -> Value {
+        let reply = self.response(tool, args);
+        let result = reply["structuredContent"].clone();
         assert!(
             !result.is_null() || tool == "check",
             "no structured response to {tool}: {reply}"
@@ -457,6 +462,7 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
         let mut visible = None;
         let mut recording = "start";
         let mut submission = 0;
+        let mut tick = 19_u64;
         let mut shader_seen = false;
         let store = AssetStore::new(base.join("target/sdk/game/store"));
         while game.read_line(&mut line).unwrap_or_default() > 0 {
@@ -507,11 +513,38 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
                     json!({"kept_world":true})
                 }
                 "trace_recording" => json!({"fragment":"exported recording", "complete":true}),
-                "trace_prepare" => json!({"tick":18}),
-                "trace_commit" => json!({"tick":19,"shader_seen":shader_seen,"screen":{}}),
+                "trace_prepare" => {
+                    tick = 18;
+                    json!({"tick":tick})
+                }
+                "trace_commit" => {
+                    tick = 19;
+                    json!({"tick":tick,"shader_seen":shader_seen,"screen":{}})
+                }
+                "mark" => json!({"digest":"00aa","mark":"turn","limit":120}),
+                "step" => {
+                    tick += message["ticks"].as_u64().expect("step count");
+                    Value::Null
+                }
+                "rewind" => {
+                    assert_eq!(message["mark"], "turn");
+                    tick = 19;
+                    json!({"digest":"00aa"})
+                }
+                "resource" if message["name"] == "Helm" => json!({"at":tick}),
+                "resource" => {
+                    writeln!(
+                        game.get_mut(),
+                        "{}",
+                        json!({"id":id,"tick":tick,"error":"unknown resource"})
+                    )
+                    .expect("send refused read");
+                    line.clear();
+                    continue;
+                }
                 "picture" => {
                     submission += 1;
-                    fixture_picture(submission)
+                    fixture_picture(submission, tick)
                 }
                 "reload_shader" => {
                     shader_seen = true;
@@ -528,7 +561,7 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
             writeln!(
                 game.get_mut(),
                 "{}",
-                json!({"id":id,"tick":19,"result":result})
+                json!({"id":id,"tick":tick,"result":result})
             )
             .expect("send response");
             line.clear();
@@ -537,13 +570,13 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
 }
 
 #[cfg(target_os = "macos")]
-fn fixture_picture(submission: u64) -> Value {
+fn fixture_picture(submission: u64, tick: u64) -> Value {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     let mut buffer = std::io::Cursor::new(Vec::new());
     image::RgbaImage::new(1, 1)
         .write_to(&mut buffer, image::ImageFormat::Png)
         .expect("encode a one-pixel CPU fixture");
-    json!({"submission":submission,"extent":[1,1],"newer_tick":17+submission,
+    json!({"submission":submission,"extent":[1,1],"newer_tick":tick,
         "fraction":1.0,"device_generation":1,"png":STANDARD.encode(buffer.into_inner())})
 }
 
@@ -674,6 +707,119 @@ fn saved_trace_names_the_failed_build_even_without_cargo_output() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn attach_waits_for_a_live_link_and_leaves_the_owner_running() {
+    let mut observer = Agent::new();
+    let timeout = observer.response("start", &json!({"target":"attach","wait_ms":1}));
+    assert_eq!(timeout["isError"], true, "{timeout}");
+    assert!(
+        timeout["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("thrum run")
+    );
+    let invalid = observer.response("start", &json!({"target":"attach","wait_ms":120_001}));
+    assert_eq!(invalid["isError"], true, "{invalid}");
+
+    let mut owner = Agent::new();
+    use_test_host(&owner.game.0);
+    let peer = cpu_peer(&owner.game.0);
+    let started = owner.call("start", &json!({"target":"offscreen"}));
+    let marker = observer.game.0.join("target/.thrum-tools");
+    let address = fs::read(owner.game.0.join("target/.thrum-tools")).unwrap();
+    let writer = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(40));
+        fs::write(marker, address).expect("publish the game address");
+    });
+    let attached = observer.call("start", &json!({"target":"attach","wait_ms":5000}));
+    writer.join().unwrap();
+    assert_eq!(attached["tools"], started["tools"]);
+    assert_eq!(attached["status"]["tick"], 19);
+    // This game belongs to another MCP client. There is no watcher and
+    // attaching must not turn a wait into a build.
+    let refused = observer.response("experiment", &json!({}));
+    assert_eq!(refused["isError"], true);
+    assert_eq!(owner.count("build"), 1);
+    observer.call("stop", &json!({}));
+    assert_eq!(owner.call("status", &json!({}))["tick"], 19);
+    owner.call("stop", &json!({}));
+    peer.join().unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn native_start_checks_the_library_before_publishing_a_receipt_or_starting_the_game() {
+    let mut agent = Agent::new();
+    let dir = agent.game.0.clone();
+    use_test_host(&dir);
+    fs::write(dir.join("bad-start"), "").unwrap();
+    let reply = agent.response("start", &json!({"target":"offscreen"}));
+    assert_eq!(reply["isError"], true, "{reply}");
+    assert!(
+        reply["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("startup conflict"),
+        "{reply}"
+    );
+    let candidate: Value =
+        serde_json::from_slice(&fs::read(dir.join("preflight")).unwrap()).unwrap();
+    let receipts = dir.join("target/checked-rules");
+    let key = candidate["proof"].as_str().unwrap();
+    let digest = candidate["digest"].as_str().unwrap();
+    assert_eq!(
+        fs::read_to_string(receipts.join("isolated").join(key)).unwrap(),
+        digest
+    );
+    assert!(!receipts.join(digest).exists());
+    assert!(!dir.join("host-address").exists());
+    assert_eq!(agent.count("build"), 1);
+    assert_eq!(agent.count("rustc"), 0);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn experiment_rewinds_after_a_refused_read_and_keeps_the_pinned_comparison() {
+    let mut agent = Agent::new();
+    let dir = agent.game.0.clone();
+    use_test_host(&dir);
+    let peer = cpu_peer(&dir);
+    agent.call("start", &json!({"target":"offscreen"}));
+    let plan = json!({"frames":[0,3],"label":"stock","read":{"resource":"Helm"},"pin":true});
+    let before = agent.call("experiment", &plan);
+    assert_eq!(before["samples"][1]["state"]["at"], 22, "{before}");
+    let failed = agent.call(
+        "experiment",
+        &json!({"frames":[2],"read":{"resource":"missing"}}),
+    );
+    assert_eq!(failed["error"], "unknown resource", "{failed}");
+    assert_eq!(agent.call("status", &json!({}))["tick"], 19);
+    fs::write(dir.join("broken-compile"), "").unwrap();
+    fs::write(
+        dir.join("src/lib.rs"),
+        "mod rules {}\nfn draw(){unknown();}",
+    )
+    .unwrap();
+    let bad = agent.response("experiment", &json!({}));
+    assert_eq!(bad["isError"], true);
+    assert_eq!(bad["structuredContent"]["running"]["tick"], 19, "{bad}");
+    assert_eq!(bad["content"][1]["type"], "image");
+    fs::remove_file(dir.join("broken-compile")).unwrap();
+    fs::write(dir.join("src/lib.rs"), "mod rules {}\nfn draw(){}").unwrap();
+    let fixed = agent.response("experiment", &json!({"pairs":true}));
+    assert_eq!(fixed["isError"], false, "{fixed}");
+    assert_eq!(fixed["content"].as_array().unwrap().len(), 5);
+    let report = &fixed["structuredContent"];
+    assert_eq!(report["comparison"]["label"], "stock");
+    assert_eq!(report["samples"][1]["previous_state"]["at"], 22);
+    assert_eq!(report["samples"][1]["state"]["at"], 22);
+    assert_eq!(report["reload"]["compiled_units"], 1);
+    assert_eq!(agent.call("status", &json!({}))["tick"], 19);
+    agent.call("stop", &json!({}));
+    peer.join().unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
     let mut agent = Agent::new();
     let dir = agent.game.0.clone();
@@ -691,7 +837,16 @@ fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
     let initial_checks = agent.count("clippy");
     let initial_builds = agent.count("build");
     let initial_probes = agent.count("rustc");
-    assert_eq!((initial_checks, initial_builds, initial_probes), (1, 1, 1));
+    assert_eq!((initial_checks, initial_builds, initial_probes), (1, 1, 0));
+    let candidate: Value =
+        serde_json::from_slice(&fs::read(dir.join("preflight")).unwrap()).unwrap();
+    let digest = candidate["digest"].as_str().unwrap();
+    assert_eq!(
+        fs::read_to_string(dir.join("target/checked-rules").join(digest))
+            .unwrap()
+            .trim(),
+        digest
+    );
     let reload = |agent: &mut Agent| agent.call("reload", &json!({}));
     let alive = |agent: &mut Agent| {
         let state = agent.call("status", &json!({}));

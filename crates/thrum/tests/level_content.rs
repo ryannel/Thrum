@@ -51,6 +51,34 @@ fn diagnostic(result: Result<thrum::TestGame>, code: &str, parts: &[&str]) {
 struct Enemy {
     speed: Num,
 }
+
+#[test]
+fn out_of_order_fixtures_bind_by_name_and_refuse_a_duplicate_at_its_source() -> Result {
+    let setup = || {
+        description()
+            .test_setup()
+            .with_content("wing-2", Enemy { speed: num(3.0) })
+            .with_content("wing", Enemy { speed: num(1.0) })
+            .with_content("wing-1", Enemy { speed: num(2.0) })
+    };
+    let mut game = setup().start()?;
+    game.run(|enemies: Content<'_, Enemy>| {
+        assert_eq!(enemies.iter().len(), 3);
+        for ((id, enemy), name) in enemies.iter().zip(["wing", "wing-1", "wing-2"]) {
+            assert_eq!(enemies.find(name), Some(id));
+            assert_eq!(enemies.get(id).speed, enemy.speed);
+        }
+    })?;
+    diagnostic(
+        setup()
+            .with_content("wing-1", Enemy { speed: num(4.0) })
+            .start(),
+        "T0600",
+        &["fixture wing-1", "duplicate record name"],
+    );
+    Ok(())
+}
+
 #[derive(Content)]
 #[content(validate = has_enemy)]
 struct EnemyLevel {

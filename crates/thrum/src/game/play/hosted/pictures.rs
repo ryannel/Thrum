@@ -1,6 +1,9 @@
 use std::{collections::VecDeque, sync::Mutex};
 
-use image::ImageEncoder as _;
+use image::{
+    ImageEncoder as _,
+    codecs::png::{CompressionType, FilterType, PngEncoder},
+};
 use serde_json::{Value, json};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
@@ -62,21 +65,7 @@ pub(super) fn receive(
             } else {
                 image.source.tick
             };
-            let mut png = Vec::new();
-            image::codecs::png::PngEncoder::new(&mut png)
-                .write_image(
-                    &image.rgba,
-                    image.extent[0],
-                    image.extent[1],
-                    image::ExtendedColorType::Rgba8,
-                )
-                .map_err(|error| invalid(error.to_string()))?;
-            // Reserve room in the dev link's bounded message for metadata and framing.
-            if png.len() > 5 * 1024 * 1024 {
-                return Err(invalid(
-                    "the submitted PNG exceeds the dev link limit".into(),
-                ));
-            }
+            let png = submitted_png(&image.rgba, image.extent)?;
             Ok(json!({
                 "submission": image.sample.submission_order,
                 "device_generation": image.device_generation,
@@ -93,6 +82,31 @@ pub(super) fn receive(
     if pictures.request == Some(id) {
         pictures.reply = Some((id, result));
     }
+}
+
+// Trying every row filter on every pixel dominates a debug capture of a
+// flat-colour game. Keep adaptive compression for pictures which would
+// otherwise no longer fit on the link. Both paths encode the same RGBA.
+fn submitted_png(rgba: &[u8], [width, height]: [u32; 2]) -> crate::Result<Vec<u8>> {
+    let mut png = Vec::new();
+    // The fast RLE encoder cannot exploit repeated four-byte colours on
+    // unfiltered rows. Level 1 matches repeated pixels across each scanline.
+    for (compression, filter) in [
+        (CompressionType::Level(1), FilterType::NoFilter),
+        (CompressionType::Fast, FilterType::Adaptive),
+    ] {
+        png.clear();
+        PngEncoder::new_with_quality(&mut png, compression, filter)
+            .write_image(rgba, width, height, image::ExtendedColorType::Rgba8)
+            .map_err(|error| crate::Error::invalid("dev picture", error.to_string()))?;
+        if png.len() <= 5 * 1024 * 1024 {
+            return Ok(png);
+        }
+    }
+    Err(crate::Error::invalid(
+        "dev picture",
+        "the submitted PNG exceeds the dev link limit",
+    ))
 }
 
 // The dev feature adds no native dependency. The wire only needs the
@@ -123,7 +137,18 @@ fn encode_base64(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::encode_base64;
+    use super::{encode_base64, submitted_png};
+
+    #[test]
+    fn submitted_picture_preserves_pixels_including_transparent_rgb() {
+        let rgba = [0, 2, 4, 0, 4, 7, 0, 255, 0, 2, 4, 0, 83, 54, 7, 32];
+        let png = submitted_png(&rgba, [2, 2]).unwrap();
+        let image = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert_eq!(image.dimensions(), (2, 2));
+        assert_eq!(image.into_raw(), rgba);
+        let sea = [27, 55, 79, 255].repeat(960 * 540);
+        assert!(submitted_png(&sea, [960, 540]).unwrap().len() < 64 * 1024);
+    }
 
     #[test]
     fn png_wire_encoding_keeps_the_standard_alphabet_and_padding() {

@@ -68,9 +68,8 @@ pub(super) struct MacParts {
     pub(super) units: Vec<String>,
 }
 
-pub(super) fn supported(cargo: &Cargo<'_>, dev: bool) -> bool {
+pub(super) fn supported(cargo: &Cargo<'_>) -> bool {
     cfg!(target_os = "macos")
-        && dev
         && cargo.game["targets"]
             .as_array()
             .into_iter()
@@ -431,7 +430,9 @@ pub(super) fn preflight(
     parts: &MacParts,
     pass: &serde_json::Value,
 ) -> Result<()> {
-    let output = Command::new(&parts.host)
+    let mut check = Command::new(&parts.host);
+    cargo.assets.apply(&mut check);
+    let output = check
         .current_dir(cargo.directory)
         .env("THRUM_DEV_GAME_DYLIB", &parts.game_dylib)
         .arg("--thrum-check-candidate")

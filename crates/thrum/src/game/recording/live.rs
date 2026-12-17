@@ -22,6 +22,14 @@ pub(in crate::game) struct Live {
     previous: Option<Recording>,
     observations: usize,
     transfer: Option<(u64, String)>,
+    mark: Option<Mark>,
+}
+
+struct Mark {
+    tick: u64,
+    digest: u64,
+    observations: usize,
+    pending: Vec<super::super::screen_events::Observation>,
 }
 
 fn unavailable() -> Error {
@@ -34,6 +42,138 @@ fn unavailable() -> Error {
 }
 
 impl TestGame {
+    // Marks are cursors in the existing undo window. No copy of the world,
+    // new recording format or host replacement is involved. A reload starts
+    // another recording and therefore retires its predecessor's mark.
+    fn rewindable(&self) -> Result<usize> {
+        #[cfg(feature = "multiplayer")]
+        if !matches!(self.dev_access, super::super::dev::Access::Solo)
+            || self.match_screen.is_some()
+        {
+            return Err(Error::invalid("rewind", "a match cannot rewind"));
+        }
+        #[cfg(all(feature = "play", target_os = "macos"))]
+        if self.recorded_file.is_some() {
+            return Err(Error::invalid("rewind", "cannot rewind a live recording"));
+        }
+        if self.trace_live.is_none() || self.playback.is_some() || self.replay_finished {
+            return Err(Error::invalid("rewind", "start a solo development game"));
+        }
+        if !self.authority.state.paused() || self.inputs.pause.is_some() {
+            return Err(Error::invalid(
+                "rewind",
+                "pause before marking or rewinding",
+            ));
+        }
+        self.storage.check_rewind()?;
+        if !self.captures.is_empty() {
+            return Err(Error::invalid(
+                "rewind",
+                "a game with save callbacks cannot rewind through the dev link",
+            ));
+        }
+        Ok(self.history_ticks.get().min(120))
+    }
+
+    pub(in crate::game) fn dev_mark(&mut self) -> Result<Value> {
+        let limit = self.rewindable()?;
+        if self.recording.is_none()
+            || !self.pending_commands.is_empty()
+            || !self.screen.outbox.get_mut().is_empty()
+            || !self.screen.replies.get_mut().is_empty()
+            || self.screen.requested_pause.get().is_some()
+            || self.screen.requested_scene.get_mut().is_some()
+            || self.screen.requested_restore.get_mut().is_some()
+        {
+            return Err(Error::invalid(
+                "mark",
+                "finish queued screen commands and check that input retention is active",
+            ));
+        }
+        if self.dev_link.as_ref().is_some_and(|link| {
+            !link.actions.is_empty() || !link.pending_actions.is_empty() || link.picture.is_some()
+        }) {
+            return Err(Error::invalid(
+                "mark",
+                "finish the picture or release controls and step once before marking",
+            ));
+        }
+        let tick = self.committed_tick();
+        let digest = self.digest();
+        let live = self.trace_live.as_mut().expect("checked solo session");
+        live.mark = Some(Mark {
+            tick,
+            digest,
+            observations: live.observations,
+            // These observations belong to the approach. The next commit
+            // will take them, so retain the bounded pending prefix only.
+            pending: self.screen_events.clone(),
+        });
+        Ok(
+            json!({"mark":format!("{tick}-{digest:016x}"),"digest":format!("{digest:016x}"),"limit":limit}),
+        )
+    }
+
+    pub(in crate::game) fn dev_rewind(&mut self, mark: Option<&str>) -> Result<Value> {
+        let limit = self.rewindable()?;
+        let &Mark {
+            tick,
+            digest,
+            observations,
+            ..
+        } = self
+            .trace_live
+            .as_ref()
+            .and_then(|live| live.mark.as_ref())
+            .ok_or_else(|| {
+                Error::invalid(
+                    "rewind",
+                    "mark a paused tick after the last launch or reload",
+                )
+            })?;
+        if mark.is_some_and(|key| key != format!("{tick}-{digest:016x}")) {
+            return Err(Error::invalid("rewind", "the paused mark changed"));
+        }
+        let span = self
+            .committed_tick()
+            .checked_sub(tick)
+            .and_then(|ticks| usize::try_from(ticks).ok())
+            .filter(|&ticks| ticks <= limit)
+            .ok_or_else(|| Error::invalid("rewind", "the mark is outside the rewind window"))?;
+        self.rewind(span)?;
+        if let Some(link) = &mut self.dev_link {
+            link.actions.clear();
+            link.pending_actions.clear();
+        }
+        self.screen.outbox.get_mut().clear();
+        self.screen.replies.get_mut().clear();
+        self.screen.requested_pause.set(None);
+        let live = self.trace_live.as_mut().expect("checked solo session");
+        self.screen_events
+            .clone_from(&live.mark.as_ref().expect("checked mark").pending);
+        // A step can rotate the live recording across this mark. Restore
+        // the prior segment when it contains ticks on the discarded branch.
+        if live
+            .previous
+            .as_ref()
+            .is_some_and(|run| run.0.ticks.last().is_some_and(|last| last.tick > tick))
+        {
+            self.recording = live.previous.take();
+            if let Some(recording) = &mut self.recording {
+                recording.truncate(tick);
+            }
+        }
+        live.observations = observations;
+        live.transfer = None;
+        if self.committed_tick() != tick || self.digest() != digest {
+            return Err(Error::invalid(
+                "rewind",
+                "restored world does not match the marked tick and digest",
+            ));
+        }
+        Ok(json!({"digest":format!("{digest:016x}"),"rewound":span}))
+    }
+
     /// This is distinct from a game author's TestGame::start_recording.
     /// The file writer (if requested) still receives every commit, unchanged.
     pub(in crate::game) fn retain_inputs(&mut self) -> Result {
@@ -71,6 +211,18 @@ impl TestGame {
             })
         });
         let live = self.trace_live.as_mut().expect("retaining");
+        // A second rotation can evict the mark even within 120 ticks
+        // under a flood of screen events. Never rewind into a trace gap.
+        if let Some(mark) = &live.mark
+            && let Some(previous) = &live.previous
+            && previous
+                .0
+                .ticks
+                .last()
+                .is_some_and(|last| last.tick > mark.tick)
+        {
+            live.mark = None;
+        }
         live.previous = std::mem::replace(&mut self.recording, next);
         live.observations = 0;
         // A stream still needs the ordinary capture path even if the image
@@ -287,6 +439,54 @@ mod active_assets {
 
 #[cfg(test)]
 mod retention {
+    #[test]
+    fn a_paused_mark_restores_the_same_branch_across_recording_rotation() -> crate::Result {
+        use crate::{Game, RulesModule, Scene};
+        let game = || {
+            Game::new("Time")
+                .add(RulesModule::declared(
+                    module_path!(),
+                    "crate::game::recording::live::retention",
+                    Some("time"),
+                    None,
+                    (None, None, "thrum", None),
+                ))
+                .scene(|_: &mut Scene| {})
+        };
+        let mut live = game().test()?;
+        live.retain_inputs()?;
+        assert!(live.dev_mark().is_err());
+        live.pause();
+        live.step()?;
+        assert!(live.dev_rewind(None).is_err());
+        live.screen.requested_pause.set(Some(false));
+        assert!(live.dev_mark().is_err());
+        live.screen.requested_pause.set(None);
+        live.observe_input(|| crate::game::screen_events::ScreenEvent::Hover([1., 2.]));
+        let mark = live.dev_mark()?;
+        let before = live.digest();
+        live.trace_live.as_mut().unwrap().observations = super::MAX_OBSERVATIONS;
+        live.step_ticks(3)?;
+        let after = live.digest();
+        live.observe_input(|| crate::game::screen_events::ScreenEvent::Hover([3., 4.]));
+        assert!(live.dev_rewind(Some("another mark")).is_err());
+        assert_eq!(live.digest(), after);
+        assert_eq!(live.dev_rewind(mark["mark"].as_str())?["rewound"], 3);
+        assert_eq!(live.retained_range(), Some((1, 1)));
+        assert_eq!(live.screen_events.len(), 1);
+        assert_eq!(
+            live.screen_events[0].event,
+            crate::game::screen_events::ScreenEvent::Hover([1., 2.])
+        );
+        assert_eq!(live.digest(), before);
+        assert!(live.recording_fragment(2, 0).is_err());
+        live.step_ticks(3)?;
+        assert_eq!(live.digest(), after);
+        let run = live.finish_recording().unwrap();
+        assert_eq!(game().play_run(run)?.digest(), after);
+        Ok(())
+    }
+
     #[cfg(all(
         feature = "ui",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
