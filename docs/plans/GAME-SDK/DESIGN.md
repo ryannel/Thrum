@@ -8969,7 +8969,12 @@ stay intact across four rungs:
    `SpriteSample { color, uv, tint, world_xy }` (ruling 19); when 3D scenes (`Camera3d` and `Model`) land in
    WP4, 3D scenes dispatch `Scene::shader` to `COOKED-DRAW`'s `MaterialReload` (`cooked_surface`). `thrum check`
    validates every `ShaderAsset` against its scene prelude with `naga` before launch, and `reload_shader`
-   promotes edits at a frame boundary with zero Rust rebuild. Because a shader hook runs only during frame
+   promotes edits at a frame boundary with zero Rust rebuild. Only retained world slots use the hook.
+   The first Metal picture showed the background and camera bars being shaded as well. A specialization
+   constant in the optional pipeline identifies the existing boundary between world slots and per-frame
+   paint, independently of paint order. The built-in pass stays unchanged. After a rejected GPU swap,
+   module compilation spans locate the error in the original file and exclude the SpriteSample prelude.
+   Because a shader hook runs only during frame
    extraction/rendering, rules cannot read it and D1 world digests cannot drift.
 6. **Windowless and windowed `thrum mcp` parity.** `thrum mcp` keeps an `Edits` watcher on the started game's
    directory (`offscreen`, `mac-metal` or `chrome-webgpu`) and exposes a `reload` tool (also triggered

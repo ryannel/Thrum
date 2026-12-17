@@ -194,11 +194,19 @@ fn verify_hook(
         2,
     );
     config.set_shaders(vec![hook("brga"), hook("gbra")]);
-    let scene = fixture::Scene::new(vec![row(0, 4.0, 0, 1.0)], 1);
+    config.world_capacity = 1;
+    let mut scene = fixture::Scene::new(vec![row(0, -4.0, 0, 1.0)], 1);
+    scene.world_rows = vec![(0, 1, 1, row(0, 4.0, 0, 1.0))];
     let mut host = fixture::configured_host(caps, queue, EXTENT, scene, config);
     let verify = |host: &mut fixture::Host, slot: Option<usize>, expected: [u8; 4]| {
         host.continuous_source_mut().shader = slot;
         let image = fixture::capture(host, device, EXTENT, CaptureSource::Sdr);
+        let frame = (7 * 48 + 21) * 4;
+        assert_eq!(
+            &image.rgba[frame..frame + 4],
+            &COLORS[0],
+            "frame paint must keep its own colour"
+        );
         let at = (7 * 48 + 29) * 4;
         assert_eq!(&image.rgba[at..at + 4], &expected);
     };

@@ -189,7 +189,8 @@ enum PreviousPose {
 }
 
 impl SpriteSink<'_> {
-    /// Select the scene's optional fragment hook for this publication.
+    /// Select the scene's optional fragment hook for retained world sprites.
+    /// Per-frame paint uses the built-in colour.
     /// No slot or an unknown slot uses the built-in shader.
     pub fn shader(&mut self, slot: Option<usize>) {
         self.world.shader = slot.filter(|i| *i < self.scene.shaders.len());

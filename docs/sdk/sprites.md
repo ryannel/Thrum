@@ -55,7 +55,9 @@ fn play(scene: &mut Scene) {
 
 `color` is the pass's premultiplied linear colour, including the sprite tint. Return a
 premultiplied linear `vec4<f32>`. The other inputs are `uv` in the frame, `tint` as a
-`vec4<f32>`, and `world_xy` at this fragment. The interface keeps its own paint.
+`vec4<f32>`, and `world_xy` at this fragment. The hook shades the retained
+world sprites, tiles and shapes. Per-frame paint such as the background,
+camera bars and interface keeps its own colours.
 The hook can use helper functions and constants. It cannot add bindings, globals, overrides
 or entry points.
 

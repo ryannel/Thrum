@@ -230,10 +230,7 @@ impl SpritePass {
         );
         let hooks = (!scene.shaders.is_empty()).then(|| {
             Box::new(super::hook::Pipelines::prepare(
-                device,
-                format,
-                label,
-                &scene.shaders,
+                device, format, label, scene,
             ))
         });
         let pipeline = hooks.as_ref().map_or_else(
@@ -272,7 +269,7 @@ impl SpritePass {
         format: wgpu::TextureFormat,
         label: &str,
     ) -> wgpu::RenderPipeline {
-        Self::hook_pipeline(device, format, label, None, None)
+        Self::hook_pipeline(device, format, label, None, None).0
     }
 
     pub(super) fn hook_pipeline(
@@ -280,13 +277,19 @@ impl SpritePass {
         format: wgpu::TextureFormat,
         label: &str,
         layout: Option<&wgpu::PipelineLayout>,
-        hook: Option<&super::SpriteShader>,
-    ) -> wgpu::RenderPipeline {
+        hook: Option<(&super::SpriteShader, u32)>,
+    ) -> (
+        wgpu::RenderPipeline,
+        crate::runtime::PipelineInput<wgpu::ShaderModule>,
+    ) {
         let shader = hook.map_or_else(
             || crate::shaders::Shader::Sprite.compile(device, label),
-            |hook| crate::shaders::compile_sprite_hook(device, label, hook),
+            |(hook, _)| crate::shaders::compile_sprite_hook(device, label, hook),
         );
-        device.render(&wgpu::RenderPipelineDescriptor {
+        // Retained world slots precede the per-frame rows even when their
+        // draw order interleaves. Specialize only the optional hook pipeline.
+        let constants = hook.map(|(_, slots)| ("thrum_world_slots", f64::from(slots)));
+        let pipeline = device.render(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout,
             vertex: wgpu::VertexState {
@@ -308,7 +311,10 @@ impl SpritePass {
                 } else {
                     "fragment"
                 }),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants: constants.as_slice(),
+                    ..Default::default()
+                },
                 targets: &[Some(wgpu::ColorTargetState {
                     format,
                     blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
@@ -317,7 +323,8 @@ impl SpritePass {
             }),
             multiview_mask: None,
             cache: None,
-        })
+        });
+        (pipeline, shader)
     }
 
     pub(super) fn forget_world_source(&mut self) {
