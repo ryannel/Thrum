@@ -391,8 +391,11 @@ fn link_game_dylib(
         .args([
             "--crate-name",
             &format!("thrum_reload_game_{generation}"),
+            // The host looks up one C entry point. Nothing links against
+            // this generation as a Rust crate. Keep the engine dynamic but
+            // leave Rust metadata and private exports out of the game image.
             "--crate-type",
-            "dylib",
+            "cdylib",
             "--edition",
             "2024",
             "-C",

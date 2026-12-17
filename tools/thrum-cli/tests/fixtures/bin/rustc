@@ -1,9 +1,11 @@
 #!/bin/sh
 if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
     previous=
+    kind=
     output=
     for item in "$@"; do
         if [ "$previous" = -o ]; then output=$item; fi
+        if [ "$previous" = --crate-type ]; then kind=$item; fi
         previous=$item
     done
     case "$output" in
@@ -30,7 +32,9 @@ exit 1
 HOST
             /bin/chmod +x "$output"
             exit 0 ;;
-        *.dylib) : >"$output"; exit 0 ;;
+        *.dylib)
+            [ "$kind" = cdylib ] || { echo "expected a C entry library" >&2; exit 1; }
+            : >"$output"; exit 0 ;;
     esac
 fi
 

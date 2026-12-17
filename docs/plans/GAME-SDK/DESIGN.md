@@ -9008,6 +9008,12 @@ stay intact across four rungs:
    and a fresh router. Data-only edits also reset the submitted layout and input routing while
    retaining the window metrics and the prepared font and sheets on both platforms. The first
    submitted layout determines how the shell routes subsequent input.
+   The Mac host looks up a single C entry in the game library. Keep the shared Rust engine
+   as a `dylib`, and link each game shim as a `cdylib`. No later compilation consumes that
+   shim as a Rust crate. In the 2D fixture this reduced the retained file from 1.95 to 1.56 MB
+   and saved a median 64 ms per paired link and startup check. The time to load a new file
+   still varies with system load. In a slow interval 1,213 of 1,214 samples inside
+   `dlopen` were in the system call to map the new library.
    A rule edit once spent 8.5 seconds handing over a world after a 4.1-second build.
    A compatible library can reuse the prepared 2D scene when the entity and slot capacities,
    UI presence, store, sheet order and shader sources still match. Install the new catalog,
