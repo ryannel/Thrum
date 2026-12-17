@@ -1,9 +1,13 @@
 """Receipt and tick admission for the weather comparison runner."""
 import copy
+import json
+from pathlib import Path
+from unittest.mock import patch
 import struct
 import unittest
 
 from weather_battery import check_ticks, meter, select
+from weather_review import compare, page
 
 
 class WeatherTests(unittest.TestCase):
@@ -55,6 +59,38 @@ class WeatherTests(unittest.TestCase):
         self.submitted['omissions'] = 1
         with self.assertRaisesRegex(ValueError, 'incomplete'):
             check_ticks(self.take, self.submitted, self.log)
+
+    def test_exposure_cannot_repeat_an_old_serial_at_a_new_tick(self):
+        frames = self.submitted['frames']
+        for i, frame in enumerate(frames):
+            frame['exposure_words'][5:7] = [*struct.unpack('<2I', struct.pack('<Q', 2**32 - 2 + i))]
+        check_ticks(self.take, self.submitted, self.log)
+        frames[2]['exposure_words'] = frames[1]['exposure_words']
+        with self.assertRaisesRegex(ValueError, 'exposure serial'):
+            check_ticks(self.take, self.submitted, self.log)
+
+    def test_review_uses_matching_frames_and_escapes_the_scene_record(self):
+        self.take.update(commit='1256789abc', fps=20, extent=[960, 540], quality='high')
+        station = dict(direct_fraction=1, local=[0, 0, 0.3], point_m=[0, 17, 0],
+                       cloud_tau_to_eye=0, ranges_m=[[[100, 210]], [], []])
+        self.log.update(forcing={'example': '</script>'})
+        for row in self.log['samples']:
+            row.update(eye=station, near=station, shoulder=station, far=station,
+                       age_s=row['tick'], sun={'elevation_deg': 0})
+        native = dict(survey=self.log, path=Path('.'), take=self.take, meters=[(0, 4)] * 4)
+        pair = dict(metal=native, chrome=copy.deepcopy(native))
+        rows = [([5, 6, 12, 12], [0, 1, 6, 0]), ([5, 11, 12, 11], [0, 6, 1, 1])]
+        with patch('weather_review.light_changes', side_effect=rows):
+            shot = compare({'passage': 'closing'}, pair)
+        self.assertEqual((shot['jumps'], shot['disparity']), ([2, 1], 1))
+        self.assertEqual(shot['rows'][1][3], [1, 0.3, 17, 1, [[[100, 210]], [], []]])
+        html = page([shot])
+        self.assertEqual(html.count('</script>'), 1)
+        payload = html.split('const shots = ', 1)[1].splitlines()[0].removesuffix(';')
+        self.assertEqual(json.loads(payload), [shot])
+        self.log['samples'].pop()
+        with self.assertRaisesRegex(ValueError, 'inconsistent survey'):
+            compare({'passage': 'closing'}, pair)
 
     def test_deferral_counts_attempts_without_changing_the_comparison(self):
         self.take['target'] = 'chrome'

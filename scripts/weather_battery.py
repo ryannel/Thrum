@@ -9,6 +9,7 @@ import struct
 import subprocess
 
 from capture_weather import ROOT, record
+from weather_review import compare, write_review
 
 SURVEY = ['cargo', 'run', '--quiet', '--release', '--locked', '--offline',
           '-p', 'water-scene', '--example', 'weather_survey', '--']
@@ -57,8 +58,14 @@ def check_ticks(take, submitted, log):
     if any(f['tick'] != i * step or f['submission'] != frames[0]['submission'] + i
            for i, f in enumerate(frames)):
         raise ValueError('non-consecutive clock or submission')
+    previous = None
     for frame in frames:
         meter(frame)
+        lo, hi = frame['exposure_words'][5:7]
+        serial = lo + (hi << 32)
+        if previous is not None and serial != previous + 1:
+            raise ValueError(f"non-consecutive exposure serial at tick {frame['tick']}")
+        previous = serial
     expected = list(range(0, frames[-1]['tick'], log['stride'])) + [frames[-1]['tick']]
     if (log['passage'] != take['passage'] or [r['tick'] for r in samples] != expected
             or any(t % step for t in expected)):
@@ -75,7 +82,7 @@ def check_ticks(take, submitted, log):
     return sum(f.get('deferrals', 0) for f in frames)
 
 
-def verify(directory, job, commit):
+def verify(directory, job, commit, pair=None):
     take = read(directory / 'take.json')
     required = dict(target=job.target, passage=job.passage, quality=job.quality, clouds=True,
                     extent=[2560, 1440] if job.full else [960, 540], step=60 // job.fps,
@@ -97,6 +104,9 @@ def verify(directory, job, commit):
             raise ValueError(f'survey did not reproduce in {directory}')
     else:
         path.write_text(json.dumps(log, separators=(',', ':'), allow_nan=False) + '\n')
+    if pair is not None:
+        pair[job.target] = dict(take=take, path=directory, survey=log,
+                                meters=[meter(f) for f in submitted['frames']])
     return {'path': str(directory), 'samples': len(log['samples']), 'frames': take['frames'],
             'sha256': take['sha256'], 'deferrals': deferrals}
 
@@ -114,7 +124,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--list', action='store_true', help='print the selected schedule without recording')
     mode.add_argument('--verify', action='store_true', help='require all selected takes and repeat the survey')
+    parser.add_argument('--review', action='store_true',
+                        help='verify both targets and write watch.html for the selected recordings')
     args = parser.parse_args()
+    if args.review:
+        if args.list or args.target != 'both':
+            parser.error('review needs recordings from both targets')
+        args.verify = True
     if not args.output and not args.list:
         parser.error('specify --output or --list')
     try:
@@ -128,15 +144,21 @@ def main():
     if subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT):
         parser.error('the paired battery records a clean revision, use capture_weather.py for local edits')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    shots = []
     for case in cases:
+        pair = {} if args.review else None
         for target in targets:
             job = argparse.Namespace(**case, target=target, fps=30 if case['passage'].endswith('.walk') else args.fps,
                                      full=args.full, off=False, quality=args.quality)
             job.output = args.output.resolve() / job.passage / target
             if not args.verify and not job.output.exists():
                 record(job)
-            receipt = verify(job.output, job, commit)
+            receipt = verify(job.output, job, commit, pair)
             print(json.dumps(receipt), flush=True)
+        if args.review:
+            shots.append(compare(case, pair))
+    if args.review:
+        write_review(args.output, shots)
 
 
 if __name__ == '__main__':

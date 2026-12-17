@@ -377,6 +377,18 @@ python3 scripts/weather_battery.py --output tmp/sky --event ridge --target chrom
 python3 scripts/weather_battery.py --output tmp/sky --event ridge --verify
 ```
 
+Use `--review` in place of `--verify` to check both targets, decode every
+selected movie and write `watch.html` beside the passage folders. Open
+it locally with the movies in place. Compare Metal and Chrome, change
+the forcing or look at the same coast under a different sky on either
+target. Pause and step to match individual frames. The curves show the
+two CPU light paths and point rain at the selected station. Dashed traces follow the
+alternate weather. The meter beside each film is the submitted image's
+reading. Use the buttons under the graph to find the biggest change in
+each film and the largest difference between the two frame means. These
+are signals to inspect, measured in luma codes at 256 × 144. They do
+not grade the pictures.
+
 Reusing the output directory verifies complete takes before continuing.
 Keep failed partial takes apart for diagnosis. The default time lapse
 records 20 fps at 960 × 540 and the walks record 30 fps. Use `--full`
@@ -390,7 +402,7 @@ Each target saves the renderer's eight `exposure_words` on every
 submission. The first four are float32 bits for storage scale, reciprocal
 gain, display EV and measured illuminance in lux. The other four retain
 flags, serial and display selection. Use `weather_battery.meter(frame)`
-to read EV and lux. The runner rejects invalid or unmetered frames.
+to read EV and lux. The runner rejects invalid or unmetered frames and discontinuous meter serials.
 Chrome retains the page, image and clock receipts. The weather survey
 is the same independent reconstruction on both targets.
 
