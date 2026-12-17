@@ -66,6 +66,7 @@ pub struct Front {
 struct Cell {
     along: f64,
     offset: f64,
+    nose: f64,
     start: f64,
     supply: f64,
     radius: f64,
@@ -183,6 +184,9 @@ impl Front {
             hi[0] = hi[0].max(cell.along + 2.95 * r + dx.max(0.0) + u.max(0.0));
             lo[2] = lo[2].min(cell.offset - 3.85 * r + dz.min(0.0) - rear + v.min(0.0));
             hi[2] = hi[2].max(cell.offset + 1.6 * r + dz.max(0.0) + v.max(0.0));
+            // Low outflow spreads sideways without moving its parent storm.
+            lo[2] = lo[2].min(cell.nose - 3.85 * r);
+            hi[2] = hi[2].max(cell.nose + 1.6 * r);
             let [fall_x, _, fall_z] = cell.descent;
             lo[0] = lo[0].min(cell.along - 1.13 * r + fall_x);
             hi[0] = hi[0].max(cell.along + 1.13 * r + fall_x);
@@ -226,7 +230,7 @@ impl Front {
         let shear = [z * u - x * v, x * u + z * v];
         // Reduced gravity for a shallow cold current of approximately uniform depth.
         let speed = (9.81 * pool.depth * pool.deficit / (273.15 + air.temperature)).sqrt();
-        let cells = std::array::from_fn(|i| {
+        let mut cells: [Cell; CELLS] = std::array::from_fn(|i| {
             let hash = |stream| random(seed, i, stream);
             let along = (i as f64 - (CELLS / 2) as f64 + 0.44 * (hash(1) - 0.5)) * SPACING;
             // Corrugation of the front varies lift and arrival, not just appearance.
@@ -269,6 +273,7 @@ impl Front {
             let mut cell = Cell {
                 along,
                 offset,
+                nose: offset,
                 start: -360.0 + 620.0 * hash(4) + along.abs() / 44.0,
                 supply: 1050.0 + 680.0 * hash(5),
                 radius,
@@ -292,6 +297,7 @@ impl Front {
             cell.trail = outflow::Fragment::from_cell(&cell, shear, speed);
             cell
         });
+        roll::couple(&mut cells, speed);
         Ok(Self {
             seed,
             supply: None,

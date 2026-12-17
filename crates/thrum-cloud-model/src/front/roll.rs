@@ -17,6 +17,26 @@ pub(super) struct Roll {
     cooling_depth: f64,
 }
 
+// Neighbouring lobes push on one current. Smooth the initial displacement
+// over the lateral travel in a turnover, using the same reduced gravity as
+// the advancing boundary. Keep the parent updrafts and rainfall in place.
+pub(super) fn couple(cells: &mut [Cell; super::CELLS], speed: f64) {
+    let sites = cells.each_ref().map(|c| (c.along, c.offset));
+    for cell in cells {
+        let length = speed * cell.turnover;
+        if length > 0.0 {
+            let mut weight = 0.0;
+            let mut displacement = 0.0;
+            for (x, z) in sites {
+                let k = (-0.5 * ((x - cell.along) / length).powi(2)).exp();
+                weight += k;
+                displacement += k * z;
+            }
+            cell.nose = displacement / weight;
+        }
+    }
+}
+
 impl Roll {
     pub(super) fn new(deficit: f64, depth: f64, width: f64, lift: f64) -> Self {
         // A core cannot be deeper than the current or broader than its
@@ -52,23 +72,38 @@ impl Roll {
         let (side, volume) = pulse.sin_cos();
         let through = cell.inflow / (self.rate * self.radius);
         let chord = 2.0 * (FRAC_PI_4 * 0.5).sin();
-        let core = 0.72 + 0.15 * volume;
-        let across = core.hypot(1.5 * chord * (cosine - through));
-        let vertical = core.hypot(1.5 * chord * sine);
+        // Two angular intervals of mixing before release. As for a
+        // rising thermal, the core entrains through its circumference.
+        let core = 0.5
+            * entrainment(self.radius)
+            * self.radius
+            * (2.0 * FRAC_PI_4 + angle)
+            * (1.0 + 0.15 * volume);
+        // Two lanes per feeder. Filter the sheet along the line over
+        // 1.5 sample spacings, as along the arc of the roll.
+        let along = (core * self.radius).hypot(1.5 * super::SPACING / 2.0);
+        // The chord is one direction, not independent spreads in height
+        // and depth. Factor core² I + t tᵀ into a vertical radius, a
+        // conditional cross-front radius and a lean per vertical radius.
+        let dz = 1.5 * chord * (cosine - through);
+        let dy = 1.5 * chord * sine;
+        let vertical = core.hypot(dy);
+        let lean = dy * dz / vertical;
+        let across = core * vertical.hypot(dz) / vertical;
         let fade_in = smooth(angle / FRAC_PI_4);
         let fade_out = smooth(f64::from(SAMPLES) - angle / FRAC_PI_4);
         Parcel {
             centre: [
                 cell.along + lane * cell.radius * 0.5 + 0.25 * self.radius * side,
                 base + height * (1.0 - cosine),
-                cell.offset + self.radius * (0.5 + sine) - cell.inflow * age,
+                cell.nose + self.radius * (0.5 + sine) - cell.inflow * age,
             ],
-            radii: [cell.radius * core, height * vertical, self.radius * across],
+            radii: [along, height * vertical, self.radius * across],
             floor: self.saturation(base, core * self.radius, angle * self.radius),
             concentration: fade_in * fade_out,
             phase: Condensate::Cloud,
             spread: None,
-            incline: [0.0; 2],
+            incline: [0.0, self.radius * lean],
             descent: [0.0; 3],
         }
     }
@@ -96,7 +131,7 @@ impl Roll {
                     + side * self.radius
                     + traverse * rise * angle,
                 release + rise * (0.5 + angle),
-                cell.offset + self.radius * (0.87 + 0.42 * traverse) - cell.inflow * age,
+                cell.nose + self.radius * (0.87 + 0.42 * traverse) - cell.inflow * age,
             ],
             radii: [core, 0.55 * rise, core + 0.5 * cell.inflow * age],
             floor,
@@ -170,6 +205,59 @@ mod tests {
         )
         .unwrap();
         front.cells[5].clone()
+    }
+
+    #[test]
+    fn outflow_joins_the_neighbouring_lanes_without_moving_the_storm() {
+        let calm = sample(0.0);
+        let cold = sample(7.0);
+        assert!((cold.offset - calm.offset).abs() < 1e-10);
+        assert!((calm.nose - calm.offset).abs() < 1e-10);
+        assert!((cold.nose - cold.offset).abs() > 1.0);
+
+        // A single displaced column in a straight line. The pressure
+        // signal reaches both neighbours with equal, decreasing amplitude.
+        let mut line = std::array::from_fn(|i| {
+            let mut c = cold.clone();
+            c.along = f64::from(u32::try_from(i).unwrap()) * super::super::SPACING;
+            c.offset = if i == 5 { 1000.0 } else { 0.0 };
+            c
+        });
+        couple(&mut line, 2.0 * cold.inflow);
+        assert!(line[5].nose < 1000.0 && line[5].nose > line[4].nose);
+        assert!(line[4].nose > line[3].nose && line[3].nose > 0.0);
+        assert!((line[4].nose - line[6].nose).abs() < 1e-10);
+        assert!(line[4].offset.abs() < 1e-10 && (line[5].offset - 1000.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn sloping_arc_has_one_long_axis_and_a_finite_mixing_width() {
+        let cell = sample(7.0);
+        let roll = cell.roll;
+        for head in [1700.0, 5000.0] {
+            let height = roll.radius.min(head / 3.5);
+            let at = |angle| roll.packet(&cell, head, 1.0, 0.0, angle / roll.rate);
+            for angle in [0.7, 1.6, 2.5, 3.8, 4.5] {
+                let p = at(angle);
+                let before = at(angle - 1e-4);
+                let after = at(angle + 1e-4);
+                // Recover the tangent from motion alone in orbit units.
+                let y = (after.centre[1] - before.centre[1]) / height;
+                let z = (after.centre[2] - before.centre[2]) / roll.radius;
+                let len = y.hypot(z);
+                let (u, v) = (y / len, z / len);
+                let project = |a: f64, b: f64| {
+                    [
+                        a * p.radii[1] / height + b * p.incline[1] / roll.radius,
+                        b * p.radii[2] / roll.radius,
+                    ]
+                };
+                let [a, b] = project(u, v);
+                let [c, d] = project(-v, u);
+                assert!((a * c + b * d).abs() < 1e-8);
+                assert!(a.hypot(b) > c.hypot(d) && c.hypot(d) > 0.0);
+            }
+        }
     }
 
     #[test]

@@ -288,10 +288,26 @@ produces a [shelf cloud](https://www.weather.gov/ddc/glossary). In the moving fr
 samples two staggered streams. New condensate rises at the nose and returns over the top
 while the inflow carries it back into the feeder. Approximate the radius by the smaller of
 the cold depth and half the feeder radius, and the angular speed by local lift divided by
-that radius.
-A shallow top compresses the vertical part of the stream. Six samples per stream, separated by
-45°, fade in at entry and out by 270°. The projected chord and throughflow widen the support on
-the return. Each time query reconstructs the active samples directly from their birth times.
+that radius. A shallow top compresses the vertical part of the stream. The layer
+feeding it from behind rises through at most one cold depth and inclines with
+the incoming air. At setup only, average the neighbouring displacements with
+Gaussian weights whose standard deviation is the distance the current travels
+in one local turnover. This represents sideways pressure communication at
+the reduced-gravity speed. It shifts the low shelf and its fragments together.
+The ascending stems, shower and ice retain their original positions.
+
+Six samples per stream, separated by 45°, fade in at entry and out by 270°.
+In orbit units let *t* be the local tangent times 1.5 chord lengths, including
+the throughflow. Let *r* be the core radius. Start with two intervals of
+mixing and grow the core by one eighth of each metre travelled around the
+roll, with ±15% variation at birth. Take the support in the cross section
+from *r*² **I** + *t t*ᵀ. A triangular factor gives the vertical radius, lean
+and remaining horizontal radius in the same representation as an inclined
+updraft. The long axis follows the air over the top and down the back.
+Along the line, combine the core in quadrature with 1.5 lane spacings.
+Each time query reconstructs the active samples directly from their birth
+times. There are still two lanes, the same sample limit and no extra
+per-parcel GPU data or shader samples.
 Hold the dew point fixed and relax each core toward the temperature of the cold pool.
 The exchanged fraction after distance *s* is 1 − exp(−0.25 *s* / *r*), using the same
 fractional mixing law as the plume, here with the local core radius *r*. Apply the dry

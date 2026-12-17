@@ -113,16 +113,27 @@ impl Emission<'_> {
         let wet = smooth(depth / 900.0);
         let feed = self.fuel * wet * smooth((cell.supply + 240.0 - self.age) / 480.0);
         let head = depth.min(cell.depth * (1.75 + cell.organisation));
-        // A broad root ties the ascending air to the lifted sheet. The
-        // lowest, thinnest part leads. Behind it the sheet rolls up and
-        // back towards the feeder instead of ending in a second tube.
-        self.add(
-            Condensate::Cloud,
-            [cell.along, base + 0.44 * head, cell.offset - 1.10 * r],
-            [1.71 * r, 0.75 * head, 1.52 * r],
-            base,
-            feed,
-        );
+        // Behind the head the current drops back to the depth of the
+        // cold pool. During the ascent the inflow moves a parcel back by
+        // its travel time times its speed relative to the front.
+        if feed > 0.0 {
+            let layer = depth.min(cell.depth);
+            let back = layer * cell.inflow * cell.turnover / r;
+            self.out.push(Parcel {
+                phase: Condensate::Cloud,
+                centre: [
+                    cell.along,
+                    base + 0.5 * layer,
+                    cell.nose - 1.1 * r - 0.5 * back,
+                ],
+                radii: [1.71 * r, 0.75 * layer, 1.52 * r],
+                floor: base,
+                concentration: feed,
+                incline: [0.0, -0.75 * back],
+                spread: None,
+                descent: [0.0; 3],
+            });
+        }
         cell.roll.emit(cell, head, self.age, feed, self.out);
     }
 
