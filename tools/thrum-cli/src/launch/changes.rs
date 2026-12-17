@@ -11,7 +11,33 @@ use crate::{
 };
 use serde_json::Value;
 
-type Stamp = (Option<SystemTime>, u64);
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Stamp {
+    File {
+        modified: Option<SystemTime>,
+        bytes: u64,
+        // A copy or atomic rename can preserve the modification time
+        // and length. Observe the file change without reading every
+        // source file on every idle scan.
+        #[cfg(unix)]
+        changed: (u64, i64, i64),
+    },
+    Layers(u64),
+}
+
+impl Stamp {
+    fn file(meta: &fs::Metadata) -> Self {
+        #[cfg(unix)]
+        use std::os::unix::fs::MetadataExt as _;
+        Self::File {
+            modified: meta.modified().ok(),
+            bytes: meta.len(),
+            #[cfg(unix)]
+            changed: (meta.ino(), meta.ctime(), meta.ctime_nsec()),
+        }
+    }
+}
+
 type Files = BTreeMap<PathBuf, Stamp>;
 
 /// Stable snapshots of build inputs; cooked outputs and generated catalog are not edit signals.
@@ -125,7 +151,7 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
     {
         match fs::metadata(&path) {
             Ok(meta) => {
-                files.insert(path, (meta.modified().ok(), meta.len()));
+                files.insert(path, Stamp::file(&meta));
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
             Err(error) => return Err(error.into()),
@@ -136,7 +162,7 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
     for path in catalog::files(&base.join("assets"))? {
         if catalog::is_shader(&path) {
             let meta = fs::metadata(&path)?;
-            files.insert(path, (meta.modified().ok(), meta.len()));
+            files.insert(path, Stamp::file(&meta));
             continue;
         }
         if path
@@ -145,7 +171,7 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
             .is_some_and(|name| name.ends_with(".music.ron"))
             && let Ok(text) = fs::read_to_string(&path)
         {
-            files.insert(path, (None, layers_stamp(&text)));
+            files.insert(path, Stamp::Layers(layers_stamp(&text)));
         }
     }
     Ok(files)
@@ -169,7 +195,7 @@ pub(super) struct Edition {
     // The Mac host normally reads records at startup. The independent replay
     // must use the exact bytes admitted with this edition, even after a refusal.
     pub(super) records: Option<BTreeMap<String, String>>,
-    code: [u8; 32],
+    code: String,
     content: [u8; 32],
     shaders: [u8; 32],
 }
@@ -181,6 +207,10 @@ pub(super) struct Plan {
     pub(super) shaders: bool,
 }
 impl Edition {
+    pub(super) fn code_key(&self) -> &str {
+        &self.code
+    }
+
     pub(super) fn since(&self, prior: &Self) -> Plan {
         Plan {
             code: self.code != prior.code,
@@ -203,7 +233,7 @@ impl Changes {
     pub(super) fn verify(&self, accepted: &Edition) -> Result<()> {
         let changes = self.sample(false)?.1.since(accepted);
         if changes.code || changes.content || changes.shaders {
-            return Err("the watcher has not accepted the current files. Save again and retry the experiment".into());
+            return Err("the game files changed before they could be confirmed. Wait for the save to finish and retry the experiment".into());
         }
         Ok(())
     }
@@ -214,7 +244,7 @@ impl Changes {
         let root = self.base.join("assets/content");
         let mut records = keep_records.then(BTreeMap::new);
         let (mut code, mut content, mut shaders) = (Sha256::new(), Sha256::new(), Sha256::new());
-        for (path, (time, stamp)) in &files {
+        for (path, stamp) in &files {
             let digest = if catalog::is_shader(path) {
                 &mut shaders
             } else if path.starts_with(&root) {
@@ -224,11 +254,7 @@ impl Changes {
             };
             digest.update(path.as_os_str().as_encoded_bytes());
             digest.update([0]);
-            if time.is_none()
-                && path
-                    .file_name()
-                    .is_some_and(|s| s.to_string_lossy().ends_with(".music.ron"))
-            {
+            if let Stamp::Layers(stamp) = stamp {
                 digest.update(stamp.to_le_bytes());
             } else {
                 let bytes = fs::read(path)?;
@@ -252,7 +278,7 @@ impl Changes {
             files,
             Edition {
                 records,
-                code: code.finalize().into(),
+                code: format!("{:x}", code.finalize()),
                 content: content.finalize().into(),
                 shaders: shaders.finalize().into(),
             },

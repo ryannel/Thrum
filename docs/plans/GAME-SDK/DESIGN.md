@@ -9111,6 +9111,17 @@ and debug assertions intact. `THRUM_WEB_DEBUG_NAMES=1` restores the usual profil
 and names. Cargo still selects and builds the game and its dependencies. The
 isolated check and real startup validation still run.
 
+A copied Rust file can retain both its size and its old modification time. In
+one such edit the tool reported success while Cargo reused a stale game and the
+old caption remained visible even after saving again. On Unix include identity
+and change time in the cheap watch scan. On an actual build, give Cargo the
+existing hash of the game's code inputs through a tracked `option_env!` in the
+selected development entry. This changes neither the D1 proof nor the engine
+package. Recheck the source bytes before handing over a candidate. If another
+save arrived mid-build, keep the running game and let the next check see it.
+On the Mac, query the compiler version and library directory alongside Cargo,
+and key the host by the resolved graph, compiler and selected engine library.
+
 ## Tracing one input through a replay (WP91 and WP92)
 
 `GAME-SDK` already records authoritative admitted inputs per tick (`Recording` in WP13), inspects live entities

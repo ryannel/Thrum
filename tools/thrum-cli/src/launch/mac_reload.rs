@@ -18,7 +18,7 @@ use crate::{
     source,
 };
 
-use super::Session;
+use super::{Session, changes::Edition};
 
 const WRAPPER_SCRIPT: &str = r#"#!/bin/sh
 RUSTC="$1"
@@ -77,10 +77,9 @@ pub(super) fn supported(cargo: &Cargo<'_>) -> bool {
             .any(|target| has_kind(target, "lib") || has_kind(target, "rlib"))
 }
 
-/// Stable fingerprint of the engine build (resolved `thrum-engine` package, its features,
-/// transitive engine dependency graph, and compiler version). When this changes, the host
-/// process must restart in a new window.
-pub(super) fn engine_fingerprint(cargo: &Cargo<'_>) -> Result<String> {
+/// The host is bound to the engine library Cargo actually selected, the
+/// resolved graph, features and compiler. A change requires a new process.
+fn engine_fingerprint(cargo: &Cargo<'_>, compiler: &[u8], library: &Path) -> Result<String> {
     let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
     let sdk_id = text(sdk, "id")?;
     let mut nodes: BTreeMap<&str, (&serde_json::Value, Vec<&str>)> = BTreeMap::new();
@@ -112,9 +111,10 @@ pub(super) fn engine_fingerprint(cargo: &Cargo<'_>) -> Result<String> {
             }
         }
     }
-    let rustc_version = Command::new(&cargo.compiler).arg("-vV").output()?;
     let mut summary = String::new();
-    summary.push_str(&String::from_utf8_lossy(&rustc_version.stdout));
+    summary.push_str(&String::from_utf8_lossy(compiler));
+    summary.push('\n');
+    summary.push_str(&library.to_string_lossy());
     summary.push('\n');
     for id in visited {
         summary.push_str(id);
@@ -144,7 +144,7 @@ pub(super) fn build_parts(
     cargo: &Cargo<'_>,
     session: &Session,
     generation: u64,
-    fingerprint: &str,
+    edition: &Edition,
 ) -> Result<MacParts> {
     let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-mac-reload");
     fs::create_dir_all(&target_dir)?;
@@ -183,9 +183,24 @@ pub(super) fn build_parts(
         .arg(&target_dir)
         .env("CARGO_BUILD_PIPELINING", "false")
         .env("RUSTC_WRAPPER", &wrapper);
-    crate::rules::warm::dev_inputs(cargo, &mut build);
+    crate::rules::warm::dev_inputs(cargo, &mut build, Some(edition.code_key()));
 
-    let artifacts = messages(&mut build)?;
+    // Both toolchain queries are independent of game compilation. Refresh
+    // them on every save, outside the serial path to a loaded library.
+    let (artifacts, compiler, sysroot_libdir) = std::thread::scope(|scope| -> Result<_> {
+        let query = scope.spawn(|| {
+            let version = Command::new(&cargo.compiler).arg("-vV").output()?;
+            if !version.status.success() {
+                return Err(std::io::Error::other("could not query rustc version"));
+            }
+            Ok((version.stdout, target_libdir(&cargo.compiler)?))
+        });
+        let artifacts = messages(&mut build);
+        let (version, sysroot) = query
+            .join()
+            .map_err(|_| "compiler query did not finish")??;
+        Ok((artifacts?, version, sysroot))
+    })?;
     let units = crate::rules::warm::units(&artifacts);
     let sdk_pkg = source::resolved_thrum(cargo.metadata, cargo.game)?;
     let sdk_id = text(sdk_pkg, "id")?;
@@ -250,9 +265,8 @@ pub(super) fn build_parts(
     let deps_dir = thrum_dylib
         .parent()
         .ok_or("libthrum.dylib has no parent directory")?;
-    let sysroot_libdir = target_libdir(&cargo.compiler)?;
-
-    let host = target_dir.join(format!("host-{}", &fingerprint[..16]));
+    let fingerprint = engine_fingerprint(cargo, &compiler, &thrum_dylib)?;
+    let host = target_dir.join(format!("host-{fingerprint}"));
     if !host.is_file() {
         link_host(
             &cargo.compiler,
@@ -300,12 +314,12 @@ fn ensure_wrapper(target_dir: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
-fn target_libdir(compiler: &std::ffi::OsStr) -> Result<PathBuf> {
+fn target_libdir(compiler: &std::ffi::OsStr) -> std::io::Result<PathBuf> {
     let output = Command::new(compiler)
         .args(["--print", "target-libdir"])
         .output()?;
     if !output.status.success() {
-        return Err("could not query rustc target-libdir".into());
+        return Err(std::io::Error::other("could not query rustc target-libdir"));
     }
     Ok(PathBuf::from(
         String::from_utf8_lossy(&output.stdout).trim(),

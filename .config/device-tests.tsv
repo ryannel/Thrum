@@ -368,6 +368,7 @@ thrum-cli::it	change_and_see::experiment_rewinds_after_a_refused_read_and_keeps_
 thrum-cli::it	change_and_see::graph_is_reused_across_game_saves_and_revalidated_on_cargo_inputs	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::native_start_checks_the_library_before_publishing_a_receipt_or_starting_the_game	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::refused_chart_leaves_the_authority_available_for_a_corrected_record	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::saved_code_uses_bytes_and_refuses_a_second_save_during_the_build	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::saved_trace_names_the_failed_build_even_without_cargo_output	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::shader_assets_use_the_sprite_sample_prelude_for_every_file_and_diagnose_source_locations	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::shared_tokens_preserve_the_d1_bytes_and_ignore_only_layout_for_passes	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs

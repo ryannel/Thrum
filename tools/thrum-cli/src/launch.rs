@@ -206,22 +206,35 @@ fn launch_game(
     editor: bool,
 ) -> Result<AgentGame> {
     let is_web = command.mode == Mode::Web;
+    // Keep the same edition from compilation through admission. A save
+    // during startup must remain pending when the first link comes up.
+    let live = editor
+        .then(|| live::Live::new(cargo, command, output))
+        .transpose()?;
+    let edition = live.as_ref().map(|live| &live.accepted);
     let executable = || {
         let digest = crate::rules::check(cargo, output)?;
-        game_binary(cargo, &digest, command.mode, true, !command.web_debug_names)
-            .map(|(path, _)| path)
+        game_binary(
+            cargo,
+            &digest,
+            command.mode,
+            true,
+            !command.web_debug_names,
+            edition,
+        )
+        .map(|(path, _)| path)
     };
     let session = Session::new(output)?;
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
     let mut native_parts = None;
-    let (tools, web, child, fingerprint) = if is_web {
+    let (tools, web, child) = if is_web {
         let executable = executable()?;
         let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
         let child = command
             .mcp
             .then(|| chrome(&session, &server.address))
             .transpose()?;
-        (tools, Some(server), child, String::new())
+        (tools, Some(server), child)
     } else {
         let marker = if command.trace_size.is_some() {
             &session.0
@@ -231,43 +244,36 @@ fn launch_game(
         let tools = tools_page::Server::start(marker, false, browser)?;
         let link = tools.link.as_ref();
         let entry = session.0.join("entry");
-        let (child, fingerprint) = if editor {
-            let fingerprint = mac_reload::engine_fingerprint(cargo)?;
+        let child = if let Some(edition) = edition {
             // Validate the actual library before opening a device, as on
             // an engine restart. This avoids compiling and linking a second
             // copy of the game just to run its startup checks.
             let parts = crate::rules::warm::start(
                 cargo,
                 output,
-                || mac_reload::build_parts(cargo, &session, 1, &fingerprint),
+                || mac_reload::build_parts(cargo, &session, 1, edition),
                 |parts, pass| mac_reload::preflight(cargo, parts, pass),
             )?;
             let child =
                 native_two_part(cargo.directory, cargo.assets, command, &parts, &entry, link)?;
             native_parts = Some(parts);
-            (child, fingerprint)
+            child
         } else {
             let executable = executable()?;
-            (
-                native(
-                    cargo,
-                    command,
-                    &copy_executable(&executable, &session, 0)?,
-                    Some((&entry, None)),
-                    link,
-                )?,
-                String::new(),
-            )
+            native(
+                cargo,
+                command,
+                &copy_executable(&executable, &session, 0)?,
+                Some((&entry, None)),
+                link,
+            )?
         };
-        (tools, None, Some(child), fingerprint)
+        (tools, None, Some(child))
     };
     if !command.mcp && command.mode == Mode::Offscreen {
         writeln!(io::stderr().lock(), "THRUM_TOOLS_URL={}", tools.address)?;
     }
     let child = child.map(Running);
-    let live = editor
-        .then(|| live::Live::new(cargo, command, output, fingerprint))
-        .transpose()?;
     Ok(AgentGame {
         child,
         web,
@@ -610,7 +616,7 @@ pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
 }
 
 fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
-    Ok(game_binary(cargo, digest, mode, dev, false)?.0)
+    Ok(game_binary(cargo, digest, mode, dev, false, None)?.0)
 }
 
 fn game_binary(
@@ -619,6 +625,7 @@ fn game_binary(
     mode: Mode,
     dev: bool,
     compact_web: bool,
+    edition: Option<&changes::Edition>,
 ) -> Result<(PathBuf, Vec<String>)> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()
@@ -672,7 +679,7 @@ fn game_binary(
         "bin"
     };
     if live_web {
-        crate::rules::warm::dev_inputs(cargo, &mut build);
+        crate::rules::warm::dev_inputs(cargo, &mut build, edition.map(changes::Edition::code_key));
     } else if !dev {
         build.env("THRUM_CHECKED_RULES_DIGEST", digest);
     } else {

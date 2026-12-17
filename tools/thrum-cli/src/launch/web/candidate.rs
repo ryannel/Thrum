@@ -6,7 +6,7 @@ use crate::{
     Result,
     args::Mode,
     catalog,
-    launch::{game_binary, live},
+    launch::{changes, game_binary, live},
     rules::Cargo,
     tools_page::Bridge,
 };
@@ -106,8 +106,9 @@ impl Server {
         session: &Session,
         number: u64,
         compact: bool,
+        edition: &changes::Edition,
     ) -> Result<Bundle> {
-        let (wasm, units) = game_binary(cargo, "", Mode::Web, true, compact)?;
+        let (wasm, units) = game_binary(cargo, "", Mode::Web, true, compact, Some(edition))?;
         let root = session.0.join(number.to_string());
         bind(&wasm, &root, compact)?;
         Ok(Bundle {

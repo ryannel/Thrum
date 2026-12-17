@@ -160,6 +160,9 @@ fn fingerprint(files: &BTreeMap<String, Vec<u8>>, tracked: &[PathBuf]) -> TokenS
             }
         });
         quote!({
+            // Make the selected development game dirty when an editor
+            // copies new source over a file with its old modification time.
+            const _: ::core::option::Option<&str> = ::core::option_env!("THRUM_DEV_GAME_CODE");
             #start
             ::core::option::Option::Some(crate::game as fn() -> _)
         })

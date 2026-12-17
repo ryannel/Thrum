@@ -747,6 +747,50 @@ fn attach_waits_for_a_live_link_and_leaves_the_owner_running() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn saved_code_uses_bytes_and_refuses_a_second_save_during_the_build() {
+    let mut agent = Agent::new();
+    let dir = agent.game.0.clone();
+    use_test_host(&dir);
+    let path = dir.join("src/lib.rs");
+    let compiled = || fs::read(dir.join("compiled-source")).expect("development input");
+    fs::write(&path, "mod rules {}\nfn draw(){}").unwrap();
+    let before = fs::metadata(&path).unwrap().modified().unwrap();
+    let peer = cpu_peer(&dir);
+    agent.call("start", &json!({"target":"offscreen"}));
+    let original = compiled();
+    fs::write(&path, "mod rules {}\nfn view(){}").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(before)
+        .unwrap();
+    let saved = agent.call("reload", &json!({}));
+    assert_eq!(saved["compiled_units"], 1, "{saved}");
+    assert_ne!(original, compiled());
+    assert_eq!(saved["rules_clippy_runs"], 0);
+    fs::write(&path, "mod rules {}\nfn view(){}").unwrap();
+    assert_eq!(agent.call("reload", &json!({}))["compiled_units"], 0);
+    assert_eq!(agent.count("build"), 2);
+
+    fs::write(&path, "mod rules {}\nfn paint(){}").unwrap();
+    let second = dir.join("second-save");
+    fs::write(&second, "mod rules {}\nfn draw(){}").unwrap();
+    let refusal = agent.call("reload", &json!({}));
+    assert!(
+        refusal["error"].as_str().unwrap().contains("files changed"),
+        "{refusal}"
+    );
+    assert_eq!(agent.call("status", &json!({}))["tick"], 19);
+    fs::remove_file(second).unwrap();
+    assert_eq!(agent.call("reload", &json!({}))["compiled_units"], 1);
+    assert_eq!(compiled(), original);
+    agent.call("stop", &json!({}));
+    peer.join().unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn native_start_checks_the_library_before_publishing_a_receipt_or_starting_the_game() {
     let mut agent = Agent::new();
     let dir = agent.game.0.clone();

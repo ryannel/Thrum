@@ -24,12 +24,11 @@ pub(super) struct Live {
     path: Option<OsString>,
     output: PathBuf,
     changes: changes::Changes,
-    accepted: changes::Edition,
+    pub(super) accepted: changes::Edition,
     assets: Assets,
     drawn: u64,
     attempted: u64,
     generation: u64,
-    fingerprint: String,
     // A Mac library embeds the shader inventory from its build. A later
     // WGSL-only promotion is installed separately on a replay device.
     native_shaders: Option<Value>,
@@ -44,7 +43,6 @@ impl Live {
         cargo: &Cargo<'_>,
         command: &GameCommand,
         output: &std::path::Path,
-        fingerprint: String,
     ) -> Result<Self> {
         let mut changes = changes::Changes::new(cargo)?;
         let accepted = changes.read(command.mcp && !cargo.web)?;
@@ -61,7 +59,6 @@ impl Live {
             drawn,
             attempted: drawn,
             generation: 1,
-            fingerprint,
             native_shaders: None,
         })
     }
@@ -108,14 +105,7 @@ impl Live {
         let cook_ms = elapsed(cook);
         let promotion = if plan.code {
             self.generation += 1;
-            let promotion = promote_code(
-                host,
-                &cargo,
-                &self.output,
-                &self.command,
-                self.generation,
-                &mut self.fingerprint,
-            )?;
+            let promotion = promote_code(host, &cargo, self, &next)?;
             self.native_shaders = None;
             promotion
         } else {
@@ -157,15 +147,22 @@ impl Live {
 fn promote_code(
     host: &mut AgentGame,
     cargo: &Cargo<'_>,
-    output: &std::path::Path,
-    command: &GameCommand,
-    number: u64,
-    fingerprint: &mut String,
+    live: &Live,
+    edition: &changes::Edition,
 ) -> Result<Promotion> {
+    let command = &live.command;
+    let number = live.generation;
     if let Some(server) = &host.web {
-        let built = warm::build(cargo, output, || {
-            super::web::Server::compile(cargo, &host.session, number, !command.web_debug_names)
+        let built = warm::build(cargo, &live.output, || {
+            super::web::Server::compile(
+                cargo,
+                &host.session,
+                number,
+                !command.web_debug_names,
+                edition,
+            )
         })?;
+        live.changes.verify(edition)?;
         let handoff = Instant::now();
         let reply = server.promote(&host.tools.bridge, cargo, &built.built, &built.pass)?;
         built.accepted(cargo)?;
@@ -176,12 +173,16 @@ fn promote_code(
             built.built.units.clone(),
         ));
     }
-    let engine = mac_reload::engine_fingerprint(cargo)?;
-    let built = warm::build(cargo, output, || {
-        mac_reload::build_parts(cargo, &host.session, number, &engine)
+    let built = warm::build(cargo, &live.output, || {
+        mac_reload::build_parts(cargo, &host.session, number, edition)
     })?;
+    live.changes.verify(edition)?;
     let handoff = Instant::now();
-    let reply = if *fingerprint == engine {
+    let reply = if host
+        .native
+        .as_ref()
+        .is_some_and(|active| active.host == built.built.host)
+    {
         request(
             &host.tools.bridge,
             json!({"request":"code_reload","library":built.built.game_dylib,"pass":built.pass}),
@@ -200,7 +201,6 @@ fn promote_code(
             &host.session.0.join("entry"),
             host.tools.link.as_ref(),
         )?));
-        *fingerprint = engine;
         connected(&host.tools.bridge)?;
         {
             use std::io::Write as _;

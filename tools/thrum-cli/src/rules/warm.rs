@@ -9,11 +9,15 @@ pub(crate) fn pass(cargo: &Cargo<'_>, output: &Path) -> Result<Value> {
     check::Selection::read(cargo, output)?.verified()
 }
 
-pub(crate) fn dev_inputs(cargo: &Cargo<'_>, build: &mut std::process::Command) {
+pub(crate) fn dev_inputs(cargo: &Cargo<'_>, build: &mut std::process::Command, code: Option<&str>) {
     build
         .env_remove("THRUM_CHECKED_RULES_DIGEST")
         .env_remove("THRUM_SDK_CONTENT_JSON")
+        .env_remove("THRUM_DEV_GAME_CODE")
         .env("THRUM_DEV_GAME_ENTRY", cargo.directory);
+    if let Some(key) = code {
+        build.env("THRUM_DEV_GAME_CODE", key);
+    }
 }
 
 pub(crate) fn units(messages: &[Value]) -> Vec<String> {

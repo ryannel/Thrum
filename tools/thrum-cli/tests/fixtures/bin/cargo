@@ -15,6 +15,11 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
                 test -z "$THRUM_CHECKED_RULES_DIGEST" || exit 47
                 test -z "$THRUM_SDK_CONTENT_JSON" || exit 48
                 test "$THRUM_DEV_GAME_ENTRY" = "$THRUM_FIXTURE" || exit 49
+                test -n "$THRUM_DEV_GAME_CODE" || exit 50
+                printf '%s\n' "$THRUM_DEV_GAME_CODE" >"$THRUM_FIXTURE/compiled-source"
+                if [ -f "$THRUM_FIXTURE/second-save" ]; then
+                    /bin/cat "$THRUM_FIXTURE/second-save" >"$THRUM_FIXTURE/src/lib.rs"
+                fi
                 if [ -f "$THRUM_FIXTURE/broken-compile" ]; then
                     printf 'unresolved value at src/lib.rs:2:7\n' >&2
                     exit 1
