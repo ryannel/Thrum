@@ -1895,7 +1895,7 @@
     {
       "id": "WP30",
       "name": "A saved change to a game's code is in the running game within seconds, with the world as it was",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Flutter stateful hot reload and Tomorrow Corporation's live gameplay loop: saving a rule or frame-function change updates the running game in seconds inside the same native AppKit window with entity places, phase clocks and queued hands intact, while incompatible world edits re-enter deterministically with a clear diagnostic and replayable recording.",
       "items": [
         {
@@ -1927,7 +1927,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP30/mac-window-reload.json, .orchestrate/evidence/GAME-SDK/WP30/WP30.3-revision.md, .orchestrate/evidence/GAME-SDK/WP30/crowd-two_part.log, .orchestrate/evidence/GAME-SDK/WP30/crowd-one_program.log, .orchestrate/evidence/GAME-SDK/WP30/mac-game.log (at 2da7e21062d1: PID 88065, game window 26099 480x302 and panel 26100 554x631 unchanged across constant, frame, component-field re-entry, capacity 256 with 200 shapes, slider widen and narrow; Cargo feature restart printed the engine-change line and opened PID 94741 / window 26105, kept by the next edit; starter reload 13.56 s, 10k crowd reload 7.36 s; crowd tick CPU per update p50 two-part 32.4 ms vs one-program 40.0 ms and frame wall p50 323 vs 378 ms from the engine frames report under thrum run --mac, load ~28-30 on 14 CPUs)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md"
         },
         {
@@ -1954,14 +1954,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Two-part crowd tick cost is the 30 Hz tick period",
-          "item": "WP30.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP90",
