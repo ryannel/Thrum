@@ -1,5 +1,6 @@
 use super::{Cell, Condensate, Parcel, smooth};
 use crate::Parameters;
+mod thermal;
 
 /// Time from the onset of deep convection to falling precipitation.
 pub(super) const RAIN_DELAY: f64 = 200.0;
@@ -12,11 +13,11 @@ pub(super) const ICE_TRAVEL: f64 = 720.0;
 /// Effective depth of the outflow in units of feeder radius.
 pub(super) const ICE_DEPTH: f64 = 0.46;
 
-/// One feeder, two rolling lanes with scud, three rising thermals,
+/// One feeder, two rolling lanes with scud, three thermal trains,
 /// one continuous anvil, one shower, three fragments below
 /// and a bounded trail of detached outflow cloud.
 pub(super) const PER_CELL: usize =
-    1 + super::roll::MAX_PARCELS + 3 * 5 + 1 + 1 + 3 + super::outflow::RELEASES;
+    1 + super::roll::MAX_PARCELS + 3 * thermal::SUPPORTS + 1 + 1 + 3 + super::outflow::RELEASES;
 
 pub(super) fn rain_source(depth: f64) -> f64 {
     smooth((depth - 2700.0) / 2800.0)
@@ -137,73 +138,6 @@ impl Emission<'_> {
 
     fn feeder_z(&self, phase: f64) -> f64 {
         self.cell.offset - self.cell.radius * (1.18 + 0.52 * phase.sin())
-    }
-
-    fn thermal(&mut self, path: &super::Ascent, core: f64, stage: f64, side: f64) {
-        let cell = self.cell;
-        let base = path.base;
-        let reach = (path.height(stage) - base) * self.convection;
-        if reach <= 0.0 {
-            return;
-        }
-        let remaining = cell.supply + FADE - self.age;
-        let strength = self.fuel * smooth(reach / 1200.0) * smooth(remaining / 630.0);
-        if strength <= 0.0 {
-            return;
-        }
-        let phase = cell.phase + side * 3.47;
-        let r = cell.radius;
-        // The cloud contains the rising core and a margin of air
-        // exchanged with the feeder. The ascending head runs above
-        // the narrower neck where the surroundings mix in.
-        let width = (core + 0.18 * r + 0.045 * reach).min(r);
-        let x = cell.along + side * r;
-        let z = self.feeder_z(phase);
-        // Fit a secant of the wind path over each overlapping stem.
-        // Narrow, slow flanks can travel many radii in a single tier.
-        // Carry the entire section with the flow, including its neck.
-        for (low, high, weight) in [(0.0, 0.64, 1.28), (0.31, 1.0, 0.97)] {
-            let bottom = base + low * reach;
-            let top = base + high * reach;
-            let [ax, az] = self.drift(path, bottom);
-            let [bx, bz] = self.drift(path, top);
-            let root = width * weight;
-            self.out.push(Parcel {
-                phase: Condensate::Cloud,
-                centre: [
-                    x + f64::midpoint(ax, bx),
-                    f64::midpoint(bottom, top),
-                    z + f64::midpoint(az, bz),
-                ],
-                radii: [root, 0.5 * (high - low) * reach, 1.05 * root],
-                spread: None,
-                incline: [0.5 * (bx - ax), 0.5 * (bz - az)],
-                descent: [0.0; 3],
-                floor: base,
-                concentration: strength * smooth(remaining / 400.0),
-            });
-        }
-        let head = (0.36 * reach).min(width);
-        // The main head rises along the path. Condensate curls out
-        // and back down on the two opposite flanks. Sample the roll
-        // at two different ages about a fixed horizontal axis.
-        let spin = stage / cell.turnover;
-        for (sign, lag) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 2.1)] {
-            let edge = f64::abs(sign);
-            let (s, c) = (phase + lag + spin).sin_cos();
-            let lateral = sign * head * (0.81 + 0.26 * s);
-            let radius = head * (1.0 - edge * (0.46 + 0.11 * c));
-            let height = base + reach - head * (0.82 + edge * (0.59 - 0.57 * c));
-            let [dx, dz] = self.drift(path, height);
-            let (along, across) = phase.sin_cos();
-            self.add(
-                Condensate::Cloud,
-                [x + dx + lateral * along, height, z + dz + lateral * across],
-                [radius, 0.92 * radius, radius],
-                base,
-                strength,
-            );
-        }
     }
 
     fn ice(&mut self) {
@@ -342,6 +276,54 @@ mod tests {
             time_scale: 1.0,
         };
         (front, controls)
+    }
+
+    #[test]
+    fn fresh_thermals_overtake_the_return_flow_and_reset_at_saturation() {
+        let (front, _) = active();
+        let mut observed = 0;
+        for cell in &front.cells {
+            let path = &cell.ascent;
+            let Some(top) = path.cap_time() else {
+                continue;
+            };
+            let saturation = path.time_at(path.base).expect("crosses the base");
+            let period =
+                (2. * cell.core / cell.radius * cell.turnover).max((top - saturation) / 3.);
+            if top + period > cell.supply || top - saturation <= period {
+                continue;
+            }
+            let heads = |stage| {
+                let mut out = Vec::new();
+                let mut line = super::Emission {
+                    cell,
+                    out: &mut out,
+                    age: stage,
+                    fuel: 1.,
+                    convection: 1.,
+                    shear: front.shear,
+                    cap_wind: front.outflow_velocity(),
+                };
+                line.thermal(path, cell.core, stage, 0.);
+                out
+            };
+            assert_eq!(heads(saturation), []);
+            let first = heads(top);
+            let later = heads(top + 0.75 * period);
+            // After the two stem sections, each thermal emits the
+            // core followed by its outboard return, oldest first.
+            let apex = |v: &[super::Parcel], i: usize| v[i].centre[1] + v[i].radii[1];
+            assert!((apex(&first, 2) - path.cap).abs() < 1e-8);
+            assert!(apex(&later, 2) < apex(&first, 2));
+            assert!(later[2].concentration < first[2].concentration);
+            assert!(apex(&later, 4) > apex(&first, 4));
+            let next = heads(top + period);
+            assert!((apex(&next, 4) - path.cap).abs() < 1e-8);
+            assert!(apex(&next, 4) > apex(&next, 2));
+            assert_eq!(later, heads(top + 0.75 * period));
+            observed += 1;
+        }
+        assert!(observed > 0);
     }
 
     #[test]

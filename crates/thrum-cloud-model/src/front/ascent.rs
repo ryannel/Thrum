@@ -141,6 +141,11 @@ impl Ascent {
         *self.path.last().expect("ascent includes the surface")
     }
 
+    /// Time to the inversion or to the point where lift runs out.
+    pub(super) fn travel_time(&self) -> f64 {
+        self.top().time
+    }
+
     pub(super) fn cap_time(&self) -> Option<f64> {
         let top = self.top();
         (top.height >= self.cap).then_some(top.time)

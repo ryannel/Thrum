@@ -473,6 +473,7 @@ thrum-cloud-model	field::puff::tests::cluster_extent_fits_each_mature_cell	cpu	w
 thrum-cloud-model	field::puff::tests::weak_plume_fringe_does_not_follow_isolated_noise_crossings	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
 thrum-cloud-model	front::ice::tests::the_analytic_anvil_matches_a_search_over_release_age	cpu	workspace	crates/thrum-cloud-model/src/front/ice.rs
 thrum-cloud-model	front::parcels::tests::flank_thermals_follow_their_own_lift_and_steering	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs
+thrum-cloud-model	front::parcels::tests::fresh_thermals_overtake_the_return_flow_and_reset_at_saturation	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs
 thrum-cloud-model	front::parcels::tests::the_last_ice_follows_the_cap_wind_as_the_boundary_runs_ahead	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs
 thrum-cloud-model	front::roll::tests::leading_air_rises_over_the_nose_and_returns_to_the_feeder	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::scud_mixes_across_the_interface_and_lifts_into_the_flow	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs

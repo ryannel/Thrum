@@ -263,8 +263,25 @@ A slender updraft can drift more than its width between two heights. Approximate
 the wind path with two overlapping straight segments, each joining two points on
 the integrated path. The centre of a horizontal section of the ellipsoid moves along
 the segment. The CPU query and GPU deposit evaluate the same incline. Include both
-ends when binning, bounding the view and testing the domain. The two curls under
-a rising head turn back on either side of the updraft in the feeder frame.
+ends when binning, bounding the view and testing the domain.
+
+The column carries a succession of rising heads. Each follows the same flight
+table at its own age. The release interval is the time to refill a diameter of
+the core at the feeder speed. For a deep, slow plume, group pulses down to three
+in flight by setting a lower bound of a third of the transit time from saturation
+to the cap or stall. Keep a head for two more intervals as it turns outward,
+sinks and thins. Fresh cloud can overtake it. Each head has a core and a smaller
+return on the far side. Their orientation comes from the feeder phase when the
+pulse starts. Reconstruct the five possible release times directly. No part of
+this depends on how often a view is drawn.
+
+For a rising column of radius *R* and constant vertical speed, the fractional
+growth in area is 2*dR* / (*R dz*). Use the entrainment law above to give
+the surrounding moist envelope a spreading rate of 0.125 up to the feeder
+radius. The two stems thin as a larger fraction of their core mixes out.
+The [radar observations of rising turrets](https://journals.ametsoc.org/view/journals/atsc/63/5/jas3701.1.xml)
+inform the succession and return flow. Their representation by two lobes,
+the grouping, and the lifetime after ascent are game approximations.
 
 At the advancing edge the [lift over the cool outflow](https://www.hko.gov.hk/en/education/weather/meteorology-basics/00464-arcus-cloud.html)
 produces a [shelf cloud](https://www.weather.gov/ddc/glossary). In the moving frame each feeder
@@ -453,21 +470,24 @@ and extent. The [valley front](../../CAPTURE.md) uses it from the first scene th
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
 including shear and the full fall to the datum. The additional two ascents per cell cost
 up to 3564 stored three-scalar levels at setup, excluding spare vector capacity.
-With up to 847 supports in a reusable frame, incline costs 13,552 bytes and
-optional plume shape costs 33,880 on this Mac (152 bytes for a whole support).
+With up to 1,078 supports in a reusable frame, incline costs 17,248 bytes and
+optional plume shape costs 43,120 on this Mac (152 bytes for a whole support).
 The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
 weight over altitude. Rain and rising air are separate constituents.
-Ice stores travel, area ratio and dilution in the same record. One plume in place
-of three ice lobes per feeder saves 1,408 GPU source bytes and one 13,440-byte
-group of tile masks. The CPU bins up to 484 storm supports and
+Ice stores travel, area ratio and dilution in the same record. Each of the
+33 updrafts now has two stem sections and at most ten pulse supports. This
+adds at most 231 supports to the earlier single-head version. The CPU bins
+up to 715 storm supports and
 363 mixed-layer supports into 8³ tiles in two linear passes. In each storm tile one word
-represents up to 24 consecutive parcel numbers. The high byte gives the group and the
+represents up to 27 consecutive parcel numbers. Five high bits give the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
-spans the entire bank, a tile needs only 21 words. The small periodic layer keeps direct
+spans the entire bank, a tile needs only 27 words. The small periodic layer keeps direct
 indices because each support intersects at most 32 tiles. All offsets and the sentinel
-share one upload with the indices. At 484 storm supports the packed representation saves 5.93 MiB in each of the
-CPU and GPU index buffers against one word per possible parcel in every tile. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
+share one upload with the indices. At 715 storm supports the packed representation
+saves 8.82 MiB in each index buffer against one word per possible parcel in every
+tile. Compared with the 484-support version this adds 14,784 bytes of GPU records
+and 80,640 bytes of mask capacity. Only populated records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
 compares the deposit pass with and without packing at the earlier 440-support limit.
 
 The portable compute path deposits into RGBA8 and builds another RGBA8
