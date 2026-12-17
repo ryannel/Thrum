@@ -6,6 +6,40 @@ pub(super) mod ripples;
 #[cfg(test)]
 mod tests;
 
+/// The exposure describes this picture. The elapsed time used for motion
+/// vectors can change on a redraw even when the picture is identical.
+#[derive(Clone, Copy)]
+pub(super) struct Presentation {
+    pub(super) seconds: f64,
+    pub(super) endpoint: thrum_render::contribution::EffectTime,
+    pub(super) level: f64,
+    pub(super) exposure: f64,
+}
+
+impl Presentation {
+    pub(super) fn sample(
+        seconds: f64,
+        endpoint: thrum_render::contribution::EffectTime,
+        level: f64,
+        previous: Option<Self>,
+    ) -> Self {
+        let exposure = previous.map_or(0., |p| {
+            let elapsed = seconds - p.seconds;
+            if elapsed == 0. {
+                p.exposure
+            } else {
+                elapsed.max(0.)
+            }
+        });
+        Self {
+            seconds,
+            endpoint,
+            level,
+            exposure,
+        }
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub(super) struct Parameters {

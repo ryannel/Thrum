@@ -2434,6 +2434,7 @@ thrum-water	query::gpu::tests::surf_query_passes_parse_with_all_shared_bindings	
 thrum-water	rain::tests::surface_settings_match_the_shader_layout	cpu	workspace	crates/thrum-water/src/rain.rs
 thrum-water	records::ripples::tests::short_waves_follow_the_presentation_clock_and_return_unresolved_energy	cpu	workspace	crates/thrum-water/src/records/ripples.rs
 thrum-water	records::tests::gpu_parameter_size_and_member_offsets_match_the_actual_shader	cpu	workspace	crates/thrum-water/src/records/tests.rs
+thrum-water	records::tests::holding_a_presentation_preserves_its_shutter_until_time_advances	cpu	workspace	crates/thrum-water/src/records/tests.rs
 thrum-water	records::tests::lent_wave_records_match_the_seas_host_layouts	cpu	workspace	crates/thrum-water/src/records/tests.rs
 thrum-water	river_work::tests::play_requires_a_short_owned_crossing_on_one_deep_unjoined_sheet	cpu	workspace	crates/thrum-water/src/river_work/tests.rs
 thrum-water	river_work::tests::registered_and_plain_intersections_validate_with_and_without_observation	cpu	workspace	crates/thrum-water/src/river_work/tests.rs

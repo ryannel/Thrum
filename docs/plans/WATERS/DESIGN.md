@@ -283,6 +283,13 @@ frequency sends the unresolved energy back to the distribution. Upload the
 wave vectors, phases and gains once per view (384 bytes). This saves a separate
 dispersion calculation in every nearby fragment. No extra clock is integrated.
 
+The exposure interval belongs to the accepted presentation. A new picture uses
+the time since the last accepted one. Holding that instant reuses the exposure
+for short waves and spray while motion vectors still use zero elapsed time.
+A cut or discontinuity starts with instantaneous exposure. Capturing or discarding
+a candidate cannot change the interval used by the next picture. The spare fourth
+wave-group component carries the spray interval capped at 1/30 second.
+
 The direct solar reflection uses the same two-dimensional slope covariance as the sky.
 Use a [Gaussian slope density](https://userpages.umbc.edu/~martins/PHYS650/Cox%20and%20Munk%20Glint%20paper.pdf)
 at the half-vector, broadened by the projected disc from the environment. The

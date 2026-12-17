@@ -12,12 +12,18 @@ pub(super) struct Crests {
     modes: [[f32; 4]; DIRS],
     anchor_gain: [f32; 4],
     crown: [f32; 4],
+    /// Wave-group vector and phase, then the current spray exposure in seconds.
     group: [f32; 4],
     /// World x, z and radius of each hull the crown lift keeps clear; radius 0 is unused.
     hulls: [[f32; 4]; HULLS],
 }
 
 impl Crests {
+    #[expect(clippy::cast_possible_truncation, reason = "shutter bounded to 1/30 s")]
+    pub(super) fn set_spray_exposure(&mut self, interval: f64) {
+        self.group[3] = interval.min(1. / 30.) as f32;
+    }
+
     pub(super) fn active(self) -> bool {
         self.anchor_gain[3] > 0.0
     }

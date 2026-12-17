@@ -323,8 +323,8 @@ pub struct Water {
     flow: Option<flow::Flow>,
     flow_query_pending: Option<f64>,
     rivers_enabled: bool,
-    previous: Option<(f64, thrum_render::contribution::EffectTime, f64)>,
-    recorded: Option<(f64, thrum_render::contribution::EffectTime, f64)>,
+    previous: Option<records::Presentation>,
+    recorded: Option<records::Presentation>,
     invalid: bool,
 }
 // A mapped scene may start with a hollows body anywhere in world space.
@@ -1623,14 +1623,14 @@ impl SceneContribution for Water {
             && p.spray_index().is_some()
             && self
                 .previous
-                .is_some_and(|(_, before, _)| frame.time.tick.saturating_sub(before.tick) > 8);
+                .is_some_and(|p| frame.time.tick.saturating_sub(p.endpoint.tick) > 8);
         self.invalid = frame.history_reset
             || gale_hitch
-            || self.previous.is_none_or(|(time, before, _)| {
-                frame.time.epoch != before.epoch
-                    || frame.time.timeline != before.timeline
-                    || frame.time.tick < before.tick
-                    || now < time
+            || self.previous.is_none_or(|p| {
+                frame.time.epoch != p.endpoint.epoch
+                    || frame.time.timeline != p.endpoint.timeline
+                    || frame.time.tick < p.endpoint.tick
+                    || now < p.seconds
             });
         let cache_levels = self.cache_quality.knobs()[0].value;
         let cache_changed = self.submitted_cache_levels != cache_levels;
@@ -1655,7 +1655,7 @@ impl SceneContribution for Water {
                 rebuild_cache,
             );
         }
-        let previous = self.previous.map_or(now, |(time, _, _)| time);
+        let previous = self.previous.map_or(now, |p| p.seconds);
         let map = self.map.lock().expect("water map lock");
         let rivers_enabled = map.rivers_enabled();
         let flow_bands_enabled = rivers_enabled && map.flow_bands_enabled();
@@ -1892,8 +1892,14 @@ impl SceneContribution for Water {
             query.record_frame(frame.time, &map);
         }
         drop(map);
-        self.recorded = Some((now, frame.time, row.level));
-        let previous_level = self.previous.map_or(row.level, |(_, _, level)| level);
+        let sample = records::Presentation::sample(
+            now,
+            frame.time,
+            row.level,
+            self.previous.filter(|_| !self.invalid),
+        );
+        self.recorded = Some(sample);
+        let previous_level = self.previous.map_or(row.level, |p| p.level);
         if let Some(ambient) = &mut p.ambient {
             if let Some(live) = &live {
                 ambient
@@ -1937,6 +1943,7 @@ impl SceneContribution for Water {
             parameters.overlay[1..3].copy_from_slice(&incident);
         }
         parameters.crest_now = self.recorded_crest;
+        parameters.crest_now.set_spray_exposure(sample.exposure);
         parameters.crest_before = if self.invalid {
             self.recorded_crest
         } else {
@@ -1951,7 +1958,7 @@ impl SceneContribution for Water {
         // An overturning sheet resolves material detail even at Low.
         if parameters.lengths[3] > 0. && (parameters.overlay[3] > 2 || p.surf_cache.is_some()) {
             parameters.ripples =
-                records::ripples::frame(self.spectrum.cascades[2].length(), now, now - previous);
+                records::ripples::frame(self.spectrum.cascades[2].length(), now, sample.exposure);
         }
         parameters.recovery = live
             .as_ref()
@@ -2473,9 +2480,10 @@ impl SceneContribution for Water {
             });
             report.submitted_forcing_witness = self.recorded_forcing.take();
         }
-        if let Some((now, _, _)) = self.recorded {
-            self.cache_cadence.submit(now, history_advanced);
-            self.cascade_cadence.submit(now, history_advanced);
+        if let Some(sample) = self.recorded {
+            self.cache_cadence.submit(sample.seconds, history_advanced);
+            self.cascade_cadence
+                .submit(sample.seconds, history_advanced);
         }
         if history_advanced
             && let Some(caustics) = self
@@ -2485,7 +2493,8 @@ impl SceneContribution for Water {
         {
             caustics.submitted();
         }
-        if let Some((now, _, _)) = self.recorded {
+        if let Some(sample) = self.recorded {
+            let now = sample.seconds;
             let mut report = self.report.lock().expect("water report");
             report.prior_water_seconds = report.water_seconds;
             report.water_seconds = Some(now);

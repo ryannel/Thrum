@@ -237,8 +237,14 @@ mod flow {
         // The three wind slope tensors and the two transforms for the
         // optical section are shared even when every flow band is disabled.
         const SURFACE_LIGHTING_BYTES: u64 = (3 + 2) * 16;
-        const SHARED_FIELD_BYTES: u64 =
-            21 * 16 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES + SURFACE_LIGHTING_BYTES;
+        // All profiles carry the 24 short-wave records, including the
+        // accepted snapshot. No river flow storage is part of this count.
+        const SHORT_WAVE_BYTES: u64 = 24 * 16;
+        const SHARED_WAVE_BYTES: u64 = GALE_WAVE_GROUP_BYTES
+            + CREST_HULL_CLEARANCE_BYTES
+            + SURFACE_LIGHTING_BYTES
+            + SHORT_WAVE_BYTES;
+        const SHARED_FIELD_BYTES: u64 = 21 * 16 + SHARED_WAVE_BYTES;
         let mut with_flow = scene(gpu, map(false), camera(3.5));
         drop(with_flow.fixture.frame_without_timings(0.0));
         let with_flow_resources = with_flow
@@ -292,10 +298,7 @@ mod flow {
         // has the same layout whether the map has flow bands or not.
         for (label, expected_bytes) in [
             ("accepted water long displacement", 5_242_880),
-            (
-                "accepted water parameters",
-                704 + GALE_WAVE_GROUP_BYTES + CREST_HULL_CLEARANCE_BYTES + SURFACE_LIGHTING_BYTES,
-            ),
+            ("accepted water parameters", 704 + SHARED_WAVE_BYTES),
             ("accepted water wind displacement", 7_864_320),
         ] {
             let index = resources

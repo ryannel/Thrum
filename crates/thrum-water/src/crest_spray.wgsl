@@ -83,7 +83,7 @@ fn spray_fan(parcel: SprayParcel, vertex: u32, age: f32, life: f32, empty: Spray
     let dx=(velocity-wind)*sensitivity;
     let dy=(departure+terminal)*sensitivity+9.81*(travel-free);
     let spread=0.36*tau*vec3(dx.x,dy,dx.y);
-    let exposure=0.25*min(1.0/30.0,water.level_dt_reset.y);
+    let exposure=0.25*water.crest_now.group.w;
     let extent=select(spread,velocity3*exposure,drops);
     let tip=view.view_proj*vec4(world+extent,1.0);
     let projected=tip.xy/max(0.1,tip.w)-clip.xy/clip.w;
