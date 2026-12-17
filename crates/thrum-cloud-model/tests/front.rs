@@ -32,6 +32,50 @@ fn state(time: f64) -> State {
 }
 
 #[test]
+fn isolated_lift_keeps_the_central_feeder_and_its_wind_history() {
+    let point = Front::isolated(39, AIR, POOL)
+        .unwrap()
+        .with_local_trigger(0.0)
+        .unwrap();
+    let line = Front::new(39, AIR, POOL)
+        .unwrap()
+        .with_local_trigger(0.0)
+        .unwrap();
+    let start = || {
+        State::new(
+            Parameters {
+                wind: [2.0, -11.0],
+                time_scale: 60.0,
+                ..state(0.0).parameters()
+            },
+            2.0,
+            0,
+        )
+        .unwrap()
+    };
+    let mut continuous = start();
+    assert_eq!(point.frame(&continuous).parcels(), []);
+    for tick in 1..=64 {
+        continuous.step(tick, 0.25).unwrap();
+    }
+    let seek = start().with_steady_history(960.0).unwrap();
+    assert_eq!(continuous.world_travel(), seek.world_travel());
+    assert_eq!(seek.travel(), seek.previous_travel());
+    let tower = point.frame(&seek);
+    assert_eq!(point.frame(&continuous), tower);
+    let row = line.frame(&seek);
+    let rain = |p: &&thrum_cloud_model::Parcel| p.phase == Condensate::Rain;
+    let shaft = tower.parcels().iter().filter(rain).collect::<Vec<_>>();
+    assert_eq!(shaft.len(), 1);
+    assert!(row.parcels().contains(shaft[0]));
+    assert!(row.parcels().iter().filter(rain).count() > 1);
+    assert!(point.bounds()[1][0] < line.bounds()[1][0]);
+    assert!(continuous.with_steady_history(5.0).is_err());
+    assert!(start().with_steady_history(-1.0).is_err());
+    assert!(start().with_steady_history(f64::MAX).is_err());
+}
+
+#[test]
 fn the_same_lift_can_produce_clear_air_a_low_bank_or_deep_convection() {
     let dry = Sounding {
         dew_point: -10.0,

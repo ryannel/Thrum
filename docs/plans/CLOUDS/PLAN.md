@@ -9,12 +9,14 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Next comparison across weather types
 
-Build the [eight weather passages](DESIGN.md#cloud-and-weather-transition-tests)
-on the coast, in the valley and at the high pass. Start with one tower and
-the squall crossing. Record the same weather on Metal and Chrome, plus the
-single changed input in each row. Record missing capabilities before using
-the comparisons to improve the model and renderer. These proposed scenes
-do not qualify the existing work packages.
+The [tower and squall](../../CAPTURE.md#weather-passages) run on Metal and
+Chrome. Complete [passages 3 to 8](DESIGN.md#cloud-and-weather-transition-tests)
+on the coast, in the valley and at the high pass. Record the control and a
+second seed for each, plus walks and the solar comparisons. Check the
+shelf under the isolated tower, the diffuse detached ice, bands near
+the obscured Sun and the sharp change in light at the coast. Record
+missing capabilities before tuning. These scenes alone cannot qualify
+the existing work packages.
 
 ## Weather-front delivery
 

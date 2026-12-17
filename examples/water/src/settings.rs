@@ -33,7 +33,7 @@ pub(crate) fn solar_time(
     })
 }
 
-fn place_sun(hour: f32, sky: &mut Sky) {
+pub(crate) fn place_sun(hour: f32, sky: &mut Sky) {
     // An equinox orbit with a 60-degree noon elevation, oriented along the
     // inspection's authored noon bearing. Positive hour angles are westward.
     let angle = (hour.rem_euclid(24.0) - 12.0) * (std::f32::consts::PI / 12.0);

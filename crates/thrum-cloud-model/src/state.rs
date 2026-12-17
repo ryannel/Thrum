@@ -112,6 +112,25 @@ impl State {
         Ok(self)
     }
 
+    /// Start a scene after a period of steady wind and constant weather speed.
+    /// Advects the air from time zero for `seconds` of weather. Both endpoints
+    /// start at the requested instant, even for an interpolated first frame.
+    /// Use [Self::with_initial_time] to change only the formation ages.
+    ///
+    /// # Errors
+    /// Refuses negative or nonfinite ages, overflow and already advanced states.
+    pub fn with_steady_history(self, seconds: f64) -> Result<Self, Error> {
+        let mut state = self.with_initial_time(seconds)?;
+        let travel = state.parameters.wind.map(|wind| wind * seconds);
+        if seconds < 0.0 || travel.iter().any(|x| !x.is_finite()) {
+            return Err(Error::Invalid);
+        }
+        state.travel = travel;
+        state.previous = travel;
+        state.world_travel = travel.map(|x| x / state.parameters.time_scale);
+        Ok(state)
+    }
+
     /// Set control targets without changing committed values.
     /// # Errors
     /// Rejects nonfinite or out-of-domain controls.

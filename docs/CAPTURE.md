@@ -313,6 +313,43 @@ The browser's front motion capture at or below 1280 × 720 has 128 export slots.
 The file worker may hold these while storage catches up. Count every submitted image
 and reject the whole take for any renderer or export omission.
 
+### Weather passages
+
+Use `THRUM_WEATHER_PASSAGE=tower ./dev scene examples/water` on Mac.
+On `./dev scene examples/water --web` open `?passage=tower&quality=high`.
+Each passage selects a site, weather source and camera. Omit other scene selectors.
+The [weather comparison](plans/CLOUDS/DESIGN.md#cloud-and-weather-transition-tests)
+gives the inspection list. The first two cases are `tower` (50 minutes at
+the lake) and `squall` (30 minutes at the coast).
+
+The default is a fixed lookout at 60×, seed 33, with the Sun held.
+Append `.control` for the one change in the comparison table, `.seed39`
+to change the seed, `.solar` to run the Sun, `.at1270` for elapsed weather
+seconds or `.rate8` to advance at 8× (integer rates 1 through 60).
+Append `.walk` for a 20-second turn on the descending trail at 1×.
+The observer moves in real time. Seeking sets the atmospheric age and
+steady wind integral. Waves and exposure history start afresh.
+
+For motion comparisons use the existing Metal test or browser tap through
+`scripts/capture_weather.py`. Choose a fresh directory per take. These commands
+need FFmpeg with libx264 and ffprobe. The Mac driver pipes one submitted image
+at a time to the encoder. Check the movie and its tick record alongside each
+other. A take includes both endpoints. These fixed-clock sequences measure no
+live frame times.
+
+```sh
+python3 scripts/capture_weather.py tower --target metal --seconds 50 --output tmp/weather/tower
+python3 scripts/capture_weather.py squall.at1270.walk --target chrome --seconds 20 --output tmp/weather/rain
+```
+
+The default is 960 × 540 at 30 samples per second. Use `--full` for
+2560 × 1440, `--fps 20` for every third tick, `--quality medium` to
+change preset or `--off` to omit the cloud contribution. Use the same
+take and flags on the other target. Keep the movie, `take.json` and
+the named submissions file together.
+
+### Other sea and shore views
+
 For an ocean horizon use `THRUM_WATER_CLOUDS=front THRUM_WATER_FRONT_TIME=320 THRUM_WATER_WEATHER_SPEED=60 ./dev scene examples/water`.
 On the scene's web page use `?clouds=front&front-time=320&weather-speed=60`.
 The trade wind is shared with the sea. The weather clock alone accelerates. It starts at

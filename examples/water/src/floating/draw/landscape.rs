@@ -79,6 +79,10 @@ impl Landscape {
         )
     }
 
+    pub(crate) fn weather_trail(&mut self) {
+        self.stones.weather_trail = true;
+    }
+
     fn solid(
         p: &Prepared,
         pass: &mut wgpu::RenderPass<'_>,

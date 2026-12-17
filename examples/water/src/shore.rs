@@ -92,6 +92,7 @@ pub(crate) use film::BankFilm;
 
 #[derive(Clone, Copy)]
 enum Traverse {
+    Overlook,
     Along,
     Across,
     Ride { exit: bool },
@@ -231,6 +232,12 @@ impl Walk {
 
     fn point(self, site: Site) -> [f64; 2] {
         let p = self.fraction(site);
+        if matches!(self.route, Traverse::Overlook) {
+            // Start above the waterline and join the shore trail. Keep the
+            // observer on the surveyed bed throughout the descent.
+            let z = 9.0 - 20.0 * p;
+            return [site.bank(z) - 0.6 - 13.0 * (1.0 - p).powi(2), z];
+        }
         if matches!(self.route, Traverse::Across) {
             let z = 5.0 - 6.0 * p;
             let length = if site.river() {
@@ -500,7 +507,15 @@ fn shore(
         Some(_) => bed::prepare_reach(site, fixed, None),
     }
     .map_err(|e| format!("{e:?}"))?;
-    from_map(site, temporal, map, rating, valley::Surface::Live, false)
+    from_map(
+        site,
+        temporal,
+        map,
+        rating,
+        valley::Surface::Live,
+        false,
+        None,
+    )
 }
 
 fn prepare_waves(
@@ -657,6 +672,22 @@ fn walk_controls(
     })
 }
 
+pub(crate) fn weather_walk(
+    pass: crate::clouds::passage::Passage,
+) -> Result<SurveyScene, Box<dyn Error>> {
+    let site = pass.site();
+    let (map, rating) = bed::prepare(site, None).map_err(|e| format!("{e:?}"))?;
+    from_map(
+        site,
+        true,
+        map,
+        rating,
+        valley::Surface::Live,
+        false,
+        Some(pass),
+    )
+}
+
 fn from_map(
     site: Site,
     temporal: bool,
@@ -664,6 +695,7 @@ fn from_map(
     rating: Option<thrum_water_model::RiverRouting>,
     surface: valley::Surface,
     count_work: bool,
+    passage: Option<crate::clouds::passage::Passage>,
 ) -> Result<SurveyScene, Box<dyn Error>> {
     let forcing = bed::forcing(site);
     let spectrum = prepare_waves(site, &mut map, &forcing)?;
@@ -680,8 +712,11 @@ fn from_map(
         banks.at(&map)
     };
     let film = Arc::new(Mutex::new(initial_film));
-    let (landscape, clearance) =
+    let (mut landscape, clearance) =
         crate::floating::Landscape::new(site, bed.clone(), Arc::clone(&film));
+    if passage.is_some() {
+        landscape.weather_trail();
+    }
     let map = Arc::new(Mutex::new(map));
     let profile = water_profile(site, &spectrum);
     let field = crate::floating::fallback(&spectrum, profile.waves.choppiness)?;
@@ -714,13 +749,33 @@ fn from_map(
     let edit = Arc::clone(&state);
     let path = Arc::clone(&state);
     let initial = walk.camera(site, &bed, &clearance);
-    let update = walk_controls(&mut panel, site, edit, depth)?;
-    let game = SkyGame::new(panel, initial, update)
-        .with_presentation_camera(move |alpha| {
+    let game = if let Some(pass) = passage {
+        // The fixed camera observes the real shore without a second, invisible
+        // walker kicking up waves. The walking view follows the normal trail.
+        let mut observer = state.lock().map_err(|_| "shore walk")?;
+        observer.play = pass.walking();
+        observer.route = Traverse::Overlook;
+        observer.contact = observer.play;
+        drop(observer);
+        SkyGame::new(panel, initial, |_, sky| {
+            sky.temporal_inputs = true;
+            sky.exposure_compensation_ev = 1.25;
+        })
+        .with_endpoint_sky(move |endpoint, alpha, sky| {
+            let mut walk = *path.lock().expect("walk");
+            walk.seconds = (walk.seconds - (1.0 - f64::from(alpha)) / 60.0).max(0.0);
+            let eye = walk.camera(site, &bed, &clearance).position;
+            pass.view(eye, walk.seconds, endpoint.tick, sky);
+        })
+    } else {
+        let update = walk_controls(&mut panel, site, edit, depth)?;
+        SkyGame::new(panel, initial, update).with_presentation_camera(move |alpha| {
             let mut walk = *path.lock().expect("walk");
             walk.seconds = (walk.seconds - (1.0 - f64::from(alpha)) / 60.0).max(0.0);
             walk.camera(site, &bed, &clearance)
         })
+    };
+    let game = game
         .with_ground(None)
         .with_temporal_sampling(temporal)
         .with_tick_duration(Duration::from_nanos(16_666_667))?

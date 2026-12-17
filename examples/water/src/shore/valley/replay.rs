@@ -67,7 +67,7 @@ impl Arm {
         let site = Site::Valley(reach);
         let (map, rating) = bed::prepare_chart(site, None, None, self.bands, self.wide)
             .map_err(|e| format!("{e:?}"))?;
-        let mut scene = from_map(site, true, map, rating, self.surface, self.count_work)?;
+        let mut scene = from_map(site, true, map, rating, self.surface, self.count_work, None)?;
         let publication = crate::clouds::Publication::default();
         let weather = if self.weather == Weather::Clear {
             None

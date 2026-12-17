@@ -117,11 +117,23 @@ fn launch(settings: Settings) {
         ));
     }
     let weather = weather();
+    let passage = passage();
     let clouds_enabled = clouds_enabled();
     let draw_float = draw_float(settings);
     run_water(
         thrum_app::Config::new("water-scene", "Thrum water"),
         move || {
+            if let Some(take) = passage {
+                if weather.is_some() || !matches!(settings, Settings::OpenSea) {
+                    return Err(thrum_app::sky::SkyBuildError::Scene(
+                        "a weather passage selects its own site and cloud source".into(),
+                    ));
+                }
+                return take
+                    .build(clouds_enabled)
+                    .map(|scene| presentation(scene.game))
+                    .map_err(thrum_app::sky::SkyBuildError::Scene);
+            }
             if let Some(selection) = weather
                 && !matches!(settings, Settings::Walk { .. })
             {
@@ -252,6 +264,22 @@ fn run_water(
         return;
     }
     thrum_app::sky::run(config, game);
+}
+
+fn passage() -> Option<water_scene::clouds::passage::Passage> {
+    use water_scene::clouds::passage::{Passage, VARIABLE};
+    #[cfg(not(target_arch = "wasm32"))]
+    let name = std::env::var(VARIABLE).ok();
+    #[cfg(target_arch = "wasm32")]
+    let name = page_query()
+        .trim_start_matches('?')
+        .split('&')
+        .find_map(|part| part.strip_prefix("passage=").map(str::to_owned));
+    name.map(|value| {
+        value
+            .parse::<Passage>()
+            .unwrap_or_else(|e| panic!("{VARIABLE} {e}"))
+    })
 }
 
 fn presentation(game: thrum_app::sky::SkyGame) -> thrum_app::sky::SkyGame {

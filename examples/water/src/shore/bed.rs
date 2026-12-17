@@ -505,6 +505,7 @@ mod tests {
                     Some(rating.clone()),
                     super::super::valley::Surface::Live,
                     false,
+                    None,
                 )
                 .expect("playable reach");
                 let initial = map.gauge(0);

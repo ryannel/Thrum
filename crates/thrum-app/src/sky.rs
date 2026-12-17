@@ -530,7 +530,7 @@ enum OverlayAir {
 #[derive(Debug)]
 pub struct SkyScene {
     sky: Sky,
-    presentation_camera: Option<PresentationCamera>,
+    presentation_sky: Option<PresentationSky>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     render_control: Option<(f32, RenderControlUpdate)>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -544,11 +544,12 @@ pub struct SkyScene {
     overlay: DisplayOverlay,
 }
 
-struct PresentationCamera(Box<dyn Fn(SourceTick, f32) -> Camera + Send>);
+type SampleSky = dyn Fn(SourceTick, f32, &mut Sky) + Send;
+struct PresentationSky(Box<SampleSky>);
 
-impl std::fmt::Debug for PresentationCamera {
+impl std::fmt::Debug for PresentationSky {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PresentationCamera").finish_non_exhaustive()
+        f.debug_struct("PresentationSky").finish_non_exhaustive()
     }
 }
 
@@ -593,15 +594,16 @@ impl SceneSource<SourceTick> for SkyScene {
         extent: [u32; 2],
         lighting: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        let camera = self
-            .presentation_camera
-            .as_ref()
-            .map_or(self.sky.camera, |sample| (sample.0)(source, alpha));
+        let mut sky = self.sky;
+        if let Some(sample) = &self.presentation_sky {
+            (sample.0)(source, alpha, &mut sky);
+        }
+        let camera = sky.camera;
         let view = camera
             .view(extent)?
-            .with_history_epoch(self.sky.camera_epoch)
+            .with_history_epoch(sky.camera_epoch)
             .with_temporal_inputs(
-                self.sky.temporal_inputs || self.reconstruction != Reconstruction::Off,
+                sky.temporal_inputs || self.reconstruction != Reconstruction::Off,
             );
         let view = match self.reconstruction {
             Reconstruction::MetalFx => view.with_metalfx().with_jitter_sequence(0, extent),
@@ -612,7 +614,7 @@ impl SceneSource<SourceTick> for SkyScene {
         };
         let lighting = match lighting {
             Some(published) => published,
-            None => self.sky.lighting(self.nightglow)?,
+            None => sky.lighting(self.nightglow)?,
         };
         let lighting = match (lighting, self.sky_overlay) {
             (FrameLighting::Atmosphere(frame), Some(OverlayAir::Spatial)) => {
@@ -634,7 +636,7 @@ impl SceneSource<SourceTick> for SkyScene {
             // A flat incident-light meter, darkened below daylight so twilight reads dim.
             FrameLighting::Atmosphere(_) => view
                 .with_incident_exposure(
-                    self.sky.exposure_compensation_ev,
+                    sky.exposure_compensation_ev,
                     if self.nightglow { -12.0 } else { 0.0 },
                     18.0,
                 )
@@ -655,7 +657,7 @@ impl SceneSource<SourceTick> for SkyScene {
                 view.with_exposure(FALLBACK_EXPOSURE)
             }
         }?
-        .with_display_overlay(if self.sky.exposure_zones {
+        .with_display_overlay(if sky.exposure_zones {
             DisplayOverlay::ExposureZones
         } else {
             self.overlay
@@ -749,7 +751,7 @@ enum SkySampling {
 pub struct SkyGame {
     tick_duration: Option<Duration>,
     fixed_update: Option<FixedUpdate>,
-    presentation_camera: Option<PresentationCamera>,
+    presentation_sky: Option<PresentationSky>,
     meter_medium: Option<MeterMedium>,
     sampling: SkySampling,
     nightglow: bool,
@@ -874,7 +876,7 @@ impl SkyGame {
         Self {
             tick_duration: None,
             fixed_update: None,
-            presentation_camera: None,
+            presentation_sky: None,
             meter_medium: None,
             sampling: SkySampling::Spatial,
             nightglow: false,
@@ -1142,10 +1144,22 @@ impl SkyGame {
     /// Sample a game-owned camera using the presented world endpoint and interpolation fraction.
     #[must_use]
     pub fn with_endpoint_camera(
-        mut self,
+        self,
         camera: impl Fn(SourceTick, f32) -> Camera + Send + 'static,
     ) -> Self {
-        self.presentation_camera = Some(PresentationCamera(Box::new(camera)));
+        self.with_endpoint_sky(move |source, alpha, sky| sky.camera = camera(source, alpha))
+    }
+
+    /// Sample the camera and local sky together at the presented endpoint.
+    /// The callback edits a fresh copy of the controls for this view. A lighting
+    /// publication from the world still takes precedence over local sunlight.
+    /// Replaces any earlier presentation camera or sky sampler.
+    #[must_use]
+    pub fn with_endpoint_sky(
+        mut self,
+        sample: impl Fn(SourceTick, f32, &mut Sky) + Send + 'static,
+    ) -> Self {
+        self.presentation_sky = Some(PresentationSky(Box::new(sample)));
         self
     }
 
@@ -1599,7 +1613,7 @@ impl SkyGame {
             world,
             SkyScene {
                 sky: self.sky,
-                presentation_camera: self.presentation_camera.take(),
+                presentation_sky: self.presentation_sky.take(),
                 render_control,
                 scene_controls,
                 meter_medium: self.meter_medium.take(),

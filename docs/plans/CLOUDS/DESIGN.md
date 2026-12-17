@@ -758,7 +758,7 @@ need independent measurements.
 
 ## Cloud and weather transition tests
 
-Proposed next work. **Could a player tell what weather is coming, see it reach
+**Could a player tell what weather is coming, see it reach
 them and recognise what it leaves behind?** Watch each passage once without
 labels. Name what changed, where it came from and what is likely to arrive
 next. Then compare with the weather record. A beautiful frame with an
@@ -771,6 +771,23 @@ detached storm anvil need different histories even where their silhouettes
 overlap. The genera label what an observer sees. The model takes wind,
 water, temperature, stability and lift as inputs. Several layers can coexist.
 A sequence can show different air masses arriving over the same place.
+
+### How the first comparisons run
+
+The [passage selector](../../CAPTURE.md#weather-passages) uses the water
+scene's real shore, shadow and reflected views. The fixed camera and the
+walking camera follow the same surveyed bed. The sky kit samples the
+presentation camera and Sun together. Authoritative world lighting, where
+present, keeps precedence. Every weather step follows the committed
+world tick. Seeking through a period of steady wind includes the wind
+integral from time zero. Seed and forcing determine the scene.
+
+For a local pocket of inflow the solver prepares just the central column
+of the line, including its two flanks, without neighbouring cold heads.
+The inversion height is the single change in the comparison. For the
+coastal line the control observes the same front from a station 2.25 km
+alongshore. Both stations use the same local coastal survey. A shaft can
+remain in view while the air around the camera is dry.
 
 ### Three places to return to
 

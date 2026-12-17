@@ -1,6 +1,8 @@
 //! The water scene's authored weather, surface field and fog table.
 mod valley;
 
+pub mod passage;
+
 /// Fixed-tick clock from the physical weather publication. The valley
 /// timing proof observes this independently of the water submission.
 #[derive(Clone, Default)]
@@ -372,18 +374,7 @@ impl Selection {
         let provider = shade.provider()?;
         let input = shade.input();
         let contribution: Box<dyn SceneContribution> = if self.front() {
-            use thrum_water::quality::Preset;
-            // A front owns its own trace settings. The fair weather profile
-            // above only sets its overlay extent and shadow map size.
-            let level = match crate::quality::launch().preset().unwrap_or_default() {
-                Preset::Low => 0,
-                Preset::Medium => 1,
-                Preset::High | Preset::Ultra => 2,
-            };
-            let mut front = shade.into_front(trade_front(&state)?)?;
-            front.set_quality_knob("cloud front quality", level)?;
-            front.commit_quality_knobs();
-            Box::new(front)
+            front_contribution(shade, trade_front(&state)?)?
         } else {
             Box::new(shade)
         };
@@ -543,6 +534,24 @@ impl Selection {
             fog: Arc::new(fog),
         })
     }
+}
+
+fn front_contribution(
+    shade: Shade,
+    source: thrum_cloud_model::Front,
+) -> Result<Box<dyn SceneContribution>, Box<dyn Error>> {
+    use thrum_water::quality::Preset;
+    // A front owns its own trace settings. The fair weather profile
+    // above only sets its overlay extent and shadow map size.
+    let level = match crate::quality::launch().preset().unwrap_or_default() {
+        Preset::Low => 0,
+        Preset::Medium => 1,
+        Preset::High | Preset::Ultra => 2,
+    };
+    let mut front = shade.into_front(source)?;
+    front.set_quality_knob("cloud front quality", level)?;
+    front.commit_quality_knobs();
+    Ok(Box::new(front))
 }
 
 fn trade_front(state: &State) -> Result<thrum_cloud_model::Front, thrum_cloud_model::Error> {

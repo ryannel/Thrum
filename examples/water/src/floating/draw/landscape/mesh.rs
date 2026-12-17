@@ -50,6 +50,7 @@ fn above(site: Site, p: Vec3) -> f32 {
 
 #[derive(Clone, Default)]
 pub(super) struct Mesh {
+    pub(super) weather_trail: bool,
     vertices: Vec<Vertex>,
     cover: Vec<super::Obstacle>,
     trees: Vec<stand::Tree>,

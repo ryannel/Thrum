@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Record a weather passage through the two submitted-image taps at matching ticks."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def record(options):
+    target = options.target
+    size = (2560, 1440) if options.full else (960, 540)
+    count = options.seconds * options.fps + 1
+    step = 60 // options.fps
+    output = options.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    movie = output / 'weather.mp4'
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    changes = subprocess.check_output(['git', 'diff', 'HEAD'], cwd=ROOT)
+    # The scene host can also run from a checkout. Mark local comparisons explicitly.
+    dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT))
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        directory = Path(temp)
+        stream = directory / 'passage.rgba'
+        os.mkfifo(stream, 0o600)
+        env = dict(os.environ, THRUM_WEATHER_PASSAGE=options.passage,
+                   THRUM_WATER_CLOUD_CAPTURE='fixed' if options.full else 'scout',
+                   THRUM_WEATHER_FRAMES=str(count), THRUM_WEATHER_TICKS=str(step),
+                   THRUM_WATER_QUALITY=options.quality, THRUM_WATER_OUTPUT=str(directory),
+                   THRUM_WATER_COMMIT=commit, THRUM_REQUIRE_GPU='1')
+        env.pop('THRUM_WATER_CLOUD_CONTROL', None)
+        if options.off:
+            env['THRUM_WATER_CLOUD_CONTROL'] = '1'
+        if target == 'metal':
+            report = directory / 'fixed.json'
+            command = ['cargo', 'test', '--locked', '--offline', '--release', '-p', 'water-scene',
+                       '--test', 'clouds_sea_gpu', '--', '--exact', 'capture_selected_water_weather']
+        else:
+            report = directory / 'run.json'
+            command = ['node', 'scripts/check_water_browser.mjs', '--case', 'passage']
+        encode = ['ffmpeg', '-v', 'error', '-nostdin', '-f', 'rawvideo', '-pixel_format', 'rgba',
+                  '-video_size', f'{size[0]}x{size[1]}', '-framerate', str(options.fps), '-i', str(stream),
+                  '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
+                  '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+                  '-threads', '3', '-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast',
+                  '-movflags', '+faststart', str(movie)]
+        # Never retain a full raw recording. Stop the encoder even if the
+        # producer fails before it opens the other end of the pipe.
+        encoder = subprocess.Popen(encode, cwd=ROOT)
+        try:
+            subprocess.run(command, cwd=ROOT, env=env, check=True)
+            if encoder.wait(timeout=90):
+                raise RuntimeError('weather encoder failed')
+        finally:
+            if encoder.poll() is None:
+                encoder.kill()
+                encoder.wait()
+            for item in (report, directory / 'command.log', directory / 'chrome.log'):
+                if item.exists():
+                    item.replace(output / item.name)
+    raw = json.loads((output / report.name).read_text())
+    frames = raw['frames']
+    if (len(frames) != count or list(size) != raw['extent']
+            or any(f['tick'] != index*step or f['submission'] != frames[0]['submission']+index
+                   for index, f in enumerate(frames))):
+        raise RuntimeError('incomplete or misaligned submission sequence')
+    encoded = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                       '-show_entries', 'stream=nb_frames', '-of', 'csv=p=0', str(movie)])
+    if int(encoded) != len(frames):
+        raise RuntimeError('encoded frame count differs from the submitted sequence')
+    with movie.open('rb') as source:
+        digest = hashlib.file_digest(source, 'sha256').hexdigest()
+    receipt = dict(passage=options.passage, quality=options.quality, extent=size, clouds=not options.off,
+                   target=target, fps=options.fps, frames=count, step=step, commit=commit,
+                   dirty=dirty, diff_sha256=hashlib.sha256(changes).hexdigest(),
+                   movie=movie.name, sha256=digest, submissions=report.name)
+    (output / 'take.json').write_text(json.dumps(receipt, indent=2) + '\n')
+    print(json.dumps(receipt), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('passage')
+    parser.add_argument('--target', choices=['metal', 'chrome'], required=True)
+    parser.add_argument('--seconds', type=int, required=True, help='playback seconds, plus the endpoint')
+    parser.add_argument('--fps', type=int, choices=[10, 12, 15, 20, 30, 60], default=30)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--quality', choices=['low', 'medium', 'high', 'ultra'], default='high')
+    parser.add_argument('--off', action='store_true', help='omit the cloud contribution')
+    parser.add_argument('--full', action='store_true', help='2560 by 1440 instead of 960 by 540')
+    options = parser.parse_args()
+    if not 0 < options.seconds <= 360:
+        parser.error('choose between 1 and 360 seconds')
+    record(options)
+
+
+if __name__ == '__main__':
+    main()

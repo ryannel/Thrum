@@ -198,6 +198,47 @@ fn undrawable_skies_are_refused_by_field() {
 }
 
 #[test]
+fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
+    use super::{DisplayOverlay, FrameLighting, Reconstruction, STILL, SceneSource, SkyScene};
+    let game =
+        SkyGame::new(Controls::new(), CAMERA, |_, _| {}).with_endpoint_sky(|source, phase, sky| {
+            assert_eq!(source.tick, 8);
+            sky.camera.position[1] += phase;
+            sky.sun_azimuth_degrees += 90.0;
+        });
+    let scene = SkyScene {
+        sky: sky(0.0, 0.0),
+        presentation_sky: game.presentation_sky,
+        render_control: None,
+        scene_controls: None,
+        meter_medium: None,
+        ground: false,
+        nightglow: false,
+        sky_overlay: None,
+        overcast: false,
+        reconstruction: Reconstruction::Off,
+        overlay: DisplayOverlay::Off,
+    };
+    let endpoint = super::SourceTick { tick: 8, ..STILL };
+    for phase in [0.25, 0.75] {
+        let view = scene.frame(endpoint, phase, [16, 9], None).unwrap();
+        assert_eq!(view.view.camera_position()[1], CAMERA.position[1] + phase);
+        let FrameLighting::Atmosphere(local) = view.lighting else {
+            panic!("expected daylight")
+        };
+        assert!(close(local.toward_sun(), [1., 0., 0.]));
+    }
+    let published = sky(90., 0.).lighting(false).unwrap();
+    let view = scene
+        .frame(endpoint, 1.0, [16, 9], Some(published))
+        .unwrap();
+    let FrameLighting::Atmosphere(world) = view.lighting else {
+        panic!("expected daylight")
+    };
+    assert!(close(world.toward_sun(), [0., 1., 0.]));
+}
+
+#[test]
 fn below_sea_level_view_preserves_eye_position_and_samples_valid_air() {
     let mut trough = sky(10.0, 0.0);
     trough.camera.position[1] = -0.25;

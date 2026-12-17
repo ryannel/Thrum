@@ -59,7 +59,7 @@ pub struct Front {
     normal: [f64; 2],
     speed: f64,
     shear: [f64; 2],
-    cells: [Cell; CELLS],
+    cells: Box<[Cell]>,
 }
 
 #[derive(Clone, Debug)]
@@ -68,6 +68,7 @@ struct Cell {
     offset: f64,
     nose: f64,
     start: f64,
+    trigger_delay: f64,
     supply: f64,
     radius: f64,
     ascent: Ascent,
@@ -218,6 +219,20 @@ impl Front {
     /// # Errors
     /// Refuses non-finite, inverted or unsupported soundings and ill-defined fronts.
     pub fn new(seed: u32, air: Sounding, pool: ColdPool) -> Result<Self, Error> {
+        Self::prepare(seed, air, pool, false)
+    }
+
+    /// Lift one feeder and its flanks in a local pocket of moist air.
+    /// Use the same centre sounding, lift, and random draws as the middle
+    /// of a full line. There is no neighbouring cold head to deflect it.
+    ///
+    /// # Errors
+    /// Accepts the same soundings and cold pools as [Self::new].
+    pub fn isolated(seed: u32, air: Sounding, pool: ColdPool) -> Result<Self, Error> {
+        Self::prepare(seed, air, pool, true)
+    }
+
+    fn prepare(seed: u32, air: Sounding, pool: ColdPool, isolated: bool) -> Result<Self, Error> {
         let [nx, nz] = pool.direction;
         let length = nx.hypot(nz);
         if !(-20.0..=45.0).contains(&air.temperature)
@@ -239,7 +254,7 @@ impl Front {
         let shear = [z * u - x * v, x * u + z * v];
         // Reduced gravity for a shallow cold current of approximately uniform depth.
         let speed = (9.81 * pool.depth * pool.deficit / (273.15 + air.temperature)).sqrt();
-        let mut cells: [Cell; CELLS] = std::array::from_fn(|i| {
+        let column = |i| {
             let hash = |stream| random(seed, i, stream);
             let along = (i as f64 - (CELLS / 2) as f64 + 0.44 * (hash(1) - 0.5)) * SPACING;
             // Corrugation of the front varies lift and arrival, not just appearance.
@@ -284,6 +299,7 @@ impl Front {
                 offset,
                 nose: offset,
                 start: -360.0 + 620.0 * hash(4) + along.abs() / 44.0,
+                trigger_delay: hash(4),
                 supply: 1050.0 + 680.0 * hash(5),
                 radius,
                 depth: pool.depth,
@@ -303,8 +319,14 @@ impl Front {
             };
             cell.trail = outflow::Fragment::from_cell(&cell, shear, speed);
             cell
-        });
-        roll::couple(&mut cells, speed);
+        };
+        let cells = if isolated {
+            Box::<[Cell]>::from([column(CELLS / 2)])
+        } else {
+            let mut cells = std::array::from_fn(column);
+            roll::couple(&mut cells, speed);
+            Box::from(cells)
+        };
         Ok(Self {
             seed,
             supply: None,
@@ -332,9 +354,9 @@ impl Front {
             return Err(Error::Invalid);
         }
         if self.speed > 0.0 {
-            for (i, cell) in self.cells.iter_mut().enumerate() {
+            for cell in &mut self.cells {
                 let arrival = cell.along.abs() / self.speed;
-                cell.start = time + arrival + random(self.seed, i, 4) * cell.turnover;
+                cell.start = time + arrival + cell.trigger_delay * cell.turnover;
             }
         }
         Ok(self)
@@ -356,7 +378,7 @@ impl Front {
     /// Use the mean initial thickness of the feeders and half the maximum
     /// residence time. Uniform translation contributes no strain.
     pub fn outflow_shear(&self) -> [f64; 2] {
-        let mean = self.cells.iter().map(|c| c.radius).sum::<f64>() / CELLS as f64;
+        let mean = self.cells.iter().map(|c| c.radius).sum::<f64>() / self.cells.len() as f64;
         let fraction = parcels::ICE_DEPTH * mean / self.cells[0].ascent.cap;
         self.shear
             .map(|v| v * fraction * (0.5 * parcels::ICE_TRAVEL))

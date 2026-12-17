@@ -19,10 +19,12 @@ fn ridge(x: f32, z: f32) -> f32 {
     total
 }
 
-fn peak(site: Site, tier: usize, i: u32, j: u32) -> Vec3 {
+fn peak(site: Site, tier: usize, i: u32, j: u32, trail: bool) -> Vec3 {
     // The survey extends to the corner at (65,115). Keep every
     // horizon vertex off that bed, including the upstream reach.
-    let size = if matches!(site, Site::Valley(_)) {
+    let size = if trail {
+        [120.0, 660.0, 3260.0][tier]
+    } else if matches!(site, Site::Valley(_)) {
         [202., 318., 617.][tier]
     } else {
         [87.0, 212.0, 487.0][tier]
@@ -31,7 +33,17 @@ fn peak(site: Site, tier: usize, i: u32, j: u32) -> Vec3 {
     let dir = direction(theta);
     let far = j as f32 / DEPTH as f32;
     let a = dir * (0.68 + far * 0.54);
-    let shelf = if site.reef() {
+    let shelf = if trail && site == Site::Lake {
+        // The glacial valley opens toward a low saddle in the east.
+        let outlet = dir.dot(Vec3::new(0.8, 0.0, -0.6));
+        let bank = ((0.965 - outlet) * 4.7).clamp(0., 1.);
+        0.13 + 0.87 * bank * bank * (3.0 - 2.0 * bank)
+    } else if trail && site == Site::Sea {
+        // Two spurs bracket the strait. Keep a distinct promontory at
+        // long range for the aerial perspective and rain comparison.
+        let reach = [0.09, 0.27, 0.61][tier];
+        1.0 - ((dir.x - reach + 0.21) * 4.6).clamp(0.0, 1.0)
+    } else if site.reef() {
         ((-dir.x - 0.13) * 2.1).clamp(0.0, 1.0)
     } else if site.ocean() {
         1.0 - ((dir.x + 0.08) * 4.6).clamp(0.0, 1.0)
@@ -51,10 +63,11 @@ fn peak(site: Site, tier: usize, i: u32, j: u32) -> Vec3 {
 
 impl Mesh {
     pub(super) fn horizon(&mut self, site: Site) {
+        let trail = self.weather_trail;
         for tier in 0..3 {
             let s = self.vertices.len() as u32;
             let grid: Vec<_> = (0..=DEPTH)
-                .flat_map(|z| (0..WIDTH).map(move |x| peak(site, tier, x, z)))
+                .flat_map(|z| (0..WIDTH).map(move |x| peak(site, tier, x, z, trail)))
                 .collect();
             let at = |x, z| grid[(z * WIDTH + x) as usize];
             for j in 0..=DEPTH {

@@ -13,22 +13,49 @@ use thrum_app::{
     sky::{ContentStatus, SkyGame},
 };
 use thrum_render::runtime::FrameSample;
-use water_scene::clouds::Selection;
+use water_scene::clouds::{
+    Scene, Selection,
+    passage::{Passage, VARIABLE},
+};
+
+#[derive(Clone, Copy, Debug)]
+enum Take {
+    Water(Selection),
+    Passage(Passage),
+}
+
+impl Take {
+    fn select() -> Self {
+        if let Ok(name) = std::env::var(VARIABLE) {
+            Self::Passage(name.parse().expect("valid weather passage"))
+        } else {
+            Self::Water(
+                Selection::from_variables(|name| std::env::var(name).ok())
+                    .expect("select the weather first"),
+            )
+        }
+    }
+
+    fn build(self, enabled: bool) -> Scene {
+        match self {
+            Self::Water(selection) => selection.build(true, enabled),
+            Self::Passage(take) => take.build(enabled),
+        }
+        .expect("selected weather scene")
+    }
+}
 
 pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     let mode = mode.to_str().expect("capture mode");
     let directory = PathBuf::from(std::env::var_os("THRUM_WATER_OUTPUT").expect("output folder"));
     std::fs::create_dir_all(&directory).expect("capture directory");
-    let Some(selection) = Selection::from_variables(|name| std::env::var(name).ok()) else {
-        panic!("select the weather first");
-    };
-    // The historical fair-weather comparison has a fixed launch profile.
-    // The opt-in front can exercise every ordinary water preset.
+    let selection = Take::select();
     let original = water_scene::quality::launch();
-    if matches!(
-        selection.weather,
-        water_scene::clouds::Weather::Front { .. }
-    ) {
+    let front = match selection {
+        Take::Water(s) => matches!(s.weather, water_scene::clouds::Weather::Front { .. }),
+        Take::Passage(_) => true,
+    };
+    if front {
         let quality = water_scene::settings::quality_from_variables(|key| std::env::var(key).ok())
             .expect("THRUM_WATER_QUALITY must name a preset or setting=level pairs");
         water_scene::quality::set_launch(quality);
@@ -59,19 +86,17 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     record["extent"] = json!(extent);
     record["commit"] = json!(commit);
     record["mode"] = json!(if mode == "scout" { "fixed" } else { mode });
-    record["selection"] = json!(format!("{selection:?}"));
+    record["selection"] = match selection {
+        Take::Water(s) => json!(format!("{s:?}")),
+        Take::Passage(take) => json!(format!("{take:?}")),
+    };
     let record = serde_json::to_vec_pretty(&record).expect("capture report");
     let file = if mode == "scout" { "fixed" } else { mode };
     std::fs::write(directory.join(format!("{file}.json")), record).expect("save report");
 }
 
-fn cost(
-    gpu: &thrum_test_support::Gpu,
-    selection: Selection,
-    extent: [u32; 2],
-    enabled: bool,
-) -> Value {
-    let scene = selection.build(true, enabled).expect("paired scene");
+fn cost(gpu: &thrum_test_support::Gpu, selection: Take, extent: [u32; 2], enabled: bool) -> Value {
+    let scene = selection.build(enabled);
     let weather = scene.weather;
     let mut fixture = super::support::Fixture::from_game(gpu, extent, scene.game, scene.report);
     fixture.warm_cooked();
@@ -161,15 +186,13 @@ fn timings(sample: &FrameSample) -> Value {
 
 fn capture(
     gpu: &thrum_test_support::Gpu,
-    selection: Selection,
+    selection: Take,
     extent: [u32; 2],
     realtime: bool,
     enabled: bool,
     directory: &Path,
 ) -> Value {
-    let scene = selection
-        .build(true, enabled)
-        .expect("selected weather scene");
+    let scene = selection.build(enabled);
     let (device, queue, caps) = super::support::device(gpu);
     let mut runtime =
         Offscreen::new(scene.game, &device, &caps, &queue, extent).expect("ordinary game scene");
@@ -191,6 +214,17 @@ fn capture(
         },
     );
     runtime.enable_capture(1).expect("submitted tap");
+    if let Take::Passage(take) = selection
+        && !realtime
+    {
+        return passage(
+            &mut runtime,
+            &device,
+            directory,
+            take,
+            scene.weather.as_ref(),
+        );
+    }
     if !realtime {
         runtime.step_at(Duration::ZERO).expect("held submission");
         let image =
@@ -286,4 +320,50 @@ fn drain(
             "water image writer exhausted"
         );
     }
+}
+
+// Step through every weather tick. The output may be a pipe to the video
+// encoder. Only one image is outstanding, independent of the take's length.
+fn passage(
+    runtime: &mut Offscreen<SkyGame>,
+    device: &wgpu::Device,
+    directory: &Path,
+    take: Passage,
+    weather: Option<&thrum_clouds::WeatherInput>,
+) -> Value {
+    use std::io::Write;
+    let setting =
+        |key| std::env::var(key).map_or(1_u32, |s| s.parse().expect("frame count or step"));
+    let count = setting("THRUM_WEATHER_FRAMES");
+    let step = setting("THRUM_WEATHER_TICKS");
+    assert!((1..=21601).contains(&count) && (1..=3600).contains(&step));
+    let mut raw = std::fs::File::create(directory.join("passage.rgba")).expect("raw stream");
+    let mut frames = Vec::new();
+    for index in 0..count {
+        let tick = u64::from(index) * u64::from(step);
+        let now = Duration::from_nanos(16_666_667 * tick);
+        let draw = runtime.step_at(now).expect("passage");
+        assert!(draw.submitted, "frame {index}");
+        let image =
+            thrum_test_support::wait::until("weather image", Duration::from_secs(30), || {
+                device.poll(wgpu::PollType::Poll).expect("Metal readback");
+                while runtime.completed().expect("completion").is_some() {}
+                runtime.image().expect("passage image")
+            });
+        let sample = &image.sample;
+        assert_eq!(sample.tick, tick);
+        let clouds = weather.map(|input| {
+            let report = input.front_report().expect("submitted weather");
+            json!({"quality":report.quality,"extent":report.extent,"parcels":report.parcels,
+                "eye_rain":report.rain,"streaks":report.streaks,"uploaded":report.upload_bytes})
+        });
+        raw.write_all(&image.rgba).expect("weather pixels");
+        frames.push(json!({"tick":sample.tick,"phase":sample.display_phase,
+            "submission":sample.submission_order,"clouds":clouds}));
+        runtime.recycle(image);
+    }
+    assert_eq!(runtime.omissions(), 0);
+    json!({"frames":frames,"omissions":0,"start":take.start(),
+         "forcing":format!("{:?}", take.forcing()),
+         "reconstructor":format!("{:?}", runtime.host().resolved_reconstructor())})
 }

@@ -134,7 +134,7 @@ impl Mesh {
                     continue;
                 }
             }
-            let tall = seed.between(2.4, 10.8) * (0.92 + 0.21 * (x * 0.36 - z * 0.42).sin());
+            let mut tall = seed.between(2.4, 10.8) * (0.92 + 0.21 * (x * 0.36 - z * 0.42).sin());
             let mut growth = Seed(seed.0);
             let along = if matches!(site, Site::Valley(_)) {
                 65.
@@ -162,6 +162,26 @@ impl Mesh {
                 })
             {
                 continue;
+            }
+            if self.weather_trail {
+                // Leave a footpath from the lookout to the foreshore.
+                let path = site.bank(f64::from(z)) as f32
+                    - 0.6
+                    - 13.0 * ((11.0 + z) / 20.0).clamp(0.0, 1.0).powi(2);
+                if (x - path).abs() < clearance && z.abs() < 15.0 {
+                    continue;
+                }
+                // The lookout is a clearing. A low stand continues through
+                // the glacial saddle to give the distant ridges scale.
+                if site == Site::Lake {
+                    if (-18.0..8.0).contains(&x) && (-12.0..17.0).contains(&z) {
+                        continue;
+                    }
+                    if x > 0.0 {
+                        let valley = (0.6 * x + 0.8 * z).abs();
+                        tall *= 0.29 + 0.71 * ((valley - 0.31 * x) / 18.0).clamp(0.0, 1.0);
+                    }
+                }
             }
             self.trees
                 .push(super::stand::Tree::new(p, tall, &mut growth, fine));
