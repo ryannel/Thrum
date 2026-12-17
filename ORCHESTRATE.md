@@ -402,5 +402,5 @@ judges the record and reruns what it retains.
 |-----------------|-------|-------------|------------------------|
 | Planner         | -     | -           | claude-fable-5-2 high  |
 | Builder         | -     | -           | claude-opus-5-5 medium |
-| Reviewer        | -     | -           | claude-opus-5-5 medium |
+| Reviewer        | -     | -           | claude-opus-5-5 high   |
 | Design reviewer | -     | -           | claude-opus-5-5 medium |
