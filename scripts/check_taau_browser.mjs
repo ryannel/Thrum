@@ -19,7 +19,8 @@ const arms = ['spatial', 'stock', 'selected-spatial', 'selected'];
 export async function qualifyTaau({ cdp, origin, output, mode, repo, timeout, waitFor, unloadGamePage }) {
   // The same WGSL and record declarations included by the engine's shader registry.
   const source = path.join(repo, 'crates/thrum-render/src');
-  const code = (await Promise.all(['records/reconstruction.wgsl', 'records/exposure.wgsl',
+  const code = 'const VOLUME_RECONSTRUCTION: bool = false;\n' +
+    (await Promise.all(['records/reconstruction.wgsl', 'records/exposure.wgsl', 'synthetic/taau/skyline.wgsl',
     'synthetic/taau.wgsl'].map(file => fs.readFile(path.join(source, file), 'utf8')))).join('\n');
   const { targetId } = await cdp.call('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp.call('Target.attachToTarget', { targetId, flatten: true });

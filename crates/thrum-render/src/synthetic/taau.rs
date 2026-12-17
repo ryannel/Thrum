@@ -16,6 +16,7 @@ const PARAM_BYTES: u64 = size_of::<crate::records::ReconstructionParams>() as u6
 #[derive(Clone)]
 pub(super) struct Taau {
     pipeline: wgpu::ComputePipeline,
+    full_scale: Option<wgpu::ComputePipeline>,
     reference: bool,
 }
 
@@ -100,8 +101,11 @@ impl Taau {
             crate::shaders::Shader::Reconstruction
         }
         .compile(device, "portable TAAU");
-        Self {
-            pipeline: device.compute(&wgpu::ComputePipelineDescriptor {
+        // Both pipelines share one layout, pass and history. The render scale
+        // can change on any submitted frame, so prepare the full-scale variant
+        // with the view. Never compile during a scale transition.
+        let compile = |constants: &[(&str, f64)]| {
+            device.compute(&wgpu::ComputePipelineDescriptor {
                 label: Some("portable TAAU"),
                 layout: Some(&layout),
                 module: &shader,
@@ -110,11 +114,27 @@ impl Taau {
                 } else {
                     "reconstruct"
                 }),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
+                compilation_options: wgpu::PipelineCompilationOptions {
+                    constants,
+                    ..Default::default()
+                },
                 cache: None,
-            }),
+            })
+        };
+        Self {
+            pipeline: compile(&[]),
+            full_scale: (view_volume && !reference).then(|| compile(&[("FULL_SCALE", 1.0)])),
             reference,
         }
+    }
+
+    fn pipeline_for(&self, drawn: [u32; 2], output: [u32; 2]) -> &wgpu::ComputePipeline {
+        if drawn == output
+            && let Some(specialized) = &self.full_scale
+        {
+            return specialized;
+        }
+        &self.pipeline
     }
 
     pub(super) fn target(
@@ -484,7 +504,7 @@ impl SceneContext<'_> {
         let mut pass = compiled
             .begin_compute(self.encoder, self.generation, self.timings.as_deref_mut())?
             .ok_or(RenderError::GraphPassMismatch)?;
-        pass.set_pipeline(&taau.pipeline);
+        pass.set_pipeline(taau.pipeline_for(self.target.drawn, self.target.extent()));
         pass.set_bind_group(0, &target.groups[self.exposure_side], &[]);
         pass.dispatch_workgroups(
             self.target.width.div_ceil(RECONSTRUCTION_WORKGROUP_EDGE),

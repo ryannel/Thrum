@@ -11,6 +11,10 @@
 @group(0) @binding(10) var<uniform> exposure: ExposureSample;
 @group(0) @binding(11) var<uniform> previous_exposure: ExposureSample;
 
+// Specialized only when the submitted and displayed extents match.
+// The generic pipeline handles every scale including a 1:1 grid.
+override FULL_SCALE: bool = false;
+
 fn ycocg(c: vec3<f32>) -> vec3<f32> {
     return vec3(dot(c,vec3(0.25,0.5,0.25)),(c.r-c.b)*0.5,(-c.r+2.0*c.g-c.b)*0.25);
 }
@@ -125,7 +129,8 @@ fn world_at(p: vec2<i32>, depth_value: f32) -> vec4<f32> {
 // contains the two layer depths, B contains their independent luminance
 // ratios, and alpha contains the foreground fraction. Fine coverage also
 // records consecutive confirmation of both layers. Invalid mixed taps
-// have alpha -3. Never interpolate metadata with the homogeneous colour.
+// have alpha -3. A held skyline uses a separate interval for a raster
+// visibility mask. Never interpolate metadata with homogeneous colour.
 //
 // Use the bits of a positive finite half, rather than storing log(z)
 // directly: a constant log step keeps the two depths distinguishable at
@@ -455,14 +460,19 @@ fn guide_coverage(p: vec2<i32>, extent: vec2<u32>, phase: vec2<f32>,
         pack_ratio((current_y+correction)/anchor),pack_fine(fraction,age)));
 }
 
+fn publish_depth(raster: vec2<i32>, z: f32) {
+    let linear_depth = abs((params.view*world_at(raster,z)).z);
+    textureStore(next_depth,raster,vec4(select(linear_depth,0.0,z == 0.0)));
+}
+
 @compute @workgroup_size(RECONSTRUCTION_WORKGROUP_EDGE, RECONSTRUCTION_WORKGROUP_EDGE)
 fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     let output_extent = textureDimensions(output);
     if any(id.xy >= output_extent) { return; }
     let extent = vec2<u32>(params.state.zw);
-    let same_grid = all(extent == output_extent);
+    let same_grid = FULL_SCALE || all(extent == output_extent);
     let output_pixel = vec2<f32>(id.xy);
-    let render_per_output = vec2<f32>(extent)/vec2<f32>(output_extent);
+    let render_per_output = select(vec2<f32>(extent)/vec2<f32>(output_extent),vec2(1.0),FULL_SCALE);
     let input_pixel = select((output_pixel+0.5)*render_per_output-0.5,output_pixel,same_grid);
     let p = bounded(vec2<i32>(floor(input_pixel+0.5)),extent);
     let phase_offset = input_pixel-vec2<f32>(p);
@@ -510,10 +520,25 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
             }
         }
     }
+    // Held silhouettes reconstruct visibility first. Current cloud and
+    // surface colours never enter one another's temporal history.
+    if VOLUME_RECONSTRUCTION && STATIONARY_COVERAGE != 0u && same_grid && params.state.y != 0.0 {
+        let z = textureLoad(depth,p,0);
+        let edge = resolve_skyline(p,extent,z > 0.0,has_sky_tap && front > 0.0);
+        if edge.state.a < 0.0 {
+            textureStore(output,p,vec4(edge.colour,1.0));
+            textureStore(next_colour,p,edge.state);
+            publish_depth(p,z);
+            return;
+        }
+    }
     // The jittered raster samples p-jitter. Reconstruct at the output pixel
     // centre, including when disocclusion leaves no usable temporal history.
-    // The view-volume shader substitutes this expression before compilation.
-    let filtered = max(vec3(0.0),centre+source/source_weight);
+    // A negative Mitchell lobe at the solar limb can remove the entire
+    // background. In views with spatial air keep a supported sky sample.
+    let spatial = centre+source/source_weight;
+    let undershoot = VOLUME_RECONSTRUCTION && textureLoad(depth,p,0) == 0.0 && ycocg(spatial).x < low.x;
+    let filtered = max(vec3(0.0),select(spatial,centre,undershoot));
     let velocity = textureLoad(motion,nearest,0).xy;
     let screen = abs(velocity/render_per_output);
     // Continue the reduced-scale aperture through small accepted motion.
@@ -794,8 +819,6 @@ fn reconstruct(@builtin(global_invocation_id) id: vec3<u32>) {
     // one depth texel. The rest of the retained depth allocation is unreadable.
     if all(id.xy < extent) {
         let raster = vec2<i32>(id.xy);
-        let z = textureLoad(depth,raster,0);
-        let linear_depth = abs((params.view*world_at(raster,z)).z);
-        textureStore(next_depth,raster,vec4(select(linear_depth,0.0,z == 0.0)));
+        publish_depth(raster,textureLoad(depth,raster,0));
     }
 }

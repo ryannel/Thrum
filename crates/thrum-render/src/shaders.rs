@@ -311,11 +311,16 @@ macro_rules! wgsl {
         )
     };
     ("synthetic/taau.wgsl") => {
+        $crate::shaders::wgsl!(@reconstruction "false")
+    };
+    (@reconstruction $volume:literal) => {
         concat!(
+            "const VOLUME_RECONSTRUCTION: bool = ", $volume, ";\n",
             $crate::shaders::wgsl!(@lighting_constants),
             include_str!(concat!(env!("OUT_DIR"), "/reconstruction.wgsl")),
             $crate::shaders::wgsl!(@file "records/reconstruction.wgsl"),
             $crate::shaders::wgsl!(@file "records/exposure.wgsl"),
+            $crate::shaders::wgsl!(@file "synthetic/taau/skyline.wgsl"),
             $crate::shaders::wgsl!(@file "synthetic/taau.wgsl"),
         )
     };
@@ -590,7 +595,7 @@ shader_catalog! {
                     wgsl!("synthetic/air_shadow.wgsl")
                 );
     Reconstruction => wgsl!("synthetic/taau.wgsl");
-    VolumeReconstruction => volume_reconstruction_source();
+    VolumeReconstruction => wgsl!(@reconstruction "true");
     Reference => wgsl!("synthetic/reference.wgsl");
     DisplayReferred => crate::synthetic::display::DISPLAY_REFERRED_SHADER;
     Display => crate::synthetic::display::SHADER;
@@ -791,20 +796,6 @@ pub(crate) unsafe fn compile_metal_library(
 
 fn visibility_source() -> &'static str {
     concat!(wgsl!("visibility.wgsl"), wgsl!("visibility/occlusion.wgsl"))
-}
-
-fn volume_reconstruction_source() -> String {
-    let (before, after) = wgsl!("synthetic/taau.wgsl")
-        .split_once("let filtered = max(vec3(0.0),centre+source/source_weight);")
-        .expect("TAAU spatial reconstruction");
-    // Negative Mitchell weights can subtract much more than the background
-    // radiance at a high-contrast solar limb. Use the centre sky sample when
-    // spatial reconstruction falls below its neighbourhood's luminance.
-    format!(
-        "{before}let spatial = centre+source/source_weight;
-    let undershoot = textureLoad(depth,p,0) == 0.0 && ycocg(spatial).x < low.x;
-    let filtered = max(vec3(0.0), select(spatial, centre, undershoot));{after}"
-    )
 }
 
 fn casters_source() -> String {

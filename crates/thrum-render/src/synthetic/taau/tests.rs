@@ -173,7 +173,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
         });
         let output = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            size: 240,
+            size: 320,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
@@ -209,7 +209,7 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             pass.dispatch_workgroups(5, 1, 1);
         }
         let readback =
-            thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, ..240);
+            thrum_test_support::readback::Readback::buffer(&device, &mut encoder, &output, ..320);
         let submission = queue.submit([encoder.finish()]);
         let mapped = readback.wait(&device, submission);
         let values: Vec<[f32; 4]> = mapped
@@ -226,6 +226,14 @@ fn taau_depth_reprojection_rejects_mixed_surfaces_on_metal() {
             "depth probe adapter={:?}; samples={values:?}",
             adapter.get_info()
         );
+        let (values, skyline) = values.split_at(15);
+        for (tap, covered) in skyline.iter().zip([0.0, 1.0, 11.0, 31.0, 32.0]) {
+            assert_eq!(
+                tap.map(f32::to_bits),
+                [covered / 32.0, 0.0, 2.0, 1.0].map(f32::to_bits),
+                "held skyline over three jitter cycles and a motion reset"
+            );
+        }
         let (values, highlights) = values.split_at(10);
         check_highlights(highlights);
         assert!((values[0][2] - expected).abs() < 0.00002);
@@ -337,5 +345,70 @@ fn taau_prepares_and_resets_on_real_metal() {
             device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
         }
         assert!(prepared.history_identity()[1] > 0);
+
+        // A volume view has two precompiled paths on the same pair of
+        // histories. Compare the submitted SDR bytes through a cut, both
+        // scale directions, and held frames on a non-workgroup-sized grid.
+        let site = crate::runtime::DeviceSite::untracked(device.clone());
+        let volume = super::Taau::new(&site, false, true);
+        let full = volume.full_scale.as_ref().unwrap();
+        assert_eq!(volume.pipeline_for([65, 37], [65, 37]), full);
+        assert_eq!(volume.pipeline_for([65, 36], [65, 37]), &volume.pipeline);
+        let mut generic = volume.clone();
+        generic.full_scale = None;
+        let expected = scale_sequence(&device, &queue, generic).await;
+        let actual = scale_sequence(&device, &queue, volume).await;
+        for (frame, (a, b)) in expected.iter().zip(&actual).enumerate() {
+            assert!(a == b, "full-scale specialization changed frame {frame}");
+        }
     });
+}
+
+async fn scale_sequence(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    resolve: super::Taau,
+) -> Vec<Vec<u8>> {
+    use RenderScale::{Half, Native, Percent67};
+    let mut scene = SyntheticScene::grid(4).unwrap();
+    scene.view = scene
+        .view
+        .with_jitter_sequence(0, [65, 37])
+        .with_reconstruction(true);
+    let mut prepared = PreparedSynthetic::prepare(device, queue, 41, &scene)
+        .await
+        .unwrap();
+    prepared.taau = Some(resolve);
+    let mut target = OffscreenTarget::new(device, &prepared, 65, 37).unwrap();
+    let mut frames = Vec::new();
+    for (i, scale) in [
+        Half, Native, Native, Native, Percent67, Percent67, Native, Native,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        scene.view = scene
+            .view
+            .with_render_scale(scale)
+            .with_history_reset(i == 3);
+        prepared
+            .update_frame(
+                queue,
+                &mut target,
+                &scene,
+                FrameLighting::Diagnostic(SyntheticLight::default()),
+                1.0,
+            )
+            .unwrap();
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut pixels = target.readback(device);
+        prepared
+            .encode_with_readback(&mut encoder, 41, &target, None, &mut pixels)
+            .unwrap();
+        queue.submit([encoder.finish()]);
+        prepared.commit_frame();
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        frames.push(pixels.try_collect(41).unwrap().unwrap());
+    }
+    frames
 }

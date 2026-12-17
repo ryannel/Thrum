@@ -1186,6 +1186,32 @@ retaining 0.00000001 near the solar disc. The coarser lighting cube
 sees no stars and keeps its earlier limit. Dense views can take
 more steps within the same ceiling of 252. No new pass or texture.
 
+### A held skyline
+
+With spatial air and portable TAAU at display resolution, a stationary
+view repeats the raster footprint every 32 submitted frames. At a sky
+edge the renderer keeps one bit per depth test in the existing history.
+It can estimate the visible fraction of the foreground even when
+the cloud, Sun or stars move through that pixel. Reconstruct the two
+colours separately from this frame. Only the visible fraction has a
+history. The motion of the frontmost surfaces limits that history to
+half a pixel of travel. A fully reactive foreground starts again.
+
+Use the central 3 × 3 with a positive cubic filter. When a thin
+silhouette briefly leaves that footprint, a 5 × 5 neighbourhood can
+supply the missing colour while both outcomes remain in the history.
+If either side is missing, use the regular resolve. The mask and count
+fit in four half floats. A distinct negative tag excludes those bits
+from both surface and depth-pair reconstruction. A cut, a changed
+projection or a change of extent rules out a held view.
+
+Prepare the full-scale variant alongside the general volume pipeline.
+Both use the same pass, inputs and history. Select the variant from the
+actual submitted extent. That lets the compiler remove resampling
+branches from the most expensive grid without preparing resources
+during play. Reduced grids, reference accumulation and the MetalFX
+recipe keep their existing paths.
+
 ### Ridge and standing wave
 
 The high pass and weather share the position, relief and half width of
