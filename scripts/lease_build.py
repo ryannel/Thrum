@@ -138,7 +138,17 @@ def _json_output(args):
 
 
 def _game_build(row):
-    return row["subcommand"] == "build" and "--bin" in row["args"] and row["rc"] == 0
+    if row["subcommand"] != "build" or row["rc"] != 0:
+        return False
+    args = row["args"]
+    if "--bin" in args:
+        return True
+    # The two-part Mac host loads a game library. A rules probe or
+    # unrelated library build must not end the prebuild or lower the guard.
+    return "--lib" in args and any(
+        flag == "--target-dir" and Path(directory).name == "thrum-mac-reload"
+        for flag, directory in zip(args, args[1:])
+    )
 
 
 def _started(pid):

@@ -45,6 +45,9 @@ python3 scripts/background_launch.py -- sh -c 'cd /path/to/game && exec thrum ru
 
 A check script that leases around `thrum run` or MCP's `start` calls `lease_build.prebuild` before the lease and
 runs the tool with `lease_build.guard`, which stops and fails a leased run whose first build compiles anything.
+The game build ends with the executable or, for the two-part Mac host, the game library in
+`thrum-mac-reload`. Compiling a probe or another library leaves the guard in force. Subsequent
+rebuilds requested by a warm edit are recorded separately.
 
 Every unattended window shares one virtual display, `Thrum Shared Display`: one constant identity
 (vendor, product, serial, name), one WindowServer UUID and one ColorSync profile, however many runs use it at

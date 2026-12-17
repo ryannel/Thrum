@@ -1918,6 +1918,30 @@ for name in ("dep", "game"):
             self.assertEqual([row["subcommand"] for row in summary["first_builds_in_lease"]], ["check", "build"])
             self.assertEqual([row["compiled"] for row in summary["rebuilds_in_lease"]], [["dep", "game"]])
 
+    def test_two_part_game_prebuild_stops_at_the_game_library_only(self):
+        import lease_build
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, env, tool = self._lease_build_rig(tmp)
+            log = tmp / "library.jsonl"
+            tool[-1] = self.FAKE_TOOL.replace('"--bin", "game"', '"--lib", "--target-dir", "target/thrum-mac-reload"')
+            window = tmp / "window"
+            built = lease_build.prebuild([*tool, window], tmp, env, log)
+            self.assertIn("--lib", built["args"])
+            self.assertFalse(window.exists(), "a prebuild opened the two-part host")
+            self.assertFalse(lease_build._game_build(dict(built, rc=1)))
+            for other in (["build", "--lib"], ["build", "--lib", "--target-dir", "target/probe"]):
+                self.assertFalse(lease_build._game_build(dict(built, args=other)))
+            refused = subprocess.run([*tool, window], env=lease_build.guard(env, log), capture_output=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertFalse(window.exists())
+            log.unlink()
+            result = subprocess.run([*tool, window, "edit"], env=lease_build.guard(dict(env, FAKE_FRESH="1"), log),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(window.exists())
+            summary = lease_build.check_lease(log)
+            self.assertEqual([row["compiled"] for row in summary["rebuilds_in_lease"]], [["dep", "game"]])
+
     def test_guard_reads_cargo_text_output(self):
         import lease_build
         with tempfile.TemporaryDirectory() as tmp:
