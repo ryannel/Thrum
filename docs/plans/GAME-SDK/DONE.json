@@ -1895,7 +1895,7 @@
     {
       "id": "WP30",
       "name": "A saved change to a game's code is in the running game within seconds, with the world as it was",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Flutter stateful hot reload and Tomorrow Corporation's live gameplay loop: saving a rule or frame-function change updates the running game in seconds inside the same native AppKit window with entity places, phase clocks and queued hands intact, while incompatible world edits re-enter deterministically with a clear diagnostic and replayable recording.",
       "items": [
         {
@@ -1905,8 +1905,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_world::/)' --no-tests=fail (7/7 passed in tools/thrum-cli/tests/code_reload_world.rs including match refusal rehearsal in crates/thrum/src/game/multiplayer/tests/dev_authority.rs)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md"
         },
         {
           "id": "WP30.2",
@@ -1915,8 +1915,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^code_reload_recordings::/)' --no-tests=fail (4/4 passed in tools/thrum-cli/tests/code_reload_recordings.rs covering image-rooted and scene-entry-fallback recordings)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md"
         },
         {
           "id": "WP30.3",
@@ -1925,10 +1925,10 @@
           "lock": "gpu",
           "ask": "Do the unattended OS window-list records before and after each in-place Mac reload confirm identical CGWindowNumber, PID and frame for both the game window and the controls panel, with no second game window opened and a new window number/PID opened only when Cargo.toml changes thrum-engine's features? Are reload latency and single-binary versus two-part crowd tick cost recorded with machine load?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP30/mac-window-reload.json, .orchestrate/evidence/GAME-SDK/WP30/mac-game.log, .orchestrate/evidence/GAME-SDK/WP30/captures/entities-200.json (PID 34691, game window 15204, panel 15205 kept across all 6 in-place reloads; feature restart opened PID 47771 / windows 15207 & 15208 kept across subsequent constant edit; starter reload 10.35s, 10k crowd reload 9.61s, two-part 29.31 ms/tick vs single-binary 16.10 ms/tick at loadavg ~31/14 CPUs)",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md"
         },
         {
           "id": "WP30.4",
@@ -1938,8 +1938,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP30/chrome-reload.json, .orchestrate/evidence/GAME-SDK/WP30/chrome-web.log (world image and ticks preserved 9->669->1305->1835->2255 across constant, frame, widen 4..=20 'Sprint speed', and narrow 4..=12 clamp 20->12 with diagnostic; Option<Prefab<()>> requirement change fell back cleanly with diagnostic naming unit, Health, StateInfo, unit_prefab)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md"
         },
         {
           "id": "WP30.5",
@@ -1949,12 +1949,19 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP30/ios-reload.json, .orchestrate/evidence/GAME-SDK/WP30/ios-sim.log (THRUM_IOS_RELAUNCH=1 carried world image from tick 18 to 707 preserving entity 00000000000000000000000000000001 at x 2.24->10.04, y 3.0 with STEP=5 active)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Two-part crowd tick cost is the 30 Hz tick period",
+          "item": "WP30.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP90",

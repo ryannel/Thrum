@@ -4843,7 +4843,44 @@
     },
     "WP30": {
       "definitions": "5801af46f6427024d6832894a54075aafc7505037de3ca4fe69be48fae42cae4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "07cb2dee047ff33de45cb3fa32429379af35ea62",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md",
+          "items": {
+            "WP30.1": "pass",
+            "WP30.2": "pass",
+            "WP30.3": "fail",
+            "WP30.4": "pass",
+            "WP30.5": "pass"
+          },
+          "findings": [
+            {
+              "name": "Two-part crowd tick cost is the 30 Hz tick period",
+              "item": "WP30.3",
+              "repeat": false
+            }
+          ],
+          "summary": "FAIL. The reload itself works on all three targets. I saw it working: the world is kept or the scene re-entered as the design says, the Mac game window, controls panel and PID are unchanged, the AppKit panel and the Chrome DOM slider are rebuilt to the new ranges, and the image-rooted and scene-entry recordings replay. WP30.3 fails on one line of its statement. The \"two-part crowd tick cost\" recorded as a tripwire is the game's fixed 30 Hz tick period (\u224833 ms), not a tick cost. It is set beside a headless `cargo test` compute time, so the comparison suggests the shared engine roughly triples tick cost when nothing was measured.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 164792,
+            "cached": 5676860,
+            "output": 30683,
+            "cost_usd": 3.066952,
+            "turns": 1
+          },
+          "at": "2026-12-17T19:34:44Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner, 15 Dec 2026: plan two changes learned from another engine built for AI agents (Talos).",
