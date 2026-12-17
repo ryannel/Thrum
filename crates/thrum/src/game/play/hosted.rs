@@ -1763,6 +1763,15 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         let interface = self.interface.as_ref()?;
         let mut game = self.game.borrow_mut();
         let mut interface = interface.borrow_mut();
+        #[cfg(feature = "dev")]
+        if game.frozen_trace() {
+            interface.replay_layout(extent, game.trace_layout());
+        }
+        if game.recording.is_some()
+            && let Some(layout) = interface.recorded_layout()
+        {
+            game.observe_layout(layout);
+        }
         let (viewport_pts, insets_pts) = interface.touch_metrics(extent);
         game.screen
             .input

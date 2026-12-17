@@ -2,7 +2,7 @@
 use super::{Contact, Display, Duration, Event, Place, TestGame, UiKey};
 use crate::{
     Error, Result,
-    game::screen_events::{Contact as RawContact, ScreenEvent as Raw},
+    game::screen_events::{Contact as RawContact, Layout, ScreenEvent as Raw},
 };
 use serde_json::{Value, json};
 
@@ -21,6 +21,16 @@ pub(in crate::game) fn choice_key(control: &crate::frame::ui::Control) -> Option
 impl Display {
     pub(in crate::game) fn replay() -> Result<Self> {
         Self::new().map_err(|e| Error::invalid("trace layout", e.to_string()))
+    }
+
+    pub(in crate::game) fn replay_layout(&mut self, extent: [u32; 2], layout: Option<Layout>) {
+        // The recorded insets are already in the units of the chosen font
+        // sheet. Use that scale directly on a private 1x output.
+        self.output = layout.map(|m| thrum_app::OutputMetrics {
+            extent,
+            density: f64::from(m.scale),
+            insets: m.insets.map(f64::from),
+        });
     }
 
     pub(in crate::game) fn draw_layout(
@@ -81,7 +91,10 @@ impl Display {
                     _ => None,
                 })
             });
-        let bounds = |b: thrum_ui::Box2| [b.origin[0], b.origin[1], b.size[0], b.size[1]];
+        // The router works in points. The report and its probes use pixels.
+        let bounds = |b: thrum_ui::Box2| {
+            [b.origin[0], b.origin[1], b.size[0], b.size[1]].map(|v| v * f64::from(self.scale))
+        };
         self.routes.as_mut().expect("tracing").push(json!({
             "disposition":reason,"node":witness.node,"modal":modal,
             "control":control.map(|c|if c.detail.is_some(){"card"}else{"button"}),
@@ -112,7 +125,9 @@ impl Display {
             .find(|(_, key)| **key == id)
             .map(|(n, _)| *n);
         if let Some(p) = node.and_then(|n| self.router.bounds(n)) {
-            let position = Some(std::array::from_fn(|i| p.size[i].mul_add(0.5, p.origin[i])));
+            let position = Some(std::array::from_fn(|i| {
+                p.size[i].mul_add(0.5, p.origin[i]) * f64::from(self.scale)
+            }));
             self.route(
                 Event::Press {
                     contact: Contact::Pointer(0),

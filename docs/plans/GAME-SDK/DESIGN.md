@@ -9083,6 +9083,12 @@ rule-set identity, world digest or `SESSION` wire packets:
   and submission boundaries. A skipped picture still runs local handlers. Only a submitted picture replaces
   the interface used for hit testing. Multiple pictures can precede one tick, and a tick can have no picture.
   Reconstructing one artificial picture per tick would change focus, held contacts and local writes.
+  A draw with non-default UI metrics carries the selected pixels per point and safe-area insets in points.
+  The paint step already holds the display lock. It annotates the sampled draw there, so a recording can
+  start after the last window resize. A private renderer and the CPU replay use the same metrics. The input
+  and reported bounds remain in physical pixels. Without those metrics a 1600 × 900 replay of a 2× Mac
+  window drew a half-size panel and routed a touch inside the button to the modal scrim. Older draws default
+  to one pixel per point and zero insets.
   At the selected tick reflow the most recently submitted controls if the requested viewport changed.
   Synthesize an initial interface only for headless histories. In a dropped-picture fixture an extra
   draw incorrectly routed Enter to the next button. A separate teleport fixture exposed a drift of

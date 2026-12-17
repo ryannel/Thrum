@@ -270,13 +270,27 @@ impl Display {
         clippy::cast_possible_truncation,
         reason = "interface viewport points fit f32"
     )]
-    pub(super) fn touch_metrics(&self, extent: [u32; 2]) -> ([f32; 2], [f32; 4]) {
+    pub(in crate::game) fn touch_metrics(&self, extent: [u32; 2]) -> ([f32; 2], [f32; 4]) {
         let (scale, insets) = self.scale_and_insets();
         let viewport = [
             extent[0] as f32 / scale as f32,
             extent[1] as f32 / scale as f32,
         ];
         (viewport, insets.map(|v| v as f32))
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "record the same point-space insets as the touch sampler"
+    )]
+    pub(in crate::game) fn recorded_layout(&self) -> Option<crate::game::screen_events::Layout> {
+        let (scale, insets) = self.scale_and_insets();
+        (scale != 1 || insets.iter().any(|&v| v != 0.0)).then(|| {
+            crate::game::screen_events::Layout {
+                scale,
+                insets: insets.map(|n| n as f32),
+            }
+        })
     }
 
     fn scale_and_insets(&self) -> (u32, [f64; 4]) {
@@ -668,7 +682,17 @@ impl Display {
         self.scale = draft.scale;
     }
 
-    pub(in crate::game) fn witness(&self) -> serde_json::Value {
+    pub(super) fn witness(&self) -> serde_json::Value {
+        self.layout_witness(1.0)
+    }
+
+    #[cfg(feature = "dev")]
+    pub(in crate::game) fn trace_witness(&self) -> serde_json::Value {
+        self.layout_witness(f64::from(self.scale))
+    }
+
+    fn layout_witness(&self, unit: f64) -> serde_json::Value {
+        let point = |v: f32| f64::from(v) * unit;
         let focused = self.router.focus();
         let stats = self.tree.as_ref().map(Tree::stats);
         let mut keys: Vec<_> = self
@@ -703,21 +727,21 @@ impl Display {
             "touch": self.touch_overlay.as_ref().map(|overlay| {
                 serde_json::json!({
                     "stick": overlay.stick.map(|s| serde_json::json!({
-                        "center": s.center,
-                        "knob": s.knob,
-                        "radius": s.radius,
+                        "center": s.center.map(point),
+                        "knob": s.knob.map(point),
+                        "radius": point(s.radius),
                         "vector": s.vector,
                     })),
                     "buttons": overlay.buttons.iter().map(|b| serde_json::json!({
                         "label": b.label,
-                        "center": b.center,
-                        "radius": b.radius,
+                        "center": b.center.map(point),
+                        "radius": point(b.radius),
                         "pressed": b.pressed,
                     })).collect::<Vec<_>>(),
                 })
             }),
             "layout": keys.iter().map(|(node, key, at)| {
-                serde_json::json!({"node": node, "key": key.to_string(), "origin": at.origin, "size": at.size})
+                serde_json::json!({"node": node, "key": key.to_string(), "origin": at.origin.map(|v| v * unit), "size": at.size.map(|v| v * unit)})
             }).collect::<Vec<_>>(),
             "layouts_built": stats.map(|stats| stats.layouts),
             "paint_lists": stats.map(|stats| stats.lists),

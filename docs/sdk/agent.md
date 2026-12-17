@@ -112,8 +112,15 @@ thrum trace roof.thrum-rec --tick 42 --web --pictures target/web-trace
 The optional `input` argument accepts `key:Space`, `pad:South`, `click:420,260`
 and `touch:180,640`. Use `width` and `height` in pixels for a probe
 (`--width 960 --height 540` on the CLI). The requested extent applies to both
-endpoints, including the control layout, and defaults to 960 × 540. A matching press selects its recorded
-contact. The pad witness attributes changes to the button that moved. An
+endpoints, including the control layout, and defaults to 960 × 540. To match
+the live view, copy the two numbers in the `picture` result’s `extent` into
+`width` and `height`. For example, a 960 × 553 browser view needs
+`{"tick": 42, "input": "touch:480,291", "width": 960, "height": 553}`.
+The replay uses the UI scale and safe area recorded with the frame. Probe
+positions and the reported hit and drawn bounds are in pixels. For a
+cross-device comparison use the same extent on both targets.
+
+A matching press selects its recorded contact. The pad witness attributes changes to the button that moved. An
 unmatched press tries a different input on an isolated replay. It replaces
 the displaced frames' commands, offer replies, pause and scene requests while
 keeping independent commands and earlier work in the queue. A trigger

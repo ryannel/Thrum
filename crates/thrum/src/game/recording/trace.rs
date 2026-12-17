@@ -7,7 +7,7 @@ use crate::{
     Error, Result,
     game::{
         play::hosted::interface::Display,
-        screen_events::{Observation, ScreenEvent as Raw},
+        screen_events::{Layout, Observation, ScreenEvent as Raw},
     },
     scene::RuleTrace,
 };
@@ -105,14 +105,18 @@ pub(in crate::game) struct Prepared {
 
 impl Prepared {
     pub(in crate::game) fn finish(mut self, game: &mut TestGame) -> Result<Value> {
-        self.screen.target(
+        let report = self.screen.target(
             game,
             self.input,
             self.expected,
             &self.events[self.split..],
             self.probe.as_deref(),
             &self.before,
-        )
+        );
+        if let Some(Session::Frozen(layout)) = &mut game.trace_session {
+            *layout = self.screen.display.recorded_layout();
+        }
+        report
     }
 
     pub(in crate::game) fn new(
@@ -143,8 +147,7 @@ impl Prepared {
                 screen.endpoint = Some(viewport);
                 if screen.extent != viewport {
                     screen.extent = viewport;
-                    game.screen()
-                        .touch_viewport(viewport.map(|v| v as f32), [0.0; 4]);
+                    screen.set_touch_metrics(game);
                 }
                 let split = screen.before(game, &events)?;
                 return Ok(Prepared {
@@ -198,6 +201,11 @@ impl Screen {
         })
     }
 
+    fn set_touch_metrics(&self, game: &mut TestGame) {
+        let (size, insets) = self.display.touch_metrics(self.extent);
+        game.screen().touch_viewport(size, insets);
+    }
+
     fn draw(&mut self, game: &mut TestGame, dt: f32, alpha: Option<f32>) -> Result {
         if !game.publish_screen_page() {
             return Err(Error::invalid("trace", "missing publication"));
@@ -243,9 +251,20 @@ impl Screen {
                     dt,
                     alpha,
                     viewport,
+                    layout,
                 } => {
                     if let Some(size) = viewport {
                         self.resize(*size)?;
+                    }
+                    if let Some(m) = layout
+                        && (!(1..=3).contains(&m.scale)
+                            || m.insets.iter().any(|v| !(0.0..=16384.0).contains(v)))
+                    {
+                        return Err(probe::bad());
+                    }
+                    if viewport.is_some() || layout.is_some() {
+                        self.display.replay_layout(self.extent, *layout);
+                        self.set_touch_metrics(game);
                     }
                     self.draw(game, *dt, *alpha)?;
                 }
@@ -500,7 +519,7 @@ impl crate::TestSetup {
 pub(in crate::game) enum Session {
     Waiting(Box<(Option<Playback>, Assets)>),
     Before(Box<Prepared>),
-    Frozen,
+    Frozen(Option<Layout>),
 }
 
 fn unavailable() -> Error {
@@ -513,6 +532,14 @@ fn unavailable() -> Error {
 }
 
 impl TestGame {
+    pub(in crate::game) fn trace_layout(&self) -> Option<Layout> {
+        match self.trace_session.as_ref()? {
+            Session::Before(query) => query.screen.display.recorded_layout(),
+            Session::Frozen(layout) => *layout,
+            Session::Waiting(_) => None,
+        }
+    }
+
     /// Keep a private replay stopped before the first tick. Neither the host
     /// clock nor the launcher's ordinary pause command may commit it.
     pub(in crate::game) fn park_trace(&mut self, assets: Assets) {
@@ -529,7 +556,7 @@ impl TestGame {
         let Some(Session::Waiting(waiting)) = self.trace_session.take() else {
             return Err(unavailable());
         };
-        self.trace_session = Some(Session::Frozen);
+        self.trace_session = Some(Session::Frozen(None));
         let (replay, assets) = *waiting;
         let prepared = Prepared::new(
             self,
@@ -547,7 +574,7 @@ impl TestGame {
         let Some(Session::Before(prepared)) = self.trace_session.take() else {
             return Err(unavailable());
         };
-        self.trace_session = Some(Session::Frozen);
+        self.trace_session = Some(Session::Frozen(None));
         prepared.finish(self)
     }
 }

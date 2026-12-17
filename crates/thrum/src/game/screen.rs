@@ -219,6 +219,7 @@ impl TestGame {
             dt,
             alpha: sample_alpha,
             viewport,
+            layout: None,
         });
         let queues = self.queues_before_frame();
         self.record_pending_command_waits();

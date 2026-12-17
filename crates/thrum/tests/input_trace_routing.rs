@@ -801,3 +801,62 @@ fn image_root_replays_the_local_menu_before_routing_the_next_press() -> Result {
     assert_eq!(report["digest"], report["recorded_digest"]);
     Ok(())
 }
+
+#[test]
+fn the_recorded_scale_keeps_the_edge_of_a_button_interactive_in_pixels() -> Result {
+    let baseline = trace(Some("key:Enter"))?;
+    let button = &baseline["routing"]["events"][0];
+    let mut game = description().test()?;
+    game.start_recording()?;
+    game.screen().key(Key::Escape, true);
+    game.screen().picture(true)?;
+    game.step_ticks(2)?;
+    let dir = thrum_test_support::Scratch::new("scale-trace");
+    let file = dir.join("shop.thrum-rec");
+    game.finish_recording().unwrap().write(&file)?;
+    let mut run: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let draw = run["ticks"][0]["screen_events"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find_map(|e| e["event"].get_mut("Draw"))
+        .expect("recorded frame");
+    assert!(draw.get("layout").is_none());
+    // A 640 by 480 point safe area offset inside a 2x output.
+    draw["layout"] = serde_json::json!({"scale":2,"insets":[32.0,12.0,0.0,0.0]});
+    std::fs::write(&file, run.to_string()).unwrap();
+    assert_eq!(description().play_recording(&file)?.digest(), game.digest());
+    let at = &button["drawn"];
+    let right = (at[0].as_f64().unwrap() + at[2].as_f64().unwrap() - 8.0) * 2.0;
+    let mid = at[1].as_f64().unwrap() * 2.0 + at[3].as_f64().unwrap();
+    let probe = format!("touch:{},{}", right + 64.0, mid + 24.0);
+    let text =
+        description().trace_input(thrum::Recording::read(&file)?, 2, Some(&probe), [1344, 984])?;
+    let value: Value = serde_json::from_str(&text).unwrap();
+    let event = &value["routing"]["events"][1];
+    assert_eq!(event["disposition"], "activated", "{event}");
+    assert_eq!(event["label"], "Buy");
+    assert_eq!(value["routing"]["commands"][0]["fields"]["0"], 7);
+    for kind in ["drawn", "hit"] {
+        for i in 0..4 {
+            assert_eq!(
+                event[kind][i].as_f64(),
+                button[kind][i]
+                    .as_f64()
+                    .map(|n| n * 2.0 + [64.0, 24.0, 0.0, 0.0][i]),
+                "{event}"
+            );
+        }
+    }
+    for observation in run["ticks"][0]["screen_events"].as_array_mut().unwrap() {
+        if let Some(draw) = observation["event"].get_mut("Draw") {
+            draw["layout"]["scale"] = 0.into();
+        }
+    }
+    std::fs::write(&file, run.to_string()).unwrap();
+    let error = description()
+        .trace_input(thrum::Recording::read(&file)?, 2, None, [1344, 984])
+        .unwrap_err();
+    assert_eq!(error.code(), "T0903");
+    Ok(())
+}

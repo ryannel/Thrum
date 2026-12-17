@@ -67,7 +67,7 @@ impl Screen {
         let mut items = json!({"camera":{"centre":camera.centre,"pixels_per_unit":density,"exact":exact},
             "scene":state.scene,"phase":state.phase,"focus":self.display.focus_node(),"context":game.screen.input.context.0});
         let interface = game.screen.interface.borrow();
-        let mut layout = self.display.witness();
+        let mut layout = self.display.trace_witness();
         // Internal action IDs include Rust's host-sized hashing. Identify
         // controls in a report by their submitted router nodes on both targets.
         let mut nodes = std::collections::BTreeMap::new();

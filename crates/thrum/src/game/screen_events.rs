@@ -15,6 +15,15 @@ pub(super) enum Contact {
     Touch(u64),
 }
 
+/// The layout uses whole pixels per point and point-space safe insets.
+/// Keep these optional, alongside the draw that used them, so a replay
+/// segment can start without the previous window's resize notification.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub(super) struct Layout {
+    pub scale: u32,
+    pub insets: [f32; 4],
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub(super) enum ScreenEvent {
     Key(String, bool),
@@ -40,6 +49,8 @@ pub(super) enum ScreenEvent {
         dt: f32,
         alpha: Option<f32>,
         viewport: Option<[f32; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        layout: Option<Layout>,
     },
     Submit,
     SubmitInterface,
@@ -114,6 +125,24 @@ impl TestGame {
                 time,
                 event: event(),
             });
+        }
+    }
+
+    /// Paint already holds the display lock. The only possible event
+    /// between the sampled draw and its paint is the frame's queued effects.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) fn observe_layout(&mut self, measured: Layout) {
+        let draw = self
+            .screen_events
+            .iter_mut()
+            .rev()
+            .map(|entry| &mut entry.event)
+            .find(|event| !matches!(event, ScreenEvent::Queued { .. }));
+        if let Some(ScreenEvent::Draw { layout, .. }) = draw {
+            *layout = Some(measured);
         }
     }
 
