@@ -240,6 +240,19 @@ Tabulate ascent time and the integral of height divided by cap height over time.
 values at cloud base to find how far shear and inflow have carried an ascending head away from
 its feeder. The inflow relative to the moving boundary is half its reduced-gravity speed.
 The interval between heads scales with feeder radius divided by lift speed.
+Treat each cell as a [sequence of updrafts](https://www.pnnl.gov/publications/thermal-chains-and-entrainment-cumulus-updrafts-part-1-theoretical-description).
+Two pulses rise on opposite flanks after the main head. Give each its own narrower core
+and weaker initial lift. Each solves the same equations, so one can stall below the cap
+while the other reaches it. The warm supply shuts off at the same time for all three.
+Only the main core supplies the anvil and rain. These choices approximate a feeder and
+its margins. They do not predict how much water condenses.
+
+A slender updraft can drift more than its width between two heights. Approximate
+the wind path with two overlapping straight segments, each joining two points on
+the integrated path. The centre of a horizontal section of the ellipsoid moves along
+the segment. The CPU query and GPU deposit evaluate the same incline. Include both
+ends when binning, bounding the view and testing the domain. The two curls under
+a rising head turn back on either side of the updraft in the feeder frame.
 
 At the advancing edge the [lift over the cool outflow](https://www.hko.gov.hk/en/education/weather/meteorology-basics/00464-arcus-cloud.html)
 produces a [shelf cloud](https://www.weather.gov/ddc/glossary). In the moving frame each feeder
@@ -397,7 +410,12 @@ and reserve small-scale, filtered erosion for occupied samples.
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The CPU bins up to 506 storm supports and
+including shear and the full fall to the datum. The additional two ascents per cell cost
+up to 3564 stored three-scalar levels at setup, excluding spare vector capacity.
+Incline adds two doubles per CPU support, up to 13,904 bytes in a reusable frame.
+The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
+weight over altitude. Rain and rising air are separate constituents.
+The CPU bins up to 506 storm supports and
 363 mixed-layer supports into 8³ tiles in two linear passes. In each storm tile one word
 represents up to 24 consecutive parcel numbers. The high byte gives the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups

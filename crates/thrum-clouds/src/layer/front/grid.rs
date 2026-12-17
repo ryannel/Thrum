@@ -194,11 +194,26 @@ impl Bins {
             };
             composition[slot] = p.concentration as f32;
             let radius = p.radii.map(|v| v.max(0.001) as f32);
+            // Store the lower X/Z anchor of an inclined stem. One
+            // linear weight and a full displacement also describe a
+            // sloping shower. The payload remains four vec4s.
+            let [dx, dz] = p.incline.map(|v| v as f32);
+            let mut travel = [
+                p.descent[0] as f32,
+                0.0,
+                p.descent[2] as f32,
+                (1.0 / (-p.descent[1]).max(0.001)) as f32,
+            ];
+            composition[3] = 1.0;
+            if p.incline.iter().any(|v| v.abs() > 0.0) {
+                travel = [2.0 * dx, 0.0, 2.0 * dz, -0.5 / radius[1]];
+                composition[3] = 0.5 + p.centre[1] as f32 * travel[3];
+            }
             let parcel = SourceParcel {
                 centre: [
-                    p.centre[0] as f32,
+                    p.centre[0] as f32 - dx,
                     p.centre[1] as f32,
-                    p.centre[2] as f32,
+                    p.centre[2] as f32 - dz,
                     p.floor as f32,
                 ],
                 inverse: [
@@ -208,12 +223,7 @@ impl Bins {
                     1.0 / (0.4 * radius[1]).min(350.0),
                 ],
                 composition,
-                drift: [
-                    p.descent[0] as f32,
-                    0.0,
-                    p.descent[2] as f32,
-                    (1.0 / (-p.descent[1]).max(0.001)) as f32,
-                ],
+                drift: travel,
             };
             match p.phase {
                 Condensate::Cloud => {}
@@ -322,6 +332,27 @@ mod tests {
         ids
     }
 
+    fn check_stem_packing(bins: &Bins, frame: &FrontFrame) {
+        let mut found = false;
+        for (src, packed) in frame.parcels().iter().zip(&bins.sources) {
+            if packed.drift[3] >= 0.0 {
+                continue;
+            }
+            found = true;
+            for step in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+                let y = f64::from(packed.centre[1]) + step * src.radii[1];
+                let t = (f64::from(packed.composition[3]) - y * f64::from(packed.drift[3]))
+                    .clamp(0.0, 1.0);
+                for (i, axis) in [0, 2].into_iter().enumerate() {
+                    let centre = f64::from(packed.centre[axis]) + t * f64::from(packed.drift[axis]);
+                    let expected = src.centre[axis] + step * src.incline[i];
+                    assert!((centre - expected).abs() < 0.01);
+                }
+            }
+        }
+        assert!(found, "this sounding must exercise inclined updrafts");
+    }
+
     #[test]
     fn tile_index_lists_every_intersecting_support_and_clears_on_reset() {
         let source = Front::new(
@@ -359,6 +390,7 @@ mod tests {
         let mut bins = Bins::new();
         bins.fill(grid, Some(&sample));
         assert_eq!(bins.sources.len(), sample.parcels().len());
+        check_stem_packing(&bins, &sample);
         let mut rainy = false;
         for p in &bins.sources {
             for axis in 0..3 {
@@ -397,8 +429,9 @@ mod tests {
                     let lo = f64::from(grid.low[axis])
                         + f64::from(u32::try_from(at[axis]).unwrap()) * spacing;
                     let shift = if axis == 1 { 0.0 } else { p.descent[axis] };
-                    lo < p.centre[axis] + p.radii[axis] + shift.max(0.0)
-                        && lo + spacing > p.centre[axis] - p.radii[axis] + shift.min(0.0)
+                    let slope = [p.incline[0], 0.0, p.incline[1]][axis].abs();
+                    lo < p.centre[axis] + p.radii[axis] + slope + shift.max(0.0)
+                        && lo + spacing > p.centre[axis] - p.radii[axis] - slope + shift.min(0.0)
                 });
                 assert_eq!(
                     list.contains(&u32::try_from(i).unwrap()),

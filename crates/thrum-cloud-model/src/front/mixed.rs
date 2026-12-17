@@ -198,6 +198,7 @@ impl Front {
                     radii: [r, ry, r * 0.84],
                     floor: base,
                     phase: Condensate::Cloud,
+                    incline: [0.0; 2],
                     descent: [0.0; 3],
                     concentration: fuel * visible * 0.79,
                 });

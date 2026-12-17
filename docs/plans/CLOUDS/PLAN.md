@@ -14,8 +14,10 @@ rolling motion, shadow, reflections and breakup. Follow a continuous player turn
 the clear sector under the shelf and out into broken cloud. Check play speed and
 accelerated weather separately. Follow the [shore walk](../../CAPTURE.md) on both targets
 and check the label and timestamps on each take. Look back into the thinning anvil and
-through the high ice after passage. Resolve the uniform texture on the towers, the flat
-shadowed undersides and the loss of detail at night. Repeat the first 1080p cost samples at the showcase extent for every setting
+through the high ice after passage. Check that sloping updrafts stay attached during growth
+and that the tallest cells develop at different times across the line. Resolve the uniform
+texture on the towers, the flat shadowed undersides and the loss of detail at night.
+Repeat the first 1080p cost samples at the showcase extent for every setting
 on Metal and Chrome with capture off. Keep the paired cloud-off controls.
 
 ## Open for the human

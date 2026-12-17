@@ -67,6 +67,7 @@ impl Roll {
             floor: self.saturation(base, core * self.radius, angle * self.radius),
             concentration: fade_in * fade_out,
             phase: Condensate::Cloud,
+            incline: [0.0; 2],
             descent: [0.0; 3],
         }
     }
@@ -100,6 +101,7 @@ impl Roll {
             floor,
             concentration: fade * (0.53 + 0.24 * side),
             phase: Condensate::Cloud,
+            incline: [0.0; 2],
             descent: [0.0; 3],
         }
     }

@@ -68,6 +68,8 @@ struct Cell {
     supply: f64,
     radius: f64,
     ascent: Ascent,
+    core: f64,
+    flanks: [Flank; 2],
     phase: f64,
     // Source size and transit time through the head of the cold pool.
     depth: f64,
@@ -78,6 +80,16 @@ struct Cell {
     descent: [f64; 3],
     trail: Vec<outflow::Fragment>,
     frozen_cap: f64,
+}
+
+/// A secondary updraft on the edge of the feeder. Its height, wind
+/// integral and time to reach condensation come from its own path.
+#[derive(Clone, Debug)]
+struct Flank {
+    ascent: Ascent,
+    core: f64,
+    side: f64,
+    delay: f64,
 }
 
 /// Coarse atmospheric constituents. Rain describes an airborne veil. Its optical
@@ -102,6 +114,10 @@ pub struct Parcel {
     /// base to the datum. The Y component is negative for a sloping rain
     /// shaft. Suspended cloud and ice have zero displacement.
     pub descent: [f64; 3],
+    /// Local X/Z displacement from the centre to the top of an
+    /// ascending support, metres. The bottom has the opposite shift.
+    /// Zero for falling drops, detached cloud and spreading ice.
+    pub incline: [f64; 2],
     /// Positive semi-axes, in the same order.
     pub radii: [f64; 3],
     /// Condensation floor in metres. Falling precipitation reaches the datum.
@@ -141,16 +157,25 @@ impl Front {
             }
             let r = cell.radius;
             let [duration, steering] = cell.ascent.drift_at(cell.ascent.cap);
-            let limit = cell.supply + 1050.0;
-            // Keep the entire wind path even where it reverses. Add
-            // the maximum age of ice transported beyond the last thermal.
+            // Only the main updraft feeds the ice spreading at the cap.
             let spread = if cell.ascent.cap_time().is_some() {
                 parcels::ICE_TRAVEL
             } else {
                 0.0
             };
-            let [dx, dz] = self.shear.map(|v| v * (steering.min(limit) + spread));
-            let rear = cell.inflow * (duration.min(limit) + spread);
+            let limit = cell.supply + 1050.0;
+            let mut travel = duration.min(limit) + spread;
+            let mut wind = steering.min(limit) + spread;
+            // A narrow flank can take longer. Include the wind path it
+            // can follow before cutoff, without extending the ice path.
+            for flank in &cell.flanks {
+                let last = cell.supply + parcels::FADE - flank.delay * cell.turnover;
+                let [dt, s] = flank.ascent.drift_at(flank.ascent.height(last));
+                travel = travel.max(dt);
+                wind = wind.max(s);
+            }
+            let [dx, dz] = self.shear.map(|v| v * wind);
+            let rear = cell.inflow * travel;
             lo[0] = lo[0].min(cell.along - 2.95 * r + dx.min(0.0));
             hi[0] = hi[0].max(cell.along + 2.95 * r + dx.max(0.0));
             lo[2] = lo[2].min(cell.offset - 3.85 * r + dz.min(0.0) - rear);
@@ -223,6 +248,21 @@ impl Front {
             } else {
                 [0.0; 3]
             };
+            // A narrower pulse shares the feeder but draws more dry
+            // air through its margin. Allow either side to rise first.
+            let first = if hash(9) < 0.5 { -1.0 } else { 1.0 };
+            let flanks = std::array::from_fn(|j| {
+                let k = if j == 0 { 10 } else { 14 };
+                let edge = core * (0.36 + 0.50 * hash(k));
+                let flank_lift = lift * (0.72 + 0.27 * hash(k + 1));
+                let side = (if j == 0 { first } else { -first }) * (0.57 + 0.53 * hash(k + 2));
+                Flank {
+                    ascent: Ascent::solve(air, flank_lift, edge),
+                    core: edge,
+                    side,
+                    delay: (if j == 0 { 0.46 } else { 1.34 }) + 0.83 * hash(k + 3),
+                }
+            });
             let mut cell = Cell {
                 along,
                 offset,
@@ -237,6 +277,8 @@ impl Front {
                 turnover: radius / lift.max(1.0),
                 organisation,
                 ascent,
+                core,
+                flanks,
                 descent,
                 phase: hash(7) * std::f64::consts::TAU,
                 trail: Vec::new(),
@@ -368,6 +410,11 @@ impl FrontFrame {
 impl Parcel {
     fn at(&self, mut local: [f64; 3]) -> f64 {
         let [dx, dy, dz] = self.descent;
+        if self.incline.iter().any(|v| v.abs() > 0.0) {
+            let offset = (local[1] - self.centre[1]) / self.radii[1];
+            local[0] -= self.incline[0] * offset;
+            local[2] -= self.incline[1] * offset;
+        }
         if dy < 0.0 {
             let descended = (1.0 + local[1] / dy).clamp(0.0, 1.0);
             local[0] -= dx * descended;

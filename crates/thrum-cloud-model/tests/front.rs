@@ -415,8 +415,9 @@ fn the_fixed_domain_contains_every_active_support_including_shear_and_fallout() 
             for p in frame.parcels() {
                 for axis in 0..3 {
                     let shift = if axis == 1 { 0.0 } else { p.descent[axis] };
-                    let bottom = p.centre[axis] - p.radii[axis] + shift.min(0.0);
-                    let top = p.centre[axis] + p.radii[axis] + shift.max(0.0);
+                    let tilt = [p.incline[0], 0.0, p.incline[1]][axis].abs();
+                    let bottom = p.centre[axis] - p.radii[axis] - tilt + shift.min(0.0);
+                    let top = p.centre[axis] + p.radii[axis] + tilt + shift.max(0.0);
                     assert!(
                         p.radii[axis] > 0.0 && top <= hi[axis] + 1e-8,
                         "{seed} {axis} {t} {hi:?} {p:?}"

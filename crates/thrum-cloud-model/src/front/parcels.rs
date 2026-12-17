@@ -3,6 +3,8 @@ use crate::Parameters;
 
 /// Time from the onset of deep convection to falling precipitation.
 pub(super) const RAIN_DELAY: f64 = 200.0;
+/// Time after supply ends until the last rising heads have evaporated.
+pub(super) const FADE: f64 = 260.0;
 /// Time after the supply ends for the last shower to evaporate.
 pub(super) const SHOWER_TAIL: f64 = 490.0;
 /// Upper bound on the time a parcel of ice travels in the cap wind.
@@ -55,8 +57,14 @@ impl Cell {
         line.gust(rise);
         // Pulses grow out of the same pool. A wider feeder or weaker
         // lift lengthens the interval between ascending heads.
-        for (lag, side) in [(0.0, 0.0), (0.81, -0.61), (1.96, 0.67)] {
-            line.thermal(age - lag * self.turnover, side);
+        line.thermal(&self.ascent, self.core, age, 0.0);
+        for flank in &self.flanks {
+            line.thermal(
+                &flank.ascent,
+                flank.core,
+                age - flank.delay * self.turnover,
+                flank.side,
+            );
         }
         line.ice();
         line.shower();
@@ -84,6 +92,7 @@ impl Emission<'_> {
                 floor,
                 concentration,
                 phase,
+                incline: [0.0; 2],
                 descent: if phase == Condensate::Rain {
                     self.cell.descent
                 } else {
@@ -116,65 +125,74 @@ impl Emission<'_> {
 
     /// Air lifted at different times arrives at different positions.
     /// The steering integral comes from the same ascent as the height.
-    fn drift(&self, height: f64) -> [f64; 2] {
-        let [dt, steering] = self.cell.ascent.drift_at(height);
+    fn drift(&self, path: &super::Ascent, height: f64) -> [f64; 2] {
+        let [dt, steering] = path.drift_at(height);
         [
             self.shear[0] * steering,
             self.shear[1] * steering - self.cell.inflow * dt,
         ]
     }
 
-    fn thermal(&mut self, stage: f64, side: f64) {
+    fn thermal(&mut self, path: &super::Ascent, core: f64, stage: f64, side: f64) {
         let cell = self.cell;
-        let base = cell.ascent.base;
-        let reach = (cell.ascent.height(stage) - base) * self.convection;
+        let base = path.base;
+        let reach = (path.height(stage) - base) * self.convection;
         if reach <= 0.0 {
             return;
         }
-        let strength =
-            self.fuel * smooth(reach / 1200.0) * smooth((cell.supply + 260.0 - stage) / 630.0);
+        let remaining = cell.supply + FADE - self.age;
+        let strength = self.fuel * smooth(reach / 1200.0) * smooth(remaining / 630.0);
         if strength <= 0.0 {
             return;
         }
         let phase = cell.phase + side * 3.47;
         let r = cell.radius;
-        let width = r * (0.69 + 0.46 * cell.organisation + 0.14 * phase.cos());
+        // The cloud contains the rising core and a margin of air
+        // exchanged with the feeder. The ascending head runs above
+        // the narrower neck where the surroundings mix in.
+        let width = (core + 0.18 * r + 0.045 * reach).min(r);
         let x = cell.along + side * r;
-        let z = cell.offset - r * (1.28 + 0.29 * phase.sin());
-        // Connected lower and upper stems lean along the integrated
-        // trajectory. Rising heads broaden by entrainment. The feeding
-        // column narrows once the last warm air has gone through it.
-        for (tier, span, weight) in [(0.23, 0.37, 1.18), (0.57, 0.35, 0.94)] {
-            let h = base + tier * reach;
-            let [dx, dz] = self.drift(h);
+        let z = cell.offset - r * (1.18 + 0.52 * phase.sin());
+        // Fit a secant of the wind path over each overlapping stem.
+        // Narrow, slow flanks can travel many radii in a single tier.
+        // Carry the entire section with the flow, including its neck.
+        for (low, high, weight) in [(0.0, 0.64, 1.28), (0.31, 1.0, 0.97)] {
+            let bottom = base + low * reach;
+            let top = base + high * reach;
+            let [ax, az] = self.drift(path, bottom);
+            let [bx, bz] = self.drift(path, top);
             let root = width * weight;
-            self.add(
-                Condensate::Cloud,
-                [x + dx, h, z + dz],
-                [root, span * reach, 1.05 * root],
-                base,
-                strength * smooth((cell.supply + 260.0 - stage) / 400.0),
-            );
+            self.out.push(Parcel {
+                phase: Condensate::Cloud,
+                centre: [
+                    x + f64::midpoint(ax, bx),
+                    f64::midpoint(bottom, top),
+                    z + f64::midpoint(az, bz),
+                ],
+                radii: [root, 0.5 * (high - low) * reach, 1.05 * root],
+                incline: [0.5 * (bx - ax), 0.5 * (bz - az)],
+                descent: [0.0; 3],
+                floor: base,
+                concentration: strength * smooth(remaining / 400.0),
+            });
         }
         let head = (0.36 * reach).min(width);
-        let spin = phase + stage / cell.turnover;
-        // One rising cap pushes two smaller curls out to the sides.
-        // They are shed at different levels of the shear profile.
-        for (azimuth, edge) in [(0.0, 0.0), (-1.61, 1.0), (1.92, 1.0)] {
-            let angle = spin + azimuth;
-            let (s, c) = angle.sin_cos();
-            let spread = 0.16 + edge * 0.55;
-            let radius = head * (1.0 - edge * (0.47 + 0.11 * c));
-            let height = base + reach - head * (0.73 + edge * (0.37 + 0.33 * s));
-            let [dx, dz] = self.drift(height);
+        // The main head rises along the path. Condensate curls out
+        // and back down on the two opposite flanks. Sample the roll
+        // at two different ages about a fixed horizontal axis.
+        let spin = stage / cell.turnover;
+        for (sign, lag) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 2.1)] {
+            let edge = f64::abs(sign);
+            let (s, c) = (phase + lag + spin).sin_cos();
+            let lateral = sign * head * (0.81 + 0.26 * s);
+            let radius = head * (1.0 - edge * (0.46 + 0.11 * c));
+            let height = base + reach - head * (0.82 + edge * (0.59 - 0.57 * c));
+            let [dx, dz] = self.drift(path, height);
+            let (along, across) = phase.sin_cos();
             self.add(
                 Condensate::Cloud,
-                [
-                    x + dx + spread * c * head,
-                    height,
-                    z + dz + spread * s * head,
-                ],
-                [radius, 0.86 * radius, radius],
+                [x + dx + lateral * along, height, z + dz + lateral * across],
+                [radius, 0.92 * radius, radius],
                 base,
                 strength,
             );
@@ -196,7 +214,7 @@ impl Emission<'_> {
             return;
         }
         let cap = cell.ascent.cap;
-        let [dx, dz] = self.drift(cap);
+        let [dx, dz] = self.drift(&cell.ascent, cap);
         let extent = 1.0 - (-spreading / 540.0).exp();
         let [u, v] = cell.upper_wind(self.shear);
         for fraction in [0.0, 0.5, 1.0] {
@@ -263,5 +281,91 @@ impl Emission<'_> {
                 rain * 0.35 + wake * (0.21 + 0.17 * c),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Condensate;
+    use crate::{ColdPool, Front, Parameters, Sounding};
+
+    #[test]
+    fn flank_thermals_follow_their_own_lift_and_steering() {
+        let front = Front::new(
+            73,
+            Sounding {
+                temperature: 25.0,
+                dew_point: 19.0,
+                lapse_rate: 7.6,
+                cap: 10200.0,
+                shear: [14.0, -4.0],
+            },
+            ColdPool {
+                origin: [0.0; 3],
+                direction: [0.0, 1.0],
+                depth: 1200.0,
+                deficit: 7.0,
+            },
+        )
+        .unwrap();
+        let controls = Parameters {
+            coverage: 0.91,
+            kind: 1.0,
+            wind: [0.0; 2],
+            time_scale: 1.0,
+        };
+        let mut parcels = Vec::new();
+        let mut turned = 0;
+        let mut stalled = 0;
+        for cell in &front.cells {
+            // Compare at the same age since release, independent of the lag.
+            let stage = 620.0;
+            let central = cell.ascent.height(stage);
+            for edge in &cell.flanks {
+                let top = edge.ascent.height(stage);
+                let reach = top - edge.ascent.base;
+                if reach <= 0.0 || central - top < 100.0 {
+                    continue;
+                }
+                let time = cell.start + edge.delay * cell.turnover + stage;
+                if time >= cell.start + cell.supply {
+                    continue;
+                }
+                let [_, steering] = edge.ascent.drift_at(top);
+                let [_, main] = cell.ascent.drift_at(top);
+                let from = cell.along + edge.side * cell.radius;
+                let x = from + front.shear[0] * steering;
+                if (steering - main).abs() < 1.0 {
+                    continue;
+                }
+                parcels.clear();
+                cell.emit(time, front.shear, controls, &mut parcels);
+                let stem = parcels
+                    .iter()
+                    .find(|p| {
+                        p.phase == Condensate::Cloud
+                            && (p.centre[0] + p.incline[0] - x).abs() < 1e-6
+                            && (p.centre[1] + p.radii[1] - top).abs() < 1e-6
+                    })
+                    .expect("inclined stem reaches the flank's own destination");
+                for v in [-0.5, 0.0, 0.5] {
+                    let axis = [
+                        stem.centre[0] + v * stem.incline[0],
+                        stem.centre[1] + v * stem.radii[1],
+                        stem.centre[2] + v * stem.incline[1],
+                    ];
+                    let expected = stem.concentration * (1.0 - v * v);
+                    assert!((stem.at(axis) - expected).abs() < 1e-9);
+                }
+                if cell.ascent.cap_time().is_some() && edge.ascent.cap_time().is_none() {
+                    stalled += 1;
+                }
+                turned += 1;
+            }
+        }
+        assert!(
+            turned > 1 && stalled > 0,
+            "turned={turned}, stalled={stalled}"
+        );
     }
 }

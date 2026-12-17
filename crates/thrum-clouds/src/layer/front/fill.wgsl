@@ -55,7 +55,7 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         while bits!=0u {
             let p=parcels[base+firstTrailingBit(bits)];
             bits&=bits-1u;
-            let centre=p.centre.xyz+p.drift.xyz*clamp(1.0-point.y*p.drift.w,0.0,1.0);
+            let centre=p.centre.xyz+p.drift.xyz*clamp(p.composition.w-point.y*p.drift.w,0.0,1.0);
             let v=(point-centre)*p.inverse.xyz;
             let floor_fade=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
             var local=p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v)));
