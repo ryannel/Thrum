@@ -50,8 +50,6 @@ use std::time::Instant;
 use thrum_asset_gpu::MaterialOutcome;
 pub use thrum_asset_gpu::{AnimationSample, CookedMaterial, MeshPlacement, SkinnedPlacement};
 use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedStats, MaterialHook, MaterialReadError};
-mod catalogue;
-pub use catalogue::HARVARD_1908;
 mod scene_controls;
 pub use scene_controls::SceneControls;
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -61,6 +59,7 @@ use thrum_core::{
     WorldEpoch,
     sim::{SnapshotId, WorldAdvance, WorldPublication},
 };
+pub use thrum_render::atmosphere::HARVARD_1908;
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},

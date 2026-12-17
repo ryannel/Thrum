@@ -1379,7 +1379,7 @@ water histories. Compare weather at the same age and water across the
 two targets on the same route.
 
 The coastal deck and both lighting references share a 150-minute
-equinox sunset. The sky kit takes a fixed [equatorial catalogue](../../../crates/thrum-app/src/sky/harvard-1908.provenance.json)
+equinox sunset. The sky kit takes a fixed [equatorial catalogue](../../../crates/thrum-render/src/atmosphere/harvard-1908.provenance.json)
 and a rotation for the current atmospheric view. Use the actual light
 direction as zero right ascension. The noon bearing and elevation give
 a fixed pole normal to the solar orbit. A cross product gives the other

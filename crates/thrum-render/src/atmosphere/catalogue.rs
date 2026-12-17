@@ -5,7 +5,7 @@ const PACKED: &[u8; STAR_COUNT * 16] = include_bytes!("harvard-1908.f32le");
 
 /// Revised Harvard Photometry, Table I (1908), at the printed equinox
 /// of 1900. Each record is a unit equatorial vector followed by
-/// perpendicular illuminance in lux, ready for [super::SkyGame::with_stars].
+/// perpendicular illuminance in lux for [crate::synthetic::SyntheticScene::star_catalogue].
 pub static HARVARD_1908: [[f32; 4]; STAR_COUNT] = {
     let (records, _) = PACKED.as_chunks::<16>();
     let mut stars = [[0.0; 4]; STAR_COUNT];

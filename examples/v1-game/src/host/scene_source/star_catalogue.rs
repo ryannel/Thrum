@@ -1,5 +1,5 @@
 //! Harvard Table I preview at the printed equinox 1900.
-pub(super) use thrum_app::sky::HARVARD_1908 as HARVARD;
+pub(super) use thrum_render::atmosphere::HARVARD_1908 as HARVARD;
 
 /// This view admits less stellar flux into the camera when it watches a
 /// moonless night. The catalogue directions and relative fluxes do not move.

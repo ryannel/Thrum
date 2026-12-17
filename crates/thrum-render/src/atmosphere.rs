@@ -6,6 +6,7 @@ use glam::Vec3;
 
 use crate::error::RenderError;
 
+mod catalogue;
 mod cloud;
 mod environment;
 pub(crate) mod gpu;
@@ -19,6 +20,7 @@ pub(crate) mod reflection;
 pub(crate) mod spectrum;
 pub(crate) mod stage;
 
+pub use catalogue::HARVARD_1908;
 pub(crate) use cloud::CloudPrepared;
 pub use cloud::{GpuSunMapping, SunOpticalDepth};
 pub use environment::{EnvironmentEpoch, EnvironmentFrame, SurfaceSun, TrueSun};
