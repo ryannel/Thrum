@@ -1,5 +1,7 @@
 //! One admission and promotion path for an explicitly reloaded MCP game
 //! and the automatic watcher in thrum run.
+mod replay;
+
 use super::{AgentGame, GameCommand, Mode, Result, Running, changes, mac_reload, native_two_part};
 use crate::{
     catalog::{self, Assets},
@@ -28,6 +30,9 @@ pub(super) struct Live {
     attempted: u64,
     generation: u64,
     fingerprint: String,
+    // A Mac library embeds the shader inventory from its build. A later
+    // WGSL-only promotion is installed separately on a replay device.
+    native_shaders: Option<Value>,
 }
 
 fn elapsed(started: Instant) -> f64 {
@@ -42,7 +47,7 @@ impl Live {
         fingerprint: String,
     ) -> Result<Self> {
         let mut changes = changes::Changes::new(cargo)?;
-        let accepted = changes.read()?;
+        let accepted = changes.read(command.mcp && !cargo.web)?;
         let drawn = cargo.assets.head()?.map_or(0, |head| head.generation);
         Ok(Self {
             base: cargo.directory.into(),
@@ -57,6 +62,7 @@ impl Live {
             attempted: drawn,
             generation: 1,
             fingerprint,
+            native_shaders: None,
         })
     }
 
@@ -79,12 +85,13 @@ impl Live {
             path: self.path.clone(),
         };
         self.changes.retarget(&project)?;
-        let mut next = self.changes.read()?;
-        let plan = next.since(self.accepted);
+        let keep_records = self.accepted.records.is_some();
+        let mut next = self.changes.read(keep_records)?;
+        let plan = next.since(&self.accepted);
         let assets = if plan.code {
             let _gate = watch.admission();
             let assets = self.assets.refresh(&self.base, true)?;
-            next = self.changes.read()?;
+            next = self.changes.read(keep_records)?;
             Some(assets)
         } else {
             None
@@ -101,16 +108,18 @@ impl Live {
         let cook_ms = elapsed(cook);
         let promotion = if plan.code {
             self.generation += 1;
-            promote_code(
+            let promotion = promote_code(
                 host,
                 &cargo,
                 &self.output,
                 &self.command,
                 self.generation,
                 &mut self.fingerprint,
-            )?
+            )?;
+            self.native_shaders = None;
+            promotion
         } else {
-            promote_data(host, &self.base, &plan)?
+            promote_data(host, &self.base, &plan, &mut self.native_shaders)?
         };
         let status = if promotion.reply["waiting_for_tab"] == true {
             Value::Null
@@ -184,10 +193,10 @@ fn promote_code(
         built.accepted(cargo)?;
         drop(host.child.take());
         host.child = Some(Running(native_two_part(
-            cargo,
+            cargo.directory,
+            cargo.assets,
             command,
-            &built.built.host,
-            &built.built.game_dylib,
+            &built.built,
             &host.session.0.join("entry"),
             host.tools.link.as_ref(),
         )?));
@@ -198,18 +207,16 @@ fn promote_code(
     if reply["restart"] != true {
         built.accepted(cargo)?;
     }
-    Ok(Promotion::compiled(
-        &built,
-        handoff,
-        reply,
-        built.built.units.clone(),
-    ))
+    let result = Promotion::compiled(&built, handoff, reply, built.built.units.clone());
+    host.native = Some(built.built);
+    Ok(result)
 }
 
 fn promote_data(
     host: &AgentGame,
     base: &std::path::Path,
     plan: &changes::Plan,
+    native_shaders: &mut Option<Value>,
 ) -> Result<Promotion> {
     let check = Instant::now();
     let shaders = plan
@@ -234,6 +241,8 @@ fn promote_data(
         }
         if let Some(server) = &host.web {
             server.store_shaders(&shaders)?;
+        } else {
+            *native_shaders = Some(serde_json::to_value(shaders)?);
         }
     }
     if waiting {

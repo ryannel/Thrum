@@ -456,6 +456,8 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
         let mut line = String::new();
         let mut visible = None;
         let mut recording = "start";
+        let mut submission = 0;
+        let mut shader_seen = false;
         let store = AssetStore::new(base.join("target/sdk/game/store"));
         while game.read_line(&mut line).unwrap_or_default() > 0 {
             let message: Value = serde_json::from_str(&line).expect("dev request");
@@ -504,7 +506,15 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
                     recording = "image";
                     json!({"kept_world":true})
                 }
+                "trace_recording" => json!({"fragment":"exported recording", "complete":true}),
+                "trace_prepare" => json!({"tick":18}),
+                "trace_commit" => json!({"tick":19,"shader_seen":shader_seen,"screen":{}}),
+                "picture" => {
+                    submission += 1;
+                    fixture_picture(submission)
+                }
                 "reload_shader" => {
+                    shader_seen = true;
                     assert!(
                         message["shaders"]["sea"]
                             .as_str()
@@ -524,6 +534,53 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
             line.clear();
         }
     })
+}
+
+#[cfg(target_os = "macos")]
+fn fixture_picture(submission: u64) -> Value {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    let mut buffer = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::new(1, 1)
+        .write_to(&mut buffer, image::ImageFormat::Png)
+        .expect("encode a one-pixel CPU fixture");
+    json!({"submission":submission,"extent":[1,1],"newer_tick":17+submission,
+        "fraction":1.0,"device_generation":1,"png":STANDARD.encode(buffer.into_inner())})
+}
+
+#[cfg(target_os = "macos")]
+fn inspect_accepted(agent: &mut Agent, generation: u64, promoted_hook: bool) {
+    let dir = agent.game.0.clone();
+    let marker = dir.join("target/.thrum-tools");
+    let tools = fs::read(&marker).expect("read live tools marker");
+    let commands = fs::read(dir.join("commands")).expect("read launch commands");
+    fs::remove_file(dir.join("host-address")).expect("retire the first address before the replay");
+    let private = cpu_peer(&dir);
+    let response = agent.call(
+        "trace_input",
+        &json!({"tick":19,"width":1,"height":1,"pictures":true}),
+    );
+    assert_eq!(
+        response["result"]["screen"]["pixels"]["changed_pixels"], 0,
+        "{response}"
+    );
+    assert_eq!(response["result"]["shader_seen"], promoted_hook);
+    private.join().expect("join private replay peer");
+    let accepted: Value =
+        serde_json::from_slice(&fs::read(dir.join("host-content")).expect("private inputs"))
+            .expect("private records");
+    assert_eq!(accepted["assets/content/tide.ron"], "Tide(height:2)");
+    let library = fs::read_to_string(dir.join("host-library")).expect("read selected library");
+    assert!(
+        library
+            .trim()
+            .ends_with(&format!("game-gen{generation}.dylib")),
+        "{library}"
+    );
+    assert_eq!(fs::read(marker).expect("reread live tools marker"), tools);
+    assert_eq!(
+        fs::read(dir.join("commands")).expect("reread launch commands"),
+        commands
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -616,6 +673,7 @@ fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
     assert_eq!(data["compiled_units"], 0);
     save("assets/content/tide.ron", "broken");
     assert_eq!(reload(&mut agent)["error_code"], "T0601");
+    inspect_accepted(&mut agent, 1, false);
     alive(&mut agent);
     save("assets/content/tide.ron", "Tide(height:2)");
     save(
@@ -634,6 +692,7 @@ fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
     assert_eq!(bad["line"], 2);
     assert!(bad["column"].as_u64().unwrap() > 0);
     assert!(bad["file"].as_str().unwrap().ends_with("sea.wgsl"));
+    inspect_accepted(&mut agent, 1, true);
     alive(&mut agent);
     save(
         "assets/sea.wgsl",
@@ -668,6 +727,9 @@ fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
         "mod rules {pub const SPEED:u32=4;}\nfn draw(){duplicate();}",
     );
     assert_eq!(reload(&mut agent)["error_code"], "T0301");
+    // gen2 was the frame function and gen3 was the rule. Neither
+    // the compile error nor the rejected candidate replaced gen3.
+    inspect_accepted(&mut agent, 3, false);
     alive(&mut agent);
     assert_eq!(agent.count("metadata"), 1);
     assert_eq!(agent.count("rustc"), initial_probes);

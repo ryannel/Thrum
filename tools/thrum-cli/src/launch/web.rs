@@ -168,6 +168,18 @@ impl GamePage {
     }
 }
 
+fn read_replay(path: &Path) -> Result<Arc<[u8]>> {
+    const LIMIT: u64 = 128 * 1024 * 1024;
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > LIMIT {
+        return Err("recording exceeds the file limit".into());
+    }
+    Ok(Arc::from(bytes))
+}
+
 fn initial(
     cargo: &Cargo<'_>,
     options: &GameCommand,
@@ -225,17 +237,7 @@ fn initial(
     let replay = options
         .replay
         .as_ref()
-        .map(|path| -> Result<_> {
-            const LIMIT: u64 = 128 * 1024 * 1024;
-            let mut bytes = Vec::new();
-            fs::File::open(cargo.directory.join(path))?
-                .take(LIMIT + 1)
-                .read_to_end(&mut bytes)?;
-            if bytes.len() as u64 > LIMIT {
-                return Err("recording exceeds the file limit".into());
-            }
-            Ok(Arc::from(bytes))
-        })
+        .map(|path| read_replay(&cargo.directory.join(path)))
         .transpose()?;
     if dev {
         let pass = crate::rules::warm::pass(cargo, session.0.parent().expect("game output"))?;
@@ -296,6 +298,41 @@ pub(super) struct Server {
 }
 
 impl Server {
+    /// Serve the active, validated bytes on an independent origin. MCP
+    /// serializes requests, so promotion cannot retire this edition while
+    /// the private browser is using it. Never inherit a restart or handoff.
+    pub(in crate::launch) fn replay(
+        &self,
+        tools: &tools_page::Server,
+        has_sheets: bool,
+        file: &Path,
+        [width, height]: [u32; 2],
+    ) -> Result<Self> {
+        let replay = Some(read_replay(file)?);
+        let mut page = self.dev_page.clone().ok_or("no development game page")?;
+        page.tools_url = serde_json::to_string(&format!("{}/", tools.address))?;
+        page.paused = true;
+        page.scene = format!(r#" style="width:{width}px;height:{height}px""#);
+        let (root, sound) = {
+            let active = self.edition.lock().expect("game server edition");
+            (active.root.clone(), active.sound.clone())
+        };
+        page.sound = sound.is_some();
+        let initial = Edition {
+            pending: None,
+            outcome: None,
+            generation: 1,
+            root,
+            page: page.render(1, has_sheets)?,
+            replay,
+            resume: None,
+            handoff: None,
+            latest: None,
+            sound,
+        };
+        Self::start(initial, Some(tools.bridge.clone()), false)
+    }
+
     fn start(edition: Edition, tools: Option<tools_page::Bridge>, announce: bool) -> Result<Self> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;

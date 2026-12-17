@@ -152,10 +152,17 @@ impl Session<'_> {
                 format!("{} is unavailable or exceeds 128 MiB", path.display()),
             ));
         }
+        let owner = match &self.running {
+            Some(super::Connection::Owned(game)) if query.get("recording").is_none() => {
+                Some(game.as_ref())
+            }
+            _ => None,
+        };
         let mut replay = Session::new(self.game, self.environment);
         let started = replay.start_game(
             &json!({"target":target,"width":width,"height":height}),
             Some(&path),
+            owner,
         )?;
         let prepared = replay.wire("trace_prepare", request)?;
         if prepared.get("error").is_some() {

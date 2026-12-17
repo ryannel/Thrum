@@ -311,10 +311,15 @@ impl<'a> Session<'a> {
     }
 
     fn start(&mut self, input: &Value) -> Result<Value> {
-        self.start_game(input, None)
+        self.start_game(input, None, None)
     }
 
-    fn start_game(&mut self, input: &Value, replay: Option<&Path>) -> Result<Value> {
+    fn start_game(
+        &mut self,
+        input: &Value,
+        replay: Option<&Path>,
+        owner: Option<&AgentGame>,
+    ) -> Result<Value> {
         if self.running.is_some() {
             return Err("stop the current game before starting another".into());
         }
@@ -431,23 +436,23 @@ impl<'a> Session<'a> {
             ]);
         }
         self.target = mode;
-        let mut game = prepared_game(
-            self.game,
-            &command,
-            None,
-            self.environment,
-            |cargo, path, digest, _| launch::agent_game(cargo, &command, path, digest),
-        )?;
-        let started = Instant::now();
-        while !game.tools.bridge.ready() {
-            if let Some(status) = game.exited()? {
-                return Err(format!("game exited before attaching: {status}").into());
-            }
-            if started.elapsed() > Duration::from_secs(45) {
-                return Err("no dev link from the launched game".into());
-            }
-            thread::sleep(POLL);
-        }
+        let retained = owner
+            .map(|live| live.replay_accepted(&command))
+            .transpose()?
+            .flatten();
+        let game = if let Some(retained) = retained {
+            retained
+        } else {
+            let mut game = prepared_game(
+                self.game,
+                &command,
+                None,
+                self.environment,
+                |cargo, path, digest, _| launch::agent_game(cargo, &command, path, digest),
+            )?;
+            game.wait_for_link()?;
+            game
+        };
         self.generation += 1;
         let tools = game.tools.address.clone();
         self.running = Some(Connection::Owned(Box::new(game)));

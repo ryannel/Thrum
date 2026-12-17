@@ -83,7 +83,12 @@ folder, `thrum trace --live --tick 42` connects to the same loopback server as
 leaves the game running. It uses the running game's target by default. Omit `pictures` for the
 fastest answer. When `status` reports `recording.inspect`, the running game
 can reconstruct a second world for the query using its currently loaded code.
-Requesting pictures or another target starts a separate renderer.
+Requesting pictures or another target starts a separate renderer. If this
+MCP connection started the game, a live picture query on the same target
+reuses the accepted program, content and shaders. You can trace the last
+good run while a rejected edit is still on disk. A saved recording, an
+attached client or a different target needs a working game folder for
+picture queries.
 
 Read `recording.first_tick` and `recording.latest_tick` in `status` for the
 inclusive range. It is empty until a tick commits. The session keeps the

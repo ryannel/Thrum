@@ -163,8 +163,10 @@ fn layers_stamp(text: &str) -> u64 {
 
 /// Compare saves with the last *accepted* edition. File times alone would
 /// rebuild Rust after backing out a refused change or rewriting the same bytes.
-#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Edition {
+    // The Mac host normally reads records at startup. The independent replay
+    // must use the exact bytes admitted with this edition, even after a refusal.
+    pub(super) records: Option<BTreeMap<String, String>>,
     code: [u8; 32],
     content: [u8; 32],
     shaders: [u8; 32],
@@ -177,7 +179,7 @@ pub(super) struct Plan {
     pub(super) shaders: bool,
 }
 impl Edition {
-    pub(super) fn since(self, prior: Self) -> Plan {
+    pub(super) fn since(&self, prior: &Self) -> Plan {
         Plan {
             code: self.code != prior.code,
             content: self.content != prior.content,
@@ -187,10 +189,11 @@ impl Edition {
 }
 
 impl Changes {
-    pub(super) fn read(&mut self) -> Result<Edition> {
+    pub(super) fn read(&mut self, keep_records: bool) -> Result<Edition> {
         use sha2::{Digest, Sha256};
         let files = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
         let root = self.base.join("assets/content");
+        let mut records = keep_records.then(BTreeMap::new);
         let (mut code, mut content, mut shaders) = (Sha256::new(), Sha256::new(), Sha256::new());
         for (path, (time, stamp)) in &files {
             let digest = if catalog::is_shader(path) {
@@ -209,12 +212,27 @@ impl Changes {
             {
                 digest.update(stamp.to_le_bytes());
             } else {
-                digest.update(Sha256::digest(fs::read(path)?));
+                let bytes = fs::read(path)?;
+                digest.update(Sha256::digest(&bytes));
+                if let Some(records) = &mut records
+                    && path.starts_with(&root)
+                    && path.extension().is_some_and(|ext| ext == "ron")
+                    // The game's loader owns validation, including malformed
+                    // UTF-8. Only text records can reach an accepted catalog.
+                    && let Ok(record) = String::from_utf8(bytes)
+                {
+                    let name = path
+                        .strip_prefix(&self.base)?
+                        .to_str()
+                        .ok_or("non-UTF-8 content path")?;
+                    records.insert(name.to_owned(), record);
+                }
             }
         }
         self.tried = files;
         self.pending = None;
         Ok(Edition {
+            records,
             code: code.finalize().into(),
             content: content.finalize().into(),
             shaders: shaders.finalize().into(),

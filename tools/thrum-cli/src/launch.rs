@@ -165,7 +165,8 @@ pub(super) struct AgentGame {
     child: Option<Running>,
     web: Option<web::Server>,
     pub(super) tools: tools_page::Server,
-    watch: catalog::AssetWatch,
+    watch: std::sync::Arc<catalog::AssetWatch>,
+    native: Option<mac_reload::MacParts>,
     session: Session,
     live: Option<live::Live>,
 }
@@ -213,6 +214,7 @@ fn launch_game(
     let is_web = command.mode == Mode::Web;
     let session = Session::new(output)?;
     let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
+    let mut native_parts = None;
     let (tools, web, child, fingerprint) = if is_web {
         let executable = build(cargo, digest, Mode::Web, true)?;
         let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
@@ -233,10 +235,10 @@ fn launch_game(
         let (child, fingerprint) = if editor {
             let fingerprint = mac_reload::engine_fingerprint(cargo)?;
             let parts = mac_reload::build_parts(cargo, &session, 1, &fingerprint)?;
-            (
-                native_two_part(cargo, command, &parts.host, &parts.game_dylib, &entry, link)?,
-                fingerprint,
-            )
+            let child =
+                native_two_part(cargo.directory, cargo.assets, command, &parts, &entry, link)?;
+            native_parts = Some(parts);
+            (child, fingerprint)
         } else {
             let executable = build(cargo, digest, command.mode, true)?;
             (
@@ -263,7 +265,8 @@ fn launch_game(
         child,
         web,
         tools,
-        watch,
+        watch: std::sync::Arc::new(watch),
+        native: native_parts,
         session,
         live,
     })
@@ -320,19 +323,19 @@ impl Drop for AgentGame {
     }
 }
 fn native_two_part(
-    cargo: &Cargo<'_>,
+    directory: &Path,
+    assets: &catalog::Assets,
     command: &GameCommand,
-    host: &Path,
-    game_dylib: &Path,
+    parts: &mac_reload::MacParts,
     entry_out: &Path,
     link: Option<&crate::dev_link::Listener>,
 ) -> Result<Child> {
-    let mut launch = Command::new(host);
+    let mut launch = Command::new(&parts.host);
     launch
         .args(&command.game_args)
-        .current_dir(cargo.directory)
-        .env("THRUM_DEV_GAME_DYLIB", game_dylib);
-    cargo.assets.apply(&mut launch);
+        .current_dir(directory)
+        .env("THRUM_DEV_GAME_DYLIB", &parts.game_dylib);
+    assets.apply(&mut launch);
     if let Some(link) = link {
         launch
             .arg("--thrum-dev-link")

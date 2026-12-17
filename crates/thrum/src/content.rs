@@ -475,6 +475,8 @@ impl Catalog {
     ) -> Result<Arc<Self>> {
         let mut result = Self::default();
         for source in sources {
+            #[cfg(all(target_os = "macos", feature = "play", feature = "dev"))]
+            let embedded = source.trace_records.as_deref().or(embedded);
             (source.load)(&source.folder, embedded, &mut result)?;
         }
         for fixture in fixtures {
@@ -600,6 +602,8 @@ pub(crate) fn missing(kind: &str, name: &str, nearest: Option<&str>) -> String {
 
 pub(crate) struct Source {
     folder: PathBuf,
+    #[cfg(all(target_os = "macos", feature = "play", feature = "dev"))]
+    trace_records: Option<Arc<BTreeMap<String, String>>>,
     load: fn(&Path, Option<&BTreeMap<String, String>>, &mut Catalog) -> Result,
     #[cfg(feature = "multiplayer")]
     kind: (&'static str, u128),
@@ -615,9 +619,28 @@ impl Source {
         };
         Self {
             folder,
+            #[cfg(all(target_os = "macos", feature = "play", feature = "dev"))]
+            trace_records: None,
             load: load::<T>,
             #[cfg(feature = "multiplayer")]
             kind: (type_name::<T>(), T::SCHEMA),
+        }
+    }
+
+    /// Only SDK-managed records are in the live edition. Keep the normal
+    /// filesystem lookup for a game that supplies its own directory.
+    #[cfg(all(target_os = "macos", feature = "play", feature = "dev"))]
+    pub(crate) fn trace_from(&mut self, root: &Path, records: &Arc<BTreeMap<String, String>>) {
+        let folder = self.folder.strip_prefix(root).unwrap_or(&self.folder);
+        if folder.starts_with("assets/content")
+            && !folder
+                .components()
+                .any(|c| c == std::path::Component::ParentDir)
+        {
+            // An absolute path into the game and the usual relative path
+            // refer to the same entry in the accepted content catalog.
+            self.folder = folder.to_owned();
+            self.trace_records = Some(Arc::clone(records));
         }
     }
 

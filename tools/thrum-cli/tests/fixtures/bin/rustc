@@ -22,7 +22,11 @@ PROBE
             /bin/cat >"$output" <<'HOST'
 #!/bin/sh
 while [ "$#" -gt 0 ]; do
+    if [ "$1" = --thrum-trace-content ]; then
+        /bin/cat "$2" > "$THRUM_FIXTURE/host-content"
+    fi
     if [ "$1" = --thrum-dev-link ]; then
+        printf '%s\n' "$THRUM_DEV_GAME_DYLIB" > "$THRUM_FIXTURE/host-library"
         printf '%s\n' "$2" > "$THRUM_FIXTURE/host-address"
         exec /bin/sleep 120
     fi

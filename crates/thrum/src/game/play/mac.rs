@@ -77,6 +77,25 @@ pub(super) fn launch(game: Game) -> Result {
     launch_with_options(game, LaunchOptions::read()?)
 }
 
+#[cfg(feature = "dev")]
+fn use_trace_content(game: &mut Game, records: Option<&Path>) -> Result {
+    let Some(records) = records else {
+        return Ok(());
+    };
+    let bytes =
+        std::fs::read(records).map_err(|why| Error::invalid("trace content", why.to_string()))?;
+    let records = std::sync::Arc::new(
+        serde_json::from_slice(&bytes)
+            .map_err(|why| Error::invalid("trace content", why.to_string()))?,
+    );
+    let root =
+        std::env::current_dir().map_err(|why| Error::invalid("game directory", why.to_string()))?;
+    for source in &mut game.description.content {
+        source.trace_from(&root, &records);
+    }
+    Ok(())
+}
+
 fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
     let name = game.description.name.clone();
     #[cfg_attr(
@@ -132,6 +151,8 @@ fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
     } else if live_local == Some(false) {
         game.test()?
     } else if let Some(replay) = options.replay {
+        #[cfg(feature = "dev")]
+        use_trace_content(&mut game, options.trace_content.as_deref())?;
         game.open_recording(crate::Recording::read(replay)?)?
     } else if output.is_some() {
         let resume = options
@@ -313,6 +334,8 @@ struct LaunchOptions {
     entry_output: Option<std::path::PathBuf>,
     scene: Option<String>,
     record: Option<std::path::PathBuf>,
+    #[cfg(feature = "dev")]
+    trace_content: Option<std::path::PathBuf>,
     replay: Option<std::path::PathBuf>,
     replay_start: Option<u64>,
     shot: Option<std::path::PathBuf>,
@@ -385,6 +408,8 @@ impl LaunchOptions {
                     options.dev_link = Some(address);
                 }
                 "--thrum-record" => options.record = Some(value.into()),
+                #[cfg(feature = "dev")]
+                "--thrum-trace-content" => options.trace_content = Some(value.into()),
                 "--thrum-replay" => options.replay = Some(value.into()),
                 "--thrum-replay-start" => {
                     options.replay_start = Some(value.to_string_lossy().parse().map_err(

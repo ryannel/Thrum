@@ -9107,9 +9107,19 @@ rule-set identity, world digest or `SESSION` wire packets:
   attach path. A separate process for every query cost between 5.1 and 17.8 seconds
   in two warm runs on each device. A live query without pictures can use the registered dev entry
   in the loaded library to run the same replay against a separate world, local screen and save
-  backend. It never advances the live game or invokes its handlers. Saved files, picture requests,
-  another target and clients without that entry still start a private session. A prior CLI required a file even though an MCP peer
-  already had the retained inputs. Sharing attachment preserves the active instance and its tools marker.
+  backend. It never advances the live game or invokes its handlers. A prior CLI required a file even
+  though an MCP peer already had the retained inputs. Sharing attachment preserves the active
+  instance and its tools marker.
+  A picture query needs a separate renderer to submit both frames. Rebuilding the game from
+  disk for that renderer took up to 27.9 seconds on a warm cache. It could also try to build a
+  change that the running game had just rejected. When MCP owns the game and the requested
+  target matches, start a private replay of the accepted Mac library or Chrome bundle. Use
+  the accepted content records and shader sources with the same cooked store, a separate
+  tools link and independent frame submissions. On Mac the records come from the bytes
+  already read to identify the accepted edition. In Chrome each private origin serves that
+  edition with a new tools URL. No reload or change notification is consumed by a query.
+  Saved recordings, another target and clients without the program still launch a private
+  session from the game folder.
   The live range covers two segments. Each rotates at 4,096 commits or 65,536 screen observations.
   `status` reports its inclusive endpoints and the current segment's start or image root. An image
   holds the world, while the submitted menu and held contacts come from the prior screen events.
