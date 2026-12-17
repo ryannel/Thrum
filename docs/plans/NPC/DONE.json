@@ -1622,7 +1622,7 @@
     {
       "id": "WP6",
       "name": "Thousands of characters live across a large level, with effort spent near the players and the cost on record",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Correctness, not a look: a character's tier is world state that every device agrees on, each tier runs what the design's table says and no more, and the game's own code is the same in every tier.",
       "items": [
         {

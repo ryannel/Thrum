@@ -609,6 +609,28 @@
         "by": "plan",
         "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",
         "at": "2026-12-10T22:08:47Z"
+      },
+      "ready_for_review": {
+        "commit": "84a10ab863272af486aebd16bde4915a0cca6fa6",
+        "checked": "84a10ab863272af486aebd16bde4915a0cca6fa6",
+        "at": "2026-12-17T08:18:02Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 47668006,
+          "output": 280924,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 47668006,
+          "output": 280924,
+          "turns": 1
+        }
       }
     },
     "WP7": {
