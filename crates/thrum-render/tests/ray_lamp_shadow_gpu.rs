@@ -98,6 +98,7 @@ mod metal {
     }
     }
 
+    #[cfg(target_os = "macos")]
     #[expect(clippy::print_stdout, reason = "test proof log")]
     fn wall_outside_camera_and_sun_volumes_still_casts(
         device: &wgpu::Device,
@@ -175,6 +176,7 @@ mod metal {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[expect(clippy::print_stdout, reason = "test proof log")]
     fn mirrored_receiver_keeps_its_exposed_lamp_light(
         device: &wgpu::Device,
