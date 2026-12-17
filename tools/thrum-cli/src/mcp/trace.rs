@@ -103,6 +103,13 @@ impl Session<'_> {
         if query.get("pictures").is_some_and(|v| !v.is_boolean()) {
             return Ok(refusal("T0903", "pictures must be a boolean."));
         }
+        if query["live"] == true && self.running.is_none() {
+            let address = crate::tools_page::running_address(self.game)?;
+            let attached = self.start(&json!({"target":"attach","tools_url":address}))?;
+            if attached["status"].get("error").is_some() {
+                return Ok(attached["status"].clone());
+            }
+        }
         let target = match query.get("target").map(Value::as_str) {
             Some(Some("chrome-webgpu")) => "chrome-webgpu",
             None if self.target == Mode::Web => "chrome-webgpu",
@@ -201,6 +208,7 @@ fn options(args: &[String]) -> std::result::Result<(Value, Option<PathBuf>), Val
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--web" => query["target"] = json!("chrome-webgpu"),
+            "--live" if query.get("live").is_none() => query["live"] = true.into(),
             "--message-format=json" | "--message-format=text" => {}
             "--message-format" => {
                 if !matches!(args.next().map(String::as_str), Some("json" | "text")) {
@@ -232,8 +240,11 @@ fn options(args: &[String]) -> std::result::Result<(Value, Option<PathBuf>), Val
             _ => return Err(refusal("T0903", format!("unexpected trace argument {arg}"))),
         }
     }
-    if query.get("recording").is_none() {
-        return Err(refusal("T0902", "Choose a saved .thrum-rec recording."));
+    if query.get("recording").is_some() == query.get("live").is_some() {
+        return Err(refusal(
+            "T0902",
+            "Choose one saved .thrum-rec recording or --live.",
+        ));
     }
     Ok((query, pictures))
 }

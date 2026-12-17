@@ -284,8 +284,9 @@ def check():
     errors.extend(TraceSurface(document(sdk_package_name(), features=("--features", "dev")), True).check())
     for relative in ("docs/sdk/agent.md", "tools/thrum-cli/templates/AGENTS.md"):
         text = (ROOT / relative).read_text()
-        if "trace_input" not in text or not re.search(r"thrum trace \S+ --tick \d+", text):
-            errors.append(f"{relative} needs a trace_input example and a trace command with a tick")
+        if ("trace_input" not in text or not re.search(r"thrum trace [^-\s]\S* --tick \d+", text)
+                or not re.search(r"thrum trace --live --tick \d+", text)):
+            errors.append(f"{relative} needs trace_input and both saved and live trace commands with a tick")
     # The SDK owns the examples on its derive exports and runs them with the
     # public game API. The implementation crate has no SDK test dependency.
     errors.extend(Surface(document("thrum-derive"), False).check())

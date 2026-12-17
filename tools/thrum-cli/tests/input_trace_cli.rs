@@ -33,6 +33,8 @@ fn mcp(requests: &[Value]) -> Vec<Value> {
 fn cli_refuses_out_of_range_missing_and_malformed_queries_with_codes() {
     for (args, code) in [
         (vec!["missing.thrum-rec", "--tick", "0"], "T0901"),
+        (vec!["missing.thrum-rec", "--live", "--tick", "2"], "T0902"),
+        (vec!["--live", "--tick", "0"], "T0901"),
         (
             vec![
                 "missing.thrum-rec",
@@ -196,4 +198,111 @@ fn guide_and_generated_agents_teach_the_same_trace_command() {
             .chain(example.split_whitespace())
             .map(str::to_owned)
     ));
+}
+
+#[test]
+fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
+    use super::version_match::Scratch;
+    use std::{
+        fs,
+        io::{BufRead as _, BufReader, Read as _},
+        net::{Ipv4Addr, TcpListener},
+        time::{Duration, Instant},
+    };
+    let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
+    let marker = game.0.join("target/.thrum-tools");
+    let run = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_thrum"))
+            .current_dir(&game.0)
+            .args(["trace", "--live", "--tick", "99", "--message-format=json"])
+            .output()
+            .expect("query CLI");
+        assert!(!output.status.success());
+        serde_json::from_slice::<Value>(&output.stdout).expect("structured refusal")
+    };
+    fs::write(&marker, "http://192.0.2.1:42").expect("foreign marker");
+    assert_eq!(run()["error_code"], "T0902");
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("local test server");
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    fs::write(&marker, &address).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let peer = std::thread::spawn(move || {
+        let start = Instant::now();
+        for action in ["health", "status", "trace_recording", "close"] {
+            let mut socket = loop {
+                match listener.accept() {
+                    Ok((socket, _)) => break socket,
+                    Err(why) if why.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(
+                            start.elapsed() < Duration::from_secs(8),
+                            "timeout waiting for {action}"
+                        );
+                        std::thread::sleep(Duration::from_millis(2));
+                    }
+                    Err(why) => panic!("accept: {why}"),
+                }
+            };
+            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut reader = BufReader::new(&mut socket);
+            let mut first = String::new();
+            reader.read_line(&mut first).unwrap();
+            let mut length = 0;
+            loop {
+                let mut header = String::new();
+                assert_ne!(reader.read_line(&mut header).unwrap(), 0);
+                if header == "\r\n" {
+                    break;
+                }
+                if let Some(size) = header.strip_prefix("Content-Length: ") {
+                    length = size.trim().parse::<usize>().unwrap();
+                }
+            }
+            let response = if action == "health" {
+                assert_eq!(first, "GET /health HTTP/1.1\r\n");
+                String::from("Thrum tools ready")
+            } else {
+                assert_eq!(first, "POST /poll HTTP/1.1\r\n");
+                let mut bytes = vec![0; length];
+                reader.read_exact(&mut bytes).unwrap();
+                let poll: Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(poll["close"], action == "close");
+                let query = &poll["requests"][0];
+                if action=="close"{
+                    assert_eq!(poll["requests"],json!([]));
+                    json!({"events":[]})
+                }else{
+                    assert_eq!(query["request"],action);
+                    let event=if action=="status" {
+                        json!({"id":query["id"],"tick":7,"result":{"adapter":{"backend":"Metal"}}})
+                    }else{
+                        assert_eq!(query["offset"],0);
+                        assert_eq!(query["tick"],99);
+                        json!({"id":query["id"],"tick":7,"error_code":"T0901","error":"not retained"})
+                    };
+                    json!({"events":[event]})
+                }.to_string()
+            };
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
+                response.len()
+            )
+            .unwrap();
+        }
+    });
+    let answer = run();
+    peer.join().unwrap();
+    assert_eq!(answer["error_code"], "T0901", "{answer}");
+    assert_eq!(answer["tick"], 7);
+    assert_eq!(fs::read_to_string(marker).unwrap(), address);
+    assert!(!fs::read_dir(game.0.join("target")).unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".trace-")
+    }));
 }

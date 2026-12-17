@@ -9034,7 +9034,10 @@ rule-set identity, world digest or `SESSION` wire packets:
   recordings and WP30/WP90 image-rooted reload recordings).
 - Every `dev` session also retains a bounded in-memory recording buffer from launch (or from the latest reload's
   baseline image), so an agent connected over `thrum mcp` can call `trace_input` on an earlier or just-stepped
-  tick immediately without having launched with `--record`.
+  tick immediately without having launched with `--record`. The CLI accepts `thrum trace --live --tick T`
+  in place of a saved recording. It finds the same loopback address as `thrum tools`, reads through the MCP
+  attach path, then runs the same private replay. A prior CLI required a file even though an MCP peer
+  already had the retained inputs. Sharing attachment preserves the active instance and its tools marker.
 
 ### Replay to `T - 1` and single-tick instrumentation at `T`
 

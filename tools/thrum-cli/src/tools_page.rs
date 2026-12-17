@@ -146,6 +146,12 @@ impl Drop for Server {
 }
 
 pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<()> {
+    let address = running_address(game)?;
+    open(&format!("{address}/"), browser)
+}
+
+/// Only attach to a loopback server that identifies itself as this game's tools.
+pub(super) fn running_address(game: &Path) -> Result<String> {
     let absent = || "no game running here; start one with thrum run";
     let address = fs::read_to_string(game.join(MARKER)).map_err(|_| absent())?;
     let socket = address
@@ -168,7 +174,7 @@ pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<()> {
     if !response.ends_with(HEALTH) {
         return Err(absent().into());
     }
-    open(&format!("{address}/"), browser)
+    Ok(address)
 }
 
 fn open(address: &str, browser: &Browser) -> Result<()> {

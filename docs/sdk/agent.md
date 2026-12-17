@@ -34,11 +34,15 @@ They are not part of an exported game.
 
 Use the committed tick from `status` or `time`. A solo development session
 retains recent input automatically. Call `trace_input` with
-`{"tick": 42, "pictures": true}` while the game stays open. To trace a saved
-run, add `"recording": "roof.thrum-rec"` or use the command line in the game
+`{"tick": 42, "pictures": true}` while the game stays open. From the game
+folder, `thrum trace --live --tick 42` connects to the same loopback server as
+`thrum tools`. It reads the retained recording, detaches when finished and
+leaves the game running. It uses the running game's target by default.
+To trace a saved run, add `"recording": "roof.thrum-rec"` or use the command line in the game
 folder.
 
 ```sh
+thrum trace --live --tick 42 --input key:Space --pictures target/live-trace
 thrum trace roof.thrum-rec --tick 42 --message-format=json
 thrum trace roof.thrum-rec --tick 42 --input key:Space --pictures target/trace
 thrum trace roof.thrum-rec --tick 42 --web --pictures target/web-trace

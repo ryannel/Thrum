@@ -315,12 +315,19 @@ impl<'a> Session<'a> {
             let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
             self.running = Some(Connection::Attached { socket, client });
             return match self.call("status", json!({})) {
-                Ok(status) => Ok(json!({
-                    "session": self.generation,
-                    "target": target,
-                    "tools": address,
-                    "status": status,
-                })),
+                Ok(status) => {
+                    self.target = if status["result"]["adapter"]["backend"] == "BrowserWebGpu" {
+                        Mode::Web
+                    } else {
+                        Mode::Offscreen
+                    };
+                    Ok(json!({
+                        "session": self.generation,
+                        "target": target,
+                        "tools": address,
+                        "status": status,
+                    }))
+                }
                 Err(error) => {
                     self.running.take();
                     Err(error)

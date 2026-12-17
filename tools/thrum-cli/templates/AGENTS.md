@@ -10,3 +10,4 @@ Use `thrum mcp` to inspect a development game, step its rules, or take a picture
 
 Follow a committed input through UI, rules and the screen with MCP `trace_input`.
 Pass `tick` and `pictures: true`, or run `thrum trace play.thrum-rec --tick 42 --pictures target/trace` on a saved run.
+Use `thrum trace --live --tick 42` in the game folder for the running session.
