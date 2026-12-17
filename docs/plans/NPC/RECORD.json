@@ -986,7 +986,47 @@
     },
     "WP12": {
       "definitions": "bc078cc9ecb370923586a53f262f15da4e356271e4c61b06ce7a07de433563ef",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "0eda0b651529f6ea7f41931f2f53189303fdf770",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md",
+          "items": {
+            "WP12.1": "pass",
+            "WP12.2": "pass",
+            "WP12.3": "fail",
+            "WP12.4": "pass",
+            "WP12.5": "pass",
+            "WP12.6": "fail"
+          },
+          "findings": [
+            {
+              "name": "After StepKind::ForgetTarget removes the percept from memory, the next think pass replaces the choice and interrupts the routine's remaining steps instead of carrying on to completion and marking the option done",
+              "item": "WP12.6",
+              "repeat": false
+            },
+            {
+              "name": "chase.rs swaps speed and horizon in pursue (and speed and deceleration in arrive), leaving the chasing guard crawling 4 m short of the corner until memory expiry while the told guard loops OPT_INVESTIGATE -> Lost -> OPT_SEARCH three times",
+              "item": "WP12.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP12 fails on two Must Fix defects across `WP12.6` and `WP12.3`, while `WP12.1`, `WP12.2`, and Chrome/simulator digest parity for the currently retained trace (`WP12.4`\u2013`WP12.5`) pass. In `thrum-npc`, after `StepKind::ForgetTarget` removes a routine's percept from `Memory`, the next think pass sees no candidate for that forgotten percept, replaces `Choice.option`, and aborts the routine's remaining steps as `Ending::Interrupted` instead of letting the routine finish at the kept place and mark the option done. In `examples/herd-3d/src/chase.rs`, `pursue` (and `arrive`) pass `speed` and `horizon` (or `deceleration`) swapped, so the guard that saw the walker crawls at `0.5 m/s`, loses its percept to 120-tick memory expiry `4 m` short of the corner, and searches mid-corridor while the hearer guard loops `OPT_INVESTIGATE -> Lost -> OPT_SEARCH` three times in place.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 12155546,
+            "output": 112842,
+            "turns": 1
+          },
+          "at": "2026-12-17T05:29:22Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",

@@ -1458,7 +1458,7 @@
     {
       "id": "WP12",
       "name": "A guard chases what it knows: round a corner it searches from where it last saw the walker, and a shout sends the watch to that place",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness for knowledge: a character goes to where it believes a thing is and never to where the thing truly is unseen, the same on every device. The behaviour is the guard's in Thief and Splinter Cell who loses the player at a corner: he runs to where he last saw them, stops, and searches from there.",
       "items": [
         {
@@ -1481,8 +1481,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP12/WP12.1.log; .orchestrate/evidence/NPC/WP12/notes.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md"
         },
         {
           "id": "WP12.2",
@@ -1503,8 +1503,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP12/WP12.2.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md"
         },
         {
           "id": "WP12.3",
@@ -1530,10 +1530,10 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP12/chase-mac-metal.json",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md"
         },
         {
           "id": "WP12.4",
@@ -1561,8 +1561,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP12/chase-chrome-webgpu.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md"
         },
         {
           "id": "WP12.5",
@@ -1590,8 +1590,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP12/chase-ios-sim.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md"
         },
         {
           "id": "WP12.6",
@@ -1610,14 +1610,26 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/NPC/WP12/WP12.6.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP12-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "After StepKind::ForgetTarget removes the percept from memory, the next think pass replaces the choice and interrupts the routine's remaining steps instead of carrying on to completion and marking the option done",
+          "item": "WP12.6",
+          "repeat": false
+        },
+        {
+          "name": "chase.rs swaps speed and horizon in pursue (and speed and deceleration in arrive), leaving the chasing guard crawling 4 m short of the corner until memory expiry while the told guard loops OPT_INVESTIGATE -> Lost -> OPT_SEARCH three times",
+          "item": "WP12.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP6",
