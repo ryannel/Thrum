@@ -4847,7 +4847,7 @@
         {
           "verdict": "fail",
           "commit": "07cb2dee047ff33de45cb3fa32429379af35ea62",
-          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review-1.md",
           "items": {
             "WP30.1": "pass",
             "WP30.2": "pass",
@@ -4912,7 +4912,31 @@
           "cost_usd": 4.564135,
           "turns": 1
         }
-      }
+      },
+      "uncounted_reviews": [
+        {
+          "verdict": "pass",
+          "commit": "6fc71cbc14c28cd89dba4ad1a7ef5ddb5b44d1e7",
+          "review": ".orchestrate/evidence/GAME-SDK/WP30-review.md",
+          "not_counted": "the current design needs approval; this package review cannot accept work under it",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 99095,
+            "cached": 2778159,
+            "output": 17773,
+            "cost_usd": 1.703564,
+            "turns": 1
+          },
+          "at": "2026-12-17T21:41:52Z"
+        }
+      ]
     },
     "WP8": {
       "definitions": "ba3151ccb93df34e20266c579f9a99a3e4a210ae8cca03c6599ddf77c4d9eb73",
