@@ -1,7 +1,7 @@
 //! Apply data-only edits at a frame boundary. Preparing a fresh game reruns
 //! every typed content validator. It uses the running module's registrations,
 //! compiled Rust and cooked assets, then installs the same WP30 handoff.
-use super::{FrameHost, GameError, Retained, RunningGame, Source, TestGame, World};
+use super::{FrameHost, Retained, RunningGame, Source, TestGame, World};
 use crate::game::reload::ReloadOutcome;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -86,7 +86,7 @@ fn prepare(source: &Source) -> crate::Result<(TestGame, ReloadOutcome)> {
     Ok((game, outcome))
 }
 
-pub(super) fn apply(host: &mut FrameHost<World, Source>) -> Result<(), GameError> {
+pub(super) fn apply(host: &mut FrameHost<World, Source>) {
     let id = host
         .source()
         .game
@@ -94,21 +94,39 @@ pub(super) fn apply(host: &mut FrameHost<World, Source>) -> Result<(), GameError
         .dev_link
         .as_mut()
         .and_then(|link| link.pending_content.take());
-    let Some(id) = id else { return Ok(()) };
+    let Some(id) = id else { return };
     let (next, outcome) = match prepare(host.source()) {
         Ok(value) => value,
         Err(error) => {
             reply(host.source(), id, Err(error));
-            return Ok(());
+            return;
         }
     };
+    let report = report(&outcome, next.committed_tick());
+    install(host, next, None);
+    let world = host.world_mut();
+    if let Some(entry) = &mut world.scene_entry {
+        entry.publish(&world.game.borrow_mut());
+    }
+    reply(host.source(), id, Ok(report));
+}
+
+/// Install a validated world with unchanged prepared sprite and UI resources.
+/// Cut extraction history even if the image has the same tick and stable IDs.
+pub(super) fn install(
+    host: &mut FrameHost<World, Source>,
+    next: TestGame,
+    assets: Option<crate::game::assets::Assets>,
+) {
     #[cfg(feature = "ui")]
     if let Some(display) = &host.source().interface {
-        *display.borrow_mut() = super::interface::Display::new()?;
+        display.borrow_mut().clear_for_reload();
     }
-    let report = report(&outcome, next.committed_tick());
     let capacity = u32::try_from(next.runtime.read().capacity()).expect("validated world capacity");
     let source = host.source_mut();
+    if let Some(assets) = assets {
+        source.assets.catalog = assets;
+    }
     let sprites = if source.assets.catalog.frames.is_empty() {
         0
     } else {
@@ -131,10 +149,4 @@ pub(super) fn apply(host: &mut FrameHost<World, Source>) -> Result<(), GameError
     source.rows.clear();
     source.changes.clear();
     source.reload_generation = source.reload_generation.saturating_add(1);
-    let world = host.world_mut();
-    if let Some(entry) = &mut world.scene_entry {
-        entry.publish(&world.game.borrow_mut());
-    }
-    reply(host.source(), id, Ok(report));
-    Ok(())
 }

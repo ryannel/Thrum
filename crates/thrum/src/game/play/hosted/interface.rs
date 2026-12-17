@@ -230,6 +230,29 @@ impl Display {
         Ok(Some(display))
     }
 
+    /// A new world must submit its own layout before it can receive input.
+    /// The window, font and embedded sheets are still the same.
+    #[cfg(all(
+        feature = "dev",
+        any(target_os = "macos", target_arch = "wasm32", test)
+    ))]
+    pub(super) fn clear_for_reload(&mut self) {
+        self.routes = None;
+        self.tree = None;
+        self.description.clear();
+        self.touch_overlay = None;
+        self.last_viewport = None;
+        self.draft = None;
+        self.router = Router::default();
+        self.identities.clear();
+        self.submitted_keys.clear();
+        self.scale = 1;
+        self.open = false;
+        self.activation = None;
+        self.adjusted = None;
+        self.error = None;
+    }
+
     pub(super) fn config(&self) -> InterfaceConfig {
         self.config.clone()
     }
@@ -1124,13 +1147,23 @@ mod tests {
             insets: [14.0, 3.0, 1.0, 2.0],
         });
         assert!(Display::for_reload(false, output).expect("no UI").is_none());
-        let next = Display::for_reload(true, output)
+        let mut next = Display::for_reload(true, output)
             .expect("reload")
             .expect("with UI");
         assert_eq!(
             next.touch_metrics(extent),
             ([800.0, 450.0], [14.0, 3.0, 1.0, 2.0])
         );
+        next.submitted_keys.insert(4, 25);
+        next.open = true;
+        next.activation = Some(4);
+        next.clear_for_reload();
+        assert_eq!(
+            next.touch_metrics(extent),
+            ([800.0, 450.0], [14.0, 3.0, 1.0, 2.0])
+        );
+        assert!(!next.open);
+        assert!(next.activation.is_none());
         assert!(next.submitted_keys.is_empty());
         assert!(next.last_viewport.is_none());
         let offscreen = Display::for_reload(true, None)

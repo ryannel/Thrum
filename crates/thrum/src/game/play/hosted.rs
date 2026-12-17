@@ -908,7 +908,7 @@ impl Game for Hosted {
 
     fn apply(host: &mut FrameHost<World, Source>, edits: ScreenEdits) -> Result<(), GameError> {
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
-        content::apply(host)?;
+        content::apply(host);
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
         shaders::apply(host);
         #[cfg(all(feature = "dev", target_os = "macos"))]
@@ -2292,81 +2292,12 @@ fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), 
             for line in &clamp_lines {
                 eprintln!("{line}");
             }
-            let new_capacity =
-                u32::try_from(new_test_game.runtime.read().capacity()).unwrap_or(u32::MAX);
             let new_rate = new_test_game.authority.program.rate();
             let new_paused = new_test_game.authority.state.paused();
             let new_tick = new_test_game.committed_tick();
-            let cooked = new_assets.store.clone().map(Into::into);
-            let sprite_capacity = if new_assets.frames.is_empty() {
-                0
-            } else {
-                new_capacity
-            };
-            let frame_capacity = new_capacity.saturating_add(2048);
-            let tile_capacity = if new_assets.tiles.values().any(|tiles| !tiles.is_empty()) {
-                frame_capacity
-            } else {
-                0
-            };
-            let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
-            scene.sheets[0].centred_frames = vec![1, 2, 3];
-            scene.world_capacity = new_capacity
-                .checked_add(sprite_capacity)
-                .and_then(|total| total.checked_add(tile_capacity))
-                .ok_or_else(|| rejected("too many world sprite slots"))?;
-            let (reader, contribution) = AssetReader::prepare(new_assets, cooked, &mut scene)?;
-            #[cfg(feature = "ui")]
-            let new_has_interface = new_test_game
-                .frames
-                .iter()
-                .flatten()
-                .any(|frame| frame.uses_ui)
-                || new_test_game.has_touch_bindings();
-            #[cfg(feature = "ui")]
-            let new_interface_display =
-                interface::Display::for_reload(new_has_interface, host.source().interface_output)?
-                    .map(SceneState::new);
-            #[cfg(feature = "ui")]
-            let new_interface_config = new_interface_display
-                .as_ref()
-                .map(|display| display.borrow_mut().config());
-            #[cfg(not(feature = "ui"))]
-            let new_interface_config = None;
-            let stats = contribution
-                .as_ref()
-                .map(thrum_asset_gpu::CookedAssets::stats);
-            pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
-            if let Some(contribution) = contribution {
-                host.set_scene_contribution(Box::new(contribution))?;
-            }
-            {
-                let source = host.source_mut();
-                {
-                    let mut current = source.game.borrow_mut();
-                    content::replace(&mut current, new_test_game);
-                    if let Some(link) = current.dev_link.as_mut() {
-                        link.cooked = stats;
-                    }
-                }
-                source.assets = reader;
-                source.retained =
-                    RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
-                source.rows = Vec::with_capacity(new_capacity as usize + 32);
-                source.changes.clear();
-                source.picture = None;
-                source.reload_generation = source.reload_generation.saturating_add(1);
-                #[cfg(feature = "ui")]
-                {
-                    source.interface.clone_from(&new_interface_display);
-                }
-            }
+            install_program(host, new_test_game, new_assets, outcome.kept_world)?;
             {
                 let world = host.world_mut();
-                #[cfg(feature = "ui")]
-                {
-                    world.interface = new_interface_display;
-                }
                 let settings = ClockConfig {
                     tick_hz: NonZeroU32::new(new_rate).expect("validated tick rate"),
                     max_queued_ticks: NonZeroU32::new(32).expect("nonzero queue"),
@@ -2390,6 +2321,100 @@ fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), 
             Ok(())
         }
     }
+}
+
+#[cfg(all(feature = "dev", target_os = "macos"))]
+fn install_program(
+    host: &mut FrameHost<World, Source>,
+    new_test_game: TestGame,
+    new_assets: Assets,
+    kept_world: bool,
+) -> Result<(), GameError> {
+    let new_capacity = u32::try_from(new_test_game.runtime.read().capacity()).unwrap_or(u32::MAX);
+    #[cfg(feature = "ui")]
+    let new_has_interface = new_test_game
+        .frames
+        .iter()
+        .flatten()
+        .any(|frame| frame.uses_ui)
+        || new_test_game.has_touch_bindings();
+    #[cfg(feature = "ui")]
+    let same_interface = new_has_interface == host.source().interface.is_some();
+    #[cfg(not(feature = "ui"))]
+    let same_interface = true;
+
+    let source = host.source();
+    if kept_world
+        && same_interface
+        && source.assets.pending_shader.is_none()
+        && source.assets.catalog.matches_prepared(&new_assets)
+        && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
+    {
+        content::install(host, new_test_game, Some(new_assets));
+        return Ok(());
+    }
+
+    let cooked = new_assets.store.clone().map(Into::into);
+    let sprite_capacity = if new_assets.frames.is_empty() {
+        0
+    } else {
+        new_capacity
+    };
+    let frame_capacity = new_capacity.saturating_add(2048);
+    let tile_capacity = if new_assets.tiles.values().any(|tiles| !tiles.is_empty()) {
+        frame_capacity
+    } else {
+        0
+    };
+    let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
+    scene.sheets[0].centred_frames = vec![1, 2, 3];
+    scene.world_capacity = new_capacity
+        .checked_add(sprite_capacity)
+        .and_then(|total| total.checked_add(tile_capacity))
+        .ok_or_else(|| rejected("too many world sprite slots"))?;
+    let (reader, contribution) = AssetReader::prepare(new_assets, cooked, &mut scene)?;
+    #[cfg(feature = "ui")]
+    let new_interface_display =
+        interface::Display::for_reload(new_has_interface, host.source().interface_output)?
+            .map(SceneState::new);
+    #[cfg(feature = "ui")]
+    let new_interface_config = new_interface_display
+        .as_ref()
+        .map(|display| display.borrow_mut().config());
+    #[cfg(not(feature = "ui"))]
+    let new_interface_config = None;
+    let stats = contribution
+        .as_ref()
+        .map(thrum_asset_gpu::CookedAssets::stats);
+    pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
+    if let Some(contribution) = contribution {
+        host.set_scene_contribution(Box::new(contribution))?;
+    }
+    {
+        let source = host.source_mut();
+        {
+            let mut current = source.game.borrow_mut();
+            content::replace(&mut current, new_test_game);
+            if let Some(link) = current.dev_link.as_mut() {
+                link.cooked = stats;
+            }
+        }
+        source.assets = reader;
+        source.retained = RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
+        source.rows = Vec::with_capacity(new_capacity as usize + 32);
+        source.changes.clear();
+        source.picture = None;
+        source.reload_generation = source.reload_generation.saturating_add(1);
+        #[cfg(feature = "ui")]
+        {
+            source.interface.clone_from(&new_interface_display);
+        }
+    }
+    #[cfg(feature = "ui")]
+    {
+        host.world_mut().interface = new_interface_display;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -149,6 +149,19 @@ struct TileDescription {
 }
 
 impl Assets {
+    /// The caller checks entity capacity and UI presence. These are the remaining
+    /// inputs that decide world slot ranges, sheet leases and fragment pipelines.
+    /// Sprite frames, clips and tile definitions are read from the new catalog.
+    #[cfg(any(test, all(feature = "dev", feature = "play", target_os = "macos")))]
+    pub(super) fn matches_prepared(&self, next: &Self) -> bool {
+        let has_tiles = |assets: &Assets| assets.tiles.values().any(|tiles| !tiles.is_empty());
+        self.store == next.store
+            && self.sheets == next.sheets
+            && self.shaders == next.shaders
+            && self.frames.is_empty() == next.frames.is_empty()
+            && has_tiles(self) == has_tiles(next)
+    }
+
     pub(super) fn load(module: RulesModule) -> Result<Self> {
         let folder = build_folder(module.package(), module.store());
         let store = store(folder.as_deref());
@@ -447,7 +460,44 @@ fn available(_: Option<&PathBuf>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::Assets;
+    use super::{Assets, Frame, Tile};
+    #[test]
+    fn compatible_code_reuses_only_matching_prepared_sprite_inputs() {
+        let make = || Assets {
+            store: Some("store".into()),
+            sheets: vec!["sky".into(), "port".into()],
+            shaders: [("tint".into(), "sample.color".into())].into(),
+            ..Assets::default()
+        };
+        let mut old = make();
+        assert!(old.matches_prepared(&make()));
+        let mut next = make();
+        next.store = None;
+        assert!(!old.matches_prepared(&next));
+        let mut next = make();
+        next.sheets.reverse();
+        assert!(!old.matches_prepared(&next));
+        let mut next = make();
+        next.shaders.insert("tint".into(), "sample.tint".into());
+        assert!(!old.matches_prepared(&next));
+        let mut next = make();
+        let frame = Frame {
+            sheet: 1,
+            name: "flag".into(),
+        };
+        next.frames.insert(1, frame.clone());
+        assert!(!old.matches_prepared(&next));
+        old.frames.insert(2, frame.clone());
+        assert!(old.matches_prepared(&next));
+        next.tiles.entry("port".into()).or_default().insert(
+            "sea".into(),
+            Tile {
+                fill: frame,
+                top: None,
+            },
+        );
+        assert!(!old.matches_prepared(&next));
+    }
 
     #[test]
     fn a_catalog_with_a_tiled_sheet_sounds_and_music_reads_whole() {

@@ -9005,7 +9005,14 @@ stay intact across four rungs:
    The Mac window reports output metrics on change. Rebuilding the UI from defaults halved
    unchanged text on a 2× display until the next resize. The host therefore retains the last
    density and safe area even while the game has no UI. The replacement starts with those metrics
-   and a fresh router. The first submitted layout determines how the shell routes subsequent input.
+   and a fresh router. Data-only edits also reset the submitted layout and input routing while
+   retaining the window metrics and the prepared font and sheets on both platforms. The first
+   submitted layout determines how the shell routes subsequent input.
+   A rule edit once spent 8.5 seconds handing over a world after a 4.1-second build.
+   A compatible library can reuse the prepared 2D scene when the entity and slot capacities,
+   UI presence, store, sheet order and shader sources still match. Install the new catalog,
+   discard extraction history and reset routing as for a content save. A pending shader,
+   different resources or a structural re-entry still require whole-scene preparation.
    `thrum mcp` keeps a `Changes` watcher on the started game's
    directory (`offscreen`, `mac-metal` or `chrome-webgpu`) and exposes a `reload` tool (also triggered
    automatically before `step` or `picture` when an agent opts in or calls `reload` explicitly). `reload` blocks
