@@ -53,7 +53,15 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         let centre=p.centre.xyz+p.drift.xyz*clamp(1.0-point.y*p.drift.w,0.0,1.0);
         let v=(point-centre)*p.inverse.xyz;
         let floor_fade=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
-        mixture=max(mixture,p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v))));
+        var local=p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v)));
+        if local.x>0.0 {
+            // Carry the smaller lobes up, over and back with their own
+            // parcel. Keep the coordinate along the line continuous.
+            let offset=vec3(point.x,point.yz-centre.yz);
+            let gust=textureSampleLevel(billows,periodic_filter,offset/8400.0,0.0);
+            local.x=clamp(local.x+0.44*0.82*smoothstep(0.0,0.23,local.x)*(gust.a-0.50),0.0,1.0);
+        }
+        mixture=max(mixture,local);
     }
     // Deform the bulk density once so that the cast shadow and interior
     // lighting see the same broad shapes as the view. Keep the floor and
@@ -61,11 +69,8 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     if mixture.x>0.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/18400.0,0.0);
-        let gust=textureSampleLevel(billows,periodic_filter,
-            (flow+1150.0*(mass.agb-0.5))/8400.0,0.0);
-        let curl=0.56*mass.r+0.44*gust.a;
         let support=smoothstep(0.0,0.23,mixture.x);
-        mixture.x=clamp(mixture.x+support*(curl-0.50)*0.82,0.0,1.0);
+        mixture.x=clamp(mixture.x+0.56*0.82*support*(mass.r-0.50),0.0,1.0);
     }
     if mixture.y>0.0 {
         let swept=ice_coordinates(point,storm);

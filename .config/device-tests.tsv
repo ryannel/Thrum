@@ -463,6 +463,7 @@ thrum-cloud-model	field::plume::tests::regional_front_keeps_staggered_origins_in
 thrum-cloud-model	field::plume::tests::regional_growth_leaves_dry_interiors_and_contiguous_wet_sites	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::puff::tests::cluster_extent_fits_each_mature_cell	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
 thrum-cloud-model	field::puff::tests::weak_plume_fringe_does_not_follow_isolated_noise_crossings	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
+thrum-cloud-model	front::roll::tests::leading_air_rises_over_the_nose_and_returns_to_the_feeder	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model::haze_kind	angstrom_target_changes_only_the_spectral_exponent	cpu	workspace	crates/thrum-cloud-model/tests/haze_kind.rs
 thrum-cloud-model::it	births::births_have_no_generation_beat	cpu	workspace	crates/thrum-cloud-model/tests/births.rs
 thrum-cloud-model::it	conformance::conformance_finds_an_injected_column_and_path_error	cpu	workspace	crates/thrum-cloud-model/tests/conformance.rs

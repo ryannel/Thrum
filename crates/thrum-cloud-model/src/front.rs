@@ -7,6 +7,7 @@ mod outflow;
 
 pub use mixed::MixedLayer;
 mod parcels;
+mod roll;
 
 use crate::{Error, State, smooth};
 use ascent::Ascent;
@@ -67,6 +68,7 @@ struct Cell {
     phase: f64,
     // Source size and transit time through the head of the cold pool.
     depth: f64,
+    roll: roll::Roll,
     inflow: f64,
     turnover: f64,
     organisation: f64,
@@ -224,6 +226,7 @@ impl Front {
                 supply: 1050.0 + 680.0 * hash(5),
                 radius,
                 depth: pool.depth,
+                roll: roll::Roll::new(ascent.base, pool.deficit, pool.depth, radius, lift),
                 // Approximate mixing of air accelerated by the gust
                 // with incoming warm air in the frame of the boundary.
                 inflow: 0.5 * speed,

@@ -8,10 +8,11 @@ pub(super) const SHOWER_TAIL: f64 = 490.0;
 /// Upper bound on the time a parcel of ice travels in the cap wind.
 pub(super) const ICE_TRAVEL: f64 = 720.0;
 
-/// One feeder, a two-tier shelf in two lanes, three rising thermals,
+/// One feeder, a rolling head in two lanes, three rising thermals,
 /// three lobes of spreading ice, one shower, three fragments below
 /// and a bounded trail of detached outflow cloud.
-pub(super) const PER_CELL: usize = 1 + 2 * 2 + 3 * 5 + 3 + 1 + 3 + super::outflow::RELEASES;
+pub(super) const PER_CELL: usize =
+    1 + super::roll::MAX_PARCELS + 3 * 5 + 3 + 1 + 3 + super::outflow::RELEASES;
 
 pub(super) fn rain_source(depth: f64) -> f64 {
     smooth((depth - 2700.0) / 2800.0)
@@ -100,7 +101,6 @@ impl Emission<'_> {
         let wet = smooth(depth / 900.0);
         let feed = self.fuel * wet * smooth((cell.supply + 240.0 - self.age) / 480.0);
         let head = depth.min(cell.depth * (1.75 + cell.organisation));
-        let passage = self.age / cell.turnover;
         // A broad root ties the ascending air to the lifted sheet. The
         // lowest, thinnest part leads. Behind it the sheet rolls up and
         // back towards the feeder instead of ending in a second tube.
@@ -111,32 +111,7 @@ impl Emission<'_> {
             base,
             feed,
         );
-        for lane in [-1.0, 1.0] {
-            let turn = cell.phase + lane * 1.1 + 1.7 * passage;
-            let (s, c) = turn.sin_cos();
-            let x = cell.along + (0.53 * lane + 0.13 * c) * r;
-            let z = cell.offset + (0.16 * s + 0.11 * lane) * r;
-            let lip = (0.16 + 0.17 * cell.organisation + 0.06 * s) * head;
-            let toe = (base - 0.18 * head).max(base * 0.52);
-            self.add(
-                Condensate::Cloud,
-                [x, toe + lip, z + 0.39 * r],
-                [(0.76 + 0.18 * c) * r, lip * 0.92, 0.43 * r],
-                toe,
-                feed * (0.48 + 0.23 * c),
-            );
-            self.add(
-                Condensate::Cloud,
-                [
-                    x + 0.12 * r * s,
-                    base + head * (0.3 + 0.1 * c),
-                    z - 0.21 * r,
-                ],
-                [1.03 * r, head * (0.37 + 0.12 * s), 0.84 * r],
-                toe + 0.28 * lip,
-                feed * (0.68 + 0.22 * s),
-            );
-        }
+        cell.roll.emit(cell, head, self.age, feed, self.out);
     }
 
     /// Air lifted at different times arrives at different positions.

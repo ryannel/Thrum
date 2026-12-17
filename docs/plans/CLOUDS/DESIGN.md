@@ -239,9 +239,20 @@ motivates the radius dependence, without validating those coefficients.
 Tabulate ascent time and the integral of height divided by cap height over time. Subtract their
 values at cloud base to find how far shear and inflow have carried an ascending head away from
 its feeder. The inflow relative to the moving boundary is half its reduced-gravity speed.
-The interval between heads scales with feeder radius divided by lift speed. A shallow lip
-leads a deeper roll over each cold pool, with lower torn fragments near falling rain. The
-[NWS shelf cloud description](https://www.weather.gov/ddc/glossary) guides that shape.
+The interval between heads scales with feeder radius divided by lift speed.
+
+At the advancing edge the [lift over the cool outflow](https://www.hko.gov.hk/en/education/weather/meteorology-basics/00464-arcus-cloud.html)
+produces a [shelf cloud](https://www.weather.gov/ddc/glossary). In the moving frame each feeder
+samples two staggered streams. New condensate rises at the nose and returns over the top
+while the inflow carries it back into the feeder. Approximate the radius by the smaller of
+the cold depth and half the feeder radius, and the angular speed by local lift divided by
+that radius. Mixing across half the temperature deficit lowers the saturation height.
+A shallow top compresses the vertical part of the stream. Six samples per stream, separated by
+45°, fade in at entry and out by 270°. The projected chord and throughflow widen the support on
+the return. Each time query reconstructs the active samples directly from their birth times.
+Small lobes move in the returning parcel frame and broader variation moves with the sheared air.
+These are reduced kinematics. There is no stored vortex field or measured mixing rate.
+
 The cool upper outflow spreads with shear only if ascent reaches the cap. A warm cap
 produces no ice. Between 0 and −38 °C the upper source increases smoothly, an approximation
 of [mixed-phase conditions](https://ntrs.nasa.gov/api/citations/20200005088/downloads/20200005088.pdf#page=4).
@@ -323,7 +334,7 @@ and reserve small-scale, filtered erosion for occupied samples.
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The CPU bins up to 352 storm supports and 363 mixed-layer supports into 8³ tiles in
+including shear and the full fall to the datum. The CPU bins up to 440 storm supports and 363 mixed-layer supports into 8³ tiles in
 two linear passes. The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.
