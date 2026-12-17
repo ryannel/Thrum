@@ -133,11 +133,14 @@ fn launch(settings: Settings) {
                     .build(clouds_enabled)
                     .map(|scene| {
                         #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
-                        if page_query()
-                            .split(['?', '&'])
-                            .any(|s| s == "measure=weather")
                         {
-                            expose_weather(scene.weather, scene.report);
+                            let query = page_query();
+                            let has = |value| query.split(['?', '&']).any(|s| s == value);
+                            if has("measure=weather") {
+                                expose_weather(scene.weather, scene.report);
+                            } else if has("observe=weather") {
+                                observe_front(scene.weather);
+                            }
                         }
                         presentation(scene.game)
                     })
@@ -275,6 +278,45 @@ fn run_water(
     thrum_app::sky::run(config, game);
 }
 
+#[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+fn append_front(data: &js_sys::Array, frame: thrum_clouds::FrontReport) {
+    data.push(&frame.extent[0].into());
+    data.push(&frame.extent[1].into());
+    data.push(&frame.quality.into());
+    data.push(&frame.rain.into());
+    data.push(&frame.streaks.into());
+    data.push(
+        &u32::try_from(frame.upload_bytes)
+            .expect("bounded uploads")
+            .into(),
+    );
+    data.push(
+        &u32::try_from(frame.parcels)
+            .expect("bounded parcels")
+            .into(),
+    );
+}
+
+// The fixed-clock driver has one submission in flight. It reads this
+// receipt after each image and before advancing to the next tick.
+// Ordinary play and the cadence benchmark never install this callback.
+#[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+fn observe_front(input: Option<thrum_clouds::WeatherInput>) {
+    let read = wasm_bindgen::closure::Closure::<dyn Fn() -> js_sys::Array>::new(move || {
+        let data = js_sys::Array::new();
+        if let Some(weather) = &input {
+            append_front(&data, weather.front_report().expect("submitted front"));
+        }
+        data
+    });
+    js_sys::Reflect::set(
+        &js_sys::global(),
+        &"waterWeatherFrame".into(),
+        &read.into_js_value(),
+    )
+    .expect("weather frame readout");
+}
+
 // In the capture build, read the contribution's own immutable report
 // once after the run. No WebGPU encoder hooks or per-frame JS calls.
 #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
@@ -295,16 +337,7 @@ fn expose_weather(input: Option<thrum_clouds::WeatherInput>, report: water_scene
                 resources.push(&row);
             }
             data.push(&resources);
-            data.push(&frame.extent[0].into());
-            data.push(&frame.extent[1].into());
-            data.push(&frame.quality.into());
-            data.push(&frame.rain.into());
-            data.push(&frame.streaks.into());
-            data.push(
-                &u32::try_from(frame.upload_bytes)
-                    .expect("bounded uploads")
-                    .into(),
-            );
+            append_front(&data, frame);
         }
         let reply = js_sys::Array::new();
         reply.push(&data);

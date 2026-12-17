@@ -20,6 +20,8 @@ export function weatherRoute(env) {
     query.set('measure','weather');
     // Keep within the shell's 600 frames at the headless 60 Hz rate.
     assert(Number.isInteger(seconds) && seconds >= 1 && seconds <= 7);
+  } else {
+    query.set('observe','weather');
   }
   return {route:'?'+query.toString(), count, step, extent, mode, seconds};
 }
@@ -53,8 +55,8 @@ export async function playWeather(now, warmup, duration, timed) {
   }
   const [weather, asked, runs] = waterWeatherReport();
   const quality = asked ? {asked,runs} : null;
-  const [cloud_resources=[], x, y, front_quality, rain, streaks, upload_bytes] = weather;
-  const trace = x ? {active_extent:[x,y],front_quality,rain,streaks,upload_bytes} : null;
+  const [cloud_resources=[], x, y, front_quality, rain, streaks, upload_bytes, parcels] = weather;
+  const trace = x ? {active_extent:[x,y],front_quality,rain,streaks,upload_bytes,parcels} : null;
   return {calls, before, trace, quality, cloud_resources, ...history};
 }
 
@@ -121,9 +123,11 @@ async function submittedImage(timestamp, url) {
     if (game.capture_omissions()) throw Error('Passage capture omitted a submitted image');
     return game.capture();
   });
+  const [x,y,quality,eye_rain,streaks,uploaded,parcels] = waterWeatherFrame();
+  const clouds = x ? {extent:[x,y],quality,eye_rain,streaks,uploaded,parcels} : null;
   const sent = await fetch(url, {method:'POST', body:image.rgba});
   if (!sent.ok) throw Error('Passage export failed');
-  return {identity:image.identity, frame:image.frame, deferrals, omissions:game.capture_omissions(),
+  return {identity:image.identity, frame:image.frame, clouds, deferrals, omissions:game.capture_omissions(),
           exposure_words:image.exposure_words ? Array.from(image.exposure_words) : null};
 }
 
@@ -147,7 +151,9 @@ export async function capturePassage({passage,now,evaluate,output,result,frameIn
       previous = info.submission;
       await stream.writeFile(rgba);
       assert.equal(image.exposure_words?.length, 8, 'missing weather exposure readback');
-      result.frames.push({...info, deferrals:image.deferrals, identity:image.identity,
+      assert.equal(image.clouds != null, !passage.route.includes('cloud-control=off'),
+                   'missing or unexpected submitted clouds');
+      result.frames.push({...info, clouds:image.clouds, deferrals:image.deferrals, identity:image.identity,
                           exposure_words:image.exposure_words, sha256_rgba:hash(rgba)});
     }
   } finally {

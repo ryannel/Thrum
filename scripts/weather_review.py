@@ -26,6 +26,44 @@ def vertical(sample):
             round(sample['point_m'][1]), round(math.exp(-sample['cloud_tau_to_eye']), 4), intervals]
 
 
+def transitions(samples, key, step):
+    """First and last edge of each crossing, at survey ticks, for the chosen sight line."""
+    markers = []
+    for label, enters, leaves, present in [
+            ('Liquid', 'overhead', 'clears', lambda p: bool(p['ranges_m'][0])),
+            ('Ice', 'overhead', 'clears', lambda p: bool(p['ranges_m'][1])),
+            ('Rain', 'in column', 'column clears', lambda p: bool(p['ranges_m'][2])),
+            ('Rain', 'at station', 'ends here', lambda p: p['local'][2] > 0),
+            ('Sun', 'below 50%', 'above 50%', lambda p: p['direct_fraction'] < 0.5),
+            ('View', 'below 50%', 'above 50%', lambda p: p['cloud_tau_to_eye'] > math.log(2))]:
+        changes = []
+        previous = None
+        for line in samples:
+            if label == 'Sun' and line['sun']['elevation_deg'] <= 0:
+                previous = None
+                continue
+            current = present(line[key])
+            if previous is not None and current != previous:
+                changes.append([line['tick'] // step, label + ' ' + (enters if current else leaves)])
+            previous = current
+        markers.extend(changes[:1])
+        if len(changes) > 1:
+            markers.append(changes[-1])
+    return sorted(markers)
+
+
+def submitted_fronts(pair):
+    """Match the two submitted contributions between the sparser independent survey ticks."""
+    for i, (a, b) in enumerate(zip(pair['metal']['fronts'], pair['chrome']['fronts'], strict=True)):
+        if a['extent'] != b['extent'] or a['quality'] != b['quality']:
+            raise ValueError(f'cloud trace quality or extent differs at frame {i}')
+        if not math.isclose(a['eye_rain'], b['eye_rain'], abs_tol=1e-5):
+            raise ValueError(f'submitted airborne rain differs at frame {i}')
+    return {target: [[*f['extent'], f['quality'], f['parcels'], f['uploaded'],
+                      round(f['eye_rain'], 7), f['streaks']] for f in detail['fronts']]
+            for target, detail in pair.items()}
+
+
 def compare(case, pair):
     """Combine the two verified runs at the same ticks, including all image readings."""
     native, web = pair['metal'], pair['chrome']
@@ -36,6 +74,8 @@ def compare(case, pair):
              *[vertical(line[key]) for key in ('eye', 'near', 'shoulder', 'far')]]
             for line in survey['samples']]
     meta = native['take']
+    fronts = submitted_fronts(pair)
+    cues = [transitions(survey['samples'], key, meta['step']) for key in ('eye', 'near', 'shoulder', 'far')]
     images = [light_changes(detail['path'] / 'weather.mp4', meta['frames']) for detail in (native, web)]
     differences = [abs(a - b) for a, b in zip(images[0][0], images[1][0], strict=True)]
     readings = {target: [[round(ev, 3), round(lux, 6)] for ev, lux in detail['meters']]
@@ -43,7 +83,7 @@ def compare(case, pair):
     jumps = [max(range(1, len(delta)), key=delta.__getitem__) for _, delta in images]
     return dict(case, **{k: meta[k] for k in ('fps', 'quality', 'frames', 'extent')},
                 metal=case['passage'] + '/metal', chrome=case['passage'] + '/chrome',
-                commit=meta['commit'][:9], meters=readings,
+                commit=meta['commit'][:9], meters=readings, fronts=fronts, cues=cues,
                 forcing=survey['forcing'], stride=survey['stride'], rows=rows,
                 diff=round(mean(differences), 3), max=round(max(differences), 2),
                 jumps=jumps, disparity=differences.index(max(differences)))

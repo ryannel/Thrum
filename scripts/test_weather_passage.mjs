@@ -29,7 +29,12 @@ test('a passage holds the tick across a deferred drawable and waits for each ima
     end_capture() { ended = true; },
   };
   let transfer;
-  const page = createContext({game, performance, setTimeout, fetch: async (_url, init) => {
+  const receipts = [];
+  const page = createContext({game, performance, setTimeout, waterWeatherFrame() {
+    assert.equal(pending, 0);
+    receipts.push(submission);
+    return [480,270,2,submission/16,6,820,5];
+  }, fetch: async (_url, init) => {
     transfer = init.body;
     return {ok:true};
   }});
@@ -39,6 +44,10 @@ test('a passage holds the tick across a deferred drawable and waits for each ima
   await capturePassage({passage,now:34,evaluate:code=>runInContext(code,page),output,result,
     frameInfo:text=>Object.fromEntries(text.split(' ').map(item=>item.split('=')).map(([k,v])=>[k, Number(v)])),
     motionExport:{url:'local',take:()=>transfer},hash:bytes=>bytes[0]});
+  assert.match(passage.route, /observe=weather/);
+  assert.deepEqual(receipts, [10,11]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.frames[1].clouds)),
+    {extent:[480,270],quality:2,eye_rain:11/16,streaks:6,uploaded:820,parcels:5});
   assert.equal(ended, true);
   assert.deepEqual(result.frames.map(f=>f.exposure_words[5]),[10,11]);
   assert.deepEqual(calls, [34,34,34+3*16.666667]);
@@ -50,6 +59,7 @@ test('a live passage keeps missed animation frames and never arms a capture', as
   const passage = weatherRoute({THRUM_WEATHER_PASSAGE:'clear.rate1',
     THRUM_WATER_CLOUD_CAPTURE:'cadence',THRUM_WEATHER_SECONDS:'1'});
   assert.match(passage.route, /measure=weather/);
+  assert.doesNotMatch(passage.route, /observe=weather/);
   const result = {}, times = [];
   let i = 0, presented = 10, time = -500, draining = true;
   const game = {

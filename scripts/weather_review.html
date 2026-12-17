@@ -42,7 +42,7 @@ figcaption b { color:var(--ink); font-weight:500 }
 .transport input { flex:1; min-width:120px; accent-color:var(--sun) }
 #clock { min-width:112px; text-align:center }
 .progress { position:relative }
-#flags { display:flex; flex-wrap:wrap; gap:6px; margin-block:8px }
+#flags,#transitions { display:flex; flex-wrap:wrap; gap:6px; margin-block:8px }
 canvas { display:block; width:100%; height:84px; cursor:crosshair; touch-action:none; border-radius:6px; background:#111b23 }
 .labels { justify-content:space-between }
 .labels select { padding-block:3px }
@@ -130,6 +130,7 @@ main { padding:14px 14px 35px }
   </div>
   <canvas id="chart" aria-label="Cloud transmission and rain. Select a time to seek the recordings."></canvas>
   <div class="timeScale"><small id="begin"></small><small id="end"></small></div>
+  <div id="transitions" aria-label="Survey crossings"></div>
   <p id="note" class="sub"></p>
 </section>
 <details>
@@ -274,7 +275,9 @@ function loadMovies(start) {
   $('end').textContent = clock(shot.rows.at(-1)[1]);
   $('conditions').textContent = JSON.stringify(comparison ?
     [shot.forcing, comparison.forcing] : shot.forcing, null, 2);
-  $('note').textContent = 'The survey samples cloud transmission and local rain every '
+  cues();
+  $('note').textContent = 'The buttons mark the first and last changes at the selected station. '
+    + 'The survey samples cloud transmission and local rain every '
     + (shot.stride / 60).toFixed(2) + ' s of playback. Heights are metres above the scene datum. '
     + 'The rain index is an airborne concentration.' + (comparison ? ' Dashed lines show the comparison.' : '');
   $('format').textContent = shot.extent.join(' × ') + ' · ' + shot.fps + ' fps capture · '
@@ -294,11 +297,18 @@ function loadMovies(start) {
   render(frame);
 }
 
-function marker(n, name) {
+function cues() {
+  $('transitions').replaceChildren();
+  for (const [n,name] of shot.cues[Number($('sensor').value)-3]) {
+    marker(n, name, 'transitions');
+  }
+}
+
+function marker(n, name, place = 'flags') {
   const button = document.createElement('button');
   button.textContent = name + ' · ' + (n / shot.fps).toFixed(2) + ' s';
   button.onclick = () => seek(n);
-  $('flags').append(button);
+  $(place).append(button);
 }
 
 function render(n) {
@@ -321,7 +331,9 @@ function render(n) {
     const [ev, lux] = take.meters[target][n];
     $('meter' + i).textContent = ev.toFixed(2) + ' EV · '
       + lux.toLocaleString('en-US', {maximumSignificantDigits:4}) + ' lx';
-    return {target, passage:take.passage, ev, lux};
+    const [x,y,quality,parcels,uploaded,rain,streaks] = take.fronts[target][n];
+    return {target, passage:take.passage, ev, lux, trace_extent:[x,y], quality,
+            parcels, uploaded_bytes:uploaded, eye_rain:rain, streaks};
   });
   $('readout').textContent = JSON.stringify({
     camera_readings:readings, recording_frame:n, recording_tick:tick,
@@ -445,7 +457,7 @@ async function toggle() {
 $('take').onchange = () => choose($('mode').value);
 $('mode').onchange = $('compareOn').onchange = () => choose($('mode').value, frame);
 $('speed').onchange = () => { for (const v of videos) v.playbackRate = speed(); };
-$('sensor').onchange = () => render(frame);
+$('sensor').onchange = () => { cues(); render(frame); };
 $('play').onclick = toggle;
 for (const v of videos) v.onclick = toggle;
 $('back').onclick = () => seek(frame - 1);

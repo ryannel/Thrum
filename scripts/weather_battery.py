@@ -48,6 +48,20 @@ def meter(frame):
     return ev, lux
 
 
+def check_front(frame):
+    """Use the cloud contribution's receipt, independent of the survey and presentation."""
+    data = frame.get('clouds')
+    if not isinstance(data, dict):
+        raise ValueError(f"missing submitted front at tick {frame['tick']}")
+    extent, rain = data.get('extent'), data.get('eye_rain')
+    if (not isinstance(extent, list) or len(extent) != 2 or any(type(x) is not int or x <= 0 for x in extent)
+            or any(type(data.get(k)) is not int or data[k] < 0
+                   for k in ('quality', 'parcels', 'streaks', 'uploaded'))
+            or not data['uploaded'] or type(rain) not in (int, float) or not 0 <= rain <= 1
+            or (rain > 0) != (data['streaks'] > 0)):
+        raise ValueError(f"invalid submitted front at tick {frame['tick']}")
+
+
 def check_ticks(take, submitted, log):
     """Match the independent CPU replay, using only views actually submitted."""
     frames, samples = submitted['frames'], log['samples']
@@ -61,6 +75,7 @@ def check_ticks(take, submitted, log):
     previous = None
     for frame in frames:
         meter(frame)
+        check_front(frame)
         lo, hi = frame['exposure_words'][5:7]
         serial = lo + (hi << 32)
         if previous is not None and serial != previous + 1:
@@ -70,15 +85,15 @@ def check_ticks(take, submitted, log):
     if (log['passage'] != take['passage'] or [r['tick'] for r in samples] != expected
             or any(t % step for t in expected)):
         raise ValueError('survey and submitted ticks differ')
-    if take['target'] == 'metal':
-        for row in samples:
-            observed = frames[row['tick'] // step]['clouds']
-            if abs(observed['eye_rain'] - row['eye']['local'][2]) > 1e-5:
-                raise ValueError(f"airborne precipitation mismatch at tick {row['tick']}")
-    else:
+    if take['target'] == 'chrome':
         if not submitted.get('instantiated_wasm') or any('presented=true' not in f['identity']
                                                         for f in frames):
             raise ValueError('expected page instance and presentation receipts')
+    for row in samples:
+        observed = frames[row['tick'] // step]['clouds']
+        expected_rain = row['eye']['local'][2]
+        if not math.isclose(observed['eye_rain'], expected_rain, abs_tol=1e-5):
+            raise ValueError(f"airborne precipitation mismatch at tick {row['tick']}")
     return sum(f.get('deferrals', 0) for f in frames)
 
 
@@ -106,6 +121,7 @@ def verify(directory, job, commit, pair=None):
         path.write_text(json.dumps(log, separators=(',', ':'), allow_nan=False) + '\n')
     if pair is not None:
         pair[job.target] = dict(take=take, path=directory, survey=log,
+                                fronts=[f['clouds'] for f in submitted['frames']],
                                 meters=[meter(f) for f in submitted['frames']])
     return {'path': str(directory), 'samples': len(log['samples']), 'frames': take['frames'],
             'sha256': take['sha256'], 'deferrals': deferrals}

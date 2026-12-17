@@ -7,14 +7,16 @@ import struct
 import unittest
 
 from weather_battery import check_ticks, meter, select
-from weather_review import compare, page
+from weather_review import compare, page, transitions
 
 
 class WeatherTests(unittest.TestCase):
     def setUp(self):
         self.take = dict(target='metal', passage='closing', step=3, frames=4)
         values = list(struct.unpack('<4I', struct.pack('<4f', 0.25, 1.0, -0.5, 82.0)))
-        self.submitted = dict(frames=[dict(tick=3*i, submission=4+i, clouds={'eye_rain': 0.1*i},
+        self.submitted = dict(frames=[dict(tick=3*i, submission=4+i,
+                                           clouds=dict(eye_rain=0.1*i, extent=[480, 270], quality=2,
+                                                       parcels=4, uploaded=640, streaks=12*i),
                                            exposure_words=values + [32, i, 0, 0])
                                       for i in range(4)])
         self.log = dict(passage='closing', stride=6,
@@ -50,6 +52,24 @@ class WeatherTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ticks'):
             check_ticks(self.take, self.submitted, self.log)
 
+    def test_web_checks_the_submitted_front_even_between_survey_samples(self):
+        self.take.update(target='chrome')
+        self.submitted.update(instantiated_wasm=True)
+        for frame in self.submitted['frames']:
+            frame.update(identity='presented=true')
+        self.assertEqual(check_ticks(self.take, self.submitted, self.log), 0)
+        data = self.submitted['frames'][1]['clouds']
+        for k, bad in [('eye_rain', float('nan')), ('streaks', 0), ('extent', [0, 5]),
+                       ('quality', False), ('uploaded', 0), ('parcels', -1)]:
+            with patch.dict(data, {k: bad}), self.assertRaisesRegex(ValueError, 'front'):
+                check_ticks(self.take, self.submitted, self.log)
+        other = self.submitted['frames'][2]['clouds']
+        with patch.dict(other, eye_rain=0.25), self.assertRaisesRegex(ValueError, 'precipitation'):
+            check_ticks(self.take, self.submitted, self.log)
+        self.submitted['frames'][1]['clouds'] = None
+        with self.assertRaisesRegex(ValueError, 'missing submitted front'):
+            check_ticks(self.take, self.submitted, self.log)
+
     def test_refuses_a_gap_even_between_survey_samples(self):
         for key in ('submission', 'tick'):
             other = copy.deepcopy(self.submitted)
@@ -69,6 +89,17 @@ class WeatherTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'exposure serial'):
             check_ticks(self.take, self.submitted, self.log)
 
+    def test_cues_use_observations_and_ignore_a_setting_sun(self):
+        def sample(i, direct, visible, rain):
+            air = dict(direct_fraction=direct, local=[0, 0, rain], cloud_tau_to_eye=visible,
+                       ranges_m=[[], [], []])
+            return dict(tick=i * 6, sun={'elevation_deg': 2.5-i}, far=air)
+        samples = [sample(0, 1, 0, 0), sample(1, 0.4, 0, 0), sample(2, 0.1, 1, 0.3),
+                   sample(3, 1, 2, 0.3), sample(4, 1, 0, 0)]
+        self.assertEqual(transitions(samples, 'far', 3),
+                         [[2, 'Sun below 50%'], [4, 'Rain at station'], [4, 'View below 50%'],
+                          [8, 'Rain ends here'], [8, 'View above 50%']])
+
     def test_review_uses_matching_frames_and_escapes_the_scene_record(self):
         self.take.update(commit='1256789abc', fps=20, extent=[960, 540], quality='high')
         station = dict(direct_fraction=1, local=[0, 0, 0.3], point_m=[0, 17, 0],
@@ -77,7 +108,8 @@ class WeatherTests(unittest.TestCase):
         for row in self.log['samples']:
             row.update(eye=station, near=station, shoulder=station, far=station,
                        age_s=row['tick'], sun={'elevation_deg': 0})
-        native = dict(survey=self.log, path=Path('.'), take=self.take, meters=[(0, 4)] * 4)
+        native = dict(survey=self.log, path=Path('.'), take=self.take, meters=[(0, 4)] * 4,
+                      fronts=[f['clouds'] for f in self.submitted['frames']])
         pair = dict(metal=native, chrome=copy.deepcopy(native))
         rows = [([5, 6, 12, 12], [0, 1, 6, 0]), ([5, 11, 12, 11], [0, 6, 1, 1])]
         with patch('weather_review.light_changes', side_effect=rows):
@@ -88,6 +120,11 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(html.count('</script>'), 1)
         payload = html.split('const shots = ', 1)[1].splitlines()[0].removesuffix(';')
         self.assertEqual(json.loads(payload), [shot])
+        self.assertEqual(shot['fronts']['chrome'][1], [480, 270, 2, 4, 640, 0.1, 12])
+        front = pair['chrome']['fronts'][1]
+        for key, bad in [('eye_rain', 0.2), ('quality', 1), ('extent', [288, 162])]:
+            with patch.dict(front, {key: bad}), self.assertRaisesRegex(ValueError, 'frame 1'):
+                compare({'passage': 'closing'}, pair)
         self.log['samples'].pop()
         with self.assertRaisesRegex(ValueError, 'inconsistent survey'):
             compare({'passage': 'closing'}, pair)

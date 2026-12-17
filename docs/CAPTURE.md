@@ -383,7 +383,11 @@ it locally with the movies in place. Compare Metal and Chrome, change
 the forcing or look at the same coast under a different sky on either
 target. Pause and step to match individual frames. The curves show the
 two CPU light paths and point rain at the selected station. Dashed traces follow the
-alternate weather. The meter beside each film is the submitted image's
+alternate weather. The buttons under the graph jump to the first and
+last changes in each quantity at that station. The 50% crossings refer
+to direct sunlight after cloud attenuation while the Sun is up, and
+transmission through clouds along the sight line. A column can hold
+rain while the station stays dry. The meter beside each film is the submitted image's
 reading. Use the buttons under the graph to find the biggest change in
 each film and the largest difference between the two frame means. These
 are signals to inspect, measured in luma codes at 256 × 144. They do
@@ -396,8 +400,16 @@ for 2560 × 1440 and `--quality low|medium|high|ultra` to change the preset.
 
 Beside each movie, `survey.json` holds the CPU replay of the camera,
 illumination and air at about half-second intervals and both endpoints.
-The runner checks the submitted tick and order of every image. On Metal it
-also checks the observed airborne rain at the eye against the replay.
+Both targets record a `clouds` receipt alongside every submitted image.
+It carries trace extent, quality, parcel count, airborne rain at the eye,
+local streak count and uploaded bytes. The runner checks tick and order,
+matches rain to the independent survey at each recorded station time and
+requires streaks exactly when there is rain at the eye. Chrome reads the
+same front report as Metal before advancing the fixed clock. Ordinary
+play and cadence measurements make no calls to this observer. A paired
+review also compares the active trace extent, quality and eye rain
+between Metal and Chrome at every frame. Expand the details to see both
+submitted readings at the playhead beside the input conditions.
 Each target saves the renderer's eight `exposure_words` on every
 submission. The first four are float32 bits for storage scale, reciprocal
 gain, display EV and measured illuminance in lux. The other four retain
