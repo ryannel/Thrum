@@ -221,10 +221,10 @@ impl Passage {
                 // current moves inland (-X) and upper air blows alongshore.
                 let normal = if tower {
                     forcing.parameters.wind = [8.8, -6.6];
-                    forcing.air.shear = [-10.6, -1.7];
+                    forcing.air.shear = [-17.2, -7.3];
                     // Look through the saddle towards the shower.
                     // Keep the same station for a shallower cap.
-                    forcing.station = [2510.0, -5860.0];
+                    forcing.station = [-1680.0, -3150.0];
                     if self.control {
                         forcing.air.cap = 2100.0;
                     }
@@ -416,7 +416,7 @@ impl Passage {
     )]
     pub(crate) fn view(self, eye: [f32; 3], elapsed: f64, tick: u64, sky: &mut Sky) {
         let (bearing, pitch, sun, azimuth, hour) = match self.event {
-            Event::Tower => (55.0, 23.0, 31.0, 128.0, 15.0),
+            Event::Tower => (51.0, 18.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
             Event::Veil => (55.0, 24.0, 15.0, 67.0, 16.9),
             Event::Winds => (23.0, 32.0, 32.0, 118.0, 15.3),
@@ -456,7 +456,7 @@ impl Passage {
         let [a, b, c] = eye;
         let fov = match self.event {
             Event::Winds => 78.0,
-            Event::Tower => 67.0,
+            Event::Tower => 55.0,
             Event::Veil | Event::Ridge { .. } => 71.0,
             _ => 59.0,
         };

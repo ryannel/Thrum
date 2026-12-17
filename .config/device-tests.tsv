@@ -473,6 +473,8 @@ thrum-cloud-model	field::plume::tests::regional_front_keeps_staggered_origins_in
 thrum-cloud-model	field::plume::tests::regional_growth_leaves_dry_interiors_and_contiguous_wet_sites	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::puff::tests::cluster_extent_fits_each_mature_cell	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
 thrum-cloud-model	field::puff::tests::weak_plume_fringe_does_not_follow_isolated_noise_crossings	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
+thrum-cloud-model	front::ascent::tests::a_faster_updraft_carries_the_mixed_flux_in_a_narrower_core	cpu	workspace	crates/thrum-cloud-model/src/front/ascent.rs
+thrum-cloud-model	front::ascent::tests::entraining_wind_follows_the_parcel_below_the_ambient_shear	cpu	workspace	crates/thrum-cloud-model/src/front/ascent.rs
 thrum-cloud-model	front::deck::rolls::tests::a_rising_centre_returns_its_air_on_the_flanks	cpu	workspace	crates/thrum-cloud-model/src/front/deck/rolls.rs
 thrum-cloud-model	front::deck::rolls::tests::transported_rolls_turn_around_their_own_centres	cpu	workspace	crates/thrum-cloud-model/src/front/deck/rolls.rs
 thrum-cloud-model	front::deck::tests::the_last_wet_column_spans_a_whole_slant_path	cpu	workspace	crates/thrum-cloud-model/src/front/deck.rs

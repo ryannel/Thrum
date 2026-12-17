@@ -248,9 +248,25 @@ dew-point depression. Drag includes a contribution proportional to mixing. The c
 game approximations. The [entraining plume literature](https://journals.ametsoc.org/view/journals/atsc/74/11/jas-d-16-0169.1.xml)
 motivates the radius dependence, without validating those coefficients.
 
-Tabulate ascent time and the integral of height divided by cap height over time. Subtract their
-values at cloud base to find how far shear and inflow have carried an ascending head away from
-its feeder. The inflow relative to the moving boundary is half its reduced-gravity speed.
+Tabulate ascent time, squared speed and the wind integral. At cloud base
+the updraft shares the ambient wind. Above it, the air mixes towards the
+local wind and a pressure gradient contributes to horizontal acceleration.
+Use the [momentum term in Bretherton et al.](https://www.gfdl.noaa.gov/wp-content/uploads/files/user_files/miz/papers/bretherton04new.pdf#page=4)
+as a closure. Its pressure response of 0.7 is an assumption when applied
+to a deep tower. For wind varying linearly with height *z* up to *H*,
+the fraction of shear acquired after rising *s* from cloud base is
+
+```text
+L(s) = (1 − 0.7) (1 − exp(−εs)) / ε
+u(z) = (z − L(s)) / H
+```
+
+Here *ε* is the same mixing rate as for buoyancy. Within each flight step
+use the time mean height at constant acceleration. Subtract the integrals
+at cloud base to find the displacement relative to the feeder. The inflow
+relative to the moving boundary is half its reduced-gravity speed.
+Ice already discharged at the cap travels in the ambient upper wind.
+
 The interval between heads scales with feeder radius divided by lift speed.
 Treat each cell as a [sequence of updrafts](https://www.pnnl.gov/publications/thermal-chains-and-entrainment-cumulus-updrafts-part-1-theoretical-description).
 Two pulses rise on opposite flanks after the main head. Give each its own narrower core
@@ -297,10 +313,18 @@ returning lobe. Each active train needs at most two inverse lookups for the
 stems and one more drift evaluation per lobe. The pulse integral uses no
 time steps. Support limits, GPU storage and draw passes are unchanged.
 
-For a rising column of radius *R* and constant vertical speed, the fractional
-growth in area is 2*dR* / (*R dz*). Use the entrainment law above to give
-the surrounding moist envelope a spreading rate of 0.125 up to the feeder
-radius. The two stems thin as a larger fraction of their core mixes out.
+For a rising column of radius *R* and speed *w*, approximate
+[volume flux](https://gmd.copernicus.org/articles/15/3447/2022/index.html)
+by π*R*²*w* at constant air density. At the base speed *w₀*, mixing
+adds 0.5 times core radius times *ε* per metre of rise, or 0.125.
+The moist envelope includes an additional 18% of the feeder radius
+at the base. Where *w* exceeds *w₀* multiply the mixed radius by
+√(*w₀/w*) to carry the same flux. Keep the uncontracted envelope as
+a bound during deceleration and limit both radii to the feeder radius.
+Near a stall some air leaves the rising core. This avoids a singular
+radius as *w* approaches zero. The stems thin as a larger fraction of
+their core mixes out. The only extra storage is one squared speed per
+flight level. Interpolate it in height when sampling a stem or head.
 The [radar observations of rising turrets](https://journals.ametsoc.org/view/journals/atsc/63/5/jas3701.1.xml)
 inform the succession and return flow. Their representation by two lobes,
 the grouping, and the lifetime after ascent are game approximations.
@@ -347,8 +371,10 @@ The cool upper outflow spreads with shear only if ascent reaches the cap. A warm
 produces no ice. Between 0 and −38 °C the upper source increases smoothly, an approximation
 of [mixed-phase conditions](https://ntrs.nasa.gov/api/citations/20200005088/downloads/20200005088.pdf#page=4).
 
-Store the final vertical speed *w* from the ascent. Approximate the air turning
-outward beneath the inversion as a cylindrical core of radius *a* feeding a layer
+Use the final speed *w* and the mixed core radius *a* at the cap, excluding
+the moist fringe. Start the ice 0.32 feeder radii outside this core.
+Approximate the air turning
+outward beneath the inversion as a cylindrical core feeding a layer
 of depth *h*. Equate π*a*²*w* d*t* to *h* d(π*R*²). At age *t* this gives
 *R*² = *R*₀² + *a*²*w t/h*. Use 46% of feeder radius for *h* and stop widening
 at 2.45 feeder radii. These are closure choices for the support, with dilution
@@ -1398,7 +1424,7 @@ arrival time. Never schedule a cloud's appearance from the camera track.
 
 | Scene and window | Weather and view | What must be visible | Change one input and replay |
 |---|---|---|---|
-| 1. Afternoon tower · valley · 50 min | Feed a local updraft with humid air under a weak cap. Keep the base and top in view with a ridge for scale. | Small cumulus grows through successive cauliflower heads into towering cumulus and cumulonimbus. A fibrous top spreads downwind. The shower develops after growth, fades and leaves an anvil moving on its own. | Strengthen the cap. The rooted cloud can spread, but the deep tower and downpour should fail to develop. |
+| 1. Afternoon tower · valley · 50 min | Feed a local updraft with humid air under a weak cap. Use a crosswind at the cap to separate the ice from the rising heads. Keep the base and top in view with a ridge for scale. | Small cumulus grows through successive cauliflower heads into towering cumulus and cumulonimbus. A fibrous top spreads downwind. The shower develops after growth, fades and leaves an anvil moving on its own. | Strengthen the cap. The rooted cloud can spread, but the deep tower and downpour should fail to develop. |
 | 2. Squall crossing · coast · 30 min | Approach from clear air as a cold pool advances through sheared inflow. Watch along the line, walk to the shore and look back. | Different cells mature in sequence. A rolling shelf and ragged lower fragments lead a tilted rain shaft. The headland falls into shade before the eye enters rain. Clear patches return through the wake. | Move the observer alongshore outside the rain core. Keep the storm fixed in world space. The player can see rain without getting wet. |
 | 3. Ice veil · coast · 90 min | Feed moisture into a cold upper layer with vertical shear, then taper the supply. Hold the low Sun beside the leading edge, then look overhead. | Separate cirrus fibres trail and overlap into a cirrostratus veil. The disc stays readable through thin ice. The light softens without a low grey ceiling. Drying opens wispy holes. | Remove vertical shear at fixed mean wind. The sheet still travels while the fall streaks lose their sideways stretch. |
 | 4. Two winds · high pass · 40 min | Send small patches of cirrocumulus above a separate band of altocumulus with a crossing wind. Pan from the summit to the zenith. | Fine, lightly shaded high ripples and broader, shaded middle clumps cross, occlude and separate. A gap in one reveals motion in the other. No locked texture or shared drift. | Reverse only the middle wind. Track the same upper features across the summit. |

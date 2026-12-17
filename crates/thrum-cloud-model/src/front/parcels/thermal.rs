@@ -99,11 +99,7 @@ impl Emission<'_> {
         let strength = self.fuel * smooth(reach / 1200.) * smooth(remaining / crossing);
         let phase = cell.phase + side * 3.47;
         let r = cell.radius;
-        // For constant updraft speed the fractional growth of plume
-        // area is the entrainment rate, 2 dR / (R dz). Apply this
-        // spreading to the moist envelope up to the feeder width.
-        let spread = 0.5 * core * entrainment(core);
-        let width = |rise: f64| (core + 0.18 * r + spread * rise).min(r);
+        let width = |rise: f64| path.radius(core, 0.18 * r, rise).min(r);
         let train = Train::new(path, 2. * core / r * cell.turnover);
         // Where there is no saturated line to draw from, the root
         // cannot fill sooner than the inflow crosses it. Both flanks

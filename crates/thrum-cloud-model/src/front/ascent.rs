@@ -12,17 +12,18 @@ pub(super) fn entrainment(radius: f64) -> f64 {
 pub(super) struct Ascent {
     pub(super) base: f64,
     pub(super) cap: f64,
-    /// Speed on reaching the inversion, or zero when ascent stalls.
-    pub(super) arrival_speed: f64,
+    // Speed at saturation. Remains zero when lift fails beneath it.
+    base_speed: f64,
     // Travel time from ground to the centreline height in metres.
     path: Vec<Level>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Level {
+    speed_sq: f64,
     time: f64,
     height: f64,
-    // Integral of the unit linear wind profile h / cap during ascent.
+    // Time integral of the updraft response to unit vertical shear.
     steering: f64,
 }
 
@@ -39,7 +40,11 @@ impl Ascent {
         let mixing = entrainment(core);
         let cooling = 0.22 * (air.temperature - air.dew_point);
         let mut anomaly = 0.0;
-        let mut path = vec![Level::default()];
+        let mut path = vec![Level {
+            speed_sq: lift * lift,
+            ..Level::default()
+        }];
+        let mut base_speed = if base == 0.0 { lift } else { 0.0 };
         let mut steering = 0.0;
         let mut w = lift;
         let mut elapsed = 0.0;
@@ -74,10 +79,20 @@ impl Ascent {
             let dt = 2.0 * span / (w + next);
             // Within one step acceleration is constant. The time mean
             // of h(t)=h0+w0*t+a*t²/2 is h0+dt*(2*w0+w1)/6.
-            steering += dt * (height + dt * (2.0 * w + next) / 6.0) / air.cap;
+            let mean = height + dt * (2.0 * w + next) / 6.0;
+            // Saturated air retains some of its incoming momentum.
+            // In metres of the wind profile, the lag from ambient
+            // solves dL/dz = 1 - pressure response - mixing * L.
+            let rise = (mean - base).max(0.0);
+            let lag = (1.0 - 0.7) * -(-mixing * rise).exp_m1() / mixing;
+            steering += dt * (mean - lag) / air.cap;
+            if height < base && height + span >= base {
+                base_speed = next;
+            }
             height += span;
             elapsed += dt;
             path.push(Level {
+                speed_sq: next * next,
                 time: elapsed,
                 height,
                 steering,
@@ -90,7 +105,7 @@ impl Ascent {
         Self {
             base,
             cap: air.cap,
-            arrival_speed: w,
+            base_speed,
             path,
         }
     }
@@ -116,10 +131,30 @@ impl Ascent {
         let start = self.path[i - 1];
         let f = (elevation - start.height) / (end.height - start.height);
         Some(Level {
+            speed_sq: start.speed_sq + f * (end.speed_sq - start.speed_sq),
             height: elevation,
             time: start.time + f * (end.time - start.time),
             steering: start.steering + f * (end.steering - start.steering),
         })
+    }
+
+    pub(super) fn arrival_speed(&self) -> f64 {
+        self.top().speed_sq.sqrt()
+    }
+
+    /// The mixed envelope at constant speed bounds the radius. When
+    /// rising faster, preserve its volume flux (area times speed).
+    /// The table stores squared speed because it is linear in height
+    /// over a constant-acceleration step, including the final stall.
+    pub(super) fn radius(&self, core: f64, fringe: f64, rise: f64) -> f64 {
+        let mixed = core + fringe + 0.5 * core * entrainment(core) * rise;
+        let level = self.level(self.base + rise).unwrap_or_else(|| self.top());
+        let speed = level.speed_sq.max(0.0).sqrt();
+        if self.base_speed > 0.0 && speed > self.base_speed {
+            mixed * (self.base_speed / speed).sqrt()
+        } else {
+            mixed
+        }
     }
 
     pub(super) fn time_at(&self, elevation: f64) -> Option<f64> {
@@ -149,5 +184,92 @@ impl Ascent {
     pub(super) fn cap_time(&self) -> Option<f64> {
         let top = self.top();
         (top.height >= self.cap).then_some(top.time)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Ascent, Sounding, entrainment};
+
+    fn storm() -> Sounding {
+        Sounding {
+            temperature: 25.0,
+            dew_point: 19.0,
+            lapse_rate: 7.6,
+            cap: 10200.0,
+            shear: [13.0, -4.0],
+        }
+    }
+
+    #[test]
+    fn entraining_wind_follows_the_parcel_below_the_ambient_shear() {
+        let air = storm();
+        let core = 1600.;
+        let path = Ascent::solve(air, 17., core);
+        let mut u = path.base / air.cap;
+        let mut distance = 0.0;
+        let mut ambient = 0.0;
+        let mut time = 0.;
+        // Integrate momentum and position directly along the ascent.
+        // Resolve even the last step where the vertical speed changes.
+        for pair in path.path.windows(2).filter(|p| p[0].height >= path.base) {
+            let (a, b) = (pair[0], pair[1]);
+            let n = 256;
+            let dt = (b.time - a.time) / f64::from(n);
+            let mut height = a.height;
+            for k in 0..n {
+                let t = (f64::from(k) + 0.5) / f64::from(n);
+                let dz = dt * ((1.0 - t) * a.speed_sq.sqrt() + t * b.speed_sq.sqrt());
+                let wind = (height + 0.5 * dz) / air.cap;
+                let du = dz * (entrainment(core) * (wind - u) + 0.7 / air.cap);
+                distance += dt * (u + 0.5 * du);
+                ambient += dt * wind;
+                u += du;
+                height += dz;
+                time += dt;
+            }
+        }
+        let [travel, shear] = path.drift_at(air.cap);
+        assert!(path.cap_time().is_some());
+        assert!((travel - time).abs() < 1e-7);
+        assert!(distance > time * path.base / air.cap && distance < ambient);
+        assert!((distance - shear).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_faster_updraft_carries_the_mixed_flux_in_a_narrower_core() {
+        let core = 1600.;
+        let path = Ascent::solve(storm(), 17., core);
+        let launch = path.level(path.base).unwrap().speed_sq.sqrt();
+        let mut faster = false;
+        let mut slower = false;
+        for pair in path.path.windows(2).filter(|p| p[0].height >= path.base) {
+            let (a, b) = (pair[0], pair[1]);
+            let rise = f64::midpoint(a.height, b.height) - path.base;
+            let speed = f64::midpoint(a.speed_sq, b.speed_sq).sqrt();
+            let mixed = core + 0.125 * rise;
+            let r = path.radius(core, 0., rise);
+            if speed > launch {
+                faster = true;
+                assert!(r < mixed);
+                assert!((r.powi(2) * speed / (mixed.powi(2) * launch) - 1.).abs() < 1e-12);
+            } else {
+                slower = true;
+                assert!((r - mixed).abs() < 1e-9);
+            }
+        }
+        assert!(faster && slower);
+        let weak = Ascent::solve(
+            Sounding {
+                lapse_rate: 2.,
+                dew_point: 25.,
+                ..storm()
+            },
+            8.,
+            core,
+        );
+        let height = weak.height(weak.travel_time());
+        assert!(weak.cap_time().is_none() && height > weak.base);
+        assert!((weak.radius(core, 0., height) - (core + 0.125 * height)).abs() < 1e-9);
     }
 }

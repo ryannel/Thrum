@@ -185,8 +185,14 @@ impl Emission<'_> {
         // horizontal layer. Equate pi a² w dt to h d(pi R²).
         // Dilution arrests the expansion at the edge of this cell.
         let thickness = cell.radius * ICE_DEPTH;
-        let growth = cell.core.powi(2) * cell.ascent.arrival_speed / thickness;
-        let start = cell.core + 0.32 * cell.radius;
+        // Use the arriving core without the moist fringe of each
+        // rising head. The cap has its own turning margin.
+        let core = cell
+            .ascent
+            .radius(cell.core, 0.0, cap - cell.ascent.base)
+            .min(cell.radius);
+        let growth = core.powi(2) * cell.ascent.arrival_speed() / thickness;
+        let start = core + 0.32 * cell.radius;
         let area = |age: f64| (start * start + growth * age).min((2.45 * cell.radius).powi(2));
         let end = area(oldest);
         let width = end.sqrt();
