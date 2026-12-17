@@ -330,12 +330,15 @@ function profiles() {
   const max = local ? series.reduce((top, data) =>
     data.reduce((m, row) => row.flat().reduce((n, [,hi]) => Math.max(n, hi), m), top), 0)
     : Math.max(...series.map(data => data[0].length * 100));
-  $('layers').hidden = !max;
-  if (!max) return;
-  const step = max <= 250 ? 100 : max <= 1800 ? 500 : 2000;
-  const ceiling = Math.ceil(max / step) * step;
+  $('layers').hidden = !max && !shot.storm;
   $('vertical').replaceChildren();
   $('phaseChanges').replaceChildren();
+  if (!max) {
+    $('layerHelp').textContent = 'No cloud or rain in this column during the recording.';
+    return;
+  }
+  const step = max <= 250 ? 100 : max <= 1800 ? 500 : 2000;
+  const ceiling = Math.ceil(max / step) * step;
   const colors = ['#76dec6', '#e3d8ff', '#539dff'];
   for (const [j, s] of takes.entries()) {
     const plot = document.createElement('canvas');
