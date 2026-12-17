@@ -90,7 +90,7 @@ fn atmosphere_lighting(
     haze: Option<thrum_render::atmosphere::Aerosol>,
     scene_aerosol: Option<thrum_render::atmosphere::Aerosol>,
     medium: Option<MediumSource>,
-    cloud_air_shadow: bool,
+    clouds: crate::CloudSelection,
     exit_night: Option<ExitNight>,
 ) -> FrameLighting {
     let frame = AtmosphereFrame::new(
@@ -125,8 +125,12 @@ fn atmosphere_lighting(
     };
     // The shared Sun path shades the air's direct solar source when the
     // visible world-light sky contributes cloud illumination.
-    let frame = if cloud_air_shadow {
+    let frame = if crate::clouds::WORLD_LIGHT_AIR_SHADOW && clouds.local_volumes() {
         frame.with_view_volume()
+    } else if clouds == crate::CloudSelection::Front && haze.is_some() {
+        // Keep the front's display adaptation when spatial air shadows
+        // take over from the sky overlay's average haze factor.
+        frame.with_overlay_exposure_adaptation()
     } else {
         frame
     };
@@ -1349,7 +1353,7 @@ impl SceneSource<PublishedPage> for GameScene {
                 haze,
                 self.scene_aerosol,
                 self.medium,
-                crate::clouds::WORLD_LIGHT_AIR_SHADOW && self.cloud_selection.local_volumes(),
+                self.cloud_selection,
                 exit_night,
             )
         });

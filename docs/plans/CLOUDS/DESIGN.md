@@ -422,7 +422,12 @@ by splitting the upper optical depth at the opacity-weighted distance of the
 other volumes. This approximates a ray where the anvil overlaps cirrus. Only the player view applies aerial perspective.
 Retain transmission and the opacity-weighted depth and contributions of the
 mixed layer and upper ice. One motion vector blends the travel of all three
-air masses according to the removed light. The four-byte texture upload per
+air masses according to the removed light. Use the same cap origin for
+detached anvil ice and the background cirrus. Keep that origin current
+even with no cirrus, so a detached plume cannot inherit the cold pool's
+velocity. When high ice obscures part of the anvil, its transmission
+attenuates the anvil's motion weight along with its radiance.
+The four-byte texture upload per
 site also applies to the lowest quality setting. This adds one filtered
 texture and uses the existing dispatches and transport attachments.
 
@@ -481,6 +486,25 @@ to the Sun. Mirrored samples share a lookup. This avoids treating one bright hor
 direction as the colour of the entire sky at sunset. Interpolate the atmosphere's Sun
 irradiance between three heights. Successive orders broaden the phase and shorten
 the effective light path, following the [Frostbite scattering approximation](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/s2016-pbs-frostbite-sky-clouds-new.pdf#page=41).
+For the primary lobe use a 0.955 share at *g* = 0.9 and 0.045 at −0.2.
+This gives a mean cosine of 0.8505, near a [shortwave cloud-droplet
+approximation](https://gmd.copernicus.org/preprints/3/99/2010/gmdd-3-99-2010.pdf#page=30).
+Use its third and eighth powers to broaden two further terms. These effective
+orders, their path factors and weights are approximations. The phase functions
+are evaluated once per ray. In a thin liquid margin some photons escape before
+another scattering event. Estimate the chance of interaction over a 340 m
+segment from the mean of the local amount and resolved density. Weight the
+higher orders by this probability. This adds one exponential per occupied
+sample and uses the existing reads. Keep direct light at the rim.
+
+The volume and the view use the same smooth liquid extinction curve. A perturbation
+by broad billows opens pockets before computing light. Warp the small-scale texture
+on all three axes and reduce the variation inside dense cores. These choices cost
+no additional texture lookups and preserve clear air. Compare the [Chrome
+views](../../../.orchestrate/evidence/CLOUDS/sky-16/relief-20a.png) at the same
+weather times before and after this change in density, before narrowing the primary
+lobe. A bright strip in backlight and rounded tops still need attention.
+
 The shortest segment also sees the variation inside a filtered cell. At a view
 sample compare the extinction here with that along the Sun, up and down.
 Apply the change in optical depth to the cached beam, and a ratio of diffuse
@@ -517,7 +541,7 @@ A separate ground projection writes the existing Sun optical-depth product. The 
 and the depth-limited player view read the same filtered field. Only the player view takes the
 camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.
 The camera trace also records distance and the shares of extinction due to
-shallow convection and cirrus. Accumulate opacity-weighted moments so filtering with
+shallow convection and upper ice. Accumulate opacity-weighted moments so filtering with
 an empty ray preserves the correct depth and drift. The compositor uses hardware
 linear filtering for continuous sky. A stopped neighbour switches it to a
 four-tap gather that excludes foreground stops. Over geometry use the nearest

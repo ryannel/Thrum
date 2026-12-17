@@ -509,8 +509,8 @@ impl Gpu {
         };
         let now = Origins {
             line: [x, z],
-            ice: ice.map(|a| {
-                let [u, _, v] = a.origin();
+            ice: sample.map(|a| {
+                let [u, _, v] = a.outflow_origin();
                 [u as f32, v as f32]
             }),
             air: sample.and_then(FrontFrame::mixed_layer).map(|a| {

@@ -75,7 +75,7 @@ fn retire(gpu: &Opened, host: &mut Host) {
 #[cfg(target_os = "macos")]
 fn solar_transmission(gpu: &Opened) {
     // At this resolution the clear disc covers more than one sample.
-    // Two submissions bound the background term of sky composition.
+    // Compare the clear disc with the same line of sight under the core.
     let extent = [320, 180];
     let drawable = output_texture(&gpu.device, extent);
     let view = drawable.create_view(&wgpu::TextureViewDescriptor::default());
@@ -85,12 +85,14 @@ fn solar_transmission(gpu: &Opened) {
     };
     // Same camera, Sun and field. At the early tick the line is still
     // offshore. At the later tick it fills the view including the solar disc.
-    let contrast = |age| {
+    let contrast = |age, spatial: bool| {
         let mut host = prepare(
             gpu,
             GameSetup {
                 clouds: CloudSelection::Front,
                 cloud_initial_time: age,
+                #[cfg(feature = "proving")]
+                haze: spatial.then(thrum_render::atmosphere::Aerosol::default),
                 cloud_weather: Parameters {
                     wind: [0.0; 2],
                     coverage: 0.9,
@@ -122,6 +124,9 @@ fn solar_transmission(gpu: &Opened) {
             .expect("pre-tone capture");
         submit(&mut host, &output, 0);
         let image = submitted_linear(&mut host, &gpu.device);
+        assert_eq!(host.view_volume_storage().is_some(), spatial);
+        let meter = image.exposure_gpu_words.expect("front meter");
+        assert_eq!(meter[4] & 0b1100, 0, "valid and metered");
         let mut bright = 0.0_f32;
         let mut sum = 0.0;
         // A disc-sized hot spot must stand out even against the surrounding
@@ -136,10 +141,28 @@ fn solar_transmission(gpu: &Opened) {
         }
         retire(gpu, &mut host);
         assert!(sum > 0.0);
-        bright * 10_000.0 / sum
+        (bright * 10_000.0 / sum, meter)
     };
-    let clear = contrast(60.0);
-    let covered = contrast(1380.0);
+    let (clear, _) = contrast(60.0, false);
+    let (covered, meter) = contrast(1380.0, false);
+    let ev = f32::from_bits(meter[2]);
+    assert!(ev.is_finite());
+    #[cfg(feature = "proving")]
+    {
+        let (shadowed, local) = contrast(1380.0, true);
+        assert!(
+            shadowed < 4.0,
+            "disc leaked through the core with spatial shadows"
+        );
+        // The integration of in-scattered light changes. The same aerosol
+        // and incident illumination must give the same display adaptation.
+        let lux = f32::from_bits(meter[3]);
+        assert!((f32::from_bits(local[3]) - lux).abs() < 0.005 * lux);
+        assert!(
+            (f32::from_bits(local[2]) - ev).abs() < 0.01,
+            "{meter:?} vs {local:?}"
+        );
+    }
     assert!(clear > 15.0, "missing clear Sun, contrast {clear}");
     assert!(
         covered < 4.0,

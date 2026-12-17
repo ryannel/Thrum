@@ -87,7 +87,7 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
                 // parcel. Keep the coordinate along the line continuous.
                 let offset=vec3(point.x,point.yz-centre.yz);
                 let gust=textureSampleLevel(billows,periodic_filter,offset/8400.0,0.0);
-                local.x=clamp(local.x+0.44*0.82*smoothstep(0.0,0.23,local.x)*(gust.a-0.50),0.0,1.0);
+                local.x=clamp(local.x+0.32*smoothstep(0.0,0.25,local.x)*(gust.a-0.50),0.0,1.0);
             }
             mixture=max(mixture,local);
         }
@@ -98,8 +98,8 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     if mixture.x>0.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/18400.0,0.0);
-        let support=smoothstep(0.0,0.23,mixture.x);
-        mixture.x=clamp(mixture.x+0.56*0.82*support*(mass.r-0.50),0.0,1.0);
+        let support=smoothstep(0.0,0.30,mixture.x);
+        mixture.x=clamp(mixture.x+0.84*support*(0.6*mass.r+0.4*mass.a-0.50),0.0,1.0);
     }
     if mixture.y>0.0 {
         // The large clumps travel with the upper air. Shear only

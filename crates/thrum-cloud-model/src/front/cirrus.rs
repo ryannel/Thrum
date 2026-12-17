@@ -150,21 +150,25 @@ impl Front {
     )]
     pub(super) fn sample_ice(&self, state: &State, ice: &mut Cirrus) {
         ice.releases.clear();
-        let Some(source) = &self.ice else {
-            *ice = Cirrus::default();
-            return;
-        };
+        // Detrained ice travels with this air even when there is no
+        // surrounding layer of cirrus.
         let cap = self.cells[0].ascent.cap;
         let [nx, nz] = self.normal;
         let [u, v] = self.shear;
         let [dx, dz] = state.travel();
         let t = state.time();
-        let fall = source.depth / SINK;
         ice.origin = [
             self.origin[0] + dx + t * (nz * u + nx * v),
             self.origin[1] + cap,
             self.origin[2] + dz + t * (nz * v - nx * u),
         ];
+        let Some(source) = &self.ice else {
+            ice.depth = 0.0;
+            ice.peak = 0.0;
+            ice.lag = [0.0; 2];
+            return;
+        };
+        let fall = source.depth / SINK;
         ice.depth = source.depth;
         ice.peak = source.peak;
         let coverage = smooth(state.parameters().coverage);

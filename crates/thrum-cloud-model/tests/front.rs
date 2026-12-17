@@ -632,7 +632,7 @@ fn shallow_cloud_is_continuous_across_a_repeating_region_in_world_space() {
 
 #[test]
 fn cirrus_ages_along_the_falling_crystals_and_tracks_the_upper_wind() {
-    let source = Front::new(
+    let bare = Front::new(
         73,
         AIR,
         ColdPool {
@@ -640,9 +640,8 @@ fn cirrus_ages_along_the_falling_crystals_and_tracks_the_upper_wind() {
             ..POOL
         },
     )
-    .unwrap()
-    .with_cirrus(1600., 0.4)
     .unwrap();
+    let source = bare.clone().with_cirrus(1600., 0.4).unwrap();
     let mut blown = State::new(
         Parameters {
             wind: [7., -3.],
@@ -657,6 +656,10 @@ fn cirrus_ages_along_the_falling_crystals_and_tracks_the_upper_wind() {
     let later = source.frame(&blown);
     let ice = later.cirrus().unwrap();
     let head = early.cirrus().unwrap();
+    // Turning off background ice must leave the storm anvil's
+    // motion intact, including the wind integrated by the clock.
+    assert_eq!(later.outflow_origin(), ice.origin());
+    assert_eq!(bare.frame(&blown).outflow_origin(), ice.origin());
     // In a quarter transit (1000 seconds, 400 m down), the
     // earlier channel must describe the very same releases.
     assert!(head.releases().iter().any(|a| a[0] != a[1]));

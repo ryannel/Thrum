@@ -17,8 +17,9 @@ and check the label and timestamps on each take. Look back into the thinning anv
 through the high ice after passage. Check that sloping updrafts stay attached during growth
 and that the tallest cells develop at different times across the line. Compare distributed
 initiation with a local trigger. Look back at the detached anvil for round ends, gaps
-and abrupt expiry as the oldest ice falls out. Resolve the uniform
-texture on the towers, the flat shadowed undersides and the loss of detail at night.
+and abrupt expiry as the oldest ice falls out. Break up the round profiles at the
+tower tops. Check that the brighter edges and the extra texture underneath read as
+flow in motion. Resolve broad white bands against the Sun and lost detail at night.
 Repeat the first 1080p cost samples at the showcase extent for every setting
 on Metal and Chrome with capture off. Keep the paired cloud-off controls.
 

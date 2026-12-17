@@ -50,11 +50,11 @@ fn sky_incident()->vec3<f32>{
 }
 
 fn cloud_density(amount:f32, variation:f32, detail:f32)->f32{
-    return smoothstep(0.066,0.74,amount+detail*(variation-0.51));
+    return liquid_extinction(amount+detail*(variation-0.51));
 }
 
 fn liquid_variation(large:f32, small:vec4<f32>)->f32{
-    return 0.55*large+0.35*small.r+0.10*small.g;
+    return 0.63*large+0.27*small.r+0.10*small.g;
 }
 
 // Re-evaluate the shortest segment of each lighting path at the
@@ -90,9 +90,11 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
     // Scattering orders broaden and photons find shorter paths as
     // directionality is lost. Evaluate each normalised phase once per ray.
-    let phase=0.84*phase_hg(0.74,mu)+0.16*phase_hg(-0.27,mu);
-    let secondary=0.61*phase_hg(0.47,mu);
-    let diffuse=0.34*phase_hg(0.22,mu);
+    // Two lobes with a shortwave mean cosine of 0.8505. Use the
+    // third and eighth powers of that moment for broader orders.
+    let phase=0.955*phase_hg(0.90,mu)+0.045*phase_hg(-0.20,mu);
+    let secondary=0.74*phase_hg(0.615,mu);
+    let diffuse=0.48*phase_hg(0.274,mu);
     let ambient=sky_incident();
     // The lower hemisphere of the atmosphere lookup already includes
     // the illuminated ground. The outgoing light lobe favours the sky
@@ -171,7 +173,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let footprint=sqrt(span*span+2.0*width*width)/3.0;
         let lod=max(vec2(0.0),log2(footprint*texels_per_metre));
         let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
-        let uvw=flow+vec3(380.0,152.0,60.8)*(large.agb-0.5);
+        let uvw=flow+vec3(470.0,290.0,470.0)*(large.agb-0.5);
         let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
         let breakup=liquid_variation(large.r,small);
         var liquid=field.r;
@@ -188,7 +190,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 frozen=ice_extinction(parts.g)*(1.0+1.3*(strand.r-0.52));
             }
         }
-        let detail=(0.84+0.42*(1.0-liquid))*smoothstep(0.0,0.26,liquid);
+        let detail=(1.15-0.61*smoothstep(0.40,0.80,liquid))*smoothstep(0.01,0.34,liquid);
         let water_mass=cloud_density(liquid,breakup,detail);
         let cloud_mass=max(water_mass,frozen);
         let ice=frozen/max(1e-6,cloud_mass);
@@ -222,7 +224,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let sigma=0.009*(1.0-ice);
             // Estimate unresolved diffuse attenuation about the mean of
             // the filtered path density and the local water sample.
-            let broad=0.5*(smoothstep(0.072,0.73,liquid)+water_mass);
+            let broad=0.5*(liquid_extinction(liquid)+water_mass);
             if direct>0.01 {
                 let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,liquid,detail,large.r,lod);
                 let delta=190.0*sigma*(toward-cloud_mass);
@@ -236,18 +238,28 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             bounce=min(1.0,bounce*exp(bottom*(broad-down)));
         }
         let beam=pow(beam_path,6.66667);
-        let scattered=secondary*pow(beam_path,2.8)+diffuse*beam_path+0.014*sqrt(beam_path);
+        // Higher orders need a second scattering event before a
+        // photon escapes the thinning edge. Estimate that probability
+        // across a short path in the surrounding condensed water.
+        let escape=exp(-0.009*340.0*mix(liquid,water_mass,0.50));
+        let retention=1.0-escape*(1.0-ice);
+        let scattered=retention*(secondary*pow(beam_path,3.8)+diffuse*beam_path)
+                    +0.014*sqrt(beam_path);
         let lit_cloud=solar*(beam*phase+scattered)
-                    +ambient*(0.038+0.77*skylight*sqrt(skylight)+0.035*altitude)
+                    +ambient*(0.038+(0.48+0.34*retention)*skylight*sqrt(skylight)+0.035*altitude)
                     +lower*(backscatter*bounce);
         let lit_rain=ambient*(0.18+0.55*sky_view)+solar*phase*direct*0.42;
-        let source=mix(lit_cloud,lit_rain,clamp(0.00067*rain/sigma,0.0,1.0));
+        let rain_share=clamp(0.00067*rain/sigma,0.0,1.0);
+        let source=mix(lit_cloud,lit_rain,rain_share);
         let opacity=1.0-exp(-sigma*min(advance,end-distance+advance));
         let removed=total.transmission*opacity;
         total.light+=removed*source;
         total.transmission*=1.0-opacity;
         weight+=removed*at;
         total.thermal+=select(0.0,removed,thermal);
+        // The anvil continues with the air at the cap when the line
+        // runs ahead of it. Only its removed light follows that motion.
+        total.ice+=removed*(1.0-rain_share)*ice;
     }
     total.distance=weight/max(1e-8,1.0-total.transmission);
     return total;
@@ -303,7 +315,8 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     let weight=(1.0-bank_scale)+bank.transmission*(bank_scale-through);
     let transmitted=bank.transmission*through;
     let range=(bank_scale*(1.0-bank.transmission)*bank.distance+weight*distance)/max(1e-8,1.0-transmitted);
-    return Passage(bank_scale*bank.light+weight*ice,transmitted,range,bank_scale*bank.thermal,weight);
+    return Passage(bank_scale*bank.light+weight*ice,transmitted,range,
+                   bank_scale*bank.thermal,bank_scale*bank.ice+weight);
 }
 
 fn weather_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool)->Passage{

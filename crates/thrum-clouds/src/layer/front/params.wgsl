@@ -112,6 +112,12 @@ fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
     return vec3(fibres.x,point.y*1.65,fibres.y);
 }
 
+// Saturation curve shared by the coarse lighting and the fine ray.
+// Thin margins mix out before the warmer, denser interior.
+fn liquid_extinction(amount: f32) -> f32 {
+    return smoothstep(0.112,0.58,amount);
+}
+
 // Represent ice in units of the dense liquid optical coefficient.
 // Retain a continuous thin tail as the anvil spreads and dries out.
 fn ice_extinction(ice:f32)->f32{

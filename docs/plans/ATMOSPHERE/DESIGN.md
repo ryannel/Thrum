@@ -3579,6 +3579,17 @@ sector retains its contrast and the dark sector keeps structure. In the Metal ha
 uniform 0.375 transmission gives a gain of −0.5 × log₂(0.375) stops, leaving storage and the
 local lux record identical.
 
+The valley's front can use the existing diagnostic view volume. With the normal
+overlay, the broad haze factor responds to irradiance at the camera. With
+`THRUM_HAZE=default` or the Chrome capture's `--haze default`, the volume samples
+the shared Sun path along the view ray at the default aerosol. It replaces that
+broad factor. Keep `with_overlay_exposure_adaptation` on this route. Losing it
+opened the camera by 1.38 stops under the same shelf, with the same 3,892 lux.
+The [Chrome comparison](../../../.orchestrate/evidence/CLOUDS/sky-16/camera-21.png)
+shows the normal path, the lost adaptation and then the matched camera.
+The [view volume costs](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-21.md)
+include two controls at the same quality. The spatial path remains opt-in.
+
 ## Cloud light at play speed (WP27)
 
 Use [the paired engine replay](../RIVERS/DESIGN.md#surveyed-valley-cost-wp18-and-wp19).

@@ -402,6 +402,12 @@ impl FrontFrame {
         (!self.layer.parcels().is_empty()).then_some(&self.layer)
     }
 
+    /// World origin carried by the air at the cap, metres. Both the
+    /// storm anvil and any surrounding cirrus move with this air.
+    pub fn outflow_origin(&self) -> [f64; 3] {
+        self.ice.origin()
+    }
+
     /// Sheared upper ice, when present.
     pub fn cirrus(&self) -> Option<&Cirrus> {
         (!self.ice.releases().is_empty()).then_some(&self.ice)
