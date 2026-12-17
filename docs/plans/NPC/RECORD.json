@@ -608,7 +608,7 @@
         {
           "verdict": "fail",
           "commit": "b2ac75727e58a1f48a025651a383737f62e2d2cd",
-          "review": ".orchestrate/evidence/NPC/WP6-review.md",
+          "review": ".orchestrate/evidence/NPC/WP6-review-1.md",
           "items": {
             "WP6.1": "pass",
             "WP6.2": "fail",
@@ -654,6 +654,39 @@
             "turns": 1
           },
           "at": "2026-12-17T19:06:54Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "ffb8425bcff60a33479676e879b5377b8b1e326d",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "pass",
+            "WP6.7": "pass",
+            "WP6.8": "pass",
+            "WP6.9": "pass"
+          },
+          "summary": "WP6 passes. The three Must Fixes from the first review are fixed. A character that falls Dormant a second time now starts from where it is and follows the host's current route. A go-to after an earlier Dormant spell follows its own route. The range's wake and Dormant-place witnesses now step each itinerary with the scene's own walker, independent of the tier pass's cursor. I ran every check myself, re-ran the first review's probe, and added rewind and wait-at-stop cases. Everything passed, and no new Must Fix turned up.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 112712,
+            "cached": 3924926,
+            "output": 21969,
+            "cost_usd": 2.125701,
+            "turns": 1
+          },
+          "at": "2026-12-17T20:45:00Z"
         }
       ],
       "authorised": {
@@ -698,6 +731,13 @@
           "cost_usd": 5.053001,
           "turns": 3
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "ffb8425bcff60a33479676e879b5377b8b1e326d",
+        "review": ".orchestrate/evidence/NPC/WP6-review.md",
+        "checked": "2b5ae8d67719ef253a660dd98d4bf2b241591510",
+        "at": "2026-12-17T20:45:00Z"
       }
     },
     "WP7": {

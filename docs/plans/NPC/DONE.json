@@ -1622,7 +1622,7 @@
     {
       "id": "WP6",
       "name": "Thousands of characters live across a large level, with effort spent near the players and the cost on record",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Correctness, not a look: a character's tier is world state that every device agrees on, each tier runs what the design's table says and no more, and the game's own code is the same in every tier.",
       "items": [
         {
@@ -1674,7 +1674,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "1560c57bb: 6/6 tier_work tests pass, incl. pass-level second-fall tests (game itinerary re-anchored where the character is, matching tick-by-tick stepping at every interval and both wakes, no jump; adopted route replaced by the host's current route and dropped on waking); both fail on the pre-fix tiers.rs (.orchestrate/evidence/NPC/WP6/tier_work.log; ask: .orchestrate/evidence/NPC/WP6/notes.md).",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
@@ -1703,7 +1703,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "1560c57bb: 3 range tests + Mac release/debug straight/rewind/parallel reproduce the 160 re-retained digests; changed-digest control names tick 100; witness steps each itinerary by the scene's own walker from the spell's start: 1950 Dormant places and 130 wakes (4 after a second fall) match, controls fail with 454/615 mismatches (.orchestrate/evidence/NPC/WP6/WP6.3-mac.log, .orchestrate/evidence/NPC/WP6/WP6.3-witness-controls.log).",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
@@ -1806,7 +1806,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "1560c57bb: 4/4 tier_routines tests pass, incl. second_goto_after_an_earlier_dormant_spell_follows_its_own_route (second go-to falls Dormant after an earlier spell, follows the host's new route, arrives and succeeds on waking); fails on the pre-fix tiers.rs by walking back to route A's end (.orchestrate/evidence/NPC/WP6/tier_routines.log).",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
@@ -1855,24 +1855,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Second fall into Dormant reuses stale itinerary cursor and adopted route",
-          "item": "WP6.2",
-          "repeat": false
-        },
-        {
-          "name": "Go-to after an earlier Dormant spell follows the old adopted route",
-          "item": "WP6.7",
-          "repeat": false
-        },
-        {
-          "name": "Range woken-at-itinerary-place witness compares the place with its own cursor",
-          "item": "WP6.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
