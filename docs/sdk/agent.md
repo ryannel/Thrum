@@ -140,6 +140,8 @@ list of nested field names.
 | `step` | `ticks` | Acknowledgement after stepping |
 | `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
 | `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
+| `take_reload_handoff` | — | Serialized solo world image and scene-entry handoff for a live code reload |
+| `code_reload` | `library` | Load a rebuilt native game library in place into the running host, preserving the world when compatible |
 
 `group` uses `by` of `prefab` or `component` with `name`, or
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,
