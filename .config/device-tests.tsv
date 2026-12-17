@@ -3718,3 +3718,17 @@ npc-run::it	errand::recorded_errand_reproduces_every_retained_tick_after_replay	
 npc-run::it	errand::straight_errand_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/errand.rs
 npc-run::it	errand::parallel_errand_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/errand.rs
 npc-run::it	errand::why_errand_prints_crossing_overlay_and_exit	cpu	workspace	examples/npc-run/tests/errand.rs
+thrum-npc::it	custom_sense::custom_sense_calls_in_range_on_layer_renews_marks_missed_casts_no_ray	cpu	workspace	crates/thrum-npc/tests/custom_sense.rs
+thrum-npc::it	custom_sense::custom_sense_worker_parity	cpu	workspace	crates/thrum-npc/tests/custom_sense.rs
+thrum-npc::it	percepts::renewal_out_of_view_unserved_and_unbroken_since	cpu	workspace	crates/thrum-npc/tests/percepts.rs
+thrum-npc::it	percepts::rule_written_forgetting_lifetimes_capacity_despawn_and_encoding	cpu	workspace	crates/thrum-npc/tests/percepts.rs
+thrum-npc::it	rays::ray_allowance_round_robin_worker_parity_and_rewind	cpu	workspace	crates/thrum-npc/tests/rays.rs
+thrum-npc::it	rays::unserved_character_keeps_existing_percepts	cpu	workspace	crates/thrum-npc/tests/rays.rs
+thrum-npc::it	senses::sight_3d_range_cone_wall_layer_visibility_and_strength	cpu	workspace	crates/thrum-npc/tests/senses.rs
+thrum-npc::it	senses::sight_2d_range_cone_wall_layer_and_visibility	cpu	workspace	crates/thrum-npc/tests/senses.rs
+thrum-npc::it	senses::sight_follows_look_and_falls_back_to_facing	cpu	workspace	crates/thrum-npc/tests/senses.rs
+thrum-npc::it	senses::hearing_ignores_walls_respects_radius_and_kind_and_wakes_off_cadence	cpu	workspace	crates/thrum-npc/tests/senses.rs
+thrum-npc::it	senses::proximity_senses_behind_and_ahead_and_interval_overrides_cadence	cpu	workspace	crates/thrum-npc/tests/senses.rs
+npc-run::it	watch::recorded_watch_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/watch.rs
+npc-run::it	watch::straight_watch_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/watch.rs
+npc-run::it	watch::parallel_watch_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/watch.rs
