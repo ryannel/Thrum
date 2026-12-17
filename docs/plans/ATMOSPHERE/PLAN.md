@@ -2,6 +2,13 @@
 
 [Design](DESIGN.md) · [Done-when file](DONE.json) · [Completed package reviews](RECORD.json) · [Log](LOG.md) · [Module list](../ARCHITECTURE.md)
 
+## Weather over the valley and sea
+
+Compare the [overcast camera response](DESIGN.md#adapting-to-an-overcast-sky) through the
+[CLOUDS passage](../CLOUDS/PLAN.md#weather-front-delivery) and into low light. Check
+the horizon against the storm, the reflection against the same sky and the timing of
+the light on land. Keep the two existing air and mist measurements with the river replay.
+
 ## Open for the owner
 
 - Assumption: WP14.8 judges the 1 m radius by visible contact and the two-step smooth-ground allowance. An exact world-space cutoff for every depth-buffer sample is outside its scope.

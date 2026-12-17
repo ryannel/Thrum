@@ -1379,8 +1379,14 @@ impl SceneSource<PublishedPage> for GameScene {
                 } else {
                     (0.0, -12.0)
                 };
-                view.with_incident_exposure(compensation, min_ev, 18.0)
-                    .and_then(SyntheticView::with_low_light_adaptation)
+                let view = view
+                    .with_incident_exposure(compensation, min_ev, 18.0)?
+                    .with_low_light_adaptation()?;
+                if self.cloud_selection == crate::CloudSelection::Front {
+                    view.with_overcast_adaptation()
+                } else {
+                    Ok(view)
+                }
             }
             FrameLighting::Diagnostic(_) | FrameLighting::Photometric(_) => {
                 view.with_exposure(1.0 / 16_000.0)

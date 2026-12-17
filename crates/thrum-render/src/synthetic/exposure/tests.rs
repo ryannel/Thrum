@@ -18,6 +18,22 @@ fn policy_preserves_fixed_reciprocal_and_leaves_metered_value_gpu_owned() {
     let packed = view.exposure_policy(1.0 / 16_000.0, true);
     assert_eq!(&packed[..4], &(1.0_f32 / (1.0 / 16_000.0)).to_le_bytes());
     assert_eq!(&packed[16..20], &1_u32.to_le_bytes());
+    let cloudy = view.with_overcast_adaptation().unwrap();
+    let mut selected = cloudy.exposure_policy(1.0 / 16_000.0, true);
+    assert_eq!(&selected[24..28], &2_u32.to_le_bytes());
+    selected[24..28].copy_from_slice(&1_u32.to_le_bytes());
+    assert_eq!(packed, selected);
+    assert_eq!(
+        view.exposure_policy(0.5, false),
+        cloudy.exposure_policy(0.5, false)
+    );
+    assert!(
+        SyntheticView::default()
+            .with_exposure(1.0)
+            .unwrap()
+            .with_overcast_adaptation()
+            .is_err()
+    );
     let legacy = view.pack_view(&view, 0.5);
     assert_eq!(legacy.len(), 240);
     assert_eq!(&legacy[148..152], &0.0_f32.to_le_bytes());

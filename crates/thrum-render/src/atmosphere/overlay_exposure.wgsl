@@ -13,6 +13,17 @@ fn adapt_world_light_ev(raw_ev: f32, lux: f32, limits: vec2<f32>) -> vec2<f32> {
         let diffuse = dot(environment_light.horizontal_irradiance.rgb, REC709_LUMA);
         let broad_diffuse = clamp(log2((direct + diffuse) / clear), 0.0, 0.18);
         desired_ev += log2(clear / lux) + broad_diffuse;
+        if policy.atmosphere == 2u {
+            // Estimate the light across the whole sky using its projected
+            // open fraction. A small cloud crossing the solar disc should
+            // not re-key the scene. Respond halfway in stops to broad loss
+            // of daylight and retain the low-light key through twilight.
+            let cover = environment_light.sky_diffuse[4].w;
+            let broad = diffuse + direct * (1.0 - cover);
+            let loss = log2(clear / max(broad, 1e-8));
+            desired_ev -= smoothstep(0.1*ADAPTED_LUX, ADAPTED_LUX, clear)
+                        * clamp(0.5 * loss, 0.0, 1.5);
+        }
     }
     desired_ev = clamp(desired_ev, limits.x, limits.y);
     let previous = vec2(serials.previous_lo, serials.previous_hi);

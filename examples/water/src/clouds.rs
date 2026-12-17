@@ -394,6 +394,11 @@ impl Selection {
         } else {
             game
         };
+        let game = if self.front() {
+            game.with_overcast_adaptation()
+        } else {
+            game
+        };
         let game = game
             .with_sky_overlay(aerosol)
             .with_sun_optical_depth(provider)

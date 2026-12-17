@@ -28,7 +28,10 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
         if cloudy {
             let layer = textureSampleLevel(sky_overlay, aerial_sampler, direction, 0.0);
             let clear_rgb = overlay_clear(clear);
-            sum += vec4(clear_rgb * layer.a + layer.rgb, 0.0) * (mu*2.0*PI/256.0);
+            // The fourth lane integrates cloud cover over a horizontal
+            // receiver. Reuse this direction and transmission. Radiance
+            // and the physical meter are independent of display policy.
+            sum += vec4(clear_rgb * layer.a + layer.rgb, 1.0-layer.a) * (mu*2.0*PI/256.0);
             clear_lux += dot(clear_rgb, REC709_LUMA) * (mu*2.0*PI/256.0);
         } else {
             sum += clear*(mu*2.0*PI/256.0);
@@ -94,6 +97,9 @@ fn diffuse_main(@builtin(local_invocation_index) index: u32) {
         environment_light.sky_diffuse=coefficients;
         environment_light.sky_diffuse[2].w = select(0.0, 1.0, cloudy);
         write_overlay_light(horizontal, clear_meter[0], cloudy);
+        if cloudy {
+            environment_light.sky_diffuse[4].w = clamp(irradiance[0].w / PI, 0.0, 1.0);
+        }
     }
     workgroupBarrier();
     irradiance[index]=vec4(select(0.0,1.0,any(probe<vec3(0.0))),min(probe.x,min(probe.y,probe.z)),0.0,0.0);

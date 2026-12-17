@@ -4,6 +4,7 @@ struct Policy {
     inverse_compensation_min_max: vec4<f32>,
     mode: u32,
     pre_exposure: f32,
+    // 0 without atmosphere, 1 standard, 2 adapt to broad cloud cover.
     atmosphere: u32,
     // SDR tone map in bits 0-7, display overlay in bits 8-15.
     display_selectors: u32,

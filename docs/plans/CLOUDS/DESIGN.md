@@ -382,6 +382,9 @@ The solar disc is much brighter than the sky. A residual transmission of 0.001 c
 leave a conspicuous pinpoint after tone mapping. Integrate to 1e−8 near the disc,
 including neighbouring filter taps. Keep the actual transmission wherever the ray
 leaves the cloud before this limit.
+The two front scenes request [overcast adaptation](../ATMOSPHERE/DESIGN.md#adapting-to-an-overcast-sky)
+from the renderer. The same sky overlay used by ambient lighting and reflections tells the
+display how much of the upper hemisphere remains open.
 A separate ground projection writes the existing Sun optical-depth product. The sky-light cube
 and the depth-limited player view read the same filtered field. Only the player view takes the
 camera's aerial perspective and storage exposure. Both use the atmosphere's current irradiance.

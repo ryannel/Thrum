@@ -74,6 +74,7 @@ pub(super) enum ExposurePolicy {
         max_ev100: f32,
         /// Render dim scenes below mid-grey, as an incompletely adapted eye sees them.
         low_light_key: bool,
+        overcast: bool,
         medium_factor: [f32; 3],
     },
 }
@@ -99,6 +100,7 @@ impl ExposurePolicy {
             min_ev100,
             max_ev100,
             low_light_key: false,
+            overcast: false,
             medium_factor: [1.0; 3],
         })
     }
@@ -119,6 +121,7 @@ impl ExposurePolicy {
                 max_ev100,
                 low_light_key,
                 medium_factor,
+                ..
             } => (
                 fallback_inverse,
                 compensation_ev,
@@ -138,7 +141,11 @@ impl ExposurePolicy {
             mode,
             // A negative value is reserved for the labelled storage-scale proof.
             pre_exposure: forced_storage_scale.map_or(PRE_EXPOSURE, |scale| -scale),
-            atmosphere: u32::from(atmosphere),
+            atmosphere: match (atmosphere, self) {
+                (false, _) => 0,
+                (true, Self::IncidentHorizontal { overcast: true, .. }) => 2,
+                (true, _) => 1,
+            },
             display_selectors: display_selectors(tone_map, overlay),
             medium_factor: factor,
             meter_storage_floor: storage_floor,

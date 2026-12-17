@@ -3549,6 +3549,36 @@ comparison of levels 1 to 6 take a wider tolerance, stated with the measured dif
 - **A level filtered from the wrong refresh** under a spread, which shows as a level that lags or flashes.
   The schedule's order above is what prevents it, and the cadence cases and item 5 of the inspection look for it.
 
+## Adapting to an overcast sky
+
+A single cloud can hide the solar disc while leaving almost all the sky open. A camera that
+follows just the local direct beam would open abruptly. Holding the same gain throughout a
+storm goes too far the other way. In the [first valley approach](../../../.orchestrate/evidence/CLOUDS/sky-16/meter-12.json)
+two submitted readings gave 30,673 and 4,678 lux while display exposure differed by 0.12 EV.
+
+Keep the incident meter, pre-exposure and camera bounds in the renderer. The diffuse pass
+already sums 256 directions over a horizontal receiver. Its unused fourth component can
+integrate opacity times the same projected solid angle. Divide by π to obtain cover in
+[0, 1]. Publish it beside the clear illuminance in `sky_diffuse[4].w`. The radiance, diffuse
+coefficients and local Sun factor retain their units and meaning. No additional pass, sky
+sample, texture or readback is needed.
+
+An incident view can opt into `with_overcast_adaptation`. On the overlay path, estimate
+broad daylight as current diffuse illuminance plus unshaded horizontal direct illuminance
+times the projected open fraction. Respond to half the loss from the open-sky reference in
+stops, capped at 1.5 EV. A smooth taper between 1,000 and 100 clear lux removes that term
+before night. This is a display choice. It never attenuates the Sun a second time and never
+enters the physical meter, the camera medium factor or the material light. The usual submitted
+exposure history smooths the handover. The daylight omission test for stars reserves two
+stops, including the half-stop adaptation residual. Ordinary views retain their earlier policy.
+
+The [convective sky](../CLOUDS/DESIGN.md#a-storm-moving-across-the-valley) selects the response
+over both land and sea. Compare clear, briefly shaded and overcast stops, the passage at normal
+and accelerated speed, a turn toward the Sun and the approach to night. Check that the open
+sector retains its contrast and the dark sector keeps structure. In the Metal haze fixture a
+uniform 0.375 transmission gives a gain of −0.5 × log₂(0.375) stops, leaving storage and the
+local lux record identical.
+
 ## Cloud light at play speed (WP27)
 
 Use [the paired engine replay](../RIVERS/DESIGN.md#surveyed-valley-cost-wp18-and-wp19).

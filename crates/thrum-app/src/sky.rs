@@ -530,6 +530,7 @@ pub struct SkyScene {
     ground: bool,
     nightglow: bool,
     overlay_medium: Option<thrum_render::atmosphere::Aerosol>,
+    overcast: bool,
     reconstruction: Reconstruction,
     overlay: DisplayOverlay,
 }
@@ -622,6 +623,13 @@ impl SceneSource<SourceTick> for SkyScene {
                     18.0,
                 )
                 .and_then(SyntheticView::with_low_light_adaptation)
+                .and_then(|view| {
+                    if self.overcast {
+                        view.with_overcast_adaptation()
+                    } else {
+                        Ok(view)
+                    }
+                })
                 .and_then(|view| {
                     self.meter_medium.as_ref().map_or(Ok(view), |medium| {
                         view.with_meter_medium_factor((medium.0)(camera, source, alpha))
@@ -731,6 +739,7 @@ pub struct SkyGame {
     nightglow: bool,
     overlay: DisplayOverlay,
     sky_overlay: bool,
+    overcast: bool,
     overlay_medium: Option<thrum_render::atmosphere::Aerosol>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     name: &'static str,
@@ -791,6 +800,14 @@ impl SkyGame {
         self
     }
 
+    /// Let the incident camera adapt to broad cloud cover in the sky overlay.
+    /// This affects display gain only.
+    #[must_use]
+    pub fn with_overcast_adaptation(mut self) -> Self {
+        self.overcast = true;
+        self
+    }
+
     /// Allocate the directional sky overlay written by a scene contribution.
     /// A supplied aerosol also declares the view volume and its near medium provider.
     #[must_use]
@@ -840,6 +857,7 @@ impl SkyGame {
             nightglow: false,
             overlay: DisplayOverlay::Off,
             sky_overlay: false,
+            overcast: false,
             overlay_medium: None,
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             name: "thrum",
@@ -1566,6 +1584,7 @@ impl SkyGame {
                 ground: self.ground.is_some(),
                 nightglow: self.nightglow,
                 overlay_medium: self.overlay_medium,
+                overcast: self.overcast,
                 reconstruction,
                 overlay: self.overlay,
             },

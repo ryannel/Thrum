@@ -370,6 +370,19 @@ impl SyntheticView {
         }
     }
 
+    /// Follow broad daylight loss under an overcast sky. The sky overlay
+    /// must supply display adaptation. Local incident lux and HDR storage
+    /// keep the physical meter reading.
+    /// # Errors
+    /// Refuses a view without an incident meter.
+    pub fn with_overcast_adaptation(mut self) -> Result<Self, RenderError> {
+        let Some(ExposurePolicy::IncidentHorizontal { overcast, .. }) = &mut self.exposure else {
+            return Err(RenderError::InvalidExposure);
+        };
+        *overcast = true;
+        Ok(self)
+    }
+
     /// Replace only the storage multiplier for a labelled reconstruction proof.
     /// # Errors
     /// Refuses values outside the renderer's positive storage scale range.
@@ -409,12 +422,16 @@ impl SyntheticView {
             compensation_ev,
             max_ev100,
             medium_factor,
+            overcast,
             ..
         }) = self.exposure
         else {
             return None;
         };
-        let direct_lux = direct_lux * medium_factor.into_iter().fold(1.0, f32::min);
+        // Broad cloud can add at most 1.5 EV of display gain. Include
+        // the additional half-stop residual allowed during a transition.
+        let margin = if overcast { 0.25 } else { 1.0 };
+        let direct_lux = direct_lux * medium_factor.into_iter().fold(1.0, f32::min) * margin;
         if self.sdr_tone_map != SdrToneMap::NeutralHighlights
             || self.display_overlay != DisplayOverlay::Off
             || direct_lux < ADAPTED_LUX

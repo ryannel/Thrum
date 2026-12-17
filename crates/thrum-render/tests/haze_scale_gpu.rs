@@ -68,6 +68,60 @@ async fn clear_exposure_follows_falling_sun(gpu: &thrum_test_support::Opened) {
     }
 }
 
+// A uniform layer of known transmission has an analytic projected
+// open fraction. A local Sun shadow does not enter that fraction.
+async fn broad_cover_changes_only_display_gain(gpu: &thrum_test_support::Opened) {
+    let frame =
+        AtmosphereFrame::new([0.0, 1.0, 0.0], 70_000.0, [1.0; 3], 40.0, 1).expect("overcast noon");
+    let extent = [8, 8];
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let surface = Some(SurfaceProfile { format, extent });
+    let output = support::drawable(&gpu.device, format, extent);
+    let mut samples = Vec::new();
+    for adapt in [false, true] {
+        let (mut host, _) = prepare_host(gpu, frame, Some(overlay), surface).await;
+        let source = host.source_mut();
+        let meter = source
+            .view
+            .with_incident_exposure(0.0, -12.0, 18.0)
+            .expect("overcast meter");
+        source.view = if adapt {
+            meter.with_overcast_adaptation().expect("overcast policy")
+        } else {
+            meter
+        };
+        host.enable_submitted_capture(1)
+            .expect("open overcast capture");
+        assert!(
+            host.drive(
+                Duration::ZERO,
+                Some(&SurfaceOutput {
+                    view: &output,
+                    extent
+                })
+            )
+            .expect("submit overcast sky")
+            .submitted
+        );
+        let sample =
+            thrum_test_support::wait::until("overcast submission", Duration::from_secs(5), || {
+                gpu.device.poll(wgpu::PollType::Poll).expect("poll Metal");
+                host.try_submitted_image().expect("overcast readback")
+            });
+        samples.push(sample.exposure_gpu_words.expect("incident meter"));
+    }
+    let plain = samples[0];
+    let adapted = samples[1];
+    assert_eq!(plain[0], adapted[0], "HDR storage");
+    assert_eq!(plain[3], adapted[3], "metered lux");
+    assert_eq!(plain[4..], adapted[4..], "exposure metadata");
+    let gain = f32::from_bits(plain[2]) - f32::from_bits(adapted[2]);
+    assert!(
+        (gain + 0.5 * 0.375_f32.log2()).abs() < 0.001,
+        "gain = {gain} stops"
+    );
+}
+
 #[test]
 fn sky_overlay_with_sun_path() {
     if let Some(gpu) = metal() {
@@ -110,6 +164,7 @@ fn metal_clear_is_identity_and_clouds_scale_only_solar_scatter() {
     ];
     pollster::block_on(async {
         clear_exposure_follows_falling_sun(&gpu).await;
+        broad_cover_changes_only_display_gain(&gpu).await;
         for night in [false, true] {
             let frame = AtmosphereFrame::new([0.0, -0.2, 0.979_795_9], 70_000.0, [1.0; 3], 40.0, 1)
                 .expect("twilight");
