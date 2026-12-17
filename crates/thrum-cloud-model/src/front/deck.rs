@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 mod boundary;
 mod ridge;
+mod rolls;
 pub use boundary::{Inversion, Marine};
 pub use ridge::Ridge;
 
@@ -69,37 +70,66 @@ struct Axis {
 }
 
 impl Axis {
+    fn pitch(self) -> f64 {
+        2. * self.local / SIDE as f64
+    }
+
+    // The penultimate column centre reaches the end of the longest
+    // slant path. The last one is an empty interpolation apron.
+    fn last(self) -> f64 {
+        0.5 * self.local - 1.5 * self.pitch()
+    }
+
     fn bend(self) -> f64 {
-        (self.radius - self.local) / (0.25 * self.local * self.local)
+        if self.radius <= self.local {
+            return 0.;
+        }
+        1. / self.last() - 1. / (Deck::PATH_LIMIT - 0.5 * self.local)
     }
 
     fn distance(self, metre: f64) -> f64 {
+        if self.radius <= self.local {
+            return metre;
+        }
         let d = (metre.abs() - 0.5 * self.local).max(0.);
-        metre + metre.signum() * self.bend() * d * d
+        // At the join d/(1-k*d) has unit slope. Switch to a
+        // linear segment beyond the farthest occupied column.
+        let delta = if d > self.last() {
+            Deck::PATH_LIMIT - 0.5 * self.local
+                + (d - self.last()) / self.pitch() * (self.radius - Deck::PATH_LIMIT)
+        } else {
+            d / (1. - self.bend() * d)
+        };
+        metre + metre.signum() * (delta - d)
     }
 
-    // Conjugate root of d + bend d² = excess. The inner half of
-    // each axis and every point of a local field map to themselves.
     fn unbend(self, x: f64) -> f64 {
+        if self.radius <= self.local {
+            return x;
+        }
         let d = (x.abs() - 0.5 * self.local).max(0.);
-        let u = (1. + 4. * self.bend() * d).sqrt();
-        x - x.signum() * (d - 2. * d / (1. + u))
+        let edge = d.min(Deck::PATH_LIMIT - 0.5 * self.local);
+        let u = edge / (1. + self.bend() * edge)
+            + (d - edge) * self.pitch() / (self.radius - Deck::PATH_LIMIT);
+        x - x.signum() * (d - u)
     }
 }
 
 impl Deck {
     /// Number of columns along each side, including a clear apron.
     pub const SIDE: usize = SIDE;
+    /// Longest ray in an extensive deck, in metres. The final row
+    /// and column on each side must lie beyond this distance.
+    pub const PATH_LIMIT: f64 = 300_000.;
 
     /// Width of the site in metres, centred on the horizontal origin.
     pub fn width(&self) -> f64 {
         self.axis.radius * 2.
     }
 
-    /// Half width before quadratic expansion, metres. Within half this
-    /// radius sample the linear lattice. Beyond that point add a term
-    /// proportional to squared excess distance to reach half the site
-    /// width at the boundary. Local decks need no expansion.
+    /// Half width before expansion, metres. Extensive decks keep
+    /// the central half of the grid linear, then increase spacing
+    /// out to [Self::PATH_LIMIT]. Local decks stay linear throughout.
     pub fn linear_radius(&self) -> f64 {
         self.axis.local
     }
@@ -283,11 +313,10 @@ impl Front {
                 return layer.columns(supply, deck, state, base);
             }
             Lift::Marine(layer) => {
-                let w = (9.81 * (layer.heat + layer.contrast) * layer.depth / (288. * 1.2 * 1005.))
-                    .cbrt();
+                let w = layer.velocity(layer.heat + layer.contrast);
                 deck.mixing = smooth(w / 1.1);
                 deck.scale = layer.depth;
-                return layer.columns(supply, deck, state, base);
+                return layer.columns(supply, deck, state, base, self.seed);
             }
             Lift::Ridge(ridge) => {
                 deck.scale = ridge.height;
@@ -342,7 +371,7 @@ impl Supply {
         };
         Axis { radius, local }
     }
-    pub(super) fn bounds(&self) -> [[f64; 3]; 2] {
+    pub(super) fn bounds(&self, base: f64) -> [[f64; 3]; 2] {
         let w = self.axis().radius;
         let [lo, hi] = match self.lift {
             Lift::Overrun(f) => [-420., f.ceiling + 450.],
@@ -351,9 +380,13 @@ impl Supply {
                 f.elevation + f.level + 2.0 * f.height,
             ],
             Lift::Inversion(f) => [-0.45 * f.depth, 2.1 * f.depth],
-            Lift::Marine(f) => [-0.12 * f.depth, 1.9 * f.depth],
+            Lift::Marine(f) => f.bounds(base),
         };
         [[-w, lo, -w], [w, hi, w]]
+    }
+
+    fn sample(&self, deck: &mut Deck, model: impl Fn(f64, f64, [f64; 2], f64) -> [f64; 4]) {
+        self.sample_with_lift(deck, |_, _| {}, |x, z, v, r, _| model(x, z, v, r));
     }
 
     #[expect(
@@ -361,9 +394,14 @@ impl Supply {
         clippy::cast_sign_loss,
         reason = "the advected patch wraps into a fixed tile and finite profiles fit f32"
     )]
-    fn sample(&self, deck: &mut Deck, model: impl Fn(f64, f64, [f64; 2], f64) -> [f64; 4]) {
+    fn sample_with_lift(
+        &self,
+        deck: &mut Deck,
+        lift: impl FnOnce(&[f64], &mut [[f32; 4]]),
+        model: impl Fn(f64, f64, [f64; 2], f64, [f64; 2]) -> [f64; 4],
+    ) {
         let side = f64::from(SIDE as u32);
-        let step = 2. * deck.axis.local / side;
+        let step = deck.axis.pitch();
         let [u, v] = deck.travel.map(|a| (-a / step).rem_euclid(side));
         // Advect in metres. Advecting by indices accelerates distant
         // cloud through the stretched cells. Filter unresolved eddies.
@@ -371,8 +409,11 @@ impl Supply {
             let at = (f64::from(i as u32) + 0.5 - side * 0.5) * step;
             let x = deck.axis.distance(at);
             let d = (at.abs() - deck.axis.local * 0.5).max(0.);
-            let slope = 2. * deck.axis.bend() * d;
-            let resolve = 1.0 - smooth(slope / 3.);
+            // The derivative is 1/(1-k*d)². Beyond four local
+            // pitches per column no resolved eddies remain.
+            let scale = (1. - deck.axis.bend() * d).max(0.5);
+            let stretch = 1. / (scale * scale);
+            let resolve = 1.0 - smooth((stretch - 1.) / 3.);
             let phase = |shift: f64| {
                 let offset = (shift + (x - at) / step).rem_euclid(side);
                 ((i + offset as usize) % SIDE, offset.fract())
@@ -382,6 +423,9 @@ impl Supply {
         let field = &self.patches;
         let base = deck.columns.len();
         deck.columns.resize(base + AREA, [0.; 4]);
+        let skip = axis.partition_point(|a| a.0 < 0. && a.3 == 0.);
+        let positions = axis.map(|a| a.0);
+        lift(&positions[skip..SIDE - skip], &mut deck.columns[base..]);
         for (j, &(z, _, (iz, v), wz)) in axis.iter().enumerate() {
             let near = iz * SIDE;
             let far = (near + SIDE) % AREA;
@@ -396,11 +440,47 @@ impl Supply {
                     };
                     (row(near) * (1. - v) + row(far) * v) * resolution
                 });
-                let mut value = model(x, z, noise, resolution);
-                let fade = smooth(f64::from(border as u32) / 5.);
+                let cell = &mut deck.columns[base + i + SIDE * j];
+                let eddies = [f64::from(cell[0]), f64::from(cell[1])];
+                let mut value = model(x, z, noise, resolution, eddies);
+                let fade = if deck.axis.local < deck.axis.radius && border > 0 {
+                    1.0
+                } else {
+                    smooth(f64::from(border as u32) / 5.)
+                };
                 value[2] *= fade;
                 value[3] *= fade;
-                deck.columns[base + i + SIDE * j] = value.map(|p| p as f32);
+                *cell = value.map(|p| p as f32);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Axis, Deck, SIDE};
+
+    #[test]
+    fn the_last_wet_column_spans_a_whole_slant_path() {
+        for local in [6000., 11520., 28000., 48000.] {
+            let axis = Axis {
+                local,
+                radius: 340_000.,
+            };
+            let pitch = axis.pitch();
+            let join = 0.5 * local;
+            let limit = local - 1.5 * pitch;
+            assert!((axis.distance(join) - join).abs() < f64::EPSILON);
+            assert!((axis.distance(join + 0.01) - join - 0.01).abs() < 1e-6);
+            assert!((axis.distance(limit) - Deck::PATH_LIMIT).abs() < 1e-6);
+            assert!((axis.distance(limit + pitch) - axis.radius).abs() < 1e-6);
+            let mut previous = f64::NEG_INFINITY;
+            for i in 0..=(SIDE - 1) * 32 {
+                let v = (i as f64 / 32. + 0.5 - SIDE as f64 * 0.5) * pitch;
+                let x = axis.distance(v);
+                assert!(x > previous);
+                assert!((axis.unbend(x) - v).abs() < 1e-6, "{v} at {local}");
+                previous = x;
             }
         }
     }

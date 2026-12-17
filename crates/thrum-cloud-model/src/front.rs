@@ -204,7 +204,7 @@ impl Front {
     /// dry. Include lateral outflow at the cap and the last pulse of a cell.
     pub fn bounds(&self) -> [[f64; 3]; 2] {
         if let Some(deck) = &self.deck {
-            return deck.bounds();
+            return deck.bounds(self.air.base());
         }
         if self.cells.is_empty() {
             // The independent layers have their own vertical bounds.

@@ -113,10 +113,10 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
             mixture=max(mixture,local);
         }
     }
-    // A front with a resolved mixed layer already contains the
-    // local gusts and separate thermals. A second broad displacement
-    // can erase the dying stems. Keep the finer variation in the view.
-    if mixture.x>0.0 && storm.levels.x>=0.0 {
+    // Mixed layers and extensive decks already carry resolved
+    // overturning. Moving a column across the liquid thresholds
+    // a second time erases the sunlight gaps between rolls.
+    if mixture.x>0.0 && storm.levels.x>=0.0 && storm.overturn.w<=0.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/(18400.0*path_scale(storm)),0.0);
         let variation=0.6*mass.r+0.4*mass.a-0.50;

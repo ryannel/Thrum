@@ -68,27 +68,33 @@ fn frontal_position(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
     return frontal_direction(p - field.origin.xyz, field);
 }
 // Match Deck's world-space samples. Only extensive layers use
-// quadratic spacing, with unit slope throughout the central half.
-fn grid_bend(field:FrontParams)->f32{
-    let l=field.overturn.w;
-    return (0.5*field.span.x-l)/(0.25*l*l);
-}
+// rational spacing outside the central half. The final pitch
+// takes the ray from its travel limit to an empty apron.
 fn frontal_point(uv:vec3<f32>,field:FrontParams)->vec3<f32>{
     let p=field.minimum.xyz+field.span.xyz*uv;
     let l=field.overturn.w;
     if l<=0.0 {return p;}
     let v=(2.0*uv.xz-1.0)*l;
+    let pitch=2.0*l/DECK_SIDE;
+    let last=0.5*l-1.5*pitch;
+    let k=1.0/last-1.0/(field.span.w-0.5*l);
     let d=max(vec2(0.0),abs(v)-0.5*l);
-    let at=v+sign(v)*grid_bend(field)*d*d;
+    let e=min(d,vec2(last));
+    let delta=e/(1.0-k*e)+(d-e)*(0.5*field.span.x-field.span.w)/pitch;
+    let at=v+sign(v)*(delta-d);
     return vec3(at.x,p.y,at.y);
 }
 fn frontal_uv(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
     let uv=(p-field.minimum.xyz)/field.span.xyz;
     let l=field.overturn.w;
     if l<=0.0 {return uv;}
+    let pitch=2.0*l/DECK_SIDE;
+    let edge=field.span.w-0.5*l;
+    let k=1.0/(0.5*l-1.5*pitch)-1.0/edge;
     let d=max(vec2(0.0),abs(p.xz)-0.5*l);
-    let u=sqrt(1.0+4.0*grid_bend(field)*d);
-    let at=p.xz-sign(p.xz)*(d-2.0*d/(1.0+u));
+    let e=min(d,vec2(edge));
+    let delta=e/(1.0+k*e)+(d-e)*pitch/(0.5*field.span.x-field.span.w);
+    let at=sign(p.xz)*(min(abs(p.xz),vec2(0.5*l))+delta);
     return vec3(0.5+0.5*at.x/l,uv.y,0.5+0.5*at.y/l);
 }
 

@@ -19,6 +19,9 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
         ("ridge.at180", 0.08),
         ("streets.at1110", 0.10),
         ("streets.solar.at1980", 0.08),
+        // The last wet column still covers the rising branch of
+        // the curved cloud-only path beyond the low point.
+        ("overcast.solar.at2340", 0.02),
         // The near ray meets a shallow thermal 38 km offshore,
         // then at the end of the daytime run a fading storm stem.
         ("squall.solar.at780", 0.15),

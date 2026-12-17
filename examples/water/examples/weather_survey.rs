@@ -2,7 +2,7 @@
 //! Usage: cargo run --release -p water-scene --example weather_survey -- ridge 2700 30
 use serde_json::{Value, json};
 use std::error::Error;
-use thrum_cloud_model::{Condensate, Front, FrontFrame, State};
+use thrum_cloud_model::{Condensate, Deck, Front, FrontFrame, State};
 use thrum_clouds::front_extinction;
 use water_scene::clouds::passage::{Passage, Survey};
 
@@ -121,9 +121,9 @@ impl<'a> Air<'a> {
         let dip = (y.max(0.) * (2. * r + y)).sqrt() / (r + y);
         let solar = if self.broad && sun[1] > -dip {
             let distance = if sun[1] > 0. {
-                ((self.top - y) / sun[1]).clamp(0., 300_000.)
+                ((self.top - y) / sun[1]).clamp(0., Deck::PATH_LIMIT)
             } else {
-                300_000.
+                Deck::PATH_LIMIT
             };
             Some(self.path(point, sun, distance)?)
         } else if sun[1] > 0. {

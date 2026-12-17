@@ -104,8 +104,32 @@ impl Inversion {
     }
 }
 
+// Fractions of the inversion depth. These limits also bound the
+// column grid before advance, independently of the current coverage.
+const RISE: f64 = 0.59;
+const MOISTURE: f64 = 0.145;
+
 impl Marine {
-    pub(super) fn columns(self, source: &Supply, deck: &mut super::Deck, state: &State, base: f64) {
+    pub(super) fn bounds(self, base: f64) -> [f64; 2] {
+        // Surface warming only raises the condensation level. Include
+        // the strongest moisture anomaly and a filtering margin. Keep
+        // a positive span even in air too dry to reach the inversion.
+        let lower = base.min(1.3 * self.depth) - 0.25 * self.depth;
+        [lower, 1.67 * self.depth]
+    }
+
+    pub(super) fn velocity(self, flux: f64) -> f64 {
+        (9.81 * flux * self.depth / (288. * CAPACITY)).cbrt()
+    }
+
+    pub(super) fn columns(
+        self,
+        source: &Supply,
+        deck: &mut super::Deck,
+        state: &State,
+        base: f64,
+        seed: u32,
+    ) {
         let [u, v] = state.parameters().wind;
         let [nx, nz] = self.inland;
         let depth = self.depth;
@@ -113,8 +137,9 @@ impl Marine {
         let [ox, oz] = state.travel();
         let along = ox * nx + oz * nz;
         let coverage = smooth(state.parameters().coverage);
-        let angle = std::f64::consts::TAU / (3.4 * depth);
         let capacity = CAPACITY * depth;
+        let alignment = smooth(speed / 3.);
+        let age = state.time().max(0.);
         // A parcel samples air from both sides of the coast over a
         // lateral mixing distance comparable to the boundary depth.
         // Integrate this smooth step over its steady crossing.
@@ -127,24 +152,34 @@ impl Marine {
                 ((integral(d) - integral(d - along)) / along).clamp(0., 1.)
             }
         };
-        source.sample(deck, |x, z, [lift, moisture], resolution| {
-            let flux = self.heat + self.contrast * land(x * nx + z * nz - self.coast);
-            let warming = flux * state.time() / capacity;
-            let w = (9.81 * flux * depth / (288.0 * CAPACITY)).cbrt();
-            // The eddies overturn at the convective velocity scale.
-            // Shear organises them along the mean flow.
-            let roll = self.shear / (self.shear + 2.0 * w + 0.01) * smooth(speed / 3.0);
-            let cross = ((z - oz) * u - (x - ox) * v) / speed.max(0.01);
-            let angle = angle * cross + 1.6 * moisture + 0.8 * lift;
-            let cycle = std::f64::consts::TAU * w * state.time() / (3. * depth);
-            let pulse = (cycle + 6. * lift + 2. * moisture).sin();
-            let tilt = roll * angle.cos();
-            let thermal = smooth(w / 1.1);
-            let rise = thermal * (resolution * (0.37 * tilt + 0.08 * pulse) + 0.21 * lift);
-            let floor = base + LCL * warming - depth * thermal * 0.16 * moisture;
-            let top = depth * (1.0 + rise);
-            let peak = 0.57 * coverage * smooth((top - floor) / (0.32 * depth)).sqrt();
-            [floor, top, peak, 0.]
-        });
+        let heat = |x: f64, z: f64| self.heat + self.contrast * land(x * nx + z * nz - self.coast);
+        let deposit = |xz: &[f64], columns: &mut [[f32; 4]]| {
+            if self.heat + self.contrast == 0. {
+                return;
+            }
+            let orientation = (self.shear * alignment > 0.).then(|| [-v / speed, u / speed]);
+            let turnovers = |x, z| self.velocity(heat(x, z)) * (age / depth);
+            super::rolls::circulation(seed, depth, orientation, [ox, oz], turnovers, xz, columns);
+        };
+        source.sample_with_lift(
+            deck,
+            deposit,
+            |x, z, [lift, moisture], resolution, [long, short]| {
+                let flux = heat(x, z);
+                let warming = flux * (age / capacity);
+                let w = self.velocity(flux);
+                let thermal = smooth(w / 1.1);
+                // Share the variance between aligned rolls and short cells.
+                // Stronger heating shifts the balance away from the rolls.
+                let roll = self.shear / (self.shear + 2.3 * w + 0.01) * alignment;
+                let activity = roll.sqrt() * long + (1. - roll).sqrt() * short;
+                let h = 0.47 * resolution * activity + 0.155 * lift;
+                let rise = thermal * h / (1. + (h / RISE).powi(2)).sqrt();
+                let floor = base + LCL * warming - depth * thermal * MOISTURE * moisture;
+                let top = depth * (1. + rise);
+                let peak = 0.57 * coverage * smooth((top - floor) / (0.32 * depth)).sqrt();
+                [floor, top, peak, 0.]
+            },
+        );
     }
 }

@@ -471,7 +471,8 @@ impl Bins {
 
 pub(super) fn shader() -> String {
     format!(
-        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}{}",
+        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst BANK_TILES:u32={BANK_COUNT}u;\nconst DECK_SIDE:f32={}.0;\n{}{}",
+        thrum_cloud_model::Deck::SIDE,
         super::optics::shader(),
         include_str!("params.wgsl")
     )

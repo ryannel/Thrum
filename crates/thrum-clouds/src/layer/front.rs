@@ -598,7 +598,11 @@ impl Gpu {
                 dx,
                 dy,
                 dz,
-                if overturn[3] > 0. { 300_000. } else { 90_000. },
+                if overturn[3] > 0. {
+                    thrum_cloud_model::Deck::PATH_LIMIT as f32
+                } else {
+                    90_000.
+                },
             ],
             sun: [nz * sx - nx * sz, sy, nx * sx + nz * sz, validity],
             receiver,

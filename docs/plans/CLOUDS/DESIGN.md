@@ -1021,11 +1021,36 @@ mist volume. The ordinary ground profile remains available separately.
 At the coast use the wind integral and a smoothed shore to estimate the
 fraction of a parcel's steady journey over land. The mean flux warms that
 column. Convection and shear organise the [rolls along the flow](https://journals.ametsoc.org/view/journals/atsc/69/1/jas-d-11-070.1.xml).
-Each renewal uses the depth divided by the convective velocity scale.
-A spacing of 3.4 layer depths, the shore mixing distance and the mode of
-roll formation are reduced-model assumptions. At zero heat and wind
-the overcast reference has no thermal variation. Clear air uses the
-same scene without condensation.
+Treat the long rolls and short cells as two populations in the same air.
+A stronger wind difference favours the rolls. Stronger heating shifts
+the balance towards individual thermals. The
+[observed range of spacings and transition to cellular convection](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2003GL018530)
+guide this approximation. This is a reduced model with prescribed heat
+and shear. It does not solve the coupled air and surface energy budget.
+
+Each site has a seeded position and a renewal phase. Advect its centre
+with the committed wind integral. A turn changes the direction of the
+long axis about that centre. For a squared elliptical radius *q* below
+one, the negative horizontal Laplacian of *(1 − q)⁴* gives lift in the
+middle and compensating subsidence on the sides. Normalise the central
+lift to one. The integral is zero because the gradient vanishes at the
+edge. Heating and the cap can then limit that displacement locally.
+
+Use the convective velocity scale *w* from the layer depth *D* and the
+mean sensible heat flux seen along the journey. One turnover takes
+*D/w* seconds. The long cells renew in five turnovers and the short ones
+in one and a half. Their radii across the flow are 2.7 and 1.6 depths.
+Their aspect ratios are 4.5 and 1. These scales, the smooth limit of
+0.59 depths on displacement and the shore mixing distance are assumptions.
+At zero heat the overcast reference has no thermal variation.
+
+Deposit the two contributions in the column storage before condensation.
+Visit the resolved columns under each footprint once per generation.
+Only the resulting profile travels to the GPU. Use the sounding and the
+limits on moisture and lift to fix the sampled height range at setup.
+This puts more of the existing 40 rows through thin rolls. Extensive
+decks retain their physical profile through coarse lighting. Smaller
+billows still modulate the visible surface.
 
 The deposit uses the same column count. The local spacing shrinks with
 the layer. At a 44 m inversion the high-quality near step is about 3 m in
@@ -1036,12 +1061,14 @@ cloud. Measure them separately.
 ### The marine horizon
 
 The marine layer and the warm front can reach beyond the local site.
-Keep the central half of each axis at the original spacing. Add a
-quadratic term in the excess distance beyond that half to reach
-340 km on either side, with a clear apron. Invert the same map for
-point queries and filtered reads. Move material by distance and
-filter out rolls and eddies where the grid can no longer resolve
-them. The two local fields, valley fog and ridge wave, keep their
+Keep the central half of each axis at the original spacing.
+Beyond it use *d/(1 − k d)* for excess distance *d* on the uniform
+grid. This joins with unit slope. Choose *k* so the penultimate sample
+reaches 300 km, the longest ray. Use the last pitch for a clear apron
+ending at 340 km. A wider apron can let sunset through a solid overcast.
+Invert the same map for point queries and filtered reads. Move material by
+distance and filter out rolls and eddies as the local spacing grows to
+four times its original value. The two local fields, valley fog and ridge wave, keep their
 linear spacing.
 
 On broad fields add the surface drop *s²/(2R)* to the altitude of
