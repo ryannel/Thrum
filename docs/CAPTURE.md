@@ -346,7 +346,30 @@ Walking takes 18 seconds at every speed. Use 1× to judge ordinary motion and 60
 to watch the front arrive and leave. In the Mac and Chrome realtime water
 captures set `THRUM_WATER_ROUTE=weather` with the same four water variables.
 Both drivers apply the scene's parameter file and record its values, starting
-weather age and clock rate.
+weather age and clock rate. A fixed-step Mac walk records the effective weather
+in `walk.json` too. An explicit cloud selection that fails to parse aborts the
+proof, including a front speed outside 1, 8 and 60.
+
+For the capture-off sea comparison on Metal, run the `clouds_sea_gpu` test
+`capture_selected_water_weather` in release mode with `THRUM_WATER_CLOUD_CAPTURE=cost`,
+`THRUM_WATER_CLOUDS=front`, a cooked water asset store, output directory and
+revision. For example, with `THRUM_ASSET_STORE` pointing to that store, run
+
+```sh
+THRUM_REQUIRE_GPU=1 THRUM_WATER_CLOUD_CAPTURE=cost THRUM_WATER_CLOUDS=front \
+  THRUM_WATER_FRONT_TIME=1325 THRUM_WATER_FRONT_AIR=spatial THRUM_WATER_QUALITY=high \
+  THRUM_WATER_COMMIT="$(git rev-parse HEAD)" THRUM_WATER_OUTPUT=tmp/sky-cost/high-wet \
+  cargo test --release --locked -p water-scene --test clouds_sea_gpu capture_selected_water_weather -- --exact
+```
+
+Use a fresh directory per run. In `cost.json` compare the absent and visible arms
+at the same effective water settings and render extent. The trace reports the
+submitted cloud budget. Each arm warms up for eight submissions and requests
+24 timed samples at 2560 × 1440. Inspect timing refusals. Use `whole_timed_gpu_ms`
+for the interval from the first timed pass to the output consumer, including
+intervening work. It excludes earlier uploads. A missing interval is unknown.
+The existing sea cost tripwire uses `gpu_ms`, the sum of pass durations including
+presentation. Passes can overlap. Neither reading includes a player loop.
 
 On Mac set `THRUM_CLOUD_FRONT_QUALITY` to 0, 1 or 2. In Chrome captures select
 `--clouds front` and set `front_quality` in the view. Inspect the submitted trace extent,

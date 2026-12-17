@@ -126,8 +126,12 @@ fn whitewater() -> bool {
 
 #[cfg(target_os = "macos")]
 fn walk_clouds() -> Option<water_scene::clouds::Selection> {
-    water_scene::clouds::Selection::from_variables(|key| std::env::var(key).ok())
-        .filter(|_| std::env::var_os("THRUM_WATER_CLOUD_CONTROL").is_none())
+    let selection = water_scene::clouds::Selection::from_variables(|key| std::env::var(key).ok());
+    assert!(
+        std::env::var_os("THRUM_WATER_CLOUDS").is_none() || selection.is_some(),
+        "invalid water weather selection, check the cloud mode, front time, weather speed and air mode"
+    );
+    selection.filter(|_| std::env::var_os("THRUM_WATER_CLOUD_CONTROL").is_none())
 }
 
 #[cfg(target_os = "macos")]

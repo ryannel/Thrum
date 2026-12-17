@@ -81,7 +81,13 @@ pub(crate) fn run(gpu: &thrum_test_support::Gpu, directory: &Path) {
         .quality
         .as_ref()
         .map(|q| json!({"asked":q.asked.to_string(),"runs":q.runs.to_string()}));
+    let weather = if matches!(settings(), crate::Settings::Walk { .. }) {
+        crate::walk_clouds().map(|value| format!("{:?}", value.weather))
+    } else {
+        None
+    };
     let record = json!({"extent":extent,"fps":fps,"settle":settle,"frames":log,"route":format!("{:?}",settings()),
+        "weather":weather,
         "timing_only":timing,"profiled":profile,"controls":inputs,"backend":"Metal","kernel":report.kernel_path,
         "reconstruction":format!("{:?}",fixture.host.reconstruction()),"quality":quality});
     fs::write(directory.join("walk.json"), record.to_string()).expect("walk record");

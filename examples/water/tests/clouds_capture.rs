@@ -22,6 +22,17 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
     let Some(selection) = Selection::from_variables(|name| std::env::var(name).ok()) else {
         panic!("select the weather first");
     };
+    // The historical fair-weather comparison has a fixed launch profile.
+    // The opt-in front can exercise every ordinary water preset.
+    let original = water_scene::quality::launch();
+    if matches!(
+        selection.weather,
+        water_scene::clouds::Weather::Front { .. }
+    ) {
+        let quality = water_scene::settings::quality_from_variables(|key| std::env::var(key).ok())
+            .expect("THRUM_WATER_QUALITY must name a preset or setting=level pairs");
+        water_scene::quality::set_launch(quality);
+    }
     let commit = std::env::var("THRUM_WATER_COMMIT").expect("captured revision");
     let extent = match mode {
         "cost" | "fixed" => [2560, 1440],
@@ -42,6 +53,8 @@ pub(super) fn run(gpu: &thrum_test_support::Gpu, mode: &OsStr) {
             &directory,
         )
     };
+    record["launch_quality"] = json!(water_scene::quality::launch().to_string());
+    water_scene::quality::set_launch(original);
     record["target"] = json!("mac-metal");
     record["extent"] = json!(extent);
     record["commit"] = json!(commit);
@@ -81,8 +94,16 @@ fn cost(
         "named Metal timings: {missing:?}; {:?}",
         fixture.host.timing_stats()
     );
+    let quality = fixture
+        .report
+        .lock()
+        .expect("water report")
+        .quality
+        .as_ref()
+        .map(|q| json!({"asked":q.asked.to_string(),"runs":q.runs.to_string()}));
     json!({
         "enabled":enabled, "capture":false, "frames":frames, "timing_refusals":missing,
+        "quality":quality,"reconstruction":format!("{:?}",fixture.host.reconstruction()),
         "storage":fixture.host.storage_report(),
         "trace":weather.as_ref().map(|weather| trace_work(&fixture, weather)),
         "cloud_resources":weather.map_or_else(Vec::new, |weather| weather.resource_bytes())
@@ -127,7 +148,14 @@ fn timings(sample: &FrameSample) -> Value {
         .iter()
         .map(|pass| json!([pass.name.as_ref(), pass.nanoseconds / 1e6]))
         .collect();
-    json!({"tick":sample.tick,"submission":sample.submission_order,"gpu_ms":(gpu.sum()+sample.gpu_present_ns.unwrap_or(0.0))/1e6,
+    // Preserve the sum used by the sea cost tripwire. Concurrent passes
+    // can overlap. Use the same span and names as the water proof driver.
+    json!({"tick":sample.tick,"submission":sample.submission_order,
+        "render_extent":sample.render_extent,
+        "render_cpu_ms":sample.render_cpu.as_secs_f64()*1000.0,
+        "whole_timed_gpu_ms":gpu.timed_pass_span_nanoseconds().map(|ns| ns/1e6),
+        "gpu_ms":(gpu.sum()+sample.gpu_present_ns.unwrap_or(0.0))/1e6,
+        "present_gpu_ms":sample.gpu_present_ns.map(|ns| ns/1e6),
         "passes_ms":passes})
 }
 
