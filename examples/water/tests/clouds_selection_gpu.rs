@@ -46,6 +46,7 @@ fn sea_front_uses_one_clock_and_the_trade_wind_in_both_shells() {
 thrum_test_support::macos_gpu_test! {
 fn sea_weather_is_opt_in_and_submitted_after_water() {
     use support::Fixture;
+    use thrum_water::quality::Preset;
     use water_scene::{clouds::Selection, settings::Settings};
 
     let Some(gpu) = thrum_test_support::gpu("sea weather selection", Some(wgpu::Backend::Metal)) else { return };
@@ -76,10 +77,17 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
     assert!(tap.sky_products().is_some());
     assert!(sample.tick > first.tick);
     drop((off,on));
-    for (query, spatial) in [
-        ("?clouds=front&front-time=680",false),
-        ("?clouds=front&front-time=680&front-air=spatial",true),
+    let original=water_scene::quality::launch();
+    let mut parcels=None;
+    for (preset, spatial, quality, extent) in [
+        (Preset::High,false,2,[24,14]),
+        (Preset::High,true,2,[24,14]),
+        (Preset::Low,false,0,[15,9]),
+        (Preset::Medium,true,1,[20,12]),
+        (Preset::Ultra,true,2,[24,14]),
     ] {
+        water_scene::quality::set_launch(preset.into());
+        let query=if spatial {"?clouds=front&front-time=680&front-air=spatial"} else {"?clouds=front&front-time=680"};
         let front = Selection::from_query(query).unwrap()
             .build(false,true).expect("frontal sky");
         assert!(front.ground().is_none());
@@ -90,6 +98,9 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
         assert_eq!(scene.host.view_volume_storage().is_some(),spatial);
         let report=weather.front_report().expect("submitted front");
         assert!(report.parcels>0 && report.upload_bytes>0);
+        assert_eq!(report.quality,quality);
+        assert_eq!(report.extent,extent);
+        assert_eq!(*parcels.get_or_insert(report.parcels),report.parcels);
         let graph=scene.host.scene_graph().expect("compiled graph");
         let names:Vec<_>=graph.pass_names().collect();
         let index=|label:&str|names.iter().position(|name|name.ends_with(label))
@@ -102,5 +113,6 @@ fn sea_weather_is_opt_in_and_submitted_after_water() {
         assert!(index("water surface")<index("cloud trace"));
         assert!(index("cloud trace")<index("cloud compose"));
     }
+    water_scene::quality::set_launch(original);
 }
 }

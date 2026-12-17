@@ -310,7 +310,9 @@ traced intersections. The differential is an approximation that preserves the vi
 bed at grazing angles. It cannot reveal geometry hidden from the camera.
 
 The walks can share the cloud sky and its Sun shadows. At preparation, first try the
-ordinary water layout and packed mirror depth. On a constrained mapped draw, the three
+ordinary water layout and pack mirror depth if needed. Fit the complete receiver even
+when Low uses the stand-in for reflections. A cloud-lit walk without mirror planes can
+still require 15 fragment uniforms on a device admitting 12. On a constrained mapped draw, the three
 lens mesh buffers are needed only by the separate compute pipelines. Their fragment
 slots can read the existing water, map and optics records as read-only storage. Compute
 keeps its original layout. A receiver without a lent foam texture can omit its placeholder.

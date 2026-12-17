@@ -47,7 +47,7 @@ use thrum_clouds::{
     GroundConfig, Shade, ShadeConfig, SkyProfile, SunLevel, SunProfile, WeatherInput,
     WeatherProfile,
 };
-use thrum_render::atmosphere::Aerosol;
+use thrum_render::{atmosphere::Aerosol, contribution::SceneContribution};
 use thrum_water_model::Map;
 
 use crate::{SharedMap, SharedReport, island::Wind};
@@ -371,8 +371,19 @@ impl Selection {
         }
         let provider = shade.provider()?;
         let input = shade.input();
-        let contribution: Box<dyn thrum_render::contribution::SceneContribution> = if self.front() {
-            Box::new(shade.into_front(trade_front(&state)?)?)
+        let contribution: Box<dyn SceneContribution> = if self.front() {
+            use thrum_water::quality::Preset;
+            // A front owns its own trace settings. The fair weather profile
+            // above only sets its overlay extent and shadow map size.
+            let level = match crate::quality::launch().preset().unwrap_or_default() {
+                Preset::Low => 0,
+                Preset::Medium => 1,
+                Preset::High | Preset::Ultra => 2,
+            };
+            let mut front = shade.into_front(trade_front(&state)?)?;
+            front.set_quality_knob("cloud front quality", level)?;
+            front.commit_quality_knobs();
+            Box::new(front)
         } else {
             Box::new(shade)
         };

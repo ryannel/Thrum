@@ -3660,6 +3660,7 @@ thrum-water	optics::mirror::bands::graded::graded_mirror_dry_receivers_and_more_
 thrum-water	optics::mirror::bands::graded::graded_mirror_follows_the_wet_level_with_and_without_a_survey	cpu	workspace	crates/thrum-water/src/optics/mirror/bands/graded.rs
 thrum-water	optics::mirror::bands::graded::graded_mirror_keeps_a_competing_basin_until_the_quarter_boundary	cpu	workspace	crates/thrum-water/src/optics/mirror/bands/graded.rs
 thrum-water	optics::regions::tests::tilted_hold_clips_only_the_local_cavity_and_retains_the_budget	cpu	workspace	crates/thrum-water/src/optics/regions/tests.rs
+thrum-water	prepare::portable::tests::cloud_lit_shore_fits_the_fragment_budget_even_without_a_mirror	cpu	workspace	crates/thrum-water/src/prepare/portable.rs
 thrum-water	prepare::support::tests::footprint_retains_every_visible_column_in_rolled_and_vertical_views	cpu	workspace	crates/thrum-water/src/prepare/support.rs
 thrum-water	prepare::support::tests::raster_culls_only_disjoint_spans_at_both_ring_densities	cpu	workspace	crates/thrum-water/src/prepare/support.rs
 thrum-water	prepare::support::tests::tiled_indices_keep_the_rest_grid_seams_and_each_diagonal	cpu	workspace	crates/thrum-water/src/prepare/support.rs

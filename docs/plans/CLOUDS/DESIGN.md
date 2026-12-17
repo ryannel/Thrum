@@ -576,7 +576,10 @@ A front can sweep across slower-moving air. A single vector per pixel still
 approximates vertical motion, shear and overlapping layers.
 
 The three `cloud front quality` settings take 30%, 40% or 50% of each internal render dimension
-and minimum occupied steps of 187, 113 or 67 m. Reserve enough steps to reach the
+and minimum occupied steps of 187, 113 or 67 m. The water scene stages this control
+at launch from Low, Medium or High and above. An individual list of water settings
+keeps the High default. The runtime governor can change cloud quality independently.
+Reserve enough steps to reach the
 end of the ray while retaining the fine spacing close to the eye. For length *L*,
 budget *N* and growth *k*, the lower bound on step length at distance *d* from entry
 is `kL / ((1 + k)^N − 1) + kd`. The geometric sum reaches *L* after *N* steps.

@@ -991,59 +991,40 @@ pub(super) fn new(
     // A mapped river with local disturbances, caustics and both mirror planes can
     // use one more sampled texture than WebGPU provides. Store the same f32 depth
     // samples after the existing mirror records. The colour array gives the layer stride.
-    let mut lens_entries = None;
-    let mirrors = if profile.scene_mirror {
-        let inputs = declaration(gathers).input_entries();
-        let counts = binding::StageBindings::count(
-            [
-                surface.view_entries,
-                environment.layout_entries(),
-                &inputs,
-                &entries,
-            ],
+    let inputs = declaration(gathers).input_entries();
+    let groups = [surface.view_entries, environment.layout_entries(), &inputs];
+    let buffered = profile.scene_mirror
+        && binding::StageBindings::count(
+            groups.into_iter().chain([entries.as_slice()]),
             wgpu::ShaderStages::FRAGMENT,
-        );
-        let buffered =
-            counts.sampled_textures > surface.limits.max_sampled_textures_per_shader_stage;
-        if buffered {
-            Mirrors::pack_depth(&mut entries);
-        }
-        let fits = |entries: &[wgpu::BindGroupLayoutEntry]| {
-            binding::StageBindings::fit_every_stage(
-                &[
-                    surface.view_entries,
-                    environment.layout_entries(),
-                    &inputs,
-                    entries,
-                ],
-                &surface.limits,
-            )
-        };
-        let can_repack = mapped
-            && lens_buffers.is_some()
-            && profile.optics.is_some()
-            && rain.is_none()
-            && !standing_film;
-        if !fits(&entries) && can_repack {
-            // Lens geometry is consumed in separate compute pipelines.
-            // Its three fragment slots can read existing draw records
-            // as storage on a receiver with both cloud charts bound.
-            if !lent_pattern && foam.is_some() {
-                entries.retain(|entry| entry.binding != 12);
-                bindings.retain(|entry| entry.binding != 12);
-            }
-            lens_entries = Some(entries.clone());
-            portable::draw_layout(&mut entries, fits);
-        }
-        if !fits(&entries) {
-            return Err(
-                "water mirror exceeds the device's binding budget after packing depth".into(),
-            );
-        }
-        Some(Mirrors::new(surface, buffered)?)
-    } else {
-        None
-    };
+        )
+        .sampled_textures
+            > surface.limits.max_sampled_textures_per_shader_stage;
+    if buffered {
+        Mirrors::pack_depth(&mut entries);
+    }
+    // Even when Low disables scene mirrors, a cloud-lit surface and shore
+    // film can still exceed the fragment uniform budget.
+    let can_repack = mapped
+        && lens_buffers.is_some()
+        && profile.optics.is_some()
+        && rain.is_none()
+        && !standing_film;
+    let fallback_only = !lent_pattern && foam.is_some();
+    let lens_entries = portable::fit_receiver(
+        &mut entries,
+        groups,
+        &surface.limits,
+        can_repack,
+        fallback_only,
+    )?;
+    if lens_entries.is_some() && fallback_only {
+        bindings.retain(|entry| entry.binding != 12);
+    }
+    let mirrors = profile
+        .scene_mirror
+        .then(|| Mirrors::new(surface, buffered))
+        .transpose()?;
     if let Some(mirrors) = &mirrors {
         bindings.extend(mirrors.entries());
     }

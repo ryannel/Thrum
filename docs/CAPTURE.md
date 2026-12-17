@@ -326,6 +326,11 @@ default aerosol. Select `average` or leave the setting out for the cheaper
 camera-wide haze response. Both modes use the same cloud shadow on water and
 the same exposure policy. The realtime walk receipts record `spatial_air`.
 
+The water scene selects the front at launch with `THRUM_WATER_QUALITY` or
+`quality=`. Low traces at 30% of each internal dimension, Medium at 40%,
+High (default) and Ultra at 50%. The Water quality panel controls water.
+To compare clouds on a walk, start the scene again at another preset.
+
 For a continuous walk at the water's edge with a turn towards the incoming front, use
 
 ```sh
