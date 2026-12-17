@@ -316,6 +316,7 @@ impl Display {
         extent: [u32; 2],
         description: &[Group],
         touch: Option<TouchOverlay>,
+        mut highlight: impl FnMut(NodeId),
     ) -> Result<PaintList, TreeError> {
         let (scale, insets) = self.scale_and_insets();
         let mut keys = HashMap::new();
@@ -374,7 +375,10 @@ impl Display {
                         let tint = if control.enabled {
                             match self.router.button_state(id) {
                                 ButtonState::Pressed => [0.13, 0.43, 0.62, 1.0],
-                                ButtonState::Focused => [0.065, 0.30, 0.45, 1.0],
+                                ButtonState::Focused => {
+                                    highlight(id);
+                                    [0.065, 0.30, 0.45, 1.0]
+                                }
                                 _ => [0.032, 0.064, 0.105, 1.0],
                             }
                         } else {

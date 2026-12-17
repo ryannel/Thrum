@@ -18,6 +18,13 @@ pub(in crate::game) fn choice_key(control: &crate::frame::ui::Control) -> Option
     Some(serde_json::from_str::<String>(name).unwrap_or_else(|_| name.clone()))
 }
 
+/// Opening a scope can change logical focus at submission, after paint.
+/// Touch can hide its highlight while the button keeps keyboard focus.
+pub(in crate::game) struct Painted {
+    pub(in crate::game) list: thrum_ui::PaintList,
+    pub(in crate::game) highlight: Option<u32>,
+}
+
 impl Display {
     pub(in crate::game) fn replay() -> Result<Self> {
         Self::new().map_err(|e| Error::invalid("trace layout", e.to_string()))
@@ -38,7 +45,7 @@ impl Display {
         game: &mut TestGame,
         extent: [u32; 2],
         reflow: bool,
-    ) -> Result<thrum_ui::PaintList> {
+    ) -> Result<Painted> {
         game.sync_touch_bindings();
         let interface = game.screen.interface.borrow();
         let groups = if reflow {
@@ -50,8 +57,11 @@ impl Display {
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();
-        self.paint(extent, groups, touch)
-            .map_err(|e| Error::invalid("trace layout", e.to_string()))
+        let mut highlight = None;
+        let list = self
+            .paint(extent, groups, touch, |id| highlight = Some(id))
+            .map_err(|e| Error::invalid("trace layout", e.to_string()))?;
+        Ok(Painted { list, highlight })
     }
 
     pub(in crate::game) fn submit_layout(&mut self, now: Duration) {

@@ -139,6 +139,9 @@ fields the rule could read. In `screen.changes` a sprite, shape, tile or tempora
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
+`focus` identifies the selected node. `focus_highlight` records the node and
+pixel rectangle of its visible highlight. A touch on the modal scrim can
+hide the highlight while leaving the selection and world unchanged.
 A `sound/<entity>` entry describes a continuing voice. The `sounds` and
 `rumble` lists contain requests made across this input and its resulting picture.
 With pictures, `screen.pixels` compares the two submitted frames at

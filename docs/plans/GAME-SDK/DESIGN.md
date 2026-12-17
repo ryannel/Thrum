@@ -9092,6 +9092,9 @@ rule-set identity, world digest or `SESSION` wire packets:
   The private renderer uses the immutable paint rows from each replay submission. Repainting the same
   controls against a fresh router lost the focus highlight on a submitted button even with correct bounds.
   A discarded draw can update the draft, while the previous submission still supplies the T−1 picture.
+  Record the highlighted node when selecting its tint. Logical focus changes at submission when a modal
+  opens, and a touch on its scrim can hide the highlight without moving focus. A separate
+  `focus_highlight` change includes the painted node’s pixel bounds so this visible effect is attributable.
   At the selected tick reflow the most recently submitted controls if the requested viewport changed.
   Synthesize an initial interface only for headless histories. In a dropped-picture fixture an extra
   draw incorrectly routed Enter to the next button. A separate teleport fixture exposed a drift of

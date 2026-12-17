@@ -6,7 +6,7 @@ use crate::game::assets::Assets;
 use crate::{
     Error, Result,
     game::{
-        play::hosted::interface::Display,
+        play::hosted::interface::{Display, trace::Painted},
         screen_events::{Observation, ScreenEvent as Raw},
     },
     scene::RuleTrace,
@@ -21,8 +21,8 @@ struct Screen {
     endpoint: Option<[u32; 2]>,
     drew: bool,
     followed_character: Option<crate::Entity>,
-    draft: Option<thrum_ui::PaintList>,
-    submitted: Option<thrum_ui::PaintList>,
+    draft: Option<Painted>,
+    submitted: Option<Painted>,
     now: Duration,
     routes: Vec<Value>,
 }
@@ -115,7 +115,7 @@ impl Prepared {
             &self.before,
         );
         if let Some(Session::Frozen(paint)) = &mut game.trace_session {
-            *paint = self.screen.submitted.map(Box::new);
+            *paint = self.screen.submitted.map(|frame| Box::new(frame.list));
         }
         report
     }
@@ -340,7 +340,7 @@ impl Screen {
         } else if self
             .submitted
             .as_ref()
-            .is_some_and(|paint| paint.extent != self.extent)
+            .is_some_and(|paint| paint.list.extent != self.extent)
         {
             self.draft = None;
             self.submitted = Some(self.display.draw_layout(game, self.extent, true)?);
@@ -544,7 +544,7 @@ fn unavailable() -> Error {
 impl TestGame {
     pub(in crate::game) fn trace_paint(&self) -> Option<&thrum_ui::PaintList> {
         match self.trace_session.as_ref()? {
-            Session::Before(query) => query.screen.submitted.as_ref(),
+            Session::Before(query) => Some(&query.screen.submitted.as_ref()?.list),
             Session::Frozen(paint) => paint.as_deref(),
             Session::Waiting(_) => None,
         }

@@ -803,6 +803,50 @@ fn image_root_replays_the_local_menu_before_routing_the_next_press() -> Result {
 }
 
 #[test]
+fn touch_hides_the_submitted_highlight_without_moving_logical_focus() -> Result {
+    let probe = |input: &str| -> Result<Value> {
+        let mut game = description().test()?;
+        game.start_recording()?;
+        game.screen().key(Key::Escape, true);
+        game.screen().picture(true)?;
+        game.step()?;
+        // Opening the modal chose the initial focus. Submit once more to
+        // display its highlight, then probe outside the button.
+        game.screen().picture(true)?;
+        game.step()?;
+        let text = description().trace_input(
+            game.finish_recording().unwrap(),
+            2,
+            Some(input),
+            [640, 480],
+        )?;
+        Ok(serde_json::from_str(&text).unwrap())
+    };
+    let click = probe("click:4,4")?;
+    let touch = probe("touch:4,4")?;
+    for report in [&click, &touch] {
+        assert_eq!(
+            report["routing"]["events"][0]["disposition"],
+            "exclusive_modal_scrim"
+        );
+        assert_eq!(report["digest"], report["recorded_digest"]);
+    }
+    assert_eq!(click["screen"]["changes"], serde_json::json!([]));
+    let changes = touch["screen"]["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!(changes[0]["path"], "focus_highlight");
+    assert!(changes[0]["after"].is_null());
+    let button = &trace(Some("key:Enter"))?["routing"]["events"][0];
+    let before = &changes[0]["before"];
+    assert_eq!(before["node"], button["node"]);
+    for i in 0..2 {
+        assert_eq!(before["origin"][i], button["drawn"][i]);
+        assert_eq!(before["size"][i], button["drawn"][i + 2]);
+    }
+    Ok(())
+}
+
+#[test]
 fn the_recorded_scale_keeps_the_edge_of_a_button_interactive_in_pixels() -> Result {
     let baseline = trace(Some("key:Enter"))?;
     let button = &baseline["routing"]["events"][0];

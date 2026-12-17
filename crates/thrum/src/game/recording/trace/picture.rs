@@ -82,6 +82,13 @@ impl Screen {
                 }
             }
         }
+        if let Some(node) = self.submitted.as_ref().and_then(|frame| frame.highlight)
+            && let Some(control) = layout["layout"]
+                .as_array()
+                .and_then(|rows| rows.iter().find(|row| row["node"] == node))
+        {
+            items["focus_highlight"] = control.clone();
+        }
         items["layout"] = layout["layout"].take();
         items["touch"] = layout["touch"].take();
         items["modal"] = json!(interface.modal());

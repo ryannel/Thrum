@@ -1072,6 +1072,7 @@ thrum-engine::it	input_trace_routing::routes_a_modal_contact_after_reconstructin
 thrum-engine::it	input_trace_routing::the_activating_frame_queues_a_typed_scene_request_and_replaces_the_modal	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::the_recorded_scale_keeps_the_edge_of_a_button_interactive_in_pixels	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::the_selected_picture_reports_its_own_sounds_and_repeated_rumble	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::touch_hides_the_submitted_highlight_without_moving_logical_focus	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_rules::control_does_not_claim_unread_inputs_or_hide_a_separate_read	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::every_skip_reason_stays_in_written_order	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::image_root_reconstructs_screen_and_admits_the_original_tick	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs

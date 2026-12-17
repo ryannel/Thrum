@@ -1788,7 +1788,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();
-        match interface.paint(extent, groups, touch) {
+        match interface.paint(extent, groups, touch, |_| {}) {
             Ok(paint) => {
                 interface.error = None;
                 Some(paint)
