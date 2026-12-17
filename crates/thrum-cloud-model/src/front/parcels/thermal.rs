@@ -42,7 +42,40 @@ impl Train {
     }
 }
 
+/// Mean inflow represented by one head, including a partial final pulse.
+fn pulse_flux(remaining: f64, width: f64, period: f64) -> f64 {
+    if remaining <= 0. {
+        return 0.;
+    }
+    if remaining >= period + width {
+        return 1.;
+    }
+    // Integral of smoothstep from zero remaining supply time to r.
+    let total = |r: f64| {
+        let t = (r / width).clamp(0., 1.);
+        width * t.powi(3) * (1. - 0.5 * t) + (r - width).max(0.)
+    };
+    (total(remaining) - total(remaining - period)) / period
+}
+
 impl Emission<'_> {
+    /// Carry both ends of a support along the wind path. A narrow, slow
+    /// plume can cover several radii between its lower and upper surfaces.
+    fn lifted(&mut self, path: &Ascent, [x, y, z]: [f64; 3], radii: [f64; 3], concentration: f64) {
+        let [ax, az] = self.drift(path, y - radii[1]);
+        let [bx, bz] = self.drift(path, y + radii[1]);
+        self.out.push(Parcel {
+            phase: Condensate::Cloud,
+            centre: [x + f64::midpoint(ax, bx), y, z + f64::midpoint(az, bz)],
+            radii,
+            spread: None,
+            incline: [0.5 * (bx - ax), 0.5 * (bz - az)],
+            descent: [0.; 3],
+            floor: path.base,
+            concentration,
+        });
+    }
+
     pub(super) fn thermal(&mut self, path: &Ascent, core: f64, stage: f64, side: f64) {
         let cell = self.cell;
         let base = path.base;
@@ -50,11 +83,20 @@ impl Emission<'_> {
         if reach <= 0.0 {
             return;
         }
+        let delay = self.age - stage;
         let remaining = cell.supply + FADE - self.age;
-        let strength = self.fuel * smooth(reach / 1200.0) * smooth(remaining / 630.0);
-        if strength <= 0.0 {
+        if remaining <= 0. || delay >= cell.supply || cell.inflow() <= 0. {
             return;
         }
+        // The ascent can stay fed until the end of the cell's active
+        // interval. The final air must have launched one flight earlier.
+        // On a slow flank the leading head may still be climbing when
+        // lift ceases. Use the crossing time of one core diameter for
+        // both loss of inflow and mixing out the last rising heads.
+        let flight = path.travel_time().min(cell.supply - delay);
+        let last = cell.supply + FADE - flight;
+        let crossing = (2. * core / cell.inflow()).min(last - delay);
+        let strength = self.fuel * smooth(reach / 1200.) * smooth(remaining / crossing);
         let phase = cell.phase + side * 3.47;
         let r = cell.radius;
         // For constant updraft speed the fractional growth of plume
@@ -72,34 +114,33 @@ impl Emission<'_> {
         }
         let x = cell.along + side * r;
         let z = self.feeder_z(phase);
-        // Fit a secant of the wind path over each overlapping stem.
-        // Narrow, slow flanks can travel many radii in a single tier.
-        // Carry the entire section with the flow, including its neck.
+        // The last air rises through each tier with the same travel
+        // time as the first. Keep only the occupied part of the stem.
+        let tail = (path.height(self.age - last) - base).max(0.) * self.convection;
+        let span = reach - tail;
         for (low, high, weight) in [(0.0, 0.64, 1.4), (0.31, 1.0, 1.08)] {
-            let bottom = base + low * reach;
-            let top = base + high * reach;
-            let [ax, az] = self.drift(path, bottom);
-            let [bx, bz] = self.drift(path, top);
+            if span <= 0. {
+                break;
+            }
             // The narrower the core, the less continuous the column
             // below its leading thermal. Use the same exchange length
             // as in the buoyancy budget.
-            let level = f64::midpoint(low, high) * reach;
+            let level = tail + f64::midpoint(low, high) * span;
+            let flight = path
+                .time_at(base + level / self.convection)
+                .unwrap_or_else(|| path.travel_time());
+            let flux = smooth((last - (self.age - flight)) / crossing);
+            if flux <= 0. {
+                continue;
+            }
             let protection = (-entrainment(core) * level).exp();
             let root = (width(level) * weight).min(fed);
-            self.out.push(Parcel {
-                phase: Condensate::Cloud,
-                centre: [
-                    x + f64::midpoint(ax, bx),
-                    f64::midpoint(bottom, top),
-                    z + f64::midpoint(az, bz),
-                ],
-                radii: [root, 0.5 * (high - low) * reach, 1.05 * root],
-                spread: None,
-                incline: [0.5 * (bx - ax), 0.5 * (bz - az)],
-                descent: [0.0; 3],
-                floor: base,
-                concentration: strength * (0.77 + 0.23 * protection) * smooth(remaining / 400.0),
-            });
+            self.lifted(
+                path,
+                [x, base + level, z],
+                [root, 0.5 * (high - low) * span, 1.05 * root],
+                strength * (0.77 + 0.23 * protection) * flux,
+            );
         }
         // Use the time needed to replace one core diameter of rising
         // fluid. Slow, deep columns group nearby pulses into one support.
@@ -109,7 +150,12 @@ impl Emission<'_> {
                 continue;
             }
             let scale = width(rise).min(0.41 * rise);
-            let density = strength * smooth(rise / 1050.) * smooth(1. - roll);
+            // The head keeps the supply of its own release interval.
+            let flux = pulse_flux(last - delay - release, crossing, train.interval);
+            if flux <= 0. {
+                continue;
+            }
+            let density = strength * flux * smooth(rise / 1050.) * smooth(1. - roll);
             // Rise through the centre, turn outward and sink at the
             // perimeter. The release phase is fixed in the feeder frame.
             let heading = phase + release / cell.turnover;
@@ -129,18 +175,37 @@ impl Emission<'_> {
             ] {
                 let w = scale * span;
                 let height = base + rise - scale * drop - 0.92 * w;
-                let [dx, dz] = self.drift(path, height);
-                self.add(
-                    Condensate::Cloud,
+                self.lifted(
+                    path,
                     [
-                        x + dx + shift * scale * along,
+                        x + shift * scale * along,
                         height,
-                        z + dz + shift * scale * across,
+                        z + shift * scale * across,
                     ],
                     [w, 0.92 * w, w],
-                    base,
                     density,
                 );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn each_pulse_carries_the_integral_of_its_supplied_air() {
+        let period = 160.;
+        for width in [37., 160., 510.] {
+            for left in [-1., 0., 3., 59., 172., 380., 700.] {
+                let n = 4096;
+                let average = (0..n)
+                    .map(|k| {
+                        let age = (f64::from(k) + 0.5) * period / f64::from(n);
+                        super::smooth((left - age) / width)
+                    })
+                    .sum::<f64>()
+                    / f64::from(n);
+                assert!((super::pulse_flux(left, width, period) - average).abs() < 1e-7);
             }
         }
     }

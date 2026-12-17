@@ -255,7 +255,7 @@ The interval between heads scales with feeder radius divided by lift speed.
 Treat each cell as a [sequence of updrafts](https://www.pnnl.gov/publications/thermal-chains-and-entrainment-cumulus-updrafts-part-1-theoretical-description).
 Two pulses rise on opposite flanks after the main head. Give each its own narrower core
 and weaker initial lift. Each solves the same equations, so one can stall below the cap
-while the other reaches it. The warm supply shuts off at the same time for all three.
+while the other reaches it. All three share an end to organised ascent.
 Only the main core supplies the anvil and rain. These choices approximate a feeder and
 its margins. They do not predict how much water condenses.
 
@@ -274,6 +274,28 @@ sinks and thins. Fresh cloud can overtake it. Each head has a core and a smaller
 return on the far side. Their orientation comes from the feeder phase when the
 pulse starts. Reconstruct the five possible release times directly. No part of
 this depends on how often a view is drawn.
+
+Resolve the end of the updraft with the same ascent table. The seeded
+active interval ends 260 s after the nominal supply duration. Count back
+one flight to find the last launch on each path. Limit this flight to
+the supply duration left after the flank delay. A slow flank can still
+be rising at cutoff. As the last air ascends, fit the two stem sections
+between it and the leading head. At each section's midpoint, invert the
+ascent table to find the launch time of the air now passing through it.
+
+Take the time for the inflow to cross one core diameter, bounded by the
+available launch interval. Reduce the incoming fraction over that time
+using smoothstep. Each grouped head carries the mean fraction over its own
+release interval. For remaining time in units of one crossing the primitive
+is zero below zero, *x³(1 − x/2)* up to one and *x − 1/2* thereafter.
+Also mix remaining liquid out over the final crossing of the active interval.
+This is a closure for a prescribed cell. The shower and ice retain their
+own residence times. Air already aloft can outlive the lower column.
+
+Apply the same wind secant to the lower and upper ends of each rising and
+returning lobe. Each active train needs at most two inverse lookups for the
+stems and one more drift evaluation per lobe. The pulse integral uses no
+time steps. Support limits, GPU storage and draw passes are unchanged.
 
 For a rising column of radius *R* and constant vertical speed, the fractional
 growth in area is 2*dR* / (*R dz*). Use the entrainment law above to give

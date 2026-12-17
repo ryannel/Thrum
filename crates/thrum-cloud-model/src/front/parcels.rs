@@ -347,6 +347,14 @@ mod tests {
             // core followed by its outboard return, oldest first.
             let apex = |v: &[super::Parcel], i: usize| v[i].centre[1] + v[i].radii[1];
             assert!((apex(&first, 2) - path.cap).abs() < 1e-8);
+            // The top has been in the shear longer than the bottom.
+            let head = &first[2];
+            let bottom = head.centre[1] - head.radii[1];
+            let [_, lower] = path.drift_at(bottom);
+            let [_, upper] = path.drift_at(path.cap);
+            let turn = front.shear[0] * (upper - lower);
+            assert!(turn > 0.);
+            assert!((2. * head.incline[0] - turn).abs() < 1e-8);
             assert!(apex(&later, 2) < apex(&first, 2));
             assert!(later[2].concentration < first[2].concentration);
             assert!(apex(&later, 4) > apex(&first, 4));
@@ -357,6 +365,51 @@ mod tests {
             observed += 1;
         }
         assert!(observed > 0);
+    }
+
+    #[test]
+    fn the_last_release_clears_the_stem_from_the_base_upward() {
+        let (front, _) = active();
+        let cell = front
+            .cells
+            .iter()
+            .find(|c| c.ascent.cap_time().is_some_and(|t| t < c.supply))
+            .unwrap();
+        let path = &cell.ascent;
+        let begin = path.time_at(path.base).unwrap();
+        let flight = path.cap_time().unwrap();
+        let end = cell.supply + super::FADE;
+        let last = end - flight;
+        let sample = |source: &super::Cell, age: f64| {
+            let mut out = Vec::new();
+            super::Emission {
+                cell: source,
+                out: &mut out,
+                age,
+                fuel: 1.,
+                convection: 1.,
+                shear: front.shear,
+                cap_wind: front.outflow_velocity(),
+            }
+            .thermal(&source.ascent, source.core, age, 0.);
+            out
+        };
+        // At each flight time the final release should have swept
+        // out the stem below it. A cloud remains above that level.
+        for fraction in [0.2, 0.4, 0.7] {
+            let height = path.base + fraction * (path.cap - path.base);
+            let time = last + path.time_at(height).unwrap();
+            let parcels = sample(cell, time);
+            let stem = &parcels[0];
+            assert!((stem.centre[1] - stem.radii[1] - height).abs() < 1e-8);
+            assert!(parcels[1].concentration > 0.);
+            let mut longer = cell.clone();
+            longer.supply += 2. * (flight - begin);
+            let held = sample(&longer, time);
+            assert!((held[0].centre[1] - held[0].radii[1] - path.base).abs() < 1e-8);
+            assert!(held[1].concentration > parcels[1].concentration);
+        }
+        assert_eq!(sample(cell, end), []);
     }
 
     #[test]
