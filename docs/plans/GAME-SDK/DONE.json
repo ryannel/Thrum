@@ -1959,7 +1959,7 @@
     {
       "id": "WP90",
       "name": "An agent edits game code, shaders, scenes or assets and sees the result in seconds, with or without a window, on Mac and Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Talos agent inner-loop latency and Flutter stateful hot reload: warm edits to cooked art, WGSL shader hooks and .ron scenes/content promote in sub-second time with zero Rust rebuild, and warm Rust rule or frame-function edits promote in seconds into both thrum run and windowless or windowed thrum mcp sessions on Mac and Chrome with public Rust semantics and D1 determinism intact.",
       "items": [
         {
@@ -1969,8 +1969,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "The offline CLI tests cover graph invalidation, canonical tokens, passive macros, isolated receipts, thin builds, typed charts, collision geometry, shader diagnostics and refusal recovery. See .orchestrate/evidence/GAME-SDK/WP90/wp90-cli.log and README.md.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP90-review.md"
         },
         {
           "id": "WP90.2",
@@ -1981,8 +1981,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "All six kinds of edit ran on the offscreen and leased Metal targets through MCP and the automatic watcher. .orchestrate/evidence/GAME-SDK/WP90/mac-loop.log, timings.md and the four session folders contain the receipts, load, digests and submitted pictures.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP90-review.md"
         },
         {
           "id": "WP90.3",
@@ -1993,8 +1993,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": "Hardware Chrome WebGPU ran the same changes under MCP and thrum run --web. .orchestrate/evidence/GAME-SDK/WP90/chrome-loop.log, timings.md and the two Chrome folders include the tab and page checks, drawn manifests, receipts and submitted pictures.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP90-review.md"
         }
       ],
       "failed_reviews": 0,
