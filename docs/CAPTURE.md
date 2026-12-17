@@ -345,7 +345,10 @@ For motion comparisons use the existing Metal test or browser tap through
 need FFmpeg with libx264 and ffprobe. The Mac driver pipes one submitted image
 at a time to the encoder. Check the movie and its tick record alongside each
 other. A take includes both endpoints. These fixed-clock sequences measure no
-live frame times. Chrome holds the timestamp while a drawable is unavailable.
+live frame times. For these recordings Chrome emulates a focused tab so
+that switching tabs cannot reset the fixed clock through the page’s visibility
+listener. Live timing runs retain normal focus and visibility events.
+Chrome holds the timestamp while a drawable is unavailable.
 The per-frame `deferrals` count records these attempts. A missing submitted
 image or change of device ends the take.
 

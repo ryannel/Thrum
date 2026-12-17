@@ -884,6 +884,16 @@ present, keeps precedence. Every weather step follows the committed
 world tick. Seeking through a period of steady wind includes the wind
 integral from time zero. Seed and forcing determine the scene.
 
+On the marine and lake trails even the highest horizon vertex is below
+the freezing level in the supplied sounding. Use soil and exposed rock
+on these spurs. Reserve the pair of negative red and green material
+signs for them so both the mesh and the shader agree. Resolve bedding
+and joints with the shore's three existing noise samples at the scale
+of the outcrops. Filter the relief by pixel footprint. Shadows, the
+reflection and the surveyed summits still use the same positions.
+The high pass has its own terrain. This is a fixed ground cover for
+the warm sites. The scene does not simulate snow deposition or melting.
+
 For a local pocket of inflow the solver prepares just the central column
 of the line, including its two flanks, without neighbouring cold heads.
 Only a line starts with saturated lanes across its leading edge. Without

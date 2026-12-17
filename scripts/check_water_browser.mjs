@@ -1098,6 +1098,12 @@ try {
     return Buffer.concat(chunks);
   };
   await cdp.call('Page.enable',{},sid);await cdp.call('Runtime.enable',{},sid);
+  // A tab switch otherwise sends wall time to the ordinary visibility
+  // listener in the middle of a fixed-clock recording.
+  if(passage&&!measuring){
+    await cdp.call('Emulation.setFocusEmulationEnabled',{enabled:true},sid);
+    result.emulatedFocus=true;
+  }
   await installWasmReceipt(cdp,sid);
   const surfRoute=mode==='surf'||surfInspection;
   await cdp.call('Page.addScriptToEvaluateOnNewDocument',{source:(measuring?pageObserver:observer)+(mode==='mirror'||fullRain||rainMotion?await mirrorWitness():'')+(surfaceRelative?surfaceEyeObserver:'')+(mode==='controls'||fixedLivePreset||mirrorWind?forcingObserver:'')+(captureScale===null||measuring?'':waterHistoryObserver)+(mode==='controls'?waterOverlayWitness(width,height):'')+(cloudControls?cloudObserver:'')+(cloudReflection?reflectionObserver:'')+(passage?lensClock:(shore||['under','under-light'].includes(mode))?lensObserver:'')+(mode==='under-light'?underLightObserver:'')+(mode==='fall'?fallObserver:'')+(['island','surf','channel','river','river-calm','river-all','fall','rain-puddles','rain-rings','rain-footfall','rain-ground','rain-all','rain-controls'].includes(mode)?islandObserver:'')+`\ndocument.addEventListener('DOMContentLoaded',()=>{document.querySelector('canvas').width=${width};document.querySelector('canvas').height=${height};});`},sid);

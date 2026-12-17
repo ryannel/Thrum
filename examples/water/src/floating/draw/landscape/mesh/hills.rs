@@ -94,11 +94,20 @@ impl Mesh {
                     let dx = at(right, j) - at((i + WIDTH - 1) % WIDTH, j);
                     let dz = at(i, (j + 1).min(DEPTH)) - at(i, j.saturating_sub(1));
                     let n = dx.cross(dz).normalize();
-                    let rock = (0.74 - n.y + 0.014 * p.y).clamp(0.0, 1.0);
-                    let snow = ((p.y - 76.0) * 0.073).clamp(0.0, 1.0) * n.y.powi(2);
-                    let c = Vec3::new(0.035, 0.055, 0.049)
-                        .lerp(Vec3::new(0.128, 0.14, 0.154), rock)
-                        .lerp(Vec3::new(0.74, 0.79, 0.83), snow);
+                    // The marine and lake weather surveys run in warm
+                    // air down to the shore. Mark their spurs with both
+                    // signs so the distance shader keeps snow off them.
+                    let c = if trail {
+                        let rock = ((0.91 - n.y) * 2.5).clamp(0., 1.);
+                        Vec3::new(-0.034, -0.058, 0.029)
+                            .lerp(Vec3::new(-0.169, -0.157, 0.136), rock)
+                    } else {
+                        let rock = (0.74 - n.y + 0.014 * p.y).clamp(0.0, 1.0);
+                        let snow = ((p.y - 76.0) * 0.073).clamp(0.0, 1.0) * n.y.powi(2);
+                        Vec3::new(0.035, 0.055, 0.049)
+                            .lerp(Vec3::new(0.128, 0.14, 0.154), rock)
+                            .lerp(Vec3::new(0.74, 0.79, 0.83), snow)
+                    };
                     let q = self.point(p, n, c);
                     if j > 0 {
                         let a = s + j * WIDTH + right;
@@ -106,6 +115,66 @@ impl Mesh {
                     }
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DEPTH, Mesh, Site, WIDTH, peak};
+    use crate::clouds::passage::Passage;
+
+    #[test]
+    fn the_survey_spurs_stay_below_freezing_height_and_use_the_measured_vertices() {
+        for (site, names) in [
+            (
+                Site::Sea,
+                &["squall", "streets", "veil", "closing", "overcast", "clear"][..],
+            ),
+            (Site::Lake, &["tower", "lifting"][..]),
+        ] {
+            let mut mesh = Mesh {
+                weather_trail: true,
+                ..Mesh::default()
+            };
+            mesh.horizon(site);
+            let mut high = 0.0_f32;
+            for (index, v) in mesh.vertices.iter().enumerate() {
+                let i = u32::try_from(index).unwrap();
+                let layer = i / WIDTH;
+                let x = i % WIDTH;
+                let z = layer % (DEPTH + 1);
+                let tier = layer / (DEPTH + 1);
+                let p = peak(site, tier as usize, x, z, true);
+                assert_eq!(v.position, p.to_array());
+                let [r, g, b] = v.colour;
+                assert!(r < 0. && g < 0. && b > 0.);
+                high = high.max(p.y);
+            }
+            assert!(high > 100.);
+            for point in Mesh::landmarks(site) {
+                assert!(
+                    mesh.vertices
+                        .iter()
+                        .any(|v| v.position.map(f32::to_bits) == point.map(f32::to_bits))
+                );
+            }
+            for name in names {
+                let air = name.parse::<Passage>().unwrap().forcing().air;
+                assert!(
+                    air.temperature > air.lapse_rate * f64::from(high) * 0.001,
+                    "{name}"
+                );
+            }
+            let mut ordinary = Mesh::default();
+            ordinary.horizon(site);
+            assert!(
+                ordinary
+                    .vertices
+                    .iter()
+                    .all(|v| v.colour.iter().all(|&channel| channel > 0.))
+            );
+            assert_eq!(ordinary.indices, mesh.indices);
         }
     }
 }

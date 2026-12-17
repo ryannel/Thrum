@@ -97,8 +97,9 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     let n0=normalize(input.normal);
     var n=select(-n0,n0,dot(n0,v)>=0.0);
     let flag=input.colour;
-    let ground=flag.g<0.0;
-    let stone=flag.r<0.0;
+    let spur=flag.r<0.0 && flag.g<0.0;
+    let ground=flag.g<0.0 && !spur;
+    let stone=flag.r<0.0 && !spur;
     let leaf=flag.b<0.0;
     var base=abs(flag);
     var roughness=0.76;
@@ -107,9 +108,13 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     let dy=dpdy(p);
     let footprint=max(length(dx),length(dy));
     let coord=p.xz+vec2(0.38,0.72)*p.y;
-    let stratum=shore_noise(coord*0.46);
-    let low=shore_noise(coord*2.7+stratum*1.72);
-    let pebble=shore_noise(coord*17.6+low);
+    // Reuse the bank frequencies at the scale of outcrops and talus on
+    // the survey spurs. Dip the bedding across the face in world space.
+    let bedrock=vec2(0.91*p.x-0.44*p.z,p.y-0.19*p.x+0.12*p.z);
+    let st=select(coord,bedrock*vec2(0.013,0.023),spur);
+    let stratum=shore_noise(st*0.46);
+    let low=shore_noise(st*2.7+stratum*1.72);
+    let pebble=shore_noise(st*17.6+low);
     var grain=0.5;
     var sand=0.5;
     if (ground || stone) && footprint<0.08 {
@@ -120,6 +125,17 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     let coarse=1.0-smoothstep(0.012,0.061,footprint);
     var height=0.0;
     var wet=0.0;
+    if spur {
+        let ridges=1.-abs(2.*stratum-1.);
+        let blocks=1.-abs(2.*low-1.);
+        let grit=1.-smoothstep(0.65,2.4,footprint);
+        let facets=1.-smoothstep(4.,15.,footprint);
+        let fissure=1.-smoothstep(0.,0.19,blocks);
+        let joint=facets*(blocks-0.5-0.4*fissure);
+        base*=0.64+0.67*ridges+0.51*joint+0.61*grit*(pebble-0.5);
+        height=6.7*(ridges-0.5)+1.62*joint+0.31*grit*(pebble-0.5);
+        occlusion*=1.-0.42*facets*fissure;
+    }
     if ground || stone{
         let stain=input.wet_line;
         wet=1.0-smoothstep(0.025,0.19,p.y-stain-0.13*(low-0.4));
@@ -187,7 +203,7 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
         base*=0.46+1.04*growth;
         occlusion=0.64+0.29*growth;
     }
-    if !leaf && !stone && !ground && dot(p.xz,p.xz)>3500.0 {
+    if !spur && !leaf && !stone && !ground && dot(p.xz,p.xz)>3500.0 {
         let fissures=shore_noise(coord*vec2(0.28,0.034)+0.91*stratum);
         let shelves=0.37*stratum+0.52*fissures+0.11*low;
         let snow=smoothstep(69.0,87.0,p.y+22.0*(shelves-0.5))*smoothstep(0.45,0.63,n.y+shelves*0.26);
