@@ -31,7 +31,7 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
     var depth = 0.0;
     var step = 190.0;
     var distance = 55.0;
-    for (var i=0u;i<13u && depth<22.0;i++) {
+    for (var i=0u;i<13u && depth<42.0;i++) {
         depth += field_sigma(point + ray*(distance+0.5*step))*step;
         distance += step;
         step *= 1.29;
@@ -59,11 +59,24 @@ fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
 
 fn sky_access(point:vec3<f32>)->f32 {
     let up=open_sky(point,vec3(0.0,1.0,0.0));
-    let sides=open_sky(point,vec3( 0.94,0.341,0.0))
-             +open_sky(point,vec3(-0.94,0.341,0.0))
-             +open_sky(point,vec3(0.0,0.341, 0.94))
-             +open_sky(point,vec3(0.0,0.341,-0.94));
-    return up*0.24+sides*0.19;
+    // Integrate over elevation cosine with the zenith fixed. For two
+    // Gauss-Radau nodes the interior ring is at 1/3. With three nodes
+    // two staggered rings also see sideways under a deep overhang.
+    let full=storm.detail.w>2.0;
+    let h=select(0.33333333,0.15505103,full);
+    let r=sqrt(1.0-h*h);
+    let low=open_sky(point,vec3( r,h,0.0))
+           +open_sky(point,vec3(-r,h,0.0))
+           +open_sky(point,vec3(0.0,h, r))
+           +open_sky(point,vec3(0.0,h,-r));
+    if !full {return 0.25*up+0.1875*low;}
+    let c=0.64494897;
+    let a=sqrt(0.5*(1.0-c*c));
+    let high=open_sky(point,vec3( a,c, a))
+            +open_sky(point,vec3(-a,c,-a))
+            +open_sky(point,vec3( a,c,-a))
+            +open_sky(point,vec3(-a,c, a));
+    return up/9.0+low*0.09410077+high*0.12812146;
 }
 
 // Each lobe looks at a different patch of the ground, through the

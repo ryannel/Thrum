@@ -359,8 +359,12 @@ The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.
 Weight the two interpolated light paths by local condensate to avoid bright seams against clear air.
-Direct light follows the Sun through the deposit. A zenith and four slant paths
-estimate how much diffuse light can reach the sides of each billow. Cache both with
+Follow the Sun through the deposit until the broadest stored beam falls below half a
+code in the eight-bit light texture. For exp(−0.15 τ) this takes an optical depth of 42.
+Estimate how much diffuse light reaches a billow by Gauss–Radau quadrature in zenith
+cosine with the zenith fixed. Economy and balanced use one ring of four samples at
+1/3 and the zenith. Fine uses two rings at (4 ± √6)/10 with the second ring rotated
+by 45°. This includes openings near the horizon under the storm. Cache both paths with
 the local mass. Rain occupies the remaining fraction in a mixed cell. On a view ray
 use the sky lookup on two rings about the zenith, each with six azimuths relative
 to the Sun. Mirrored samples share a lookup. This avoids treating one bright horizon
@@ -370,7 +374,11 @@ the effective light path, following the [Frostbite scattering approximation](htt
 The shortest segment also sees the variation inside a filtered cell. At a view
 sample compare the extinction here with that along the Sun, up and down.
 Apply the change in optical depth to the cached beam, and a ratio of diffuse
-transmissions to the two hemispheres. A uniform column leaves all three alone.
+transmissions to the two hemispheres. The latter uses the mean of the filtered
+density and the current fine density as the reference for the short segment.
+During the fall, mix smaller variations moving with the drops into the release pattern
+and reduce contrast with distance fallen. Long bright gaps traced back to the same
+opening at the top otherwise look like rays of sunlight.
 
 The [light returning from below](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)
 uses the lower hemisphere of ATMOSPHERE's clear-sky chart. Sample the shared Sun
@@ -409,8 +417,17 @@ A front can sweep across slower-moving air. A single vector per pixel still
 approximates vertical motion, shear and overlapping layers.
 
 The three `cloud front quality` settings take 30%, 40% or 50% of each internal render dimension
-and minimum occupied steps of 187, 113 or 67 m. Ground return uses one, two or
-four lobes. The lower two settings share the broad shape across the shortest
+and minimum occupied steps of 187, 113 or 67 m. Reserve enough steps to reach the
+end of the ray while retaining the fine spacing close to the eye. For length *L*,
+budget *N* and growth *k*, the lower bound on step length at distance *d* from entry
+is `kL / ((1 + k)^N − 1) + kd`. The geometric sum reaches *L* after *N* steps.
+The view uses 252 steps and 0.009 growth. The sky cube uses 88 and 0.022.
+Estimate the filter footprint from the stride and the transverse width of a pixel.
+Share the resulting mip levels across the density and directional lighting samples.
+The texture warp scales with the wavelength of each octave. These filters limit
+aliasing when the observer passes under finely broken cloud.
+
+Ground return uses one, two or four lobes. The lower two settings share the broad shape across the shortest
 lighting segment. All retain directional fine samples, lighting, shadows and rain. The shared compute path runs on the registry-selected Metal or portable recipe.
 A promoted specialisation needs its own measured win. Measure fill, lighting, trace, compose,
 memory and whole-frame tails, including a fast-moving front, camera cuts and closed sky. Aim for

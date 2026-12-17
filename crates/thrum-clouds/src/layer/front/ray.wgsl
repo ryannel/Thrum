@@ -47,22 +47,26 @@ fn sky_incident()->vec3<f32>{
 }
 
 fn cloud_density(amount:f32, variation:f32, detail:f32)->f32{
-    return smoothstep(0.066,0.74,amount+detail*(variation-0.49));
+    return smoothstep(0.066,0.74,amount+detail*(variation-0.51));
+}
+
+fn liquid_variation(large:f32, small:vec4<f32>)->f32{
+    return 0.55*large+0.35*small.r+0.10*small.g;
 }
 
 // Re-evaluate the shortest segment of each lighting path at the
 // resolution of the view. Keep the same filtered water amount on
 // either side, changing only the unresolved part of the density.
 fn neighbor_mass(flow:vec3<f32>, uvw:vec3<f32>, offset:vec3<f32>,
-                 amount:f32, detail:f32, large:f32)->f32{
+                 amount:f32, detail:f32, large:f32, lod:vec2<f32>)->f32{
     // At reduced quality share the already-filtered broad billow
     // across the short segment. Retain the directional fine sample.
     var a=large;
     if storm.detail.w>2.0 {
-        a=textureSampleLevel(billows,periodic_filter,(flow+offset)/7600.0,0.0).r;
+        a=textureSampleLevel(billows,periodic_filter,(flow+offset)/7600.0,lod.x).r;
     }
-    let b=textureSampleLevel(billows,periodic_filter,(uvw+offset)/3120.0,0.0);
-    return cloud_density(amount,0.58*a+0.42*b.r,detail);
+    let b=textureSampleLevel(billows,periodic_filter,(uvw+offset)/3120.0,lod.y);
+    return cloud_density(amount,liquid_variation(a,b),detail);
 }
 
 fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coarse:bool) -> Passage {
@@ -95,6 +99,13 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     // range, including the surrounding taps of the coarsest sky filter.
     // Rays that exit sooner retain their measured Beer transmission.
     let cutoff=select(0.001,1.0e-8,mu>0.996);
+    // Even the longest visible interval must fit the sample budget.
+    // The lower bound grows geometrically. Spend small steps on nearby
+    // structure and allow the far cells to cover a longer path.
+    let slope=select(0.009,0.022,coarse);
+    let initial=(end-bounds.x)*slope/(pow(1.0+slope,f32(step_limit))-1.0);
+    let width_per_metre=select(1.0/f32(max(1u,cloud.active_extent.y)),0.022,coarse);
+    let texels_per_metre=f32(textureDimensions(billows,0).x)/vec2(7600.0,3120.0);
     var distance=bounds.x;
     var weight=0.0;
     for (var i=0u;i<step_limit && distance<end && total.transmission>cutoff;i++) {
@@ -105,7 +116,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         // A continuous step avoids visible layer boundaries as the
         // advancing cloud base crosses an integration interval.
         let stride=max(base_step, distance*select(0.0048,0.022,coarse));
-        let span=min(max(stride,(end-distance)/f32(step_limit-i)),end-distance);
+        let required=initial+slope*(distance-bounds.x);
+        // Absorb any accumulated floating point error on the last tap.
+        let span=select(min(max(stride,required),end-distance),end-distance,i+1u==step_limit);
         let at=distance+span*offset;
         let p=origin+ray*at;
         var field=sample_bank(p);
@@ -137,11 +150,16 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let altitude=clamp(p.y/10500.0,0.0,1.0);
         let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
         let flow=select(advect_billows(p,storm),eddy,thermal);
-        let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,0.0);
-        let uvw=flow+380.0*(large.agb-0.5);
-        let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,
-                                      max(0.0,log2(max(1.0,at*0.0016)/24.0)));
-        var breakup=0.58*large.r+0.42*small.r;
+        // A trilinear tap covers two texels per axis. Match the variance
+        // of a box-filtered mip plus linear interpolation to the length
+        // of the integration segment and the pixel width in the other axes.
+        let width=at*width_per_metre;
+        let footprint=sqrt(span*span+2.0*width*width)/3.0;
+        let lod=max(vec2(0.0),log2(footprint*texels_per_metre));
+        let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
+        let uvw=flow+vec3(380.0,152.0,60.8)*(large.agb-0.5);
+        let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
+        var breakup=liquid_variation(large.r,small);
         var ice=0.0;
         if !thermal && p.y>storm.phases.w && field.r>0.0 {
             // Liquid towers can protrude through the spreading ice.
@@ -153,15 +171,23 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 breakup=mix(breakup,strand.r,ice);
             }
         }
-        let detail=0.84*smoothstep(0.0,0.26,field.r);
+        // A larger water core mixes across a smaller fraction of its
+        // width. Keep the highest contrast on the partially mixed edge.
+        let detail=(0.84+0.42*(1.0-ice)*(1.0-field.r))*smoothstep(0.0,0.26,field.r);
         let cloud_mass=cloud_density(field.r,breakup,detail);
         if rain>0.001 {
             // Follow the same sloping characteristic as the deposited
             // shaft. At every height recover the point of release.
-            let release=p.xz-storm.phases.xy*clamp(1.0-p.y*storm.phases.z,0.0,1.0);
+            let fraction=clamp(1.0-p.y*storm.phases.z,0.0,1.0);
+            let release=p.xz-storm.phases.xy*fraction;
             let veil=textureSampleLevel(billows,periodic_filter,
                 vec3(release.x,(p.y+storm.origin.w)*0.18,release.y)/6400.0,0.0);
-            rain*=0.30+1.4*smoothstep(0.16,0.78,veil.r);
+            // The volume supplies the coherent shaft. Mix out release-point
+            // variations as the drop travels towards the ground.
+            let fine=textureSampleLevel(billows,periodic_filter,
+                vec3(release.x,p.y+storm.origin.w,release.y)/2250.0,0.0);
+            let grain=mix(veil.r,fine.r,0.65*fraction);
+            rain*=1.0+(grain-0.52)*1.25/(1.0+fraction);
         }
         let sigma=0.009*cloud_mass+0.00067*rain;
         if sigma<=0.0 { continue; }
@@ -177,17 +203,20 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             // Replace its optical thickness by the directed neighbour's
             // value. This ratio is one in a homogeneous medium.
             let sigma=0.009*(1.0-ice);
+            // Estimate unresolved diffuse attenuation about the mean of
+            // the filtered path density and the local water sample.
+            let broad=0.5*(smoothstep(0.072,0.73,field.r)+cloud_mass);
             if direct>0.01 {
-                let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,field.r,detail,large.r);
+                let toward=neighbor_mass(flow,uvw,storm.sun.xyz*150.0,field.r,detail,large.r,lod);
                 let delta=190.0*sigma*(toward-cloud_mass);
                 beam_path=min(1.0,direct*exp(-0.15*delta));
             }
-            let up=neighbor_mass(flow,uvw,vec3(0.0,117.5,0.0),field.r,detail,large.r);
-            let down=neighbor_mass(flow,uvw,vec3(0.0,-84.0,0.0),field.r,detail,large.r);
+            let up=neighbor_mass(flow,uvw,vec3(0.0,117.5,0.0),field.r,detail,large.r,lod);
+            let down=neighbor_mass(flow,uvw,vec3(0.0,-84.0,0.0),field.r,detail,large.r,lod);
             let top=0.67*235.0*sigma;
             let bottom=0.67*168.0*sigma;
-            skylight=min(1.0,sky_view*(1.0+top*cloud_mass)/(1.0+top*up));
-            bounce=min(1.0,bounce*(1.0+bottom*cloud_mass)/(1.0+bottom*down));
+            skylight=min(1.0,sky_view*exp(top*(broad-up)));
+            bounce=min(1.0,bounce*exp(bottom*(broad-down)));
         }
         let beam=pow(beam_path,6.66667);
         let scattered=secondary*pow(beam_path,2.8)+diffuse*beam_path+0.014*sqrt(beam_path);
