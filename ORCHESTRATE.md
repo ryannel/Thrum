@@ -398,9 +398,9 @@ judges the record and reruns what it retains.
 
 ## Agents
 
-| Role            | Codex | Antigravity            | Claude                 |
-|-----------------|-------|------------------------|------------------------|
-| Planner         | -     | -                      | claude-opus-5-5 medium |
-| Builder         | -     | -                      | claude-opus-5-5 medium |
-| Reviewer        | -     | -                      | claude-opus-5-5 medium |
-| Design reviewer | -     | gemini-4-carbon medium | claude-opus-5-5 medium |
+| Role            | Codex | Antigravity | Claude                 |
+|-----------------|-------|-------------|------------------------|
+| Planner         | -     | -           | claude-opus-5-5 medium |
+| Builder         | -     | -           | claude-opus-5-5 medium |
+| Reviewer        | -     | -           | claude-opus-5-5 medium |
+| Design reviewer | -     | -           | claude-opus-5-5 medium |
