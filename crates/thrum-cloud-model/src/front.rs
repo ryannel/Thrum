@@ -77,7 +77,7 @@ struct Cell {
     // Source size and transit time through the head of the cold pool.
     depth: f64,
     roll: roll::Roll,
-    inflow: f64,
+    advance: f64,
     turnover: f64,
     organisation: f64,
     descent: [f64; 3],
@@ -144,6 +144,14 @@ pub struct FrontFrame {
     parcels: Vec<Parcel>,
 }
 
+impl Cell {
+    // Equal shares of the gust and incoming warm air, in the frame
+    // of the boundary. Free air above it sees the full advance.
+    fn inflow(&self) -> f64 {
+        0.5 * self.advance
+    }
+}
+
 impl Front {
     /// Mean terminal speed of the liquid shower in metres per weather second.
     pub const RAIN_FALL_SPEED: f64 = 7.0;
@@ -179,7 +187,7 @@ impl Front {
                 wind = wind.max(s);
             }
             let [dx, dz] = self.shear.map(|v| v * wind);
-            let rear = cell.inflow * travel;
+            let rear = cell.inflow() * travel;
             lo[0] = lo[0].min(cell.along - 2.95 * r + dx.min(0.0) + u.min(0.0));
             hi[0] = hi[0].max(cell.along + 2.95 * r + dx.max(0.0) + u.max(0.0));
             lo[2] = lo[2].min(cell.offset - 3.85 * r + dz.min(0.0) - rear + v.min(0.0));
@@ -187,6 +195,7 @@ impl Front {
             // Low outflow spreads sideways without moving its parent storm.
             lo[2] = lo[2].min(cell.nose - 3.85 * r);
             hi[2] = hi[2].max(cell.nose + 1.6 * r);
+            cell.bound_moisture(self.shear, &mut lo, &mut hi);
             let [fall_x, _, fall_z] = cell.descent;
             lo[0] = lo[0].min(cell.along - 1.13 * r + fall_x);
             hi[0] = hi[0].max(cell.along + 1.13 * r + fall_x);
@@ -246,7 +255,7 @@ impl Front {
             // advection and the propagation of the boundary remain.
             let fraction = 0.5 * ascent.base / air.cap;
             let travel = ascent.base / Self::RAIN_FALL_SPEED;
-            let descent = if ascent.time_at(ascent.base + 2700.0).is_some() {
+            let descent = if ascent.time_at(ascent.base + parcels::RAIN_DEPTH).is_some() {
                 [
                     shear[0] * fraction * travel,
                     -ascent.base,
@@ -279,9 +288,7 @@ impl Front {
                 radius,
                 depth: pool.depth,
                 roll: roll::Roll::new(pool.deficit, pool.depth, radius, lift),
-                // Approximate mixing of air accelerated by the gust
-                // with incoming warm air in the frame of the boundary.
-                inflow: 0.5 * speed,
+                advance: speed,
                 turnover: radius / lift.max(1.0),
                 organisation,
                 ascent,

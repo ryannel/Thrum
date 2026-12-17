@@ -19,7 +19,7 @@ impl Fragment {
     /// No history buffer or catch-up loop is needed after a time jump.
     pub(super) fn from_cell(cell: &Cell, shear: [f64; 2], speed: f64) -> Vec<Self> {
         let base = cell.ascent.base;
-        let Some(onset) = cell.ascent.time_at(base + 2700.0) else {
+        let Some(onset) = cell.ascent.time_at(base + super::parcels::RAIN_DEPTH) else {
             return Vec::new();
         };
         let first = onset + super::parcels::RAIN_DELAY;

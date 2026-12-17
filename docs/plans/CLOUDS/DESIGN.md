@@ -361,6 +361,25 @@ committed wind integral already includes the translation of the air. Both the CP
 the volume deposit use this displacement. The sea starts with a steady trade wind, including
 the travel before the chosen inspection time, and uses the ordinary sea reflection path.
 
+The visible rain needs a cloud above it as the strongest updrafts die.
+[Observed sloping front-to-rear ascent](https://www.atmos.washington.edu/MG/PDFs/AMS-Monographs18_Houze_100Years-MCS-Research.pdf#page=14)
+guides a single extra support per precipitating cell. Follow saturated air
+from cloud base over the shaft. Approximate its upward speed by the inflow
+speed times the ratio of pool depth to feeder radius. Allow at most 2,700 m
+of rise during a transit, the minimum depth that can feed the shower. The
+horizontal integral uses the mean wind over that rise, less the full speed
+of the advancing line. Its quadratic path supplies the grid bounds. One
+inclined support spans the chord from the youngest release to the oldest.
+
+Take one transit as the time for drops to fall through 2,700 m at 7 m/s.
+Use the shorter potential duration of precipitation if it is less than a
+transit. Stop releasing air one such interval before the shower ends.
+Integrate the depth-dependent source over surviving ages by two-point
+Gauss quadrature and divide by a full transit. The layer builds and thins
+without a replay buffer. These kinematics approximate a local saturated
+layer. They do not predict condensation rates or alter the shaft's
+ground arrival, terminal speed or rain concentration.
+
 Behind each shower, up to five releases of moist air separate from the moving line.
 The available depth at release limits their strength. The assumed lifetime is a few
 overturning times, bounded by the shower tail and twelve minutes. A fragment settles
@@ -497,24 +516,27 @@ the sky for reflections and the weather clock alone.
 The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
 including shear and the full fall to the datum. The additional two ascents per cell cost
 up to 3564 stored three-scalar levels at setup, excluding spare vector capacity.
-With up to 1,078 supports in a reusable frame, incline costs 17,248 bytes and
-optional plume shape costs 43,120 on this Mac (152 bytes for a whole support).
+With up to 1,089 supports in a reusable frame, incline costs 17,424 bytes and
+optional plume shape costs 43,560 on this Mac (152 bytes for a whole support).
 The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
 weight over altitude. Rain and rising air are separate constituents.
 Ice stores travel, area ratio and dilution in the same record. Each of the
 33 updrafts now has two stem sections and at most ten pulse supports. This
 adds at most 231 supports to the earlier single-head version. The CPU bins
-up to 715 storm supports and
+up to 726 storm supports and
 363 mixed-layer supports into 8³ tiles in two linear passes. In each storm tile one word
 represents up to 27 consecutive parcel numbers. Five high bits give the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
 spans the entire bank, a tile needs only 27 words. The small periodic layer keeps direct
 indices because each support intersects at most 32 tiles. All offsets and the sentinel
-share one upload with the indices. At 715 storm supports the packed representation
-saves 8.82 MiB in each index buffer against one word per possible parcel in every
-tile. Compared with the 484-support version this adds 14,784 bytes of GPU records
-and 80,640 bytes of mask capacity. Only populated records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
+share one upload with the indices. At 726 storm supports the packed representation
+saves 8.96 MiB in each index buffer against one word per possible parcel in every
+tile. Compared with the 484-support version this adds 15,488 bytes of GPU records
+and 80,640 bytes of mask capacity. The eleven rain-cloud supports account for
+704 of the added record bytes and fit in the existing 27 groups. They use
+two extra ascent queries per active shower per frame. Only populated
+records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
 compares the deposit pass with and without packing at the earlier 440-support limit.
 
 The portable compute path deposits into RGBA8 and builds another RGBA8

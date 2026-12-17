@@ -70,7 +70,7 @@ impl Roll {
         // continuous stream cannot split into isolated puffs there.
         let pulse = cell.phase + birth / cell.turnover;
         let (side, volume) = pulse.sin_cos();
-        let through = cell.inflow / (self.rate * self.radius);
+        let through = cell.inflow() / (self.rate * self.radius);
         let chord = 2.0 * (FRAC_PI_4 * 0.5).sin();
         // Two angular intervals of mixing before release. As for a
         // rising thermal, the core entrains through its circumference.
@@ -96,7 +96,7 @@ impl Roll {
             centre: [
                 cell.along + lane * cell.radius * 0.5 + 0.25 * self.radius * side,
                 base + height * (1.0 - cosine),
-                cell.nose + self.radius * (0.5 + sine) - cell.inflow * age,
+                cell.nose + self.radius * (0.5 + sine) - cell.inflow() * age,
             ],
             radii: [along, height * vertical, self.radius * across],
             floor: self.saturation(base, core * self.radius, angle * self.radius),
@@ -121,7 +121,7 @@ impl Roll {
         let rise = core.min(head / 3.5);
         let base = cell.ascent.base;
         let release = (base - self.cooling_depth).max(0.0);
-        let path = self.radius + angle * core + cell.inflow * age;
+        let path = self.radius + angle * core + cell.inflow() * age;
         let floor = self.saturation(base, core, path);
         let fade = smooth(stage) * smooth(f64::from(FRAGMENTS) - stage);
         Parcel {
@@ -131,9 +131,9 @@ impl Roll {
                     + side * self.radius
                     + traverse * rise * angle,
                 release + rise * (0.5 + angle),
-                cell.nose + self.radius * (0.87 + 0.42 * traverse) - cell.inflow * age,
+                cell.nose + self.radius * (0.87 + 0.42 * traverse) - cell.inflow() * age,
             ],
-            radii: [core, 0.55 * rise, core + 0.5 * cell.inflow * age],
+            radii: [core, 0.55 * rise, core + 0.5 * cell.inflow() * age],
             floor,
             concentration: fade * (0.53 + 0.24 * side),
             phase: Condensate::Cloud,
@@ -223,7 +223,7 @@ mod tests {
             c.offset = if i == 5 { 1000.0 } else { 0.0 };
             c
         });
-        couple(&mut line, 2.0 * cold.inflow);
+        couple(&mut line, cold.advance);
         assert!(line[5].nose < 1000.0 && line[5].nose > line[4].nose);
         assert!(line[4].nose > line[3].nose && line[3].nose > 0.0);
         assert!((line[4].nose - line[6].nose).abs() < 1e-10);
@@ -272,7 +272,7 @@ mod tests {
         assert!(at(0.0).concentration.abs() < 1e-12 && at(3.0).concentration.abs() < 1e-12);
         assert!(leaving.floor < entering.floor && entering.floor < cell.ascent.base);
         assert!(leaving.centre[1] > entering.centre[1]);
-        let drift = -2.0 * cell.inflow * interval;
+        let drift = -2.0 * cell.inflow() * interval;
         assert!((leaving.centre[2] - entering.centre[2] - drift).abs() < 1e-9);
         let mut within = active.centre;
         within[1] = within[1].max(active.floor + 40.0);
@@ -287,7 +287,7 @@ mod tests {
         let roll = cell.roll;
         let at = |angle| roll.packet(&cell, 2550.0, 1.0, 0.0, angle / roll.rate);
         let low = at(0.1);
-        let nose = at((cell.inflow / (roll.rate * roll.radius)).acos());
+        let nose = at((cell.inflow() / (roll.rate * roll.radius)).acos());
         let top = at(2.0 * FRAC_PI_2);
         let rear = at(5.0 * FRAC_PI_4);
         assert!(low.centre[1] < nose.centre[1] && nose.centre[1] < top.centre[1]);

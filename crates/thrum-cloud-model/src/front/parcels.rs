@@ -1,5 +1,6 @@
 use super::{Cell, Condensate, Parcel, smooth};
 use crate::Parameters;
+mod rain;
 mod thermal;
 
 /// Time from the onset of deep convection to falling precipitation.
@@ -14,13 +15,15 @@ pub(super) const ICE_TRAVEL: f64 = 720.0;
 pub(super) const ICE_DEPTH: f64 = 0.46;
 
 /// One feeder, two rolling lanes with scud, three thermal trains,
-/// one continuous anvil, one shower, three fragments below
+/// one continuous anvil, one shower with its source, three fragments below
 /// and a bounded trail of detached outflow cloud.
 pub(super) const PER_CELL: usize =
-    1 + super::roll::MAX_PARCELS + 3 * thermal::SUPPORTS + 1 + 1 + 3 + super::outflow::RELEASES;
+    1 + super::roll::MAX_PARCELS + 3 * thermal::SUPPORTS + 1 + 2 + 3 + super::outflow::RELEASES;
+
+pub(super) const RAIN_DEPTH: f64 = 2700.0;
 
 pub(super) fn rain_source(depth: f64) -> f64 {
-    smooth((depth - 2700.0) / 2800.0)
+    smooth((depth - RAIN_DEPTH) / 2800.0)
 }
 
 struct Emission<'a> {
@@ -118,7 +121,7 @@ impl Emission<'_> {
         // its travel time times its speed relative to the front.
         if feed > 0.0 {
             let layer = depth.min(cell.depth);
-            let back = layer * cell.inflow * cell.turnover / r;
+            let back = layer * cell.inflow() * cell.turnover / r;
             self.out.push(Parcel {
                 phase: Condensate::Cloud,
                 centre: [
@@ -143,7 +146,7 @@ impl Emission<'_> {
         let [dt, steering] = path.drift_at(height);
         [
             self.shear[0] * steering,
-            self.shear[1] * steering - self.cell.inflow * dt,
+            self.shear[1] * steering - self.cell.inflow() * dt,
         ]
     }
 
@@ -206,55 +209,6 @@ impl Emission<'_> {
             concentration: amount * density(youngest),
         });
     }
-
-    fn shower(&mut self) {
-        let cell = self.cell;
-        let base = cell.ascent.base;
-        let age = self.age;
-        let supply = cell.supply;
-        let convection = self.convection;
-        let radius = cell.radius;
-        let behind = cell.offset - radius * 0.75;
-        let fuel = self.fuel;
-        // A deep condensate column takes time to produce precipitation. The
-        // leading edge falls from cloud base at a representative terminal speed.
-        let depth_at_release = (cell.ascent.height(age - RAIN_DELAY) - base) * convection;
-        let rain =
-            rain_source(depth_at_release) * smooth((supply + SHOWER_TAIL - age) / 600.0) * fuel;
-        let Some(onset) = (rain > 0.0)
-            .then(|| cell.ascent.time_at(base + 2700.0 / convection))
-            .flatten()
-        else {
-            return;
-        };
-        let fall = (super::Front::RAIN_FALL_SPEED * (age - RAIN_DELAY - onset)).max(0.0);
-        self.add(
-            Condensate::Rain,
-            [cell.along, base * 0.73, behind - 0.33 * radius],
-            [1.12 * radius, base * 1.5 + 550.0, 1.1 * radius],
-            (base - fall).max(-350.0),
-            rain,
-        );
-        // The evaporatively cooled outflow leaves moist fragments in
-        // its wake after the main precipitation core has moved on.
-        let wake = self.fuel * smooth(fall / 900.0) * smooth((supply + SHOWER_TAIL - age) / 710.0);
-        for lane in [-1.0, 0.0, 1.0] {
-            let (s, c) = (cell.phase + lane * 2.7 + age / cell.turnover).sin_cos();
-            let h = base * (0.76 + 0.29 * s) + 0.13 * cell.depth;
-            let width = radius * (0.44 + 0.15 * s);
-            self.add(
-                Condensate::Cloud,
-                [
-                    cell.along + lane * radius,
-                    h,
-                    behind - radius * (1.21 + 0.83 * c),
-                ],
-                [width, 0.32 * h, width * 0.94],
-                0.49 * base,
-                rain * 0.35 + wake * (0.21 + 0.17 * c),
-            );
-        }
-    }
 }
 
 #[cfg(test)]
@@ -287,6 +241,60 @@ mod tests {
             time_scale: 1.0,
         };
         (front, controls)
+    }
+
+    #[test]
+    fn saturated_air_uses_layer_mean_shear_and_drains_with_the_shower() {
+        let (front, _) = active();
+        let transit = super::RAIN_DEPTH / Front::RAIN_FALL_SPEED;
+        let mut cell = front
+            .cells
+            .iter()
+            .find(|c| c.ascent.cap_time().is_some_and(|t| t + transit < c.supply))
+            .expect("deep, long-lived cell")
+            .clone();
+        let sample = |cell: &super::Cell, age: f64| {
+            let mut out = Vec::new();
+            super::Emission {
+                cell,
+                age,
+                out: &mut out,
+                fuel: 1.0,
+                convection: 1.0,
+                shear: front.shear,
+                cap_wind: front.outflow_velocity(),
+            }
+            .shower();
+            out
+        };
+        let base = cell.ascent.base;
+        let onset = cell.ascent.time_at(base + super::RAIN_DEPTH).unwrap();
+        assert_eq!(sample(&cell, onset), []);
+        let end = cell.supply + super::SHOWER_TAIL;
+        let full = sample(&cell, end - transit);
+        let cloud = &full[0];
+        let rain = &full[1];
+        assert_eq!(cloud.phase, Condensate::Cloud);
+        assert_eq!(rain.phase, Condensate::Rain);
+        assert!((cloud.centre[1] - cloud.radii[1] - base).abs() < 1e-8);
+        let fraction = cloud.centre[1] / cell.ascent.cap;
+        for (i, j) in [(0, 0), (2, 1)] {
+            let speed = front.shear[j] * fraction - if i == 2 { front.speed } else { 0.0 };
+            let root = cloud.centre[i] - cloud.incline[j];
+            assert!((root - rain.centre[i]).abs() < 1e-8);
+            assert!((2.0 * cloud.incline[j] - speed * transit).abs() < 1e-8);
+        }
+        let half = sample(&cell, end - 0.5 * transit)[0];
+        assert!((half.concentration - 0.5 * cloud.concentration).abs() < 1e-8);
+        assert!((half.radii[1] - 0.5 * cloud.radii[1]).abs() < 1e-8);
+        assert!((half.centre[1] + half.radii[1] - cloud.centre[1] - cloud.radii[1]).abs() < 1e-8);
+        assert_eq!(sample(&cell, end), []);
+        // A shower lasting less than one transit still has a source.
+        cell.supply = onset + 10.0;
+        let brief = sample(&cell, cell.supply + super::SHOWER_TAIL - 25.0);
+        assert_eq!(brief[0].phase, Condensate::Cloud);
+        assert!(brief[0].concentration > 0.0 && brief[0].concentration < half.concentration);
+        assert_eq!(brief[1].phase, Condensate::Rain);
     }
 
     #[test]
