@@ -571,24 +571,18 @@ impl Gpu {
         lift[3] = self.bins.rain_top;
         let [upper, lag, plume] =
             Self::upload_ice(&self.queue, &self.ice, ice, [x, y, z], [nx, nz]);
-        let levels = self.grid.shadow_levels(
-            source.has_cold_pool(),
-            deck[3],
-            source.deck_layers(),
-            air,
-            upper,
-        );
+        let profile = self.grid.shadow_profile(source, deck[3], air, upper);
         let (receiver, validity, mapping) = grid::sunlight(
             frame.camera,
             y,
             [sx, sy, sz],
             self.ground.width(),
             extensive.map(|_| ly + dy),
-            levels,
+            profile,
             active,
         );
         let params = Parameters {
-            levels,
+            levels: profile.levels(),
             plume,
             deck,
             overturn,

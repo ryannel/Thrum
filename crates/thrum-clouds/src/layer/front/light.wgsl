@@ -139,11 +139,21 @@ fn reflected_lobe(point:vec3<f32>, side:vec2<f32>, sky:f32)->f32 {
         step*=1.87;
     }
     let footprint=point.xz+side*point.y;
-    let n=storm.direction.xy;
-    let world=storm.origin.xz+vec2(n.y,-n.x)*footprint.x+n*footprint.y;
-    let uv=(world-storm.receiver.xy)/storm.receiver.z;
-    let edge=max(abs(uv.x-0.5),abs(uv.y-0.5));
-    let tau=textureSampleLevel(ground_depth,linear_clamp,uv,0.0).r;
+    var edge=0.0;
+    var tau=0.0;
+    if storm.levels.x==0.0 {
+        let local=footprint-section_centre().xz;
+        let ray=cloud_project(deck_section(),vec3(local.x,0.0,local.y));
+        edge=max(abs(ray.x-0.5),abs(ray.y-0.5));
+        let uv=cloud_uv(saturate(ray.xy));
+        tau=cloud_remaining(textureSampleLevel(ground_depth,linear_clamp,uv,0.0).rgb,ray.z);
+    } else {
+        let n=storm.direction.xy;
+        let world=storm.origin.xz+vec2(n.y,-n.x)*footprint.x+n*footprint.y;
+        let uv=(world-storm.receiver.xy)/storm.receiver.z;
+        edge=max(abs(uv.x-0.5),abs(uv.y-0.5));
+        tau=textureSampleLevel(ground_depth,linear_clamp,uv,0.0).r;
+    }
     let reflected=mix(1.0/(1.0+DIFFUSE_LONG*tau),sky,smoothstep(0.40,0.5,edge));
     return reflected/(1.0+DIFFUSE_SHORT*depth);
 }
@@ -207,6 +217,11 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
 fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
     let size=textureDimensions(shadow_field);
     if any(id.xy>=size) {return;}
+    if storm.levels.x==0.0 {
+        let uv=(vec2<f32>(id.xy)+0.5)/vec2<f32>(size);
+        textureStore(shadow_field,id.xy,vec4(deck_shadow(uv),0.0));
+        return;
+    }
     let xz=storm.receiver.xy+(vec2<f32>(id.xy)+0.5)*(storm.receiver.z/vec2<f32>(size));
     let origin=frontal_position(vec3(xz.x,storm.receiver.w,xz.y),storm);
     // For a dipping ray h(t)=s*t+b*t², rebase at the sunward

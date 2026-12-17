@@ -16,7 +16,7 @@ struct FrontParams {
     overturn: vec4<f32>,  // mixed period, deck turbulence, layer count, linear radius
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // active bank bounds, first w = path scale
-    levels: vec4<f32>, // shadow profile heights above the local datum
+    levels: vec4<f32>, // profile heights above datum, or (0,0,0,ceiling) for a deck section
 }
 // The same sheared column is used for viewing and for attenuation of
 // sunlight. Sample a crystal's release point at its earlier release time.

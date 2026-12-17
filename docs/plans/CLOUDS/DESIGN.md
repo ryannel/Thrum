@@ -1096,9 +1096,13 @@ remains empty in the point query and deposit.
 
 The coast, high pass and lake climb exposed a horizontal seam where
 receivers rose above the old shadow plane. A mountain inside a rain
-deck got full sunlight while its foot was dark. The front now supplies
+deck got full sunlight while its foot was dark. The front supplies
 [ATMOSPHERE](../ATMOSPHERE/DESIGN.md#environment-identity-and-products)
-with four cumulative depths along one true Sun ray. Trace downward
+with a sunlight field. Both forms use the same RGBA16F texture and
+one filtered lookup. Neither changes the committed weather.
+
+**Several sources.** Use four cumulative depths along one true Sun ray
+for convective cells, a mixed layer or independently moving ice. Trace downward
 through the same cloud grids as the view. Count the part of a step
 above each height. Stop early only after the deepest path reaches
 optical depth 12. Ice from the independent upper supply adds its
@@ -1109,6 +1113,7 @@ A Metal receiver test draws through the scenery bindings and reads
 the submitted linear light factor at the near and far landmarks.
 Compare with a 15 m midpoint integral of the CPU weather, both under
 the travelling veil and on the pass under two independently moving layers.
+Also check the ridge, marine rolls and sunset through a long bank.
 The volume deposit, detail and filtering still limit agreement with the
 continuous parcel shapes. Sharp edges need separate motion checks.
 
@@ -1123,13 +1128,41 @@ This approximates the slant shadow on high receivers. It keeps shade
 through sunset until the planet already intercepts the direct light.
 Fix the sample heights from the source bounds and characteristic
 depths, independently of camera motion and the passing cloud shapes.
-Resolve metres around a shallow inversion, the cap and lens on a ridge,
-and the lower kilometres of a deep storm. Light above the top is
-unobstructed. A thin gap between the sample heights can still disappear.
-The 40-step limit, RGBA16F texture and one receiver lookup stay the
-same. The per-step arithmetic now covers four values and the front
-uniform grows by 16 bytes. The base channel alone supplies the
-ground return used to light clouds from below.
+Place samples close together in the lower kilometres of a deep storm.
+Light above the top is unobstructed. A thin gap between the sample
+heights can still disappear. At each of up to 40 steps count four
+depths. The base channel supplies the ground return.
+
+**A deck without independent upper ice or a mixed layer.** A height
+interpolation can shade a summit with its own lower cap. At sunset a
+single altitude interval can stretch for kilometres along a roll.
+Project the bank onto a section perpendicular to the Sun instead.
+Use a 32 km window around the eye, or 72 km for an extensive deck.
+Measure *r* horizontally towards the Sun from the window centre.
+For the local height *h* above the datum take *y = h − b r²* where
+*b* is zero locally and 1/(2R) on extensive decks. With *s* and *c*
+the signed sine and cosine of Sun elevation, *c y − s r* is constant
+along each ray. The distance coordinate is *t = c r + s y*. This
+projection works even when a ray misses the datum. The observer's
+tangent approximates the local tangent across the window. The
+centre samples four times as densely along either transverse axis.
+
+Trace from the sunward edge. Store optical depth and its first two
+moments in *t*. Integrate a uniform density through each step including
+its width, truncating the last step at depth 12. Filter the integrals
+before taking their ratios. At a receiver use the uniform interval
+with the same mean and variance to estimate the remaining depth.
+Use the same reconstruction for ground return. Several detached
+clumps on one ray can merge in this estimate. A sharp edge in one
+column can spread to its neighbour. In the deck deposit, limit
+turbulence to the distance from the nearest clear or saturated
+threshold. This keeps both limits set by the weather.
+
+Allow 40 taps at Low and 64 at Medium. The higher settings take
+64 locally and 96 across extensive decks, with spacing increasing
+along the curved path as the weather grid becomes coarser. There is
+no second texture or pass. The extra cost is in these taps and the
+projection and variance arithmetic at the receivers.
 
 At sunset a long ray through a gap under a cloud can meet the same
 deck again beyond the tangent. The cloud lighting cache follows the

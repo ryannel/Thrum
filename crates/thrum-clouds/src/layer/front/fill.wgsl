@@ -117,8 +117,17 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     if mixture.x>0.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/(18400.0*path_scale(storm)),0.0);
-        let support=smoothstep(0.0,0.30,mixture.x);
-        mixture.x=clamp(mixture.x+0.84*storm.overturn.y*support*(0.6*mass.r+0.4*mass.a-0.50),0.0,1.0);
+        let variation=0.6*mass.r+0.4*mass.a-0.50;
+        if storm.deck.w>0.0 {
+            // Column lift already sets the saturated and clear parts
+            // of a deck. Let overturning vary the transition without
+            // moving a sample through either extinction threshold.
+            let room=max(0.0,min(mixture.x-LIQUID_EDGE,LIQUID_CORE-mixture.x));
+            mixture.x+=2.0*storm.overturn.y*room*variation;
+        } else {
+            let support=smoothstep(0.0,0.30,mixture.x);
+            mixture.x=clamp(mixture.x+0.84*storm.overturn.y*support*variation,0.0,1.0);
+        }
     }
     if mixture.y>0.0 {
         // The large clumps travel with the upper air. Shear only

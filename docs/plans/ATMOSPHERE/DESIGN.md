@@ -409,6 +409,16 @@ At and above the last height return one. The profile shares the GPU
 path's continuous validity border and the existing filtered texture read.
 A separate ground band, where present, continues to replace that result.
 
+For a deck the provider can supply a [section across the Sun rays](../CLOUDS/DESIGN.md#shadows-above-the-datum).
+The first three channels hold optical depth and the first two moments
+of travel weighted by that depth. Project the receiver about the centre
+of the region with the shared shader functions. Use the signed Sun
+elevation and the surface drop per squared horizontal metre. The
+path slope used to space aerial samples remains positive through
+the horizon on a curved deck. One filtered lookup gives the remaining
+depth by matching a uniform interval to the moments. Apply the same
+upper cutoff, border blend, ground replacement and single cloud factor.
+
 For lighting a cloud sample at twilight the far environment also
 offers a finite solar disc. Clip a uniformly bright disc against the
 planet tangent at the sample's altitude. Multiply the visible fraction

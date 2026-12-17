@@ -57,9 +57,16 @@ pub const CLOUD_SHADER_SOURCE: &str = concat!(
     wgsl!("atmosphere/cloud_factor.wgsl")
 );
 
+/// Projection and moment reconstruction shared by a GPU cloud
+/// shadow producer and every consuming material.
+pub const GPU_CLOUD_SECTION_SHADER_SOURCE: &str = wgsl!("atmosphere/cloud_section.wgsl");
+
 /// GPU Sun-path plane sampling. Shader assemblies supply the `cloud_field`
 /// mapping, `cloud_optical_depth` texture and `aerial_sampler` bindings.
-pub const GPU_CLOUD_PLANE_SHADER_SOURCE: &str = wgsl!("atmosphere/cloud_gpu.wgsl");
+pub const GPU_CLOUD_PLANE_SHADER_SOURCE: &str = concat!(
+    wgsl!("atmosphere/cloud_section.wgsl"),
+    wgsl!("atmosphere/cloud_gpu.wgsl")
+);
 
 /// The Earth profile's aerosol at ground level.
 #[derive(Clone, Copy, Debug, PartialEq)]

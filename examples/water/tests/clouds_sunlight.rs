@@ -10,20 +10,39 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
     // At the pass the parcel is above the first half-period of
     // travel from the shadow datum. Over the sea the direct beam
     // crosses several release cells on one sheared ice trail.
-    for (name, tolerance) in [("winds.at2010", 0.15), ("veil.at1680", 0.055)] {
+    // A ridge summit can see over the cap. On the coast one Sun
+    // ray skims the broken top while a lower one crosses a roll.
+    // Near sunset the peak still lies behind the distant deck.
+    for (name, tolerance) in [
+        ("winds.at2010", 0.15),
+        ("veil.at1680", 0.055),
+        ("ridge.at180", 0.08),
+        ("streets.at1110", 0.10),
+        ("streets.solar.at1980", 0.08),
+    ] {
         let take = name.parse::<Passage>().expect("weather passage");
         let survey = take.survey().expect("positions");
         let [near, _, far] = survey.landmarks;
         let ray = survey.sky(0, 0.).toward_sun().map(f64::from);
         let (source, state) = take.weather().expect("weather column");
         let field = source.frame(&state);
+        let broad = field
+            .deck()
+            .is_some_and(|deck| deck.width() > 2. * deck.linear_radius());
+        let bend = if broad {
+            (1. - ray[1] * ray[1])
+                / (2. * f64::from(thrum_render::atmosphere::PLANET_RADIUS_METRES))
+        } else {
+            0.
+        };
         let expected = [near, far].map(|point| {
-            // The 15° Sun reaches the high ice past 30 km. Use the full
-            // 90 km reference path with an independent sample spacing.
-            let tau: f64 = (0..6000)
+            // Trace the entire 90 or 300 km with independent spacing.
+            let count = if broad { 20_000 } else { 6_000 };
+            let tau: f64 = (0..count)
                 .map(|i| {
                     let distance = (f64::from(i) + 0.5) * 15.;
-                    let p = std::array::from_fn(|j| f64::from(point[j]) + distance * ray[j]);
+                    let mut p = std::array::from_fn(|j| f64::from(point[j]) + distance * ray[j]);
+                    p[1] += bend * distance * distance;
                     thrum_clouds::front_extinction(&field, p).expect("finite point") * 15.
                 })
                 .sum();

@@ -74,11 +74,31 @@ pub(super) struct Grid {
 }
 
 impl Grid {
+    pub(super) fn shadow_profile(
+        &self,
+        source: &thrum_cloud_model::Front,
+        depth: f32,
+        air: [f32; 4],
+        upper: [f32; 4],
+    ) -> ShadowProfile {
+        if depth > 0. && air[3] == 0. && upper[3] == 0. {
+            ShadowProfile::Deck(self.low[1] + self.span[1])
+        } else {
+            ShadowProfile::Heights(self.shadow_levels(
+                source.has_cold_pool(),
+                depth,
+                source.deck_layers(),
+                air,
+                upper,
+            ))
+        }
+    }
+
     /// Depth at zero is always retained for surface receivers. Use the
     /// source bounds so passing a cloud or moving the eye never shifts
     /// the intervals. Spend the shortest intervals where receivers cross
     /// the bank and include the tops of independent higher layers.
-    pub(super) fn shadow_levels(
+    fn shadow_levels(
         &self,
         storm: bool,
         depth: f32,
@@ -423,6 +443,13 @@ pub(super) fn shader() -> String {
     )
 }
 
+pub(super) fn lighting_shader() -> String {
+    shader()
+        + thrum_render::atmosphere::GPU_CLOUD_SECTION_SHADER_SOURCE
+        + include_str!("light.wgsl")
+        + include_str!("deck_shadow.wgsl")
+}
+
 /// At low Sun the datum intercept of a high point can be much farther
 /// away than the point itself. Cover the approach from both ends of
 /// the profile across the entire aerial volume. Use the same height
@@ -456,18 +483,54 @@ fn receivers(
     )
 }
 
+/// Fixed heights separate several independent layers. A single
+/// deck instead needs resolution through its local top and bottom.
+/// Positive first height distinguishes the two in FrontParams.
+#[derive(Clone, Copy)]
+pub(super) enum ShadowProfile {
+    Heights([f32; 4]),
+    Deck(f32),
+}
+
+impl ShadowProfile {
+    pub(super) fn levels(self) -> [f32; 4] {
+        match self {
+            Self::Heights(levels) => levels,
+            Self::Deck(top) => [0., 0., 0., top],
+        }
+    }
+}
+
 pub(super) fn sunlight(
     camera: [f32; 3],
     y: f32,
     sun: [f32; 3],
     size: u32,
     broad_top: Option<f32>,
-    levels: [f32; 4],
+    profile: ShadowProfile,
     active: bool,
 ) -> ([f32; 4], f32, thrum_render::atmosphere::GpuSunMapping) {
     use thrum_render::atmosphere::GpuSunMapping;
     let [sx, sy, sz] = sun;
-    let (receiver, bend) = receivers(camera, y, sun, size, broad_top);
+    let section = matches!(profile, ShadowProfile::Deck(_));
+    let (receiver, bend) = if section {
+        // Keep the entire footprint around the observer. The section
+        // incorporates the slant, including rays missing the datum.
+        let (width, b) = if broad_top.is_some() {
+            (
+                72_000.,
+                0.5 / thrum_render::atmosphere::PLANET_RADIUS_METRES,
+            )
+        } else {
+            (32_000., 0.)
+        };
+        (
+            [camera[0] - 0.5 * width, camera[2] - 0.5 * width, width, y],
+            b,
+        )
+    } else {
+        receivers(camera, y, sun, size, broad_top)
+    };
     let width = receiver[2];
     // A spherical deck remains in the Sun path after the datum's
     // sunset. Fade only after the highest point in the sampled air
@@ -501,9 +564,9 @@ pub(super) fn sunlight(
             f32::from(u8::from(active && validity > 0.)),
         ],
         path_border: [sx, slope, sz, 2400.0],
-        far: [0.0, 0.0, 1.0, bend],
-        near: levels.map(|height| y + height),
-        ..GpuSunMapping::zeroed()
+        far: [0.0, 0.0, if section { 2.0 } else { 1.0 }, bend],
+        near: profile.levels().map(|height| y + height),
+        middle: [if section { sy } else { 0. }, 0., 0., 0.],
     };
 
     (receiver, validity, mapping)
@@ -561,7 +624,7 @@ mod tests {
                 sun,
                 256,
                 Some(2500.),
-                [530., 1292., 1976., 2500.],
+                ShadowProfile::Heights([530., 1292., 1976., 2500.]),
                 true,
             );
             let b = map.far[3];
@@ -585,6 +648,47 @@ mod tests {
                     let p = camera[i] - lo * sun[i] - min;
                     assert!(p > 34400. && p < width - 34400., "{p} / {width} {sine} {h}");
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn deck_section_keeps_the_signed_sun_across_the_horizon() {
+        let camera = [516., 3.8, -153.];
+        let datum = 12.;
+        let top = 2500.;
+        let limit = thrum_render::atmosphere::PLANET_RADIUS_METRES;
+        for sine in [1_f32, 0.129, 0.01586, 0.0001, 0., -0.01] {
+            let cos = (1. - sine * sine).sqrt();
+            let sun = [0.6 * cos, sine, 0.8 * cos];
+            let ([x, z, width, y], valid, map) = sunlight(
+                camera,
+                datum,
+                sun,
+                256,
+                Some(top),
+                ShadowProfile::Deck(top),
+                true,
+            );
+            assert!((valid - 1.).abs() <= f32::EPSILON);
+            assert!((map.far[2] - 2.).abs() <= f32::EPSILON);
+            assert!((map.middle[0] - sine).abs() <= f32::EPSILON);
+            assert!(map.path_border[1] > 0.);
+            assert!((y - datum).abs() < 1e-4);
+            assert!((map.near[3] - datum - top).abs() < 1e-4);
+            assert!((x + 0.5 * width - camera[0]).abs() < 0.01);
+            assert!((z + 0.5 * width - camera[2]).abs() < 0.01);
+            assert!((2. * map.far[3] * limit - 1.).abs() <= f32::EPSILON);
+            // At either end of the 32 km aerial volume and at the
+            // 783 m promontory, advancing along the curved path must
+            // preserve the transverse coordinate. Use the planet
+            // radius directly for the independent endpoint.
+            for r in [-32_000., 0., 3300., 32_000.] {
+                let v = |r: f32, h: f32| cos * (h - map.far[3] * r * r) - map.middle[0] * r;
+                let travel = 750.;
+                let end = r + travel * cos;
+                let rise = travel * sine + (end * end - r * r) / (2. * limit);
+                assert!((v(r, 783.) - v(end, 783. + rise)).abs() < 0.005);
             }
         }
     }
@@ -888,7 +992,7 @@ fn environment_cloud_sun(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
         let parcel = layout!(SourceParcel, centre, inverse, composition, drift);
         for (source, uses_field) in [
             (shader() + include_str!("fill.wgsl"), true),
-            (shader() + include_str!("light.wgsl"), true),
+            (lighting_shader(), true),
             (view_source(environment, false), true),
             (view_source(environment, true), true),
             (super::super::prepare::compose_source(), false),

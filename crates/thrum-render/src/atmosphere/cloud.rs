@@ -14,6 +14,15 @@ const CLOUD_FIELD_BYTES: usize = size_of::<CloudField>();
 /// cumulative optical depth to the Sun at the reference plane and the
 /// first three heights of `near`. Depth at the last height is zero.
 /// The successive heights must increase. All five points share one ray.
+///
+/// A deck with no independent upper source may instead set `far[2] = 2`.
+/// Project onto the section normal to the Sun through the region centre.
+/// RGB holds depth and its first two unnormalised moments in units of
+/// 10 km of travel. `near[3]` is the world ceiling, `middle[0]` the signed
+/// Sun sine, and `far[3]` the surface drop per squared horizontal metre.
+/// The path direction retains the positive slope used for aerial sampling.
+/// The section uses [`super::GPU_CLOUD_SECTION_SHADER_SOURCE`] both ways.
+/// Its region follows the observer with zero plane displacement.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuSunMapping {
@@ -23,13 +32,14 @@ pub struct GpuSunMapping {
     pub plane_drift: [f32; 4],
     /// Unit path direction and outer border width in metres.
     pub path_border: [f32; 4],
-    /// Far optical depth, atlas flag, height profile flag and optional
-    /// profile curvature in inverse metres. With curvature b the altitude
-    /// above the sunward datum crossing at distance d is d |sin(elevation)| + b d².
+    /// Far optical depth, atlas flag, profile kind and optional
+    /// curvature in inverse metres. A height profile uses the coefficient
+    /// of squared travel along the ray. A section uses the coefficient
+    /// of squared horizontal distance along the Sun azimuth.
     pub far: [f32; 4],
     /// Near atlas window (minimum XZ, width and padding) or four world heights.
     pub near: [f32; 4],
-    /// Middle window minimum XZ, width in metres, and padding.
+    /// Middle window minimum XZ, width in metres and padding, or the section's Sun sine.
     pub middle: [f32; 4],
 }
 
