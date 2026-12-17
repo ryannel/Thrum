@@ -4732,12 +4732,16 @@ The wake keeps no term here. Its dry-lens cost is the one the 8 December record 
 
 ### No net of light at night (WP44)
 
-The caustic group (the rays, thirteen rung draws, the mean, the blur and the mips) runs on its cadence whatever
-the Sun does. With the Sun at or below the horizon the rays are zero, the group draws a uniform field, and
-every reader skips it. From WP44 the group runs once when the Sun goes down, to publish the window that tells
-the readers so, and not again until the Sun is up. It runs on the first frame the Sun is up, so no frame
-draws an old field in daylight. A change of quality or a history reset at night may publish that window once more; the field itself waits
-for the Sun.
+The caustic rays, rung draws, mean, blur and mips publish a neutral field when the Sun goes down.
+They sleep until the first sunlit frame. A quality change or history reset can also republish the field.
+The ground still needs to know whether it lies under water. Switching the bed to an air path at sunset
+let a grazing reflection flash through metres of water. At night the receiver keeps its refracted exit
+and takes unit gain without reading the ladder.
+
+Inside a mapped bed this costs one column lookup. Beyond it and on an unbounded sea, the uniform gives
+the level. A change to the displayed map, including a fractional tide, refreshes the existing 512 × 512
+column texture in one draw. A single sea with a new level needs only the uniform write. Steady water
+adds no night passes. A rejected frame leaves a map change pending until submission.
 
 *Not built: skipping the field when no receiver is in view.* The window follows the camera, so its box lies
 under the camera in almost every view, and a test against the view frustum would skip only a camera above

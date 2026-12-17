@@ -178,7 +178,13 @@ impl HollowsGpu {
     }
 
     #[expect(clippy::cast_possible_truncation, reason = "GPU levels use f32 metres")]
-    pub(super) fn record(&mut self, queue: &wgpu::Queue, map: &Map, time: Option<EffectTime>) {
+    pub(super) fn record(
+        &mut self,
+        queue: &wgpu::Queue,
+        map: &Map,
+        time: Option<EffectTime>,
+    ) -> bool {
+        let mut current_changed = false;
         let old = self
             .submitted
             .zip(time)
@@ -212,12 +218,14 @@ impl HollowsGpu {
                 };
                 let current = (level as f32).to_bits();
                 let previous = old.map_or(current, |_| self.committed_display[offset][0]);
+                current_changed |= self.committed_display[offset][0] != current;
                 self.display[offset] = [current, previous];
                 offset += 1;
             }
         }
         self.recorded = time;
         self.upload(queue);
+        current_changed
     }
 
     pub(super) fn display(&self) -> &[[u32; 2]] {

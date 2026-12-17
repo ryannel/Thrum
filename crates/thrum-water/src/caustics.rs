@@ -131,6 +131,8 @@ pub(super) struct Caustics {
     daylight: bool,
     submitted: u64,
     pending: bool,
+    columns_only: bool,
+    level_bits: u32,
 }
 
 impl Caustics {
@@ -340,6 +342,8 @@ impl Caustics {
             daylight: false,
             submitted: 0,
             pending: false,
+            columns_only: false,
+            level_bits: 0,
         })
     }
 
@@ -396,27 +400,37 @@ impl Caustics {
         &mut self,
         queue: &wgpu::Queue,
         frame: &ContributionFrame,
-        map: Option<&thrum_water_model::Map>,
+        map: Option<(&thrum_water_model::Map, bool)>,
         surface_level: f64,
         tail_variance: f64,
         quality: quality::Values,
     ) {
+        // Capture reuses the last ordinary publication. A rejected
+        // mapping write still has to be retried on the next live frame.
+        if frame.time.capture {
+            return;
+        }
         let sun = frame
             .environment
             .map_or([0.0, 1.0, 0.0], |light| light.true_sun.toward_sun);
         self.daylight = sun[1] > 0.0;
-        // The first dark frame publishes a disabled window and unit field.
-        // Every reader checks this bit, including both shaft and bed paths.
-        // Dawn always refreshes before either can sample, even off cadence.
-        let retry = self.pending;
-        self.pending = !frame.time.capture
-            && (retry
-                || self.published != Some((quality, self.daylight))
-                || frame.history_reset
-                || (self.daylight && self.submitted.is_multiple_of(u64::from(quality.cadence))));
-        if !self.pending {
+        // Dawn and dusk publish the whole group once, even off cadence.
+        self.pending = self.pending
+            || self.published != Some((quality, self.daylight))
+            || frame.history_reset
+            || (self.daylight && self.submitted.is_multiple_of(u64::from(quality.cadence)));
+        // A tide or flood can still move a receiver under the surface
+        // while the focusing field sleeps. Refresh only its column map.
+        let level_bits = (surface_level as f32).to_bits();
+        let sleeping = !self.pending && !self.daylight && self.columns.is_some();
+        self.columns_only = sleeping && map.is_some_and(|(_, dirty)| dirty);
+        // A single unbounded body carries its level in the uniform alone.
+        let uniform_only = sleeping && map.is_none() && self.level_bits != level_bits;
+        if !self.pending && !self.columns_only && !uniform_only {
             return;
         }
+        self.level_bits = level_bits;
+        let map = map.map(|(map, _)| map);
         self.current = Some(quality);
         let span = f64::from(quality.window) as f32;
         let eye_xz = [f64::from(frame.camera[0]), f64::from(frame.camera[2])];
@@ -477,7 +491,8 @@ impl Caustics {
 
     pub(super) fn runs(&self, index: usize) -> bool {
         if !self.pending {
-            return false;
+            return self.columns_only
+                && index == self.first_rung() + (RUNGS + filter::PASSES) as usize;
         }
         let Some(rung) = index.checked_sub(self.first_rung()) else {
             return true;
@@ -489,6 +504,7 @@ impl Caustics {
     }
 
     pub(super) fn submitted(&mut self) {
+        self.columns_only = false;
         if self.pending {
             self.published = Some((self.current.expect("caustic values"), self.daylight));
             self.pending = false;

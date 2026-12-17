@@ -1,5 +1,8 @@
 //! Observe the ordinary Metal passes, receiver field and signed shaft correction
 //! over dusk, a quiet night, a quality change, and an off-cadence sunrise.
+#[cfg(target_os = "macos")]
+mod receiver;
+
 thrum_test_support::macos_gpu_test! {
 fn a_dark_window_sleeps_and_the_first_sunlit_submission_refreshes_it() {
     use crate::support::{
@@ -45,7 +48,7 @@ fn a_dark_window_sleeps_and_the_first_sunlit_submission_refreshes_it() {
             underwater: true,
             ..Profile::default()
         },
-        spectrum,
+        spectrum.clone(),
     );
     let ladder = water.tap_caustics();
     let shafts = water.tap_shafts();
@@ -147,5 +150,6 @@ fn a_dark_window_sleeps_and_the_first_sunlit_submission_refreshes_it() {
     for count in [0, 0, 9, 0, 0, 0, 9] {
         frame(&mut rig, 0.63, count);
     }
+    receiver::check_tide(&mut rig, spectrum, light);
 }
 }

@@ -406,11 +406,19 @@ impl IsolatedFlow {
     }
 }
 
+// A prepared upload can be abandoned. The column texture still needs the
+// new map on the next attempt, even if its buffers are already up to date.
+enum ColumnState {
+    Submitted,
+    Pending,
+}
+
 /// Bed lattice and body records belonging to one device.
 pub struct MapGpu {
     pub(crate) texture: wgpu::Texture,
     pub(crate) info: wgpu::Buffer,
     revision: Option<u64>,
+    columns: ColumnState,
     uploaded_stages: Stages,
     sampled_map: Option<Map>,
     // Retaining the last immutable support arrays makes pointer identity
@@ -846,6 +854,7 @@ impl MapGpu {
             texture,
             info,
             revision: None,
+            columns: ColumnState::Pending,
             uploaded_stages: Stages::default(),
             sampled_map: None,
             uploaded_support: None,
@@ -1059,7 +1068,7 @@ impl MapGpu {
         map: &'a Map,
         time: EffectTime,
         stages_sampled: bool,
-    ) -> (&'a Map, &'a [[u32; 2]]) {
+    ) -> (&'a Map, &'a [[u32; 2]], bool) {
         let frame = FrameStages::resolve(
             map,
             time,
@@ -1069,13 +1078,16 @@ impl MapGpu {
         );
         self.upload(queue, frame.map(map), &frame.displayed);
         self.sampled_map = frame.sample;
-        if let Some(hollows) = &mut self.hollows {
-            hollows.record(queue, map, Some(time));
+        if let Some(hollows) = &mut self.hollows
+            && hollows.record(queue, map, Some(time))
+        {
+            self.columns = ColumnState::Pending;
         }
         self.recorded = Some(frame.recorded);
         (
             self.sampled_map.as_ref().unwrap_or(map),
             self.hollow_levels(),
+            matches!(self.columns, ColumnState::Pending),
         )
     }
 
@@ -1098,6 +1110,7 @@ impl MapGpu {
     }
 
     pub(crate) fn commit(&mut self) {
+        self.columns = ColumnState::Submitted;
         self.submitted = self.recorded;
         self.submitted_support.clone_from(&self.uploaded_support);
         self.previous_levels = Some(self.record.bodies.map(|b| b.level[0] + b.level[1]));
@@ -1156,6 +1169,10 @@ impl MapGpu {
             || !self.uploaded_stages.same(displayed);
         let mut layers = 0;
         let mut write = changed;
+        // Updating the previous motion level alone leaves the bed unchanged.
+        if changed {
+            self.columns = ColumnState::Pending;
+        }
         for id in 0..self.record.size_count_sea[2] as usize {
             let body = map.body(id).expect("prepared body");
             let record = &mut self.record.bodies[id];
@@ -1244,6 +1261,9 @@ impl MapGpu {
             let desired_flow = u32::from(map.flow_bands_enabled() && map.rivers_enabled());
             let desired_rivers = u32::from(map.rivers_enabled());
             if self.flow_layers[0][1] != desired_flow || self.flow_layers[0][2] != desired_rivers {
+                if self.flow_layers[0][2] != desired_rivers {
+                    self.columns = ColumnState::Pending;
+                }
                 self.flow_layers[0][1] = desired_flow;
                 self.flow_layers[0][2] = desired_rivers;
                 queue.write_buffer(
