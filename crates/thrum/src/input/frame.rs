@@ -160,7 +160,7 @@ pub(crate) enum OfferedFrame {
     Neutral,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) enum RecordedFrame {
     Sample { axes: u64, action: Vec<u8> },
     Repeat,

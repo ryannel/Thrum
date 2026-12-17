@@ -97,7 +97,8 @@ impl TestGame {
         // Standalone checked dev fixtures can connect without the hosted launcher.
         if self.rules_digest.is_some()
             && self.recording.is_none()
-            && self.committed_tick() == 0
+            && (self.committed_tick() == 0
+                || self.initial_image.is_some() && self.initial_digest == Some(self.digest()))
             && self.playback.is_none()
             && !self.replay_finished
         {
@@ -829,6 +830,13 @@ impl TestGame {
             let stats = stats.lock().expect("cooked asset stats");
             status["assets"] = json!({"generation":stats.drawn,"manifest":stats.drawn_manifest_hash.map(|hash|hash.to_string()),
                 "device_generation":stats.drawn_device_generation,"failures":stats.failures,"error":stats.errors.last()});
+        }
+        if self.trace_live.is_some()
+            && let Some(recording) = &self.recording
+        {
+            let (first, last) = self.retained_range().unzip();
+            status["recording"] = json!({"root": if recording.starts_from_image(){"image"}else{"start"},
+                "first_tick":first,"latest_tick":last});
         }
         if let Some(ticket) = ticket {
             status["ticket"] = Value::from(ticket);

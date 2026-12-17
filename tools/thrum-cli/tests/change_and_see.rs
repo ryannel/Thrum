@@ -292,3 +292,130 @@ fn check_refuses_invalid_shader_before_any_game_compile() {
     assert_eq!(agent.count("rustc"), 0);
     assert_eq!(agent.count("clippy"), 0);
 }
+
+mod coast {
+    use thrum::{__derive::IdDeclaration, prelude::*};
+
+    #[derive(Content)]
+    pub(super) struct Chart {
+        pub(super) drift: i32,
+        coast: Tilemap,
+        other: Tilemap,
+    }
+
+    static SOUND: IdDeclaration = IdDeclaration::new::<Chart>("sound", "charts", "SOUND");
+    pub(super) const CHART: Id<Chart> = Id::__declared(&SOUND);
+
+    fn enter(charts: Content<'_, Chart>, mut level: LevelMut2d<'_>) {
+        level.load(&charts.get(CHART).coast);
+    }
+
+    pub(super) fn packed(source: &'static str) -> Game {
+        SOUND.register();
+        Game::new("Starboard")
+            .add(thrum::RulesModule::declared(
+                module_path!(),
+                module_path!(),
+                Some("coast"),
+                None,
+                (None, Some(source), "starboard", None),
+            ))
+            .content::<Chart>("charts")
+            .scene(|scene: &mut Scene| {
+                scene.tiles(
+                    Tileset::new("ship")
+                        .tile_size(1)
+                        .solid('#', Layer::new("shore")),
+                );
+                scene.on_enter(enter);
+            })
+    }
+
+    pub(super) fn game(drift: i32, coast: &str, other: &str, size: i32) -> thrum::TestSetup {
+        SOUND.register();
+        Game::new("Starboard")
+            .scene(move |scene: &mut Scene| {
+                scene.tiles(
+                    Tileset::new("ship")
+                        .tile_size(size)
+                        .solid('#', Layer::new("shore"))
+                        .marks('@', Mark::new("bay")),
+                );
+                scene.on_enter(enter);
+            })
+            .test_setup()
+            .with_content(
+                "sound",
+                Chart {
+                    drift,
+                    coast: Tilemap::from_rows([coast]),
+                    other: Tilemap::from_rows([other]),
+                },
+            )
+    }
+}
+
+#[test]
+fn tuning_and_unloaded_maps_keep_the_image_but_a_loaded_solid_change_reenters() -> thrum::Result {
+    use thrum::__library_load_scope as load;
+    let (handoff, digest) = load(|| -> thrum::Result<_> {
+        let mut current = coast::game(1, "#   ", "#   ", 1).start()?;
+        current.step_ticks(18)?;
+        Ok((current.__take_reload_handoff()?, current.digest()))
+    })?;
+    let (mut kept, installed, why, _, _) =
+        load(|| coast::game(2, "# @ ", "##  ", 1).__start_for_reload(&handoff))?;
+    assert!(installed, "{why:?}");
+    assert_eq!(kept.committed_tick(), 18);
+    assert_eq!(kept.digest(), digest);
+    assert_eq!(kept.content(coast::CHART)?.drift, 2);
+    kept.step()?;
+    let handoff = kept.__take_reload_handoff()?;
+    for (map, size) in [("# @#", 1), (" #@ ", 1), ("# @ ", 2)] {
+        let (mut fresh, installed, why, _, _) =
+            load(|| coast::game(2, map, "##  ", size).__start_for_reload(&handoff))?;
+        assert!(!installed);
+        let why = why.expect("map diagnostic");
+        assert!(
+            why.contains("coast") && why.contains("solid layout"),
+            "{why}"
+        );
+        assert_eq!(fresh.committed_tick(), 0);
+        fresh.step()?;
+        assert_eq!(fresh.committed_tick(), 1);
+    }
+    Ok(())
+}
+
+#[test]
+fn refused_chart_leaves_the_authority_available_for_a_corrected_record() -> thrum::Result {
+    use thrum::__library_load_scope as load;
+    const BASE: &str = r##"{"assets/content/charts/sound.ron":"Chart(drift: 1, coast: [\"#   \"], other: [\"    \"])"}"##;
+    const BAD: &str = r##"{"assets/content/charts/sound.ron":"Chart(drift: \"broken\", coast: [\"#   \"], other: [\"    \"])"}"##;
+    const EDIT: &str = r##"{"assets/content/charts/sound.ron":"Chart(drift: 2, coast: [\"#   \"], other: [\"    \"])"}"##;
+
+    let mut live = load(|| coast::packed(BASE).test())?;
+    live.step_ticks(18)?;
+    let handoff = live.__take_reload_handoff()?;
+    let digest = live.digest();
+    let Err(why) = load(|| coast::packed(BAD).__start_for_reload(&handoff)) else {
+        panic!("ill-typed tuning was installed")
+    };
+    assert_eq!(why.code(), "T0601");
+    assert!(why.to_string().contains("charts/sound.ron"));
+    assert_eq!(live.committed_tick(), 18);
+    assert_eq!(live.digest(), digest);
+    assert_eq!(live.content(coast::CHART)?.drift, 1);
+    let (mut candidate, kept, reason, _, _) =
+        load(|| coast::packed(EDIT).__start_for_reload(&handoff))?;
+    assert!(kept, "{reason:?}");
+    assert_eq!(candidate.committed_tick(), 18);
+    assert_eq!(candidate.content(coast::CHART)?.drift, 2);
+    candidate.start_recording()?;
+    candidate.step()?;
+    let recording = candidate.finish_recording().expect("new recording");
+    let replay = load(|| coast::packed(EDIT).play_run(recording))?;
+    assert_eq!(replay.committed_tick(), 19);
+    assert_eq!(replay.digest(), candidate.digest());
+    Ok(())
+}

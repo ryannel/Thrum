@@ -8963,6 +8963,12 @@ stay intact across four rungs:
    validation call before handoff, eliminating `probe::build` (`--cfg=thrum_rules_probe` plus `rules-entry`)
    from the reload loop so the game crate compiles once instead of twice. On failure, the candidate is
    discarded and the live game continues uninterrupted at its current tick.
+   A level-map ID alone survives a change to the cells it names. On a real edit this let the
+   candidate replace collision under a kept world. The development image records a per-map digest
+   of the solid cells in the loaded level recipe, including their world centres, size, layer and
+   one-way flags. Compare these against the candidate during image decoding, before installation.
+   Cosmetic glyphs, unloaded maps and tuning leave this check unchanged. The field is optional on
+   older images and does not change the D1 encoding of the world.
 5. **Shader hooks in `crates/thrum`.** A game declares `pub const TINT: ShaderAsset = ShaderAsset::new("tint");`
    (resolving `assets/tint.wgsl` in the catalog) and attaches `scene.shader(art::TINT)`. In 2D scenes (built in
    WP90), the file defines `fn shade_sprite(sample: SpriteSample) -> vec4<f32>` over
@@ -9043,6 +9049,13 @@ rule-set identity, world digest or `SESSION` wire packets:
   in place of a saved recording. It finds the same loopback address as `thrum tools`, reads through the MCP
   attach path, then runs the same private replay. A prior CLI required a file even though an MCP peer
   already had the retained inputs. Sharing attachment preserves the active instance and its tools marker.
+  The live range covers two segments. Each rotates at 4,096 commits or 65,536 screen observations.
+  `status` reports its inclusive endpoints and the current segment's start or image root. An image
+  holds the world, while the submitted menu and held contacts come from the prior screen events.
+  A probe just after rotation picked the first button after the second was submitted. For queries
+  in the new segment, include the preceding retained run when it has screen events. Join only on
+  demand, leaving both live segments and any file writer alone. Earlier screen history expires with
+  the older segment. Use a file recording from launch when a query needs that history.
 
 ### Replay to `T - 1` and single-tick instrumentation at `T`
 

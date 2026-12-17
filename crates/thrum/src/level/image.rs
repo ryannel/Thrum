@@ -6,6 +6,38 @@ use super::{Catalog, LevelPiece, Piece, Recipe, SolidPiece};
 use crate::{Data, data::DataReader};
 
 impl Recipe {
+    /// Identity of the collision geometry the live recipe actually uses.
+    /// Tuning, cosmetic glyphs and unloaded maps never force a scene entry.
+    pub(crate) fn solid_layouts(
+        &self,
+        tiles: &crate::Tileset,
+        content: &Catalog,
+    ) -> std::collections::BTreeMap<u128, u64> {
+        let mut layouts = std::collections::BTreeMap::new();
+        for piece in &self.pieces {
+            let SolidPiece::Map(key, _) = piece.solid else {
+                continue;
+            };
+            let Some(map) = content.tiles.get(&key) else {
+                continue;
+            };
+            layouts.entry(key).or_insert_with(|| {
+                let mut digest = thrum_core::profile::Digest::default();
+                let mut sink = crate::data::DataWriter::new(&mut digest);
+                for (cell, glyph) in map.cells() {
+                    if let Some((layer, one_way)) = tiles.glyphs.get(&glyph).and_then(|g| g.solid) {
+                        (map.centre(cell) * tiles.size).write(&mut sink);
+                        tiles.size.write(&mut sink);
+                        layer.write(&mut sink);
+                        one_way.write(&mut sink);
+                    }
+                }
+                digest.finish()
+            });
+        }
+        layouts
+    }
+
     pub(crate) fn rebuild(
         &self,
         tiles: &crate::Tileset,

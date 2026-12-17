@@ -294,6 +294,8 @@ fn compare_prefabs(old: &[PrefabShape], new: &[PrefabShape]) -> Option<String> {
 pub(crate) struct ReloadImage {
     pub(crate) tick: u64,
     pub(crate) shape: WorldShape,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    solid_layouts: BTreeMap<u128, u64>,
     pub(crate) bytes: Vec<u8>,
 }
 
@@ -330,6 +332,34 @@ pub(crate) struct ReloadOutcome {
     pub(crate) setting_clamps: Vec<SettingClamp>,
 }
 
+fn solid_layouts(state: &State, program: &Program) -> BTreeMap<u128, u64> {
+    state
+        .level
+        .solid_layouts(program.level(state.scene).0, &program.content)
+}
+
+fn check_layouts(
+    image: &ReloadImage,
+    state: &State,
+    program: &Program,
+) -> std::result::Result<(), StateDecodeError> {
+    if !image.solid_layouts.is_empty() {
+        let layouts = solid_layouts(state, program);
+        for (key, hash) in &image.solid_layouts {
+            if layouts.get(key) != Some(hash) {
+                let name = image
+                    .shape
+                    .level_maps
+                    .get(key)
+                    .map_or("unknown map", String::as_str);
+                crate::data::record_image_issue(format!("map '{name}' changed its solid layout"));
+                return Err(StateDecodeError::Invalid);
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn restore_reload_image(
     runtime: &mut GameRuntime<Authority>,
     authority: &Authority,
@@ -354,7 +384,16 @@ pub(super) fn restore_reload_image(
                     if tick != image.tick {
                         return Err(StateDecodeError::Invalid);
                     }
-                    State::read_image(reader, &authority.program, &authority.state, tick, capacity)
+                    let state = State::read_image(
+                        reader,
+                        &authority.program,
+                        &authority.state,
+                        tick,
+                        capacity,
+                    )?;
+                    // Reject before the runtime commits the decoded image.
+                    check_layouts(image, &state, &authority.program)?;
+                    Ok(state)
                 },
             )
         })
@@ -436,6 +475,7 @@ impl TestGame {
             image: ReloadImage {
                 tick: self.runtime.tick(),
                 shape,
+                solid_layouts: solid_layouts(&self.authority.state, &self.authority.program),
                 bytes,
             },
             restart,

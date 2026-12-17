@@ -38,6 +38,15 @@ retains recent input automatically. Call `trace_input` with
 folder, `thrum trace --live --tick 42` connects to the same loopback server as
 `thrum tools`. It reads the retained recording, detaches when finished and
 leaves the game running. It uses the running game's target by default.
+
+Read `recording.first_tick` and `recording.latest_tick` in `status` for the
+inclusive range. It is empty until a tick commits. The session keeps the
+current segment and its predecessor. Each segment ends at 4,096 ticks or
+65,536 screen observations, whichever comes first. A world reload starts
+a new range. The image itself is the starting state, so trace the next
+committed tick. Save a recording from launch with `--record` if you need a
+longer history, including screen interactions before the retained range.
+
 To trace a saved run, add `"recording": "roof.thrum-rec"` or use the command line in the game
 folder.
 

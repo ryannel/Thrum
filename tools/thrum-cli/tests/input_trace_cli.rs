@@ -306,3 +306,40 @@ fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
             .starts_with(".trace-")
     }));
 }
+
+#[test]
+fn live_buffer_starts_at_a_kept_image_and_reports_only_later_ticks() {
+    let mut game = Game::start(true, Some(Path::new("--retain-reload")));
+    game.request(json!({"request":"pause"}));
+    game.request(json!({"request":"step","ticks":4}));
+    let before = game.request(json!({"request":"status"}));
+    assert_eq!(before["result"]["recording"]["root"], "image");
+    let run = export(&mut game, 12);
+    assert_eq!(run["image"]["tick"], 11);
+    assert_eq!(run["ticks"][0]["tick"], 12);
+    assert_eq!(run, export(&mut game, before["tick"].as_u64().unwrap()));
+    let old = game.exchange(json!({"request":"trace_recording","tick":11,"offset":0}));
+    assert_eq!(old["error_code"], "T0901");
+    assert_eq!(
+        before["result"],
+        game.request(json!({"request":"status"}))["result"]
+    );
+}
+
+#[test]
+fn live_buffer_retains_the_last_segment_at_image_rollover() {
+    let mut game = Game::start(true, Some(Path::new("--retain-inputs")));
+    game.request(json!({"request":"pause"}));
+    for _ in 0..35 {
+        game.request(json!({"request":"step","ticks":120}));
+    }
+    let status = game.request(json!({"request":"status"}));
+    assert_eq!(status["result"]["recording"]["first_tick"], 1);
+    assert_eq!(status["result"]["recording"]["latest_tick"], status["tick"]);
+    let prior = export(&mut game, 4096);
+    assert_eq!(prior["ticks"].as_array().unwrap().len(), 4096);
+    let next = export(&mut game, 4097);
+    assert_eq!(next["image"]["tick"], 4096);
+    assert_eq!(next["initial_digest"], prior["ticks"][4095]["digest"]);
+    assert_eq!(next, export(&mut game, 4201));
+}

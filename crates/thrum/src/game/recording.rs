@@ -90,7 +90,7 @@ impl Start {
 /// ```
 pub struct Recording(RecordedRun);
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct RecordedRun {
     format: u32,
     rules: String,
@@ -113,13 +113,13 @@ impl RecordedRun {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct RecordedPlayer(#[serde(with = "crate::player::RecordingPlayer")] Player);
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct RecordedOffer(#[serde(with = "crate::input::offer::RecordingOffer")] crate::OfferId);
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Committed {
     tick: u64,
     digest: u64,
@@ -128,7 +128,7 @@ struct Committed {
     screen_events: Vec<super::screen_events::Observation>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Portable {
     name: String,
     schema: u128,
@@ -174,7 +174,7 @@ pub(crate) enum DevEdit {
     },
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Input {
     frames: [crate::input::frame::RecordedFrame; SEAT_COUNT],
     pause: Option<bool>,

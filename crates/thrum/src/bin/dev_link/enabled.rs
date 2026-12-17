@@ -3,8 +3,10 @@
 mod fixture;
 
 fn main() -> thrum::Result {
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--retain-inputs")) {
-        return retained();
+    match std::env::args().nth(1).as_deref() {
+        Some("--retain-inputs") => return retained(false),
+        Some("--retain-reload") => return retained(true),
+        _ => {}
     }
     fixture::run(
         |game| {
@@ -24,22 +26,31 @@ fn main() -> thrum::Result {
     )
 }
 
-fn retained() -> thrum::Result {
+fn retained(reload: bool) -> thrum::Result {
     use std::io::Write as _;
     use thrum::{Game, RulesModule, Scene};
     let address = std::env::var("THRUM_DEV_LINK").expect("fixture address");
-    let mut game = Game::new("Solo trace")
-        .add(RulesModule::declared(
-            module_path!(),
-            "crate::fixture",
-            Some("fixture"),
-            None,
-            (None, None, "it", None),
-        ))
-        .prefab(fixture::ENEMY, ())
-        .prefab(fixture::CRATE, ())
-        .scene(|_: &mut Scene| {})
-        .test()?;
+    let build = || {
+        Game::new("Solo trace")
+            .add(RulesModule::declared(
+                module_path!(),
+                "crate::fixture",
+                Some("fixture"),
+                None,
+                (None, None, "it", None),
+            ))
+            .prefab(fixture::ENEMY, ())
+            .prefab(fixture::CRATE, ())
+            .scene(|_: &mut Scene| {})
+    };
+    let mut game = build().test()?;
+    if reload {
+        game.step_ticks(11)?;
+        let image = game.__take_reload_handoff()?;
+        let (restored, kept, diagnostic, _, _) = build().__start_for_reload(&image)?;
+        assert!(kept, "{diagnostic:?}");
+        game = restored;
+    }
     game.__dev_connect(address.parse().expect("fixture listener"))?;
     writeln!(
         std::io::stdout().lock(),
