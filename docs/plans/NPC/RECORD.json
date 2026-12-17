@@ -500,7 +500,44 @@
     },
     "WP5": {
       "definitions": "76f9f89001949c4c12cd0210b2fcdde603bf3b3355a1b6eb42d6ddb4df964e47",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "2c3944f174bd28726f0f57a334a266490b231bc8",
+          "review": ".orchestrate/evidence/NPC/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass",
+            "WP5.4": "pass",
+            "WP5.5": "pass",
+            "WP5.6": "pass",
+            "WP5.7": "fail",
+            "WP5.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Valley herd sights the walker uphill before he reaches the boulders, southern animals sprint toward and into the oncoming walker to reach northern-only rally spots, and three southern stragglers linger beside him instead of fleeing with the group",
+              "item": "WP5.7",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails on `WP5.7` while passing its seven engine and three-target determinism items (`WP5.1`\u2013`WP5.6`, `WP5.8`). The `thrum-npc` sense pass, ray allowance, percept memory, custom sense callback, and `watch` conformance trace behave deterministically across Mac Metal, Chrome WebGPU, and the iPhone simulator. However, in the proving ground's valley (`WP5.7`), the herd sights the walker uphill at the forest edge before any boulder occludes him, the southern third of the herd sprints directly toward and into the oncoming walker to reach northern-only rally places, and three southern animals linger on the southern bank beside him instead of fleeing away with the herd.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "medium",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 28925537,
+            "output": 154570,
+            "turns": 1
+          },
+          "at": "2026-12-17T02:33:27Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of NPC at .orchestrate/evidence/NPC/design-review.md asked for changes, with its 1 Must Fix findings.",
