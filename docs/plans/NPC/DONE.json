@@ -467,7 +467,7 @@
           "id": "WP13.1",
           "statement": "At tick 1200 the recorded bank calls deer 7. Recorded and parallel runs each change one rewind and drop at least one claim. The straight run has neither event. All three reproduce the existing 1,800 corrected digests on the current draw.",
           "check": "cargo nextest run --locked --offline -p npc-run --test it -E 'test(/^bank::/)' --no-tests=fail",
-          "ask": "Does the bank diff change only the mistaken call\u2019s recipient from slot 6 to slot 7 in examples/herd-3d/src/bank_trace.rs, leaving the corrected input, rules, witness counts, assertions and retained digests untouched?",
+          "ask": "Does the bank diff change only the mistaken call’s recipient from slot 6 to slot 7 in examples/herd-3d/src/bank_trace.rs, leaving the corrected input, rules, witness counts, assertions and retained digests untouched?",
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/NPC/WP13/nextest.log",
@@ -1672,8 +1672,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "1560c57bb: 6/6 tier_work tests pass, incl. pass-level second-fall tests (game itinerary re-anchored where the character is, matching tick-by-tick stepping at every interval and both wakes, no jump; adopted route replaced by the host's current route and dropped on waking); both fail on the pre-fix tiers.rs (.orchestrate/evidence/NPC/WP6/tier_work.log; ask: .orchestrate/evidence/NPC/WP6/notes.md).",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
@@ -1701,8 +1701,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "1560c57bb: 3 range tests + Mac release/debug straight/rewind/parallel reproduce the 160 re-retained digests; changed-digest control names tick 100; witness steps each itinerary by the scene's own walker from the spell's start: 1950 Dormant places and 130 wakes (4 after a second fall) match, controls fail with 454/615 mismatches (.orchestrate/evidence/NPC/WP6/WP6.3-mac.log, .orchestrate/evidence/NPC/WP6/WP6.3-witness-controls.log).",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
@@ -1731,7 +1731,7 @@
           ],
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": "451829a67: Chrome Wasm release reproduces all 160 retained range digests bit for bit (rewind & straight, timeline_sha256 2138de07c574ea4c799cc4b6530929930755c105b9cafd9d697a2ae8792e0e92) (.orchestrate/evidence/NPC/WP6/WP6.4.log).",
+          "evidence": "1560c57bb: Chrome Wasm release reproduces all 160 retained range digests bit for bit (rewind & straight, timeline_sha256 f8bd5c8d5de98d819ab866bf026917eeaff389dded688b54d2cb75f9e19b0aae) (.orchestrate/evidence/NPC/WP6/WP6.4.log).",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
@@ -1760,7 +1760,7 @@
           ],
           "target": "ios-sim",
           "builder_result": "pass",
-          "evidence": "451829a67: iPhone simulator release reproduces all 160 retained range digests bit for bit (rewind & straight, function only, timeline_sha256 2138de07c574ea4c799cc4b6530929930755c105b9cafd9d697a2ae8792e0e92) (.orchestrate/evidence/NPC/WP6/WP6.5.log).",
+          "evidence": "1560c57bb: iPhone simulator release reproduces all 160 retained range digests bit for bit (rewind & straight, function only, timeline_sha256 f8bd5c8d5de98d819ab866bf026917eeaff389dded688b54d2cb75f9e19b0aae) (.orchestrate/evidence/NPC/WP6/WP6.5.log).",
           "verdict": "pass",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
@@ -1804,8 +1804,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "1560c57bb: 4/4 tier_routines tests pass, incl. second_goto_after_an_earlier_dormant_spell_follows_its_own_route (second go-to falls Dormant after an earlier spell, follows the host's new route, arrives and succeeds on waking); fails on the pre-fix tiers.rs by walking back to route A's end (.orchestrate/evidence/NPC/WP6/tier_routines.log).",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
@@ -2232,7 +2232,7 @@
       "name": "Thousands of distant birds, fish or insects that no rule reads swarm on the GPU",
       "status": "parked",
       "park_reason": "It waits for a scene that asks for an ambient swarm, as track 10 says: reopen it when one does. The owner approved the game AI design on 10 December 2026, so nothing else holds it.",
-      "quality_bar": "The swarm moves as a school does in ABZ\u00db, whose fish are the technique followed here: one shifting body with density that travels through it, made of individuals out of step with each other. In the valley's sky it sits as a distant flock does in Red Dead Redemption 2. Judged in words against the inspection list.",
+      "quality_bar": "The swarm moves as a school does in ABZÛ, whose fish are the technique followed here: one shifting body with density that travels through it, made of individuals out of step with each other. In the valley's sky it sits as a distant flock does in Red Dead Redemption 2. Judged in words against the inspection list.",
       "items": [
         {
           "id": "WP9.1",
