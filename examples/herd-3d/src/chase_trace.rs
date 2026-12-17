@@ -73,14 +73,22 @@ pub struct ChaseResult {
     pub guards: u32,
     /// Steps that failed with `FailReason::Lost`.
     pub lost_steps: u64,
+    /// Guard 0 steps that failed with `FailReason::Lost`.
+    pub guard0_lost_steps: u64,
     /// Searches begun within arrival distance of a lost target's last known place.
     pub search_from_last_known: u64,
+    /// Guard 0 searches begun within arrival distance of its lost target's last known place.
+    pub guard0_search_from_last_known: u64,
     /// Guards that set out for a told place.
     pub set_out_for_told: u64,
     /// Guards that set out for a percept of a place.
     pub set_out_for_place: u64,
     /// Told percepts refused because the hearer's own was newer.
     pub told_refused: u64,
+    /// Investigate routines that completed as `Ending::Succeeded` (post-`ForgetTarget`).
+    pub investigate_succeeded: u64,
+    /// Investigate routines that were interrupted (must be zero).
+    pub investigate_interrupted: u64,
     /// Ticks where a guard on go-to or pursue about a percept had a steering target other than
     /// that percept's place (must be zero).
     pub wrong_steering_target_ticks: u64,
@@ -166,10 +174,14 @@ pub fn run_chase(straight: bool, parallel: bool) -> ChaseResult {
     };
     for obs in &observations {
         result.lost_steps += obs.lost_steps;
+        result.guard0_lost_steps += obs.guard0_lost_steps;
         result.search_from_last_known += obs.search_from_last_known;
+        result.guard0_search_from_last_known += obs.guard0_search_from_last_known;
         result.set_out_for_told += obs.set_out_for_told;
         result.set_out_for_place += obs.set_out_for_place;
         result.told_refused += obs.told_refused;
+        result.investigate_succeeded += obs.investigate_succeeded;
+        result.investigate_interrupted += obs.investigate_interrupted;
         result.wrong_steering_target_ticks += obs.wrong_steering_target_ticks;
         result.parallel_jobs += obs.parallel_jobs;
     }

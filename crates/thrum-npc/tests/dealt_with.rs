@@ -437,3 +437,195 @@ fn routine_ended_carries_percept_identity_and_place_for_succeeded_and_lost() {
     assert_eq!(outbox.ended[0].about.percept_id(), Some(pid2));
     assert_eq!(outbox.ended[0].about_place, Some(place2));
 }
+
+#[test]
+fn forget_target_survives_think_passes_through_remaining_steps() {
+    const OPT_IDLE: OptionId = OptionId(1);
+    let mut routines = RoutineSet::<(), (), Empty, Empty, ()>::new();
+    routines
+        .declare(Routine::for_option(
+            OPT_CHECK,
+            "check disturbance",
+            vec![
+                Step::new("forget target", StepKind::ForgetTarget),
+                Step::new(
+                    "go to kept place",
+                    StepKind::GoTo {
+                        target: GoTarget::About,
+                        arrival: N::literal(0.5),
+                        pace: None,
+                        filter: None,
+                        succeed_when_gone: false,
+                    },
+                ),
+                Step::new(
+                    "look about",
+                    StepKind::Wait {
+                        duration: Arg::Value(4),
+                    },
+                ),
+            ],
+        ))
+        .expect("routine");
+
+    let config = MemoryConfig::new(8, 100);
+    let spots = Spots::new();
+    let walker = Entity(10);
+    let place = v(3, 0, 0);
+    let lookup = |_: Entity| Some(v(99, 0, 99));
+
+    for (cadence_n, offer_idle) in [(1, true), (1, false), (2, true), (2, false)] {
+        let mut memory = Memory::new();
+        let pid = memory
+            .note(
+                PerceptNote {
+                    subject: Some(walker),
+                    place,
+                    tick: 1,
+                    sense: SenseKind::Sight,
+                    strength: N::ONE,
+                    think_now: None,
+                },
+                &config,
+                None,
+            )
+            .expect("note");
+
+        let mind = Mind {
+            cadence: Cadence::every(cadence_n).expect("cadence"),
+            commitment: Commitment {
+                bonus: N::ZERO,
+                stay: 0,
+            },
+            events: &[],
+        };
+        let mut counter = ThinkCounter::default();
+        let mut choice = counter.join(0);
+        let mut cursor = Cursor::<Empty, Empty>::new();
+        let mut wants = CharacterWants::default();
+        let mut scoring = Scoring::default();
+        let mut pos = v(0, 0, 0);
+        let mut ended_at = None;
+
+        for tick in 0..=20 {
+            think_with_routine_and_memory(
+                Entity(0),
+                &routines,
+                (&mut choice, &mut cursor),
+                (None, Some(&memory)),
+                tick,
+                &mind,
+                &mut scoring,
+                |_, s| {
+                    if offer_idle {
+                        let _ = s.score(OPT_IDLE).by(
+                            "idle",
+                            N::literal(0.2),
+                            thrum_npc::Curve::plain(),
+                        );
+                    }
+                    for p in memory.percepts() {
+                        let _ = s.score(OPT_CHECK).about(About::from_percept(p)).by(
+                            "check",
+                            N::literal(0.8),
+                            thrum_npc::Curve::plain(),
+                        );
+                    }
+                },
+                None,
+            );
+
+            let mut outbox = ActOutbox::default();
+            let input = ActInput {
+                character: Entity(0),
+                position: pos,
+                tick,
+                dt: dt(),
+                seed: tick,
+                route_status: RouteStatus::None,
+                spots: &spots,
+                world: &(),
+                entity_place: &lookup,
+            };
+            act_character(
+                &routines,
+                &input,
+                &mut ActState::new(&mut cursor, &mut wants, &mut (), &mut outbox)
+                    .with_choice(&mut choice)
+                    .with_memory(&mut memory),
+            );
+
+            if tick == 0 {
+                assert!(
+                    memory.by_id(pid).is_none(),
+                    "percept must be removed on tick 0"
+                );
+            }
+
+            if !outbox.ended.is_empty() {
+                assert_eq!(outbox.ended.len(), 1);
+                assert_eq!(
+                    outbox.ended[0].ending,
+                    Ending::Succeeded,
+                    "cadence={cadence_n} offer_idle={offer_idle}: must finish without interrupt"
+                );
+                assert_eq!(outbox.ended[0].about, About::percept(pid, place));
+                assert_eq!(outbox.ended[0].about_place, Some(place));
+                assert_eq!(choice.wake, Some(Wake::Done));
+                assert!(cursor.last_failure.is_none());
+                ended_at = Some(tick);
+                break;
+            }
+
+            if let Some(st) = wants.steering() {
+                assert_eq!(
+                    st.want,
+                    Want::Seek(place),
+                    "must steer to kept place, never true place"
+                );
+                pos.x = pos.x + N::literal(0.5);
+            }
+        }
+
+        let finish_tick = ended_at.expect("routine must finish within 20 ticks");
+        assert!(
+            (pos - place).length() <= N::literal(0.5),
+            "must have arrived at kept place before succeeding"
+        );
+
+        // Next scoring after completion offers no candidate for the forgotten percept.
+        let mut percept_candidates = 0;
+        think_with_routine_and_memory(
+            Entity(0),
+            &routines,
+            (&mut choice, &mut cursor),
+            (None, Some(&memory)),
+            finish_tick + 1,
+            &mind,
+            &mut scoring,
+            |view, s| {
+                assert!(view.last_failure.is_none());
+                if offer_idle {
+                    let _ =
+                        s.score(OPT_IDLE)
+                            .by("idle", N::literal(0.2), thrum_npc::Curve::plain());
+                }
+                for p in memory.percepts() {
+                    percept_candidates += 1;
+                    let _ = s.score(OPT_CHECK).about(About::from_percept(p)).by(
+                        "check",
+                        N::literal(0.8),
+                        thrum_npc::Curve::plain(),
+                    );
+                }
+            },
+            None,
+        );
+        assert_eq!(percept_candidates, 0);
+        if offer_idle {
+            assert_eq!(choice.option, Some(OPT_IDLE));
+        } else {
+            assert_eq!(choice.option, None);
+        }
+    }
+}

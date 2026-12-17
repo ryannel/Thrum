@@ -1530,8 +1530,8 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP12/WP12.3-tests.log; .orchestrate/evidence/NPC/WP12/chase-mac-metal.json; .orchestrate/evidence/NPC/WP12/notes.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP12-review.md"
         },
@@ -1610,8 +1610,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/NPC/WP12/WP12.6.log; .orchestrate/evidence/NPC/WP12/notes.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/NPC/WP12-review.md"
         }

@@ -730,7 +730,10 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
         );
     } else if let Some(ch) = state.choice.as_deref() {
         let should_interrupt = state.cursor.active.as_ref().is_some_and(|active| {
-            !active.rule_started && !state.cursor.step_holding_choice && choice_differs(ch, active)
+            !active.rule_started
+                && !active.target_forgotten
+                && !state.cursor.step_holding_choice
+                && choice_differs(ch, active)
         });
         if should_interrupt {
             let exit = end_whole_routine(routines, input, state, Ending::Interrupted, false);
@@ -747,6 +750,7 @@ pub fn act_character<Ctx, Char, State, Val, Evt>(
             }
         } else if let Some(active) = state.cursor.active.as_mut()
             && !active.rule_started
+            && !choice_differs(ch, active)
             && matches!(ch.about, About::Point { .. })
         {
             // A point that moved between two scorings is the same candidate: update the target

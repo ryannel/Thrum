@@ -3788,6 +3788,7 @@ thrum-npc::it	telling::make_a_noise_step_tells_target_or_nothing_when_no_percept
 thrum-npc::it	dealt_with::forget_target_removes_percept_carries_on_and_succeeds_without_failure	cpu	workspace	crates/thrum-npc/tests/dealt_with.rs
 thrum-npc::it	dealt_with::forget_target_on_entity_and_point_succeeds_and_changes_nothing	cpu	workspace	crates/thrum-npc/tests/dealt_with.rs
 thrum-npc::it	dealt_with::routine_ended_carries_percept_identity_and_place_for_succeeded_and_lost	cpu	workspace	crates/thrum-npc/tests/dealt_with.rs
+thrum-npc::it	dealt_with::forget_target_survives_think_passes_through_remaining_steps	cpu	workspace	crates/thrum-npc/tests/dealt_with.rs
 npc-run::it	chase::recorded_chase_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/chase.rs
 npc-run::it	chase::straight_chase_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/chase.rs
 npc-run::it	chase::parallel_chase_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/chase.rs

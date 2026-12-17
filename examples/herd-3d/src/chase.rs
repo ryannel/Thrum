@@ -428,10 +428,14 @@ impl StateDecode for SharedState {
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Observations {
     pub lost_steps: u64,
+    pub guard0_lost_steps: u64,
     pub search_from_last_known: u64,
+    pub guard0_search_from_last_known: u64,
     pub set_out_for_told: u64,
     pub set_out_for_place: u64,
     pub told_refused: u64,
+    pub investigate_succeeded: u64,
+    pub investigate_interrupted: u64,
     pub wrong_steering_target_ticks: u64,
     pub parallel_jobs: usize,
 }
@@ -615,21 +619,9 @@ impl Scene {
                 tick,
                 &self.mind,
                 &mut scoring,
-                |view, s| {
+                |_, s| {
                     let _ = s.score(OPT_IDLE).by("base", N::ONE / n(5), Curve::plain());
                     if let Some(lp) = lost_place {
-                        let _ = s
-                            .score(OPT_SEARCH)
-                            .about(About::Point {
-                                order: 0,
-                                place: lp,
-                            })
-                            .by("search", n(9) / n(10), Curve::plain());
-                    } else if let Some(fail) = view.last_failure
-                        && fail.option == OPT_CHASE
-                        && fail.reason == Some(FailReason::Lost)
-                    {
-                        let lp = mem.of(CHASE_WALKER).map_or(guard_pos, |p| p.place);
                         let _ = s
                             .score(OPT_SEARCH)
                             .about(About::Point {
@@ -677,6 +669,9 @@ impl Scene {
                 let horiz = V::new(guard_pos.x - lp.x, N::ZERO, guard_pos.z - lp.z).length();
                 if horiz <= arrival_dist() {
                     observations.search_from_last_known += 1;
+                    if i == 0 {
+                        observations.guard0_search_from_last_known += 1;
+                    }
                 }
             }
             if ran
@@ -754,14 +749,28 @@ impl Scene {
             });
         }
 
-        // Count lost steps & record lost place for OPT_SEARCH; clear lost_place once search ends.
+        // Count lost steps & record lost place for OPT_SEARCH; forget the lost percept so the
+        // guard does not loop back into OPT_CHASE/OPT_INVESTIGATE after searching. Clear
+        // lost_place once search ends.
         for ev in &outbox.ended {
             let idx = ev.character.0 as usize;
             if ev.ending == Ending::Failed(FailReason::Lost) {
                 candidate.observations.lost_steps += 1;
+                if idx == 0 {
+                    candidate.observations.guard0_lost_steps += 1;
+                }
                 next.lost_places[idx] = ev.about_place;
+                if let Some(pid) = ev.about.percept_id() {
+                    next.memories[idx].forget_id(pid);
+                }
             } else if ev.routine == RoutineId::Option(OPT_SEARCH) {
                 next.lost_places[idx] = None;
+            } else if ev.routine == RoutineId::Option(OPT_INVESTIGATE) {
+                if ev.ending == Ending::Succeeded {
+                    candidate.observations.investigate_succeeded += 1;
+                } else if ev.ending == Ending::Interrupted {
+                    candidate.observations.investigate_interrupted += 1;
+                }
             }
         }
 
@@ -809,14 +818,14 @@ impl Scene {
                         position: V::new(quarry.position.x, N::ZERO, quarry.position.z),
                         velocity: V::new(quarry.velocity.x, N::ZERO, quarry.velocity.z),
                     };
-                    pursue(mover, q, horizon, limits.speed())
+                    pursue(mover, q, limits.speed(), horizon)
                 }
                 Some(Want::Arrive {
                     target,
                     deceleration,
                 }) => {
                     let d = V::new(target.x, N::ZERO, target.z);
-                    arrive(pos, d, deceleration, limits.speed(), dt())
+                    arrive(pos, d, limits.speed(), deceleration, dt())
                 }
                 _ => V::ZERO,
             };

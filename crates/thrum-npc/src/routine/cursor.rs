@@ -423,7 +423,11 @@ impl<State, Val> Cursor<State, Val> {
 
     /// Whether a routine or step currently holds the character's scored choice.
     pub fn holds_choice(&self) -> bool {
-        self.step_holding_choice || self.active.as_ref().is_some_and(|a| a.rule_started)
+        self.step_holding_choice
+            || self
+                .active
+                .as_ref()
+                .is_some_and(|a| a.rule_started || a.target_forgotten)
     }
 
     /// The running routine's ID, if any.

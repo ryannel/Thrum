@@ -24,17 +24,33 @@ fn check(straight: bool, parallel: bool) {
         "guard on go-to or pursue about a percept must steer to percept place"
     );
     assert!(result.lost_steps > 0, "a step failed as lost");
+    assert_eq!(
+        result.guard0_lost_steps, 1,
+        "Guard 0 loses the walker once at the corner"
+    );
     assert!(
         result.search_from_last_known > 0,
         "search begun within arrival distance of lost target's last known place"
     );
-    assert!(
-        result.set_out_for_told > 0,
-        "a guard set out for a told place"
+    assert_eq!(
+        result.guard0_search_from_last_known, 1,
+        "Guard 0 begins searching within arrival distance of the corner"
+    );
+    assert_eq!(
+        result.set_out_for_told, 1,
+        "Guard 1 sets out for the told place once without looping"
+    );
+    assert_eq!(
+        result.set_out_for_place, 1,
+        "Guard 2 sets out for the makerless noise place once"
     );
     assert!(
-        result.set_out_for_place > 0,
-        "a guard set out for a percept of a place"
+        result.investigate_succeeded > 0,
+        "Guard 2 completes investigate (ForgetTarget + look about) as Succeeded"
+    );
+    assert_eq!(
+        result.investigate_interrupted, 0,
+        "post-ForgetTarget steps must not be interrupted"
     );
     assert!(
         result.told_refused > 0,
