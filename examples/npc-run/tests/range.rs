@@ -25,10 +25,19 @@ fn check(straight: bool, parallel: bool) {
     assert!(result.moved_nearer > 0, "moved nearer");
     assert!(result.moved_farther > 0, "moved farther");
     assert!(result.woken_by_poi > 0, "woken by POI");
+    // Every wake and every Dormant place is checked against the itinerary stepped tick by tick
+    // from the start of the spell, wakes after a second fall included.
+    assert!(
+        result.woken_checked > result.woken_by_poi,
+        "rule wake checked"
+    );
+    assert!(result.woken_after_refall > 0, "woken after a second fall");
+    assert!(result.dormant_places_checked > 0, "Dormant places checked");
     assert_eq!(
         result.woken_at_itinerary_mismatch, 0,
         "woken at itinerary place"
     );
+    assert_eq!(result.dormant_place_mismatch, 0, "Dormant place");
     assert!(
         result.made_dormant_beside_poi_and_woken,
         "made dormant beside POI and woken by rule"

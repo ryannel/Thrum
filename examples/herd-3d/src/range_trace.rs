@@ -55,8 +55,17 @@ pub struct RangeResult {
     pub moved_farther: u64,
     /// Dormant characters woken by a point of interest.
     pub woken_by_poi: u64,
-    /// Woken-by-POI characters whose place did not match their itinerary.
+    /// Woken characters whose place did not match their itinerary stepped tick by tick from the
+    /// start of their spell.
     pub woken_at_itinerary_mismatch: u64,
+    /// Wakes (by a point of interest, a limit or a rule) whose place was checked.
+    pub woken_checked: u64,
+    /// Characters woken by a point of interest on their second or later Dormant spell.
+    pub woken_after_refall: u64,
+    /// Dormant places the tier pass gave that were checked against tick-by-tick stepping.
+    pub dormant_places_checked: u64,
+    /// Checked Dormant places that did not match.
+    pub dormant_place_mismatch: u64,
     /// Whether the sleeper was Dormant beside POI 0 and then woken by a rule.
     pub made_dormant_beside_poi_and_woken: bool,
     /// Scorings of the kept-awake chief beyond the outermost radius.
@@ -167,6 +176,10 @@ fn run_trace(straight: bool, parallel: bool, full_only: bool) -> RangeResult {
         result.moved_farther += obs.moved_farther;
         result.woken_by_poi += obs.woken_by_poi;
         result.woken_at_itinerary_mismatch += obs.woken_at_itinerary_mismatch;
+        result.woken_checked += obs.woken_checked;
+        result.woken_after_refall += obs.woken_after_refall;
+        result.dormant_places_checked += obs.dormant_places_checked;
+        result.dormant_place_mismatch += obs.dormant_place_mismatch;
         sleeper_dormant_beside_poi |= obs.sleeper_dormant_beside_poi;
         sleeper_woken_by_rule |= obs.sleeper_woken_by_rule;
         result.kept_awake_scored_beyond_far += obs.chief_scored_beyond_far;

@@ -556,3 +556,160 @@ fn goto_falls_dormant_adopts_route_and_succeeds_on_wake() {
         "GoTo must succeed upon waking at destination"
     );
 }
+
+/// Step one character through the tier pass with a point of interest at `poi` and the host's
+/// remaining `route`, writing any Dormant or waking place back to `pos`.
+fn tier_step(
+    pass: &mut TierPass,
+    state: &mut [TierState; 1],
+    pos: &mut thrum_sim3d::Vector3,
+    tick: u64,
+    poi: thrum_sim3d::Vector3,
+    route: &[thrum_sim3d::Vector3],
+) {
+    let inputs = [TierInput {
+        entity: Entity(0),
+        position: *pos,
+        number: 0,
+        remaining_path: route,
+        path_speed: if route.is_empty() { N::ZERO } else { n(5) },
+    }];
+    pass.update(
+        &tier_cfg(),
+        tt(tick, None),
+        &[poi],
+        &inputs,
+        state,
+        None,
+        executor(false),
+    )
+    .expect("tier pass");
+    if let Some(dp) = pass.dormant_places().first() {
+        *pos = dp.place;
+    }
+}
+
+#[test]
+fn second_goto_after_an_earlier_dormant_spell_follows_its_own_route() {
+    let cfg = tier_cfg();
+    let far = v(500, 0, 0);
+    let mut set: RoutineSet<(), CustomLog, Empty, Empty, ()> = RoutineSet::new();
+    let go = |name, x, z| {
+        Step::new(
+            name,
+            StepKind::GoTo {
+                target: GoTarget::Point(v(x, 0, z)),
+                arrival: N::ONE / n(2),
+                pace: None,
+                filter: None,
+                succeed_when_gone: false,
+            },
+        )
+    };
+    set.declare(Routine::for_option(
+        OptionId(0),
+        "two_errands",
+        vec![go("first", 20, 0), go("second", 20, -20)],
+    ))
+    .expect("declare");
+
+    let spots = Spots::new();
+    let mut state = [TierState::new()];
+    let mut cursor = Cursor::<Empty, Empty>::default();
+    let mut counter = ThinkCounter::default();
+    let mut choice = counter.join(0);
+    choice.hold(OptionId(0), About::Nothing, 1);
+    let mut wants = CharacterWants::default();
+    let mut log = CustomLog::default();
+    let mut outbox = ActOutbox::default();
+    let mut pass = TierPass::default();
+    let mut counts = TierCounts::default();
+    let mut pos = v(0, 0, 0);
+
+    let mut act = |tick: u64,
+                   pos: thrum_sim3d::Vector3,
+                   state: &[TierState; 1],
+                   outbox: &mut ActOutbox|
+     -> (bool, bool) {
+        outbox.clear();
+        let input = act_input(
+            Entity(0),
+            pos,
+            tick,
+            RouteStatus::default(),
+            &spots,
+            &(),
+            &no_entity,
+        );
+        let mut st =
+            ActState::new(&mut cursor, &mut wants, &mut log, outbox).with_choice(&mut choice);
+        act_character_tiered(
+            &set,
+            &input,
+            &mut st,
+            (state[0].tier(), &cfg, &mut counts),
+            0,
+            state[0].woke_this_tick,
+        );
+        let succeeded = outbox
+            .ended
+            .iter()
+            .any(|e| e.character == Entity(0) && e.ending == Ending::Succeeded);
+        (succeeded, cursor.active.is_some())
+    };
+
+    // First go to: Full on tick 1, falls Dormant on tick 2 with route A, wakes at its end on 45.
+    let route_a = [v(10, 0, 0), v(20, 0, 0)];
+    tier_step(&mut pass, &mut state, &mut pos, 1, v(0, 0, 0), &route_a);
+    assert!(!act(1, pos, &state, &mut outbox).0);
+    tier_step(&mut pass, &mut state, &mut pos, 2, far, &route_a);
+    assert_eq!(state[0].tier(), Tier::Dormant);
+    for tick in 3..=44 {
+        tier_step(&mut pass, &mut state, &mut pos, tick, far, &[]);
+    }
+    tier_step(&mut pass, &mut state, &mut pos, 45, v(20, 0, 0), &[]);
+    assert_eq!(state[0].tier(), Tier::Full);
+    assert!((pos - v(20, 0, 0)).length() <= N::ONE / n(1000));
+    // The first go to succeeds on waking; the second starts and the routine runs on.
+    assert_eq!(
+        act(45, pos, &state, &mut outbox),
+        (false, true),
+        "second go to running"
+    );
+    assert!(!state[0].has_itinerary(), "route A dropped on waking");
+
+    // Awake, the host walks it 5 units toward the second target.
+    for tick in 46..=55_u64 {
+        pos = pos + v(0, 0, -1) / n(2);
+        let poi = pos;
+        tier_step(&mut pass, &mut state, &mut pos, tick, poi, &[]);
+        assert!(!act(tick, pos, &state, &mut outbox).0);
+    }
+    let fell_at = pos;
+
+    // Second fall on tick 56 during the second go to: it takes route B, not route A's remains.
+    let route_b = [v(20, 0, -20)];
+    tier_step(&mut pass, &mut state, &mut pos, 56, far, &route_b);
+    assert_eq!(state[0].tier(), Tier::Dormant);
+    let mut previous = fell_at;
+    for tick in 57..=95 {
+        tier_step(&mut pass, &mut state, &mut pos, tick, far, &[]);
+        assert!(
+            pos.z <= previous.z,
+            "tick {tick}: walked back along route A to {pos:?}"
+        );
+        assert!((pos - fell_at).length() <= n(5) * N::ONE / n(10) * n(40));
+        previous = pos;
+    }
+    // 15 units at 0.5 a tick take 30 ticks; woken on tick 96 it has arrived and the step succeeds.
+    tier_step(&mut pass, &mut state, &mut pos, 96, v(20, 0, -20), &[]);
+    assert_eq!(state[0].tier(), Tier::Full);
+    assert!(
+        (pos - v(20, 0, -20)).length() <= N::ONE / n(1000),
+        "woke at {pos:?}"
+    );
+    assert!(
+        act(96, pos, &state, &mut outbox).0,
+        "second go to succeeded on waking"
+    );
+}

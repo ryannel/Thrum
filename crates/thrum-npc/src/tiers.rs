@@ -563,6 +563,8 @@ pub struct TierState {
     keep_awake: Option<KeepAwake>,
     force_dormant: Option<ForceDormant>,
     itinerary: Option<Itinerary>,
+    /// Whether `itinerary` was adopted from the host's remaining path rather than set by the game.
+    itinerary_adopted: bool,
     itinerary_cursor: ItineraryCursor,
     /// Held wanted velocity reused between steering intervals in Reduced and Far tiers.
     pub held_velocity: Vector3,
@@ -611,12 +613,73 @@ impl TierState {
     /// Attach or replace the character's itinerary, starting from `position` on `tick`.
     pub fn set_itinerary(&mut self, itinerary: Itinerary, position: Vector3, tick: u64) {
         self.itinerary = Some(itinerary);
+        self.itinerary_adopted = false;
         self.itinerary_cursor = ItineraryCursor::new(position, tick);
     }
 
     /// Remove the character's itinerary.
     pub fn clear_itinerary(&mut self) {
         self.itinerary = None;
+        self.itinerary_adopted = false;
+    }
+
+    /// Whether the held itinerary was adopted from the host's remaining path when the character
+    /// fell Dormant (it is dropped again when the character wakes).
+    pub const fn itinerary_adopted(&self) -> bool {
+        self.itinerary_adopted
+    }
+
+    /// Start the character's Dormant spell on `tick` from where it is now.
+    ///
+    /// An adopted route from an earlier spell is replaced by the host's current route, or dropped
+    /// when the host gives none. A game itinerary keeps the stop it is heading for, but its cursor is
+    /// re-anchored at `position` and `tick`, so the pass never resumes from a place the character
+    /// left while it was awake.
+    fn begin_dormant_spell(
+        &mut self,
+        position: Vector3,
+        tick: u64,
+        host_path: &[Vector3],
+        path_speed: Number,
+    ) {
+        if self.itinerary.is_none() || self.itinerary_adopted {
+            let adopted =
+                (!host_path.is_empty() && path_speed > Number::ZERO && path_speed.is_finite())
+                    .then(|| Itinerary::from_path(host_path, path_speed).ok())
+                    .flatten();
+            match adopted {
+                Some(it) => {
+                    self.set_itinerary(it, position, tick);
+                    self.itinerary_adopted = true;
+                }
+                None => {
+                    self.clear_itinerary();
+                    self.itinerary_cursor = ItineraryCursor::new(position, tick);
+                }
+            }
+            return;
+        }
+        let cursor = &mut self.itinerary_cursor;
+        if cursor.waiting
+            && let Some(stop) = self
+                .itinerary
+                .as_ref()
+                .and_then(|it| it.stops.get(cursor.stop as usize))
+            && stop.place != position
+        {
+            // It left the stop it was waiting at while awake: walk back to it and wait again.
+            cursor.waiting = false;
+            cursor.wait_remaining = 0;
+        }
+        cursor.position = position;
+        cursor.last_tick = tick;
+    }
+
+    /// Drop an adopted route when the character wakes: awake, the host's own path owns movement.
+    fn end_dormant_spell(&mut self) {
+        if self.itinerary_adopted {
+            self.clear_itinerary();
+        }
     }
 
     /// Current itinerary, if any.
@@ -671,6 +734,7 @@ impl TierState {
         }
         self.force_dormant = None;
         let place = self.evaluate_place(time.tick, time.dt, time.day_clock, fallback_position);
+        self.end_dormant_spell();
         let awake_tier = config.farthest_awake_enabled();
         self.tier = awake_tier;
         self.initialized = true;
@@ -726,6 +790,7 @@ impl StateEncode for TierState {
         encode_option(self.keep_awake.as_ref(), digest);
         encode_option(self.force_dormant.as_ref(), digest);
         encode_option(self.itinerary.as_ref(), digest);
+        self.itinerary_adopted.encode(digest);
         self.itinerary_cursor.encode(digest);
         itinerary::encode_vec3(self.held_velocity, digest);
         itinerary::encode_vec3(self.held_facing, digest);
@@ -749,6 +814,7 @@ impl StateDecode for TierState {
         let keep_awake = decode_option::<KeepAwake>(reader)?;
         let force_dormant = decode_option::<ForceDormant>(reader)?;
         let itinerary = decode_option::<Itinerary>(reader)?;
+        let itinerary_adopted = bool::decode(reader)?;
         let itinerary_cursor = ItineraryCursor::decode(reader)?;
         let held_velocity = itinerary::decode_vec3(reader)?;
         let held_facing = itinerary::decode_vec3(reader)?;
@@ -759,6 +825,7 @@ impl StateDecode for TierState {
             keep_awake,
             force_dormant,
             itinerary,
+            itinerary_adopted,
             itinerary_cursor,
             held_velocity,
             held_facing,
@@ -825,7 +892,8 @@ pub struct TierInput<'a> {
     /// Stagger number (typically `choice.number` or `entity.0`).
     pub number: u32,
     /// Optional remaining path points (current corner + rest of route) given by the host, adopted
-    /// as an itinerary if the character falls Dormant without one.
+    /// as the itinerary when the character falls Dormant without a game itinerary. An adopted
+    /// route lasts one Dormant spell: it is dropped on waking and replaced at the next fall.
     pub remaining_path: &'a [Vector3],
     /// Travel speed used if `remaining_path` is adopted as an itinerary.
     pub path_speed: Number,
@@ -1071,20 +1139,8 @@ fn eval_tier_row(
     // 4. Handle Dormant transitions and periodic itinerary updates.
     if new_tier == Tier::Dormant {
         if !was_initialized || prev_tier != Tier::Dormant {
-            // Fell Dormant (or started Dormant).
-            if state.itinerary.is_none()
-                && !row.adopted_path.is_empty()
-                && row.path_speed > Number::ZERO
-                && row.path_speed.is_finite()
-                && let Ok(it) = Itinerary::from_path(&row.adopted_path, row.path_speed)
-            {
-                state.set_itinerary(it, row.position, tick);
-            } else if state.itinerary.is_some() {
-                state.itinerary_cursor.last_tick = tick;
-                if !was_initialized {
-                    state.itinerary_cursor.position = row.position;
-                }
-            }
+            // Fell Dormant (or started Dormant): the spell starts from where it is now.
+            state.begin_dormant_spell(row.position, tick, &row.adopted_path, row.path_speed);
             if was_initialized && prev_tier != Tier::Dormant {
                 row.event = Some(TierEvent::FellDormant {
                     character: row.entity,
@@ -1105,6 +1161,7 @@ fn eval_tier_row(
     } else if was_initialized && prev_tier == Tier::Dormant {
         // Woke from Dormant.
         let place = state.evaluate_place(tick, dt, day_clock, row.position);
+        state.end_dormant_spell();
         let reason = if limit_ended {
             WakeReason::LimitEnded
         } else {

@@ -691,3 +691,234 @@ fn scoring_elapsed_ticks_grows_need_equally_in_all_four_tiers() {
         );
     }
 }
+
+/// One character driven through [`TierPass`] the way a host drives it: it writes every Dormant
+/// and waking place the pass gives back to the character's position.
+struct OneCharacter {
+    pass: TierPass,
+    states: [TierState; 1],
+    position: V,
+}
+
+impl OneCharacter {
+    fn new(state: TierState, position: V) -> Self {
+        Self {
+            pass: TierPass::default(),
+            states: [state],
+            position,
+        }
+    }
+
+    /// Step tick `tick` with one point of interest at `poi` and the host's `path`. Returns the
+    /// place the pass gave this tick, if any.
+    fn step(&mut self, tick: u64, poi: V, path: &[V]) -> Option<V> {
+        let inputs = [TierInput {
+            entity: Entity(7),
+            position: self.position,
+            number: 0,
+            remaining_path: path,
+            path_speed: if path.is_empty() { N::ZERO } else { n(5) },
+        }];
+        self.pass
+            .update(
+                &tier_cfg(),
+                tt(tick, None),
+                &[poi],
+                &inputs,
+                &mut self.states,
+                None,
+                executor(false),
+            )
+            .expect("tier pass");
+        let place = self.pass.dormant_places().first().map(|dp| dp.place);
+        if let Some(p) = place {
+            self.position = p;
+        }
+        place
+    }
+
+    fn tier(&self) -> Tier {
+        self.states[0].tier()
+    }
+
+    fn woke_place(&self) -> Option<V> {
+        self.pass.events().iter().find_map(|e| match *e {
+            TierEvent::Woke { place, .. } => Some(place),
+            TierEvent::FellDormant { .. } => None,
+        })
+    }
+
+    fn fell(&self) -> bool {
+        self.pass
+            .events()
+            .iter()
+            .any(|e| matches!(e, TierEvent::FellDormant { .. }))
+    }
+}
+
+fn far_poi() -> V {
+    v(500, 0, 0)
+}
+
+fn close(a: V, b: V) -> bool {
+    (a - b).length() <= N::ONE / n(1000)
+}
+
+/// Re-anchor an independent tick-by-tick cursor at a new fall the way the item states it: the
+/// spell starts from where the character is, heading for the stop it had not yet reached.
+fn reanchor(it: &Itinerary, cursor: &mut ItineraryCursor, position: V, tick: u64) {
+    if cursor.waiting && it.stops[cursor.stop as usize].place != position {
+        cursor.waiting = false;
+        cursor.wait_remaining = 0;
+    }
+    cursor.position = position;
+    cursor.last_tick = tick;
+}
+
+#[test]
+fn second_fall_restarts_a_game_itinerary_from_where_the_character_is() {
+    let it = Itinerary::new(
+        vec![
+            ItineraryStop::new(v(10, 0, 0)),
+            ItineraryStop::with_wait(v(10, 0, 12), ItineraryWait::Ticks(15)),
+            ItineraryStop::new(v(0, 0, 12)),
+            ItineraryStop::with_wait(v(0, 0, 0), ItineraryWait::Ticks(20)),
+        ],
+        n(5),
+        true,
+    )
+    .expect("itinerary");
+    let mut state = TierState::new();
+    state.set_itinerary(it.clone(), v(0, 0, 0), 0);
+    let mut ch = OneCharacter::new(state, v(0, 0, 0));
+    // The independent account: the same itinerary stepped tick by tick while Dormant.
+    let mut stepped = ItineraryCursor::new(v(0, 0, 0), 1);
+    let mut checked = 0;
+
+    // First spell: Dormant from tick 1, woken by a point of interest on tick 37.
+    for tick in 1..=36_u64 {
+        let place = ch.step(tick, far_poi(), &[]);
+        assert_eq!(ch.tier(), Tier::Dormant);
+        let expected = step_itinerary_one_tick(&it, &mut stepped, tick, dt(), None);
+        if let Some(p) = place {
+            assert!(close(p, expected), "tick {tick}: {p:?} vs {expected:?}");
+            checked += 1;
+        }
+    }
+    let expected = step_itinerary_one_tick(&it, &mut stepped, 37, dt(), None);
+    ch.step(37, ch.position, &[]);
+    assert_eq!(ch.tier(), Tier::Full);
+    let woke = ch.woke_place().expect("first wake");
+    assert!(close(woke, expected), "first wake {woke:?} vs {expected:?}");
+
+    // Awake, the host walks it 30 units away along its own route, the point of interest beside it.
+    for tick in 38..=87_u64 {
+        ch.position = ch.position + V::new(n(6) / n(10), N::ZERO, N::ZERO);
+        ch.step(tick, ch.position, &[]);
+        assert_eq!(ch.tier(), Tier::Full);
+    }
+    let fell_at = ch.position;
+    assert!((fell_at - woke).length() >= n(29));
+
+    // Second fall on tick 88: the spell starts where it is now, never at the place it woke.
+    ch.step(88, far_poi(), &[]);
+    assert!(ch.fell());
+    reanchor(&it, &mut stepped, fell_at, 88);
+    let mut first_after = None;
+    for tick in 89..=200_u64 {
+        let place = ch.step(tick, far_poi(), &[]);
+        let expected = step_itinerary_one_tick(&it, &mut stepped, tick, dt(), None);
+        if let Some(p) = place {
+            first_after.get_or_insert((tick, p));
+            assert!(
+                close(p, expected),
+                "refall tick {tick}: {p:?} vs {expected:?}"
+            );
+            checked += 1;
+        }
+    }
+    // No jump: the first place after the second fall is within the ticks walked since it fell.
+    let (tick, p) = first_after.expect("an interval after the second fall");
+    let walked = n(5) * dt() * N::from_i32(i32::try_from(tick - 88).expect("ticks"));
+    assert!(
+        (p - fell_at).length() <= walked + N::ONE / n(1000),
+        "jumped from {fell_at:?} to {p:?} by tick {tick}"
+    );
+
+    // Woken again on tick 201 at the itinerary's place, stepped tick by tick.
+    let expected = step_itinerary_one_tick(&it, &mut stepped, 201, dt(), None);
+    ch.step(201, ch.position, &[]);
+    let woke = ch.woke_place().expect("second wake");
+    assert!(
+        close(woke, expected),
+        "second wake {woke:?} vs {expected:?}"
+    );
+    assert!(checked >= 14, "{checked} Dormant places checked");
+}
+
+#[test]
+fn second_fall_adopts_the_hosts_current_route_and_drops_the_old_one() {
+    let mut ch = OneCharacter::new(TierState::new(), v(0, 0, 0));
+    ch.step(1, v(0, 0, 0), &[]);
+    assert_eq!(ch.tier(), Tier::Full);
+
+    // First fall on tick 2 with route A toward +z.
+    let route_a = [v(0, 0, 10), v(0, 0, 30)];
+    ch.step(2, far_poi(), &route_a);
+    assert!(ch.fell());
+    assert!(ch.states[0].itinerary_adopted());
+    for tick in 3..=20_u64 {
+        ch.step(tick, far_poi(), &[]);
+    }
+    ch.step(21, ch.position, &[]);
+    assert_eq!(ch.tier(), Tier::Full);
+    assert!(ch.woke_place().expect("woke").z > N::ZERO);
+    // Awake, the adopted route is dropped: the host's path owns its movement.
+    assert!(!ch.states[0].has_itinerary());
+
+    // Awake, the host walks it to (6, 0, 4).
+    for tick in 22..=40_u64 {
+        ch.position = v(6, 0, 4);
+        ch.step(tick, ch.position, &[]);
+    }
+
+    // Second fall on tick 41 with route B toward −z: it follows B from where it is.
+    let route_b = [v(6, 0, -10), v(6, 0, -40)];
+    ch.step(41, far_poi(), &route_b);
+    assert!(ch.fell());
+    let it_b = Itinerary::from_path(&route_b, n(5)).expect("route b");
+    assert_eq!(ch.states[0].itinerary(), Some(&it_b));
+    let mut stepped = ItineraryCursor::new(v(6, 0, 4), 41);
+    let mut last_z = n(4);
+    let mut checked = 0;
+    for tick in 42..=80_u64 {
+        let place = ch.step(tick, far_poi(), &[]);
+        let expected = step_itinerary_one_tick(&it_b, &mut stepped, tick, dt(), None);
+        if let Some(p) = place {
+            assert!(close(p, expected), "tick {tick}: {p:?} vs {expected:?}");
+            assert!(
+                p.z < last_z,
+                "tick {tick}: z {:?} did not fall from {last_z:?}",
+                p.z
+            );
+            last_z = p.z;
+            checked += 1;
+        }
+    }
+    assert!(checked >= 3);
+    let expected = step_itinerary_one_tick(&it_b, &mut stepped, 81, dt(), None);
+    ch.step(81, ch.position, &[]);
+    assert!(close(ch.woke_place().expect("woke b"), expected));
+
+    // Third fall with no route: it has no itinerary and keeps its place.
+    ch.step(82, ch.position, &[]);
+    let kept = ch.position;
+    ch.step(83, far_poi(), &[]);
+    assert!(ch.fell());
+    assert!(!ch.states[0].has_itinerary());
+    for tick in 84..=120_u64 {
+        assert_eq!(ch.step(tick, far_poi(), &[]), None);
+    }
+    ch.step(121, kept, &[]);
+    assert_eq!(ch.woke_place(), Some(kept));
+}

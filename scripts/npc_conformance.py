@@ -316,14 +316,18 @@ def validate_range(report, mode, target):
     tier_ticks = report.get("tier_character_ticks") or []
     if len(tier_ticks) != 4 or any(c <= 0 for c in tier_ticks):
         problems.append(f"tier_character_ticks {tier_ticks}")
-    if report["woken_at_itinerary_mismatch"]:
-        problems.append(f"woken_at_itinerary_mismatch = {report['woken_at_itinerary_mismatch']}")
+    for zero_field in ("woken_at_itinerary_mismatch", "dormant_place_mismatch"):
+        if report[zero_field]:
+            problems.append(f"{zero_field} = {report[zero_field]}")
     if not report["made_dormant_beside_poi_and_woken"]:
         problems.append("made_dormant_beside_poi_and_woken was false")
     for pos_field in (
         "moved_nearer",
         "moved_farther",
         "woken_by_poi",
+        "woken_checked",
+        "woken_after_refall",
+        "dormant_places_checked",
         "kept_awake_scored_beyond_far",
         "stepped",
     ):

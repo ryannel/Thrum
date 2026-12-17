@@ -86,6 +86,116 @@ fn character_itinerary(slot: u32, home: V) -> Itinerary {
     Itinerary::new(stops, travel_speed(), true).expect("character itinerary")
 }
 
+/// The rest of a character's day from the stop it is heading for: its authored loop, rotated so it
+/// starts at `first_stop`. The scene gives it on each fall into Dormant, as a town gives each
+/// resident the rest of her day.
+fn rest_of_day(itinerary: &Itinerary, first_stop: u8) -> Itinerary {
+    let mut stops = itinerary.stops.clone();
+    let count = stops.len();
+    stops.rotate_left(usize::from(first_stop) % count);
+    Itinerary::new(stops, itinerary.speed, itinerary.looping).expect("rest of day")
+}
+
+fn f64_of(x: N) -> f64 {
+    f64::from(f32::from_bits(x.to_bits()))
+}
+
+/// An account of a looping itinerary of plain and tick-count waits, independent of `thrum-npc`:
+/// the character starts at `start` heading for stop 0 and is stepped `ticks` ticks in double
+/// precision. Each tick it walks `speed × dt` toward its stop and arrives when the stop is within
+/// that step (to the ten-thousandth of a step `thrum-npc` allows for rounding); a wait of `w`
+/// ticks holds it there for the next `w` ticks.
+fn walk_itinerary_f64(itinerary: &Itinerary, start: V, ticks: u64) -> V {
+    let step = f64_of(itinerary.speed) * f64_of(dt());
+    let stops: Vec<([f64; 3], u64)> = itinerary
+        .stops
+        .iter()
+        .map(|s| {
+            let wait = match s.wait {
+                ItineraryWait::None => 0,
+                ItineraryWait::Ticks(w) => w,
+                other => panic!("range itineraries use no {other:?}"),
+            };
+            (
+                [f64_of(s.place.x), f64_of(s.place.y), f64_of(s.place.z)],
+                wait,
+            )
+        })
+        .collect();
+    let mut at = [f64_of(start.x), f64_of(start.y), f64_of(start.z)];
+    let mut stop = 0_usize;
+    let mut waiting = 0_u64;
+    for _ in 0..ticks {
+        if waiting > 0 {
+            waiting -= 1;
+            if waiting == 0 {
+                stop = (stop + 1) % stops.len();
+            }
+            continue;
+        }
+        let (place, wait) = stops[stop];
+        let delta = [place[0] - at[0], place[1] - at[1], place[2] - at[2]];
+        let dist = (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt();
+        if dist <= step * (1.0 + 1e-4) {
+            at = place;
+            if wait == 0 {
+                stop = (stop + 1) % stops.len();
+            } else {
+                waiting = wait;
+            }
+        } else {
+            for (a, d) in at.iter_mut().zip(delta) {
+                *a += d / dist * step;
+            }
+        }
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    let axis = |x: f64| N::literal(x as f32);
+    V::new(axis(at[0]), axis(at[1]), axis(at[2]))
+}
+
+/// The scene's record of a character's current or last Dormant spell: where and when it began and
+/// which stop the rest of its day starts at. The range's witnesses step the itinerary tick by tick
+/// from here, an account independent of the tier pass's own cursor.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct DormantSpell {
+    pub tick: u64,
+    pub position: V,
+    pub first_stop: u8,
+    /// Spells this character has begun, counting this one.
+    pub count: u32,
+}
+
+impl StateEncode for DormantSpell {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.tick.encode(digest);
+        self.position.x.encode(digest);
+        self.position.y.encode(digest);
+        self.position.z.encode(digest);
+        self.first_stop.encode(digest);
+        self.count.encode(digest);
+    }
+
+    fn is_finite(&self) -> bool {
+        self.position.x.is_finite() && self.position.y.is_finite() && self.position.z.is_finite()
+    }
+}
+
+impl StateDecode for DormantSpell {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let tick = u64::decode(reader)?;
+        let x = N::decode(reader)?;
+        let y = N::decode(reader)?;
+        let z = N::decode(reader)?;
+        Ok(Self {
+            tick,
+            position: V::new(x, y, z),
+            first_stop: u8::decode(reader)?,
+            count: u32::decode(reader)?,
+        })
+    }
+}
+
 /// One tick's recorded input to the range scene.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Command {
@@ -104,6 +214,7 @@ pub(super) struct SharedState {
     pub choices: Vec<Choice>,
     pub needs: Vec<N>,
     pub waypoint_idx: Vec<u8>,
+    pub spells: Vec<DormantSpell>,
 }
 
 impl StateEncode for SharedState {
@@ -123,11 +234,15 @@ impl StateEncode for SharedState {
         for &wp in &self.waypoint_idx {
             wp.encode(digest);
         }
+        for spell in &self.spells {
+            spell.encode(digest);
+        }
     }
 
     fn is_finite(&self) -> bool {
         self.tiers.iter().all(StateEncode::is_finite)
             && self.needs.iter().all(StateEncode::is_finite)
+            && self.spells.iter().all(StateEncode::is_finite)
     }
 }
 
@@ -150,11 +265,16 @@ impl StateDecode for SharedState {
         for _ in 0..len {
             waypoint_idx.push(u8::decode(reader)?);
         }
+        let mut spells = Vec::with_capacity(len);
+        for _ in 0..len {
+            spells.push(DormantSpell::decode(reader)?);
+        }
         Ok(Self {
             tiers,
             choices,
             needs,
             waypoint_idx,
+            spells,
         })
     }
 }
@@ -167,6 +287,10 @@ pub(super) struct Observations {
     pub moved_farther: u64,
     pub woken_by_poi: u64,
     pub woken_at_itinerary_mismatch: u64,
+    pub woken_after_refall: u64,
+    pub woken_checked: u64,
+    pub dormant_places_checked: u64,
+    pub dormant_place_mismatch: u64,
     pub sleeper_dormant_beside_poi: bool,
     pub sleeper_woken_by_rule: bool,
     pub chief_scored_beyond_far: u64,
@@ -280,6 +404,7 @@ impl Scene {
         let mut choices_next = self.shared.choices.clone();
         let mut needs_next = self.shared.needs.clone();
         let mut wp_next = self.shared.waypoint_idx.clone();
+        let mut spells_next = self.shared.spells.clone();
         let prev_tiers: Vec<Tier> = tiers_next.iter().map(TierState::tier).collect();
 
         let mut obs = Observations::default();
@@ -335,6 +460,9 @@ impl Scene {
             )
         {
             obs.sleeper_woken_by_rule = true;
+            let s = SLEEPER_SLOT as usize;
+            self.witness_wake(s, place, &spells_next[s], &mut obs);
+            wp_next[s] = self.awake_waypoint(&tiers_next[s], &spells_next[s]);
             candidate
                 .dormant_places
                 .push((SLEEPER_SLOT as usize, place));
@@ -361,19 +489,52 @@ impl Scene {
                 }
             }
         }
+        // Witness every place the pass gave against the itinerary stepped tick by tick from the
+        // start of the spell (an account independent of the pass's own cursor).
+        for dp in tier_pass.dormant_places() {
+            let idx = dp.character.0 as usize;
+            if tiers_next[idx].tier() == Tier::Dormant {
+                obs.dormant_places_checked += 1;
+                let expected = self.stepped_place(idx, &spells_next[idx]);
+                if (dp.place - expected).length() > N::ONE / n(1000) {
+                    obs.dormant_place_mismatch += 1;
+                }
+            }
+        }
         for ev in tier_pass.events() {
-            if let TierEvent::Woke {
-                character,
-                place,
-                reason: WakeReason::PointOfInterest,
-                ..
-            } = *ev
-            {
-                obs.woken_by_poi += 1;
-                let idx = character.0 as usize;
-                let expected = tiers_next[idx].itinerary_cursor().position;
-                if (place - expected).length() > N::ONE / n(1000) {
-                    obs.woken_at_itinerary_mismatch += 1;
+            match *ev {
+                TierEvent::Woke {
+                    character,
+                    place,
+                    reason,
+                    ..
+                } => {
+                    let idx = character.0 as usize;
+                    if reason == WakeReason::PointOfInterest {
+                        obs.woken_by_poi += 1;
+                        if spells_next[idx].count >= 2 {
+                            obs.woken_after_refall += 1;
+                        }
+                    }
+                    self.witness_wake(idx, place, &spells_next[idx], &mut obs);
+                    // Awake, it walks on from the stop the rest of its day was heading for.
+                    wp_next[idx] = self.awake_waypoint(&tiers_next[idx], &spells_next[idx]);
+                }
+                TierEvent::FellDormant { character, .. } => {
+                    // The scene's rule after the tier pass gives it the rest of its day from here.
+                    let idx = character.0 as usize;
+                    let first_stop = wp_next[idx] % 4;
+                    tiers_next[idx].set_itinerary(
+                        rest_of_day(&self.itineraries[idx], first_stop),
+                        positions[idx],
+                        self.command.tick,
+                    );
+                    spells_next[idx] = DormantSpell {
+                        tick: self.command.tick,
+                        position: positions[idx],
+                        first_stop,
+                        count: spells_next[idx].count + 1,
+                    };
                 }
             }
         }
@@ -466,9 +627,32 @@ impl Scene {
             choices: choices_next,
             needs: needs_next,
             waypoint_idx: wp_next,
+            spells: spells_next,
         };
         candidate.observations = obs;
         Ok(())
+    }
+
+    /// Where the rest of the day begun at `spell` puts character `idx` on this tick, stepped tick
+    /// by tick from the spell's start in double precision by the scene's own walker.
+    fn stepped_place(&self, idx: usize, spell: &DormantSpell) -> V {
+        let itinerary = rest_of_day(&self.itineraries[idx], spell.first_stop);
+        let ticks = self.command.tick.saturating_sub(spell.tick);
+        walk_itinerary_f64(&itinerary, spell.position, ticks)
+    }
+
+    fn witness_wake(&self, idx: usize, place: V, spell: &DormantSpell, obs: &mut Observations) {
+        obs.woken_checked += 1;
+        if (place - self.stepped_place(idx, spell)).length() > N::ONE / n(1000) {
+            obs.woken_at_itinerary_mismatch += 1;
+        }
+    }
+
+    /// The authored stop a woken character walks on to: the one its itinerary was heading for.
+    fn awake_waypoint(&self, state: &TierState, spell: &DormantSpell) -> u8 {
+        let stops = u32::try_from(self.itineraries[0].stops.len()).expect("stops");
+        let stop = (u32::from(spell.first_stop) + state.itinerary_cursor().stop) % stops;
+        u8::try_from(stop).expect("u8")
     }
 
     fn steer_and_avoid(
@@ -734,6 +918,7 @@ pub(super) fn setup(initial: Command, full_only: bool) -> (GameRuntime<Scene>, S
     let mut choices = Vec::with_capacity(RANGE_CHARACTERS as usize);
     let mut needs = Vec::with_capacity(RANGE_CHARACTERS as usize);
     let mut waypoint_idx = Vec::with_capacity(RANGE_CHARACTERS as usize);
+    let mut spells = Vec::with_capacity(RANGE_CHARACTERS as usize);
     let mut counter = ThinkCounter::default();
 
     for i in 0..RANGE_CHARACTERS {
@@ -774,6 +959,14 @@ pub(super) fn setup(initial: Command, full_only: bool) -> (GameRuntime<Scene>, S
         choices.push(counter.join(0));
         needs.push(N::ZERO);
         waypoint_idx.push(0);
+        // A character that starts Dormant begins its first spell on tick 1 at home, heading for
+        // stop 0 (the tier pass anchors its itinerary there).
+        spells.push(DormantSpell {
+            tick: 1,
+            position: pos,
+            first_stop: 0,
+            count: 1,
+        });
     }
 
     let shared = SharedState {
@@ -781,6 +974,7 @@ pub(super) fn setup(initial: Command, full_only: bool) -> (GameRuntime<Scene>, S
         choices,
         needs,
         waypoint_idx,
+        spells,
     };
 
     let mut scene = Scene {
