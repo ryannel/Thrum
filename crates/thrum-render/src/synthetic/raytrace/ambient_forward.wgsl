@@ -26,5 +26,25 @@ fn ambient_contact(input: VertexOutput) -> f32 {
             weight_sum += weight;
         }
     }
-    return select(1.0, clamp(sum / weight_sum, 0.0, 1.0), weight_sum > 1e-4);
+    if weight_sum > 1e-4 { return clamp(sum / weight_sum, 0.0, 1.0); }
+    // No bilinear tap lies on this surface. That happens along silhouettes and
+    // contacts at a reduced extent, where the nearest samples are the occluder's.
+    // Take the closest-depth tap of the 4x4 neighbourhood instead of reporting
+    // the surface unoccluded, which lit it as single bright pixels.
+    var best = 1.0;
+    var best_error = 0.05;
+    for (var y = -1; y <= 2; y++) {
+        for (var x = -1; x <= 2; x++) {
+            let at = first + vec2(x, y);
+            if !ambient_in_bounds(at, extent) { continue; }
+            let sample = textureLoad(ambient_history, at, 0).xy;
+            if sample.y <= 0.0 || z <= 0.0 { continue; }
+            let error = abs(sample.y - z) / z;
+            if error < best_error {
+                best_error = error;
+                best = clamp(sample.x, 0.0, 1.0);
+            }
+        }
+    }
+    return best;
 }

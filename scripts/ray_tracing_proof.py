@@ -439,7 +439,13 @@ OPT_IN_CONFIGS = {
 
 def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
     """WP6.3 and WP6.4: one capture session of the opt-in and of every effect together."""
-    route_path = ROOT / "examples/v1-game/routes/exit-flythrough.json"
+    from run_v1_showcase import store_root
+
+    route = json.loads((ROOT / "examples/v1-game/routes/exit-flythrough.json").read_text())
+    route["cooked_root"] = store_root(exit_store)
+    output.mkdir(parents=True, exist_ok=True)
+    route_path = output / "exit-flythrough.route.json"
+    route_path.write_text(json.dumps(route, indent=2) + "\n")
     contact = stops()["contact"]
     lamp_eye = {"eye": [0.0, 242.4, 2.5], "yaw_degrees": 0, "pitch_degrees": -18}
     base = {k: v for k, v in os.environ.items() if k not in RAY_KEYS}
@@ -450,7 +456,8 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
         takes = [("noon-contact", "fixed", 12, contact, exit_store),
                  ("low-contact", "fixed", 17.4, contact, exit_store),
                  ("rest-low", "realtime", 17.4, contact, exit_store),
-                 ("route", "realtime", None, None, exit_store)]
+                 ("route", "realtime", None, None, exit_store),
+                 ("route-passes", "realtime", None, None, exit_store)]
         if config == "wp64-every-effect":
             takes[2:2] = [("dusk-contact", "fixed", 17.9, contact, exit_store),
                           ("night-lamps", "fixed", 0, lamp_eye, lamp_store)]
@@ -463,9 +470,12 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
             args = ["python3", "scripts/capture_v1_runtime.py", "--binary", str(binary),
                     "--store", str(store), "--output", str(directory), "--mode", mode,
                     "--extent", "1280", "720"]
-            if name == "route":
-                env["THRUM_CAPTURE_PASS_TIMINGS"] = "on"
+            if name.startswith("route"):
                 args += ["--case", "exit-route", "--scene", "exit", "--route", str(route_path)]
+                if name == "route-passes":
+                    # The frame's pass names come from a capture-off run of the same route.
+                    env["THRUM_CAPTURE_PASS_TIMINGS"] = "on"
+                    args.append("--observer-only")
             else:
                 # A checkpoint is fixed-time only; `sun-settle` is the realtime take of a paused
                 # world from a fixed eye, which shows the settled penumbra at rest.
@@ -480,11 +490,22 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
                 if scene == "valley":
                     env["THRUM_ROUTE_OVERLAY"] = "lamp-stop"
                 args += ["--case", case, "--scene", scene, "--params", str(params)]
-            if directory.exists():
-                shutil.rmtree(directory)
-            subprocess.run(args, cwd=ROOT, env=env, check=True)
-            manifest = json.loads((directory / "manifest.json").read_text())
-            runtime = json.loads((directory / "runtime.json").read_text())
+            for attempt in range(3):
+                if directory.exists():
+                    shutil.rmtree(directory)
+                subprocess.run(args, cwd=ROOT, env=env, check=True)
+                manifest = json.loads((directory / "manifest.json").read_text())
+                runtime = json.loads((directory / "runtime.json").read_text())
+                # A fixed checkpoint has been seen to report ready at its second submission,
+                # before the terrain was installed. A still is judged only once its history
+                # covers the penumbra's settle length.
+                settle = (runtime.get("sun_penumbra") or {}).get("settle_frames") or 16
+                if mode != "fixed" or runtime["images"][-1]["history"][0] >= settle:
+                    break
+                print(f"{config}/{name}: still taken at history {runtime['images'][-1]['history']}, "
+                      f"before settle length {settle}; taking it again", file=sys.stderr)
+            else:
+                raise ValueError(f"{config}/{name}: no settled still in three takes")
             selections = [row["shadow_selection"] for row in runtime["images"] if "shadow_selection" in row]
             passes = sorted({name for row in runtime["gpu"] for name in (row.get("gpu_pass_ns") or {})})
             report = {
@@ -498,6 +519,7 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
                 "ray_quality_knobs": runtime.get("ray_quality_knobs"), "pass_names": passes,
                 "binary_sha256": manifest["binary_sha256"], "source_revision": manifest["source_revision"],
                 "complete": manifest["complete"], "frame_count": len(manifest["records"]),
+                "history": runtime["images"][-1].get("history") if runtime["images"] else None,
             }
             if mode == "fixed":
                 record = manifest["records"][-1]
