@@ -467,6 +467,9 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
                 env["THRUM_CAPTURE_PASS_TIMINGS"] = "on"
                 args += ["--case", "exit-route", "--scene", "exit", "--route", str(route_path)]
             else:
+                # A checkpoint is fixed-time only; `sun-settle` is the realtime take of a paused
+                # world from a fixed eye, which shows the settled penumbra at rest.
+                case = "sun-settle" if mode == "realtime" else "checkpoint"
                 params = folder / f"{name}.params.json"
                 params.write_text(json.dumps({
                     "world.paused": True, "sky.solar_time": solar,
@@ -476,7 +479,7 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
                 scene = "valley" if store == lamp_store else "exit"
                 if scene == "valley":
                     env["THRUM_ROUTE_OVERLAY"] = "lamp-stop"
-                args += ["--case", "checkpoint", "--scene", scene, "--params", str(params)]
+                args += ["--case", case, "--scene", scene, "--params", str(params)]
             if directory.exists():
                 shutil.rmtree(directory)
             subprocess.run(args, cwd=ROOT, env=env, check=True)
