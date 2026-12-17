@@ -118,3 +118,60 @@ pub(super) fn same_contact(first: &Raw, next: &Raw) -> bool {
         _ => matches(first, next),
     }
 }
+
+// An alternative contact replaces only what the displaced frames queued.
+// Keep direct TestGame commands, edits and earlier screen input. Solo input
+// admission appends the first fresh outbox message after direct commands.
+pub(super) fn replace_outputs(
+    game: &mut super::TestGame,
+    input: &mut super::TickInputs,
+    events: &[super::Observation],
+) -> Result<usize> {
+    let mut queued = game
+        .screen
+        .outbox
+        .get_mut()
+        .front()
+        .filter(|message| input.commands.last() == Some(*message))
+        .map(|message| message.player.seat());
+    for event in events.iter().rev() {
+        let Raw::Queued {
+            command,
+            replies,
+            scene,
+            pause,
+        } = &event.event
+        else {
+            continue;
+        };
+        if *scene {
+            input.scene = None;
+        }
+        if pause.is_some() && *pause == input.pause {
+            input.pause = None;
+        }
+        queued = queued.or(*command);
+        // Ranges describe the positions at emission, so erase them from
+        // the end first. A recording can come from an untrusted file.
+        if !replies.is_empty() {
+            if replies.end > input.replies.len() {
+                return Err(super::incompatible());
+            }
+            input.replies.drain(replies.clone());
+        }
+    }
+    if let Some(seat) = queued
+        && input
+            .frames
+            .get(seat)
+            .ok_or_else(super::incompatible)?
+            .fresh()
+        && input
+            .commands
+            .last()
+            .is_some_and(|message| message.player.seat() == seat)
+    {
+        input.commands.pop();
+    }
+    Ok(game.screen.replies.get_mut().len())
+}

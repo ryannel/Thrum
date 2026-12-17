@@ -603,3 +603,133 @@ fn the_activating_frame_queues_a_typed_scene_request_and_replaces_the_modal() ->
     assert!(diff.to_string().contains("Welcome ashore"));
     Ok(())
 }
+
+#[test]
+fn replacing_a_button_press_does_not_buy_the_item_or_erase_an_independent_command() -> Result {
+    fn shop(buy: bool) -> Result<thrum::TestGame> {
+        let mut game = description().test()?;
+        game.start_recording()?;
+        game.screen().key(Key::Escape, true);
+        game.screen().picture(true)?;
+        game.step()?;
+        assert_eq!(game.send(Buy(3)), Delivery::Queued);
+        if buy {
+            game.screen().click("Buy")?;
+        } else {
+            game.screen().picture(true)?;
+        }
+        game.step()?;
+        Ok(game)
+    }
+    let mut bought = shop(true)?;
+    let idle = shop(false)?;
+    assert_eq!(bought.resource::<Score>()?.0, 10);
+    assert_eq!(idle.resource::<Score>()?.0, 3);
+    let alternative = report(&mut bought, description(), Some("click:4,4"))?;
+    assert_eq!(
+        alternative["routing"]["events"][0]["disposition"],
+        "exclusive_modal_scrim"
+    );
+    assert_eq!(
+        alternative["routing"]["commands"].as_array().unwrap().len(),
+        1
+    );
+    assert_eq!(alternative["digest"], format!("{:016x}", idle.digest()));
+    assert_eq!(
+        alternative["recorded_digest"],
+        format!("{:016x}", bought.digest())
+    );
+    Ok(())
+}
+
+#[test]
+fn replacing_a_choice_does_not_send_the_original_offer_reply() -> Result {
+    let mut game = offered().test()?;
+    game.start_recording()?;
+    game.screen().picture(true)?;
+    game.screen().choose("three")?;
+    game.step()?;
+    let alternative = report(&mut game, offered(), Some("click:4,4"))?;
+    assert_eq!(alternative["routing"]["replies"], serde_json::json!([]));
+    let mut idle = offered().test()?;
+    idle.screen().picture(true)?;
+    idle.step()?;
+    assert_eq!(alternative["digest"], format!("{:016x}", idle.digest()));
+    Ok(())
+}
+
+#[test]
+fn replacing_a_navigation_button_does_not_keep_its_scene_request() -> Result {
+    let mut game = port().test()?;
+    game.start_recording()?;
+    game.screen().picture(true)?;
+    game.step()?;
+    game.screen().click("Dock")?;
+    game.step()?;
+    let alternative = report(&mut game, port(), Some("click:4,4"))?;
+    assert!(alternative["routing"]["scene"].is_null());
+    let mut idle = port().test()?;
+    idle.screen().picture(true)?;
+    idle.step()?;
+    idle.screen().picture(true)?;
+    idle.step()?;
+    assert_eq!(alternative["digest"], format!("{:016x}", idle.digest()));
+    Ok(())
+}
+
+#[test]
+fn replacing_a_frame_drops_its_pause_request() -> Result {
+    fn prompt() -> Game {
+        base().scene(|scene: &mut Scene| {
+            scene.each_frame(|mut ui: Ui<'_>, pause: Pause<'_>| {
+                ui.modal("Rest", |ui| {
+                    if ui.button("Hold").clicked() {
+                        pause.on();
+                    }
+                });
+            });
+        })
+    }
+    let mut game = prompt().test()?;
+    game.start_recording()?;
+    game.screen().picture(true)?;
+    game.screen().click("Hold")?;
+    game.step()?;
+    let probe = report(&mut game, prompt(), Some("click:4,4"))?;
+    let mut idle = prompt().test()?;
+    idle.screen().picture(true)?;
+    idle.step()?;
+    assert!(probe["routing"]["pause"].is_null(), "{probe}");
+    assert_ne!(idle.digest(), game.digest());
+    assert_eq!(probe["digest"], format!("{:016x}", idle.digest()));
+    Ok(())
+}
+
+#[test]
+fn replacing_an_input_still_admits_the_previous_frames_queued_command_once() -> Result {
+    fn basket() -> Game {
+        base().scene(|scene: &mut Scene| {
+            scene.rules(rules::buy);
+            scene.each_frame(|mut ui: Ui<'_>, mut out: Outbox<'_>| {
+                ui.modal("Shop", |ui| {
+                    if ui.button("Pair").clicked() {
+                        assert_eq!(out.send(Buy(7)), Delivery::Queued);
+                        assert_eq!(out.send(Buy(11)), Delivery::Queued);
+                    }
+                });
+            });
+        })
+    }
+    let mut game = basket().test()?;
+    game.start_recording()?;
+    game.screen().picture(true)?;
+    game.screen().click("Pair")?;
+    game.step()?;
+    assert_eq!(game.resource::<Score>()?.0, 7);
+    game.step()?;
+    assert_eq!(game.resource::<Score>()?.0, 18);
+    let probe = report(&mut game, basket(), Some("click:4,4"))?;
+    assert_eq!(probe["routing"]["commands"].as_array().unwrap().len(), 1);
+    assert_eq!(probe["digest"], format!("{:016x}", game.digest()));
+    Ok(())
+}

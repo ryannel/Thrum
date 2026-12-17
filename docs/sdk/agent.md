@@ -53,7 +53,9 @@ and `touch:180,640`. Use `width` and `height` in pixels for a probe
 (`--width 960 --height 540` on the CLI). The requested extent applies to both
 endpoints, including the control layout, and defaults to 960 × 540. A matching press selects its recorded
 contact. The pad witness attributes changes to the button that moved. An
-unmatched press tries a different input on an isolated replay. A trigger
+unmatched press tries a different input on an isolated replay. It replaces
+the displaced frames' commands, offer replies, pause and scene requests while
+keeping independent commands and earlier work in the queue. A trigger
 probe sets its travel to one and keeps the other pad controls in place.
 Check `routing.source` before drawing conclusions. A value of `probe` means the
 digest can differ from `recorded_digest`. A value of `admitted_recording` means

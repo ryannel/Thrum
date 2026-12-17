@@ -43,9 +43,54 @@ pub(super) enum ScreenEvent {
     },
     Submit,
     SubmitInterface,
+    // Only the source of a frame's effects. The values themselves live
+    // in the original admitted inputs and are never admitted from here.
+    Queued {
+        command: Option<usize>,
+        replies: std::ops::Range<usize>,
+        scene: bool,
+        pause: Option<bool>,
+    },
+}
+
+pub(super) struct Queues {
+    empty: bool,
+    replies: usize,
+    scene_pending: bool,
 }
 
 impl TestGame {
+    pub(super) fn queues_before_frame(&mut self) -> Option<Queues> {
+        self.recording.as_ref()?;
+        Some(Queues {
+            empty: self.screen.outbox.get_mut().is_empty(),
+            replies: self.screen.replies.get_mut().len(),
+            scene_pending: self.screen.requested_scene.get_mut().is_some(),
+        })
+    }
+
+    pub(super) fn observe_frame_outputs(&mut self, before: &Queues, pause: Option<bool>) {
+        let command = if before.empty {
+            self.screen
+                .outbox
+                .get_mut()
+                .front()
+                .map(|message| message.player.seat())
+        } else {
+            None
+        };
+        let scene = !before.scene_pending && self.screen.requested_scene.get_mut().is_some();
+        let replies = before.replies..self.screen.replies.get_mut().len();
+        if command.is_some() || scene || !replies.is_empty() || pause.is_some() {
+            self.observe_input(|| ScreenEvent::Queued {
+                command,
+                replies,
+                scene,
+                pause,
+            });
+        }
+    }
+
     pub(super) fn observe_input(&mut self, event: impl FnOnce() -> ScreenEvent) {
         if self.recording.is_some() {
             let time = f64::from(self.screen.seconds);

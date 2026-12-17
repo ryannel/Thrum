@@ -27,8 +27,29 @@ struct Room {
     tiles: Tilemap,
 }
 
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Actions)]
+struct Flare {
+    #[bind(Key::F)]
+    signal: Button,
+}
 mod rules {
     use super::*;
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn passive(_: &Walk, _: Inputs<'_, Flare>) {}
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
+    pub(super) fn check(_: &Walk, flare: Inputs<'_, Flare>, mut total: ResMut<'_, Total>) {
+        if flare.of(Player::FIRST).signal.pressed {
+            total.0 += 1;
+        }
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
+    pub(super) fn twice(_: &Walk, all: Inputs<'_, Walk>) {
+        let _walk = all.of(Player::FIRST);
+    }
+
     #[cfg(all(feature = "dev", feature = "ui"))]
     pub(super) fn build(
         room: Content<'_, Room>,
@@ -569,5 +590,54 @@ fn the_prefix_and_unrelated_resources_are_never_copied_for_a_trace() -> Result {
         assert_eq!(trace["digest"], format!("{:016x}", reference.digest()));
         assert_eq!(trace["profile_work"], 0);
     }
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn control_does_not_claim_unread_inputs_or_hide_a_separate_read() -> Result {
+    fn observe(setup: fn(&mut Scene)) -> Result<Value> {
+        let course = || base().scene(setup);
+        let mut game = course().test()?;
+        game.start_recording()?;
+        game.screen().key(Key::F, true);
+        game.step()?;
+        let run = game.finish_recording().unwrap();
+        let report: Value =
+            serde_json::from_str(&course().trace_input(run, 1, Some("key:F"), [640, 480])?)
+                .unwrap();
+        assert_eq!(report["digest"], format!("{:016x}", game.digest()));
+        Ok(report)
+    }
+    fn reads(report: &Value) -> std::collections::BTreeSet<(&str, &str)> {
+        report["rules"][0]["reads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|read| {
+                let name = read["map"].as_str().unwrap().rsplit("::").next().unwrap();
+                (read["kind"].as_str().unwrap(), name)
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+    }
+    let passive = observe(|scene| {
+        scene.players().spawn(rules::player).control(rules::passive);
+    })?;
+    assert_eq!(reads(&passive), [("control", "Walk")].into());
+    let both = observe(|scene| {
+        scene.players().spawn(rules::player).control(rules::check);
+    })?;
+    assert_eq!(
+        reads(&both),
+        [("control", "Walk"), ("Inputs", "Flare")].into()
+    );
+    assert_eq!(both["rules"][0]["changes"].as_array().unwrap().len(), 1);
+    let same = observe(|scene| {
+        scene.players().spawn(rules::player).control(rules::twice);
+    })?;
+    assert_eq!(
+        reads(&same),
+        [("control", "Walk"), ("Inputs", "Walk")].into()
+    );
     Ok(())
 }

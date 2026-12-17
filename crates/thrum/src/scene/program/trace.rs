@@ -200,7 +200,17 @@ impl RuleTrace {
                 })
                 .collect(),
             answers: c.state.offers.pending_answers(),
-            maps: sig.action_maps().map(|m| m.name).collect(),
+            // Only a direct &A is passed as the acting player's control.
+            // A separate Inputs<B> in the same function can look up any
+            // seat or none, even if B is the same map as A.
+            maps: sig
+                .0
+                .iter()
+                .filter_map(|parameter| match parameter {
+                    Parameter::Input(_, map, true) => Some(map.name),
+                    _ => None,
+                })
+                .collect(),
             seats: Vec::new(),
             reads: BTreeSet::new(),
             level: crate::level::edits(sig).then(|| c.state.level.trace_pieces()),
@@ -271,8 +281,13 @@ impl RuleTrace {
                     continue;
                 };
                 let control = item.maps.contains(&map) && item.seats.contains(&seat);
-                if control || item.reads.contains(&(map, seat)) {
-                    reads.push(json!({"kind":if control{"control"}else{"Inputs"},"seat":seat,"map":map,"changed":self.previous[key] != *after}));
+                for (kind, used) in [
+                    ("control", control),
+                    ("Inputs", item.reads.contains(&(map, seat))),
+                ] {
+                    if used {
+                        reads.push(json!({"kind":kind,"seat":seat,"map":map,"changed":self.previous[key]!=*after}));
+                    }
                 }
             }
         }

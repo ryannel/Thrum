@@ -208,7 +208,11 @@ impl Display {
             Raw::Activate(_) | Raw::ClickLabel(_) | Raw::ChooseKey(_) => {
                 Some(self.named_action(game, raw, now)?)
             }
-            Raw::Viewport(..) | Raw::Draw { .. } | Raw::Submit | Raw::SubmitInterface => None,
+            Raw::Viewport(..)
+            | Raw::Draw { .. }
+            | Raw::Submit
+            | Raw::SubmitInterface
+            | Raw::Queued { .. } => None,
         };
         if let Some(event) = event {
             self.route(event, now, game);

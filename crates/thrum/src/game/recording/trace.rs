@@ -249,6 +249,7 @@ impl Screen {
                     }
                     self.draw(game, *dt, *alpha)?;
                 }
+                Raw::Queued { .. } => {}
                 Raw::Submit => self.submit(game, true),
                 Raw::SubmitInterface => self.submit(game, false),
                 Raw::Viewport(size, insets) => {
@@ -287,7 +288,11 @@ impl Screen {
             .position(|o| {
                 !matches!(
                     o.event,
-                    Raw::Draw { .. } | Raw::Submit | Raw::SubmitInterface | Raw::Viewport(..)
+                    Raw::Draw { .. }
+                        | Raw::Submit
+                        | Raw::SubmitInterface
+                        | Raw::Viewport(..)
+                        | Raw::Queued { .. }
                 )
             })
             .unwrap_or(events.len());
@@ -321,6 +326,7 @@ impl Screen {
             self.events(game, recorded, true, selected)?;
         }
         let source = if injected {
+            let prior_replies = probe::replace_outputs(game, &mut input, recorded)?;
             let captured = [Raw::Captured(true)];
             let events = if matches!(
                 probe,
@@ -345,7 +351,7 @@ impl Screen {
                 )?);
             }
             self.picture(game)?;
-            Self::inject(game, &mut input);
+            Self::inject(game, &mut input, prior_replies);
             "probe"
         } else if recorded.is_empty() {
             "admitted_recording"
@@ -427,7 +433,7 @@ impl Screen {
         }
     }
 
-    fn inject(game: &mut TestGame, input: &mut TickInputs) {
+    fn inject(game: &mut TestGame, input: &mut TickInputs, prior_replies: usize) {
         if game.screen.input.physical
             && (input.time_step
                 || !game
@@ -439,10 +445,19 @@ impl Screen {
             game.sampler.poll_devices(&game.screen.input);
             input.frames[0] = game.sampler.frames(&game.input_roster())[0];
         }
-        if let Some(command) = game.screen.outbox.get_mut().pop_front() {
+        if let Some(command) = game.screen.outbox.get_mut().pop_front()
+            && input.frames[command.player.seat()].fresh()
+        {
             input.commands.push(command);
         }
-        input.replies.append(game.screen.replies.get_mut());
+        input.replies.extend(
+            game.screen
+                .replies
+                .get_mut()
+                .iter()
+                .skip(prior_replies)
+                .cloned(),
+        );
         input.pause = game.inputs.pause.or(input.pause);
         if let Some(scene) = game.screen.requested_scene.get_mut().take() {
             input.scene = Some(scene);

@@ -113,7 +113,8 @@ impl TestGame {
         let interface = screen.interface.get_mut();
         let pause = interface.draft_pause;
         interface.submit();
-        if pause != interface.owns_pause {
+        let changed = pause != interface.owns_pause;
+        if changed {
             interface.owns_pause = pause;
             self.inputs.pause = Some(pause);
             screen.input.paused(pause);
@@ -125,6 +126,14 @@ impl TestGame {
         };
         screen.input.context(context);
         self.sync_touch_bindings();
+        if changed {
+            self.observe_input(|| Raw::Queued {
+                command: None,
+                replies: 0..0,
+                scene: false,
+                pause: Some(pause),
+            });
+        }
     }
 
     pub(super) fn draw(&mut self, dt: f32) -> Result {
@@ -211,6 +220,7 @@ impl TestGame {
             alpha: sample_alpha,
             viewport,
         });
+        let queues = self.queues_before_frame();
         self.record_pending_command_waits();
         self.prepare_save_picture();
         self.screen.input.turn_sticks(dt);
@@ -317,9 +327,13 @@ impl TestGame {
             camera.advance(dt);
             screen.set_value(camera);
         }
-        if let Some(pause) = screen.requested_pause.take() {
+        let requested = screen.requested_pause.take();
+        if let Some(pause) = requested {
             self.inputs.pause = Some(pause);
             screen.input.paused(pause);
+        }
+        if let Some(queues) = queues {
+            self.observe_frame_outputs(&queues, requested);
         }
         Ok(alpha)
     }

@@ -955,6 +955,7 @@ thrum-engine	game::multiplayer::tests::seats::a_person_replaces_the_lowest_bot_o
 thrum-engine	game::multiplayer::tests::seats::a_two_seat_sdk_host_refuses_new_players_until_its_guest_returns	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/seats.rs
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/appearance_tests.rs
 thrum-engine	game::play::hosted::pictures::tests::png_wire_encoding_keeps_the_standard_alphabet_and_padding	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
+thrum-engine	game::recording::live::clock_control::only_a_profile_subscription_reads_the_rule_clock	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::restart::tests::a_carried_offer_id_stays_dead_through_tool_restore	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/restart.rs
 thrum-engine	game::restart::tests::another_scene_with_the_same_short_name_is_not_the_entry	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/restart.rs
 thrum-engine	game::restart::tests::portable_scene_value_is_not_authored_ron	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/restart.rs
@@ -1036,8 +1037,14 @@ thrum-engine::it	input_trace_routing::multi_touch_button_stick_heading_and_actua
 thrum-engine::it	input_trace_routing::named_screen_actions_keep_their_public_label_or_key_in_a_recording	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::pad_edges_distinguish_a_new_press_from_an_unrelated_held_button	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::recorded_filter_keeps_other_actions_authoritative_and_pad_probe_admits_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::replacing_a_button_press_does_not_buy_the_item_or_erase_an_independent_command	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::replacing_a_choice_does_not_send_the_original_offer_reply	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::replacing_a_frame_drops_its_pause_request	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::replacing_a_navigation_button_does_not_keep_its_scene_request	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::replacing_an_input_still_admits_the_previous_frames_queued_command_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::routes_a_modal_contact_after_reconstructing_the_frame_local_write	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::the_activating_frame_queues_a_typed_scene_request_and_replaces_the_modal	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_rules::control_does_not_claim_unread_inputs_or_hide_a_separate_read	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::every_skip_reason_stays_in_written_order	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::only_selected_tick_reports_each_write_and_action_reader	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::post_barrier_attribution_covers_structural_edits_level_events_and_phase_change	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs

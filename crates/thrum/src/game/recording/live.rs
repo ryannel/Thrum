@@ -110,3 +110,60 @@ impl TestGame {
         Ok(reply)
     }
 }
+
+#[cfg(test)]
+mod clock_control {
+    // Keep an actual counter installed even when no profiler subscribes.
+    // The last run is a positive control on the same rule and the same slot.
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    #[test]
+    fn only_a_profile_subscription_reads_the_rule_clock() -> crate::Result {
+        use crate::game::{assets::Assets, recording::trace::Prepared};
+        use crate::{Game, RulesModule, Scene, dev::Profile};
+
+        fn observed_rule() {}
+
+        fn description() -> Game {
+            Game::new("Clock")
+                .add(RulesModule::declared(
+                    module_path!(),
+                    "crate::game::recording::live::clock_control",
+                    Some("clock"),
+                    None,
+                    (None, None, "thrum", None),
+                ))
+                .scene(|scene: &mut Scene| {
+                    scene.rules(observed_rule);
+                })
+        }
+
+        let clock = |game: &crate::TestGame| {
+            let mut profile = Profile::new(game.authority.program.profile_slots());
+            profile.active = false;
+            profile
+        };
+        let mut game = description().test()?;
+        game.authority.profile = Some(clock(&game));
+        game.start_recording()?;
+        game.step_ticks(78)?;
+        assert_eq!(game.authority.profile.as_ref().unwrap().work(), 0);
+        let recording = game.finish_recording().unwrap();
+        let mut replay = description().open_recording(recording)?;
+        replay.authority.profile = Some(clock(&replay));
+        let input = replay.playback.take().unwrap();
+        let prepared = Prepared::new(&mut replay, input, Assets::default(), 78, None, [640, 480])?;
+        assert_eq!(replay.committed_tick(), 77);
+        assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
+        let observed = prepared.finish(&mut replay)?;
+        assert_eq!(observed["rules"][0]["ran"], true);
+        assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
+        assert_eq!(game.digest(), replay.digest());
+        game.authority.profile.as_mut().unwrap().active = true;
+        game.step()?;
+        assert_eq!(game.authority.profile.as_ref().unwrap().work(), 2);
+        Ok(())
+    }
+}

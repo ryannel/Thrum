@@ -9031,7 +9031,12 @@ rule-set identity, world digest or `SESSION` wire packets:
   example `key:Space`, `pad:South`, `click:420,260` or `touch:180,640` with viewport dimensions) that either
   follows a matching press and its contact in the recorded `screen_events` at tick `T` or evaluates that raw probe against the exact reconstructed
   interface and world state at the start of tick `T` on *any* D1 recording (including headless input-only
-  recordings and WP30/WP90 image-rooted reload recordings).
+  recordings and WP30/WP90 image-rooted reload recordings). A replacement click
+  must not inherit a purchase, offer answer or scene request from the displaced click.
+  A sparse screen observation marks a newly queued outbox head, reply positions, pause
+  or scene request. On an unmatched probe the replay replaces these contributions only
+  and admits a pending outbox head once. Direct commands and edits survive. Matching
+  presses and ordinary playback keep the original admitted inputs.
 - Every `dev` session also retains a bounded in-memory recording buffer from launch (or from the latest reload's
   baseline image), so an agent connected over `thrum mcp` can call `trace_input` on an earlier or just-stepped
   tick immediately without having launched with `--record`. The CLI accepts `thrum trace --live --tick T`
@@ -9085,6 +9090,9 @@ The trace produces one structured JSON report (and concise human summary on the 
      seat, action, command or offer reply). A rule receives a typed Rust map. Tracing observes each seat
      borrowed through `Inputs::of` (including iterator reads) or supplied to a control function and identifies
      the selected contact's effective bindings on that map. It cannot observe an arbitrary Rust field load.
+     A single control line may take both `&A` and `Inputs<B>`. Only the former
+     is automatically a control read. An actual seat lookup through the latter is
+     reported separately, including when both parameters use the same map.
      Command and offer readers are identified from the messages taken at that rule.
    - Across `Program`'s post-rule barrier, diffs only the components and resources in that rule's `Signature`
      write set plus its staged structural `Changes` (`spawn`, `despawn`, `insert`, `remove`, `enable`/`disable`,
