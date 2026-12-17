@@ -40,6 +40,12 @@ Give `start` the `attach` target with the printed `THRUM_TOOLS_URL` as
 `thrum run --mac` watches the windowed game and `thrum run --web` watches
 the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 
+A Mac window needs an active display to receive frame callbacks. If the
+window opens but the first `status` request times out while the display
+sleeps, start a new session once the display is active. Use `offscreen`
+for work that only needs submitted pictures. It works while the display
+sleeps.
+
 For an MCP session that owns its game, use these steps.
 
 Start a solo game with `{"target":"offscreen"}`. Step to a useful moment and
