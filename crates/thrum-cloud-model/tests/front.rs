@@ -32,6 +32,56 @@ fn state(time: f64) -> State {
 }
 
 #[test]
+fn the_vertical_scan_finds_the_peak_at_the_actual_drifting_axis_of_each_phase() {
+    let source = Front::isolated(
+        33,
+        AIR,
+        ColdPool {
+            origin: [0., 180., -21_000.],
+            ..POOL
+        },
+    )
+    .unwrap()
+    .with_local_trigger(0.)
+    .unwrap();
+    let frame = source.frame(&state(1450.));
+    assert!(frame.parcel_maxima(f64::NAN).is_err());
+    let [x, y, z] = frame.origin();
+    let mut found = [false; 3];
+    for level in 0..110 {
+        let h = f64::from(level) * 100.;
+        let mut measured = [0.0_f64; 3];
+        for p in frame.parcels() {
+            let [a, b, c] = p.centre;
+            let [u, v] = p.incline;
+            let [dx, dy, dz] = p.descent;
+            let rise = (h - b) / p.radii[1];
+            let fall = if dy < 0. {
+                (1. + h / dy).clamp(0., 1.)
+            } else {
+                0.
+            };
+            let [sx, sz] = p.spread.map_or([0.; 2], |s| s.travel);
+            let point = [
+                x + a + rise * u + fall * dx - 0.5 * sx,
+                y + h,
+                z + c + rise * v + fall * dz - 0.5 * sz,
+            ];
+            let values = frame.concentrations(point).unwrap();
+            for i in 0..3 {
+                measured[i] = measured[i].max(values[i]);
+                found[i] |= values[i] > 0.01;
+            }
+        }
+        let peaks = frame.parcel_maxima(y + h).unwrap();
+        for i in 0..3 {
+            assert!((peaks[i] - measured[i]).abs() < 1e-10, "{i} at {h}");
+        }
+    }
+    assert!(found.into_iter().all(|v| v));
+}
+
+#[test]
 fn isolated_lift_keeps_the_central_feeder_and_its_wind_history() {
     let point = Front::isolated(39, AIR, POOL)
         .unwrap()

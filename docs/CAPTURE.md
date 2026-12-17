@@ -398,6 +398,14 @@ Keep failed partial takes apart for diagnosis. The default time lapse
 records 20 fps at 960 × 540 and the walks record 30 fps. Use `--full`
 for 2560 × 1440 and `--quality low|medium|high|ultra` to change the preset.
 
+For a tower or squall the height diagram follows the whole storm, including
+the distant cloud while all four stations stay dry. At 50 m above datum and
+every 100 m higher, take the largest concentration of each phase across
+all convective parcels. Brighter colour means greater concentration.
+Where the phases overlap they may be far apart horizontally. The storm
+buttons seek the first survey sample after each appearance or loss of a
+phase above 0.001. Rain in this diagram can still be aloft.
+
 Beside each movie, `survey.json` holds the CPU replay of the camera,
 illumination and air at about half-second intervals and both endpoints.
 Both targets record a `clouds` receipt alongside every submitted image.

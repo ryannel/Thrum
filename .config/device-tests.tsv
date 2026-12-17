@@ -502,6 +502,7 @@ thrum-cloud-model::it	front::a_local_trigger_spreads_with_the_density_current	cp
 thrum-cloud-model::it	front::a_surface_layer_validates_its_heat_budget_and_stays_out_of_the_cold_pool	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::a_warm_inversion_can_stop_ascent_without_freezing_the_outflow	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_mixed_layer_requires_heat_and_reaches_the_common_dew_point	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::the_vertical_scan_finds_the_peak_at_the_actual_drifting_axis_of_each_phase	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_warm_conveyor_continues_well_offshore_without_extending_the_cold_sector	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_wave_requires_a_moist_stable_layer_and_a_finite_barrier	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::turning_over_twice_as_fast_preserves_the_thermal_cycle_and_tracks_the_air	cpu	workspace	crates/thrum-cloud-model/tests/front.rs

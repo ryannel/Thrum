@@ -52,6 +52,30 @@ def transitions(samples, key, step):
     return sorted(markers)
 
 
+def storm_profile(samples, step):
+    """Convective maxima in 100 m layers across the whole front, independent of observer."""
+    levels = samples[0].get('storm_100m')
+    if levels is None:
+        return None
+    profiles, cues = [], []
+    previous = None
+    for sample in samples:
+        column = sample['storm_100m']
+        if len(column) != len(levels) or any(len(row) != 3 or not all(0 <= v <= 1 for v in row)
+                                             for row in column):
+            raise ValueError('inconsistent convective profile')
+        profile = [[round(value * 1000) if value > .001 else 0 for value in layer]
+                   for layer in column]
+        profiles.append(profile)
+        active = [any(row[i] for row in profile) for i in range(3)]
+        if previous is not None:
+            for i, phase in enumerate(('Liquid', 'Anvil ice', 'Rain')):
+                if active[i] != previous[i]:
+                    cues.append([sample['tick'] // step, phase + (' forms' if active[i] else ' clears')])
+        previous = active
+    return dict(columns=profiles, cues=cues)
+
+
 def submitted_fronts(pair):
     """Match the two submitted contributions between the sparser independent survey ticks."""
     for i, (a, b) in enumerate(zip(pair['metal']['fronts'], pair['chrome']['fronts'], strict=True)):
@@ -84,6 +108,7 @@ def compare(case, pair):
     return dict(case, **{k: meta[k] for k in ('fps', 'quality', 'frames', 'extent')},
                 metal=case['passage'] + '/metal', chrome=case['passage'] + '/chrome',
                 commit=meta['commit'][:9], meters=readings, fronts=fronts, cues=cues,
+                storm=storm_profile(survey['samples'], meta['step']),
                 forcing=survey['forcing'], stride=survey['stride'], rows=rows,
                 diff=round(mean(differences), 3), max=round(max(differences), 2),
                 jumps=jumps, disparity=differences.index(max(differences)))

@@ -42,6 +42,7 @@ struct Air<'a> {
     top: f64,
     spacing: f64,
     broad: bool,
+    deep: bool,
 }
 
 impl<'a> Air<'a> {
@@ -64,6 +65,7 @@ impl<'a> Air<'a> {
             field,
             top,
             spacing,
+            deep: source.has_cold_pool(),
             broad: field
                 .deck()
                 .is_some_and(|deck| deck.width() > 2. * deck.linear_radius()),
@@ -137,6 +139,16 @@ impl<'a> Air<'a> {
         )
     }
 
+    // Midpoints of 100 m layers. Empty samples at either end of
+    // the cell's life are part of the survey as well.
+    fn storm(&self) -> Result<Vec<[f64; 3]>> {
+        (0..)
+            .map(|k| 100. * f64::from(k) + 50.)
+            .take_while(|&h| h <= self.top)
+            .map(|h| Ok(self.field.parcel_maxima(h)?))
+            .collect()
+    }
+
     fn read(&self, weather: &State, trail: &Survey) -> Result<Value> {
         let tick = weather.tick();
         let sky = trail.sky(tick, 0.);
@@ -165,7 +177,8 @@ impl<'a> Air<'a> {
             "wind_m_s":weather.parameters().wind,
             "camera":{"target_m":camera.target,"vertical_fov_deg":camera.vertical_fov_degrees},
             "sun":{"direction":sun,"elevation_deg":sky.sun_elevation_degrees,"azimuth_deg":sky.sun_azimuth_degrees},
-            "origin_m":nose,"parcels":count,"crystals":release,"mixed":air,"spacing_m":self.spacing,
+            "origin_m":nose,"parcels":count,
+            "storm_100m":self.deep.then(|| self.storm()).transpose()?,"crystals":release,"mixed":air,"spacing_m":self.spacing,
             "eye":self.column(eye,eye,sun)?,"shoulder":self.column(shoulder,eye,sun)?,"near":self.column(near,eye,sun)?,"far":self.column(far,eye,sun)?}),
         )
     }

@@ -42,7 +42,12 @@ figcaption b { color:var(--ink); font-weight:500 }
 .transport input { flex:1; min-width:120px; accent-color:var(--sun) }
 #clock { min-width:112px; text-align:center }
 .progress { position:relative }
-#flags,#transitions { display:flex; flex-wrap:wrap; gap:6px; margin-block:8px }
+#vertical { position:relative }
+#vertical::after { content:""; position:absolute; inset:0 auto 0 var(--time); width:1.75px; background:white; pointer-events:none }
+#vertical canvas { height:130px; margin-block:7px }
+#layers { border-top:1px solid var(--line); margin-top:12px; padding-top:10px }
+#layers small { font-size:12px }
+#flags,#transitions,#phaseChanges { display:flex; flex-wrap:wrap; gap:6px; margin-block:8px }
 canvas { display:block; width:100%; height:84px; cursor:crosshair; touch-action:none; border-radius:6px; background:#111b23 }
 .labels { justify-content:space-between }
 .labels select { padding-block:3px }
@@ -132,6 +137,22 @@ main { padding:14px 14px 35px }
   <div class="timeScale"><small id="begin"></small><small id="end"></small></div>
   <div id="transitions" aria-label="Survey crossings"></div>
   <p id="note" class="sub"></p>
+  <div id="layers" hidden>
+    <div class="labels">
+      <div class="row">
+        <span class="kicker">Height</span>
+        <select id="scope" aria-label="Height diagram">
+          <option value="storm">Whole storm</option><option value="station">Selected station</option>
+        </select>
+        <small style="color:#76dec6">Liquid</small>
+        <small style="color:#e3d8ff">Ice</small>
+        <small style="color:#539dff">Rain</small>
+      </div>
+      <small id="layerHelp"></small>
+    </div>
+    <div id="vertical"></div>
+    <div id="phaseChanges" aria-label="Storm changes"></div>
+  </div>
 </section>
 <details>
   <summary>Review changes in light and inspect the scene inputs</summary>
@@ -276,6 +297,7 @@ function loadMovies(start) {
   $('conditions').textContent = JSON.stringify(comparison ?
     [shot.forcing, comparison.forcing] : shot.forcing, null, 2);
   cues();
+  profiles();
   $('note').textContent = 'The buttons mark the first and last changes at the selected station. '
     + 'The survey samples cloud transmission and local rain every '
     + (shot.stride / 60).toFixed(2) + ' s of playback. Heights are metres above the scene datum. '
@@ -297,6 +319,76 @@ function loadMovies(start) {
   render(frame);
 }
 
+// Plot occupied station layers or, separately, peaks across the convective field.
+// Build the image once per selection. Only the time cursor moves during playback.
+function profiles() {
+  const local = !shot.storm || $('scope').value === 'station';
+  $('scope').hidden = !shot.storm;
+  const slot = Number($('sensor').value);
+  const takes = [shot, comparison].filter(Boolean);
+  const series = takes.map(s => local ? s.rows.map(row => row[slot][4]) : s.storm.columns);
+  const max = local ? series.reduce((top, data) =>
+    data.reduce((m, row) => row.flat().reduce((n, [,hi]) => Math.max(n, hi), m), top), 0)
+    : Math.max(...series.map(data => data[0].length * 100));
+  $('layers').hidden = !max;
+  if (!max) return;
+  const step = max <= 250 ? 100 : max <= 1800 ? 500 : 2000;
+  const ceiling = Math.ceil(max / step) * step;
+  $('vertical').replaceChildren();
+  $('phaseChanges').replaceChildren();
+  const colors = ['#76dec6', '#e3d8ff', '#539dff'];
+  for (const [j, s] of takes.entries()) {
+    const plot = document.createElement('canvas');
+    const name = s.event === shot.event ? label(s) : shows[s.event][0];
+    plot.setAttribute('aria-label', name + ' · height over time. Select a time to seek the recordings.');
+    $('vertical').append(plot);
+    scrub(plot);
+    const w = plot.width = Math.round(plot.clientWidth * devicePixelRatio);
+    const h = plot.height = Math.round(plot.clientHeight * devicePixelRatio);
+    const ctx = plot.getContext('2d');
+    const y = height => h - Math.round(height / ceiling * h);
+    const rows = s.rows;
+    const edge = i => i === 0 ? 0 : i === rows.length ? w
+      : Math.round((rows[i-1][0] + rows[i][0]) * w / (s.seconds * 120));
+    for (const [i, layers] of series[j].entries()) {
+      const left = edge(i), width = edge(i+1) - left;
+      function band(c, low, high, alpha) {
+        ctx.fillStyle = colors[c];
+        ctx.globalAlpha = alpha;
+        ctx.fillRect(left, Math.min(h-1, y(high)), width, Math.max(1, y(low) - y(high)));
+      }
+      if (local) {
+        layers.forEach((phase,c) => phase.forEach(([lo,hi]) => band(c, lo, hi, .83)));
+      } else {
+        ctx.globalCompositeOperation = 'lighter';
+        layers.forEach((level,k) => level.forEach((v,c) => {
+          if (v) band(c, k * 100, (k + 1) * 100, Math.sqrt(v / 1000));
+        }));
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.font = '500 ' + 11 * devicePixelRatio + 'px ui-monospace,monospace';
+    ctx.shadowColor = '#111b23';
+    ctx.shadowBlur = 3;
+    for (const altitude of [ceiling, ceiling / 2, 0]) {
+      const text = altitude >= 1000 ? altitude / 1000 + ' km' : altitude + ' m';
+      const offset = Math.min(h - 5 * devicePixelRatio, Math.max(14 * devicePixelRatio, y(altitude) + 4));
+      ctx.fillStyle = '#e9eff4';
+      ctx.fillText(text, 8 * devicePixelRatio, offset);
+    }
+    if (comparison) {
+      ctx.textAlign = 'right';
+      ctx.fillText(name, w - 8 * devicePixelRatio, 14 * devicePixelRatio);
+    }
+  }
+  $('vertical').style.setProperty('--time', 100 * frame / (shot.frames-1) + '%');
+  if (!local) for (const [n, name] of shot.storm.cues) marker(n, name, 'phaseChanges');
+  $('layerHelp').textContent = local
+    ? 'Cloud and rain above the selected station. Height is measured from the scene datum.'
+    : 'Peaks across the storm at 100 m intervals. The brightest parts of each phase can be kilometres apart.';
+}
+
 function cues() {
   $('transitions').replaceChildren();
   for (const [n,name] of shot.cues[Number($('sensor').value)-3]) {
@@ -314,6 +406,7 @@ function marker(n, name, place = 'flags') {
 function render(n) {
   frame = n;
   $('seek').value = frame;
+  $('vertical').style.setProperty('--time', 100 * frame / (shot.frames-1) + '%');
   $('clock').textContent = clock(n / shot.fps, false) + ' / ' + clock(shot.seconds, false);
   const tick = n * 60 / shot.fps;
   let index = Math.min(shot.rows.length - 1, Math.round(tick / shot.stride));
@@ -457,24 +550,27 @@ async function toggle() {
 $('take').onchange = () => choose($('mode').value);
 $('mode').onchange = $('compareOn').onchange = () => choose($('mode').value, frame);
 $('speed').onchange = () => { for (const v of videos) v.playbackRate = speed(); };
-$('sensor').onchange = () => { cues(); render(frame); };
+$('sensor').onchange = () => { cues(); profiles(); render(frame); };
 $('play').onclick = toggle;
 for (const v of videos) v.onclick = toggle;
 $('back').onclick = () => seek(frame - 1);
 $('next').onclick = () => seek(frame + 1);
 $('seek').oninput = e => seek(Number(e.target.value));
-const chart = $('chart');
-function chartSeek(e) {
-  const box = chart.getBoundingClientRect();
-  seek((e.clientX - box.left) / box.width * (shot.frames - 1));
+function scrub(plot) {
+  function pick(e) {
+    const box = plot.getBoundingClientRect();
+    seek((e.clientX - box.left) / box.width * (shot.frames - 1));
+  }
+  plot.onpointerdown = e => {
+    plot.setPointerCapture(e.pointerId);
+    pick(e);
+  };
+  plot.onpointermove = e => {
+    if (plot.hasPointerCapture(e.pointerId)) pick(e);
+  };
 }
-chart.onpointerdown = e => {
-  chart.setPointerCapture(e.pointerId);
-  chartSeek(e);
-};
-chart.onpointermove = e => {
-  if (chart.hasPointerCapture(e.pointerId)) chartSeek(e);
-};
+scrub($('chart'));
+$('scope').onchange = profiles;
 window.addEventListener('keydown', e => {
   if (e.target.matches('select,input,summary') || e.metaKey || e.altKey || e.ctrlKey) return;
   if (e.code === 'Space' && !e.target.matches('button')) {
@@ -486,7 +582,7 @@ window.addEventListener('keydown', e => {
     seek(frame + (e.key === 'ArrowRight' ? 1 : -1));
   }
 });
-window.addEventListener('resize', () => { if (shot) draw(); });
+window.addEventListener('resize', () => { if (shot) { draw(); profiles(); } });
 const present = new Set(shots.map(s => s.event));
 for (const [name, [title]] of Object.entries(shows)) {
   const button = document.createElement('button');

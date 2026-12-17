@@ -7,7 +7,7 @@ import struct
 import unittest
 
 from weather_battery import check_ticks, meter, select
-from weather_review import compare, page, transitions
+from weather_review import compare, page, storm_profile, transitions
 
 
 class WeatherTests(unittest.TestCase):
@@ -99,6 +99,19 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(transitions(samples, 'far', 3),
                          [[2, 'Sun below 50%'], [4, 'Rain at station'], [4, 'View below 50%'],
                           [8, 'Rain ends here'], [8, 'View above 50%']])
+
+    def test_distant_shower_is_distinct_from_rain_at_the_station(self):
+        def sample(i, low, high):
+            return dict(tick=i * 30, storm_100m=[low, high])
+        dry, rain, water, ice = [0, 0, 0], [0, 0, 0.464], [1, 0, 0], [0.001, 0.4, 0]
+        storm = storm_profile([sample(0, dry, dry), sample(1, dry, water),
+                               sample(2, rain, ice), sample(3, dry, ice)], 3)
+        self.assertEqual(storm['columns'][2], [[0, 0, 464], [0, 400, 0]])
+        self.assertEqual(storm['cues'], [[10, 'Liquid forms'], [20, 'Liquid clears'],
+                                         [20, 'Anvil ice forms'], [20, 'Rain forms'],
+                                         [30, 'Rain clears']])
+        with self.assertRaisesRegex(ValueError, 'profile'):
+            storm_profile([sample(0, dry, dry), sample(1, dry, [0, 1.1, 0])], 3)
 
     def test_review_uses_matching_frames_and_escapes_the_scene_record(self):
         self.take.update(commit='1256789abc', fps=20, extent=[960, 540], quality='high')

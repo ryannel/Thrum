@@ -534,6 +534,31 @@ impl FrontFrame {
         &self.parcels
     }
 
+    /// Horizontal maxima of convective liquid, outflow ice and falling rain
+    /// at a world height in metres. Only the deep front's parcels contribute.
+    /// The three maxima can be kilometres apart.
+    ///
+    /// # Errors
+    /// Refuses a non-finite height.
+    pub fn parcel_maxima(&self, height: f64) -> Result<[f64; 3], Error> {
+        if !height.is_finite() {
+            return Err(Error::Invalid);
+        }
+        let y = height - self.origin[1];
+        let mut peaks = [0.0_f64; 3];
+        for p in &self.parcels {
+            // Drift and tilt only translate a horizontal slice. Its peak
+            // lies on the axis. In spreading ice choose the youngest
+            // endpoint, where both horizontal distance and dilution vanish.
+            let [x, _, z] = p.centre;
+            let [dx, dz] = p.spread.map_or([0.; 2], |ice| ice.travel);
+            let peak = p.profile([x - 0.5 * dx, y, z - 0.5 * dz]);
+            let i = p.phase as usize;
+            peaks[i] = peaks[i].max(peak);
+        }
+        Ok(peaks)
+    }
+
     /// Coarse cloud, ice and airborne rain concentrations at a world-space point,
     /// each in [0,1]. Overlapping lobes of the same constituent form a union.
     ///
@@ -593,6 +618,10 @@ impl Parcel {
             local[0] -= dx * descended;
             local[2] -= dz * descended;
         }
+        self.profile(local)
+    }
+
+    fn profile(&self, local: [f64; 3]) -> f64 {
         if local[1] <= self.floor || self.concentration == 0.0 {
             return 0.0;
         }
