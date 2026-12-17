@@ -594,9 +594,15 @@ Use the mean of the filtered density and the fine density as the
 reference. Fill the 55 m before the first cached solar segment with local
 extinction and apply the exponential change in optical depth along the beam.
 The diffuse probes use reciprocal transmission T = 1 / (1 + k τ).
-A change Δτ therefore gives T / (1 + k T Δτ), bounded above by one. For
-the sky blend match the slope at zero optical depth. Applying an exponential
-to these paths instead produces bright holes below dense cloud.
+Treat the nearest scattering layer separately. Replace its factor by
+multiplying the cached result by (1 + k τ_reference) / (1 + k τ_resolved),
+bounded to give at most unit transmission. A homogeneous layer has ratio
+one. Correcting a single reciprocal for the entire column made nearby
+openings disappear under thick cloud. For the sky blend match the slope
+at zero optical depth. Integrate all seven sky segments. At the previous
+cutoff of 33 the long path still transmits about 13%. Use the resulting
+access directly for the ambient term. Rain shares this access and takes
+a directional blend of the upper sky and ground radiance.
 
 These changes use the same textures and probes. The local solar interval
 and the additional scattering order each cost one exponential in the
@@ -694,7 +700,13 @@ camera's aerial perspective and storage exposure. Both use the atmosphere's curr
 The camera trace also records distance and the shares of extinction due to
 shallow convection and upper ice. Accumulate opacity-weighted moments so filtering with
 an empty ray preserves the correct depth and drift. The compositor uses hardware
-linear filtering for continuous sky. A stopped neighbour switches it to a
+two linear samples one ray apart for continuous sky. Adjacent rays alternate
+between the quarter and three-quarter points of nearby intervals. Return
+smoothly to the midpoint from 1.5 to 4.2 km. The paired filter cancels the
+alternating pattern in the interior at fractional scales. Apply the same
+weights to colour, transmittance and the motion inputs. This costs one
+extra filtered read for each of the two targets on open sky. The sky cube
+keeps midpoint sampling. A stopped neighbour switches the view to a
 four-tap gather that excludes foreground stops. Over geometry use the nearest
 trace and test its depth against the full-resolution surface. The three travel
 vectors come from the last submitted origins of the mixed layer, upper wind and the line.
@@ -734,6 +746,110 @@ The first-principles references are the [NWS cell life cycle](https://www.weathe
 [parcel simulation with procedural detail](https://diglib.eg.org/items/20f37d97-4db9-42a3-857a-99e5ea02de1e)
 and [Guerrilla's volumetric cloud work](https://blog.playstation.com/?p=377555).
 These guide the game approximation and inspection. No reference content ships.
+
+Compare the [Chrome passage](../../../.orchestrate/evidence/CLOUDS/sky-16/chrome-clearing-32.mp4)
+and [Metal clearing](../../../.orchestrate/evidence/CLOUDS/sky-16/metal-clearing-32.mp4).
+Both accelerate the weather 34 times at 1280 × 720. The Metal take has
+a hitch during clearing. [Matched capture-off runs](../../../.orchestrate/evidence/CLOUDS/sky-16/shade-32.md)
+show a large change between the two controls. The incremental cost remains
+uncertain. [Separate timer trials](../../../.orchestrate/evidence/CLOUDS/sky-16/timers-32.md)
+on the preceding version show why pass timings and ordinary cadence
+need independent measurements.
+
+## Cloud and weather transition tests
+
+Proposed next work. **Could a player tell what weather is coming, see it reach
+them and recognise what it leaves behind?** Watch each passage once without
+labels. Name what changed, where it came from and what is likely to arrive
+next. Then compare with the weather record. A beautiful frame with an
+unconvincing approach or departure fails the scene.
+
+The first set covers the [ten WMO cloud genera](https://cloudatlas.wmo.int/en/principles-of-cloud-classification-genera.html).
+Use the [Cloud Atlas definitions](https://cloudatlas.wmo.int/en/clouds-definitions.html)
+to judge shape, texture and opacity. Thin ice fibres, an ice veil and a
+detached storm anvil need different histories even where their silhouettes
+overlap. The genera label what an observer sees. The model takes wind,
+water, temperature, stability and lift as inputs. Several layers can coexist.
+A sequence can show different air masses arriving over the same place.
+
+### Three places to return to
+
+Use Thrum-owned proving scenes. Keep the same horizon, lens and landmarks
+across runs so a change of scale or lighting is easy to spot.
+
+- **Coast.** A long view over open sea from a headland with a near rock, a
+  distant promontory and a walk down to the water. Read the height of the
+  cloud base, the advancing rain edge, the Sun path and the reflection together.
+- **Valley.** A low trail with trees, a lake and two ridges at different
+  distances. Look across the water, cross the moving shadow and turn to
+  look back. Mist can hide the lower ridge while clear air remains above.
+- **High pass.** Look along a ridge with a distinct summit. Follow a trail
+  from below the cloud base through its edge to a view over the top. Also
+  hold a fixed camera to distinguish growth from travel.
+
+### Eight passages
+
+Durations below are starting weather windows for the fixtures. Arrange the
+initial positions and forcing to include the event. Record the observed
+arrival time. Never schedule a cloud's appearance from the camera track.
+
+| Scene and window | Weather and view | What must be visible | Change one input and replay |
+|---|---|---|---|
+| 1. Afternoon tower · valley · 50 min | Feed a local updraft with humid air under a weak cap. Keep the base and top in view with a ridge for scale. | Small cumulus grows through successive cauliflower heads into towering cumulus and cumulonimbus. A fibrous top spreads downwind. The shower develops after growth, fades and leaves an anvil moving on its own. | Strengthen the cap. The rooted cloud can spread, but the deep tower and downpour should fail to develop. |
+| 2. Squall crossing · coast · 30 min | Approach from clear air as a cold pool advances through sheared inflow. Watch along the line, walk to the shore and look back. | Different cells mature in sequence. A rolling shelf and ragged lower fragments lead a tilted rain shaft. The headland falls into shade before the eye enters rain. Clear patches return through the wake. | Move the observer alongshore outside the rain core. Keep the storm fixed in world space. The player can see rain without getting wet. |
+| 3. Ice veil · coast · 90 min | Feed moisture into a cold upper layer with vertical shear, then taper the supply. Hold the low Sun beside the leading edge, then look overhead. | Separate cirrus fibres trail and overlap into a cirrostratus veil. The disc stays readable through thin ice. The light softens without a low grey ceiling. Drying opens wispy holes. | Remove vertical shear at fixed mean wind. The sheet still travels while the fall streaks lose their sideways stretch. |
+| 4. Two winds · high pass · 40 min | Send small patches of cirrocumulus above a separate band of altocumulus with a crossing wind. Pan from the summit to the zenith. | Fine, lightly shaded high ripples and broader, shaded middle clumps cross, occlude and separate. A gap in one reveals motion in the other. No locked texture or shared drift. | Reverse only the middle wind. Track the same upper features across the summit. |
+| 5. A day closing in · coast · 6 h | Drive sustained gentle ascent as moist air overruns cooler air. Face the incoming warm front and keep the far promontory in shot. | Cirrus and cirrostratus precede a thickening altostratus layer. The veiled Sun disappears into nimbostratus, contrast falls and widespread rain reaches the coast. No sudden switch to convective towers. | Dry the lowest layer. Falling precipitation can evaporate aloft, delaying or preventing rain at the eye. |
+| 6. Valley lifting · valley · 2 h | Start in damp, still air before dawn. Let surface heating and mixing grow after sunrise. Climb through the bank and return to the same lake view. | Fog first hides the shore. A lifted stratus base exposes the shore while the ridge stays hidden. Holes widen and low fragments evaporate. The lake and distant air clear in step. | Withhold morning surface heating while keeping solar illumination. The inversion and low cloud should persist longer. |
+| 7. Broken streets · coast · 90 min | Let a moist, capped marine layer cross a warmer shore. Walk across the wind beneath a rolling stratocumulus deck. | Connected rolls open into streets of shallow cumulus. Clear lanes pass across sea and land. New puffs rise from below as older ones fray. Long shadows travel with their casters. | Remove the land heating contrast. Follow the deck farther inland and compare the clearing rate. |
+| 8. Ridge wave · high pass · 45 min | Carry stable, moist air across the ridge, then reduce upstream humidity. Hold the summit as air rises on one side and descends on the other. | A lens of altocumulus forms downwind. Air streams through a nearly stationary crest. A low cap obscures the ridge locally. The lens thins from its edges as the supply dries. | Turn the wind along the ridge at the same speed. The sustained cross-ridge lens should weaken. |
+
+The [UCAR frontal sequences](https://scied.ucar.edu/learning-zone/clouds/cloud-form-weather-fronts)
+and [NWS cell life cycle](https://www.weather.gov/spotterguide/life) guide
+the first comparisons. These cases describe particular weather conditions.
+Other sequences are possible. Keep a dry clear-sky run and a uniformly overcast
+run as lighting controls. Replay the squall at sunset and the broken deck
+through twilight into moonless night. Hold the solar angle in the first
+comparison to isolate weather, then let both clocks run. Look for an
+illuminated crown above dark ground, the loss of direct light, a silhouette
+against the last bright horizon and stars appearing only through openings.
+
+### What counts as a pass
+
+1. **Motion.** Record a fixed wide shot for each event at up to 60× weather
+   speed. A 50-minute cell then takes 50 seconds. Retain the whole progression
+   for long fronts in consecutive, time-stamped segments. An edit between two
+   states cannot prove their transition. At each critical crossing, take a
+   continuous 20-second walk at 1× with a turn away and back. Keep the player
+   and camera at normal speed. Inspect for repeating shapes, marching bands,
+   boiling noise, popping layers, halos, exposure steps and delayed reflections.
+2. **Cause.** Save the seed, initial profiles, forcing, weather ticks, Sun,
+   camera and quality. At the near and far landmarks record layer bounds,
+   phase, wind, sunlight and precipitation alongside the images. Check that
+   motion, shadow, aerial perspective and reflections agree at the same
+   instant. Replay the control column and a second seed. Mark an unavailable
+   input or observation as missing capability. Never fake it with a sky
+   crossfade or a screen-space rain cue.
+3. **Repeatability.** Compare a continuous run with pause, seek and replay at
+   the same ticks. Under fixed forcing, moving the camera or changing quality
+   must leave the committed weather unchanged. Use the same scene record on
+   Metal and hardware Chrome WebGPU. Compare event order, positions and
+   lighting in motion, allowing for reconstruction and exposure history.
+4. **Cost.** Measure with capture off on the same Mac. Start at 2560 × 1440.
+   Record actual internal resolution, reconstruction and quality. Bracket
+   each setting with cloud-off controls in clear, layered and rainy views.
+   Report frame gaps, missed views, CPU, GPU and memory. Separate ordinary
+   cadence from instrumented pass timings. Aim for 8.33 ms. Investigate
+   misses of 33.3 ms and retain expensive quality as a setting.
+
+Build the paired tower and squall first to establish a baseline with the
+existing front. Then take the two ice cases and the warm front to expose
+missing layer and precipitation behaviour. Finish with the low decks and
+ridge flow. Record the first pass through every case before tuning individual
+scenes. Rerun the affected controls after each change. The [contracts](../../design/CONTRACTS.md) govern shared state.
+Point rain at the eye can qualify visible drops only. Surface water and
+wetting need the C09 interval exchange. Keep visual judgements, simulation
+checks and device measurements separate in the [maturity ledger](../../design/maturity.json).
 
 ## Purpose and scope
 

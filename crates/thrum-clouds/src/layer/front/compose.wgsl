@@ -52,10 +52,19 @@ fn sky_edge(grid:vec2<f32>)->Transport{
     var layer:Transport;
     if stop==0.0 {
         // The active image can be smaller than its allocation.
-        let sample_uv=at/vec2<f32>(textureDimensions(front,0));
-        layer.weights=textureSampleLevel(front,linear_filter,sample_uv,0,0.0);
+        // Taps one ray apart give the two integration phases equal
+        // weight in the interior, even at a fractional render scale.
+        // Match the filter for light, opacity, depth and motion.
+        let unit=1.0/vec2<f32>(textureDimensions(front,0));
+        let a=vec2(max(0.5,at.x-0.5),at.y)*unit;
+        let b=vec2(min(extent.x-0.5,at.x+0.5),at.y)*unit;
+        layer.weights=0.5*(textureSampleLevel(front,linear_filter,a,0,0.0)
+                          +textureSampleLevel(front,linear_filter,b,0,0.0));
         if layer.weights.w>0.0 {layer=sky_edge(at-0.5);}
-        else {layer.light=textureSampleLevel(transport,linear_filter,sample_uv,0,0.0);}
+        else {
+            layer.light=0.5*(textureSampleLevel(transport,linear_filter,a,0,0.0)
+                            +textureSampleLevel(transport,linear_filter,b,0,0.0));
+        }
     } else {
         layer.weights=textureLoad(front,vec2<i32>(at),0,0);
         layer.light=textureLoad(transport,vec2<i32>(at),0,0);

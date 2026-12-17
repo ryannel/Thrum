@@ -7,6 +7,15 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-clouds) and
 [Exact baselines](../ARCHITECTURE.md#exact-baselines).
 
+## Next comparison across weather types
+
+Build the [eight weather passages](DESIGN.md#cloud-and-weather-transition-tests)
+on the coast, in the valley and at the high pass. Start with one tower and
+the squall crossing. Record the same weather on Metal and Chrome, plus the
+single changed input in each row. Record missing capabilities before using
+the comparisons to improve the model and renderer. These proposed scenes
+do not qualify the existing work packages.
+
 ## Weather-front delivery
 
 Qualify [fronts](DESIGN.md#a-storm-moving-across-the-valley) over land and sea. Inspect rain,

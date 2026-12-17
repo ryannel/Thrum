@@ -65,7 +65,9 @@ fn open_sky(point:vec3<f32>,direction:vec3<f32>)->f32 {
     var stride=SKY_STEP;
     var distance=0.0;
     var near=0.0;
-    for(var i=0u;i<7u && path<33.0;i++){
+    // Depth 33 still transmits 13% on the long path. Integrate every
+    // segment so neighbouring columns can stay distinct under a deck.
+    for(var i=0u;i<7u;i++){
         path+=stride*field_sigma(point+direction*(distance+0.5*stride));
         if i==1u {near=path;}
         distance+=stride;

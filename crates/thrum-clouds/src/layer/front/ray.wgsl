@@ -23,10 +23,11 @@ fn sample_bank(p:vec3<f32>) -> vec4<f32> {
     return textureSampleLevel(lit,field_filter,frontal_uv(p,storm),0.0);
 }
 
-// Invert T = 1 / (1 + k*tau), add k*delta to its denominator
-// and clamp the corrected depth at zero. At T=0 this stays zero.
-fn diffuse_path(t:f32, correction:f32)->f32{
-    return t/max(t,1.0+t*correction);
+// Approximate the last scatter as a separate layer. Replace just
+// that layer's 1/(1+k*tau) factor. A reciprocal over the whole path
+// would suppress variation near the viewer as the far column thickens.
+fn diffuse_path(t:f32, coefficient:f32, coarse:f32, resolved:f32)->f32{
+    return min(1.0,t*(1.0+coefficient*coarse)/(1.0+coefficient*resolved));
 }
 
 fn phase_hg(g:f32, mu:f32) -> f32 {
@@ -120,6 +121,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     // above for a viewer below the cloud.
     let lower=environment_clear_sky_radiance(vec3(0.0,-1.0,0.0));
     let backscatter=0.5-0.25*ray.y;
+    let rain_sky=mix(ambient,lower,backscatter);
     let datum=vec3(camera.x,storm.origin.y,camera.z);
     let low_sun=sun_irradiance(datum+vec3(0.0,550.0,0.0));
     let mid_sun=sun_irradiance(datum+vec3(0.0,3700.0,0.0));
@@ -151,7 +153,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let required=initial+slope*(distance-bounds.x);
         // Absorb any accumulated floating point error on the last tap.
         let span=select(min(max(stride,required),end-distance),end-distance,i+1u==step_limit);
-        let at=distance+span*offset;
+        // Resolve rings in nearby high-contrast billows. As the ray
+        // footprint widens, return continuously to the midpoint.
+        let at=distance+span*mix(offset,0.5,smoothstep(1500.0,4200.0,distance));
         let p=origin+ray*at;
         // Keep the original stepping phase across clear prefixes. The
         // dynamic bound can change abruptly when a new cell appears.
@@ -246,8 +250,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 // The sky stores a blend of short and long paths.
                 // Match its first derivative at zero optical depth.
                 let sky_rate=SKY_LONG_WEIGHT*DIFFUSE_LONG+(1.0-SKY_LONG_WEIGHT)*DIFFUSE_SHORT;
-                skylight=diffuse_path(sky_view,sky_rate*SKY_STEP*sigma*(up-broad));
-                bounce=diffuse_path(bounce,DIFFUSE_SHORT*GROUND_STEP*sigma*(down-broad));
+                skylight=diffuse_path(sky_view,sky_rate*SKY_STEP*sigma,broad,up);
+                bounce=diffuse_path(bounce,DIFFUSE_SHORT*GROUND_STEP*sigma,broad,down);
             }
             // Fill the interval before the cached Sun path with
             // the local extinction. It affects every scattering order.
@@ -264,7 +268,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let scattered=twice*secondary*pow(beam_path,3.8)
                          +retention*diffuse*beam_path+0.014*sqrt(beam_path);
             lit_cloud=solar*(beam*phase+scattered)
-                        +ambient*(0.038+(0.48+0.34*retention)*skylight*sqrt(skylight)+0.035*altitude)
+                        +ambient*((0.48+0.34*retention)*skylight+0.035*altitude)
                         +lower*(backscatter*bounce);
         }
         if rain>0.001 {
@@ -289,7 +293,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         }
         let sigma=WATER_SIGMA*cloud_mass+RAIN_SIGMA*rain;
         if sigma<=0.0 { continue; }
-        let lit_rain=ambient*(0.18+0.55*sky_view)+solar*phase*direct*0.42;
+        // The shaft shares the cloud's diffuse openings. The local
+        // droplet probes apply only to cloud water.
+        let lit_rain=rain_sky*sky_view+solar*phase*direct*0.42;
         let rain_share=clamp(RAIN_SIGMA*rain/sigma,0.0,1.0);
         let source=mix(lit_cloud,lit_rain,rain_share);
         let opacity=1.0-exp(-sigma*min(advance,end-distance+advance));
@@ -365,7 +371,7 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
                    bank_scale*bank.thermal,bank_scale*bank.ice+weight);
 }
 
-fn weather_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool)->Passage{
-    let bank=storm_trace(camera,direction,limit,0.5,coarse);
+fn weather_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coarse:bool)->Passage{
+    let bank=storm_trace(camera,direction,limit,offset,coarse);
     return ice_trace(camera,direction,limit,coarse,bank);
 }

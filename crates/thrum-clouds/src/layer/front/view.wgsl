@@ -29,7 +29,11 @@ fn weather_view(@builtin(global_invocation_id) id: vec3<u32>) {
         let surface=cloud.inverse_raster*vec4(screen,depth,1.0);
         end=distance(surface.xyz/surface.w,camera);
     }
-    let trace=weather_trace(camera,direction,end,false);
+    // Adjacent rays cover both half-interval midpoints. Keep the
+    // pattern fixed through pauses, camera cuts and weather seeks.
+    let even=((id.x^id.y)&1u)==0u;
+    let offset=select(0.25,0.75,even);
+    let trace=weather_trace(camera,direction,end,offset,false);
     let opacity=1.0-trace.transmission;
     var light=trace.light;
     if opacity>0.0 {
