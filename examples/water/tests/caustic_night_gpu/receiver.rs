@@ -1,11 +1,17 @@
 //! Sample the receiver in the ordinary forward pass, through the
 //! producer's scene bindings and the same shader used for scenery.
 use crate::support::optics::{EXTENT, Rig, camera};
-use thrum_render::{
-    contribution::{ContributionFrame, ContributionPasses, SceneContribution, SceneSurface},
-    runtime::FrameError,
-    synthetic::FrameLighting,
-};
+use crate::support::receiver::receiver;
+use thrum_render::synthetic::FrameLighting;
+
+const BED: &str = r"
+@fragment fn column_fragment() -> OpaqueFragmentOutput {
+    let lower=sun_path(vec3f(0.,-1.,0.),light.direction_to_light.xyz);
+    let upper=sun_path(vec3f(0.,0.5,0.),light.direction_to_light.xyz);
+    let result=vec3f(select(0.,lower.factor,lower.submerged),
+        lower.exit.y+1.,select(upper.factor,0.,upper.submerged));
+    return OpaqueFragmentOutput(vec4f(result,1.),vec2f(0.),0.,0xffffffffu);
+}";
 
 pub(super) fn check_tide(
     rig: &mut Rig,
@@ -31,7 +37,7 @@ pub(super) fn check_tide(
         .set_scene_contribution(Box::new(
             thrum_render::contribution::SceneContributions::new(vec![
                 Box::new(tide),
-                Box::<Receiver>::default(),
+                receiver("bed below a sleeping caustic field", BED),
             ]),
         ))
         .expect("receiver in front of water");
@@ -82,74 +88,4 @@ pub(super) fn check_tide(
     let (high, passes, _) = observe(-0.17);
     assert_eq!(high, arrived);
     assert!(passes.is_empty(), "{passes:?}");
-}
-
-#[derive(Default)]
-struct Receiver(Option<wgpu::RenderPipeline>);
-
-impl SceneContribution for Receiver {
-    fn passes(&self) -> ContributionPasses {
-        ContributionPasses {
-            upload: false,
-            compute: false,
-        }
-    }
-
-    fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
-        let device = surface.device;
-        let label = Some("bed below a sleeping caustic field");
-        let probe = r"
-@vertex fn column_vertex(@builtin(vertex_index) i:u32) -> @builtin(position) vec4f {
-    let xy=vec2f(vec2u(i&1u,i>>1u))*4.-1.;
-    return vec4f(xy,1.,1.);
-}
-
-@fragment fn column_fragment() -> OpaqueFragmentOutput {
-    let lower=sun_path(vec3f(0.,-1.,0.),light.direction_to_light.xyz);
-    let upper=sun_path(vec3f(0.,0.5,0.),light.direction_to_light.xyz);
-    let result=vec3f(select(0.,lower.factor,lower.submerged),
-        lower.exit.y+1.,select(upper.factor,0.,upper.submerged));
-    return OpaqueFragmentOutput(vec4f(result,1.),vec2f(0.),0.,0xffffffffu);
-}";
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label,
-            source: wgpu::ShaderSource::Wgsl(format!("{}\n{probe}", surface.shader_source).into()),
-        });
-        let targets = surface.color_formats.map(|format| Some(format.into()));
-        self.0 = Some(device.render(&wgpu::RenderPipelineDescriptor {
-            label,
-            layout: Some(surface.pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("column_vertex"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("column_fragment"),
-                targets: &targets,
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: surface.depth_format,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        }));
-        Ok(())
-    }
-
-    fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, _: &ContributionFrame) {}
-
-    fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_pipeline(self.0.as_ref().expect("prepared bed receiver"));
-        pass.draw(0..3, 0..1);
-    }
 }

@@ -1,5 +1,7 @@
 //! Sea reflection and the visible cloud layer on the same submitted frame.
 #[cfg(target_os = "macos")]
+mod clouds_sunlight;
+#[cfg(target_os = "macos")]
 mod support;
 
 thrum_test_support::macos_gpu_test! {
@@ -33,6 +35,7 @@ fn sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport() {
     // The same composition must also transport the direct sky before
     // the foreground cloud, including emissive point sources at night.
     check_starlight(&gpu);
+    clouds_sunlight::check_ground_light(&gpu);
 }
 }
 

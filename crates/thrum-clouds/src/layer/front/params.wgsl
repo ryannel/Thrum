@@ -30,15 +30,17 @@ fn ice_origin(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
     let f=clamp((field.upper.z-point.y)/max(1.0,field.upper.w),0.0,1.0);
     return vec3(point.xz+field.upper.xy+field.lag.xy*(f*f),f);
 }
-fn ice_density(source:vec3<f32>, distance:f32, field: FrontParams,
+fn ice_density(source:vec3<f32>, distance:f32, width:f32, field: FrontParams,
                heads:texture_2d<f32>, filtering:sampler) -> f32 {
     let ages=textureSampleLevel(heads,filtering,source.xy*field.lag.w,0.0);
     let f=source.z;
     let age=clamp(f*4.0-0.5,0.0,3.0);
     let weights=max(vec4(0.0),1.0-abs(vec4(0.0,1.0,2.0,3.0)-age));
     let horizon=1.0-smoothstep(0.70*field.span.w,field.span.w,distance);
-    // 6 f(1-f) integrates to one through the depth of a full column.
-    let envelope=UPPER_NORMALIZATION*4.0*f*(1.0-f)*horizon;
+    // Average the parabola exactly over the step in fall fraction.
+    // The second moment exceeds the squared midpoint by width²/12.
+    let shape=max(0.0,f*(1.0-f)-width*width/12.0);
+    let envelope=UPPER_NORMALIZATION*4.0*shape*horizon;
     let deposit=dot(ages,weights);
     if field.plume.z==0.0 {return deposit*envelope;}
     // Cirrus::concentration uses the same mean square distance
@@ -144,18 +146,15 @@ fn air_segment(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams,limit:f32)->vec2
 fn intervals(origin:vec3<f32>,ray:vec3<f32>,field:FrontParams)->vec4<f32>{
     var deep=front_interval(origin,ray,field);
     if field.minimum.w==0.0 || deep.x>=deep.y {deep=vec2(field.span.w,0.0);}
-    var air=air_segment(origin,ray,field,0.5*field.overturn.x);
+    // The period sets the size of the repeating lattice. A ray
+    // from the datum may first meet the layer beyond one period.
+    var air=air_segment(origin,ray,field,field.span.w);
     if air.x>=air.y {air=vec2(field.span.w,0.0);}
     // First hit, final exit, and the empty interval between the two
     // ranges if disjoint. A single interval has no gap before its end.
     if deep.y==0.0 {return vec4(air,air.y,air.y);}
     if air.y==0.0 {return vec4(deep,deep.y,deep.y);}
     return vec4(min(deep.x,air.x),max(deep.y,air.y),min(deep.y,air.y),max(deep.x,air.x));
-}
-fn fading(p:vec3<f32>, field:FrontParams)->f32{
-    // Use the nearest period of shallow light around the observer.
-    let radius=length(p.xz-field.lift.xy)/field.overturn.x;
-    return 1.0-smoothstep(0.38,0.5,radius);
 }
 
 // Advection is separate from deformation by wind shear. Projecting

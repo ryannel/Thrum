@@ -445,9 +445,14 @@ to cloud shadow.
 
 The valley profile uses 1950 m with a buoyancy flux of 0.004 m²/s³. The sea
 profile uses 1700 m and 0.0028 m²/s³. These are authored boundary conditions.
-Use the nearest period of shallow light around the observer. Fade the distant
-end from 14 to 18.4 km to avoid wrapping a storm shadow onto the opposite
-horizon. The point query continues periodically. Keep one shallow 128 × 16 × 128
+Trace the periodic layer out to the weather range just as the point query
+does. A shadow ray climbing at 32° travels almost 8 km before reaching a
+4.2 km layer. Half the layer's horizontal period can be only 6.144 km.
+Using that distance to stop the trace lost clouds above the mountains and
+let sunlight reach the pass. On view rays taper the last 30% of the range
+as for high ice. The light cache still represents the nearest period. A
+distant repeated parcel can inherit shadow from a nearer storm. Check that
+approximation near the horizon. Keep one shallow 128 × 16 × 128
 volume for each of density and light when a source can produce thermals.
 That costs 2 MiB at four bytes per texel plus bounded parcel and tile data.
 Without a thermal source each binding needs only one texel. The
@@ -488,9 +493,18 @@ for optical depth. These sources approximate ice generation and sublimation.
 There is no water delivery to the ground.
 
 A separate height interval avoids extending the bank march through the gap
-between low and high clouds. Sample the Sun path three times, the sky cube
-four times and the player view four, five or seven times with increasing
-quality. The view and cube stretch small eddies along the shear. Bend the
+between low and high clouds. Each lit volume cell uses three samples of
+the upper Sun path for incident light. The direct shadow map needs more
+precision when a single path crosses many sheared release cells. Use
+six, eight or twelve samples per active texel with increasing quality.
+At 512² the twelve-sample case adds up to 2,359,296 filtered release reads
+per refresh over the original three, with no new storage or receiver
+lookup. Keep the count fixed as the Sun moves. Average the normalised
+vertical parabola analytically in each step of width *w* in fall fraction.
+Use `6 (f (1 − f) − w²/12)` at its midpoint *f*. A uniform source then
+integrates to the specified column depth. The sky cube takes four samples
+and the player view four, five or seven. The view and cube stretch small
+eddies along the shear. Bend the
 trails across the shear with the 8-cell octave of the 35 km tile and along it
 with the 20-cell octave. In each direction scale the displacement by the cell
 width and the 0.68-cell ramp, then by 0.52 and 0.24 respectively. Before
@@ -942,7 +956,9 @@ Its slope times the relative normal speed gives sustained ascent. At a
 point ahead of the line add the height of the wedge to the warm air's
 condensation height. This experiment uses [a 1 in 100 slope](https://www.weather.gov/media/zhu/ZHU_Training_Page/Met_Tutorials/AF-Trainee.pdf#page=96).
 The incoming air moves at 29 m/s across a boundary advancing at 20 m/s,
-giving 0.09 m/s of lift. The upper feed arrives on its own wind. Below
+giving 0.09 m/s of lift. Start the centre of the upper supply one
+hour upwind at the mean velocity of the ice layer. The coast already
+has thin ice overhead as the sequence opens. Below
 the ceiling, the depth of the saturated layer, the ascent and the
 advected moisture anomaly set the liquid content and the excess available
 for precipitation. Air moving along or behind the front supplies no lift.
@@ -1088,6 +1104,13 @@ above each height. Stop early only after the deepest path reaches
 optical depth 12. Ice from the independent upper supply adds its
 depth once, in proportion to the remaining layer thickness. This
 approximates the vertical distribution within one ice column.
+
+A Metal receiver test draws through the scenery bindings and reads
+the submitted linear light factor at the near and far landmarks.
+Compare with a 15 m midpoint integral of the CPU weather, both under
+the travelling veil and on the pass under two independently moving layers.
+The volume deposit, detail and filtering still limit agreement with the
+continuous parcel shapes. Sharp edges need separate motion checks.
 
 Keep the reference plane at the weather datum. Centre the usual 32 km
 window at the eye projected along the Sun line. For broad fields

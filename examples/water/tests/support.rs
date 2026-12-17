@@ -8,6 +8,7 @@ pub(crate) mod island;
 pub(crate) mod map_probe;
 pub(crate) mod mirrors;
 pub(crate) mod optics;
+pub(crate) mod receiver;
 pub(crate) mod surf;
 pub(crate) mod surf_frame;
 use std::time::Duration;

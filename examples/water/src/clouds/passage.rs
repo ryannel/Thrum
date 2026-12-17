@@ -299,8 +299,13 @@ impl Passage {
                 forcing.air.dew_point = 13.0;
                 forcing.parameters.wind = [-29., 2.];
                 forcing.air.shear = [-4., 4.];
+                // The leading ice is already overhead. Start the moist
+                // core one hour upstream on the wind at mid-layer.
+                let centre = std::array::from_fn(|i| {
+                    -3600. * (forcing.parameters.wind[i] + forcing.air.shear[i])
+                });
                 forcing.ice = Some(IceFeed {
-                    centre: [189_000., -34000.],
+                    centre,
                     radius: 219_000.,
                     depth: 1750.,
                     water_path: 24.,

@@ -101,9 +101,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     if end<=bounds.x {return total;}
     let bank=box_interval(origin,ray,storm.occupied[0].xyz,storm.occupied[1].xyz,end);
     let valid=storm.minimum.w>0.0 && bank.x<bank.y;
-    // The shallow layer fades by horizontal distance. A slanted ray
-    // through overlapping volumes can reach it past half a period of
-    // travel. Only its vertical limits can shorten this combined march.
+    // Skip the empty tail whenever only the shallow layer remains.
     let air_span=air_segment(origin,ray,storm,end);
     let stop=max(select(0.0,bank.y,valid),select(0.0,air_span.y,air_span.x<air_span.y));
     if stop<=bounds.x {return total;}
@@ -179,7 +177,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let air=air_uv(p,storm);
         var thermal=false;
         if air.y>0.0 && air.y<1.0 {
-            let other=textureSampleLevel(air_light,periodic_filter,air,0.0)*fading(p,storm);
+            let fade=1.0-smoothstep(0.70*storm.span.w,storm.span.w,at);
+            let other=textureSampleLevel(air_light,periodic_filter,air,0.0)*fade;
             if other.r>field.r {
                 // Both volumes contain water. Keep the denser parcel,
                 // plus the fraction of falling rain still visible through it.
@@ -352,6 +351,7 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     let count=select(3u+u32(storm.detail.w),4u,coarse);
     let step=(clip.y-clip.x)/f32(count);
     let step_h=step*length(ray.xz);
+    let fraction=step*abs(ray.y)/storm.upper.w;
     let radius=length(storm.lag.xy);
     let axis=storm.lag.xy/max(1.0,radius);
     let stretch=radius/(radius+910.0);
@@ -362,7 +362,7 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     for(var i=0u;i<count;i++){
         let distance=clip.x+(f32(i)+0.5)*step;
         let source=ice_origin(origin+ray*distance,storm);
-        let wet=ice_density(source,distance,storm,ice_heads,periodic_filter);
+        let wet=ice_density(source,distance,fraction,storm,ice_heads,periodic_filter);
         if wet<=0.0 {continue;}
         // The fall streak bends across the shear. Use the broad
         // eight-cell octave for this displacement, the twenty-cell

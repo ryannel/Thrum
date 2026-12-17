@@ -1,0 +1,81 @@
+//! Compare the actual direct-light factor with an independent optical
+//! integral through the weather at the two surveyed landmarks.
+use crate::support::{Fixture, half_value, receiver::receiver};
+use std::time::Duration;
+use thrum_app::sky::ContentStatus;
+use thrum_render::{runtime::CaptureLimits, synthetic::CaptureSource};
+use water_scene::clouds::passage::Passage;
+
+pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
+    // At the pass the parcel is above the first half-period of
+    // travel from the shadow datum. Over the sea the direct beam
+    // crosses several release cells on one sheared ice trail.
+    for (name, tolerance) in [("winds.at2010", 0.15), ("veil.at1680", 0.055)] {
+        let take = name.parse::<Passage>().expect("weather passage");
+        let survey = take.survey().expect("positions");
+        let [near, _, far] = survey.landmarks;
+        let ray = survey.sky(0, 0.).toward_sun().map(f64::from);
+        let (source, state) = take.weather().expect("weather column");
+        let field = source.frame(&state);
+        let expected = [near, far].map(|point| {
+            // The 15° Sun reaches the high ice past 30 km. Use the full
+            // 90 km reference path with an independent sample spacing.
+            let tau: f64 = (0..6000)
+                .map(|i| {
+                    let distance = (f64::from(i) + 0.5) * 15.;
+                    let p = std::array::from_fn(|j| f64::from(point[j]) + distance * ray[j]);
+                    thrum_clouds::front_extinction(&field, p).expect("finite point") * 15.
+                })
+                .sum();
+            (-tau).exp()
+        });
+        let measured = observe(gpu, take, [near, far]);
+        for (reference, light) in expected.into_iter().zip(measured) {
+            assert!(
+                (reference - light).abs() < tolerance,
+                "{name} expected {reference}, measured {light}"
+            );
+        }
+    }
+}
+
+fn observe(gpu: &thrum_test_support::Gpu, take: Passage, points: [[f32; 3]; 2]) -> [f64; 2] {
+    let [near, far] = points.map(|[x, y, z]| format!("vec3f({x:.5},{y:.5},{z:.5})"));
+    let probe = receiver(
+        "direct sunlight through a weather column",
+        format!(
+            r"
+@fragment fn column_fragment() -> OpaqueFragmentOutput {{
+    let rgb=vec3f(cloud_factor({near}),cloud_factor({far}),1.);
+    return OpaqueFragmentOutput(vec4f(rgb,1.),vec2f(0.),0.,0xffffffffu);
+}}"
+        ),
+    );
+    let scene = take.build(true).expect("weather scene");
+    let game = scene
+        .game
+        .with_contribution(probe, || ContentStatus::Drawn(1));
+    let mut draw = Fixture::from_game(gpu, [64, 36], game, scene.report);
+    let limits = CaptureLimits {
+        staging_slots: 1,
+        cpu_buffers: 1,
+        ..CaptureLimits::default()
+    };
+    draw.host
+        .enable_submitted_capture_from(1, limits, CaptureSource::SceneLinear)
+        .expect("direct-light tap");
+    let sample = draw.frame_without_timings(0.);
+    let image =
+        thrum_test_support::wait::until("submitted direct light", Duration::from_secs(30), || {
+            draw.device.poll(wgpu::PollType::Poll).expect("device");
+            draw.host.try_submitted_image().expect("read direct light")
+        });
+    assert_eq!(sample.submission_order, image.sample.submission_order);
+    let [a, b, unit] = [0, 2, 4].map(|k| {
+        let i = (64 * 18 + 32) * 8 + k;
+        half_value(u16::from_le_bytes([image.rgba[i], image.rgba[i + 1]]))
+    });
+    assert_eq!(unit, 1., "probe must be visible");
+    draw.host.recycle_submitted_image(image);
+    [a, b].map(f64::from)
+}

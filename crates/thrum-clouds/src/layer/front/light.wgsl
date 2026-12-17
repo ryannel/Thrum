@@ -11,16 +11,17 @@
 
 @group(0) @binding(9) var ice_heads: texture_2d<f32>;
 
-fn ice_shadow(point:vec3<f32>) -> f32 {
+fn ice_shadow(point:vec3<f32>, count:u32) -> f32 {
     if storm.lag.z<=0.0 || storm.sun.y<=0.0 {return 0.0;}
     let clip=ice_interval(point,storm.sun.xyz,storm,storm.span.w);
     if clip.x>=clip.y {return 0.0;}
-    let step=(clip.y-clip.x)/3.0;
+    let step=(clip.y-clip.x)/f32(count);
+    let width=step*storm.sun.y/storm.upper.w;
     var weight=0.0;
-    for(var i=0u;i<3u;i++){
+    for(var i=0u;i<count;i++){
         let at=clip.x+(f32(i)+0.5)*step;
         let release=ice_origin(point+storm.sun.xyz*at,storm);
-        weight+=ice_density(release,at,storm,ice_heads,periodic_filter);
+        weight+=ice_density(release,at,width,storm,ice_heads,periodic_filter);
     }
     return weight*step*storm.lag.z/storm.upper.w;
 }
@@ -39,7 +40,7 @@ fn field_sigma(point:vec3<f32>)->f32{
     let uv=air_uv(point,storm);
     if uv.y>0.0 && uv.y<1.0 {
         let water=textureSampleLevel(air_mass,periodic_filter,uv,0.0).r;
-        values.x=max(values.x,water*fading(point,storm));
+        values.x=max(values.x,water);
     }
     return coarse_sigma(values);
 }
@@ -189,7 +190,7 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     if mass>0.0 {
         let tau=towards_light(point,storm.sun.xyz);
         var high=0.0;
-        if tau<42.0 {high=ice_shadow(point);}
+        if tau<42.0 {high=ice_shadow(point,3u);}
         beam=exp(-BEAM_RATE*(tau+high));
         access=sky_access(point);
     }
@@ -233,7 +234,11 @@ fn shadow(@builtin(global_invocation_id) id:vec3<u32>) {
     }
     if storm.lag.z>0.0 {
         let fraction=saturate((vec4(storm.upper.z)-starts)/max(1.0,storm.upper.w));
-        tau+=fraction*ice_shadow(origin);
+        // A slant path can cross many release cells in a sheared
+        // layer. Resolve it once per shadow texel, outside the two
+        // lighting volumes. Keep the count fixed as the Sun moves.
+        let count=4u+2u*u32(storm.detail.w);
+        tau+=fraction*ice_shadow(origin,count);
     }
     textureStore(shadow_field,id.xy,tau*storm.sun.w);
 }
