@@ -155,13 +155,15 @@ impl HerdPlan {
         }
     }
 
-    /// The herd settled at the riverbank with three drinking spots, ready for NPC WP5's walker.
+    /// The herd settled along the riverbank with three drinking spots, ready for NPC WP5's walker
+    /// approaching from the north-east behind boulders [10] and [9].
     #[must_use]
     pub fn walker() -> Self {
         Self {
-            start: [-5.0, -2.0],
-            start_reach: 8.5,
-            bank: [24.0, 11.0],
+            count: 18,
+            start: [-7.0, -3.0],
+            start_reach: 7.0,
+            bank: [13.0, 11.0],
             log_near: None,
             set_off: 10,
             ..Self::drinking()

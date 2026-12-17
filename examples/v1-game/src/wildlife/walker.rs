@@ -24,32 +24,30 @@ const WALKER_ENTITY: Entity = Entity(10_000);
 const NOISE_ALARM: u16 = 1;
 
 /// Tick when the walker starts descending from the ridge (after the herd has settled at the bank).
-pub const WALKER_START_TICK: u64 = 720;
+pub const WALKER_START_TICK: u64 = 900;
 
-/// Ray allowance per tick for the valley herd (32 animals; 8 rays/tick serves all within 4 ticks).
+/// Ray allowance per tick for the valley herd (24 animals; 8 rays/tick serves all within 3 ticks).
 const RAY_ALLOWANCE: usize = 8;
-/// Memory lifetime: 4 seconds at 60 Hz (herd stays away after the walker leaves, then returns).
-const MEMORY_LIFETIME: u64 = 240;
-/// Sight range in metres.
-const SIGHT_RANGE: f32 = 17.0;
+/// Memory lifetime: 11 seconds at 60 Hz so the herd stays away in the southern meadow until
+/// after the walker has completely left, then returns calmly to the riverbank.
+const MEMORY_LIFETIME: u64 = 660;
+/// Sight range in metres (tuned so the walker is out of range uphill, then screened by boulders
+/// [10] and [9] until stepping into the open west of boulder [9]).
+const SIGHT_RANGE: f32 = 12.0;
 /// Sight cone half-angle cosine (~72 degrees each side of facing).
 const SIGHT_COS: f32 = 0.30;
 /// Alarm bark hearing radius in metres.
-const ALARM_RADIUS: f32 = 32.0;
+const ALARM_RADIUS: f32 = 34.0;
 /// Walker speed in m/s.
-const WALKER_SPEED: f32 = 2.6;
+const WALKER_SPEED: f32 = 2.8;
 /// Seed for natural stagger of herd reaction and return.
 const SEED: u64 = 0x5741_4c4b_0005;
 
-/// Waypoints the walker follows: starts east near the ridge, approaches behind boulders [8] and
-/// [7], steps out into the open south of boulder [7], pauses briefly, then leaves the way it came.
-const APPROACH: &[[f32; 2]] = &[
-    [15.0, -2.5],
-    [7.0, -2.5],
-    [2.5, -2.5],
-    [-1.5, -5.0],
-    [-6.0, -5.5],
-];
+/// Waypoints the walker follows: starts uphill east of boulder [10], walks directly behind
+/// boulders [10] (4.59, 6.14) and [9] (-1.38, 8.85) while screened from the herd on the bank,
+/// then steps out into the open west of boulder [9] at (-4.5, 9.5), pauses, and leaves the way
+/// it came.
+const APPROACH: &[[f32; 2]] = &[[13.0, 9.5], [6.5, 7.2], [0.5, 10.2], [-4.5, 9.5]];
 /// Ticks the walker pauses in the open before turning back.
 const PAUSE_TICKS: u64 = 120;
 
@@ -217,12 +215,14 @@ impl ValleyWalker {
         // 2. Run `thrum-npc`'s SensePass for the herd.
         let animals = herd.animals();
         let count = animals.len();
-        let eye_offset = Vector3::new(Number::ZERO, num(1.0), Number::ZERO);
+        // Roe deer eye height (~0.65 m) to walker torso (~0.55 m) so 1.2 m bank boulders screen
+        // line-of-sight rays when the walker approaches behind them.
+        let eye_offset = Vector3::new(Number::ZERO, num(0.65), Number::ZERO);
 
         let mut targets = Vec::new();
         let mut target_colliders = Vec::new();
         if self.active {
-            let walker_eye = self.foot + Vector3::new(Number::ZERO, num(1.1), Number::ZERO);
+            let walker_eye = self.foot + Vector3::new(Number::ZERO, num(0.55), Number::ZERO);
             targets.push(SenseTarget3d {
                 entity: WALKER_ENTITY,
                 position: walker_eye,
@@ -516,13 +516,13 @@ fn pick_rally_places(mesh: &NavMesh, valley: &NavValley, count: usize) -> Vec<Er
     let fixed = valley.fixed(false);
     let boulders = valley.boulders();
 
-    // Candidate grid in the open northern meadow: x in [-7..+5], z in [11..25].
+    // Candidate grid in the wide open southern meadow well south of the walker: x in [-10..+2], z in [-26..-14].
     let mut ring = 0_i32;
-    while places.len() < count && ring < 200 {
+    while places.len() < count && ring < 240 {
         let col = ring % 6;
         let row = ring / 6;
-        let x = -6.0 + (col as f32) * 2.2;
-        let z = 12.0 + (row as f32) * 2.2;
+        let x = -9.5 + (col as f32) * 2.1;
+        let z = -14.5 - (row as f32) * 2.1;
         ring += 1;
         let Some(y) = ground(fixed, num(x), num(z)) else {
             continue;
@@ -540,15 +540,15 @@ fn pick_rally_places(mesh: &NavMesh, valley: &NavValley, count: usize) -> Vec<Er
         if clear_boulders && clear_others {
             places.push(Errand {
                 at: pt,
-                facing: Vector3::new(Number::ZERO, Number::ZERO, -Number::ONE),
+                facing: Vector3::new(Number::ZERO, Number::ZERO, Number::ONE),
                 approach: None,
             });
         }
     }
     // Fallback if fewer than `count` distinct grid spots fit: reuse the last valid spot.
     let fallback = places.last().copied().unwrap_or(Errand {
-        at: Vector3::new(num(-4.0), Number::ZERO, num(14.0)),
-        facing: Vector3::new(Number::ZERO, Number::ZERO, -Number::ONE),
+        at: Vector3::new(num(-6.0), Number::ZERO, num(-18.0)),
+        facing: Vector3::new(Number::ZERO, Number::ZERO, Number::ONE),
         approach: None,
     });
     while places.len() < count {

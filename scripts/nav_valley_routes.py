@@ -150,8 +150,8 @@ def main():
             views[name] = (eye, target, 60, 20)
             views[f"{name}-turns"] = (eye, target, WILDLIFE_PART, WILDLIFE_PART // 2)
         # NPC WP5.7's valley walker approach, flight and return, from across the river and from above.
-        w_across = ((-36.0, g(-36.0, 4.0) + 8.0, 4.0), (-4.0, g(-4.0, 4.0) + 0.5, 4.0))
-        w_above = ((-4.0, g(-4.0, 2.0) + 34.0, -10.0), (-2.0, g(-2.0, 3.0), 3.0))
+        w_across = ((-38.0, g(-38.0, -4.0) + 9.0, -4.0), (-4.0, g(-4.0, -4.0) + 0.5, -4.0))
+        w_above = ((-2.0, g(-2.0, -4.0) + 40.0, -14.0), (-3.0, g(-3.0, -3.0), -3.0))
         views["walker-across"] = (*w_across, WILDLIFE_PART, WILDLIFE_PART // 2)
         views["walker-above"] = (*w_above, WILDLIFE_PART, WILDLIFE_PART // 2)
     binding = args.output / "binding"
