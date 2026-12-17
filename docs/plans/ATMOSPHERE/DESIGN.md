@@ -3500,6 +3500,17 @@ material's distribution over the sphere. The Metal test varies only
 the lower half of two faces. A downward ray must see the change.
 Horizontal and upward facet reflections must remain bit-identical.
 
+A separate failure can leave a horizontal line on one frame. The
+sea closes its mesh with a skirt at the mathematical horizon. A point
+on that skirt can be above the curved planet's horizon even though
+the ray ended on water. The general air operation assumes such a
+ray can reach the bright sky behind the cloud deck. For a known
+ground hit, `environment_aerial_volume` reads the same finite air as
+a planet intersection. It stops at the last slice, currently 32 km,
+and avoids the additional long-range lookups. The [sea](../WATERS/DESIGN.md)
+uses this operation for its open surface. The finite limit is still an
+approximation to the optical distance to a curved ocean.
+
 ## The reflection prefilter (WP24)
 
 Added 13 December 2026 for [track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), the code

@@ -981,6 +981,34 @@ slant path can still miss a thin layer. For a distant bank use the
 under the deck. Mixing in the complete clear sky beyond the last
 slice leaves a bright stripe even after sunset.
 
+### Narrow gaps and bright point sources
+
+The front integrates one ray per trace texel. At a tree or ridge
+silhouette all four rays around a visible sky pixel could stop on
+foreground geometry. The missing result let through the entire clear
+sky. Each trace texel now owns the full-resolution pixel centres
+nearest to it. If the centre is blocked, look for a piece of open sky
+in that block. Aim through the mean of the exposed pixel centres
+when lifting the depth stop. At half resolution take all four depths.
+At 40% and 30% stop at the centre if it is clear. Otherwise visit a
+rectangle of at most 3 × 3 or 4 × 4 pixels respectively.
+
+Keep the smooth two-tap filter across open sky. At a silhouette take
+the owning ray instead of borrowing another opening. Two adjacent
+openings across a waterline can see different sides of the horizon.
+This costs two unfiltered reads there and removes the search among
+four neighbours. Geometry still uses the full-resolution depth test
+against the representative cloud distance. A single representative
+distance can miss foreground mist in a mixed block. This path does
+not supply four independent integration stops.
+
+A night probe changes only a grid of bright stars behind the same
+trees and bank. A residual transmission of 0.001 can leave them
+visible through dense cloud. Integrate the visible ray to 0.000001,
+retaining 0.00000001 near the solar disc. The coarser lighting cube
+sees no stars and keeps its earlier limit. Dense views can take
+more steps within the same ceiling of 252. No new pass or texture.
+
 ### Ridge and standing wave
 
 The high pass and weather share the position, relief and half width of

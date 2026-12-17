@@ -22,28 +22,6 @@ struct Transport {
     weights:vec4<f32>,
 }
 
-fn sky_edge(grid:vec2<f32>)->Transport{
-    let base=vec2<i32>(floor(grid));
-    let f=fract(grid);
-    var total=0.0;
-    var light=vec4(0.0);
-    var weights=vec4(0.0);
-    for(var i=0u;i<4u;i++){
-        let step=vec2<i32>(vec2(i&1u,i>>1u));
-        let at=clamp(base+step,vec2(0),vec2<i32>(cloud.active_extent)-1);
-        let front_value=textureLoad(front,at,0,0);
-        if front_value.w>0.0 { continue; }
-        let axis=mix(1.0-f,f,vec2<f32>(step));
-        let w=axis.x*axis.y;
-        weights+=w*front_value;
-        light+=w*textureLoad(transport,at,0,0);
-        total+=w;
-    }
-    if total<=0.0 {return Transport(vec4(0.0,0.0,0.0,1.0),vec4(0.0));}
-    let norm=1.0/total;
-    return Transport(light*norm,weights*norm);
-}
-
 @fragment fn fragment(@builtin(position) position:vec4<f32>)->Output {
     let uv=position.xy/aux.extent.xy;
     let extent=vec2<f32>(cloud.active_extent);
@@ -60,8 +38,15 @@ fn sky_edge(grid:vec2<f32>)->Transport{
         let b=vec2(min(extent.x-0.5,at.x+0.5),at.y)*unit;
         layer.weights=0.5*(textureSampleLevel(front,linear_filter,a,0,0.0)
                           +textureSampleLevel(front,linear_filter,b,0,0.0));
-        if layer.weights.w>0.0 {layer=sky_edge(at-0.5);}
-        else {
+        if layer.weights.w>0.0 {
+            // The nearest sample includes every opening in its block.
+            // Another block can point below the horizon. Keep the sky
+            // transport at this edge with the pixels that admitted it.
+            let pixel=vec2<u32>(position.xy);
+            let owner=vec2<i32>(((2u*pixel+1u)*cloud.active_extent)/(2u*cloud.render_extent));
+            layer.weights=textureLoad(front,owner,0,0);
+            layer.light=textureLoad(transport,owner,0,0);
+        } else {
             layer.light=0.5*(textureSampleLevel(transport,linear_filter,a,0,0.0)
                             +textureSampleLevel(transport,linear_filter,b,0,0.0));
         }

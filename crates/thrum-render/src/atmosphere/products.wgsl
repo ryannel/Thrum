@@ -33,3 +33,10 @@ struct EnvironmentAerial {
     transmission: vec3<f32>,
     scatter: vec3<f32>,
 }
+
+// A known ground hit uses the finite volume, even where an infinite
+// planar mesh grazes the sky above the spherical planet's horizon.
+fn environment_aerial_volume(world_point: vec3<f32>, uv: vec2<f32>) -> EnvironmentAerial {
+    let sample=aerial_sample(length(world_point-atmosphere.camera_altitude.xyz),clamp(uv,vec2(0.0),vec2(1.0)));
+    return EnvironmentAerial(sample.transmission,aerial_radiance(sample.scatter.rgb)+vec3(sample.night));
+}

@@ -149,6 +149,13 @@ fn check_bank(
         "environment_aerial_to_cloud(point,vec2(0.5),1.0)",
     );
     let bank = probe(device, queue, products, queries, &query);
+    let ground = probe(
+        device,
+        queue,
+        products,
+        queries,
+        &QUERY.replace("environment_aerial(", "environment_aerial_volume("),
+    );
     let at = queries
         .iter()
         .position(|q| q[1].to_bits() == 32_000_f32.to_bits())
@@ -156,6 +163,18 @@ fn check_bank(
         * 3;
     for (i, q) in queries.iter().enumerate() {
         let start = 3 * i;
+        // A planar sea can extend past the air's horizon. Its
+        // transport ends at the last volume sample even on a sky ray.
+        let end = if q[1] > 32_000. { at } else { start };
+        for j in 0..2 {
+            for c in 0..3 {
+                let expected = ordinary[end + j][c];
+                assert!(
+                    (ground[start + j][c] - expected).abs() <= 2e-5 * (1. + expected.abs()),
+                    "{q:?} product {j} channel {c}"
+                );
+            }
+        }
         assert_eq!(bank[start], ordinary[start]);
         if q[1] <= 32_000. {
             assert_eq!(bank[start + 1], ordinary[start + 1]);

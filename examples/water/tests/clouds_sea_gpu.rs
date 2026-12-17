@@ -40,14 +40,25 @@ fn sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport() {
 fn check_starlight(gpu: &thrum_test_support::Gpu) {
     use support::Fixture;
     use water_scene::clouds::passage::Passage;
-    // Change only a single bright star on a known sight line above
-    // the sea. The control direction is below the opposite horizon.
+    // Change the light behind the clouds. A grid of point sources
+    // probes narrow gaps at the tree and ridge silhouettes as well as
+    // open sky. The control is below the opposite horizon.
+    static LIGHTS: std::sync::LazyLock<Vec<[f32; 4]>> = std::sync::LazyLock::new(|| {
+        let mut sky = vec![[0.48, 0.36, -0.8, 9.6e-6]];
+        for y in 1_i16..=60 {
+            for x in -72_i16..=72 {
+                let ray = glam::Vec3::new(f32::from(x), f32::from(y), -36.).normalize();
+                sky.push(ray.extend(9.6e-6).to_array());
+            }
+        }
+        sky
+    });
     let change = |name: &str| {
         let take = name.parse::<Passage>().expect("night");
         let [empty, lit] = [false, true].map(|above| {
             let scene = take.build(true).expect("coast");
             let star: &'static [[f32; 4]] = if above {
-                &[[0.48, 0.36, -0.8, 9.6e-6]]
+                &LIGHTS
             } else {
                 &[[-0.48, -0.36, 0.8, 9.6e-6]]
             };
@@ -59,7 +70,7 @@ fn check_starlight(gpu: &thrum_test_support::Gpu) {
             draw.frame_without_timings(1. / 60.);
             draw.image()
         });
-        // Only the upper half sees the star. Ignore the water and
+        // Include silhouettes in the upper half. Ignore the water and
         // tolerate a code of rounding on otherwise identical pixels.
         empty
             .iter()

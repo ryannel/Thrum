@@ -25,6 +25,9 @@ use crate::shaders::wgsl;
 /// provider it clamps to 32 km. With one, sky-ending rays extend to the air's
 /// boundary using chart-ratio transmission and optical-depth-apportioned sky
 /// in-scatter. Points at 32 km and nearer retain the finite-volume arithmetic.
+/// For a known ground hit, `environment_aerial_volume(world_point, uv)`
+/// always stops at the last finite slice, including when a planar surface
+/// extends above the atmosphere's curved horizon.
 /// Reflection clamps roughness to 0.045–1 and view cosine to 0–1. Night support
 /// is 0–15 km camera altitude, with the existing Sun-only fallback outside it.
 /// Sun light supports arbitrary world points, clamps below the first 6.15 m

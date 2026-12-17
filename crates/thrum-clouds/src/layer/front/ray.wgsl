@@ -136,11 +136,11 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let scale=path_scale(storm);
     let base_step=select(storm.direction.z,storm.direction.w,coarse)*scale;
     let step_limit=select(252u,88u,coarse);
-    // A residual useful for ordinary sky can still transmit a glaring
-    // solar disc. In its neighbourhood integrate down below half-float
-    // range, including the surrounding taps of the coarsest sky filter.
-    // Rays that exit sooner retain their measured Beer transmission.
-    let cutoff=select(0.001,1.0e-8,mu>0.996);
+    // The sky behind this layer includes bright point sources. A
+    // residual of 1/1000 leaves them visible through a dense deck.
+    // The coarser lighting cube sees diffuse sky without stars.
+    let background=select(1.0e-6,0.001,coarse);
+    let cutoff=select(background,1.0e-8,mu>0.996);
     // Even the longest visible interval must fit the sample budget.
     // The lower bound grows geometrically. Spend small steps on nearby
     // structure and allow the far cells to cover a longer path.
