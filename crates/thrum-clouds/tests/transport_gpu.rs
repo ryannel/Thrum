@@ -74,6 +74,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     }
     assert_eq!(actual.last(), Some(&[1.0, 0.0, 0.2, 0.0]));
     check_solar_slab(&device, &queue);
+    check_horizon_paths(&device, &queue);
 }
 
 fn observe(
@@ -147,6 +148,80 @@ fn observe(
         .iter()
         .map(|chunk| bytemuck::cast::<[u8; 16], [f32; 4]>(*chunk))
         .collect()
+}
+
+// Clip the production curved ray against the same box for the eye,
+// reflection cube and shadow receivers. Evaluate the original height
+// polynomial at the returned endpoints independently in double precision.
+fn check_horizon_paths(device: &wgpu::Device, queue: &wgpu::Queue) {
+    let source = concat!(
+        include_str!("../src/layer/front/clip.wgsl"),
+        r"
+@group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
+@group(0) @binding(1) var<storage,read_write> clips:array<vec4<f32>>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id:vec3<u32>){
+    let p=cases[id.x];
+    let origin=vec3(0.,p.x,0.);
+    let ray=vec3(sqrt(1.-p.y*p.y),p.y,0.);
+    let low=vec3(-340000.,245.,-340000.);
+    let high=vec3(p.z,2538.,340000.);
+    let curved=clip_front(origin,ray,low,high,p.w*ray.x*ray.x,300000.);
+    let flat=clip_front(origin,ray,low,high,0.,300000.);
+    clips[id.x]=vec4(curved,flat);
+}
+"
+    );
+    let bend = 0.5 / thrum_render::atmosphere::PLANET_RADIUS_METRES;
+    // The local deck starts 245 m above the datum. The observer sees
+    // it at a horizontal tangent only when the surface curves away.
+    let cases = [
+        [4., 0., 340_000., bend],
+        [4., 0.0005, 340_000., bend],
+        [4., -0.0005, 340_000., bend],
+        [4., 0.999, 340_000., bend],
+        [1200., -0.018, 340_000., bend],
+        [4000., -0.026, 340_000., bend],
+        [4000., -0.999, 340_000., bend],
+        [1200., -0.018, 100_000., bend],
+        [4000., -0.002, 340_000., bend],
+        [4., 0., 40_000., bend],
+        [4., 0., 100_000., bend],
+        [4000., 0.02, 340_000., bend],
+        [4., 1., 340_000., bend],
+        [4000., -1., 340_000., bend],
+    ];
+    let clips = observe(device, queue, source.to_owned(), &cases);
+    for (i, (path, [a, b, _, _])) in cases.iter().zip(&clips).take(8).enumerate() {
+        let [y, slope, _, curvature] = path.map(f64::from);
+        let height = |t: f32| {
+            let t = f64::from(t);
+            y + t * (slope + t * curvature * (1. - slope * slope))
+        };
+        let enter = [245., 245., 245., 245., 1200., 2538., 2538., 1200.][i];
+        let exit = if i < 6 { 2538. } else { 245. };
+        assert!(
+            *a >= 0.
+                && a < b
+                && (height(*a) - enter).abs() < 0.01
+                && (height(*b) - exit).abs() < 0.01,
+            "slant {i}, interval {:?}",
+            clips[i]
+        );
+    }
+    assert!(
+        clips[8][0] >= clips[8][1],
+        "above the deck even at the tangent"
+    );
+    assert!(clips[9][0] >= clips[9][1], "left through the side");
+    assert!(
+        clips[0][2] >= clips[0][3],
+        "a flat horizontal ray must miss"
+    );
+    assert!((clips[10][1] - 100_000.).abs() < 0.1);
+    assert!(clips[11][0] >= clips[11][1], "ascending above the layer");
+    assert_eq!(&clips[12][..2], &[241., 2534.]);
+    assert_eq!(&clips[13][..2], &[1462., 3755.]);
 }
 
 fn entry(binding: u32, read_only: bool) -> wgpu::BindGroupLayoutEntry {

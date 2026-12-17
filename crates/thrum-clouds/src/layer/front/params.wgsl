@@ -106,27 +106,9 @@ fn ray_bend(ray:vec3<f32>,field:FrontParams)->f32{
 fn along_ray(origin:vec3<f32>,ray:vec3<f32>,at:f32,bend:f32)->vec3<f32>{
     return origin+ray*at+vec3(0.0,bend*at*at,0.0);
 }
-fn box_interval(origin:vec3<f32>,ray:vec3<f32>,lo:vec3<f32>,hi:vec3<f32>,limit:f32) -> vec2<f32> {
-    // Limit a parallel ray's reciprocal without a NaN on a box face.
-    let inv=select(vec3(-1.0),vec3(1.0),ray>=vec3(0.0))/max(abs(ray),vec3(1e-7));
-    let a=(lo-origin)*inv;
-    let b=(hi-origin)*inv;
-    let enter=min(a,b);
-    let leave=max(a,b);
-    return vec2(max(0.0,max(enter.x,max(enter.y,enter.z))),min(limit,min(leave.x,min(leave.y,leave.z))));
-}
 fn front_interval(origin: vec3<f32>, ray: vec3<f32>, field: FrontParams,limit:f32) -> vec2<f32> {
-    var end=limit;
-    let bend=ray_bend(ray,field);
-    let h=field.minimum.y+field.span.y-origin.y;
-    if bend>0.0 && ray.y>=0.0 && h>0.0 {
-        // Positive root of h = slope*d + bend*d². Preserve the
-        // horizontal limit, even with no rise in tangent space.
-        end=min(end,2.0*h/(ray.y+sqrt(ray.y*ray.y+4.0*bend*h)));
-    }
-    return box_interval(origin,ray,field.minimum.xyz,field.minimum.xyz+field.span.xyz,end);
+    return clip_front(origin,ray,field.minimum.xyz,field.minimum.xyz+field.span.xyz,ray_bend(ray,field),limit);
 }
-
 
 // The two volumes share a compute dispatch. Flatten the work after
 // the last slab of the deep field into the small horizontal layer.

@@ -1140,9 +1140,20 @@ linear spacing.
 On broad fields add the surface drop *s²/(2R)* to the altitude of
 samples along the view and Sun rays. Here *s* measures horizontal
 distance and *R* is the atmosphere's planet radius. Limit travel to
-300 km and clip rising rays at the upper boundary. The approximation
-uses the local tangent and keeps fixed sampling budgets. A long
-slant path can still miss a thin layer. For a distant bank use the
+300 km. Intersect the ray with both height boundaries using this
+same quadratic within the horizontal extent.
+A level ray 4 m above the datum enters a deck starting at 245 m
+after about 55 km. A flat box test would discard that ray.
+
+For a descending ray the height can reach a minimum and then
+increase. Keep both crossings if the far part lies within range.
+When it lies beyond a side or the travel limit, stop at the first
+exit to retain the spacing through nearby cloud. Use the same
+geometry to bound the occupied part of the layer. The extra square
+roots go outside the integration loop. A level ray that reaches
+the deck now pays for cloud samples. The step budgets stay fixed
+and a long slant path can still miss a thin layer. For a distant
+bank use the
 [measured air source](../ATMOSPHERE/DESIGN.md#environment-identity-and-products)
 under the deck. Mixing in the complete clear sky beyond the last
 slice leaves a bright stripe even after sunset.

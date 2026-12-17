@@ -104,10 +104,7 @@ fn bank_interval(origin:vec3<f32>,ray:vec3<f32>,bend:f32,end:f32)->vec2<f32>{
         lo.y-=cell;
         hi.y+=cell;
         if bend>0.0 {
-            if ray.y<0.0 {return vec2(0.0,end);}
-            let h=max(vec2(0.0),vec2(lo.y,hi.y)-origin.y);
-            let d=2.0*h/max(vec2(1e-8),ray.y+sqrt(ray.y*ray.y+4.0*bend*h));
-            return vec2(d.x,min(d.y,end));
+            return curved_slab(vec2(lo.y,hi.y)-origin.y,ray.y,bend,end);
         }
     }
     return box_interval(origin,ray,lo,hi,end);

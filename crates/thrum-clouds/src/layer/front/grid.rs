@@ -489,6 +489,8 @@ pub(super) fn shader() -> String {
         thrum_cloud_model::Deck::SIDE,
         super::optics::shader(),
         concat!(
+            include_str!("clip.wgsl"),
+            "\n",
             include_str!("params.wgsl"),
             "\n",
             include_str!("scatter.wgsl")

@@ -10,13 +10,6 @@ fn section_centre()->vec3<f32>{
     return frontal_position(vec3(xz.x,storm.receiver.w,xz.y),storm);
 }
 
-// Use the stationary point and discriminant for the far crossings,
-// rationalising the root close to zero to preserve the upright ray.
-fn deck_crossing(height:f32,slope:f32,curve:f32,root:f32)->f32{
-    if slope>0.0 {return 2.0*height/(slope+root);}
-    return (root-slope)/(2.0*curve);
-}
-
 // Return the sunward interval inside the deck's height range.
 // The other branch, where it exists, lies behind the planet.
 fn deck_segment(p:vec3<f32>,ray:vec3<f32>,curve:f32)->vec2<f32>{
