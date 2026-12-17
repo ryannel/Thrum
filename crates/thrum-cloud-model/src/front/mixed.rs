@@ -4,7 +4,8 @@ use super::{Condensate, Front, Parcel, random, smooth};
 use crate::{Error, State};
 
 const LANES: u32 = 11;
-const SITES: usize = (LANES * LANES) as usize;
+// The shallowest layer has 12,288 / (2.1 × 200) sites per side.
+const MAX_LANES: u32 = 29;
 const HEADS: usize = 3;
 const PERIOD: f64 = 36_864.0;
 
@@ -61,7 +62,7 @@ impl MixedLayer {
     /// Maximum horizontal period in each local axis, metres.
     pub const PERIOD: f64 = PERIOD;
     /// Maximum simultaneous supports in a period, before wrapping.
-    pub const MAX_PARCELS: usize = SITES * HEADS;
+    pub const MAX_PARCELS: usize = (MAX_LANES * MAX_LANES) as usize * HEADS;
 
     /// World origin, metres. The Y component is the common ground datum.
     pub fn origin(&self) -> [f64; 3] {
@@ -133,6 +134,13 @@ impl Front {
         Ok(self.convection([base, depth], depth, flux, steering, PERIOD))
     }
 
+    /// Maximum number of simultaneous supports from this source's
+    /// mixed layer. Independent of the current heat and humidity.
+    #[must_use]
+    pub fn mixed_parcel_capacity(&self) -> usize {
+        self.supply.as_ref().map_or(0, |s| s.thermals.len() * HEADS)
+    }
+
     /// Mix an elevated layer. Replaces surface mixing and preserves the
     /// independently advected ice and convective line.
     ///
@@ -169,12 +177,23 @@ impl Front {
     ) -> Self {
         let velocity = (depth * flux).cbrt();
         let turnover = depth / velocity;
-        let separation = period / f64::from(LANES);
-        let mut thermals = Vec::with_capacity(SITES);
-        for i in 0..LANES * LANES {
+        // A thin elevated layer can fill the full visible domain with
+        // smaller, closer thermals. Keep the surface layer on its original
+        // spacing. The number of sites is fixed for the life of the source.
+        let lanes = if period < PERIOD {
+            let ideal = period / (2.1 * depth);
+            (LANES..MAX_LANES)
+                .find(|&n| f64::from(n) + 0.5 >= ideal)
+                .unwrap_or(MAX_LANES)
+        } else {
+            LANES
+        };
+        let separation = period / f64::from(lanes);
+        let mut thermals = Vec::with_capacity((lanes * lanes) as usize);
+        for i in 0..lanes * lanes {
             let rand = |stream: u32| random(self.seed, i as usize, stream + 110);
-            let u = (f64::from(i % LANES) + rand(0)) / f64::from(LANES);
-            let v = (f64::from(i / LANES) + rand(1)) / f64::from(LANES);
+            let u = (f64::from(i % lanes) + rand(0)) / f64::from(lanes);
+            let v = (f64::from(i / lanes) + rand(1)) / f64::from(lanes);
             // Long patches of vigorous turbulent mixing, separated by
             // gaps. Integer modes agree on opposite sides of the torus.
             let tau = std::f64::consts::TAU;

@@ -448,7 +448,7 @@ impl Gpu {
                 lx as f32,
                 lz as f32,
                 layer.optical_depth() as f32,
-                1.0 / Cirrus::PERIOD as f32,
+                1.0 / layer.period() as f32,
             ];
             queue.write_texture(
                 texture.as_image_copy(),
@@ -532,11 +532,26 @@ impl Gpu {
         if let Some(layer) = extensive {
             overturn[3] = layer.linear_radius() as f32;
         }
+        // Use the source's physical depth for both the view and lighting
+        // samples. The appearance of a first deep parcel must never change
+        // the resolution of an independent layer in the same source.
+        let mut occupied = self.bins.occupied;
+        occupied[0][3] = if deck[3] > 0. {
+            (deck[3] / 1000.).min(1.)
+        } else {
+            1.
+        };
         let mut air = [0.0; 4];
         let mut lift = [0.0; 4];
         if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {
             let [base, top] = layer.limits();
             overturn[0] = layer.period() as f32;
+            if !source.has_cold_pool()
+                && !source.has_deck()
+                && layer.period() < thrum_cloud_model::MixedLayer::PERIOD
+            {
+                occupied[0][3] = ((top - base) as f32 / 1000.).clamp(0.15, 1.);
+            }
             // The first and last two rows are clear. A periodic sampler
             // wraps only horizontal coordinates inside the height test.
             let step = (top - base) / f64::from(grid::MIXED[1] - 4);
@@ -579,7 +594,7 @@ impl Gpu {
             overturn,
             upper,
             lag,
-            occupied: self.bins.occupied,
+            occupied,
             air,
             lift,
             origin: [x, y, z, time * Front::RAIN_FALL_SPEED as f32],

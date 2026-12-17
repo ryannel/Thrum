@@ -15,7 +15,7 @@ struct FrontParams {
     deck: vec4<f32>, // material travel XZ, evaporation per metre, deck depth scale
     overturn: vec4<f32>,  // mixed period, deck turbulence, layer count, linear radius
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
-    occupied:array<vec4<f32>,2>, // filtered bounds of the active bank
+    occupied:array<vec4<f32>,2>, // active bank bounds, first w = path scale
     levels: vec4<f32>, // shadow profile heights above the local datum
 }
 // The same sheared column is used for viewing and for attenuation of
@@ -189,7 +189,7 @@ fn ice_coordinates(point: vec3<f32>, field: FrontParams) -> vec3<f32> {
 // Resolve the same fraction of a shallow cloud's overturning depth
 // in the optical probes, main ray and reflected sky.
 fn path_scale(field:FrontParams)->f32{
-    return select(1.0,min(field.deck.w/1000.0,1.0),field.deck.w>0.0);
+    return field.occupied[0].w;
 }
 
 // Advection in the local frame. Shear varies across the column. Vertical

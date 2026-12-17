@@ -321,7 +321,7 @@ impl Passage {
                 forcing.ice = Some(IceFeed {
                     centre: [16400.0, -4000.0],
                     radius: 22500.0,
-                    depth: 185.0,
+                    depth: 115.0,
                     water_path: 19.0,
                     shear: [0.38, 0.08],
                     buoyancy: 0.0075,
@@ -329,8 +329,8 @@ impl Passage {
                 let direction = if self.control { -1.0 } else { 1.0 };
                 forcing.middle = Some(ElevatedLayer {
                     altitude: 4200.0,
-                    depth: 690.0,
-                    deficit: 2.8,
+                    depth: 200.0,
+                    deficit: 0.32,
                     buoyancy: 0.0032,
                     wind: [1.7 * direction, 8.0 * direction],
                 });

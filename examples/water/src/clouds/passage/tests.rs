@@ -127,7 +127,7 @@ fn reversing_the_middle_wind_leaves_the_ice_and_local_overturning_alone() {
     assert!(across.cirrus().unwrap().plume().unwrap().mixing > 0.5);
     let mid = across.mixed_layer().unwrap();
     let other = reverse.mixed_layer().unwrap();
-    assert_eq!(mid.limits(), [4550., 4890.]);
+    assert_eq!(mid.limits(), [4240., 4400.]);
     assert_eq!(mid.parcels(), other.parcels());
     assert_eq!(mid.origin(), [1700., 0., 8000.]);
     assert_eq!(other.origin(), [-1700., 0., -8000.]);

@@ -10,7 +10,6 @@ const BANK_COUNT: usize = (TILES[0] * TILES[1] * TILES[2]) as usize;
 pub(super) const MIXED: [u32; 3] = [128, 16, 128];
 const SHALLOW_TILES: [u32; 3] = [MIXED[0] / TILE, MIXED[1] / TILE, MIXED[2] / TILE];
 const COUNT: usize = BANK_COUNT + (SHALLOW_TILES[0] * SHALLOW_TILES[1] * SHALLOW_TILES[2]) as usize;
-const MAX_PARCELS: usize = thrum_cloud_model::Front::MAX_PARCELS + MixedLayer::MAX_PARCELS;
 // A shallow support fits inside a diameter of two site spacings, less
 // than three horizontal tiles. The two vertical tiles cover every height.
 const PER_HEAD: usize = 4 * 4 * SHALLOW_TILES[1] as usize;
@@ -20,7 +19,33 @@ const PER_HEAD: usize = 4 * 4 * SHALLOW_TILES[1] as usize;
 const GROUP: u32 = 27;
 const GROUPS: usize = thrum_cloud_model::Front::MAX_PARCELS.div_ceil(GROUP as usize);
 const _: () = assert!(GROUPS <= 1 << (u32::BITS - GROUP));
-const INDEX_CAPACITY: usize = COUNT + 1 + GROUPS * BANK_COUNT + MixedLayer::MAX_PARCELS * PER_HEAD;
+
+// Reserve only the kinds of supports this source can produce.
+// A storage binding needs at least one complete parcel even in clear air.
+#[derive(Clone, Copy)]
+pub(super) struct Capacity {
+    sources: usize,
+    indices: usize,
+}
+
+impl Capacity {
+    pub(super) fn for_source(source: &thrum_cloud_model::Front) -> Self {
+        let line = usize::from(source.has_cold_pool());
+        let mixed = source.mixed_parcel_capacity();
+        Self {
+            sources: (line * thrum_cloud_model::Front::MAX_PARCELS + mixed).max(1),
+            indices: COUNT + 1 + line * GROUPS * BANK_COUNT + mixed * PER_HEAD,
+        }
+    }
+
+    pub(super) fn bytes(self) -> [u64; 2] {
+        [
+            (self.sources * size_of::<SourceParcel>()) as u64,
+            (self.indices * size_of::<u32>()) as u64,
+        ]
+    }
+}
+
 // The density texture and column lattice have the same horizontal
 // centres. A column with neither deck nor line needs only a clear
 // tile in the deep binding.
@@ -225,13 +250,10 @@ pub(super) struct Bins {
 }
 
 impl Bins {
-    pub(super) const SOURCE_BYTES: u64 = (MAX_PARCELS * size_of::<SourceParcel>()) as u64;
-    pub(super) const INDEX_BYTES: u64 = (INDEX_CAPACITY * size_of::<u32>()) as u64;
-
-    pub(super) fn new() -> Self {
+    pub(super) fn new(capacity: Capacity) -> Self {
         Self {
-            sources: Vec::with_capacity(MAX_PARCELS),
-            indices: Vec::with_capacity(INDEX_CAPACITY),
+            sources: Vec::with_capacity(capacity.sources),
+            indices: Vec::with_capacity(capacity.indices),
             line_count: 0,
             offsets: vec![0; COUNT],
             phases: [0.0; 4],
@@ -370,7 +392,7 @@ impl Bins {
             self.indices[i + 1] += self.indices[i];
             self.offsets[i] = self.indices[i];
         }
-        debug_assert!(self.indices[COUNT] as usize <= INDEX_CAPACITY);
+        debug_assert!(self.indices[COUNT] as usize <= self.indices.capacity());
         self.indices.resize(self.indices[COUNT] as usize, 0);
         for (i, p) in self.sources.iter().enumerate() {
             let group = i as u32 / GROUP;
@@ -595,6 +617,65 @@ mod tests {
     }
 
     #[test]
+    fn thin_layers_size_the_support_buffers_for_their_own_sites() {
+        let clear = Front::stratified(
+            53,
+            Sounding {
+                temperature: 25.0,
+                dew_point: 19.0,
+                lapse_rate: 7.6,
+                cap: 10200.0,
+                shear: [0.; 2],
+            },
+        )
+        .unwrap();
+        let empty = Capacity::for_source(&clear);
+        assert_eq!(empty.sources, 1);
+        assert_eq!(empty.indices, COUNT + 1);
+        for depth in [200., 300., 600., 1500., 3600.] {
+            let layer = clear
+                .clone()
+                .with_elevated_layer(thrum_cloud_model::ElevatedLayer {
+                    altitude: 3200.,
+                    depth,
+                    deficit: 0.2,
+                    buoyancy: 0.004,
+                    wind: [-4., 12.],
+                })
+                .unwrap();
+            let space = Capacity::for_source(&layer);
+            assert!(space.sources <= MixedLayer::MAX_PARCELS);
+            if depth <= 300. {
+                assert!(space.sources > 3 * 11 * 11);
+            }
+            let mut bins = Bins::new(space);
+            let mut weather = State::new(
+                Parameters {
+                    coverage: 1.,
+                    kind: 1.,
+                    wind: [0.; 2],
+                    time_scale: 1.,
+                },
+                2.,
+                0,
+            )
+            .unwrap();
+            for tick in 1..=12 {
+                weather.step(tick, 51.).unwrap();
+                let sample = layer.frame(&weather);
+                bins.fill(Grid::new(&layer), Some(&sample));
+                assert!(!bins.sources.is_empty() && bins.sources.len() <= space.sources);
+                assert!(bins.indices.len() > COUNT + 1 && bins.indices.len() <= space.indices);
+                assert!(
+                    bins.indices[COUNT + 1..]
+                        .iter()
+                        .all(|i| (*i as usize) < bins.sources.len())
+                );
+            }
+        }
+    }
+
+    #[test]
     fn tile_index_lists_every_intersecting_support_and_clears_on_reset() {
         let source = Front::new(
             39,
@@ -628,7 +709,8 @@ mod tests {
         .unwrap();
         let sample = source.frame(&state);
         let grid = Grid::new(&source);
-        let mut bins = Bins::new();
+        let space = Capacity::for_source(&source);
+        let mut bins = Bins::new(space);
         bins.fill(grid, Some(&sample));
         assert_eq!(bins.sources.len(), sample.parcels().len());
         check_stem_packing(&bins, &sample);
@@ -653,7 +735,7 @@ mod tests {
         assert!(rainy, "this sounding must exercise the rain path");
         assert!(
             bins.indices.len() > COUNT + 1
-                && size_of_val(&bins.indices[..]) as u64 <= Bins::INDEX_BYTES
+                && size_of_val(&bins.indices[..]) as u64 <= space.bytes()[1]
         );
         for tile in 0..BANK_COUNT {
             let at = [
@@ -684,10 +766,9 @@ mod tests {
             }
         }
         let bounds = bins.occupied;
-        let regional = source
-            .with_mixed_layer(2200.0, 0.004)
-            .unwrap()
-            .frame(&state);
+        let with_air = source.with_mixed_layer(2200.0, 0.004).unwrap();
+        let regional = with_air.frame(&state);
+        bins = Bins::new(Capacity::for_source(&with_air));
         bins.fill(grid, Some(&regional));
         assert_eq!(
             bins.occupied.map(|row| row.map(f32::to_bits)),

@@ -381,8 +381,17 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
             // bearing rolls scale with depth, and the fall streak still
             // follows the integrated shear. Filter below one sample.
             let cell=storm.upper.w*1.6;
-            let turn=source.xy+(swirl.ag-0.5)*cell;
-            let uv=vec3(turn/(8.0*cell),0.041*source.z);
+            // The broad lifting regions bend the short waves. Reuse
+            // the two displacements of the fall streaks at their own
+            // scales so successive groups do not repeat on a lattice.
+            // An axis-aligned slice repeats every eight cells in
+            // both directions. Use an isometric section whose normal
+            // has incommensurate components. Keep the third coordinate
+            // along the fall, so all grains still share the upper wind.
+            let turn=source.xy+0.75*curl.yx+0.2*(fine.ag-0.5)*cell;
+            let up=vec3(1.0,sqrt(2.0),sqrt(3.0))/sqrt(6.0);
+            let across=vec3(sqrt(2.0),-1.0,0.0)/sqrt(3.0);
+            let uv=mat3x3(across,cross(up,across),up)*vec3(turn/(8.0*cell),0.041*source.z);
             let level=max(0.0,log2(max(1.0,width)*f32(textureDimensions(billows,0).x)/(8.0*cell)));
             let head=textureSampleLevel(billows,periodic_filter,uv,level);
             let crest=smoothstep(0.45,0.72,0.62*head.a+0.38*head.r);

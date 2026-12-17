@@ -9,36 +9,22 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Next comparison across weather types
 
-Record the [eight passages](../../CAPTURE.md#weather-passages) and two lighting
-controls on one revision. Review the [motion comparisons](DESIGN.md#what-counts-as-a-pass)
-with their [surveys](DESIGN.md#measuring-the-passage). Compare both targets, then
-the control, second seed, walk and changing Sun at matching weather ages.
-
-- Follow a turret through growth and collapse. Check for isolated columns,
-  blunt crowns, a hard edge on the detached anvil and simultaneous expiry of
-  the rain shaft.
-- Compare the apparent widths and drift of the two layers above the pass.
-  Look for repeating ice grains, a round dry edge, a lost solar disc,
-  an immobile lens and overly straight marine rolls.
-- Follow light from the cloud to the receiver. Compare the [shadow
-  profile](DESIGN.md#shadows-above-the-datum) with the observed bank and summit.
-  Check the image meter for steps at sunset and through clearing fog.
-  Inspect the stars as gaps open, overlap and close above the coast.
-- Measure [cadence and timed passes](../../CAPTURE.md#weather-in-play)
-  separately on Metal and Chrome. Bracket every setting at 2560 × 1440 with
-  cloud-off controls. Separate the water cost and compare internal scales.
+Use the [paired player](../../CAPTURE.md#weather-passages) for all eight
+passages and the lighting controls on one revision. Follow the [motion
+and cause checks](DESIGN.md#what-counts-as-a-pass) with the surveys.
+Check shower onset, the receding anvil, the two winds above the pass,
+the moisture edge, the ridge lens and the structure of the marine deck.
+Follow twilight light through foreground air, star gaps and water reflections.
 
 ## Weather-front delivery
 
-Qualify [fronts](DESIGN.md#a-storm-moving-across-the-valley) over land and sea.
-Check passage, shadow, reflection and breakup through a full turn at play speed.
-Compare distributed initiation with a local trigger. Repeat the
-[shore walk](../../CAPTURE.md) under spatial and average air at 1× and 60×,
-checking timestamps against the approaching shaft, shadows and first drops.
-Look for glare, bands near the Sun, lost detail at night, trails and rain in
-dry air. Resolve roofs and first-hit water and ground response through one
-physical source before using this front in a sheltered or wettable scene.
-Keep the work packages' qualification runs separate.
+Check the [front](DESIGN.md#a-storm-moving-across-the-valley) over land and sea
+through a full turn at play speed. Compare line and local initiation.
+[Measure play](../../CAPTURE.md#weather-in-play) at 2560 × 1440 across settings
+and internal scales. Isolate the coast's water and compare spatial and average
+air on the [shore walk](../../CAPTURE.md) at 1× and 60×. Keep formal work package
+runs separate. Resolve roofs, wetting and water response at the first hit
+before enabling this rain in sheltered or wettable places.
 
 ## Open for the human
 

@@ -64,8 +64,15 @@ pub struct Cirrus {
 impl Cirrus {
     /// Number of ice sources in each horizontal direction.
     pub const SIDE: u32 = SIDE;
-    /// Horizontal period in each local axis, metres.
+    /// Maximum horizontal period of the releases, metres.
     pub const PERIOD: f64 = PERIOD;
+
+    /// A finite supply only needs distinct release sites across its
+    /// diameter. Spend the same lattice over that width when possible.
+    #[must_use]
+    pub fn period(&self) -> f64 {
+        self.plume.map_or(PERIOD, |p| (2.0 * p.radius).min(PERIOD))
+    }
 
     /// World origin at the top of the layer, metres.
     pub fn origin(&self) -> [f64; 3] {
@@ -122,8 +129,8 @@ impl Cirrus {
             return 0.0;
         }
         let locate = |p: f64, lag: f64| {
-            let at =
-                ((p + lag * f * f) / PERIOD * f64::from(SIDE) - 0.5).rem_euclid(f64::from(SIDE));
+            let at = ((p + lag * f * f) / self.period() * f64::from(SIDE) - 0.5)
+                .rem_euclid(f64::from(SIDE));
             (at as u32, at.fract())
         };
         let (ix, u) = locate(x, self.lag[0]);
@@ -255,6 +262,13 @@ impl Front {
                 mixing: speed / (speed + SINK),
             }
         });
+        // In a stable feed the saturated core also supplies the space
+        // between lifting regions. As overturning overtakes sedimentation,
+        // new crystals come mainly from rising air. Use the same speed
+        // ratio as for the small heads within each release cell.
+        let background = ice.plume.map_or(0.0, |p| 1.0 - p.mixing);
+        let edge = mix(0.05, 0.42, background);
+        let span = mix(0.47, 0.57, background);
         let Some(source) = &self.ice else {
             ice.depth = 0.0;
             ice.peak = 0.0;
@@ -288,13 +302,7 @@ impl Front {
                 for ([a, b], [s, c]) in modes.iter().zip(phase) {
                     lift += a * s + b * c;
                 }
-                let deposit = if feed.is_some() {
-                    // A saturated core feeds ice over the intervening
-                    // downdrafts too. Subsidence still opens holes.
-                    smooth((lift + 0.42) / 0.57)
-                } else {
-                    smooth((lift + 0.05) / 0.47)
-                };
+                let deposit = smooth((lift + edge) / span);
                 (255.0 * coverage * deposit).round() as u8
             })
         }));

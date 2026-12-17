@@ -509,6 +509,7 @@ thrum-cloud-model::it	front::shallow_cloud_is_continuous_across_a_repeating_regi
 thrum-cloud-model::it	front::closing_requires_relative_ascent_and_a_valid_moist_layer	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::detached_cloud_stays_with_the_air_as_the_line_runs_ahead	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::cirrus_ages_along_the_falling_crystals_and_tracks_the_upper_wind	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
+thrum-cloud-model::it	front::faster_overturning_opens_gaps_without_steering_the_high_ice	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::high_ice_queries_follow_a_quadratic_trail_and_wrap	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::cirrus_respects_its_inputs_and_resets_the_frame	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::isolated_lift_keeps_the_central_feeder_and_its_wind_history	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
@@ -571,6 +572,7 @@ thrum-cloud-model::it	visibility::identical_footprints_do_not_make_identical_vis
 thrum-clouds	ground::tests::ground_density_records_match_the_shader	cpu	workspace	crates/thrum-clouds/src/ground.rs
 thrum-clouds	layer::front::grid::tests::coastal_summit_and_air_stay_inside_the_sun_map_at_dusk	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::front::grid::tests::shadow_profiles_cover_the_column_and_resolve_low_cloud	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
+thrum-clouds	layer::front::grid::tests::thin_layers_size_the_support_buffers_for_their_own_sites	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::front::grid::tests::tile_index_lists_every_intersecting_support_and_clears_on_reset	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::front::grid::tests::view_lighting_and_deposition_shaders_agree_on_the_gpu_records	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::front::shower::tests::falling_drops_follow_the_world_wind_under_accelerated_weather_and_hold	cpu	workspace	crates/thrum-clouds/src/layer/front/shower.rs

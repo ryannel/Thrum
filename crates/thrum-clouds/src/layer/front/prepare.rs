@@ -323,17 +323,19 @@ fn source_buffers(
     device: &DeviceSite,
     source: &thrum_cloud_model::Front,
     cells: [u32; 3],
+    storage: grid::Capacity,
 ) -> [wgpu::Buffer; 3] {
+    let [parcel_bytes, index_bytes] = storage.bytes();
     let parcels = buffer(
         device,
         "front parcels",
-        Bins::SOURCE_BYTES,
+        parcel_bytes,
         wgpu::BufferUsages::STORAGE,
     );
     let indices = buffer(
         device,
         "front tiles",
-        Bins::INDEX_BYTES,
+        index_bytes,
         wgpu::BufferUsages::STORAGE,
     );
     let count = if source.has_deck() {
@@ -369,9 +371,13 @@ impl Sky {
                 "front requires a sky light target",
             ))?;
         let capacity = surface.render_capacity.unwrap_or(self.extent);
+        let storage = grid::Capacity::for_source(&self.source);
         if capacity.contains(&0)
             || surface.limits.max_texture_dimension_3d < SIZE[0]
-            || surface.limits.max_storage_buffer_binding_size < Bins::INDEX_BYTES
+            || storage
+                .bytes()
+                .into_iter()
+                .any(|b| b > surface.limits.max_storage_buffer_binding_size)
         {
             return Err(FrameError::ContributionDeviceLimit(
                 "front volume or tile storage".into(),
@@ -387,7 +393,7 @@ impl Sky {
             wgpu::BufferUsages::UNIFORM,
         );
         let cells = grid::volume(&self.source);
-        let [parcels, indices, columns] = source_buffers(device, &self.source, cells);
+        let [parcels, indices, columns] = source_buffers(device, &self.source, cells, storage);
         let view = layer::parameter_buffer(device);
         let shower_light = buffer(
             device,
@@ -400,8 +406,15 @@ impl Sky {
         let lighting = volume(device, "frontal lighting", cells);
         let ice = cirrus_texture(device);
         let releases = ice.create_view(&wgpu::TextureViewDescriptor::default());
-        let shallow_density = volume(device, "mixed layer condensate", grid::MIXED);
-        let shallow_lighting = volume(device, "mixed layer light", grid::MIXED);
+        // Without mixed parcels the dispatch has no shallow tail and
+        // the zero inverse height disables all reads. Keep legal bindings.
+        let mixed = if self.source.mixed_parcel_capacity() == 0 {
+            [1; 3]
+        } else {
+            grid::MIXED
+        };
+        let shallow_density = volume(device, "mixed layer condensate", mixed);
+        let shallow_lighting = volume(device, "mixed layer light", mixed);
         let shallow = shallow_density.create_view(&wgpu::TextureViewDescriptor::default());
         let bright = shallow_lighting.create_view(&wgpu::TextureViewDescriptor::default());
         let mid = density.create_view(&wgpu::TextureViewDescriptor::default());
@@ -536,7 +549,7 @@ impl Sky {
                 shower_light,
                 blend,
                 grid,
-                bins: Bins::new(),
+                bins: Bins::new(storage),
                 capacity,
                 active: [0; 2],
                 field: None,

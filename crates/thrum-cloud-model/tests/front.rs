@@ -675,6 +675,46 @@ fn shallow_cloud_is_continuous_across_a_repeating_region_in_world_space() {
 }
 
 #[test]
+fn faster_overturning_opens_gaps_without_steering_the_high_ice() {
+    let source = Front::stratified(33, AIR).unwrap();
+    let sample = |buoyancy| {
+        let feed = thrum_cloud_model::IceFeed {
+            centre: [16400., -4000.],
+            radius: 22500.,
+            shear: [0.38, 0.08],
+            depth: 115.,
+            water_path: 19.,
+            buoyancy,
+        };
+        source
+            .clone()
+            .with_ice_feed(feed)
+            .unwrap()
+            .frame(&state(900.))
+    };
+    let [still, weak, strong] = [0., 0.0007, 0.0075].map(sample);
+    let [a, b, c] = [&still, &weak, &strong].map(|s| s.cirrus().unwrap());
+    assert_eq!(a.origin(), c.origin());
+    assert_eq!(a.lag(), c.lag());
+    assert_eq!(a.plume().unwrap().centre, c.plume().unwrap().centre);
+    assert_eq!(a.optical_depth().to_bits(), c.optical_depth().to_bits());
+    let mut fading = 0;
+    let mut saturated = 0;
+    for ((low, mid), high) in a
+        .releases()
+        .iter()
+        .flatten()
+        .zip(b.releases().iter().flatten())
+        .zip(c.releases().iter().flatten())
+    {
+        assert!(low >= mid && mid >= high);
+        fading += usize::from(low > high && *high == 0);
+        saturated += usize::from(*high > 230);
+    }
+    assert!(fading > 0 && saturated > 0);
+}
+
+#[test]
 fn cirrus_ages_along_the_falling_crystals_and_tracks_the_upper_wind() {
     let bare = Front::new(
         73,
@@ -731,6 +771,7 @@ fn high_ice_queries_follow_a_quadratic_trail_and_wrap() {
         assert!((lag - velocity * 1600. * 2000. / AIR.cap).abs() < 1e-8);
     }
     let size = f64::from(Cirrus::SIDE);
+    assert_eq!(ice.period(), Cirrus::PERIOD);
     let step = Cirrus::PERIOD / size;
     let [x, y, z] = ice.origin();
     let [dx, dz] = ice.lag();
@@ -843,8 +884,18 @@ fn older_fall_streaks_are_first_to_clear_at_the_dry_edge() {
     let centre = sample(0.);
     let outer = sample(12_000.);
     let dry = sample(24_000.);
+    // At the exact centre of the first release texel the measured
+    // strength, after the known dry loss, must equal one stored age.
+    let ice = centre.cirrus().unwrap();
+    assert_eq!(ice.period(), 48_000.);
+    let half = 0.5 * ice.period() / f64::from(thrum_cloud_model::Cirrus::SIDE);
+    let deficit = 2. * (half / 24_000.).powi(2);
     let mut survived = 0;
-    for age in [0.125, 0.375, 0.625, 0.875] {
+    for (i, age) in [0.125, 0.375, 0.625, 0.875].into_iter().enumerate() {
+        let p = [half, AIR.cap - 1600. * age, half];
+        let raw = f64::from(ice.releases()[0][i]) / 255.;
+        let expected = 4. * age * (1. - age) * (1. - deficit) * (raw - age * deficit).max(0.);
+        assert!((centre.constituents(p).unwrap().1 - expected).abs() < 1e-10);
         let point = [0., AIR.cap - 1600. * age, 0.];
         let value = |f: &thrum_cloud_model::FrontFrame| f.constituents(point).unwrap().1;
         let release = value(&centre);

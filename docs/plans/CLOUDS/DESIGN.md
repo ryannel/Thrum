@@ -426,8 +426,9 @@ profile uses 1700 m and 0.0028 m²/s³. These are authored boundary conditions.
 Use the nearest period of shallow light around the observer. Fade the distant
 end from 14 to 18.4 km to avoid wrapping a storm shadow onto the opposite
 horizon. The point query continues periodically. Keep one shallow 128 × 16 × 128
-volume for each of density and light, a total
-of 2 MiB at four bytes per texel plus bounded parcel and tile data. The
+volume for each of density and light when a source can produce thermals.
+That costs 2 MiB at four bytes per texel plus bounded parcel and tile data.
+Without a thermal source each binding needs only one texel. The
 deep storm can retain its original sampling density. Deposit and light both
 fields together, including their mutual shading. Merge their contributions
 in one traversal of occupied height intervals before aerial perspective and
@@ -540,7 +541,7 @@ the sky for reflections and the weather clock alone.
 The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
 including shear and the full fall to the datum. The additional two ascents per cell cost
 up to 3564 stored three-scalar levels at setup, excluding spare vector capacity.
-With up to 1,089 supports in a reusable frame, incline costs 17,424 bytes and
+With up to 1,089 supports in a line with surface heating, incline costs 17,424 bytes and
 optional plume shape costs 43,560 on this Mac (152 bytes for a whole support).
 The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
 weight over altitude. Rain and rising air are separate constituents.
@@ -548,7 +549,10 @@ Ice stores travel, area ratio and dilution in the same record. Each of the
 33 updrafts now has two stem sections and at most ten pulse supports. This
 adds at most 231 supports to the earlier single-head version. The CPU bins
 up to 726 storm supports and
-363 mixed-layer supports into 8³ tiles in two linear passes. In each storm tile one word
+363 surface-layer supports into 8³ tiles in two linear passes. An elevated
+layer replaces the surface layer and can carry up to 2,523 supports. Reserve
+the source's actual maximum at setup. Do not reserve the 726 or their
+index masks without a line. In each storm tile one word
 represents up to 27 consecutive parcel numbers. Five high bits give the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
@@ -862,6 +866,34 @@ speed and renewal time. The same thermal supports and tiled volume as
 the surface layer use the new base, horizontal period and steering wind.
 The pass trail and mesh share one height function. Camera altitude
 feeds the same atmosphere as the coast and lake.
+
+Judge [cirrocumulus](https://cloudatlas.wmo.int/en/cirrocumulus-cc.html)
+against [altocumulus](https://cloudatlas.wmo.int/en/altocumulus-ac.html)
+above 30° elevation. Look for pale grains mostly narrower than 1° above
+shaded groups with individual elements roughly 1–5° across. This is
+a way to check the result. The source takes no angles from the camera.
+
+In the cold layer compare the overturning speed `w = (B D)^(1/3)`
+with the fall speed `v`, using buoyancy flux `B` and depth `D`.
+As `w / (v + w)` increases, narrow the moist part of each lift cycle
+toward that of a release in rising air. Keep the four ages, maximum
+water path and shear lag. Spread the 32 × 32 releases over the supply
+diameter up to 131,072 m. Use the same spacing for the CPU, optical
+probes and image. The view and reflection use the overturning fraction
+to resolve short billows. The original short tile repeated along both
+axes every 12.8 layer depths. Take an oblique section of the same volume
+normal to (1, √2, √3), with the fall along this normal. This preserves
+the scale, avoids a repeating lattice within the sheet and needs no
+extra texture reads. Bend it with the existing fall streaks.
+
+Keep the elevated thermal spacing close to 2.1 depths even when
+the period reaches its minimum of 12,288 m. Fit 11 to 29 sites across
+a side. With three heads per site, moving from 11 to 29 adds up to
+138,240 bytes of GPU records and 276,480 bytes of index capacity at
+32 indices per support. This leaves the volume size and pass count
+unchanged. For a thin elevated layer by itself, base the optical step
+on the condensation interval, down to 15% of the deep step. A deep
+line in the same source keeps the original step, even between cells.
 
 ### A warm front
 
