@@ -9,12 +9,14 @@ pub(super) const FADE: f64 = 260.0;
 pub(super) const SHOWER_TAIL: f64 = 490.0;
 /// Upper bound on the time a parcel of ice travels in the cap wind.
 pub(super) const ICE_TRAVEL: f64 = 720.0;
+/// Effective depth of the outflow in units of feeder radius.
+pub(super) const ICE_DEPTH: f64 = 0.46;
 
 /// One feeder, two rolling lanes with scud, three rising thermals,
-/// three lobes of spreading ice, one shower, three fragments below
+/// one continuous anvil, one shower, three fragments below
 /// and a bounded trail of detached outflow cloud.
 pub(super) const PER_CELL: usize =
-    1 + super::roll::MAX_PARCELS + 3 * 5 + 3 + 1 + 3 + super::outflow::RELEASES;
+    1 + super::roll::MAX_PARCELS + 3 * 5 + 1 + 1 + 3 + super::outflow::RELEASES;
 
 pub(super) fn rain_source(depth: f64) -> f64 {
     smooth((depth - 2700.0) / 2800.0)
@@ -27,17 +29,15 @@ struct Emission<'a> {
     fuel: f64,
     convection: f64,
     shear: [f64; 2],
+    cap_wind: [f64; 2],
 }
 
 impl Cell {
-    pub(super) fn upper_wind(&self, shear: [f64; 2]) -> [f64; 2] {
-        [shear[0], shear[1] - self.inflow]
-    }
-
     pub(super) fn emit(
         &self,
         time: f64,
         shear: [f64; 2],
+        cap_wind: [f64; 2],
         controls: Parameters,
         out: &mut Vec<Parcel>,
     ) {
@@ -53,6 +53,7 @@ impl Cell {
             fuel: smooth(controls.coverage / 0.8),
             convection: smooth(controls.kind),
             shear,
+            cap_wind,
         };
         line.gust(rise);
         // Pulses grow out of the same pool. A wider feeder or weaker
@@ -92,6 +93,7 @@ impl Emission<'_> {
                 floor,
                 concentration,
                 phase,
+                spread: None,
                 incline: [0.0; 2],
                 descent: if phase == Condensate::Rain {
                     self.cell.descent
@@ -133,6 +135,10 @@ impl Emission<'_> {
         ]
     }
 
+    fn feeder_z(&self, phase: f64) -> f64 {
+        self.cell.offset - self.cell.radius * (1.18 + 0.52 * phase.sin())
+    }
+
     fn thermal(&mut self, path: &super::Ascent, core: f64, stage: f64, side: f64) {
         let cell = self.cell;
         let base = path.base;
@@ -152,7 +158,7 @@ impl Emission<'_> {
         // the narrower neck where the surroundings mix in.
         let width = (core + 0.18 * r + 0.045 * reach).min(r);
         let x = cell.along + side * r;
-        let z = cell.offset - r * (1.18 + 0.52 * phase.sin());
+        let z = self.feeder_z(phase);
         // Fit a secant of the wind path over each overlapping stem.
         // Narrow, slow flanks can travel many radii in a single tier.
         // Carry the entire section with the flow, including its neck.
@@ -170,6 +176,7 @@ impl Emission<'_> {
                     z + f64::midpoint(az, bz),
                 ],
                 radii: [root, 0.5 * (high - low) * reach, 1.05 * root],
+                spread: None,
                 incline: [0.5 * (bx - ax), 0.5 * (bz - az)],
                 descent: [0.0; 3],
                 floor: base,
@@ -204,10 +211,16 @@ impl Emission<'_> {
         let Some(arrival) = cell.ascent.cap_time() else {
             return;
         };
-        let spreading = (self.age - arrival).max(0.0);
+        // Intersect the interval that reached the cap with ice still
+        // aloft. After cutoff the whole plume trails behind the storm.
+        let oldest = (self.age - arrival).min(ICE_TRAVEL);
+        let youngest = (self.age - cell.supply - FADE).max(0.0);
+        let duration = oldest - youngest;
+        if duration <= 0.0 {
+            return;
+        }
         let amount = cell.frozen_cap
-            * smooth(spreading / 290.0)
-            * smooth((cell.supply + 1050.0 - self.age) / 920.0)
+            * smooth(duration / (2.0 * cell.turnover))
             * self.fuel
             * smooth((self.convection - 0.78) / 0.22);
         if amount <= 0.0 {
@@ -215,23 +228,38 @@ impl Emission<'_> {
         }
         let cap = cell.ascent.cap;
         let [dx, dz] = self.drift(&cell.ascent, cap);
-        let extent = 1.0 - (-spreading / 540.0).exp();
-        let [u, v] = cell.upper_wind(self.shear);
-        for fraction in [0.0, 0.5, 1.0] {
-            let drift = fraction * ICE_TRAVEL * extent;
-            let r = cell.radius * (1.0 + (1.6 - fraction) * extent);
-            self.add(
-                Condensate::Ice,
-                [
-                    cell.along + dx + u * drift,
-                    cap - cell.radius * 0.15,
-                    cell.offset - 1.24 * cell.radius + dz + v * drift,
-                ],
-                [r, cell.radius * (0.47 - 0.28 * fraction), 0.85 * r],
-                cell.ascent.base,
-                amount * (0.9 - 0.36 * fraction),
-            );
-        }
+        let [u, v] = self.cap_wind;
+        let z = self.feeder_z(cell.phase);
+        // Discharge of a cylindrical updraft turned into a thin
+        // horizontal layer. Equate pi a² w dt to h d(pi R²).
+        // Dilution arrests the expansion at the edge of this cell.
+        let thickness = cell.radius * ICE_DEPTH;
+        let growth = cell.core.powi(2) * cell.ascent.arrival_speed / thickness;
+        let start = cell.core + 0.32 * cell.radius;
+        let area = |age: f64| (start * start + growth * age).min((2.45 * cell.radius).powi(2));
+        let end = area(oldest);
+        let width = end.sqrt();
+        let half = 0.5 * thickness * (1.0 - 0.4 * youngest / ICE_TRAVEL);
+        let drift = f64::midpoint(youngest, oldest);
+        let travel = [u * duration, v * duration];
+        // An age gradient is unresolved in a nearly stationary plume.
+        let aspect = (travel[0].powi(2) + travel[1].powi(2)) / end;
+        let density = |age: f64| 0.97 - 0.65 * age / ICE_TRAVEL;
+        let dilution = (1.0 - density(oldest) / density(youngest)) * aspect / (1.0 + aspect);
+        self.out.push(Parcel {
+            phase: Condensate::Ice,
+            centre: [cell.along + dx + u * drift, cap - half, z + dz + v * drift],
+            radii: [width, half, 0.85 * width],
+            incline: [0.0; 2],
+            descent: [0.0; 3],
+            spread: Some(super::IceSpread {
+                travel,
+                area_ratio: area(youngest) / end,
+                dilution,
+            }),
+            floor: cell.ascent.base,
+            concentration: amount * density(youngest),
+        });
     }
 
     fn shower(&mut self) {
@@ -289,8 +317,7 @@ mod tests {
     use super::Condensate;
     use crate::{ColdPool, Front, Parameters, Sounding};
 
-    #[test]
-    fn flank_thermals_follow_their_own_lift_and_steering() {
+    fn active() -> (Front, Parameters) {
         let front = Front::new(
             73,
             Sounding {
@@ -314,6 +341,64 @@ mod tests {
             wind: [0.0; 2],
             time_scale: 1.0,
         };
+        (front, controls)
+    }
+
+    #[test]
+    fn the_last_ice_follows_the_cap_wind_as_the_boundary_runs_ahead() {
+        let (front, controls) = active();
+        let cell = front
+            .cells
+            .iter()
+            .find(|c| c.ascent.cap_time().is_some_and(|t| t < c.supply))
+            .unwrap();
+        let outflow = |offset: f64| {
+            let time = cell.start + cell.supply + super::FADE + offset;
+            let mut list = Vec::new();
+            cell.emit(
+                time,
+                front.shear,
+                front.outflow_velocity(),
+                controls,
+                &mut list,
+            );
+            list.into_iter()
+                .filter(|p| p.phase == Condensate::Ice)
+                .collect::<Vec<_>>()
+        };
+        let early = outflow(10.0);
+        let later = outflow(11.0);
+        let p = early.first().unwrap();
+        let q = later.first().unwrap();
+        assert_eq!(early.len(), 1);
+        let first = |p: &super::Parcel| {
+            let [x, z] = p.spread.unwrap().travel;
+            [p.centre[0] - 0.5 * x, p.centre[2] - 0.5 * z]
+        };
+        let [x, z] = first(p);
+        let [u, v] = first(q);
+        assert!((u - x - front.shear[0]).abs() < 1e-8);
+        assert!((v - z + front.speed - front.shear[1]).abs() < 1e-8);
+        assert!((p.centre[1] + p.radii[1] - cell.ascent.cap).abs() < 1e-8);
+        let spread = p.spread.unwrap();
+        assert!(spread.area_ratio < 1.0);
+        // No holes or separate intensity peaks between adjacent ages.
+        for i in 0..=64 {
+            let t = f64::from(i) / 64.0;
+            let at = [
+                x + t * spread.travel[0],
+                p.centre[1],
+                z + t * spread.travel[1],
+            ];
+            let expected = p.concentration * (1.0 - t * spread.dilution);
+            assert!((p.at(at) - expected).abs() < 1e-8);
+        }
+        assert_eq!(outflow(super::ICE_TRAVEL + 0.001), []);
+    }
+
+    #[test]
+    fn flank_thermals_follow_their_own_lift_and_steering() {
+        let (front, controls) = active();
         let mut parcels = Vec::new();
         let mut turned = 0;
         let mut stalled = 0;
@@ -339,7 +424,13 @@ mod tests {
                     continue;
                 }
                 parcels.clear();
-                cell.emit(time, front.shear, controls, &mut parcels);
+                cell.emit(
+                    time,
+                    front.shear,
+                    front.outflow_velocity(),
+                    controls,
+                    &mut parcels,
+                );
                 let stem = parcels
                     .iter()
                     .find(|p| {

@@ -197,7 +197,10 @@ impl Bins {
             // Store the lower X/Z anchor of an inclined stem. One
             // linear weight and a full displacement also describe a
             // sloping shower. The payload remains four vec4s.
-            let [dx, dz] = p.incline.map(|v| v as f32);
+            let [dx, dz] = p
+                .spread
+                .map_or(p.incline, |s| s.travel.map(|v| 0.5 * v))
+                .map(|v| v as f32);
             let mut travel = [
                 p.descent[0] as f32,
                 0.0,
@@ -205,7 +208,11 @@ impl Bins {
                 (1.0 / (-p.descent[1]).max(0.001)) as f32,
             ];
             composition[3] = 1.0;
-            if p.incline.iter().any(|v| v.abs() > 0.0) {
+            if let Some(ice) = p.spread {
+                // Use the young anchor and widest radii for binning.
+                travel = [2.0 * dx, 0.0, 2.0 * dz, ice.dilution as f32];
+                composition[3] = ice.area_ratio as f32;
+            } else if p.incline.iter().any(|v| v.abs() > 0.0) {
                 travel = [2.0 * dx, 0.0, 2.0 * dz, -0.5 / radius[1]];
                 composition[3] = 0.5 + p.centre[1] as f32 * travel[3];
             }
@@ -429,7 +436,9 @@ mod tests {
                     let lo = f64::from(grid.low[axis])
                         + f64::from(u32::try_from(at[axis]).unwrap()) * spacing;
                     let shift = if axis == 1 { 0.0 } else { p.descent[axis] };
-                    let slope = [p.incline[0], 0.0, p.incline[1]][axis].abs();
+                    let sweep = p.spread.map_or([0.0; 2], |s| s.travel);
+                    let slope = [p.incline[0], 0.0, p.incline[1]][axis].abs()
+                        + 0.5 * [sweep[0], 0.0, sweep[1]][axis].abs();
                     lo < p.centre[axis] + p.radii[axis] + slope + shift.max(0.0)
                         && lo + spacing > p.centre[axis] - p.radii[axis] - slope + shift.min(0.0)
                 });

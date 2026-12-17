@@ -464,7 +464,9 @@ thrum-cloud-model	field::plume::tests::regional_front_keeps_staggered_origins_in
 thrum-cloud-model	field::plume::tests::regional_growth_leaves_dry_interiors_and_contiguous_wet_sites	cpu	workspace	crates/thrum-cloud-model/src/field/plume.rs
 thrum-cloud-model	field::puff::tests::cluster_extent_fits_each_mature_cell	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
 thrum-cloud-model	field::puff::tests::weak_plume_fringe_does_not_follow_isolated_noise_crossings	cpu	workspace	crates/thrum-cloud-model/src/field/puff/tests.rs
+thrum-cloud-model	front::ice::tests::the_analytic_anvil_matches_a_search_over_release_age	cpu	workspace	crates/thrum-cloud-model/src/front/ice.rs
 thrum-cloud-model	front::parcels::tests::flank_thermals_follow_their_own_lift_and_steering	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs
+thrum-cloud-model	front::parcels::tests::the_last_ice_follows_the_cap_wind_as_the_boundary_runs_ahead	cpu	workspace	crates/thrum-cloud-model/src/front/parcels.rs
 thrum-cloud-model	front::roll::tests::leading_air_rises_over_the_nose_and_returns_to_the_feeder	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::scud_mixes_across_the_interface_and_lifts_into_the_flow	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model::haze_kind	angstrom_target_changes_only_the_spectral_exponent	cpu	workspace	crates/thrum-cloud-model/tests/haze_kind.rs
@@ -483,6 +485,7 @@ thrum-cloud-model::it	field::extreme_finite_coordinates_do_not_overflow_lattice_
 thrum-cloud-model::it	forest_phase::fastest_wraps_the_sun_without_accelerating_wind_or_prediction	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::refusal_is_atomic_and_ground_cooling_uses_elapsed_solar_time_only	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
 thrum-cloud-model::it	forest_phase::replay_matches_through_f1_pause_hold_and_jump	cpu	workspace	crates/thrum-cloud-model/tests/forest_phase.rs
+thrum-cloud-model::it	front::a_local_trigger_spreads_with_the_density_current	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::a_warm_inversion_can_stop_ascent_without_freezing_the_outflow	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::the_mixed_layer_requires_heat_and_reaches_the_common_dew_point	cpu	workspace	crates/thrum-cloud-model/tests/front.rs
 thrum-cloud-model::it	front::turning_over_twice_as_fast_preserves_the_thermal_cycle_and_tracks_the_air	cpu	workspace	crates/thrum-cloud-model/tests/front.rs

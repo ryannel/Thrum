@@ -3,10 +3,12 @@
 //! at the committed weather time. There is no view-dependent simulation or GPU readback.
 mod ascent;
 mod cirrus;
+mod ice;
 mod mixed;
 mod outflow;
 
 pub use cirrus::Cirrus;
+pub use ice::IceSpread;
 pub use mixed::MixedLayer;
 mod parcels;
 mod roll;
@@ -104,7 +106,7 @@ pub enum Condensate {
     Rain,
 }
 
-/// A smooth ellipsoidal support in the moving front frame. The axes are distance
+/// A smooth support in the moving front frame. The axes are distance
 /// along the boundary, altitude above datum, and distance along its normal, in m.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Parcel {
@@ -118,6 +120,8 @@ pub struct Parcel {
     /// ascending support, metres. The bottom has the opposite shift.
     /// Zero for falling drops, detached cloud and spreading ice.
     pub incline: [f64; 2],
+    /// Horizontal spread of ice released over a continuous interval.
+    pub spread: Option<IceSpread>,
     /// Positive semi-axes, in the same order.
     pub radii: [f64; 3],
     /// Condensation floor in metres. Falling precipitation reaches the datum.
@@ -156,16 +160,15 @@ impl Front {
                 fragment.expand(&mut lo, &mut hi);
             }
             let r = cell.radius;
-            let [duration, steering] = cell.ascent.drift_at(cell.ascent.cap);
-            // Only the main updraft feeds the ice spreading at the cap.
-            let spread = if cell.ascent.cap_time().is_some() {
-                parcels::ICE_TRAVEL
+            let last = cell.supply + parcels::FADE;
+            let [mut travel, mut wind] = cell.ascent.drift_at(cell.ascent.height(last));
+            // After leaving the main updraft the ice travels in the
+            // cap wind. The advancing current runs ahead of it.
+            let [u, v] = if cell.ascent.cap_time().is_some_and(|t| t < last) {
+                self.outflow_velocity().map(|v| v * parcels::ICE_TRAVEL)
             } else {
-                0.0
+                [0.0; 2]
             };
-            let limit = cell.supply + 1050.0;
-            let mut travel = duration.min(limit) + spread;
-            let mut wind = steering.min(limit) + spread;
             // A narrow flank can take longer. Include the wind path it
             // can follow before cutoff, without extending the ice path.
             for flank in &cell.flanks {
@@ -176,10 +179,10 @@ impl Front {
             }
             let [dx, dz] = self.shear.map(|v| v * wind);
             let rear = cell.inflow * travel;
-            lo[0] = lo[0].min(cell.along - 2.95 * r + dx.min(0.0));
-            hi[0] = hi[0].max(cell.along + 2.95 * r + dx.max(0.0));
-            lo[2] = lo[2].min(cell.offset - 3.85 * r + dz.min(0.0) - rear);
-            hi[2] = hi[2].max(cell.offset + 1.6 * r + dz.max(0.0));
+            lo[0] = lo[0].min(cell.along - 2.95 * r + dx.min(0.0) + u.min(0.0));
+            hi[0] = hi[0].max(cell.along + 2.95 * r + dx.max(0.0) + u.max(0.0));
+            lo[2] = lo[2].min(cell.offset - 3.85 * r + dz.min(0.0) - rear + v.min(0.0));
+            hi[2] = hi[2].max(cell.offset + 1.6 * r + dz.max(0.0) + v.max(0.0));
             let [fall_x, _, fall_z] = cell.descent;
             lo[0] = lo[0].min(cell.along - 1.13 * r + fall_x);
             hi[0] = hi[0].max(cell.along + 1.13 * r + fall_x);
@@ -301,6 +304,29 @@ impl Front {
         })
     }
 
+    /// Initiate this line at the middle of the cold pool, at the given
+    /// weather time in seconds. A lifting disturbance propagates in both
+    /// directions along the boundary at the reduced-gravity speed. A cell
+    /// begins to rise within one local turnover after its arrival.
+    ///
+    /// Ambient shallow cloud and high ice keep their independent ages.
+    /// Calling this again replaces the trigger even after a shift in epoch.
+    ///
+    /// # Errors
+    /// Rejects a non-finite trigger time.
+    pub fn with_local_trigger(mut self, time: f64) -> Result<Self, Error> {
+        if !time.is_finite() {
+            return Err(Error::Invalid);
+        }
+        if self.speed > 0.0 {
+            for (i, cell) in self.cells.iter_mut().enumerate() {
+                let arrival = cell.along.abs() / self.speed;
+                cell.start = time + arrival + random(self.seed, i, 4) * cell.turnover;
+            }
+        }
+        Ok(self)
+    }
+
     /// Transport of small eddies within the moving boundary, in local axes.
     /// Horizontal motion follows the upper wind as it separates from surface
     /// flow. The vertical component is the characteristic inflow speed.
@@ -310,7 +336,17 @@ impl Front {
 
     /// Velocity of spreading ice in local horizontal axes, metres per weather second.
     pub fn outflow_velocity(&self) -> [f64; 2] {
-        self.cells[0].upper_wind(self.shear)
+        [self.shear[0], self.shear[1] - self.speed]
+    }
+
+    /// Relative motion across a fresh ice layer, in local X/Z metres.
+    /// Use the mean initial thickness of the feeders and half the maximum
+    /// residence time. Uniform translation contributes no strain.
+    pub fn outflow_shear(&self) -> [f64; 2] {
+        let mean = self.cells.iter().map(|c| c.radius).sum::<f64>() / CELLS as f64;
+        let fraction = parcels::ICE_DEPTH * mean / self.cells[0].ascent.cap;
+        self.shear
+            .map(|v| v * fraction * (0.5 * parcels::ICE_TRAVEL))
     }
 
     /// The geometry and concentrations implied by the committed weather.
@@ -342,8 +378,9 @@ impl Front {
         self.sample_ice(state, &mut frame.ice);
         frame.parcels.clear();
         let controls = state.parameters();
+        let cap = self.outflow_velocity();
         for cell in &self.cells {
-            cell.emit(time, self.shear, controls, &mut frame.parcels);
+            cell.emit(time, self.shear, cap, controls, &mut frame.parcels);
         }
         debug_assert!(frame.parcels.len() <= CELLS * parcels::PER_CELL);
     }
@@ -423,10 +460,13 @@ impl Parcel {
         if local[1] <= self.floor || self.concentration == 0.0 {
             return 0.0;
         }
+        let floor = smooth((local[1] - self.floor) / (0.4 * self.radii[1]).min(350.0));
+        if let Some(spread) = self.spread {
+            return self.concentration * floor * spread.profile(self, local);
+        }
         let norm2 = (0..3)
             .map(|i| ((local[i] - self.centre[i]) / self.radii[i]).powi(2))
             .sum::<f64>();
-        let floor = smooth((local[1] - self.floor) / (0.4 * self.radii[1]).min(350.0));
         self.concentration * floor * (1.0 - norm2).max(0.0)
     }
 }

@@ -226,6 +226,18 @@ The front supplies no new mass to a physical receiver until an exposure provider
 
 A game constructs a `Front` with a seed, a `Sounding` and a `ColdPool`. The current moves with
 the world's wind integral plus its reduced-gravity speed along the supplied horizontal normal.
+
+The default line has distributed initiation. For a single outbreak use
+`Front::with_local_trigger(t)`. In the valley and at sea the lifting disturbance starts
+at the middle of the boundary 300 weather seconds before the epoch. A feeder at
+distance *s* along it starts to rise after *s/c* plus a seeded fraction of its local
+turnover time, where *c* is the same reduced-gravity speed as the advancing cold air.
+Lowering the temperature contrast slows both motions. Zero contrast gives no lift.
+The surface wind still translates the whole line. A new trigger replaces the previous
+one during construction. Ambient convection and high ice keep their own histories.
+This is a finite game approximation to [initiation near spreading cold pools](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2023JD038635).
+It does not resolve gravity waves or secondary cold pools.
+
 Height is above the supplied datum. The solver integrates vertical kinetic energy in steps of at
 most 100 m, switching from dry to moist cooling at the lifting condensation level. A parcel
 stalled below that height contributes nothing. A narrow core mixes with its surroundings more
@@ -279,7 +291,31 @@ These are reduced kinematics. There is no stored vortex field or measured mixing
 The cool upper outflow spreads with shear only if ascent reaches the cap. A warm cap
 produces no ice. Between 0 and −38 °C the upper source increases smoothly, an approximation
 of [mixed-phase conditions](https://ntrs.nasa.gov/api/citations/20200005088/downloads/20200005088.pdf#page=4).
-Stretch its texture in the direction of outflow, following the [WMO description of
+
+Store the final vertical speed *w* from the ascent. Approximate the air turning
+outward beneath the inversion as a cylindrical core of radius *a* feeding a layer
+of depth *h*. Equate π*a*²*w* d*t* to *h* d(π*R*²). At age *t* this gives
+*R*² = *R*₀² + *a*²*w t/h*. Use 46% of feeder radius for *h* and stop widening
+at 2.45 feeder radii. These are closure choices for the support, with dilution
+and a thinning ice fraction modelled separately.
+
+At any tick the ice aloft was released between arrival at the cap and cutoff of
+the warm supply, less the ice older than 720 seconds. An age moves with the cap
+wind, subtracting the full speed of the line in its local frame. After cutoff the
+last ice separates from the advancing weather. The upper surface stays at the
+inversion. A row of sampled ages broke into repeated dots as the ice drifted away.
+Use one continuous plume per feeder. Interpolate the area linearly between the
+clipped endpoint areas. In units of the widest radii let *D* be the offset from
+the youngest centre, *V* the travel and *s* the youngest to oldest area ratio.
+Minimise |*D* − *tV*|² / (*s* + (1 − *s*)*t*) over ages *t* in [0,1] with the
+positive root of the derivative's quadratic numerator. CPU and shader use the same
+rationalised root. Weight the resulting profile by dilution with age, suppressing the
+gradient when travel is small compared with the width.
+
+Translation moves all ice, including the broad tufts. Stretch finer structure by
+the wind difference across the mean initial thickness acting for half the residence
+time. Using the full drift for this stretch produced straight streaks even without
+shear. The target is the fibrous structure in the [WMO description of
 Cumulonimbus capillatus](https://cloudatlas.wmo.int/en/species-cumulonimbus-capillatus-cb-cap.html).
 The deposit and both ray paths share that wind and the sloping rain trajectories.
 The ray reads the original phase weights only above the lowest active ice. A liquid
@@ -412,17 +448,20 @@ and extent. The [valley front](../../CAPTURE.md) uses it from the first scene th
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
 including shear and the full fall to the datum. The additional two ascents per cell cost
 up to 3564 stored three-scalar levels at setup, excluding spare vector capacity.
-Incline adds two doubles per CPU support, up to 13,904 bytes in a reusable frame.
+With up to 847 supports in a reusable frame, incline costs 13,552 bytes and
+optional plume shape costs 33,880 on this Mac (152 bytes for a whole support).
 The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
 weight over altitude. Rain and rising air are separate constituents.
-The CPU bins up to 506 storm supports and
+Ice stores travel, area ratio and dilution in the same record. One plume in place
+of three ice lobes per feeder saves 1,408 GPU source bytes and one 13,440-byte
+group of tile masks. The CPU bins up to 484 storm supports and
 363 mixed-layer supports into 8³ tiles in two linear passes. In each storm tile one word
 represents up to 24 consecutive parcel numbers. The high byte gives the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
-spans the entire bank, a tile needs only 22 words. The small periodic layer keeps direct
+spans the entire bank, a tile needs only 21 words. The small periodic layer keeps direct
 indices because each support intersects at most 32 tiles. All offsets and the sentinel
-share one upload with the indices. At 506 storm supports the packed representation saves 6.20 MiB in each of the
+share one upload with the indices. At 484 storm supports the packed representation saves 5.93 MiB in each of the
 CPU and GPU index buffers against one word per possible parcel in every tile. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
 compares the deposit pass with and without packing at the earlier 440-support limit.
 

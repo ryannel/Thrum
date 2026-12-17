@@ -97,6 +97,7 @@ impl Fragment {
         let u = 1.0 - t;
         Some(Parcel {
             centre: std::array::from_fn(|j| u * u * a[j] + 2.0 * u * t * b[j] + t * t * c[j]),
+            spread: None,
             incline: [0.0; 2],
             descent: [0.0; 3],
             radii: [

@@ -521,6 +521,7 @@ pub(crate) fn front_sky(
             deficit: 7.0,
         },
     )
+    .and_then(|line| line.with_local_trigger(-300.0))
     .and_then(|line| line.with_mixed_layer(1950.0, 0.004))
     .and_then(|line| line.with_cirrus(1600.0, 0.38))
     .map_err(|e| e.to_string())?;

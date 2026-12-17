@@ -12,6 +12,8 @@ pub(super) fn entrainment(radius: f64) -> f64 {
 pub(super) struct Ascent {
     pub(super) base: f64,
     pub(super) cap: f64,
+    /// Speed on reaching the inversion, or zero when ascent stalls.
+    pub(super) arrival_speed: f64,
     // Travel time from ground to the centreline height in metres.
     path: Vec<Level>,
 }
@@ -88,6 +90,7 @@ impl Ascent {
         Self {
             base,
             cap: air.cap,
+            arrival_speed: w,
             path,
         }
     }

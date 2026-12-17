@@ -33,6 +33,25 @@ fn thermal(id:vec3<u32>,size:vec3<u32>){
     textureStore(air_mass,id,vec4(amount,0.0,0.0,0.0));
 }
 
+// The continuous outflow of IceSpread::profile. Solve directly for
+// the age of closest approach in units of the expanding anvil radius.
+// No discrete samples of a long wind path appear in the silhouette.
+fn anvil(p:SourceParcel,point:vec3<f32>)->f32{
+    let q=(point-p.centre.xyz)*p.inverse.xyz;
+    let axis=p.drift.xz*p.inverse.xz;
+    let s=p.composition.w;
+    let g=1.0-s;
+    let a=dot(axis,axis);
+    var t=1.0;
+    if a>1e-12 {
+        let k=clamp((2.0*s*dot(q.xz,axis)+g*dot(q.xz,q.xz))/a,0.0,1.0+s);
+        t=k/(s+sqrt(s*s+g*k));
+    }
+    let d=q.xz-axis*t;
+    let profile=max(0.0,1.0-q.y*q.y-dot(d,d)/(s+g*t));
+    return p.composition.y*profile*(1.0-p.drift.w*t);
+}
+
 @compute @workgroup_size(8,4,4)
 fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     let size=textureDimensions(coarse);
@@ -55,9 +74,13 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         while bits!=0u {
             let p=parcels[base+firstTrailingBit(bits)];
             bits&=bits-1u;
+            let floor_fade=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
+            if p.composition.y>0.0 {
+                mixture.y=max(mixture.y,anvil(p,point)*floor_fade);
+                continue;
+            }
             let centre=p.centre.xyz+p.drift.xyz*clamp(p.composition.w-point.y*p.drift.w,0.0,1.0);
             let v=(point-centre)*p.inverse.xyz;
-            let floor_fade=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
             var local=p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v)));
             if local.x>0.0 {
                 // Carry the smaller lobes up, over and back with their own
@@ -79,14 +102,18 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
         mixture.x=clamp(mixture.x+0.56*0.82*support*(mass.r-0.50),0.0,1.0);
     }
     if mixture.y>0.0 {
-        let swept=ice_coordinates(point,storm);
+        // The large clumps travel with the upper air. Shear only
+        // stretches the finer strands, which curl around those clumps.
+        let air=point-vec3(storm.outflow.z,0.0,storm.outflow.w);
         let cell=storm.span.xyz/vec3<f32>(size);
         let width=length(cell*vec3(1.0,1.65,1.0))*f32(textureDimensions(billows,0).x)/3.0;
-        let lod=max(vec2(0.0),log2(width/vec2(13300.0,6100.0)));
-        let tuft=textureSampleLevel(billows,periodic_filter,swept/13300.0,lod.x);
-        let fibres=textureSampleLevel(billows,periodic_filter,(swept+480.0*(tuft.agb-0.5))/6100.0,lod.y);
-        let broken=0.63*tuft.r+0.37*fibres.r;
-        mixture.y=clamp(mixture.y*(1.0+1.45*(broken-0.52)),0.0,1.0);
+        let lod=max(vec2(0.0),log2(width/vec2(23500.0,7200.0)));
+        let tuft=textureSampleLevel(billows,periodic_filter,air/23500.0,lod.x);
+        let swept=ice_axes(air+vec3(2100.0,480.0,2100.0)*(tuft.agb-0.5),storm.outflow.xy);
+        let fibres=textureSampleLevel(billows,periodic_filter,swept/7200.0,lod.y);
+        let broken=0.37*tuft.a+0.21*tuft.r+0.42*fibres.r;
+        let clump=smoothstep(0.20,0.82,broken);
+        mixture.y=clamp(mixture.y*(0.13+1.50*clump),0.0,1.0);
     }
     // Reserve room for the lower light path in the lighting volume.
     // Interpolate the rain fraction after accounting for occupied water.

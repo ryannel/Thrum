@@ -535,6 +535,7 @@ fn trade_front(state: &State) -> Result<thrum_cloud_model::Front, thrum_cloud_mo
             deficit: 7.6,
         },
     )?
+    .with_local_trigger(-300.0)?
     .with_mixed_layer(1700.0, 0.0028)?
     .with_cirrus(1850.0, 0.42)
 }

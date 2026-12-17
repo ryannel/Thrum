@@ -398,11 +398,11 @@ impl Gpu {
         ];
         let [along, ascent, normal] = source.detail_velocity().map(|v| v as f32);
         let [u, v] = source.outflow_velocity().map(|v| v as f32);
-        // Stretch the ice along its trajectory by the distance it
-        // travels over one spreading time, relative to a 2 km lobe.
-        let speed = u.hypot(v);
-        let stretch = 1.0 + speed * 540.0 / 2000.0;
-        let scale = (1.0 - 1.0 / stretch).sqrt() / speed.max(1e-6);
+        // Advection translates every scale. The change in wind across
+        // the layer stretches the finer strands over their 490 m scale.
+        let [ix, iz] = source.outflow_shear().map(|v| v as f32);
+        let lag = ix.hypot(iz);
+        let scale = (1.0 / (lag + 490.0) / lag.max(1e-6)).sqrt();
         let mut air = [0.0; 4];
         let mut lift = [0.0; 4];
         if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {
@@ -461,7 +461,7 @@ impl Gpu {
             air,
             lift,
             origin: [x, y, z, time * Front::RAIN_FALL_SPEED as f32],
-            outflow: [u * scale, v * scale, time * u, time * v],
+            outflow: [ix * scale, iz * scale, time * u, time * v],
             phases: self.bins.phases,
             direction: [nx, nz, step, 340.0],
             minimum: [lx, ly, lz, f32::from(u8::from(self.bins.line_count > 0))],

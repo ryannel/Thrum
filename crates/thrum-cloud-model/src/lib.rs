@@ -37,7 +37,9 @@ pub use field::{
 pub use forest::{
     DayChange, DayEdit, DayPhase, DayRate, FOREST_DAY_SECONDS, ForestDay, WeatherSelection,
 };
-pub use front::{Cirrus, ColdPool, Condensate, Front, FrontFrame, MixedLayer, Parcel, Sounding};
+pub use front::{
+    Cirrus, ColdPool, Condensate, Front, FrontFrame, IceSpread, MixedLayer, Parcel, Sounding,
+};
 pub use ground::{Affinity, Fog, Ground, GroundProfile, GroundState, Surface, SurfacePoint};
 pub use library::{HashedShapes, PlacedLibrary, PlacedSlab, ShapeSource};
 pub use medium::{Coefficients, Handover, Light};

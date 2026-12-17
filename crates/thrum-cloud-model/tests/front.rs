@@ -102,6 +102,80 @@ fn rain_is_carried_by_the_wind_while_the_cold_pool_advances() {
 }
 
 #[test]
+fn a_local_trigger_spreads_with_the_density_current() {
+    let source = Front::new(73, AIR, POOL).unwrap();
+    assert!(source.clone().with_local_trigger(f64::NAN).is_err());
+    let front = source.clone().with_local_trigger(0.0).unwrap();
+    assert_eq!(front.frame(&state(0.0)).parcels(), []);
+    let early = front.frame(&state(350.0));
+    let middle = front.frame(&state(850.0));
+    let late = front.frame(&state(1950.0));
+    let reach = |f: &thrum_cloud_model::FrontFrame| {
+        f.parcels()
+            .iter()
+            .filter(|p| p.phase == Condensate::Cloud && p.centre[1] < 1800.0)
+            .map(|p| p.centre[0].abs())
+            .fold(0.0, f64::max)
+    };
+    assert!(reach(&early) > 0.0 && reach(&early) < reach(&middle) && reach(&middle) < reach(&late));
+    assert!(early.parcels().iter().all(|p| p.phase == Condensate::Cloud));
+    // Weaker forcing also slows lateral activation. The travel
+    // of the boundary itself remains independent of its trigger.
+    let slow = Front::new(
+        73,
+        AIR,
+        ColdPool {
+            deficit: POOL.deficit * 0.49,
+            ..POOL
+        },
+    )
+    .unwrap()
+    .with_local_trigger(0.0)
+    .unwrap()
+    .frame(&state(850.0));
+    assert!(reach(&slow) > 0.0 && reach(&slow) < reach(&middle));
+    let saved = source.frame(&state(850.0));
+    assert_eq!(saved.origin(), middle.origin());
+    assert_eq!(
+        middle,
+        source
+            .with_local_trigger(-800.0)
+            .unwrap()
+            .with_local_trigger(0.0)
+            .unwrap()
+            .frame(&state(850.0))
+    );
+    let calm = Front::new(
+        73,
+        AIR,
+        ColdPool {
+            deficit: 0.0,
+            ..POOL
+        },
+    )
+    .unwrap()
+    .with_local_trigger(0.0)
+    .unwrap();
+    assert_eq!(calm.frame(&state(10000.0)).parcels(), []);
+    // Changing the speed of the line changes the drift in its frame,
+    // but does not stretch ice in a uniformly translating layer.
+    assert_ne!(calm.outflow_velocity(), front.outflow_velocity());
+    assert_eq!(calm.outflow_shear(), front.outflow_shear());
+    assert_ne!(front.outflow_shear(), [0.0; 2]);
+    let still = Front::new(
+        73,
+        Sounding {
+            shear: [0.0; 2],
+            ..AIR
+        },
+        POOL,
+    )
+    .unwrap();
+    assert_eq!(still.outflow_shear(), [0.0; 2]);
+    assert_ne!(still.outflow_velocity(), [0.0; 2]);
+}
+
+#[test]
 fn rainfall_lags_initial_growth_and_passes_the_far_ridge_before_the_viewer() {
     let front = Front::new(39, AIR, POOL).unwrap();
     let early = front.frame(&state(180.0));
@@ -415,7 +489,9 @@ fn the_fixed_domain_contains_every_active_support_including_shear_and_fallout() 
             for p in frame.parcels() {
                 for axis in 0..3 {
                     let shift = if axis == 1 { 0.0 } else { p.descent[axis] };
-                    let tilt = [p.incline[0], 0.0, p.incline[1]][axis].abs();
+                    let drift = p.spread.map_or([0.0; 2], |s| s.travel);
+                    let tilt = [p.incline[0], 0.0, p.incline[1]][axis].abs()
+                        + 0.5 * [drift[0], 0.0, drift[1]][axis].abs();
                     let bottom = p.centre[axis] - p.radii[axis] - tilt + shift.min(0.0);
                     let top = p.centre[axis] + p.radii[axis] + tilt + shift.max(0.0);
                     assert!(

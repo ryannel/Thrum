@@ -41,7 +41,7 @@ struct SourceParcel {
     centre: vec4<f32>,
     inverse: vec4<f32>,
     composition: vec4<f32>,
-    drift: vec4<f32>,   // falling drop travel in XZ and inverse fall height
+    drift: vec4<f32>,   // XZ travel and signed vertical scale or ice dilution
 }
 fn frontal_direction(p: vec3<f32>, field: FrontParams) -> vec3<f32> {
     let n=field.direction.xy;
@@ -105,8 +105,8 @@ fn fading(p:vec3<f32>, field:FrontParams)->f32{
     return 1.0-smoothstep(0.38,0.5,radius);
 }
 
-// The same wind moves the ice lobe and combs its filaments. Projecting
-// onto the weighted axis scales only the along-wind coordinate.
+// Advection is separate from deformation by wind shear. Projecting
+// onto the weighted shear axis stretches the fine filaments.
 fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
     let fibres=point.xz-wind*dot(point.xz,wind);
     return vec3(fibres.x,point.y*1.65,fibres.y);
