@@ -49,19 +49,25 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
     let point=storm.minimum.xyz + (vec3<f32>(id)+0.5) * (storm.span.xyz / vec3<f32>(size));
     var mixture=vec3(0.0);
     for (var k=bins[i]; k<stop; k++) {
-        let p=parcels[bins[k]];
-        let centre=p.centre.xyz+p.drift.xyz*clamp(1.0-point.y*p.drift.w,0.0,1.0);
-        let v=(point-centre)*p.inverse.xyz;
-        let floor_fade=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
-        var local=p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v)));
-        if local.x>0.0 {
-            // Carry the smaller lobes up, over and back with their own
-            // parcel. Keep the coordinate along the line continuous.
-            let offset=vec3(point.x,point.yz-centre.yz);
-            let gust=textureSampleLevel(billows,periodic_filter,offset/8400.0,0.0);
-            local.x=clamp(local.x+0.44*0.82*smoothstep(0.0,0.23,local.x)*(gust.a-0.50),0.0,1.0);
+        let entry=bins[k];
+        let base=(entry>>FRONT_GROUP)*FRONT_GROUP;
+        var bits=entry&((1u<<FRONT_GROUP)-1u);
+        while bits!=0u {
+            let p=parcels[base+firstTrailingBit(bits)];
+            bits&=bits-1u;
+            let centre=p.centre.xyz+p.drift.xyz*clamp(1.0-point.y*p.drift.w,0.0,1.0);
+            let v=(point-centre)*p.inverse.xyz;
+            let floor_fade=smoothstep(0.0,1.0,(point.y-p.centre.w)*p.inverse.w);
+            var local=p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v)));
+            if local.x>0.0 {
+                // Carry the smaller lobes up, over and back with their own
+                // parcel. Keep the coordinate along the line continuous.
+                let offset=vec3(point.x,point.yz-centre.yz);
+                let gust=textureSampleLevel(billows,periodic_filter,offset/8400.0,0.0);
+                local.x=clamp(local.x+0.44*0.82*smoothstep(0.0,0.23,local.x)*(gust.a-0.50),0.0,1.0);
+            }
+            mixture=max(mixture,local);
         }
-        mixture=max(mixture,local);
     }
     // Deform the bulk density once so that the cast shadow and interior
     // lighting see the same broad shapes as the view. Keep the floor and

@@ -14,10 +14,13 @@ const MAX_PARCELS: usize = thrum_cloud_model::Front::MAX_PARCELS + MixedLayer::M
 // A shallow support fits inside a diameter of two site spacings, less
 // than three horizontal tiles. The two vertical tiles cover every height.
 const PER_HEAD: usize = 4 * 4 * SHALLOW_TILES[1] as usize;
-const INDEX_CAPACITY: usize = COUNT
-    + 1
-    + thrum_cloud_model::Front::MAX_PARCELS * BANK_COUNT
-    + MixedLayer::MAX_PARCELS * PER_HEAD;
+// One nonempty group per word. The high byte gives the group, the
+// remaining bits select its parcels in original order. Even a bank that
+// spans the whole working volume needs only 19 words per tile.
+const GROUP: u32 = 24;
+const GROUPS: usize = thrum_cloud_model::Front::MAX_PARCELS.div_ceil(GROUP as usize);
+const _: () = assert!(GROUPS <= 1 << (u32::BITS - GROUP));
+const INDEX_CAPACITY: usize = COUNT + 1 + GROUPS * BANK_COUNT + MixedLayer::MAX_PARCELS * PER_HEAD;
 /// Pack the small volume behind the bank in the same dispatch. The
 /// shader unwraps this tail to its own 3D coordinates.
 pub(super) const EXTRA_GROUPS: u32 =
@@ -129,8 +132,8 @@ pub(super) struct Parameters {
     pub lift: [f32; 4],
 }
 
-/// Prefix offsets, a final sentinel, then parcel indices. Keep one allocation
-/// for all possible overlaps, but upload only the used prefix each time.
+/// Prefix offsets, a final sentinel, then masks for the storm and ordinary
+/// indices for bounded shallow cells. Only upload the used prefix.
 pub(super) struct Bins {
     pub sources: Vec<SourceParcel>,
     pub indices: Vec<u32>,
@@ -159,8 +162,6 @@ impl Bins {
         reason = "caps bound the radii, tile count and source count below u32::MAX"
     )]
     pub(super) fn fill(&mut self, grid: Grid, frame: Option<&FrontFrame>) {
-        self.indices.clear();
-        self.indices.resize(COUNT + 1, 0);
         self.sources.clear();
         // One sounding supplies a common condensation height and fall
         // vector. Leave the ice path disabled above the entire domain.
@@ -216,10 +217,29 @@ impl Bins {
                     self.phases[2] = parcel.drift[3];
                 }
             }
-            grid.visit(&parcel, self.sources.len() >= self.line_count, |tile| {
-                self.indices[tile + 1] += 1;
-            });
             self.sources.push(parcel);
+        }
+        self.index(grid);
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "counts fit in the index buffer"
+    )]
+    fn index(&mut self, grid: Grid) {
+        // Visit in parcel order so all members of one group touch a tile
+        // before any member of the next. Count each group only once.
+        self.indices.clear();
+        self.indices.resize(COUNT + 1, 0);
+        self.offsets[..BANK_COUNT].fill(u32::MAX);
+        for (i, p) in self.sources.iter().enumerate() {
+            let group = i as u32 / GROUP;
+            grid.visit(p, i >= self.line_count, |tile| {
+                if tile >= BANK_COUNT || self.offsets[tile] != group {
+                    self.indices[tile + 1] += 1;
+                    self.offsets[tile] = group;
+                }
+            });
         }
         self.indices[0] = (COUNT + 1) as u32;
         for i in 0..COUNT {
@@ -229,8 +249,19 @@ impl Bins {
         debug_assert!(self.indices[COUNT] as usize <= INDEX_CAPACITY);
         self.indices.resize(self.indices[COUNT] as usize, 0);
         for (i, p) in self.sources.iter().enumerate() {
+            let group = i as u32 / GROUP;
+            let bit = 1u32 << (i as u32 % GROUP);
             grid.visit(p, i >= self.line_count, |tile| {
-                self.indices[self.offsets[tile] as usize] = i as u32;
+                let cursor = self.offsets[tile];
+                let end = cursor as usize;
+                if tile >= BANK_COUNT {
+                    self.indices[end] = i as u32;
+                } else if cursor > self.indices[tile] && self.indices[end - 1] >> GROUP == group {
+                    self.indices[end - 1] |= bit;
+                    return;
+                } else {
+                    self.indices[end] = (group << GROUP) | bit;
+                }
                 self.offsets[tile] += 1;
             });
         }
@@ -239,7 +270,7 @@ impl Bins {
 
 pub(super) fn shader() -> String {
     format!(
-        "const FRONT_TILE:u32={TILE}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}",
+        "const FRONT_TILE:u32={TILE}u;\nconst FRONT_GROUP:u32={GROUP}u;\nconst AIR_WIDTH:f32={}.0;\nconst BANK_TILES:u32={BANK_COUNT}u;\n{}",
         MixedLayer::PERIOD,
         include_str!("params.wgsl")
     )
@@ -249,6 +280,20 @@ pub(super) fn shader() -> String {
 mod tests {
     use super::*;
     use thrum_cloud_model::{ColdPool, Front, Parameters, Sounding, State};
+
+    fn expand(entries: &[u32]) -> Vec<u32> {
+        let mut ids = Vec::new();
+        for word in entries {
+            let base = (word >> GROUP) * GROUP;
+            let mut bits = word & ((1 << GROUP) - 1);
+            assert_ne!(bits, 0);
+            while bits != 0 {
+                ids.push(base + bits.trailing_zeros());
+                bits &= bits - 1;
+            }
+        }
+        ids
+    }
 
     #[test]
     fn tile_index_lists_every_intersecting_support_and_clears_on_reset() {
@@ -306,7 +351,8 @@ mod tests {
                 tile / TILES[0] as usize % TILES[1] as usize,
                 tile / (TILES[0] * TILES[1]) as usize,
             ];
-            let list = &bins.indices[bins.indices[tile] as usize..bins.indices[tile + 1] as usize];
+            let list =
+                expand(&bins.indices[bins.indices[tile] as usize..bins.indices[tile + 1] as usize]);
             assert!(list.windows(2).all(|pair| pair[0] < pair[1]));
             for (i, p) in sample.parcels().iter().enumerate() {
                 let inside = (0..3).all(|axis| {
@@ -361,6 +407,23 @@ mod tests {
             }
         }
         assert!(seam > 0);
+
+        // Saturate all groups in every bank tile, including the final
+        // partial word. Exercise a reset on both sides of that case.
+        bins.fill(grid, None);
+        let mut full = SourceParcel::zeroed();
+        full.inverse = [1.0e-9; 4];
+        bins.line_count = Front::MAX_PARCELS;
+        bins.sources.resize(bins.line_count, full);
+        bins.index(grid);
+        let expected = (0..u32::try_from(Front::MAX_PARCELS).unwrap()).collect::<Vec<_>>();
+        assert_eq!(bins.indices.len(), COUNT + 1 + BANK_COUNT * GROUPS);
+        for indices in bins.indices[..=BANK_COUNT].windows(2) {
+            assert_eq!(
+                expand(&bins.indices[indices[0] as usize..indices[1] as usize]),
+                expected
+            );
+        }
         bins.fill(grid, None);
         assert_eq!(bins.rain_top, grid.low[1]);
         assert!(bins.sources.is_empty());

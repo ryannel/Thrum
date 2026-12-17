@@ -334,8 +334,18 @@ and reserve small-scale, filtered erosion for occupied samples.
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The CPU bins up to 440 storm supports and 363 mixed-layer supports into 8³ tiles in
-two linear passes. The portable compute path deposits into RGBA8 and builds another RGBA8
+including shear and the full fall to the datum. The CPU bins up to 440 storm supports and
+363 mixed-layer supports into 8³ tiles in two linear passes. In each storm tile one word
+represents up to 24 consecutive parcel numbers. The high byte gives the group and the
+low bits identify the parcels present. Count each group once, then emit nonempty groups
+in ascending order. The GPU visits the set bits from low to high. Even if every support
+spans the entire bank, a tile needs only 19 words. The small periodic layer keeps direct
+indices because each support intersects at most 32 tiles. All offsets and the sentinel
+share one upload with the indices. The worst-case reservation falls by 5.40 MiB each
+on CPU and GPU. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
+compares the deposit pass with and without packing.
+
+The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.
 Weight the two interpolated light paths by local condensate to avoid bright seams against clear air.
