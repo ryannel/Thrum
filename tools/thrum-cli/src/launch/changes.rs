@@ -15,21 +15,21 @@ type Stamp = (Option<SystemTime>, u64);
 type Files = BTreeMap<PathBuf, Stamp>;
 
 /// Stable snapshots of build inputs; cooked outputs and generated catalog are not edit signals.
-pub(super) struct Changes<'a> {
-    base: &'a Path,
+pub(super) struct Changes {
+    base: PathBuf,
     workspace: PathBuf,
     rules: Option<(PathBuf, PathBuf)>,
     tried: Files,
     pending: Option<(Files, Instant)>,
 }
 
-impl<'a> Changes<'a> {
-    pub(super) fn new(cargo: &'a Cargo<'_>) -> Result<Self> {
+impl Changes {
+    pub(super) fn new(cargo: &Cargo<'_>) -> Result<Self> {
         let base = cargo.directory;
         let workspace = workspace(cargo.metadata, base);
         let rules = local_rules(cargo)?;
         Ok(Self {
-            base,
+            base: base.to_owned(),
             tried: snapshot(base, &workspace, rules.as_ref())?,
             workspace,
             rules,
@@ -38,10 +38,10 @@ impl<'a> Changes<'a> {
     }
 
     pub(super) fn retarget(&mut self, cargo: &Cargo<'_>) -> Result<()> {
-        let workspace = workspace(cargo.metadata, self.base);
+        let workspace = workspace(cargo.metadata, &self.base);
         let rules = local_rules(cargo)?;
         if self.workspace != workspace || self.rules != rules {
-            let mut tried = snapshot(self.base, &workspace, rules.as_ref())?;
+            let mut tried = snapshot(&self.base, &workspace, rules.as_ref())?;
             for (file, stamp) in &mut tried {
                 if let Some(previous) = self.tried.get(file) {
                     *stamp = *previous;
@@ -59,7 +59,7 @@ impl<'a> Changes<'a> {
     }
 
     pub(super) fn ready(&mut self) -> Result<bool> {
-        let current = snapshot(self.base, &self.workspace, self.rules.as_ref())?;
+        let current = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
         if current == self.tried {
             self.pending = None;
             return Ok(false);
@@ -109,11 +109,15 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
         source.extend(catalog::files(source_dir)?);
         manifests.push(manifest.clone());
     }
-    let art = base.join("src/art.rs");
+    for ancestor in base.ancestors() {
+        manifests.push(ancestor.join(".cargo/config.toml"));
+        manifests.push(ancestor.join(".cargo/config"));
+    }
+    manifests.push(base.join("build.rs"));
     let mut files = Files::new();
     for path in source
         .into_iter()
-        .filter(|path| path != &art && path.extension().is_some_and(|ext| ext == "rs"))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "rs"))
         .chain(content)
         .chain(manifests)
     {
@@ -128,6 +132,11 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
     // A track's list of layers is part of the catalog: a save that changes it builds and restarts
     // the game. Any other save of a `Music(..)` file is cooked and heard in the running game.
     for path in catalog::files(&base.join("assets"))? {
+        if catalog::is_shader(&path) {
+            let meta = fs::metadata(&path)?;
+            files.insert(path, (meta.modified().ok(), meta.len()));
+            continue;
+        }
         if path
             .file_name()
             .and_then(|name| name.to_str())
@@ -150,4 +159,65 @@ fn layers_stamp(text: &str) -> u64 {
     list.split_whitespace()
         .for_each(|word| word.hash(&mut hasher));
     hasher.finish()
+}
+
+/// Compare saves with the last *accepted* edition. File times alone would
+/// rebuild Rust after backing out a refused change or rewriting the same bytes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Edition {
+    code: [u8; 32],
+    content: [u8; 32],
+    shaders: [u8; 32],
+}
+
+#[derive(Default)]
+pub(super) struct Plan {
+    pub(super) code: bool,
+    pub(super) content: bool,
+    pub(super) shaders: bool,
+}
+impl Edition {
+    pub(super) fn since(self, prior: Self) -> Plan {
+        Plan {
+            code: self.code != prior.code,
+            content: self.content != prior.content,
+            shaders: self.shaders != prior.shaders,
+        }
+    }
+}
+
+impl Changes {
+    pub(super) fn read(&mut self) -> Result<Edition> {
+        use sha2::{Digest, Sha256};
+        let files = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
+        let root = self.base.join("assets/content");
+        let (mut code, mut content, mut shaders) = (Sha256::new(), Sha256::new(), Sha256::new());
+        for (path, (time, stamp)) in &files {
+            let digest = if catalog::is_shader(path) {
+                &mut shaders
+            } else if path.starts_with(&root) {
+                &mut content
+            } else {
+                &mut code
+            };
+            digest.update(path.as_os_str().as_encoded_bytes());
+            digest.update([0]);
+            if time.is_none()
+                && path
+                    .file_name()
+                    .is_some_and(|s| s.to_string_lossy().ends_with(".music.ron"))
+            {
+                digest.update(stamp.to_le_bytes());
+            } else {
+                digest.update(Sha256::digest(fs::read(path)?));
+            }
+        }
+        self.tried = files;
+        self.pending = None;
+        Ok(Edition {
+            code: code.finalize().into(),
+            content: content.finalize().into(),
+            shaders: shaders.finalize().into(),
+        })
+    }
 }

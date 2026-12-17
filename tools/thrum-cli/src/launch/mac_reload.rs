@@ -13,7 +13,7 @@ use std::{
 };
 
 use crate::{
-    Result, catalog,
+    Result,
     rules::{Cargo, has_kind, probe::messages, text},
     source,
 };
@@ -65,6 +65,7 @@ exec "$RUSTC" "$@"
 pub(super) struct MacParts {
     pub(super) host: PathBuf,
     pub(super) game_dylib: PathBuf,
+    pub(super) units: Vec<String>,
 }
 
 pub(super) fn supported(cargo: &Cargo<'_>, dev: bool) -> bool {
@@ -142,7 +143,6 @@ pub(super) fn engine_fingerprint(cargo: &Cargo<'_>) -> Result<String> {
 
 pub(super) fn build_parts(
     cargo: &Cargo<'_>,
-    digest: &str,
     session: &Session,
     generation: u64,
     fingerprint: &str,
@@ -183,24 +183,11 @@ pub(super) fn build_parts(
         .arg("--target-dir")
         .arg(&target_dir)
         .env("CARGO_BUILD_PIPELINING", "false")
-        .env("RUSTC_WRAPPER", &wrapper)
-        .env("THRUM_CHECKED_RULES_DIGEST", digest);
-
-    let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
-        .into_iter()
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
-        .map(|path| -> Result<_> {
-            let relative = path
-                .strip_prefix(cargo.directory)?
-                .to_str()
-                .ok_or("non-UTF-8 content path")?
-                .replace(std::path::MAIN_SEPARATOR, "/");
-            Ok((relative, fs::read_to_string(path)?))
-        })
-        .collect::<Result<_>>()?;
-    build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
+        .env("RUSTC_WRAPPER", &wrapper);
+    crate::rules::warm::dev_inputs(cargo, &mut build);
 
     let artifacts = messages(&mut build)?;
+    let units = crate::rules::warm::units(&artifacts);
     let sdk_pkg = source::resolved_thrum(cargo.metadata, cargo.game)?;
     let sdk_id = text(sdk_pkg, "id")?;
 
@@ -293,7 +280,11 @@ pub(super) fn build_parts(
         &game_dylib,
     )?;
 
-    Ok(MacParts { host, game_dylib })
+    Ok(MacParts {
+        host,
+        game_dylib,
+        units,
+    })
 }
 
 fn ensure_wrapper(target_dir: &Path) -> Result<PathBuf> {
@@ -428,4 +419,28 @@ fn link_game_dylib(
         .into());
     }
     Ok(())
+}
+
+// A changed engine needs its own host. Validate the candidate there with
+// no device before retiring the running process.
+pub(super) fn preflight(
+    cargo: &Cargo<'_>,
+    parts: &MacParts,
+    pass: &serde_json::Value,
+) -> Result<()> {
+    let output = Command::new(&parts.host)
+        .current_dir(cargo.directory)
+        .env("THRUM_DEV_GAME_DYLIB", &parts.game_dylib)
+        .arg("--thrum-check-candidate")
+        .arg(pass.to_string())
+        .output()?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "startup refused: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into())
+    }
 }

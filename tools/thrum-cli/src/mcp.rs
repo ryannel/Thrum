@@ -117,6 +117,8 @@ struct Session<'a> {
     generation: u64,
     events: VecDeque<Value>,
     errors: VecDeque<Value>,
+    inspect_live: bool,
+    auto_reload: bool,
 }
 
 impl<'a> Session<'a> {
@@ -130,6 +132,8 @@ impl<'a> Session<'a> {
             generation: 0,
             events: VecDeque::new(),
             errors: VecDeque::new(),
+            inspect_live: false,
+            auto_reload: false,
         }
     }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
@@ -177,6 +181,20 @@ impl<'a> Session<'a> {
     fn call(&mut self, name: &str, input: Value) -> Result<Value> {
         if !input.is_object() {
             return Err("expected tool arguments as an object".into());
+        }
+        let automatic = self.auto_reload
+            && (name == "picture" || name == "time" && input["operation"] == "step");
+        if name == "reload" || automatic {
+            let Some(Connection::Owned(game)) = &mut self.running else {
+                return Ok(
+                    json!({"error":"reload needs a solo game started by this server","error_code":"reload-unavailable"}),
+                );
+            };
+            let mut receipt = game.reload();
+            receipt["session"] = self.generation.into();
+            if name == "reload" || receipt.get("error").is_some() {
+                return Ok(receipt);
+            }
         }
         match name {
             "start" => return self.start(&input),
@@ -301,6 +319,17 @@ impl<'a> Session<'a> {
             return Err("stop the current game before starting another".into());
         }
         let target = input["target"].as_str().unwrap_or("offscreen");
+        self.auto_reload = input["auto_reload"].as_bool().unwrap_or(false);
+        if self.auto_reload
+            && (target == "attach"
+                || input["host"] == true
+                || input.get("join").is_some()
+                || input.get("record").is_some())
+        {
+            return Err(
+                "auto_reload requires an owned solo session without an explicit recording".into(),
+            );
+        }
         if target == "attach" {
             let address = input["tools_url"]
                 .as_str()
@@ -316,6 +345,7 @@ impl<'a> Session<'a> {
             self.running = Some(Connection::Attached { socket, client });
             return match self.call("status", json!({})) {
                 Ok(status) => {
+                    self.inspect_live = status["result"]["recording"]["inspect"] == true;
                     self.target = if status["result"]["adapter"]["backend"] == "BrowserWebGpu" {
                         Mode::Web
                     } else {
@@ -439,6 +469,7 @@ impl<'a> Session<'a> {
         };
         match status {
             Ok(status) => {
+                self.inspect_live = status["result"]["recording"]["inspect"] == true;
                 let mut out = json!({
                     "session": self.generation,
                     "target": target,

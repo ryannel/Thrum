@@ -202,6 +202,10 @@ fn guide_and_generated_agents_teach_the_same_trace_command() {
 
 #[test]
 fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
+    check_live_refusal(false);
+    check_live_refusal(true);
+}
+fn check_live_refusal(inspect: bool) {
     use super::version_match::Scratch;
     use std::{
         fs,
@@ -223,12 +227,17 @@ fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
     fs::write(&marker, "http://192.0.2.1:42").expect("foreign marker");
     assert_eq!(run()["error_code"], "T0902");
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("local test server");
-    let address = format!("http://{}", listener.local_addr().unwrap());
-    fs::write(&marker, &address).unwrap();
-    listener.set_nonblocking(true).unwrap();
+    let address = format!("http://{}", listener.local_addr().expect("local address"));
+    fs::write(&marker, &address).expect("write tools marker");
+    listener.set_nonblocking(true).expect("bound accept wait");
     let peer = std::thread::spawn(move || {
         let start = Instant::now();
-        for action in ["health", "status", "trace_recording", "close"] {
+        let request = if inspect {
+            "trace_inspect"
+        } else {
+            "trace_recording"
+        };
+        for action in ["health", "status", request, "close"] {
             let mut socket = loop {
                 match listener.accept() {
                     Ok((socket, _)) => break socket,
@@ -242,22 +251,27 @@ fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
                     Err(why) => panic!("accept: {why}"),
                 }
             };
-            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_nonblocking(false)
+                .expect("use blocking client socket");
             socket
                 .set_read_timeout(Some(Duration::from_secs(2)))
-                .unwrap();
+                .expect("bound the request read");
             let mut reader = BufReader::new(&mut socket);
             let mut first = String::new();
-            reader.read_line(&mut first).unwrap();
+            reader.read_line(&mut first).expect("HTTP request line");
             let mut length = 0;
             loop {
                 let mut header = String::new();
-                assert_ne!(reader.read_line(&mut header).unwrap(), 0);
+                assert_ne!(
+                    reader.read_line(&mut header).expect("HTTP request header"),
+                    0
+                );
                 if header == "\r\n" {
                     break;
                 }
                 if let Some(size) = header.strip_prefix("Content-Length: ") {
-                    length = size.trim().parse::<usize>().unwrap();
+                    length = size.trim().parse::<usize>().expect("HTTP body size");
                 }
             }
             let response = if action == "health" {
@@ -266,8 +280,8 @@ fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
             } else {
                 assert_eq!(first, "POST /poll HTTP/1.1\r\n");
                 let mut bytes = vec![0; length];
-                reader.read_exact(&mut bytes).unwrap();
-                let poll: Value = serde_json::from_slice(&bytes).unwrap();
+                reader.read_exact(&mut bytes).expect("poll body");
+                let poll: Value = serde_json::from_slice(&bytes).expect("poll request");
                 assert_eq!(poll["close"], action == "close");
                 let query = &poll["requests"][0];
                 if action=="close"{
@@ -276,9 +290,9 @@ fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
                 }else{
                     assert_eq!(query["request"],action);
                     let event=if action=="status" {
-                        json!({"id":query["id"],"tick":7,"result":{"adapter":{"backend":"Metal"}}})
+                        json!({"id":query["id"],"tick":7,"result":{"adapter":{"backend":"Metal"},"recording":{"inspect":inspect}}})
                     }else{
-                        assert_eq!(query["offset"],0);
+                        if inspect{assert_eq!(query["viewport"],json!([960,540]));}else{assert_eq!(query["offset"],0);}
                         assert_eq!(query["tick"],99);
                         json!({"id":query["id"],"tick":7,"error_code":"T0901","error":"not retained"})
                     };
@@ -290,21 +304,28 @@ fn cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal() {
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
                 response.len()
             )
-            .unwrap();
+            .expect("send local response");
         }
     });
     let answer = run();
-    peer.join().unwrap();
+    peer.join().expect("complete local session");
     assert_eq!(answer["error_code"], "T0901", "{answer}");
     assert_eq!(answer["tick"], 7);
-    assert_eq!(fs::read_to_string(marker).unwrap(), address);
-    assert!(!fs::read_dir(game.0.join("target")).unwrap().any(|entry| {
-        entry
-            .unwrap()
-            .file_name()
-            .to_string_lossy()
-            .starts_with(".trace-")
-    }));
+    assert_eq!(
+        fs::read_to_string(marker).expect("retained tools marker"),
+        address
+    );
+    assert!(
+        !fs::read_dir(game.0.join("target"))
+            .expect("session output folder")
+            .any(|entry| {
+                entry
+                    .expect("read session entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".trace-")
+            })
+    );
 }
 
 #[test]

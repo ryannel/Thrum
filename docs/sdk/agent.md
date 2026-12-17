@@ -25,10 +25,47 @@ They are not part of an exported game.
 | `time` | Use `operation` of `pause`, `resume`, or `step`. A step takes `ticks` from zero through 120. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with the session, submission, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. |
+| `reload` | Apply saved game code, content, shaders and art in a started solo game. |
 | `trace_input` | Follow one committed tick through UI, rules and screen changes, with an optional pair of submitted pictures. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. |
+
+## See a save in the running game
+
+Use `thrum run --offscreen` for a watched Mac session without a window. The
+agent can connect to the paused game from a second process using `thrum mcp`.
+Give `start` the `attach` target with the printed `THRUM_TOOLS_URL` as
+`tools_url`. Use `time` to step and `picture` to see the last submission.
+`thrum run --mac` watches the windowed game and `thrum run --web` watches
+the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
+
+For an MCP session that owns its game, use these steps.
+
+Start a solo game with `{"target":"offscreen"}`. Step to a useful moment and
+ask for `picture`. After each save call `reload` with `{}`, then ask for
+`picture` again. The same calls work with `mac-metal` and `chrome-webgpu`.
+Set `"auto_reload":true` on `start` to check for saves before each step and
+picture. A failed save returns an error. Fix it and call `reload` again.
+Keep automatic reload off when you want to inspect the last good picture
+while the file on disk still has an error.
+
+A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`,
+`rules_clippy_runs`, and the times in milliseconds under `step_ms`. Check
+`world` before using an entity ID from the previous request.
+
+| World | What to expect |
+|---|---|
+| `kept` | Read the same entities at the same commit. A rule change takes effect on the next step. A draw, shader or art edit can be visible immediately. |
+| `reentered_scene` | Read `reason`, then list the new entities. A changed component layout or loaded solid map can require a fresh scene entry. |
+| `restarted_host` | The native engine build changed. Read the new status before continuing. |
+
+A kept code or content change starts an image-rooted recording at that tick.
+Step once to trace the first changed rule. A shader or PNG change keeps the
+current recording. In `thrum run` and `thrum run --web`, the watcher applies
+saves automatically and prints a `THRUM_RELOAD=` JSON line on standard error.
+A live match, an attached tools client, an explicit recording or a replay
+cannot initiate a code swap through MCP.
 
 ## Trace a key press or touch
 
@@ -37,15 +74,19 @@ retains recent input automatically. Call `trace_input` with
 `{"tick": 42, "pictures": true}` while the game stays open. From the game
 folder, `thrum trace --live --tick 42` connects to the same loopback server as
 `thrum tools`. It reads the retained recording, detaches when finished and
-leaves the game running. It uses the running game's target by default.
+leaves the game running. It uses the running game's target by default. Omit `pictures` for the
+fastest answer. When `status` reports `recording.inspect`, the running game
+can reconstruct a second world for the query using its currently loaded code.
+Requesting pictures or another target starts a separate renderer.
 
 Read `recording.first_tick` and `recording.latest_tick` in `status` for the
 inclusive range. It is empty until a tick commits. The session keeps the
 current segment and its predecessor. Each segment ends at 4,096 ticks or
 65,536 screen observations, whichever comes first. A world reload starts
 a new range. The image itself is the starting state, so trace the next
-committed tick. Save a recording from launch with `--record` if you need a
-longer history, including screen interactions before the retained range.
+committed tick. For longer histories, including screen interactions before
+the retained range, use `thrum run --mac --record roof.thrum-rec` from launch.
+You can trace that file on Metal or in Chrome.
 
 To trace a saved run, add `"recording": "roof.thrum-rec"` or use the command line in the game
 folder.
@@ -93,7 +134,7 @@ follows the owned session, or uses offscreen Metal.
 Use the same rules as the recording. `T0901` means the tick is outside the
 recorded interval, `T0902` means the source is missing or incompatible, and
 `T0903` means the probe or arguments are invalid. After reloading, choose a
-commit after the new baseline. Record longer investigations with `--record`.
+commit after the new baseline.
 
 ## Find a slow rule in a crowd
 
@@ -127,7 +168,9 @@ list of nested field names.
 |---|---|---|
 | `status` | — | `version`, `paused`, `game_tick`, `profile_work` |
 | `picture` | — | `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
+| `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
+| `trace_inspect` | `tick`, `input?`, `viewport` | Replay retained input on an independent world with the loaded game code. Available when status reports `recording.inspect`. |
 | `trace_recording` | `tick`, `offset` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. |
 | `trace_prepare` | `tick`, `input?`, `viewport` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
@@ -152,7 +195,7 @@ list of nested field names.
 | `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
 | `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
 | `take_reload_handoff` | — | Serialized solo world image and scene-entry handoff for a live code reload |
-| `code_reload` | `library` | Load a rebuilt native game library in place into the running host, preserving the world when compatible |
+| `code_reload` | `library`, `pass` | Validate a checked native game candidate before handing over the world. |
 
 `group` uses `by` of `prefab` or `component` with `name`, or
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,

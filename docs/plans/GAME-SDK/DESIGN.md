@@ -8982,7 +8982,11 @@ stay intact across four rungs:
    module compilation spans locate the error in the original file and exclude the SpriteSample prelude.
    Because a shader hook runs only during frame
    extraction/rendering, rules cannot read it and D1 world digests cannot drift.
-6. **Windowless and windowed `thrum mcp` parity.** `thrum mcp` keeps an `Edits` watcher on the started game's
+6. **Windowless and windowed `thrum mcp` parity.** The same launch and admission path also serves the
+   automatic watcher on `thrum run --offscreen`, `--mac` and `--web`. A solo offscreen run starts paused,
+   like MCP, and prints its loopback tools URL so another process can attach. A web save made before
+   opening the page reports `waiting_for_tab`. With no tab present there is no world or submission to claim.
+   `thrum mcp` keeps a `Changes` watcher on the started game's
    directory (`offscreen`, `mac-metal` or `chrome-webgpu`) and exposes a `reload` tool (also triggered
    automatically before `step` or `picture` when an agent opts in or calls `reload` explicitly). `reload` blocks
    until pending asset cooks, shader-hook swaps, `.ron` content compilations or thin-library/tab handoffs have
@@ -8990,6 +8994,26 @@ stay intact across four rungs:
    change. It returns structured JSON naming `reloaded` (`assets`, `shaders`, `content`, `code`), `world`
    (`kept` at `tick`, `reentered_scene` with `reason`, or `restarted_host` with `reason`), `compiled_units`,
    and `step_ms` (`cook_ms`, `check_ms`, `compile_ms`, `handoff_ms`, `total_ms`).
+7. **One publication per save.** The active watcher owns the store. On an explicit reload the command
+   compares source fingerprints with the cooker's committed cache under its existing admission lock. A
+   delayed file notification therefore cannot make a request return the old generation. The command waits
+   for the submitted generation and manifest reported by the running device. A paused Mac trial showed a
+   new background without the ship in the first changed submission. The replacement scene has its own
+   cooked-asset contribution. Its drawn generation governs the reply, even for an unchanged texture after
+   a Rust save. The previous contribution's statistics cannot establish that the new scene drew.
+   In Chrome the game page reads
+   typed content from `/__thrum/content.json`. Both platforms use the entry compiled into the current game
+   module to construct and validate a data-only candidate without a Cargo invocation. The handoff includes
+   collision fingerprints for the loaded maps. A map key alone survives a change of solid cells. Comparing
+   the actual cell centres, tile size, collision layers and one-way flags at restore time keeps cosmetics
+   and unrelated maps independent of collision layout. No comparison runs on an ordinary tick.
+8. **Validate in place before handoff.** The native loader verifies the isolated proof and starts the new
+   game in the candidate declaration set. The browser boots the candidate wasm in a temporary document in
+   the existing tab. This runs the actual wasm startup checks without opening another window or acquiring a
+   GPU device. Only a successful candidate can request the live image and replace the page. A startup
+   refusal therefore leaves the running tab, world and tools bridge intact. The browser acknowledges the
+   installed image and the new submitted generation before the agent sees success. Checks overlap compilation,
+   so the sum of the phase timings can exceed wall time.
 
 ### What it costs
 
@@ -9047,7 +9071,11 @@ rule-set identity, world digest or `SESSION` wire packets:
   baseline image), so an agent connected over `thrum mcp` can call `trace_input` on an earlier or just-stepped
   tick immediately without having launched with `--record`. The CLI accepts `thrum trace --live --tick T`
   in place of a saved recording. It finds the same loopback address as `thrum tools`, reads through the MCP
-  attach path, then runs the same private replay. A prior CLI required a file even though an MCP peer
+  attach path. A separate process for every query cost between 5.1 and 17.8 seconds
+  in two warm runs on each device. A live query without pictures can use the registered dev entry
+  in the loaded library to run the same replay against a separate world, local screen and save
+  backend. It never advances the live game or invokes its handlers. Saved files, picture requests,
+  another target and clients without that entry still start a private session. A prior CLI required a file even though an MCP peer
   already had the retained inputs. Sharing attachment preserves the active instance and its tools marker.
   The live range covers two segments. Each rotates at 4,096 commits or 65,536 screen observations.
   `status` reports its inclusive endpoints and the current segment's start or image root. An image

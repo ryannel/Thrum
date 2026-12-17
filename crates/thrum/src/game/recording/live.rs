@@ -82,6 +82,39 @@ impl TestGame {
         }
     }
 
+    /// Recreate the isolated playback with the *loaded* revision. No live
+    /// scene, callback, device or tool subscription is handed to the replay.
+    #[cfg(all(
+        feature = "play",
+        feature = "ui",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(in crate::game) fn inspect_input(
+        &self,
+        tick: u64,
+        input: Option<&str>,
+        viewport: [u32; 2],
+    ) -> Result<Value> {
+        let entry = self.dev_entry.ok_or_else(unavailable)?;
+        let run = Recording(self.retained_run(tick)?.into_owned());
+        let mut report = crate::library::with_set(self.authority.program.library_set, || {
+            // The on-disk files or web input can contain an unaccepted edit.
+            // Reuse immutable records from the loaded revision, never its world.
+            let mut replay = entry();
+            replay.description.active_content =
+                Some(std::sync::Arc::clone(&self.authority.program.content));
+            replay.trace_report(run, tick, input, viewport)
+        })?;
+        if let Some(adapter) = self
+            .dev_link
+            .as_ref()
+            .and_then(|link| link.adapter.as_ref())
+        {
+            report["adapter"] = adapter.clone();
+        }
+        Ok(report)
+    }
+
     pub(in crate::game) fn retained_range(&self) -> Option<(u64, u64)> {
         let live = self.trace_live.as_ref()?;
         let mut entries = live
@@ -217,6 +250,37 @@ mod clock_control {
         game.authority.profile.as_mut().unwrap().active = true;
         game.step()?;
         assert_eq!(game.authority.profile.as_ref().unwrap().work(), 2);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod active_assets {
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    #[test]
+    fn inspect_replays_the_running_catalog_after_a_refused_save() -> crate::Result {
+        use crate::{Game, RulesModule, Scene};
+        fn describe(source: &'static str) -> Game {
+            Game::new("Live catalog")
+                .add(RulesModule::declared(
+                    module_path!(),
+                    "crate::game::recording::live::active_assets",
+                    Some("live"),
+                    None,
+                    (None, Some(source), "thrum", None),
+                ))
+                .scene(|_: &mut Scene| {})
+        }
+        let mut game = describe("{}").test()?;
+        game.retain_inputs()?;
+        game.step_ticks(3)?;
+        let before = game.digest();
+        assert!(describe("?").test().is_err());
+        game.dev_entry = Some(|| describe("?"));
+        let report = game.inspect_input(3, None, [320, 240])?;
+        assert_eq!(report["digest"], format!("{before:016x}"));
+        assert_eq!(before, game.digest());
+        assert_eq!(game.committed_tick(), 3);
         Ok(())
     }
 }

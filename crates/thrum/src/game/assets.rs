@@ -157,7 +157,15 @@ impl Assets {
         let Some(raw) = module.assets().or(local.as_deref()) else {
             return Ok(Self::default());
         };
-        Self::read(raw, store)
+        let catalog = Self::read(raw, store)?;
+        #[cfg(all(feature = "play", feature = "dev", target_arch = "wasm32"))]
+        if let Some(hooks) = super::play::web::dev_string("thrumShaders") {
+            let mut catalog = catalog;
+            catalog.shaders = serde_json::from_str(&hooks)
+                .map_err(|why| Error::invalid("development shaders", why.to_string()))?;
+            return Ok(catalog);
+        }
+        Ok(catalog)
     }
 
     pub(crate) fn read(raw: &str, store: Option<PathBuf>) -> Result<Self> {

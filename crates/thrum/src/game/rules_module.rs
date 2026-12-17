@@ -17,6 +17,12 @@ pub struct RulesModule {
     defining_crate: Option<&'static str>,
     digest: Option<&'static str>,
     pass_digest: Option<&'static str>,
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(super) entry: Option<fn() -> super::Game>,
     packaged_pass: Option<&'static str>,
     build: (
         Option<&'static str>,
@@ -51,6 +57,12 @@ impl RulesModule {
             defining_crate: None,
             digest,
             pass_digest: digest,
+            #[cfg(all(
+                feature = "dev",
+                feature = "play",
+                any(target_os = "macos", target_arch = "wasm32")
+            ))]
+            entry: None,
             packaged_pass,
             build,
         }
@@ -79,6 +91,12 @@ impl RulesModule {
             defining_crate: Some(defining_crate),
             digest,
             pass_digest: digest,
+            #[cfg(all(
+                feature = "dev",
+                feature = "play",
+                any(target_os = "macos", target_arch = "wasm32")
+            ))]
+            entry: None,
             packaged_pass,
             build,
         }
@@ -88,11 +106,29 @@ impl RulesModule {
     ///
     /// ```
     /// let module = thrum::RulesModule::declared(module_path!(), "crate::rules", None, None, (None, None, "example", None));
-    /// let _declaration = module.__with_pass_digest(None);
+    /// let _declaration = module.__with_pass_digest(None,None);
     /// ```
     #[doc(hidden)]
     #[must_use]
-    pub const fn __with_pass_digest(mut self, digest: Option<&'static str>) -> Self {
+    pub const fn __with_pass_digest(
+        mut self,
+        digest: Option<&'static str>,
+        entry: Option<fn() -> super::Game>,
+    ) -> Self {
+        #[cfg(all(
+            feature = "dev",
+            feature = "play",
+            any(target_os = "macos", target_arch = "wasm32")
+        ))]
+        {
+            self.entry = entry;
+        }
+        #[cfg(not(all(
+            feature = "dev",
+            feature = "play",
+            any(target_os = "macos", target_arch = "wasm32")
+        )))]
+        let _ = entry;
         self.pass_digest = digest;
         self
     }
@@ -180,14 +216,14 @@ impl RulesModule {
 macro_rules! rules_module {
     (crate::rules) => {{
         use crate::rules as _;
-        let (source, tokens) = $crate::__derive::rules_sources!(rules);
+        let (source, tokens, entry) = $crate::__derive::rules_sources!(rules);
         $crate::RulesModule::declared(
             module_path!(),
             "crate::rules",
             source,
             option_env!("THRUM_CHECKED_RULES_DIGEST"),
             (option_env!("THRUM_SDK_CATALOG_JSON"), option_env!("THRUM_SDK_CONTENT_JSON"), match option_env!("CARGO_PKG_NAME") { Some(name) => name, None => "" }, option_env!("THRUM_SDK_STORE")),
-        ).__with_pass_digest(tokens)
+        ).__with_pass_digest(tokens,entry)
     }};
     (crate::$($module:ident)::+) => {{
         use crate::$($module)::+ as _;
@@ -195,12 +231,12 @@ macro_rules! rules_module {
     }};
     ($dependency:ident) => {{
         use ::$dependency as _;
-        let (name, (source,tokens)) = $crate::__derive::rules_dependency!($dependency);
+        let (name, (source,tokens,entry)) = $crate::__derive::rules_dependency!($dependency);
         $crate::RulesModule::dependency(
             stringify!($dependency),
             (name,source),
             option_env!("THRUM_CHECKED_RULES_DIGEST"),
             (option_env!("THRUM_SDK_CATALOG_JSON"), option_env!("THRUM_SDK_CONTENT_JSON"), match option_env!("CARGO_PKG_NAME") { Some(name) => name, None => "" }, option_env!("THRUM_SDK_STORE")),
-        ).__with_pass_digest(tokens)
+        ).__with_pass_digest(tokens,entry)
     }};
 }

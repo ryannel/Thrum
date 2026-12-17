@@ -1,5 +1,6 @@
 mod check;
 pub(crate) mod probe;
+pub(crate) mod warm;
 
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 

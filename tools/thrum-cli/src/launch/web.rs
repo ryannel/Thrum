@@ -18,6 +18,8 @@ use serde_json::Value;
 use super::{Edits, Session};
 use crate::{Result, args::GameCommand, catalog::AssetWatch, rules::Cargo, tools_page};
 
+mod candidate;
+
 const PAGE: &str = include_str!("../../support/play.html");
 const ENTRY_LIMIT: usize = 512 * 1024;
 const DEV_LIMIT: usize = 64 * 1024 * 1024;
@@ -50,6 +52,8 @@ pub(crate) fn prerequisites(compiler: &std::ffi::OsStr, binding_version: &str) -
 }
 
 struct Edition {
+    pending: Option<candidate::Pending>,
+    outcome: Option<Value>,
     generation: u64,
     root: PathBuf,
     page: String,
@@ -115,6 +119,8 @@ pub(super) fn serve(
                         tools.bridge.reset();
                     }
                     *edition = Edition {
+                        pending: None,
+                        outcome: None,
                         generation: next,
                         root,
                         page,
@@ -136,6 +142,7 @@ pub(super) fn serve(
     }
 }
 
+#[derive(Clone)]
 struct GamePage {
     origin: Option<String>,
     sound: bool,
@@ -229,7 +236,13 @@ fn initial(
             Ok(Arc::from(bytes))
         })
         .transpose()?;
+    if dev {
+        let pass = crate::rules::warm::pass(cargo, session.0.parent().expect("game output"))?;
+        candidate::write_inputs(cargo.directory, &root, &pass)?;
+    }
     let initial = Edition {
+        pending: None,
+        outcome: None,
         generation: 1,
         root,
         page: page.render(1, cargo.assets.has_sheets())?,
@@ -247,14 +260,16 @@ fn initial(
     Ok((tools, server, page))
 }
 
-pub(super) fn mcp(
+pub(super) fn development(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     session: &Session,
     wasm: &Path,
     watch: &AssetWatch,
 ) -> Result<(tools_page::Server, Server)> {
-    let (tools, server, _) = initial(cargo, command, session, wasm, watch, true, true)?;
+    let (tools, mut server, page) =
+        initial(cargo, command, session, wasm, watch, true, command.mcp)?;
+    server.dev_page = Some(page);
     Ok((tools.expect("MCP uses the dev link"), server))
 }
 
@@ -272,6 +287,7 @@ fn bind(wasm: &Path, root: &Path) -> Result<()> {
 }
 
 pub(super) struct Server {
+    dev_page: Option<GamePage>,
     pub(super) address: String,
     edition: Arc<Mutex<Edition>>,
     stop: Arc<AtomicBool>,
@@ -307,7 +323,7 @@ impl Server {
                             }
                         }
                         Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                            thread::sleep(Duration::from_millis(15));
+                            thread::sleep(Duration::from_millis(5));
                         }
                         Err(error) => return Err(error),
                     }
@@ -315,6 +331,7 @@ impl Server {
                 Ok(())
             })?;
         Ok(Self {
+            dev_page: None,
             address: url,
             edition,
             stop,
@@ -368,6 +385,32 @@ fn respond(
             ENTRY_LIMIT
         },
     )?;
+    if method == Some("POST") && matches!(path, "/__thrum/validated" | "/__thrum/outcome") {
+        let Some(length) = headers.length.filter(|_| headers.local_origin) else {
+            return response(
+                reader.get_mut(),
+                "400 Bad Request",
+                "text/plain",
+                b"Invalid game request",
+            );
+        };
+        let mut bytes = vec![0; length];
+        reader.read_exact(&mut bytes)?;
+        if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
+            edition.lock().expect("game server edition").report(
+                path == "/__thrum/validated",
+                generation,
+                value,
+            );
+            return response(reader.get_mut(), "204 No Content", "text/plain", b"");
+        }
+        return response(
+            reader.get_mut(),
+            "400 Bad Request",
+            "text/plain",
+            b"Invalid report",
+        );
+    }
     if method == Some("POST") && path == "/entry" {
         return receive_entry(reader, edition, &headers, generation);
     }
@@ -400,7 +443,30 @@ fn respond(
     let edition = edition.lock().expect("game server edition");
     let (mime, body) = match (method, path) {
         (Some("GET"), "/" | "/index.html") => ("text/html", edition.page.as_bytes().to_vec()),
-        (Some("GET"), "/generation") => ("text/plain", edition.generation.to_string().into_bytes()),
+        (Some("GET"), "/generation") => ("text/plain", edition.generation_message().into_bytes()),
+        (Some("GET"), "/__thrum/pass.json") => (
+            "application/json",
+            fs::read(edition.root.join("pass.json"))?,
+        ),
+        (Some("GET"), "/__thrum/shaders.json") => (
+            "application/json",
+            fs::read(edition.root.join("shaders.json"))?,
+        ),
+        (Some("GET"), "/__thrum/content.json") => (
+            "application/json",
+            fs::read(edition.root.join("content.json"))?,
+        ),
+        (Some("GET"), file) if file.starts_with("/__thrum/candidate/") => {
+            let Some(data) = edition.serve_candidate(file)? else {
+                return response(
+                    &mut socket,
+                    "404 Not Found",
+                    "text/plain",
+                    b"No pending build",
+                );
+            };
+            data
+        }
         (Some("GET"), "/resume") if generation == Some(edition.generation) => (
             "text/plain",
             edition.resume.as_deref().unwrap_or("").as_bytes().to_vec(),

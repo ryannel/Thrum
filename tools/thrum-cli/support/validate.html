@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Thrum startup check</title>
+<script type="module">
+const number = Number(new URL(location.href).searchParams.get("generation"));
+let result;
+try {
+    window.thrumCheckOnly = true;
+    const [module, pass, content] = await Promise.all([
+        import("./game.js"), fetch("./pass.json"), fetch("./content.json")
+    ]);
+    window.thrumRulesPass = await pass.text();
+    window.thrumContent = await content.text();
+    await module.default();
+    result = JSON.parse(window.thrumCheckResult);
+} catch (error) {
+    result = {error: String(error), error_code: "startup-refused"};
+}
+await fetch("/__thrum/validated?generation=" + number, {
+    method: "POST",
+    body: JSON.stringify(result)
+});
+</script>

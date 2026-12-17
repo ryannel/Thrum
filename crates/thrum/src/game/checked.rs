@@ -41,6 +41,12 @@ impl Game {
     /// ```
     #[doc(hidden)]
     pub fn __require_rules_pass(&self) -> Result {
+        #[cfg(all(feature = "dev", feature = "play", target_arch = "wasm32"))]
+        if let Some(raw) = super::play::web::dev_string("thrumRulesPass") {
+            let pass =
+                serde_json::from_str(&raw).map_err(|_| missing_pass(&self.description.name))?;
+            return self.verify_dev_rules(&pass);
+        }
         let (digest, packaged_pass) = self.checked_digest()?;
         // Older checkout receipts are pinned to exact D1 bytes.
         let passed = |key| packaged_pass == Some(key) || has_local_pass(key);
@@ -48,6 +54,50 @@ impl Game {
             return Ok(());
         }
         Err(missing_pass(&self.description.name))
+    }
+
+    #[cfg(all(
+        feature = "play",
+        feature = "dev",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(crate) fn verify_dev_rules(&self, pass: &serde_json::Value) -> Result {
+        let module = self.require_rules_module()?;
+        let expected = pass["module"]
+            .as_str()
+            .ok_or_else(|| missing_pass(&self.description.name))?;
+        let digest = pass["digest"]
+            .as_str()
+            .ok_or_else(|| missing_pass(&self.description.name))?;
+        if module.path().split_whitespace().collect::<String>() != expected
+            || module.pass_digest() != Some(digest)
+        {
+            return Err(Error::refused(
+                "T0211",
+                &self.description.name,
+                format!("the candidate does not match the checked rules module {expected}"),
+                "Check rules_module! and save again.",
+            ));
+        }
+        // A receipt key is a digest on both targets, never a path to open.
+        let proof = pass["proof"]
+            .as_str()
+            .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            .ok_or_else(|| missing_pass(&self.description.name))?;
+        #[cfg(target_arch = "wasm32")]
+        let _ = proof;
+        #[cfg(target_os = "macos")]
+        {
+            if !std::env::current_exe().is_ok_and(|exe| {
+                exe.ancestors().any(|dir| {
+                    std::fs::read_to_string(dir.join("checked-rules/isolated").join(proof))
+                        .is_ok_and(|text| text == digest)
+                })
+            }) {
+                return Err(missing_pass(&self.description.name));
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn authored_value(&self, text: &str) -> Result<crate::runtime::ValueRef> {

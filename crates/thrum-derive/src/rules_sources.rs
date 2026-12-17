@@ -38,8 +38,13 @@ pub(super) fn local(module: &Ident) -> TokenStream {
         };
         Some(fingerprint(&files, &tracked))
     };
-    expression()
-        .unwrap_or_else(|| quote!((::core::option::Option::None, ::core::option::Option::None)))
+    expression().unwrap_or_else(|| {
+        quote!((
+            ::core::option::Option::None,
+            ::core::option::Option::None,
+            ::core::option::Option::None
+        ))
+    })
 }
 
 // syn normally delegates tokenization to the compiler in a proc macro. The
@@ -140,8 +145,18 @@ fn fingerprint(files: &BTreeMap<String, Vec<u8>>, tracked: &[PathBuf]) -> TokenS
         thrum_build_id::rules::fingerprint(PROFILE, files);
     proc_macro2::fallback::unforce();
     let tracked = tracked.iter().map(|path| path.to_string_lossy());
+    // Only the CLI's selected dev game has a required game() entry.
+    // The dependency crate, examples and standalone SDK users need none.
+    let entry = if env::var_os("THRUM_DEV_GAME_ENTRY")
+        .is_some_and(|path| Some(path) == env::var_os("CARGO_MANIFEST_DIR"))
+    {
+        quote!(::core::option::Option::Some(crate::game as fn() -> _))
+    } else {
+        quote!(::core::option::Option::None)
+    };
     quote!({
+        const _: ::core::option::Option<&str> = ::core::option_env!("THRUM_DEV_GAME_ENTRY");
         #(const _: &[u8] = ::core::include_bytes!(#tracked);)*
-        (::core::option::Option::Some(#source),::core::option::Option::Some(#tokens))
+        (::core::option::Option::Some(#source),::core::option::Option::Some(#tokens),#entry)
     })
 }

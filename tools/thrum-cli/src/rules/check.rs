@@ -58,6 +58,29 @@ fn proof(cargo: &Cargo<'_>, rules: &str, art: Option<&str>) -> Result<PathBuf> {
 }
 
 impl Selection {
+    // The browser receives a copy of the isolated receipt. Check the
+    // contents before exporting it, including on an initial launch.
+    pub(super) fn verified(&self) -> Result<serde_json::Value> {
+        if self.proved() {
+            Ok(self.candidate())
+        } else {
+            Err("T0211: the successful isolated rules receipt is missing or stale. Check the game and retry.".into())
+        }
+    }
+
+    fn proved(&self) -> bool {
+        fs::read_to_string(&self.receipt).is_ok_and(|value| value == self.digest)
+    }
+
+    pub(super) fn candidate(&self) -> serde_json::Value {
+        let proof = self
+            .receipt
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .expect("hex fingerprint");
+        serde_json::json!({"module":self.expected,"digest":self.digest,"proof":proof})
+    }
+
     pub(super) fn read(cargo: &Cargo<'_>, output: &Path) -> Result<Self> {
         fs::create_dir_all(output)?;
         let entry = target(cargo.game)?;
@@ -106,7 +129,7 @@ impl Selection {
     }
 
     pub(super) fn isolate(mut self, cargo: &Cargo<'_>, output: &Path) -> Result<bool> {
-        if fs::read_to_string(&self.receipt).is_ok_and(|value| value == self.digest) {
+        if self.proved() {
             return Ok(false);
         }
         for (name, source) in &self.sources {

@@ -1,2 +1,37 @@
 #!/bin/sh
+if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
+    previous=
+    output=
+    for item in "$@"; do
+        if [ "$previous" = -o ]; then output=$item; fi
+        previous=$item
+    done
+    case "$output" in
+        */rules-entry)
+            /bin/cat >/dev/null
+            /bin/cat >"$output" <<'PROBE'
+#!/bin/sh
+printf 'crate::rules\n'
+/bin/cat "$THRUM_FIXTURE"/target/checked-rules/isolated/*
+PROBE
+            /bin/chmod +x "$output"
+            exit 0 ;;
+        */host-*)
+            /bin/cat >"$output" <<'HOST'
+#!/bin/sh
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = --thrum-dev-link ]; then
+        printf '%s\n' "$2" > "$THRUM_FIXTURE/host-address"
+        exec /bin/sleep 120
+    fi
+    shift
+done
+exit 1
+HOST
+            /bin/chmod +x "$output"
+            exit 0 ;;
+        *.dylib) : >"$output"; exit 0 ;;
+    esac
+fi
+
 printf '%s\n' "$THRUM_FIXTURE"

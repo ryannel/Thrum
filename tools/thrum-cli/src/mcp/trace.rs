@@ -116,6 +116,23 @@ impl Session<'_> {
             None | Some(Some("mac-metal" | "offscreen")) => "offscreen",
             _ => return Ok(refusal("T0903", "Choose chrome-webgpu or offscreen.")),
         };
+        let mut request = json!({"tick":tick,"viewport":[width,height]});
+        if let Some(input) = query.get("input") {
+            request["input"] = input.clone();
+        }
+        if self.running.is_some()
+            && self.inspect_live
+            && query["pictures"] != true
+            && query.get("recording").is_none()
+            && (target == "chrome-webgpu") == (self.target == Mode::Web)
+        {
+            let mut answer = self.wire("trace_inspect", request)?;
+            if answer.get("error").is_none() {
+                answer["tick"] = tick.into();
+                answer["result"]["target"] = target.into();
+            }
+            return Ok(answer);
+        }
         let export;
         let path = if let Some(source) = query.get("recording") {
             let Some(name) = source.as_str() else {
@@ -140,10 +157,6 @@ impl Session<'_> {
             &json!({"target":target,"width":width,"height":height}),
             Some(&path),
         )?;
-        let mut request = json!({"tick":tick,"viewport":[width,height]});
-        if let Some(input) = query.get("input") {
-            request["input"] = input.clone();
-        }
         let prepared = replay.wire("trace_prepare", request)?;
         if prepared.get("error").is_some() {
             return Ok(prepared);

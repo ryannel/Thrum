@@ -1,0 +1,88 @@
+//! A dev candidate uses the same source selection and isolated rules pass
+//! as check. The new library or wasm module supplies the declaration and
+//! startup check itself, so there is no second compilation of the game.
+use super::{Cargo, Result, check};
+use serde_json::Value;
+use std::{path::Path, thread, time::Instant};
+
+pub(crate) fn pass(cargo: &Cargo<'_>, output: &Path) -> Result<Value> {
+    check::Selection::read(cargo, output)?.verified()
+}
+
+pub(crate) fn dev_inputs(cargo: &Cargo<'_>, build: &mut std::process::Command) {
+    build
+        .env_remove("THRUM_CHECKED_RULES_DIGEST")
+        .env_remove("THRUM_SDK_CONTENT_JSON")
+        .env("THRUM_DEV_GAME_ENTRY", cargo.directory);
+}
+
+pub(crate) fn units(messages: &[Value]) -> Vec<String> {
+    messages
+        .iter()
+        .filter(|item| item["reason"] == "compiler-artifact" && item["fresh"] == false)
+        .filter_map(|item| item["target"]["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+pub(crate) struct Candidate<T> {
+    pub(crate) built: T,
+    pub(crate) pass: Value,
+    pub(crate) compile_ms: f64,
+    pub(crate) check_ms: f64,
+    pub(crate) clippy_runs: u32,
+}
+
+impl<T> Candidate<T> {
+    /// Only a live, accepted candidate may issue a normal startup receipt.
+    pub(crate) fn accepted(&self, cargo: &Cargo<'_>) -> Result<()> {
+        check::publish(cargo, self.pass["digest"].as_str().expect("checked digest"))
+    }
+}
+
+fn ms(started: Instant) -> f64 {
+    started.elapsed().as_secs_f64() * 1000.0
+}
+
+pub(crate) fn build<T>(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    compile: impl FnOnce() -> Result<T>,
+) -> Result<Candidate<T>> {
+    let started = Instant::now();
+    let selection = check::Selection::read(cargo, output)?;
+    let pass = selection.candidate();
+    let (built, compile_ms, check_ms, ran) = thread::scope(|scope| -> Result<_> {
+        let isolated = scope.spawn(move || {
+            let ran = selection
+                .isolate(cargo, output)
+                .map_err(|why| why.to_string())?;
+            Ok::<_, String>((ms(started), ran))
+        });
+        let start = Instant::now();
+        let built = compile();
+        let compile_ms = ms(start);
+        let (check_ms, ran) = isolated
+            .join()
+            .map_err(|_| "the rules check did not complete")??;
+        Ok((built?, compile_ms, check_ms, ran))
+    })?;
+    let graph = crate::metadata::matched_locked(cargo.directory, cargo.legacy)?;
+    // A user can save again while either child is running. Never promote
+    // a program against a graph or lifted source different from its proof.
+    if (!std::ptr::eq(graph.as_ref(), cargo.metadata)
+        && graph["resolve"] != cargo.metadata["resolve"])
+        || check::Selection::read(cargo, output)?.verified()? != pass
+    {
+        return Err(
+            "the game's rules, art or Cargo inputs changed while building. Save again to reload."
+                .into(),
+        );
+    }
+    Ok(Candidate {
+        built,
+        pass,
+        check_ms,
+        compile_ms,
+        clippy_runs: u32::from(ran),
+    })
+}

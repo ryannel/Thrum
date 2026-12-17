@@ -73,7 +73,11 @@ pub(super) fn measure(
     })
 }
 
-pub(super) fn launch(mut game: Game) -> Result {
+pub(super) fn launch(game: Game) -> Result {
+    launch_with_options(game, LaunchOptions::read()?)
+}
+
+fn launch_with_options(mut game: Game, options: LaunchOptions) -> Result {
     let name = game.description.name.clone();
     #[cfg_attr(
         not(feature = "sound"),
@@ -81,7 +85,6 @@ pub(super) fn launch(mut game: Game) -> Result {
     )]
     let mut assets =
         super::super::assets::Assets::load(game.description.rules_module.expect("checked digest"))?;
-    let options = LaunchOptions::read()?;
     #[cfg(feature = "sound")]
     {
         assets.sound_tap =
@@ -298,6 +301,8 @@ struct LaunchOptions {
     #[cfg(feature = "dev")]
     dev_link: Option<std::net::SocketAddr>,
     #[cfg(feature = "dev")]
+    check_candidate: Option<serde_json::Value>,
+    #[cfg(feature = "dev")]
     dev_paused: bool,
     #[cfg(feature = "dev")]
     dev_offscreen: bool,
@@ -358,6 +363,13 @@ impl LaunchOptions {
                 #[cfg(feature = "ui")]
                 "--thrum-window-interface-proof" => options.interface_script = Some(value.into()),
                 "--thrum-proof-window" => options.proof_window = Some(value.into()),
+                #[cfg(feature = "dev")]
+                "--thrum-check-candidate" => {
+                    options.check_candidate = Some(
+                        serde_json::from_str(&value.to_string_lossy())
+                            .map_err(|why| Error::invalid("rules receipt", why.to_string()))?,
+                    );
+                }
                 #[cfg(feature = "dev")]
                 "--thrum-dev-session" => {
                     options.dev_paused = true;

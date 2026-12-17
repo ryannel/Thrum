@@ -12,10 +12,16 @@ const TOOLS: &[Tool] = &[
             ("target", "string", false),
             ("scene", "string", false),
             ("record", "string", false),
+            ("auto_reload", "boolean", false),
             ("host", "boolean", false),
             ("join", "string", false),
             ("tools_url", "string", false),
         ],
+    ),
+    (
+        "reload",
+        "Promote saved Rust, content, shader and art edits in a solo game. Reports the world, committed tick, compiled units and step times. With auto_reload on start, step and picture wait for pending saves.",
+        &[],
     ),
     ("stop", "Stop the game and retire its dev link.", &[]),
     (

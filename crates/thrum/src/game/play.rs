@@ -11,7 +11,7 @@ mod mac;
 mod scene_entry;
 
 #[cfg(target_arch = "wasm32")]
-mod web;
+pub(super) mod web;
 
 use super::Game;
 use crate::Result;
@@ -83,6 +83,10 @@ impl Game {
     /// The compiled rules have no passing check or the game cannot start on the current platform.
     #[cfg_attr(docsrs, doc(cfg(feature = "play")))]
     pub fn run(self) -> Result {
+        #[cfg(all(feature = "dev", target_arch = "wasm32"))]
+        if web::checking() {
+            return web::validate(self);
+        }
         self.__require_rules_pass()?;
         #[cfg(target_os = "macos")]
         return mac::launch(self);

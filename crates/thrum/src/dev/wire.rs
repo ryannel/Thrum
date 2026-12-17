@@ -53,8 +53,21 @@ pub(crate) enum Request {
     Status,
     Picture,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    ReloadContent,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     ReloadShader {
         shaders: BTreeMap<String, String>,
+    },
+    #[cfg(all(
+        feature = "play",
+        feature = "ui",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    TraceInspect {
+        tick: u64,
+        #[serde(default)]
+        input: Option<String>,
+        viewport: [u32; 2],
     },
     #[cfg(feature = "dev")]
     TraceRecording {
@@ -156,6 +169,7 @@ pub(crate) enum Request {
     TakeReloadHandoff,
     CodeReload {
         library: String,
+        pass: Value,
     },
 }
 
@@ -170,6 +184,7 @@ pub(crate) enum Request {
 pub(crate) struct PendingCodeReload {
     pub(crate) id: u64,
     pub(crate) library: String,
+    pub(crate) pass: Value,
 }
 
 pub(crate) struct EntityWatch {
@@ -183,6 +198,8 @@ pub(crate) struct Connection {
     input: Vec<u8>,
     output: VecDeque<u8>,
     pub(crate) picture: Option<u64>,
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) pending_content: Option<u64>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) pending_shader: Option<(u64, BTreeMap<String, String>)>,
     pub(crate) adapter: Option<Value>,
@@ -215,6 +232,8 @@ impl Connection {
             input: Vec::new(),
             output: VecDeque::new(),
             picture: None,
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            pending_content: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_shader: None,
             adapter: None,

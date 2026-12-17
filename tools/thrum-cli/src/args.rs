@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp";
+pub(crate) const USAGE: &str = "usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]\n       thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]\n       thrum run --offscreen [--scene <name>]\n       thrum serve [--port <port>|--bind <address>]\n       thrum run [--mac|--web] [--host|--join <ticket>]\n       thrum check [--message-format text|json]\n       thrum shot <file>\n       thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--web] [--width <pixels> --height <pixels>] [--message-format=json]\n       thrum tools\n       thrum mcp";
 
 #[derive(Debug)]
 pub(crate) enum Action {
@@ -25,7 +25,7 @@ pub(crate) enum Mode {
     Serve,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct GameCommand {
     pub(crate) mode: Mode,
     pub(crate) mcp: bool,
@@ -112,6 +112,12 @@ pub(crate) fn parse(
             "--help" | "-h" => return Ok(Action::Help),
             "--check" if legacy && !target_set => {
                 game.mode = Mode::Check;
+                target_set = true;
+            }
+            "--offscreen" if !legacy && !target_set && game.mode == Mode::Mac => {
+                game.mode = Mode::Offscreen;
+                game.game_args
+                    .extend(["--thrum-dev-session".into(), "offscreen".into()]);
                 target_set = true;
             }
             "--mac" | "--web" | "--ios" if !target_set && game.mode == Mode::Mac => {
@@ -226,6 +232,28 @@ pub(crate) fn parse(
             }
             _ => return Err(format!("unexpected argument {option}")),
         }
+    }
+    validate(game)
+}
+
+fn validate(game: GameCommand) -> Result<Action, String> {
+    if game.mode == Mode::Offscreen
+        && (game.bind.is_some()
+            || game.join.is_some()
+            || game.replay.is_some()
+            || game.game_args.iter().any(|arg| {
+                matches!(
+                    arg.as_str(),
+                    "--thrum-fixed"
+                        | "--thrum-realtime"
+                        | "--thrum-proof-window"
+                        | "--thrum-window-witness"
+                        | "--thrum-window-pointer-proof"
+                        | "--thrum-window-interface-proof"
+                )
+            }))
+    {
+        return Err("run --offscreen starts a solo development session. Use thrum trace for a saved replay.".into());
     }
     if game.bind.is_some() && (game.join.is_some() || game.mode == Mode::Web) {
         return Err("a match can either be hosted on the Mac or joined by ticket".into());

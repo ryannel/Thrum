@@ -98,5 +98,11 @@ pub(crate) fn load_game_library(path: &Path) -> Result<Game> {
 /// Entry point for the persistent macOS two-part development host binary.
 pub(crate) fn run_mac_host(library: &Path) -> Result {
     let game = load_game_library(library)?;
-    super::launch(game)
+    let options = super::LaunchOptions::read()?;
+    if let Some(pass) = &options.check_candidate {
+        game.verify_dev_rules(pass)?;
+        return game.__check_play();
+    }
+    game.__require_rules_pass()?;
+    super::launch_with_options(game, options)
 }

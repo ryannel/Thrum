@@ -29,6 +29,29 @@ import init from "./game.js";
 window.thrumStore = __THRUM_ASSET_ORIGIN__;
 window.thrumToolsUrl = __THRUM_TOOLS_URL__;
 const generation = __THRUM_GENERATION__;
+async function syncContent() {
+    const response = await fetch("./__thrum/content.json", {cache: "no-store"});
+    if (!response.ok) throw new Error("Missing development content");
+    window.thrumContent = await response.text();
+}
+if (window.thrumToolsUrl) {
+    // A code promotion navigates this tab. Data promotions do not navigate.
+    // Keep an ephemeral witness for dev status, outside the game's authority.
+    try {
+        const tab = sessionStorage.getItem("thrumTab") || crypto.randomUUID();
+        const page = Number(sessionStorage.getItem("thrumPage")) + 1;
+        sessionStorage.setItem("thrumTab", tab);
+        sessionStorage.setItem("thrumPage", String(page));
+        window.thrumNavigation = JSON.stringify({tab, page});
+    } catch { /* Storage may be disabled. Editing still works. */ }
+    const pass = await fetch("./__thrum/pass.json", {cache: "no-store"});
+    if (!pass.ok) throw new Error("Missing checked rules receipt");
+    window.thrumRulesPass = await pass.text();
+    const hooks = await fetch("./__thrum/shaders.json", {cache: "no-store"});
+    if (!hooks.ok) throw new Error("Missing development shaders");
+    window.thrumShaders = await hooks.text();
+    await syncContent();
+}
 const restartPath = "./entry?generation=" + generation;
 const response = await fetch("./resume?generation=" + generation, {cache: "no-store"});
 window.thrumRestartRecord = response.ok ? await response.text() : null;
@@ -44,21 +67,48 @@ window.thrumReportEntry = (record, warning) => {
         body: JSON.stringify({record, warning})
     }));
 };
-setInterval(async () => {
+let candidate, checking;
+async function edition() {
     try {
         const response = await fetch("./generation", {cache: "no-store"});
-        if (response.ok && Number(await response.text()) !== generation) {
-            await entryQueue;
-            location.reload();
+        const update = response.ok ? await response.text() : "";
+        if (update.startsWith("check-")) {
+            if (update !== checking) {
+                candidate?.remove();
+                checking = update;
+                candidate = document.createElement("iframe");
+                candidate.hidden = true;
+                candidate.src = "./__thrum/candidate/?generation=" + update.slice(6);
+                document.body.append(candidate);
+            }
+        } else {
+            candidate?.remove();
+            candidate = checking = undefined;
+            if (update && Number(update) !== generation) {
+                await entryQueue;
+                location.reload();
+                return;
+            }
         }
     } catch {}
-}, 250);
+    setTimeout(edition, 100);
+}
+edition();
 // The game's own server relays the same dev link used by the native game.
 if (window.thrumToolsUrl) {
     let incoming = "";
     async function exchangeDev() {
         try {
             if (window.thrum?.exchangeDev) {
+                if (window.thrumReloadOutcome && !window.thrumOutcomeSent) {
+                    const reply = await fetch("./__thrum/outcome?generation=" + generation, {
+                        method: "POST", body: window.thrumReloadOutcome
+                    });
+                    window.thrumOutcomeSent = reply.ok;
+                }
+                if (incoming.split("\n").some(line => line && JSON.parse(line).request === "reload_content")) {
+                    await syncContent();
+                }
                 const report = await fetch("./dev?generation=" + generation, {
                     method: "POST",
                     body: window.thrum.exchangeDev(incoming),
@@ -66,7 +116,7 @@ if (window.thrumToolsUrl) {
                 incoming = report.ok ? await report.text() : "";
             }
         } catch { incoming = ""; }
-        setTimeout(exchangeDev, 30);
+        setTimeout(exchangeDev, 15);
     }
     exchangeDev();
 }

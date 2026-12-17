@@ -1,0 +1,396 @@
+//! One admission and promotion path for an explicitly reloaded MCP game
+//! and the automatic watcher in thrum run.
+use super::{AgentGame, GameCommand, Mode, Result, Running, changes, mac_reload, native_two_part};
+use crate::{
+    catalog::{self, Assets},
+    metadata,
+    rules::{Cargo, warm},
+    tools_page::Bridge,
+};
+use serde_json::{Value, json};
+use std::{
+    ffi::OsString,
+    path::PathBuf,
+    thread,
+    time::{Duration, Instant},
+};
+
+pub(super) struct Live {
+    base: PathBuf,
+    command: GameCommand,
+    compiler: OsString,
+    path: Option<OsString>,
+    output: PathBuf,
+    changes: changes::Changes,
+    accepted: changes::Edition,
+    assets: Assets,
+    drawn: u64,
+    attempted: u64,
+    generation: u64,
+    fingerprint: String,
+}
+
+fn elapsed(started: Instant) -> f64 {
+    started.elapsed().as_secs_f64() * 1000.0
+}
+
+impl Live {
+    pub(super) fn new(
+        cargo: &Cargo<'_>,
+        command: &GameCommand,
+        output: &std::path::Path,
+        fingerprint: String,
+    ) -> Result<Self> {
+        let mut changes = changes::Changes::new(cargo)?;
+        let accepted = changes.read()?;
+        let drawn = cargo.assets.head()?.map_or(0, |head| head.generation);
+        Ok(Self {
+            base: cargo.directory.into(),
+            command: command.clone(),
+            compiler: cargo.compiler.clone(),
+            path: cargo.path.clone(),
+            output: output.into(),
+            changes,
+            accepted,
+            assets: cargo.assets.clone(),
+            drawn,
+            attempted: drawn,
+            generation: 1,
+            fingerprint,
+        })
+    }
+
+    fn promote(&mut self, host: &mut AgentGame) -> Result<Value> {
+        let started = Instant::now();
+        let watch = &host.watch;
+        let (graph, _) = {
+            let _gate = watch.admission();
+            metadata::matched(&self.base, None, self.command.mode)?
+        };
+        let project = Cargo {
+            directory: &self.base,
+            game: metadata::package(&graph, &self.base)?,
+            metadata: &graph,
+            assets: &self.assets,
+            legacy: None,
+            structured_findings: true,
+            web: self.command.mode == Mode::Web,
+            compiler: self.compiler.clone(),
+            path: self.path.clone(),
+        };
+        self.changes.retarget(&project)?;
+        let mut next = self.changes.read()?;
+        let plan = next.since(self.accepted);
+        let assets = if plan.code {
+            let _gate = watch.admission();
+            let assets = self.assets.refresh(&self.base, true)?;
+            next = self.changes.read()?;
+            Some(assets)
+        } else {
+            None
+        };
+        let cargo = Cargo {
+            assets: assets.as_ref().unwrap_or(&self.assets),
+            ..project
+        };
+        let cook = Instant::now();
+        let head = cargo.assets.synchronized(watch)?;
+        let generation = head.map_or(0, |h| h.generation);
+        self.attempted = generation;
+        let art = generation > self.drawn;
+        let cook_ms = elapsed(cook);
+        let promotion = if plan.code {
+            self.generation += 1;
+            promote_code(
+                host,
+                &cargo,
+                &self.output,
+                &self.command,
+                self.generation,
+                &mut self.fingerprint,
+            )?
+        } else {
+            promote_data(host, &self.base, &plan)?
+        };
+        let status = if promotion.reply["waiting_for_tab"] == true {
+            Value::Null
+        } else {
+            drawn(
+                &host.tools.bridge,
+                if cargo.assets.has_sheets() {
+                    head
+                } else {
+                    None
+                },
+            )?
+        };
+        let reloaded = [
+            ("assets", art),
+            ("shaders", plan.shaders),
+            ("content", plan.content),
+            ("code", plan.code),
+        ]
+        .into_iter()
+        .filter_map(|(name, changed)| changed.then_some(name))
+        .collect::<Vec<_>>();
+        let reply = promotion.result(&status, started, cook_ms, &reloaded);
+        if let Some(assets) = assets {
+            self.assets = assets;
+        }
+        self.drawn = generation;
+        self.accepted = next;
+        Ok(reply)
+    }
+}
+
+/// Only Rust saves enter this branch. Start the isolated lint and the game
+/// compilation together; the successful library or wasm is the startup check.
+fn promote_code(
+    host: &mut AgentGame,
+    cargo: &Cargo<'_>,
+    output: &std::path::Path,
+    command: &GameCommand,
+    number: u64,
+    fingerprint: &mut String,
+) -> Result<Promotion> {
+    if let Some(server) = &host.web {
+        let built = warm::build(cargo, output, || {
+            super::web::Server::compile(cargo, &host.session, number)
+        })?;
+        let handoff = Instant::now();
+        let reply = server.promote(&host.tools.bridge, cargo, &built.built, &built.pass)?;
+        built.accepted(cargo)?;
+        return Ok(Promotion::compiled(
+            &built,
+            handoff,
+            reply,
+            built.built.units.clone(),
+        ));
+    }
+    let engine = mac_reload::engine_fingerprint(cargo)?;
+    let built = warm::build(cargo, output, || {
+        mac_reload::build_parts(cargo, &host.session, number, &engine)
+    })?;
+    let handoff = Instant::now();
+    let reply = if *fingerprint == engine {
+        request(
+            &host.tools.bridge,
+            json!({"request":"code_reload","library":built.built.game_dylib,"pass":built.pass}),
+        )?
+    } else {
+        // A changed engine cannot be installed into this process. Validate
+        // its entry before closing the current window or offscreen host.
+        mac_reload::preflight(cargo, &built.built, &built.pass)?;
+        built.accepted(cargo)?;
+        drop(host.child.take());
+        host.child = Some(Running(native_two_part(
+            cargo,
+            command,
+            &built.built.host,
+            &built.built.game_dylib,
+            &host.session.0.join("entry"),
+            host.tools.link.as_ref(),
+        )?));
+        *fingerprint = engine;
+        connected(&host.tools.bridge)?;
+        json!({"restart":true,"diagnostic":"the engine, Cargo features or toolchain changed"})
+    };
+    if reply["restart"] != true {
+        built.accepted(cargo)?;
+    }
+    Ok(Promotion::compiled(
+        &built,
+        handoff,
+        reply,
+        built.built.units.clone(),
+    ))
+}
+
+fn promote_data(
+    host: &AgentGame,
+    base: &std::path::Path,
+    plan: &changes::Plan,
+) -> Result<Promotion> {
+    let check = Instant::now();
+    let shaders = plan
+        .shaders
+        .then(|| catalog::shaders(&base.join("assets"), true))
+        .transpose()?;
+    let check_ms = elapsed(check);
+    let handoff = Instant::now();
+    let bridge = &host.tools.bridge;
+    let waiting = host.web.is_some() && !bridge.ready();
+    let mut reply = Value::Null;
+    if plan.content {
+        if let Some(server) = &host.web {
+            reply = server.refresh_content(base, bridge, waiting)?;
+        } else {
+            reply = request(bridge, json!({"request":"reload_content"}))?;
+        }
+    }
+    if let Some(shaders) = shaders {
+        if !waiting {
+            request(bridge, json!({"request":"reload_shader","shaders":shaders}))?;
+        }
+        if let Some(server) = &host.web {
+            server.store_shaders(&shaders)?;
+        }
+    }
+    if waiting {
+        reply = json!({"waiting_for_tab":true});
+    }
+    Ok(Promotion {
+        reply,
+        check_ms,
+        handoff,
+        compile_ms: 0.,
+        clippy: 0,
+        units: Vec::new(),
+    })
+}
+
+struct Promotion {
+    reply: Value,
+    units: Vec<String>,
+    check_ms: f64,
+    compile_ms: f64,
+    clippy: u32,
+    handoff: Instant,
+}
+
+impl Promotion {
+    fn compiled<T>(
+        build: &warm::Candidate<T>,
+        handoff: Instant,
+        reply: Value,
+        units: Vec<String>,
+    ) -> Self {
+        Self {
+            reply,
+            units,
+            check_ms: build.check_ms,
+            compile_ms: build.compile_ms,
+            clippy: build.clippy_runs,
+            handoff,
+        }
+    }
+
+    fn result(&self, status: &Value, started: Instant, cook_ms: f64, reloaded: &[&str]) -> Value {
+        let outcome = &self.reply;
+        let world = if outcome["waiting_for_tab"] == true {
+            "waiting_for_tab"
+        } else if outcome["restart"] == true {
+            "restarted_host"
+        } else if outcome["kept_world"] == false {
+            "reentered_scene"
+        } else {
+            "kept"
+        };
+        let mut reply = json!({"reloaded":reloaded,"world":world,"tick":status["tick"],"digest":status["result"]["digest"],
+            "adapter":status["result"]["adapter"],"assets":status["result"]["assets"],"recording":status["result"]["recording"],
+            "compiled_units":self.units.len(),"units":self.units,"rules_clippy_runs":self.clippy,
+            "step_ms":{"cook_ms":cook_ms,"check_ms":self.check_ms,"compile_ms":self.compile_ms,
+            "handoff_ms":elapsed(self.handoff),"total_ms":elapsed(started)}});
+        if let Some(message) = outcome["diagnostic"].as_str() {
+            reply["reason"] = message.into();
+        }
+        if !outcome.is_null() {
+            reply["handoff"] = outcome.clone();
+        }
+        reply
+    }
+}
+
+fn connected(bridge: &Bridge) -> Result<()> {
+    let start = Instant::now();
+    while !bridge.ready() {
+        if start.elapsed() > Duration::from_secs(30) {
+            return Err("no dev link after the host restarted".into());
+        }
+        thread::sleep(Duration::from_millis(12));
+    }
+    Ok(())
+}
+
+pub(super) fn request(bridge: &Bridge, query: Value) -> Result<Value> {
+    let reply = bridge.reload_request(query, Duration::from_secs(20))?;
+    if reply.get("error").is_some() {
+        return Err(reply.to_string().into());
+    }
+    Ok(reply["result"].clone())
+}
+
+fn drawn(bridge: &Bridge, head: Option<thrum_asset::Head>) -> Result<Value> {
+    let start = Instant::now();
+    loop {
+        let reply = bridge.reload_request(json!({"request":"status"}), Duration::from_secs(10))?;
+        if reply.get("error").is_some() {
+            return Err(reply.to_string().into());
+        }
+        let stats = &reply["result"]["assets"];
+        if head.is_none_or(|head| {
+            stats["generation"].as_u64().is_some_and(|value| {
+                value > head.generation
+                    || value == head.generation && stats["manifest"] == head.manifest.to_string()
+            })
+        }) {
+            return Ok(reply);
+        }
+        if start.elapsed() > Duration::from_secs(10) {
+            return Err(
+                format!("the game has not drawn the published assets yet ({stats})").into(),
+            );
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+pub(super) fn refusal(message: &str) -> Value {
+    let detail = serde_json::from_str::<Value>(message).ok();
+    if let Some(mut item) = detail {
+        if item.get("error").is_some() {
+            return item;
+        }
+        if item.get("code").is_some() {
+            item["error_code"] = item["code"].clone();
+            item["error"] = item["message"].clone();
+            return item;
+        }
+    }
+    json!({"error":message,"error_code":"reload-refused"})
+}
+
+impl AgentGame {
+    pub(crate) fn reload(&mut self) -> Value {
+        let Some(mut live) = self.live.take() else {
+            return refusal("this session cannot reload a solo game");
+        };
+        let result = live.promote(self);
+        self.live = Some(live);
+        result.unwrap_or_else(|error| refusal(&error.to_string()))
+    }
+
+    pub(super) fn run_edits(mut self) -> Result<()> {
+        use std::io::Write;
+        loop {
+            if let Some(status) = self.exited()? {
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(format!("the game stopped with {status}").into())
+                };
+            }
+            if self.web.as_ref().is_some_and(super::web::Server::stopped) {
+                return Err("the game server stopped unexpectedly".into());
+            }
+            let live = self.live.as_mut().expect("watching a development game");
+            let changed = live.changes.ready()?;
+            if changed || (!live.changes.settling() && self.watch.published() > live.attempted) {
+                live.attempted = self.watch.published();
+                let result = self.reload();
+                let _reported = writeln!(std::io::stderr().lock(), "THRUM_RELOAD={result}");
+            }
+            thread::sleep(Duration::from_millis(45));
+        }
+    }
+}

@@ -1,5 +1,6 @@
 mod changes;
 pub(crate) mod ios;
+mod live;
 mod mac_reload;
 pub(crate) mod web;
 
@@ -48,6 +49,16 @@ pub(crate) fn run(
         };
     }
     let dev = development(cargo, command);
+    let editor = command.bind.is_none()
+        && command.join.is_none()
+        && command.record.is_none()
+        && command.replay.is_none()
+        && (command.mode == Mode::Web
+            || matches!(command.mode, Mode::Mac | Mode::Offscreen)
+                && mac_reload::supported(cargo, dev));
+    if dev && editor {
+        return launch_game(cargo, command, output, digest, browser, true)?.run_edits();
+    }
     if command.mode == Mode::Web {
         let wasm = build(cargo, digest, Mode::Web, dev)?;
         let watch = cargo.assets.watch(cargo.directory, cargo.legacy, true)?;
@@ -65,9 +76,6 @@ pub(crate) fn run(
             .game_args
             .iter()
             .any(|arg| matches!(arg.as_str(), "--thrum-fixed" | "--thrum-realtime"));
-    if !single_run && command.mode == Mode::Mac && mac_reload::supported(cargo, dev) {
-        return run_mac_two_part(cargo, command, output, digest, browser);
-    }
     let executable = build(cargo, digest, command.mode, dev)?;
     if single_run {
         let _watch =
@@ -154,16 +162,19 @@ pub(crate) fn run(
 }
 
 pub(super) struct AgentGame {
-    child: Running,
-    _web: Option<web::Server>,
+    child: Option<Running>,
+    web: Option<web::Server>,
     pub(super) tools: tools_page::Server,
-    _watch: catalog::AssetWatch,
-    _session: Session,
+    watch: catalog::AssetWatch,
+    session: Session,
+    live: Option<live::Live>,
 }
 
 impl AgentGame {
     pub(super) fn exited(&mut self) -> io::Result<Option<std::process::ExitStatus>> {
-        self.child.0.try_wait()
+        self.child
+            .as_mut()
+            .map_or(Ok(None), |child| child.0.try_wait())
     }
 }
 
@@ -173,180 +184,141 @@ pub(super) fn agent_game(
     output: &Path,
     digest: &str,
 ) -> Result<AgentGame> {
-    let is_web = command.mode == Mode::Web;
-    let executable = build(cargo, digest, command.mode, true)?;
-    let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
-    let session = Session::new(output)?;
-    if is_web {
-        let (tools, server) = web::mcp(cargo, command, &session, &executable, &watch)?;
-        let chrome = match std::env::consts::OS {
-            "macos" => "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-            _ => "google-chrome",
-        };
-        let profile = session.0.join("chrome");
-        let child = Command::new(chrome)
-            .arg(format!("--user-data-dir={}", profile.display()))
-            .args([
-                "--headless=new",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--window-size=960,640",
-                "--disable-backgrounding-occluded-windows",
-            ])
-            .arg(format!("{}/", server.address))
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .spawn()?;
-        Ok(AgentGame {
-            child: Running(child),
-            _web: Some(server),
-            tools,
-            _watch: watch,
-            _session: session,
-        })
-    } else {
-        let tools = tools_page::Server::start(
-            if command.trace_size.is_some() {
-                &session.0
-            } else {
-                cargo.directory
-            },
-            false,
-            &tools_page::Browser {
-                unattended: true,
-                ..tools_page::Browser::default()
-            },
-        )?;
-        let child = native(
-            cargo,
-            command,
-            &copy_executable(&executable, &session, 0)?,
-            Some((&session.0.join("entry"), None)),
-            tools.link.as_ref(),
-        )?;
-        Ok(AgentGame {
-            child: Running(child),
-            _web: None,
-            tools,
-            _watch: watch,
-            _session: session,
-        })
-    }
+    let editor = command.bind.is_none()
+        && command.join.is_none()
+        && command.record.is_none()
+        && command.replay.is_none()
+        && (command.mode == Mode::Web || mac_reload::supported(cargo, true));
+    launch_game(
+        cargo,
+        command,
+        output,
+        digest,
+        &tools_page::Browser {
+            unattended: true,
+            ..tools_page::Browser::default()
+        },
+        editor,
+    )
 }
 
-struct Running(Child);
-
-fn run_mac_two_part(
+fn launch_game(
     cargo: &Cargo<'_>,
     command: &GameCommand,
     output: &Path,
     digest: &str,
     browser: &tools_page::Browser,
-) -> Result<()> {
-    let watch = cargo.assets.watch(cargo.directory, cargo.legacy, false)?;
-    let tools = tools_page::Server::start(cargo.directory, false, browser)?;
-    let link = tools.link.as_ref();
+    editor: bool,
+) -> Result<AgentGame> {
+    let is_web = command.mode == Mode::Web;
     let session = Session::new(output)?;
-    let mut edits = Edits::new(cargo)?;
-    let mut generation = 0_u64;
-    let mut fingerprint = mac_reload::engine_fingerprint(cargo)?;
-    let parts = mac_reload::build_parts(cargo, digest, &session, generation, &fingerprint)?;
-    let mut child = Running(native_two_part(
-        cargo,
-        command,
-        &parts.host,
-        &parts.game_dylib,
-        &session.0.join("entry"),
-        link,
-    )?);
-    loop {
-        if let Some(status) = child.0.try_wait()? {
-            drop(watch);
-            return if status.success() {
-                Ok(())
-            } else {
-                Err(format!("game exited with {status}").into())
-            };
-        }
-        if let Some(prepared) = edits.ready_metadata(cargo, output, command, &watch)? {
-            match prepared {
-                Ok((metadata, assets, digest)) => {
-                    let rebuilt = Cargo {
-                        game: metadata::package(&metadata, cargo.directory)?,
-                        metadata: &metadata,
-                        assets: &assets,
-                        ..cargo.clone()
-                    };
-                    let next_fingerprint = mac_reload::engine_fingerprint(&rebuilt)?;
-                    let next_generation = generation + 1;
-                    match mac_reload::build_parts(
-                        &rebuilt,
-                        &digest,
-                        &session,
-                        next_generation,
-                        &next_fingerprint,
-                    ) {
-                        Ok(parts) => {
-                            if next_fingerprint == fingerprint {
-                                let reply = tools.bridge.reload_request(
-                                    serde_json::json!({
-                                        "request": "code_reload",
-                                        "library": parts.game_dylib.to_string_lossy(),
-                                    }),
-                                    Duration::from_secs(30),
-                                );
-                                match reply {
-                                    Ok(reply) if reply.get("error").is_some() => {
-                                        let _reported = writeln!(
-                                            io::stderr().lock(),
-                                            "code reload refused: {}",
-                                            reply["error"].as_str().unwrap_or("unknown error")
-                                        );
-                                    }
-                                    Ok(_) => {
-                                        generation = next_generation;
-                                    }
-                                    Err(error) => {
-                                        let _reported = writeln!(
-                                            io::stderr().lock(),
-                                            "code reload failed: {error}"
-                                        );
-                                    }
-                                }
-                            } else {
-                                let _reported = writeln!(
-                                    io::stderr().lock(),
-                                    "code reload: engine build changed; opening a new window"
-                                );
-                                child.0.kill()?;
-                                child.0.wait()?;
-                                tools.bridge.reset();
-                                child = Running(native_two_part(
-                                    &rebuilt,
-                                    command,
-                                    &parts.host,
-                                    &parts.game_dylib,
-                                    &session.0.join("entry"),
-                                    link,
-                                )?);
-                                fingerprint = next_fingerprint;
-                                generation = next_generation;
-                            }
-                        }
-                        Err(error) => {
-                            let _reported = writeln!(io::stderr().lock(), "{error}");
-                        }
-                    }
-                }
-                Err(error) => {
-                    let _reported = writeln!(io::stderr().lock(), "{error}");
+    let watch = cargo.assets.watch(cargo.directory, cargo.legacy, is_web)?;
+    let (tools, web, child, fingerprint) = if is_web {
+        let executable = build(cargo, digest, Mode::Web, true)?;
+        let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
+        let child = command
+            .mcp
+            .then(|| chrome(&session, &server.address))
+            .transpose()?;
+        (tools, Some(server), child, String::new())
+    } else {
+        let marker = if command.trace_size.is_some() {
+            &session.0
+        } else {
+            cargo.directory
+        };
+        let tools = tools_page::Server::start(marker, false, browser)?;
+        let link = tools.link.as_ref();
+        let entry = session.0.join("entry");
+        let (child, fingerprint) = if editor {
+            let fingerprint = mac_reload::engine_fingerprint(cargo)?;
+            let parts = mac_reload::build_parts(cargo, &session, 1, &fingerprint)?;
+            (
+                native_two_part(cargo, command, &parts.host, &parts.game_dylib, &entry, link)?,
+                fingerprint,
+            )
+        } else {
+            let executable = build(cargo, digest, command.mode, true)?;
+            (
+                native(
+                    cargo,
+                    command,
+                    &copy_executable(&executable, &session, 0)?,
+                    Some((&entry, None)),
+                    link,
+                )?,
+                String::new(),
+            )
+        };
+        (tools, None, Some(child), fingerprint)
+    };
+    if !command.mcp && command.mode == Mode::Offscreen {
+        writeln!(io::stderr().lock(), "THRUM_TOOLS_URL={}", tools.address)?;
+    }
+    let child = child.map(Running);
+    let live = editor
+        .then(|| live::Live::new(cargo, command, output, fingerprint))
+        .transpose()?;
+    Ok(AgentGame {
+        child,
+        web,
+        tools,
+        watch,
+        session,
+        live,
+    })
+}
+
+fn chrome(session: &Session, address: &str) -> Result<Child> {
+    let program = match std::env::consts::OS {
+        "macos" => "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        _ => "google-chrome",
+    };
+    let profile = session.0.join("chrome");
+    Ok(Command::new(program)
+        .arg(format!("--user-data-dir={}", profile.display()))
+        .args([
+            "--headless=new",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--window-size=960,640",
+            "--disable-backgrounding-occluded-windows",
+        ])
+        .arg(format!("{address}/"))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .spawn()?)
+}
+
+struct Running(Child);
+
+// Let Chrome retire its child renderers before deleting their profile.
+// Child::kill is the bounded fallback in Running if the browser hung.
+#[cfg(unix)]
+impl Drop for AgentGame {
+    fn drop(&mut self) {
+        if self.web.is_some()
+            && let Some(Running(child)) = &mut self.child
+            && matches!(child.try_wait(), Ok(None))
+        {
+            let sent = Command::new("/bin/kill")
+                .arg("-TERM")
+                .arg(child.id().to_string())
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            if sent.is_ok_and(|status| status.success()) {
+                let started = std::time::Instant::now();
+                while started.elapsed() < Duration::from_secs(3)
+                    && matches!(child.try_wait(), Ok(None))
+                {
+                    thread::sleep(Duration::from_millis(12));
                 }
             }
         }
-        thread::sleep(Duration::from_millis(100));
     }
 }
-
 fn native_two_part(
     cargo: &Cargo<'_>,
     command: &GameCommand,
@@ -368,7 +340,10 @@ fn native_two_part(
     }
     launch.arg("--thrum-entry-out").arg(entry_out);
     if command.mcp {
-        launch.env("THRUM_BACKGROUND", "1");
+        launch
+            .env("THRUM_BACKGROUND", "1")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null());
     }
     Ok(launch.spawn()?)
 }
@@ -442,54 +417,17 @@ fn native(
     Ok(launch.spawn()?)
 }
 
-struct Edits<'a> {
-    changes: changes::Changes<'a>,
+struct Edits {
+    changes: changes::Changes,
     pending: Option<(catalog::Assets, Option<thrum_asset::Head>)>,
 }
 
-type ReloadCheck = (std::sync::Arc<serde_json::Value>, catalog::Assets, String);
-
-impl<'a> Edits<'a> {
-    fn new(cargo: &'a Cargo<'_>) -> Result<Self> {
+impl Edits {
+    fn new(cargo: &Cargo<'_>) -> Result<Self> {
         Ok(Self {
             changes: changes::Changes::new(cargo)?,
             pending: None,
         })
-    }
-
-    fn ready_metadata(
-        &mut self,
-        cargo: &Cargo<'_>,
-        output: &Path,
-        command: &GameCommand,
-        watch: &catalog::AssetWatch,
-    ) -> Result<Option<Result<ReloadCheck>>> {
-        if self.changes.ready()? {
-            self.pending = match self.prepare(cargo, command, watch) {
-                Ok(assets) => Some((assets, None)),
-                Err(error) => {
-                    self.pending = None;
-                    return Ok(Some(Err(error)));
-                }
-            };
-        }
-        if self.changes.settling() {
-            return Ok(None);
-        }
-        let Some((assets, head)) = &mut self.pending else {
-            return Ok(None);
-        };
-        match assets.sheets_published(head) {
-            Ok(false) => Ok(None),
-            Ok(true) => Ok(self
-                .pending
-                .take()
-                .map(|(assets, _)| check_reload(cargo, output, command, assets, watch))),
-            Err(error) => {
-                self.pending = None;
-                Ok(Some(Err(error)))
-            }
-        }
     }
 
     fn ready(
@@ -546,37 +484,6 @@ impl<'a> Edits<'a> {
         self.changes.retarget(&resolved)?;
         cargo.assets.refresh(cargo.directory, command.json)
     }
-}
-
-fn check_reload(
-    cargo: &Cargo<'_>,
-    output: &Path,
-    command: &GameCommand,
-    assets: catalog::Assets,
-    watch: &catalog::AssetWatch,
-) -> Result<ReloadCheck> {
-    let (metadata, _) = {
-        let _admission = watch.admission();
-        metadata::matched(cargo.directory, cargo.legacy, command.mode)?
-    };
-    let rebuilt = Cargo {
-        game: metadata::package(&metadata, cargo.directory)?,
-        metadata: &metadata,
-        assets: &assets,
-        ..cargo.clone()
-    };
-    let digest = crate::rules::check(&rebuilt, output)?;
-    let current = {
-        let _admission = watch.admission();
-        metadata::matched_locked(cargo.directory, cargo.legacy)?
-    };
-    if current["resolve"] != metadata["resolve"] {
-        return Err(
-            "the game's Cargo resolution changed during its rules check; save again to rebuild"
-                .into(),
-        );
-    }
-    Ok((metadata, assets, digest))
 }
 
 fn reload(
@@ -693,6 +600,15 @@ pub(super) fn sound_module(cargo: &Cargo<'_>) -> Result<Option<SoundModule>> {
 }
 
 fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathBuf> {
+    Ok(game_binary(cargo, digest, mode, dev)?.0)
+}
+
+fn game_binary(
+    cargo: &Cargo<'_>,
+    digest: &str,
+    mode: Mode,
+    dev: bool,
+) -> Result<(PathBuf, Vec<String>)> {
     let targets: Vec<_> = cargo.game["targets"]
         .as_array()
         .into_iter()
@@ -709,16 +625,22 @@ fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathB
     let name = text(target, "name")?;
     let mut build = cargo.command("build");
     cargo.assets.apply(&mut build);
-    build
-        .args([
-            "--locked",
-            "-p",
-            text(cargo.game, "name")?,
-            "--bin",
-            name,
-            "--message-format=json",
-        ])
-        .env("THRUM_CHECKED_RULES_DIGEST", digest);
+    build.args([
+        "--locked",
+        "-p",
+        text(cargo.game, "name")?,
+        "--bin",
+        name,
+        "--message-format=json",
+    ]);
+    let live_web = dev && mode == Mode::Web;
+    if live_web {
+        crate::rules::warm::dev_inputs(cargo, &mut build);
+    } else if !dev {
+        build.env("THRUM_CHECKED_RULES_DIGEST", digest);
+    } else {
+        build.env_remove("THRUM_CHECKED_RULES_DIGEST");
+    }
     if dev {
         let sdk = cargo.game["dependencies"]
             .as_array()
@@ -735,7 +657,7 @@ fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathB
     if mode == Mode::Web {
         build.args(["--target", "wasm32-unknown-unknown"]);
     }
-    {
+    if !live_web {
         let content: BTreeMap<_, _> = catalog::files(&cargo.directory.join("assets/content"))?
             .into_iter()
             .filter(|path| path.extension().is_some_and(|ext| ext == "ron"))
@@ -781,6 +703,6 @@ fn build(cargo: &Cargo<'_>, digest: &str, mode: Mode, dev: bool) -> Result<PathB
     } else {
         artifact["executable"].as_str()
     };
-    path.map(PathBuf::from)
+    path.map(|file| (PathBuf::from(file), crate::rules::warm::units(&artifacts)))
         .ok_or_else(|| "Cargo did not report the game executable's path".into())
 }

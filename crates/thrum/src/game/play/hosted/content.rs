@@ -1,0 +1,140 @@
+//! Apply data-only edits at a frame boundary. Preparing a fresh game reruns
+//! every typed content validator. It uses the running module's registrations,
+//! compiled Rust and cooked assets, then installs the same WP30 handoff.
+use super::{FrameHost, GameError, Retained, RunningGame, Source, TestGame, World};
+use crate::game::reload::ReloadOutcome;
+use serde_json::{Value, json};
+use std::cell::RefCell;
+
+pub(super) fn ready(
+    game: &mut TestGame,
+    prior: &TestGame,
+    assets: &crate::game::assets::Assets,
+) -> crate::Result<()> {
+    assets.verify(game)?;
+    game.retain_inputs()?;
+    // A structural fallback starts a new scene. Preserve the agent's pause
+    // using the same recorded pause commit as an initial MCP start.
+    if game.initial_image.is_none()
+        && prior.authority.state.paused()
+        && !game.authority.state.paused()
+    {
+        game.pause();
+        game.step()?;
+    }
+    game.hosted = true;
+    game.authority.events.clear();
+    #[cfg(all(feature = "sound", target_os = "macos"))]
+    crate::sound::output::attach(
+        game.screen.speaker.get_mut(),
+        &assets.sounds,
+        &assets.tracks,
+        assets.store.as_deref(),
+        assets.sound_tap.clone(),
+    );
+    Ok(())
+}
+
+pub(super) fn report(outcome: &ReloadOutcome, tick: u64) -> Value {
+    json!({"kept_world":outcome.kept_world,"tick":tick,"diagnostic":outcome.diagnostic,
+        "restart_warning":outcome.restart_warning,
+        "setting_clamps":outcome.setting_clamps.iter().map(crate::game::reload::SettingClamp::diagnostic).collect::<Vec<_>>()})
+}
+
+pub(super) fn replace(current: &mut RunningGame, mut next: TestGame) {
+    let _ended = current.finish_recording_at_reload();
+    // A data-only save keeps the browser page, mixer and cooked feed.
+    // Code changes start a new page and attach that page's output at boot.
+    #[cfg(all(feature = "sound", target_arch = "wasm32"))]
+    {
+        next.screen.speaker.get_mut().output = current.screen.speaker.get_mut().output.take();
+    }
+    next.dev_link = current.dev_link.take();
+    #[cfg(feature = "multiplayer")]
+    {
+        *current = RunningGame::Solo(Box::new(next));
+    }
+    #[cfg(not(feature = "multiplayer"))]
+    {
+        *current = next;
+    }
+}
+
+pub(super) fn reply(source: &Source, id: u64, result: crate::Result<Value>) {
+    let mut game = source.game.borrow_mut();
+    let tick = game.committed_tick();
+    if let Some(link) = &mut game.dev_link {
+        link.send(&match result {
+            Ok(value) => json!({"id":id,"tick":tick,"result":value}),
+            Err(error) => {
+                json!({"id":id,"tick":tick,"error":error.to_string(),"error_code":error.code()})
+            }
+        });
+        link.flush();
+    }
+}
+
+fn prepare(source: &Source) -> crate::Result<(TestGame, ReloadOutcome)> {
+    let current = source.game.borrow_mut();
+    let handoff = current.take_reload_handoff()?;
+    let entry = current
+        .dev_entry
+        .ok_or_else(|| crate::Error::invalid("content", "a development entry is required"))?;
+    let candidate = crate::library::with_set(current.authority.program.library_set, entry);
+    let (mut game, outcome) = candidate.start_for_reload(handoff)?;
+    ready(&mut game, &current, &source.assets.catalog)?;
+    Ok((game, outcome))
+}
+
+pub(super) fn apply(host: &mut FrameHost<World, Source>) -> Result<(), GameError> {
+    let id = host
+        .source()
+        .game
+        .borrow_mut()
+        .dev_link
+        .as_mut()
+        .and_then(|link| link.pending_content.take());
+    let Some(id) = id else { return Ok(()) };
+    let (next, outcome) = match prepare(host.source()) {
+        Ok(value) => value,
+        Err(error) => {
+            reply(host.source(), id, Err(error));
+            return Ok(());
+        }
+    };
+    #[cfg(feature = "ui")]
+    if let Some(display) = &host.source().interface {
+        *display.borrow_mut() = super::interface::Display::new()?;
+    }
+    let report = report(&outcome, next.committed_tick());
+    let capacity = u32::try_from(next.runtime.read().capacity()).expect("validated world capacity");
+    let source = host.source_mut();
+    let sprites = if source.assets.catalog.frames.is_empty() {
+        0
+    } else {
+        capacity
+    };
+    let tiles = if source
+        .assets
+        .catalog
+        .tiles
+        .values()
+        .any(|tiles| !tiles.is_empty())
+    {
+        capacity.saturating_add(2048)
+    } else {
+        0
+    };
+    replace(&mut source.game.borrow_mut(), next);
+    source.retained = RefCell::new(Retained::new(capacity, sprites, tiles));
+    source.picture = None;
+    source.rows.clear();
+    source.changes.clear();
+    source.reload_generation = source.reload_generation.saturating_add(1);
+    let world = host.world_mut();
+    if let Some(entry) = &mut world.scene_entry {
+        entry.publish(&world.game.borrow_mut());
+    }
+    reply(host.source(), id, Ok(report));
+    Ok(())
+}

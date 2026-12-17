@@ -135,12 +135,12 @@ impl TestGame {
                 link.picture = Some(id);
                 continue;
             }
-            if let Request::CodeReload { library } = request {
+            if let Request::CodeReload { library, pass } = request {
                 if self.hosted
                     && let Some(link) = &mut self.dev_link
                     && link.pending_code_reload.is_none()
                 {
-                    link.pending_code_reload = Some(dev::PendingCodeReload { id, library });
+                    link.pending_code_reload = Some(dev::PendingCodeReload { id, library, pass });
                     continue;
                 }
                 let error = Error::invalid(
@@ -497,6 +497,22 @@ impl TestGame {
     }
 
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    fn dev_reload_content(&mut self, id: u64) -> Result<Reply> {
+        if self.hosted
+            && let Some(link) = &mut self.dev_link
+            && link.pending_content.is_none()
+        {
+            link.pending_content = Some(id);
+            Ok(Reply::Defer)
+        } else {
+            Err(Error::invalid(
+                "content",
+                "a data reload requires an attached solo game and no pending reload",
+            ))
+        }
+    }
+
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     fn dev_reload_shader(&mut self, id: u64, shaders: BTreeMap<String, String>) -> Result<Reply> {
         if self.hosted
             && let Some(link) = &mut self.dev_link
@@ -522,11 +538,25 @@ impl TestGame {
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
         match request {
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            Request::ReloadContent => self.dev_reload_content(id),
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             Request::ReloadShader { shaders } => self.dev_reload_shader(id, shaders),
             Request::Picture => Err(Error::invalid(
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",
             )),
+            #[cfg(all(
+                feature = "play",
+                feature = "ui",
+                any(target_os = "macos", target_arch = "wasm32")
+            ))]
+            Request::TraceInspect {
+                tick,
+                input,
+                viewport,
+            } => self
+                .inspect_input(tick, input.as_deref(), viewport)
+                .map(Reply::Now),
             #[cfg(feature = "dev")]
             Request::TraceRecording { tick, offset } => {
                 self.recording_fragment(tick, offset).map(Reply::Now)
@@ -824,6 +854,12 @@ impl TestGame {
             .and_then(|link| link.adapter.as_ref())
         {
             status["adapter"] = adapter.clone();
+            #[cfg(all(feature = "play", target_arch = "wasm32"))]
+            if let Some(raw) = super::play::web::dev_string("thrumNavigation")
+                && let Ok(navigation) = serde_json::from_str::<Value>(&raw)
+            {
+                status["navigation"] = navigation;
+            }
         }
         #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
         if let Some(stats) = self.dev_link.as_ref().and_then(|link| link.cooked.as_ref()) {
@@ -837,6 +873,14 @@ impl TestGame {
             let (first, last) = self.retained_range().unzip();
             status["recording"] = json!({"root": if recording.starts_from_image(){"image"}else{"start"},
                 "first_tick":first,"latest_tick":last});
+            #[cfg(all(
+                feature = "play",
+                feature = "ui",
+                any(target_os = "macos", target_arch = "wasm32")
+            ))]
+            if self.dev_entry.is_some() {
+                status["recording"]["inspect"] = json!(true);
+            }
         }
         if let Some(ticket) = ticket {
             status["ticket"] = Value::from(ticket);

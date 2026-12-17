@@ -97,6 +97,8 @@ struct Description {
     prefabs: Vec<Authored>,
     content: Vec<crate::content::Source>,
     fixtures: Vec<crate::content::Fixture>,
+    #[cfg(feature = "dev")]
+    active_content: Option<Arc<crate::content::Catalog>>,
     settings: Vec<Result>,
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
@@ -224,6 +226,8 @@ impl Game {
             prefabs: Vec::new(),
             content: Vec::new(),
             fixtures: Vec::new(),
+            #[cfg(feature = "dev")]
+            active_content: None,
             settings: Vec::new(),
             local_settings: Vec::new(),
             shared_settings: Vec::new(),
@@ -339,6 +343,8 @@ impl Game {
             lobby_selector,
             content,
             fixtures,
+            #[cfg(feature = "dev")]
+            active_content,
             settings,
             local_settings,
             shared_settings,
@@ -376,20 +382,33 @@ impl Game {
                 .chain(scenes.iter().flat_map(|(scene, _)| &scene.phase_values))
                 .map(Arc::as_ref),
         );
-        let embedded = rules_module
-            .and_then(RulesModule::content)
-            .map(serde_json::from_str)
-            .transpose()
-            .map_err(|error| Error::invalid("embedded content", error.to_string()))?;
-        let content = crate::content::Catalog::compile(
-            content,
-            fixtures,
-            embedded.as_ref(),
-            initial_values,
-            &prefabs,
-            library_set,
-            |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
-        )?;
+        let compile_content = || {
+            let embedded = rules_module.and_then(RulesModule::content);
+            #[cfg(all(feature = "dev", feature = "play", target_arch = "wasm32"))]
+            let live_content = play::web::dev_string("thrumContent");
+            #[cfg(all(feature = "dev", feature = "play", target_arch = "wasm32"))]
+            let embedded = embedded.or(live_content.as_deref());
+            let embedded = embedded
+                .map(serde_json::from_str)
+                .transpose()
+                .map_err(|error| Error::invalid("embedded content", error.to_string()))?;
+            crate::content::Catalog::compile(
+                content,
+                fixtures,
+                embedded.as_ref(),
+                initial_values,
+                &prefabs,
+                library_set,
+                |glyph| scenes.iter().any(|(_, scene)| scene.tiles.names(glyph)),
+            )
+        };
+        #[cfg(feature = "dev")]
+        let content = match active_content {
+            Some(content) => content,
+            None => compile_content()?,
+        };
+        #[cfg(not(feature = "dev"))]
+        let content = compile_content()?;
         let restart_warning = entry.select(&mut value, &scenes, &content)?;
         let (names, mut scenes): (Vec<_>, Vec<_>) = scenes.into_iter().unzip();
         let index = names
@@ -689,6 +708,12 @@ impl Game {
                     )
                 })
             },
+            #[cfg(all(
+                feature = "dev",
+                feature = "play",
+                any(target_os = "macos", target_arch = "wasm32")
+            ))]
+            dev_entry: rules_module.and_then(|m| m.entry),
             initial_image,
             reload_outcome,
             global_resources,
@@ -1016,6 +1041,12 @@ pub struct TestGame {
     initial_digest: Option<u64>,
     rules_digest: Option<&'static str>,
     initial_entry: Option<recording::Start>,
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    dev_entry: Option<fn() -> Game>,
     initial_image: Option<reload::ReloadImage>,
     pub(crate) reload_outcome: Option<reload::ReloadOutcome>,
     global_resources: crate::runtime::Resources,

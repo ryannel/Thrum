@@ -5,6 +5,25 @@ if [ "$THRUM_COUNT_CARGO" = 1 ]; then
         clippy|rustdoc) exit 0 ;;
     esac
 fi
+if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
+    case "$1" in
+        rustc|build)
+            if [ "$1" = build ]; then
+                test -z "$THRUM_CHECKED_RULES_DIGEST" || exit 47
+                test -z "$THRUM_SDK_CONTENT_JSON" || exit 48
+                test "$THRUM_DEV_GAME_ENTRY" = "$THRUM_FIXTURE" || exit 49
+                if [ -f "$THRUM_FIXTURE/broken-compile" ]; then
+                    printf 'unresolved value at src/lib.rs:2:7\n' >&2
+                    exit 1
+                fi
+            fi
+            printf '{"reason":"compiler-artifact","fresh":true,"package_id":"engine","target":{"name":"thrum","kind":["lib"]},"filenames":["%s/target/libthrum.dylib"]}\n' "$THRUM_FIXTURE"
+            printf '{"reason":"compiler-artifact","fresh":false,"package_id":"game","target":{"name":"game","kind":["lib"]},"filenames":["%s/target/libgame.rlib"]}\n' "$THRUM_FIXTURE"
+            exit 0
+            ;;
+    esac
+fi
+
 if [ "$1" = locate-project ]; then
     printf '%s/Cargo.toml\n' "$THRUM_FIXTURE"
 elif [ "$1" = metadata ]; then

@@ -45,7 +45,12 @@ impl Agent {
         let mut line = String::new();
         self.stdout.read_line(&mut line).expect("read MCP response");
         let reply: Value = serde_json::from_str(&line).expect("JSON response");
-        reply["result"]["structuredContent"].clone()
+        let result = reply["result"]["structuredContent"].clone();
+        assert!(
+            !result.is_null() || tool == "check",
+            "no structured response to {tool}: {reply}"
+        );
+        result
     }
     fn count(&self, subcommand: &str) -> usize {
         fs::read_to_string(self.game.0.join("commands"))
@@ -418,4 +423,255 @@ fn refused_chart_leaves_the_authority_available_for_a_corrected_record() -> thru
     assert_eq!(replay.committed_tick(), 19);
     assert_eq!(replay.digest(), candidate.digest());
     Ok(())
+}
+
+// The Cargo and rustc fixtures stand in for subprocesses. Run the actual
+// admission, isolation, watcher and broker, with a CPU peer on the dev link.
+// The device receipts exercise the real game host and submitted frames.
+#[cfg(target_os = "macos")]
+fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
+    use std::{
+        net::TcpStream,
+        thread,
+        time::{Duration, Instant},
+    };
+    use thrum_asset::AssetStore;
+    let base = base.to_owned();
+    thread::spawn(move || {
+        let start = Instant::now();
+        let address = loop {
+            if let Ok(value) = fs::read_to_string(base.join("host-address"))
+                && value.contains(':')
+            {
+                break value;
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(8),
+                "the test host did not start"
+            );
+            thread::sleep(Duration::from_millis(5));
+        };
+        let mut game =
+            BufReader::new(TcpStream::connect(address.trim()).expect("connect CPU test host"));
+        let mut line = String::new();
+        let mut visible = None;
+        let mut recording = "start";
+        let store = AssetStore::new(base.join("target/sdk/game/store"));
+        while game.read_line(&mut line).unwrap_or_default() > 0 {
+            let message: Value = serde_json::from_str(&line).expect("dev request");
+            let id = &message["id"];
+            let result = match message["request"].as_str().expect("broker message") {
+                "status" => {
+                    let next = store
+                        .read_head()
+                        .expect("read published store")
+                        .expect("published generation");
+                    let head = visible.replace(next).unwrap_or(next);
+                    json!({"digest":"00aa","paused":true,"assets":{"generation":head.generation,"manifest":head.manifest.to_string()},"recording":{"root":recording}})
+                }
+                "code_reload" => {
+                    let proof = &message["pass"];
+                    let path = base
+                        .join("target/checked-rules/isolated")
+                        .join(proof["proof"].as_str().expect("proof key"));
+                    assert_eq!(
+                        fs::read_to_string(path).expect("read isolated rules proof"),
+                        proof["digest"]
+                    );
+                    assert_eq!(proof["module"], "crate::rules");
+                    if base.join("bad-start").exists() {
+                        writeln!(game.get_mut(),"{}",json!({"id":id,"tick":19,"error":"conflicting writes","error_code":"T0301"})).expect("send startup refusal");
+                        line.clear();
+                        continue;
+                    }
+                    recording = "image";
+                    json!({"kept_world":true})
+                }
+                "reload_content" => {
+                    if fs::read_to_string(base.join("assets/content/tide.ron"))
+                        .expect("read live tuning")
+                        .contains("broken")
+                    {
+                        writeln!(
+                            game.get_mut(),
+                            "{}",
+                            json!({"id":id,"tick":19,"error":"invalid tide","error_code":"T0601"})
+                        )
+                        .expect("send content refusal");
+                        line.clear();
+                        continue;
+                    }
+                    recording = "image";
+                    json!({"kept_world":true})
+                }
+                "reload_shader" => {
+                    assert!(
+                        message["shaders"]["sea"]
+                            .as_str()
+                            .expect("WGSL source")
+                            .contains(".bgra")
+                    );
+                    json!({"world":"kept"})
+                }
+                _ => panic!("{message}"),
+            };
+            writeln!(
+                game.get_mut(),
+                "{}",
+                json!({"id":id,"tick":19,"result":result})
+            )
+            .expect("send response");
+            line.clear();
+        }
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn published_pixels(agent: &mut Agent) {
+    // Reload immediately after the save, before the watcher necessarily saw
+    // it. The CPU peer reports the old drawing for one more status request.
+    let dir = agent.game.0.clone();
+    let png = dir.join("assets/ship/ship.png");
+    let store = thrum_asset::AssetStore::new(dir.join("target/sdk/game/store"));
+    let before = store
+        .read_head()
+        .expect("read store")
+        .expect("initial head");
+    let original = fs::read(&png).expect("read original ship");
+    let mut image = image::open(&png)
+        .expect("decode original ship")
+        .into_rgba8();
+    for pixel in image.pixels_mut() {
+        pixel.0.swap(0, 2);
+    }
+    let stage = dir.join("updated.png");
+    image.save(&stage).expect("encode alternate ship");
+    fs::rename(&stage, &png).expect("promote new source");
+    let reload = |agent: &mut Agent| agent.call("reload", &json!({}));
+    let shown = reload(agent);
+    assert_eq!(shown["reloaded"], json!(["assets"]), "{shown}");
+    assert_eq!(shown["compiled_units"], 0);
+    let after = store.read_head().expect("read cook").expect("new head");
+    assert!(after.generation > before.generation);
+    assert_eq!(shown["assets"]["generation"], after.generation);
+    assert_eq!(shown["assets"]["manifest"], after.manifest.to_string());
+    fs::write(&png, b"broken").expect("save corrupt PNG");
+    let failure = reload(agent);
+    assert!(failure.get("error").is_some(), "{failure}");
+    assert_eq!(
+        store
+            .read_head()
+            .expect("read retained store")
+            .expect("retained generation"),
+        after
+    );
+    fs::write(&png, original).expect("restore ship");
+    let restored = reload(agent);
+    assert_eq!(restored["reloaded"], json!(["assets"]), "{restored}");
+    assert!(
+        restored["assets"]["generation"]
+            .as_u64()
+            .expect("drawn generation")
+            > after.generation
+    );
+    assert_eq!(restored["compiled_units"], 0);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
+    let mut agent = Agent::new();
+    let dir = agent.game.0.clone();
+    let save = |name: &str, text: &str| fs::write(dir.join(name), text).unwrap();
+    save("use-test-host", "");
+    let mut graph: Value =
+        serde_json::from_slice(&fs::read(dir.join("metadata.json")).unwrap()).unwrap();
+    graph["packages"][0]["dependencies"] =
+        json!([{"name":env!("THRUM_SDK_PACKAGE"),"rename":"thrum","kind":null}]);
+    save("metadata.json", &format!("{graph}\n"));
+    fs::create_dir(dir.join("assets/content")).unwrap();
+    save("assets/content/tide.ron", "Tide(height:1)");
+    save(
+        "assets/sea.wgsl",
+        "fn shade_sprite(s:SpriteSample)->vec4f{return s.color;}",
+    );
+    let peer = cpu_peer(&dir);
+    let start = agent.call("start", &json!({"target":"offscreen"}));
+    assert_eq!(start["status"]["tick"], 19, "{start}");
+    let initial_checks = agent.count("clippy");
+    let initial_builds = agent.count("build");
+    let initial_probes = agent.count("rustc");
+    assert_eq!((initial_checks, initial_builds, initial_probes), (1, 1, 1));
+    let reload = |agent: &mut Agent| agent.call("reload", &json!({}));
+    let alive = |agent: &mut Agent| {
+        let state = agent.call("status", &json!({}));
+        assert_eq!(state["tick"], 19, "{state}");
+        assert_eq!(state["result"]["digest"], "00aa");
+    };
+    published_pixels(&mut agent);
+    alive(&mut agent);
+    save("assets/content/tide.ron", "Tide(height:2)");
+    let data = reload(&mut agent);
+    assert_eq!(data["reloaded"], json!(["content"]), "{data}");
+    assert_eq!(data["compiled_units"], 0);
+    save("assets/content/tide.ron", "broken");
+    assert_eq!(reload(&mut agent)["error_code"], "T0601");
+    alive(&mut agent);
+    save("assets/content/tide.ron", "Tide(height:2)");
+    save(
+        "assets/sea.wgsl",
+        "fn shade_sprite(s:SpriteSample)->vec4f{return s.color.bgra;}",
+    );
+    let hook = reload(&mut agent);
+    assert_eq!(hook["reloaded"], json!(["shaders"]), "{hook}");
+    assert_eq!(hook["compiled_units"], 0);
+    save(
+        "assets/sea.wgsl",
+        "fn shade_sprite(s:SpriteSample)->vec4f{\nreturn ??;}",
+    );
+    let bad = reload(&mut agent);
+    assert_eq!(bad["code"], "T0617", "{bad}");
+    assert_eq!(bad["line"], 2);
+    assert!(bad["column"].as_u64().unwrap() > 0);
+    assert!(bad["file"].as_str().unwrap().ends_with("sea.wgsl"));
+    alive(&mut agent);
+    save(
+        "assets/sea.wgsl",
+        "fn shade_sprite(s:SpriteSample)->vec4f{return s.color.bgra;}",
+    );
+    assert_eq!(agent.count("build"), initial_builds);
+    save("src/lib.rs", "mod rules {}\nfn draw(){}");
+    let frame = reload(&mut agent);
+    assert_eq!(frame["world"], "kept", "{frame}");
+    assert_eq!(frame["compiled_units"], 1);
+    assert_eq!(frame["rules_clippy_runs"], 0);
+    assert_eq!(agent.count("clippy"), initial_checks);
+    save(
+        "src/lib.rs",
+        "mod rules {pub const SPEED:u32=4;}\nfn draw(){}",
+    );
+    let rule = reload(&mut agent);
+    assert_eq!(rule["compiled_units"], 1, "{rule}");
+    assert_eq!(rule["rules_clippy_runs"], 1);
+    assert_eq!(agent.count("clippy"), initial_checks + 1);
+    save("broken-compile", "");
+    save(
+        "src/lib.rs",
+        "mod rules {pub const SPEED:u32=4;}\nfn draw(){unknown();}",
+    );
+    assert!(reload(&mut agent).get("error").is_some());
+    alive(&mut agent);
+    fs::remove_file(dir.join("broken-compile")).unwrap();
+    save("bad-start", "");
+    save(
+        "src/lib.rs",
+        "mod rules {pub const SPEED:u32=4;}\nfn draw(){duplicate();}",
+    );
+    assert_eq!(reload(&mut agent)["error_code"], "T0301");
+    alive(&mut agent);
+    assert_eq!(agent.count("metadata"), 1);
+    assert_eq!(agent.count("rustc"), initial_probes);
+    assert_eq!(agent.count("build"), initial_builds + 4);
+    agent.call("stop", &json!({}));
+    peer.join().unwrap();
 }

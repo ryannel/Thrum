@@ -13,6 +13,43 @@ use web_sys::HtmlCanvasElement;
 use super::{Game, hosted::Hosted};
 use crate::{Error, Result};
 
+#[cfg(feature = "dev")]
+pub(in crate::game) fn dev_string(key: &str) -> Option<String> {
+    Reflect::get(web_sys::window()?.as_ref(), &key.into())
+        .ok()?
+        .as_string()
+}
+
+#[cfg(feature = "dev")]
+pub(super) fn checking() -> bool {
+    web_sys::window().is_some_and(|window| {
+        Reflect::get(&window, &"thrumCheckOnly".into())
+            .ok()
+            .and_then(|v| v.as_bool())
+            == Some(true)
+    })
+}
+
+#[cfg(feature = "dev")]
+pub(super) fn validate(game: Game) -> Result {
+    let result = match game
+        .__require_rules_pass()
+        .and_then(|()| game.__check_play())
+    {
+        Ok(()) => serde_json::json!({"success":true}),
+        Err(error) => serde_json::json!({"error":error.to_string(),"error_code":error.code()}),
+    };
+    let window =
+        web_sys::window().ok_or_else(|| Error::invalid("startup", "missing validation window"))?;
+    Reflect::set(
+        &window,
+        &"thrumCheckResult".into(),
+        &result.to_string().into(),
+    )
+    .map_err(|_| Error::invalid("startup", "cannot publish a validation result"))?;
+    Ok(())
+}
+
 pub(super) fn launch(game: Game) -> Result {
     let module = game.description.rules_module.expect("checked digest");
     let assets = super::super::assets::Assets::load(module)?;
