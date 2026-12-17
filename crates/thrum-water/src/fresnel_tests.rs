@@ -98,8 +98,16 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
         let tilted=vec2(0.20,0.);
         let moment=vec3(0.001,0.,0.001);
         let edge=vec2(0.04+2.334414218*sqrt(moment.x)-1e-5,0.);
+        // A shared grazing elevation and a Sun 23 degrees away in
+        // azimuth. Even the nearest limb requires a slope over 50.
+        let grazing=normalize(vec3(1.,0.001,0.));
+        let aligned=normalize(vec3(-1.,0.001,0.));
+        let aside=normalize(vec3(-cos(0.4),0.001,sin(0.4)));
+        let rough=vec3(0.01,0.,0.01);
         results[8]=vec4(water_mean_fresnel(tilted,moment,eye),
-                        water_mean_fresnel(edge,moment,eye),0.,0.);
+                        water_mean_fresnel(edge,moment,eye),
+                        solar_glitter(vec2(0.),rough,grazing,aligned,r),
+                        solar_glitter(vec2(0.),rough,grazing,aside,r));
     }
 }"
     );
@@ -146,6 +154,8 @@ fn unresolved_grazing_slopes_do_not_become_a_flat_perfect_mirror() {
     check_glitter(&values[16..32], &inputs);
     assert!((values[32] - 1.0).abs() < 1e-6);
     assert!((values[33] - values[32]).abs() < 1e-4);
+    assert!(values[34].is_finite() && values[34] > 0.01);
+    assert_eq!(values[35].to_bits(), 0, "the entire sea lit up at sunset");
     for (index, (input, value)) in inputs
         .into_iter()
         .zip(values.as_chunks::<4>().0)

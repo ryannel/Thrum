@@ -23,19 +23,25 @@ fn solar_glitter(slope:vec2<f32>, moments:vec3<f32>,
     let limit=sqrt(variance.x*variance.y);
     let b=clamp(moments.y,-limit,limit);
     let c=mat2x2(variance.x,b,b,variance.y);
-    // Linearize the half-vector slope over a uniform solar disc. A
-    // disc's variance is radius squared over four on either axis.
-    let p=light.xz+light.y*s;
+    // Reflect when (V+L).xz + (V+L).y * slope vanishes. Project
+    // the uniform disc about the patch mean, where the slopes live.
+    // The direction toward the disc centre can require an arbitrarily
+    // steep slope at grazing angles, well outside this distribution.
+    let p=light.xz+light.y*slope;
     let scale=0.25*radius*radius/(sum.y*sum.y);
-    let diag=variance+scale*max(vec2(0.),1.0+s*s-p*p);
-    let cross_term=b+scale*(s.x*s.y-p.x*p.y);
+    let diag=variance+scale*max(vec2(0.),1.0+slope*slope-p*p);
+    let cross_term=b+scale*(slope.x*slope.y-p.x*p.y);
     let det=max(1e-18,diag.x*diag.y-cross_term*cross_term);
-    let q=dot(delta,diag.yx*delta-cross_term*delta.yx);
+    let residual=diag.yx*delta-cross_term*delta.yx;
+    let q=dot(delta,residual);
     if q>32.0*det {return 0.;}
     let probability=exp(-0.5*max(q,0.)/det)*inverseSqrt(det)/(2.0*3.14159265);
     let area=projected_slopes(view_dir,eye,c);
     let visible=lit/projected_slopes(light,lit,c);
     let f=water_fresnel(0.5*length(sum));
-    let conversion=1.0+dot(s,s);
+    // The conditional mean of a facet given reflection through this
+    // broadened disc is slope + C (C + Cdisc)^-1 (s - slope).
+    let facet=slope+c*(residual/det);
+    let conversion=1.0+dot(facet,facet);
     return 0.25*probability*conversion*conversion*f*visible/max(1e-6,area);
 }

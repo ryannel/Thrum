@@ -303,6 +303,26 @@ A peak bound limits isolated flashes in the half-float scene. Hollow puddles kee
 wider contact response. Foam sees directional irradiance on the oriented film. A wet
 shore blends out the air-side highlight across the shallow layer.
 
+A finite disc covers more than one reflecting facet. For a patch with
+mean slope *m*, write *h* for the sum of the eye and light directions
+in its tangent frame. The facet must satisfy
+`h.xz + h.y × slope = 0`. Broaden this residual around the mean
+slope. Each transverse component of a uniform small disc has variance
+`radius² / 4`. Project those two components into slope coordinates at
+*m* to get a covariance *D*. A projection around the slope that
+reflects the centre of the Sun becomes singular near the horizon.
+It used to light the sea even tens of degrees away in azimuth.
+
+With sea covariance *C* and slope *s* that reflects the disc centre,
+use *C + D* for the density. Estimate the reflecting facet by the
+conditional mean `m + C (C + D)⁻¹ (s − m)` for the conversion from
+slope to solid angle. This first-order approximation uses the same
+two-dimensional inverse as the density. It adds a matrix-vector
+product only inside the highlight, with no new samples or storage.
+The mean-slope and zero-radius limits retain the centre response.
+The [coastal sunset](../CLOUDS/DESIGN.md#cloud-and-weather-transition-tests)
+compares the glint under the Sun with the sea below the headland.
+
 For the unregistered bed, shift the perspective copy by the difference in bottom
 intersections between the local and level Snell rays. Keep the actual sampled distance
 for attenuation and the incident pixel for contact. Submerged bodies use their own
