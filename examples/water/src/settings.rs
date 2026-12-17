@@ -33,12 +33,15 @@ pub(crate) fn solar_time(
     })
 }
 
+/// Noon elevation in degrees on the inspection's equinox orbit.
+pub(crate) const NOON_ELEVATION: f32 = 60.0;
+
 pub(crate) fn place_sun(hour: f32, sky: &mut Sky) {
     // An equinox orbit with a 60-degree noon elevation, oriented along the
     // inspection's authored noon bearing. Positive hour angles are westward.
     let angle = (hour.rem_euclid(24.0) - 12.0) * (std::f32::consts::PI / 12.0);
     let (along, meridian) = angle.sin_cos();
-    let (up, across) = 60.0_f32.to_radians().sin_cos();
+    let (up, across) = NOON_ELEVATION.to_radians().sin_cos();
     sky.sun_elevation_degrees = (up * meridian).asin().to_degrees();
     sky.sun_azimuth_degrees =
         (sky.sun_azimuth_degrees + along.atan2(across * meridian).to_degrees()).rem_euclid(360.0);

@@ -4,6 +4,7 @@
 
 use super::{Scene, Selection, front_contribution};
 use crate::shore::Site;
+mod night;
 pub(crate) mod pass;
 mod survey;
 use std::{error::Error, str::FromStr, sync::Arc};
@@ -145,6 +146,9 @@ impl Passage {
             Event::Closing => 21600,
             Event::Lifting => 7200,
             Event::Ridge => 2700,
+            // The moving Sun observation continues for an extra
+            // hour to expose nightglow and stars behind cloud gaps.
+            Event::Streets | Event::Clear | Event::Overcast if self.solar => 9000,
             Event::Veil | Event::Streets | Event::Clear | Event::Overcast => 5400,
         }
     }
@@ -378,6 +382,14 @@ impl Passage {
         Ok((source, state))
     }
 
+    const fn coastal_reference(self) -> bool {
+        matches!(self.event, Event::Streets | Event::Clear | Event::Overcast)
+    }
+
+    // All three lighting references follow the same orbit and camera.
+    const COAST_AZIMUTH: f32 = 82.;
+    const NOON: f32 = Self::COAST_AZIMUTH - 90.;
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "bounded view angles and solar orbit"
@@ -391,7 +403,9 @@ impl Passage {
             Event::Closing => (55., 17., 23., 68., 9.2),
             Event::Ridge => (23., 14., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
-            Event::Streets | Event::Overcast | Event::Clear => (28., 18., 18., 82., 17.43),
+            Event::Streets | Event::Overcast | Event::Clear => {
+                (28., 18., 18., Self::COAST_AZIMUTH, 17.43)
+            }
         };
         let (pan, tilt) = if self.walk {
             let ease = |at: f64, over: f64| {
@@ -443,6 +457,11 @@ impl Passage {
             (shore.game, shore.report)
         } else {
             (pass::game(self)?, crate::SharedReport::default())
+        };
+        let game = if self.solar && self.coastal_reference() {
+            night::with_stars(game, Self::NOON)
+        } else {
+            game
         };
         let mut scene = Scene {
             game: game.with_nightglow(),

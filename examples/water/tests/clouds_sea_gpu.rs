@@ -30,7 +30,51 @@ fn sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport() {
     let changed_water = clear.as_chunks::<4>().0.iter().zip(cloudy.as_chunks::<4>().0)
         .skip(64 * 27).filter(|(clear, cloudy)| clear != cloudy).count();
     assert!(changed_water > 64, "weather must reach visible water");
+    // The same composition must also transport the direct sky before
+    // the foreground cloud, including emissive point sources at night.
+    check_starlight(&gpu);
 }
+}
+
+#[cfg(target_os = "macos")]
+fn check_starlight(gpu: &thrum_test_support::Gpu) {
+    use support::Fixture;
+    use water_scene::clouds::passage::Passage;
+    // Change only a single bright star on a known sight line above
+    // the sea. The control direction is below the opposite horizon.
+    let change = |name: &str| {
+        let take = name.parse::<Passage>().expect("night");
+        let [empty, lit] = [false, true].map(|above| {
+            let scene = take.build(true).expect("coast");
+            let star: &'static [[f32; 4]] = if above {
+                &[[0.48, 0.36, -0.8, 9.6e-6]]
+            } else {
+                &[[-0.48, -0.36, 0.8, 9.6e-6]]
+            };
+            let game = scene
+                .game
+                .with_stars(star, |_, _, _| glam::Mat3::IDENTITY.to_cols_array_2d());
+            let mut draw = Fixture::from_game(gpu, [160, 90], game, scene.report);
+            draw.frame_without_timings(0.);
+            draw.frame_without_timings(1. / 60.);
+            draw.image()
+        });
+        // Only the upper half sees the star. Ignore the water and
+        // tolerate a code of rounding on otherwise identical pixels.
+        empty
+            .iter()
+            .zip(&lit)
+            .take(4 * 160 * 45)
+            .map(|(a, b)| b.saturating_sub(*a))
+            .max()
+            .expect("visible sky pixels")
+    };
+    let clear = change("clear.solar.at8400");
+    let bank = change("overcast.solar.at8400");
+    assert!(
+        clear > 20 && bank <= 2,
+        "clear {clear}, under the deck {bank}"
+    );
 }
 
 #[cfg(target_os = "macos")]

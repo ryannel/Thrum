@@ -9,50 +9,36 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Next comparison across weather types
 
-All [eight passages](../../CAPTURE.md#weather-passages) and two lighting
-controls share the runner. Complete the [motion comparisons](DESIGN.md#what-counts-as-a-pass)
-for each control, second seed, walk and solar replay. Compare the [survey](DESIGN.md#measuring-the-passage)
-with sunlight, layer bounds and precipitation in the recordings. Check the
-rain under the isolated tower as its source contracts, the fine ice
-in the detached anvil, bands near
-the obscured Sun and the sharp change in light at the coast. Check the
-scale and spacing of the high cloudlets, the sparse middle clumps and the
-visibility of the solar disc through thin ice. Compare the [height
-profile](DESIGN.md#shadows-above-the-datum) with the survey on edges
-and gaps at low Sun angles. Compare the image meter with the survey
-through fog and rain, especially as the Sun sets. Recheck the distant bank and summit at sunset. Look for changes of
-gain, a rounded upper boundary and straight marine rolls. Compare the motion of the
-ridge lens edge with the much faster flow through the crest. Record
-missing capabilities before tuning. Compare [capture-off cadence](../../CAPTURE.md#weather-in-play)
-and timed passes separately. Repeat the rainy coast with the cloud
-contribution absent. Check the cost of the water surface and the
-effect of internal scale before attributing a miss to cloud sampling.
-These scenes alone cannot qualify
-the existing work packages.
+Record the [eight passages](../../CAPTURE.md#weather-passages) and two lighting
+controls on one revision. Review the [motion comparisons](DESIGN.md#what-counts-as-a-pass)
+with their [surveys](DESIGN.md#measuring-the-passage). Compare both targets, then
+the control, second seed, walk and changing Sun at matching weather ages.
+
+- Follow a turret through growth and collapse. Check for isolated columns,
+  blunt crowns, a hard edge on the detached anvil and simultaneous expiry of
+  the rain shaft.
+- Compare the apparent widths and drift of the two layers above the pass.
+  Look for repeating ice grains, a round dry edge, a lost solar disc,
+  an immobile lens and overly straight marine rolls.
+- Follow light from the cloud to the receiver. Compare the [shadow
+  profile](DESIGN.md#shadows-above-the-datum) with the observed bank and summit.
+  Check the image meter for steps at sunset and through clearing fog.
+  Inspect the stars as gaps open, overlap and close above the coast.
+- Measure [cadence and timed passes](../../CAPTURE.md#weather-in-play)
+  separately on Metal and Chrome. Bracket every setting at 2560 × 1440 with
+  cloud-off controls. Separate the water cost and compare internal scales.
 
 ## Weather-front delivery
 
-Qualify [fronts](DESIGN.md#a-storm-moving-across-the-valley) over land and sea. Inspect rain,
-rolling motion, shadow, reflections and breakup. Follow a continuous player turn from
-the clear sector under the shelf and out into broken cloud. Check play speed and
-accelerated weather separately. Follow the [shore walk](../../CAPTURE.md) on both targets
-and check the label and timestamps on each take. Compare the spatial and
-average air settings on the same route as the shadow crosses the ridge.
-Check the first drops at the eye against the approaching shaft. Follow them past
-the terrain and water at play speed and during a weather time lapse. Check for
-excess glare, trails in reconstruction and apparent rain in dry air. Resolve
-roofs and first-hit water and ground response through one physical source before
-using this front in a sheltered or wettable scene.
-Look back into the thinning anvil and
-through the high ice after passage. Check that sloping updrafts stay attached during growth
-and that the tallest cells develop at different times across the line. Compare distributed
-initiation with a local trigger. Look back at the detached anvil for round ends, gaps
-and abrupt expiry as the oldest ice falls out. Follow a fresh turret through the
-return flow and check for isolated columns and blunt crowns. Inspect the high wisps
-for repeating cellular shapes. Check that the brighter edges and the extra texture
-underneath read as flow in motion. Resolve broad white bands against the Sun and lost detail at night.
-Repeat the first 1080p cost samples at the showcase extent for every setting
-on Metal and Chrome with capture off. Keep the paired cloud-off controls.
+Qualify [fronts](DESIGN.md#a-storm-moving-across-the-valley) over land and sea.
+Check passage, shadow, reflection and breakup through a full turn at play speed.
+Compare distributed initiation with a local trigger. Repeat the
+[shore walk](../../CAPTURE.md) under spatial and average air at 1× and 60×,
+checking timestamps against the approaching shaft, shadows and first drops.
+Look for glare, bands near the Sun, lost detail at night, trails and rain in
+dry air. Resolve roofs and first-hit water and ground response through one
+physical source before using this front in a sheltered or wettable scene.
+Keep the work packages' qualification runs separate.
 
 ## Open for the human
 

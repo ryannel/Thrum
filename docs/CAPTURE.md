@@ -326,7 +326,10 @@ gives the inspection list. Choose `tower` (50 minutes at the lake),
 `ridge` (45 minutes on the high pass).
 `clear` and `overcast` keep the coastal lookout for the lighting references.
 Use `lifting.solar` to start 15 minutes before dawn and `streets.solar`
-to cross sunset and twilight.
+to cross sunset and twilight. The `streets.solar`, `clear.solar` and
+`overcast.solar` replays continue an extra hour to moonless night. Each
+lasts 150 seconds at 60×. Use `streets.solar.at8400.rate1` for a play-speed
+look at stars behind the moving clouds.
 
 The default is a fixed lookout at 60×, seed 33, with the Sun held.
 Append `.control` for the one change in the comparison table, `.seed39`
@@ -360,7 +363,10 @@ the named submissions file together.
 
 Use `python3 scripts/weather_battery.py --list` for the event recordings,
 controls, second seed, walks, solar replays and lighting references. The
-schedule comes from the same durations and forcing as the scenes. On a
+schedule comes from the same durations and forcing as the scenes.
+Use `--view night` for the late walk under broken cloud, `--view shade` for
+a play-speed look at the squall's shadow, and `--view shadow` for the
+accelerated last approach of rain across the high headland. On a
 clean revision run one or both targets. Select `--event` and `--view` as
 often as needed. Omit them for the whole battery. Under a shared device
 lease split long recordings into separate calls within the lease limit.

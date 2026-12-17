@@ -190,7 +190,7 @@ fn catalogue() -> Result<()> {
             let take = selector.parse::<Passage>()?;
             let weather = take.forcing().parameters;
             if f64::from(take.start()) + f64::from(seconds) * weather.time_scale
-                > f64::from(record.duration())
+                > f64::from(take.duration())
             {
                 return Err("comparison runs beyond the weather window".into());
             }
@@ -199,14 +199,22 @@ fn catalogue() -> Result<()> {
         };
         let full = record.duration() / 60;
         add("fixed", event.to_owned(), full)?;
-        add("solar", format!("{event}.solar"), full)?;
+        let solar = format!("{event}.solar");
+        let through_dusk = solar.parse::<Passage>()?.duration() / 60;
+        add("solar", solar, through_dusk)?;
         if walk > 0 {
             add("control", format!("{event}.control"), full)?;
             add("seed", format!("{event}.seed39"), full)?;
             add("walk", format!("{event}.at{walk}.walk"), 20)?;
         }
-        if event == "lifting" {
-            add("cold-dawn", format!("{event}.solar.control"), full)?;
+        // The fixed runs expose crossings too short to judge at 60×,
+        // as well as a moving sky best checked against a turning camera.
+        match event {
+            "lifting" => add("cold-dawn", format!("{event}.solar.control"), full)?,
+            "squall" => add("shade", format!("{event}.at758.rate1"), 20)?,
+            "closing" => add("shadow", format!("{event}.at19680"), 25)?,
+            "streets" => add("night", format!("{event}.solar.at8400.walk"), 20)?,
+            _ => {}
         }
     }
     serde_json::to_writer(std::io::stdout().lock(), &list)?;

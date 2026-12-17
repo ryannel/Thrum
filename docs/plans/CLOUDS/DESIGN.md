@@ -1054,6 +1054,18 @@ without heating. The fixed 60× recording and the 1× walk have different
 water histories. Compare weather at the same age and water across the
 two targets on the same route.
 
+The coastal deck and both lighting references share a 150-minute
+equinox sunset. The sky kit takes a fixed [equatorial catalogue](../../../crates/thrum-app/src/sky/harvard-1908.provenance.json)
+and a rotation for the current atmospheric view. Use the actual light
+direction as zero right ascension. The noon bearing and elevation give
+a fixed pole normal to the solar orbit. A cross product gives the other
+equatorial axis. Turning the camera or seeking does not move that pole.
+The stellar directions and illuminances occupy 6,632 × 16 bytes before
+renderer preparation. The scene decodes them at compile time. The
+existing star pass places the points behind clouds and solid objects.
+Keep their response to twilight and obscuration in the lighting,
+atmosphere and exposure paths. There is no lunar source in this test.
+
 The [capture-off comparison](../../CAPTURE.md#weather-in-play) runs at
 play speed. On Metal the elapsed clock requests up to 120 views each
 second. Separate a missed clock slot from a call that found no free

@@ -50,6 +50,8 @@ use std::time::Instant;
 use thrum_asset_gpu::MaterialOutcome;
 pub use thrum_asset_gpu::{AnimationSample, CookedMaterial, MeshPlacement, SkinnedPlacement};
 use thrum_asset_gpu::{CookedAssets, CookedConfig, CookedStats, MaterialHook, MaterialReadError};
+mod catalogue;
+pub use catalogue::HARVARD_1908;
 mod scene_controls;
 pub use scene_controls::SceneControls;
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -530,6 +532,7 @@ enum OverlayAir {
 #[derive(Debug)]
 pub struct SkyScene {
     sky: Sky,
+    stars: Option<Stars>,
     presentation_sky: Option<PresentationSky>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     render_control: Option<(f32, RenderControlUpdate)>,
@@ -542,6 +545,20 @@ pub struct SkyScene {
     overcast: bool,
     reconstruction: Reconstruction,
     overlay: DisplayOverlay,
+}
+
+type StarBasis = dyn Fn(SourceTick, f32, [f32; 3]) -> [[f32; 3]; 3] + Send;
+struct Stars {
+    catalogue: &'static [[f32; 4]],
+    basis: Box<StarBasis>,
+}
+
+impl std::fmt::Debug for Stars {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Stars")
+            .field("count", &self.catalogue.len())
+            .finish_non_exhaustive()
+    }
 }
 
 type SampleSky = dyn Fn(SourceTick, f32, &mut Sky) + Send;
@@ -662,6 +679,14 @@ impl SceneSource<SourceTick> for SkyScene {
         } else {
             self.overlay
         });
+        let view = match (&self.stars, lighting) {
+            (Some(stars), FrameLighting::Atmosphere(air)) => {
+                let basis = (stars.basis)(source, alpha, air.toward_sun());
+                view.with_celestial_basis(basis)?
+                    .with_celestial_epoch(sky.camera_epoch)
+            }
+            _ => view,
+        };
         Ok(SceneFrame { view, lighting })
     }
 }
@@ -749,6 +774,7 @@ enum SkySampling {
 
 /// A still scene under the sky, hosted by the app shell. See the [module](self) example.
 pub struct SkyGame {
+    stars: Option<Stars>,
     tick_duration: Option<Duration>,
     fixed_update: Option<FixedUpdate>,
     presentation_sky: Option<PresentationSky>,
@@ -804,6 +830,24 @@ impl SkyGame {
     #[must_use]
     pub fn with_nightglow(mut self) -> Self {
         self.nightglow = true;
+        self
+    }
+
+    /// Set immutable equatorial star directions with perpendicular incident
+    /// illuminance in lux in the fourth lane. At each atmospheric view
+    /// `basis` gets the same endpoint, interpolation fraction and direction
+    /// to the Sun as the lighting. Return a proper equatorial-to-world
+    /// rotation in columns. Invalid rotations fail the view.
+    #[must_use]
+    pub fn with_stars(
+        mut self,
+        catalogue: &'static [[f32; 4]],
+        basis: impl Fn(SourceTick, f32, [f32; 3]) -> [[f32; 3]; 3] + Send + 'static,
+    ) -> Self {
+        self.stars = Some(Stars {
+            catalogue,
+            basis: Box::new(basis),
+        });
         self
     }
 
@@ -874,6 +918,7 @@ impl SkyGame {
         #[cfg(not(any(test, target_os = "macos", target_arch = "wasm32")))]
         drop((controls, camera, update));
         Self {
+            stars: None,
             tick_duration: None,
             fixed_update: None,
             presentation_sky: None,
@@ -1595,6 +1640,7 @@ impl SkyGame {
         });
         let world = self.take_world();
         let mut scene = ground_scene(self.ground, &self.local_lights)?;
+        scene.star_catalogue = self.stars.as_ref().map(|stars| stars.catalogue);
         scene.sky_overlay = self.sky_overlay.is_some();
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
         scene.wetness.clone_from(&self.wetness);
@@ -1613,6 +1659,7 @@ impl SkyGame {
             world,
             SkyScene {
                 sky: self.sky,
+                stars: self.stars.take(),
                 presentation_sky: self.presentation_sky.take(),
                 render_control,
                 scene_controls,

@@ -130,7 +130,7 @@ def main():
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     for case in cases:
         for target in targets:
-            job = argparse.Namespace(**case, target=target, fps=30 if case['view'] == 'walk' else args.fps,
+            job = argparse.Namespace(**case, target=target, fps=30 if case['passage'].endswith('.walk') else args.fps,
                                      full=args.full, off=False, quality=args.quality)
             job.output = args.output.resolve() / job.passage / target
             if not args.verify and not job.output.exists():

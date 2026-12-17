@@ -292,6 +292,38 @@ fn the_downwind_lens_holds_while_air_flows_through_and_the_cap_drives_off_first(
 }
 
 #[test]
+fn the_coast_runs_into_night_around_a_single_fixed_pole() {
+    use glam::{Mat3, Vec3};
+    for name in ["clear", "overcast", "streets"] {
+        let take = format!("{name}.solar").parse::<Passage>().unwrap();
+        assert_eq!(take.duration(), 9000);
+        let survey = take.survey().unwrap();
+        let rotation = |tick| {
+            let sun = survey.sky(tick, 0.).toward_sun();
+            let columns = super::night::basis(Passage::NOON, sun);
+            assert_eq!(columns[0], sun);
+            let matrix = Mat3::from_cols_array_2d(&columns);
+            assert!((matrix.transpose() * matrix).abs_diff_eq(Mat3::IDENTITY, 1e-5));
+            assert!(matrix.determinant() > 0.);
+            matrix
+        };
+        let start = rotation(0);
+        let end = rotation(9000);
+        assert!(start.x_axis.y > 0.);
+        assert!(end.x_axis.y < (-18.0_f32).to_radians().sin());
+        assert_eq!(start.z_axis, end.z_axis);
+        let travelled = Vec3::angle_between(start.x_axis, end.x_axis);
+        assert!((travelled - 37.5_f32.to_radians()).abs() < 1e-5);
+        let later = format!("{name}.solar.at9000")
+            .parse::<Passage>()
+            .unwrap()
+            .survey()
+            .unwrap();
+        assert_eq!(survey.sky(9000, 0.), later.sky(0, 0.));
+    }
+}
+
+#[test]
 fn the_survey_turns_the_camera_and_follows_the_sun_without_moving_the_air() {
     for name in ["squall", "lifting", "ridge"] {
         let here = |tag: &str| format!("{name}{tag}").parse::<Passage>().unwrap();

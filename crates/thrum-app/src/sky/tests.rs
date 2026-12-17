@@ -200,13 +200,23 @@ fn undrawable_skies_are_refused_by_field() {
 #[test]
 fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
     use super::{DisplayOverlay, FrameLighting, Reconstruction, STILL, SceneSource, SkyScene};
-    let game =
-        SkyGame::new(Controls::new(), CAMERA, |_, _| {}).with_endpoint_sky(|source, phase, sky| {
+    let game = SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+        .with_endpoint_sky(|source, phase, sky| {
             assert_eq!(source.tick, 8);
             sky.camera.position[1] += phase;
             sky.sun_azimuth_degrees += 90.0;
+        })
+        .with_stars(&[[1., 0., 0., 1e-6]], |source, phase, sun| {
+            assert_eq!(source.tick, 8);
+            if phase >= 1. {
+                assert!(close(sun, [0., 1., 0.]));
+            } else {
+                assert!(close(sun, [1., 0., 0.]));
+            }
+            [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
         });
     let scene = SkyScene {
+        stars: game.stars,
         sky: sky(0.0, 0.0),
         presentation_sky: game.presentation_sky,
         render_control: None,
