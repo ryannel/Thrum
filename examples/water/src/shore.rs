@@ -139,6 +139,13 @@ impl RideLine {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+struct Aim {
+    pan: f32,
+    tilt: f32,
+    follow_sky: bool,
+}
+
 #[derive(Clone, Copy)]
 struct Walk {
     line: Option<RideLine>,
@@ -149,8 +156,7 @@ struct Walk {
     shoreward: f64,
     lead: f64,
     eye: f64,
-    pan: f32,
-    tilt: f32,
+    aim: Aim,
     flood: bool,
     supply: f64,
     seconds: f64,
@@ -179,16 +185,15 @@ impl Walk {
             shoreward: 0.0,
             lead: 0.0,
             eye: 1.52,
-            pan: 0.0,
-            tilt: 0.0,
+            aim: Aim::default(),
             flood: true,
             supply: 4.0,
             seconds: 0.0,
         }
     }
 
-    fn point(self, site: Site) -> [f64; 2] {
-        let p = if self.play {
+    fn fraction(self, site: Site) -> f64 {
+        if self.play {
             let duration =
                 if matches!(site, Site::Valley(_)) && matches!(self.route, Traverse::Along) {
                     56.
@@ -198,7 +203,34 @@ impl Walk {
             (self.seconds / duration).clamp(0.0, 1.0)
         } else {
             self.progress
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "unit interval for camera angles"
+    )]
+    fn look(self, site: Site) -> [f32; 2] {
+        if !self.aim.follow_sky {
+            return [self.aim.pan, self.aim.tilt];
+        }
+        // Follow the same walk and sight line at every weather speed.
+        // Manual turn and tilt stay live as offsets from the moving aim.
+        let progress = self.fraction(site) as f32;
+        let turn = |from: f32, to: f32| {
+            let t = ((progress - from) / (to - from)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
         };
+        let pan = 21.0 + 12.0 * turn(0.0, 0.32) - 74.0 * turn(0.4, 0.99);
+        let tilt = 17.0 + 14.0 * turn(0.08, 0.47) - 20.0 * turn(0.57, 0.98);
+        [
+            self.aim.pan + pan,
+            (self.aim.tilt + tilt).clamp(-70.0, 70.0),
+        ]
+    }
+
+    fn point(self, site: Site) -> [f64; 2] {
+        let p = self.fraction(site);
         if matches!(self.route, Traverse::Across) {
             let z = 5.0 - 6.0 * p;
             let length = if site.river() {
@@ -292,7 +324,7 @@ impl Walk {
     fn camera(self, site: Site, bed: &Bed, clearance: &crate::floating::Clearance) -> Camera {
         if site.reef() {
             let mut eye = self.reef_camera();
-            crate::island::pan_camera(&mut eye, self.pan, self.tilt);
+            crate::island::pan_camera(&mut eye, self.aim.pan, self.aim.tilt);
             return eye;
         }
         let [x, z] = self.point(site);
@@ -334,7 +366,8 @@ impl Walk {
             [x as f32 + dx, eye - 0.204, z as f32 + dz],
             59.0,
         );
-        crate::island::pan_camera(&mut camera, self.pan, self.tilt);
+        let [pan, tilt] = self.look(site);
+        crate::island::pan_camera(&mut camera, pan, tilt);
         camera
     }
 }
@@ -584,6 +617,9 @@ fn walk_controls(
         })
         .add()?;
     let solar = crate::settings::solar_time(panel)?;
+    let watch = matches!(site, Site::River | Site::Lake | Site::Sea)
+        .then(|| panel.toggle("walk.watch", "Look up and follow the sky", false))
+        .transpose()?;
     Ok(move |c: &Controls, sky: &mut thrum_app::sky::Sky| {
         if let Some(control) = &depth {
             control.apply(c);
@@ -604,8 +640,11 @@ fn walk_controls(
             walk.shoreward = f64::from(c.get(shoreward));
             walk.lead = f64::from(c.get(lead));
         }
-        walk.pan = c.get(pan);
-        walk.tilt = c.get(tilt);
+        walk.aim = Aim {
+            pan: c.get(pan),
+            tilt: c.get(tilt),
+            follow_sky: watch.is_some_and(|id| c.is_on(id)),
+        };
         walk.flood = flood.is_some_and(|id| c.is_on(id));
         walk.supply = inflow.map_or(0.0, |id| f64::from(c.get(id)));
         sky.sun_elevation_degrees = c.get(sun);

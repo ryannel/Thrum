@@ -3605,6 +3605,7 @@ water-scene	shore::film::tests::film_tracks_the_graded_reach_and_dries_on_fixed_
 water-scene	shore::stride::tests::only_a_moving_foot_crossing_the_water_can_start_a_splash	cpu	workspace	examples/water/src/shore/stride.rs
 water-scene	shore::tests::each_walk_builds_with_the_shipping_water_profile	cpu	workspace	examples/water/src/shore/tests.rs
 water-scene	shore::tests::shoaling_opens_an_air_column_and_support_stays_on_the_roof	cpu	workspace	examples/water/src/shore/tests.rs
+water-scene	shore::tests::sky_turn_follows_walk_progress_with_manual_aim	cpu	workspace	examples/water/src/shore/tests.rs
 thrum-river-model::it	samples::closing_the_spring_leaves_water_on_both_sides_of_a_sill	cpu	workspace	crates/thrum-river-model/tests/samples.rs
 thrum-water::interaction_gpu	a_uniform_current_advects_the_ring_and_source_sum_matches_the_beach	device	workspace	crates/thrum-water/tests/interaction_gpu.rs
 thrum-water::it	map_gpu::continuous_map_matches_the_cpu_at_scattered_points_and_shores_and_stage_ramp	device	workspace	crates/thrum-water/tests/map_gpu.rs

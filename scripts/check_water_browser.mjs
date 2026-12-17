@@ -58,7 +58,18 @@ if (shore) {
   if (walk && dock) throw Error('select one water scene');
   if (walk && !['river','lake','sea','reef'].includes(walk)) throw Error('unknown walk site');
   if (dock && !['boat','barrel'].includes(dock)) throw Error('unknown dock site');
-  if (!['','along','cross','outside','ride','play','full','dock'].includes(itinerary)) throw Error('unknown shore route');
+  if (!['','along','cross','outside','ride','play','full','dock','weather'].includes(itinerary)) throw Error('unknown shore route');
+  if (itinerary === 'weather') {
+    if (!['lake','sea','river'].includes(walk)) throw Error('weather needs a lake, sea or river walk');
+    const start = process.env.THRUM_WATER_FRONT_TIME ?? '320';
+    const rate = process.env.THRUM_WATER_WEATHER_SPEED ?? '1';
+    if (process.env.THRUM_WATER_CLOUDS !== 'front' || !/^\d+$/.test(start) || Number(start) > 65535 ||
+        !['1','8','60'].includes(rate) || process.env.THRUM_WATER_CLOUD_CONTROL !== undefined)
+      throw Error('weather needs front clouds, an initial age in seconds and a supported rate');
+    shoreQuery.set('clouds','front');
+    shoreQuery.set('front-time',start);
+    shoreQuery.set('weather-speed',rate);
+  }
   shoreQuery.set(walk ? 'walk' : 'dock', walk || dock);
   shoreQuery.set('quality', process.env.THRUM_WATER_QUALITY || 'high');
   if (process.env.THRUM_WATER_SAMPLING) shoreQuery.set('sampling',process.env.THRUM_WATER_SAMPLING);
@@ -2605,7 +2616,8 @@ try {
       now=await evaluate(`(()=>{const t=performance.now();game.set_paused(true,t);game.set_paused(false,t);return t})()`);
     }
     if(shore){
-      const params=['cross','ride'].includes(itinerary) ? {'walk.across':true} :
+      const params=itinerary==='weather' ? JSON.parse(await fs.readFile(new URL('../examples/water/front-walk.params.json', import.meta.url),'utf8')) :
+        ['cross','ride'].includes(itinerary) ? {'walk.across':true} :
         ['full','play'].includes(itinerary) ? {'river.depth':itinerary} : {};
       const refusal=await evaluate(`game.apply_params(${JSON.stringify(JSON.stringify(params))})`);
       assert(!refusal,refusal);
@@ -2617,6 +2629,7 @@ try {
       const status=await evaluate('game.report()');
       assert(/^Cooked generation [0-9]+ drawn/.test(status),status);
       result.shore={scene:walk||dock,itinerary,params,quality:shoreQuery.get('quality')};
+      if(itinerary==='weather') result.weather={front_time:Number(shoreQuery.get('front-time')),weather_speed:Number(shoreQuery.get('weather-speed')),params};
       if(dock)await evaluate('globalThis.__dockReadings=[]');
     }
     if(shoreWalk){

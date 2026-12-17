@@ -2,6 +2,49 @@ use super::{Site, bed};
 use thrum_water_model::{Sheet, SurfProfile, SurfSheet, highest_triangle};
 
 #[test]
+fn sky_turn_follows_walk_progress_with_manual_aim() {
+    let mut walk = super::Walk::new();
+    walk.aim.pan = 4.;
+    walk.aim.tilt = -2.;
+    assert_eq!(
+        walk.look(Site::Lake).map(f32::to_bits),
+        [4.0, -2.0].map(f32::to_bits)
+    );
+    walk.aim.follow_sky = true;
+    let mut previous = walk.look(Site::Lake);
+    for step in 0..=1080 {
+        walk.seconds = f64::from(step) / 60.;
+        let eye = walk.look(Site::Lake);
+        for axis in 0..2 {
+            assert!((eye[axis] - previous[axis]).abs() < 0.18);
+        }
+        previous = eye;
+        let paused = super::Walk {
+            seconds: 0.,
+            play: false,
+            progress: walk.seconds / 18.,
+            ..walk
+        };
+        assert_eq!(
+            eye.map(f32::to_bits),
+            paused.look(Site::Lake).map(f32::to_bits)
+        );
+        let mut ordinary = walk;
+        ordinary.aim.follow_sky = false;
+        assert_eq!(
+            walk.point(Site::Lake).map(f64::to_bits),
+            ordinary.point(Site::Lake).map(f64::to_bits)
+        );
+    }
+    assert_eq!(previous.map(f32::to_bits), [-37., 9.].map(f32::to_bits));
+    walk.seconds = 80.;
+    assert_eq!(
+        walk.look(Site::Sea).map(f32::to_bits),
+        previous.map(f32::to_bits)
+    );
+}
+
+#[test]
 fn each_walk_builds_with_the_shipping_water_profile() {
     // The full river walk is built in the discharge and storage test so its
     // first run cooks the reach just once.

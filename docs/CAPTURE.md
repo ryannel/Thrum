@@ -317,6 +317,23 @@ The trade wind is shared with the sea. The weather clock alone accelerates. It s
 `THRUM_WATER_CLOUD_SUN=low` for the low Sun. The pitch control allows a look up
 through the approaching bank. The sea simulation, wave clock and floating bodies are unchanged.
 
+For a continuous walk at the water's edge with a turn towards the incoming front, use
+
+```sh
+THRUM_WATER_WALK=lake THRUM_WATER_CLOUDS=front THRUM_WATER_FRONT_TIME=420 \
+  THRUM_WATER_WEATHER_SPEED=60 THRUM_PARAMS=examples/water/front-walk.params.json \
+  ./dev scene examples/water
+```
+
+On the web page use `?walk=lake&clouds=front&front-time=420&weather-speed=60&params=front-walk.params.json`.
+Replace `lake` with `sea` or `river` to change the shore. Turn and Tilt remain
+live. Switch off Walk and scrub Position to inspect any point in the turn.
+Walking takes 18 seconds at every speed. Use 1× to judge ordinary motion and 60×
+to watch the front arrive and leave. In the Mac and Chrome realtime water
+captures set `THRUM_WATER_ROUTE=weather` with the same four water variables.
+Both drivers apply the scene's parameter file and record its values, starting
+weather age and clock rate.
+
 On Mac set `THRUM_CLOUD_FRONT_QUALITY` to 0, 1 or 2. In Chrome captures select
 `--clouds front` and set `front_quality` in the view. Inspect the submitted trace extent,
 profile, parcel count and upload bytes in `runtime.json`. For capture-off timings, repeat

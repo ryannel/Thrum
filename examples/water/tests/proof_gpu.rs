@@ -125,13 +125,16 @@ fn whitewater() -> bool {
 }
 
 #[cfg(target_os = "macos")]
+fn walk_clouds() -> Option<water_scene::clouds::Selection> {
+    water_scene::clouds::Selection::from_variables(|key| std::env::var(key).ok())
+        .filter(|_| std::env::var_os("THRUM_WATER_CLOUD_CONTROL").is_none())
+}
+
+#[cfg(target_os = "macos")]
 fn proof_game(water: bool) -> (thrum_app::sky::SkyGame, water_scene::SharedReport) {
     match settings() {
         Settings::Walk { site, temporal } => {
-            let clouds =
-                water_scene::clouds::Selection::from_variables(|key| std::env::var(key).ok())
-                    .filter(|_| std::env::var_os("THRUM_WATER_CLOUD_CONTROL").is_none());
-            water_scene::shore::build(site, temporal, Some(&support::river_store()), clouds)
+            water_scene::shore::build(site, temporal, Some(&support::river_store()), walk_clouds())
                 .expect("water walk")
         }
         Settings::Dock { boat } => water_scene::floating::dock::build(boat).expect("dock"),
