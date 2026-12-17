@@ -331,12 +331,24 @@ pub(crate) fn messages(command: &mut Command) -> Result<Vec<Value>> {
             .iter()
             .filter_map(|message| message["message"]["rendered"].as_str())
             .collect();
-        return Err(if rendered.is_empty() {
+        let message = if rendered.is_empty() {
             String::from_utf8_lossy(&output.stderr).into_owned()
         } else {
             rendered
+        };
+        if message.trim().is_empty() {
+            let action = command
+                .get_args()
+                .next()
+                .unwrap_or_default()
+                .to_string_lossy();
+            return Err(format!(
+                "cargo {action} failed without diagnostics ({})",
+                output.status
+            )
+            .into());
         }
-        .into());
+        return Err(message.into());
     }
     Ok(messages)
 }

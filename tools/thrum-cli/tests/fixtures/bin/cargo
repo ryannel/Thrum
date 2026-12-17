@@ -9,6 +9,9 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
     case "$1" in
         rustc|build)
             if [ "$1" = build ]; then
+                if [ -f "$THRUM_FIXTURE/silent-build" ]; then
+                    exit 51
+                fi
                 test -z "$THRUM_CHECKED_RULES_DIGEST" || exit 47
                 test -z "$THRUM_SDK_CONTENT_JSON" || exit 48
                 test "$THRUM_DEV_GAME_ENTRY" = "$THRUM_FIXTURE" || exit 49

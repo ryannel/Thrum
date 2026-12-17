@@ -635,17 +635,50 @@ fn published_pixels(agent: &mut Agent) {
 }
 
 #[cfg(target_os = "macos")]
+fn use_test_host(dir: &Path) {
+    let save =
+        |name: &str, text: &str| fs::write(dir.join(name), text).expect("write host fixture");
+    save("use-test-host", "");
+    let metadata = fs::read(dir.join("metadata.json")).expect("read Cargo fixture");
+    let mut graph: Value = serde_json::from_slice(&metadata).expect("decode Cargo fixture");
+    graph["packages"][0]["dependencies"] =
+        json!([{"name":env!("THRUM_SDK_PACKAGE"),"rename":"thrum","kind":null}]);
+    save("src/main.rs", "fn main() {}");
+    graph["packages"][0]["targets"]
+        .as_array_mut()
+        .expect("targets in game fixture")
+        .push(json!({"name":"game","kind":["bin"],"src_path":dir.join("src/main.rs")}));
+    save("metadata.json", &format!("{graph}\n"));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn saved_trace_names_the_failed_build_even_without_cargo_output() {
+    let mut agent = Agent::new();
+    let dir = &agent.game.0;
+    use_test_host(dir);
+    fs::write(dir.join("silent-build"), "").unwrap();
+    fs::write(dir.join("voyage.thrum-rec"), "").unwrap();
+    let result = agent.call(
+        "trace_input",
+        &json!({"tick":1,"recording":"voyage.thrum-rec"}),
+    );
+    assert_eq!(agent.count("build"), 1, "{result}");
+    assert_eq!(result["error_code"], "T0902", "{result}");
+    let message = result["error"].as_str().expect("build diagnostic");
+    assert!(
+        message.contains("cargo build") && message.contains("51"),
+        "{result}"
+    );
+}
+
+#[cfg(target_os = "macos")]
 #[test]
 fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
     let mut agent = Agent::new();
     let dir = agent.game.0.clone();
     let save = |name: &str, text: &str| fs::write(dir.join(name), text).unwrap();
-    save("use-test-host", "");
-    let mut graph: Value =
-        serde_json::from_slice(&fs::read(dir.join("metadata.json")).unwrap()).unwrap();
-    graph["packages"][0]["dependencies"] =
-        json!([{"name":env!("THRUM_SDK_PACKAGE"),"rename":"thrum","kind":null}]);
-    save("metadata.json", &format!("{graph}\n"));
+    use_test_host(&dir);
     fs::create_dir(dir.join("assets/content")).unwrap();
     save("assets/content/tide.ron", "Tide(height:1)");
     save(

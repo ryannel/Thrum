@@ -34,8 +34,30 @@ pub(crate) struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
+    fn cargo_command(&self) -> Command {
+        // The prepared PATH starts with the selected compiler's directory.
+        // On macOS an overridden PATH plus a bare program forces std to fork.
+        // A replay hit a libnotify abort in that child before exec. Supplying
+        // the same executable by absolute path lets std use posix_spawn.
+        #[cfg(target_os = "macos")]
+        if let Some(path) = &self.path
+            && let Some(bin) = std::env::split_paths(path).next()
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let cargo = bin.join("cargo");
+            if cargo.is_absolute()
+                && cargo
+                    .metadata()
+                    .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+            {
+                return Command::new(cargo);
+            }
+        }
+        Command::new("cargo")
+    }
+
     pub(crate) fn command(&self, subcommand: &str) -> Command {
-        let mut command = Command::new("cargo");
+        let mut command = self.cargo_command();
         command
             .current_dir(self.directory)
             .arg(subcommand)
