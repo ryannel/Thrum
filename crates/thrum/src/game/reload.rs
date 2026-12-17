@@ -138,6 +138,11 @@ impl WorldShape {
                 self.capacity, rebuilt.capacity
             ));
         }
+        // A prefab declaration can add or remove engine-owned columns
+        // such as Origin. Name the declaration the author can change.
+        if let Some(reason) = compare_prefabs(&self.prefabs, &rebuilt.prefabs) {
+            return Err(reason);
+        }
         if let Some(reason) = compare_named("component", &self.components, &rebuilt.components) {
             return Err(reason);
         }
@@ -145,9 +150,6 @@ impl WorldShape {
             return Err(reason);
         }
         if let Some(reason) = compare_scenes(&self.scenes, &rebuilt.scenes) {
-            return Err(reason);
-        }
-        if let Some(reason) = compare_prefabs(&self.prefabs, &rebuilt.prefabs) {
             return Err(reason);
         }
         Ok(())
@@ -614,5 +616,34 @@ impl Game {
             .take()
             .expect("reload entry records outcome");
         Ok((game, outcome))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::prelude::*;
+
+    #[test]
+    fn removing_the_last_prefab_names_the_game_declaration() -> Result {
+        let after = Game::new("Harbour")
+            .scene(|_: &mut Scene| {})
+            .test()?
+            .world_shape();
+        // These disappear together. Origin is an internal column introduced
+        // by the first prefab, absent from the game's own source.
+        let mut before = after.clone();
+        before.components.push(super::NamedSchema {
+            name: "thrum::prefab::Origin".into(),
+            schema: 1,
+        });
+        before.prefabs.push(super::PrefabShape {
+            name: "buoy".into(),
+            key: 2,
+        });
+        assert_eq!(
+            before.compare(&after),
+            Err("prefab buoy was removed".into())
+        );
+        Ok(())
     }
 }

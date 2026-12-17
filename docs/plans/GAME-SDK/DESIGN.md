@@ -8975,6 +8975,9 @@ stay intact across four rungs:
    one-way flags. Compare these against the candidate during image decoding, before installation.
    Cosmetic glyphs, unloaded maps and tuning leave this check unchanged. The field is optional on
    older images and does not change the D1 encoding of the world.
+   Removing a game's last prefab also removed the engine's `Origin` column. The original
+   diagnostic named that column, which was absent from the game source. Check prefab names
+   before component columns so the scene-entry reason identifies the declaration that changed.
 5. **Shader hooks in `crates/thrum`.** A game declares `pub const TINT: ShaderAsset = ShaderAsset::new("tint");`
    (resolving `assets/tint.wgsl` in the catalog) and attaches `scene.shader(art::TINT)`. In 2D scenes (built in
    WP90), the file defines `fn shade_sprite(sample: SpriteSample) -> vec4<f32>` over
