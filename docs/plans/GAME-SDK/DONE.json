@@ -2033,7 +2033,7 @@
     {
       "id": "WP92",
       "name": "An agent traces an input from thrum trace and thrum mcp with submitted pixel diffs on Mac and Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "Talos agent query ergonomics over Thrum's D1 replay, dev_read and T2 capture: one CLI command or MCP tool call answers where an input went at any tick of a saved recording or live dev session, pairing causal UI/rule/world diffs with exact T - 1 vs T submitted pixel diffs on Mac Metal and Chrome WebGPU without duplicating the inspector.",
       "items": [
         {
@@ -2043,8 +2043,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "CLI, live MCP, refusal, surface and template guards passed. .orchestrate/evidence/GAME-SDK/WP92/ contains window/highlight-cli.log, window/highlight-gate.log and README.md. The accepted and long folders cover live access after reload and refused saves, both history rotations and a retained range ending at tick 9303.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP92-review.md"
         },
         {
           "id": "WP92.2",
@@ -2055,8 +2055,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "Offscreen Metal submitted two frames for each CLI and MCP case, including a swallowed click, hidden Ammo write, movement and button activation. .orchestrate/evidence/GAME-SDK/WP92/mac-trace.log records independent pixel checks and frames.md links the reports and images.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP92-review.md"
         },
         {
           "id": "WP92.3",
@@ -2067,8 +2067,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": "Hardware Chrome WebGPU matched Metal for stage 1 routing, stage 2 changes, committed digests and both PNGs of each query. .orchestrate/evidence/GAME-SDK/WP92/chrome-trace.log and window/cross-device.log compare the 960 \u00d7 540 and 1600 \u00d7 900 recordings across devices.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP92-review.md"
         }
       ],
       "failed_reviews": 0,
