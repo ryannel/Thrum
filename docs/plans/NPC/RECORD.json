@@ -604,7 +604,58 @@
     },
     "WP6": {
       "definitions": "ac7b98914f7db8d3d972d11a90867ff8a36d442a6becbbbec80066a4ac2c43b2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "b2ac75727e58a1f48a025651a383737f62e2d2cd",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "fail",
+            "WP6.3": "fail",
+            "WP6.4": "pass",
+            "WP6.5": "pass",
+            "WP6.6": "pass",
+            "WP6.7": "fail",
+            "WP6.8": "pass",
+            "WP6.9": "pass"
+          },
+          "findings": [
+            {
+              "name": "Second fall into Dormant reuses stale itinerary cursor and adopted route",
+              "item": "WP6.2",
+              "repeat": false
+            },
+            {
+              "name": "Go-to after an earlier Dormant spell follows the old adopted route",
+              "item": "WP6.7",
+              "repeat": false
+            },
+            {
+              "name": "Range woken-at-itinerary-place witness compares the place with its own cursor",
+              "item": "WP6.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails. The tier pass, kernel gating, events, clock waits and cost record work as stated, and every check passes, but a character that has been Dormant once keeps its old itinerary state the next time it falls Dormant. It resumes from where its cursor stopped when it woke, not from where it is now, so the pass teleports it, and a host path given at the second fall is ignored. The range's \"woken at the place its itinerary gives\" witness can't catch this, because it compares the place with the cursor that produced it.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "medium",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 126124,
+            "cached": 3116941,
+            "output": 22083,
+            "cost_usd": 2.07376,
+            "turns": 1
+          },
+          "at": "2026-12-17T19:06:54Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Fold the third game-AI dogfood round into the NAVIGATION, NPC, ANIMATION and GAME-SDK designs and plans. The owner has s",

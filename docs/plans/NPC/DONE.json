@@ -1622,7 +1622,7 @@
     {
       "id": "WP6",
       "name": "Thousands of characters live across a large level, with effort spent near the players and the cost on record",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Correctness, not a look: a character's tier is world state that every device agrees on, each tier runs what the design's table says and no more, and the game's own code is the same in every tier.",
       "items": [
         {
@@ -1644,8 +1644,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "451829a67: 5 tiers:: tests pass (.orchestrate/evidence/NPC/WP6/WP6.1.log): radii with two moving POIs, hysteresis, omitted tiers, no-POI fallback, kept-awake & made-dormant limits, world-state encode/decode, and 1-vs-many worker parity.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.2",
@@ -1672,10 +1672,10 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "451829a67: 4 tier_work:: tests pass (.orchestrate/evidence/NPC/WP6/WP6.2.log): per-tier kernel counts, Reduced/Far/Dormant caps & intervals, arithmetic itineraries matching tick-by-tick stepping, adopted path on falling Dormant, coarse DormantGrid queries, waking events, and equal elapsed-tick need growth across all four tiers. Ask answered in .orchestrate/evidence/NPC/WP6/notes.md.",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.3",
@@ -1701,10 +1701,10 @@
             "scripts/simulator_lifecycle.py"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "451829a67: 3 range:: tests and Mac release+debug (straight, rewind, parallel) reproduce all 160 retained digests (timeline_sha256 2138de07c574ea4c799cc4b6530929930755c105b9cafd9d697a2ae8792e0e92) with all witnesses met (216 chars, all 4 tiers, 256 nearer, 257 farther, 131 POI wakes at itinerary place with 0 mismatch, sleeper rule wake, 53 kept-awake scorings beyond far, 1716 vs 34560 steering runs, 4 prevented tier changes on rewind) and earlier traces unchanged (.orchestrate/evidence/NPC/WP6/WP6.3.log).",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.4",
@@ -1732,8 +1732,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": "451829a67: Chrome Wasm release reproduces all 160 retained range digests bit for bit (rewind & straight, timeline_sha256 2138de07c574ea4c799cc4b6530929930755c105b9cafd9d697a2ae8792e0e92) (.orchestrate/evidence/NPC/WP6/WP6.4.log).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.5",
@@ -1761,8 +1761,8 @@
           "target": "ios-sim",
           "builder_result": "pass",
           "evidence": "451829a67: iPhone simulator release reproduces all 160 retained range digests bit for bit (rewind & straight, function only, timeline_sha256 2138de07c574ea4c799cc4b6530929930755c105b9cafd9d697a2ae8792e0e92) (.orchestrate/evidence/NPC/WP6/WP6.5.log).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.6",
@@ -1784,8 +1784,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "451829a67: two clean Mac release runs recorded in .orchestrate/evidence/NPC/WP6/costs.json (2,000 3D and 10,000 2D, full vs tiered, 1 vs all performance cores, split by all 6 kernels with tier counts, kernel runs, rays cast, revision and load); costs --check passes (.orchestrate/evidence/NPC/WP6/WP6.6.log).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.7",
@@ -1804,10 +1804,10 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": "451829a67: 3 tier_routines:: tests pass (.orchestrate/evidence/NPC/WP6/WP6.7.log): Full/Reduced/Far routine step cadence & elapsed ticks, Dormant paused, expired waits/timeouts finish on wake, GoTo adopts remaining route as itinerary and succeeds on wake, and Dormant cursor restored by rewind.",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.8",
@@ -1828,8 +1828,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "451829a67: 3 tier_events:: tests pass (.orchestrate/evidence/NPC/WP6/WP6.8.log): FellDormant event + rule-assigned itinerary on that tick, UntilTick itinerary waits matching stepping, waking by matching noise inside radius, and 1,000-Dormant noise query examining only the 2 characters in reached grid cells.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         },
         {
           "id": "WP6.9",
@@ -1850,12 +1850,29 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "451829a67: 5 tier_clock:: tests pass (.orchestrate/evidence/NPC/WP6/WP6.9.log): DayClock waits (WaitUntilMoment, ItineraryWait::UntilMoment, ForceDormant::Moment) across steady/doubled/halved rates, missing-clock refusal, kept-awake until tick, wake hold expiry, off-turn scoring on all 4 wake reasons, AsleepUntil succeeding on limit and early noise wake, and Dormant-omitted Far routine matching Full step order.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/NPC/WP6-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "Second fall into Dormant reuses stale itinerary cursor and adopted route",
+          "item": "WP6.2",
+          "repeat": false
+        },
+        {
+          "name": "Go-to after an earlier Dormant spell follows the old adopted route",
+          "item": "WP6.7",
+          "repeat": false
+        },
+        {
+          "name": "Range woken-at-itinerary-place witness compares the place with its own cursor",
+          "item": "WP6.3",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP7",
