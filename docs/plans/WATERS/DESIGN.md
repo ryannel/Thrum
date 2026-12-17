@@ -1652,7 +1652,9 @@ vertex by the displacement found where it rests. Five rules settle it:
   the Sun's lobe, and the sky round the reflected direction at the covariance's roughness. A visible facet that
   reflects below the horizon sees another wave, not the ground the sky model holds there. So the environment's
   lobe is taken from the sky at and above the horizon. The far sea's tone then meets the resolved water below it
-  and the sky above it with no step.
+  and the sky above it with no step. The [directional sky
+  lookup](../ATMOSPHERE/DESIGN.md#reflected-sky-at-the-horizon) keeps
+  both filtering stages on the upper side for these facet directions.
 - *Crests read by their light as well as their shape.* The [optics](#optics)' thin-crest term is part of the
   surface from its first frame. In-scatter grows where the surface stands high and is compressed, lit only by
   the lent Sun and sky, as Sea of Thieves' wave-peak mask does from the same displacement. WP8 judges its glow

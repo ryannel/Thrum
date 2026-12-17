@@ -64,26 +64,38 @@ fn metal_facet_reflection_follows_overlay_directions_with_other_light_held() {
             "vec4(sun_irradiance(vec3(0.0)),1.0)",
         ],
     );
-    let directions = [[1.0, 0.25, 0.0, 0.0], [-1.0, 0.25, 0.0, 0.0]];
-    let [before, after] = [false, true].map(|swap| {
-        observer::write_field(&queue, &overlay, |_, _, face| match face {
-            0 | 1 if (face == 0) != swap => [24_000.0, 80.0, 40.0, 0.1],
-            0 | 1 => [40.0, 80.0, 24_000.0, 0.1],
-            _ => [0.0, 0.0, 0.0, 1.0],
+    let directions = [
+        [1.0, 0.25, 0.0, 0.0],
+        [-1.0, 0.25, 0.0, 0.0],
+        [1.0, 0.001, -0.75, 0.0],
+        [-1.0, 0.0, 0.0, 0.0],
+        [1.0, -0.125, 0.0, 0.0],
+    ];
+    let [before, after, poisoned] =
+        [(false, 0.0), (true, 0.0), (false, 24_000.0)].map(|(swap, below)| {
+            // Change just the lower hemisphere for the third sample.
+            // The extra green must reach the downward ray and none of the
+            // upward rays, including the ones at and just above horizontal.
+            observer::write_field(&queue, &overlay, |_, y, face| match face {
+                0 | 1 if y >= overlay.height() / 2 => [10.0, below, 10.0, 0.0],
+                0 | 1 if (face == 0) != swap => [24_000.0, 80.0, 40.0, 0.1],
+                0 | 1 => [40.0, 80.0, 24_000.0, 0.1],
+                _ => [0.0, 0.0, 0.0, 1.0],
+            });
+            // Rebuild only the directional reflection mip. This deliberately
+            // leaves the Sun, diffuse, clear chart and exposure products alone.
+            let mut encoder =
+                device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+            {
+                let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+                atmosphere
+                    .reflection
+                    .encode(AtmosphereStage::Reflection(0), false, &mut pass)
+                    .unwrap();
+            }
+            queue.submit([encoder.finish()]);
+            probe.sample(&device, &queue, &products, &directions, 0)
         });
-        // Rebuild only the directional reflection mip. This deliberately
-        // leaves the Sun, diffuse, clear chart and exposure products alone.
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        {
-            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
-            atmosphere
-                .reflection
-                .encode(AtmosphereStage::Reflection(0), false, &mut pass)
-                .unwrap();
-        }
-        queue.submit([encoder.finish()]);
-        probe.sample(&device, &queue, &products, &directions, 0)
-    });
     for (index, (old, new)) in before.iter().zip(&after).enumerate() {
         assert_eq!(
             old[1..]
@@ -97,7 +109,16 @@ fn metal_facet_reflection_follows_overlay_directions_with_other_light_held() {
                 .map(|v| v.to_bits())
                 .collect::<Vec<_>>()
         );
-        let hot = 2 * index;
+        if directions[index][1] < 0.0 {
+            assert!(poisoned[index][0][1] > 20_000.0 && old[0][1] < 100.0);
+            continue;
+        }
+        assert_eq!(
+            old[0].map(f32::to_bits),
+            poisoned[index][0].map(f32::to_bits),
+            "light from below the horizon at {index}"
+        );
+        let hot = 2 * (index % 2);
         let cold = 2 - hot;
         assert!(old[0][hot] > 5.0 * old[0][cold], "{old:?}");
         assert!(new[0][cold] > 5.0 * new[0][hot], "{new:?}");

@@ -370,8 +370,9 @@ fn library_with_volume(
         grid
     );
     let sky = if surface_sky && lighting != super::overlay::Lighting::Clear {
-        "let encoded = textureSampleLevel(sky_reflection, sky_reflection_sampler, direction, 0.0);
-         return sample_overlay_reflection(encoded, direction, 0.0,
+        "let ray = sky_cube_direction(direction, textureDimensions(sky_reflection, 0).x);
+         let encoded = textureSampleLevel(sky_reflection, sky_reflection_sampler, ray, 0.0);
+         return sample_overlay_reflection(encoded, ray, 0.0,
              atmosphere.sun_lux.w * atmosphere.colour_pre_exposure.rgb);"
     } else {
         "return environment_clear_sky_radiance(direction);"

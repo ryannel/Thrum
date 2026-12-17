@@ -3480,6 +3480,26 @@ with the empty draw if they coexist. Exercise GPU culling with a populated caste
 its shadow to Direct. Only Chrome can tie the actual browser diagnostic to the submitted pass.
 Keep probes and tracing out of ordinary frames.
 
+## Reflected sky at the horizon
+
+The [overcast sunset](../CLOUDS/DESIGN.md#cloud-and-weather-transition-tests)
+exposes a filter leak. Even when the entire visible sky is covered, the
+lower half of the cloud cube can be transparent. An upward reflection
+that mixes in a texel from below picks up the clear sunset. Filtering the
+already integrated reflection a second time can do this again.
+
+For a sky ray on a side face at or above the local horizontal, keep its
+bilinear footprint above that line. In cube coordinates the first upper
+texel centre lies at `max(|x|, |z|) / side`. Raise only the sampling
+coordinate to at least that height. Use each cube's own width, first
+when looking up the overlay in a lighting integral and again when a
+surface samples the sharp directional reflection. This costs a few
+scalar operations per lookup and no new textures, passes or samples.
+Keep rays from below, the clear chart, solar direction and the rough
+material's distribution over the sphere. The Metal test varies only
+the lower half of two faces. A downward ray must see the change.
+Horizontal and upward facet reflections must remain bit-identical.
+
 ## The reflection prefilter (WP24)
 
 Added 13 December 2026 for [track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december), the code
