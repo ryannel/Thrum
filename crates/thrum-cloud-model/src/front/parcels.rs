@@ -8,7 +8,7 @@ pub(super) const SHOWER_TAIL: f64 = 490.0;
 /// Upper bound on the time a parcel of ice travels in the cap wind.
 pub(super) const ICE_TRAVEL: f64 = 720.0;
 
-/// One feeder, a rolling head in two lanes, three rising thermals,
+/// One feeder, two rolling lanes with scud, three rising thermals,
 /// three lobes of spreading ice, one shower, three fragments below
 /// and a bounded trail of detached outflow cloud.
 pub(super) const PER_CELL: usize =

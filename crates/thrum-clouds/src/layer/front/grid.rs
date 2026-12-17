@@ -16,7 +16,7 @@ const MAX_PARCELS: usize = thrum_cloud_model::Front::MAX_PARCELS + MixedLayer::M
 const PER_HEAD: usize = 4 * 4 * SHALLOW_TILES[1] as usize;
 // One nonempty group per word. The high byte gives the group, the
 // remaining bits select its parcels in original order. Even a bank that
-// spans the whole working volume needs only 19 words per tile.
+// spans the whole working volume needs only 22 words per tile.
 const GROUP: u32 = 24;
 const GROUPS: usize = thrum_cloud_model::Front::MAX_PARCELS.div_ceil(GROUP as usize);
 const _: () = assert!(GROUPS <= 1 << (u32::BITS - GROUP));

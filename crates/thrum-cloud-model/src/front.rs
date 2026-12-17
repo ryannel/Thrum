@@ -226,7 +226,7 @@ impl Front {
                 supply: 1050.0 + 680.0 * hash(5),
                 radius,
                 depth: pool.depth,
-                roll: roll::Roll::new(ascent.base, pool.deficit, pool.depth, radius, lift),
+                roll: roll::Roll::new(pool.deficit, pool.depth, radius, lift),
                 // Approximate mixing of air accelerated by the gust
                 // with incoming warm air in the frame of the boundary.
                 inflow: 0.5 * speed,

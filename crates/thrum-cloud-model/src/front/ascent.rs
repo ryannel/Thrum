@@ -3,6 +3,11 @@ use super::Sounding;
 /// Relative cooling of 8 K per kilometre up to saturation.
 pub(super) const METRES_PER_K: f64 = 125.0;
 
+/// Fraction of the core exchanged for ambient air per metre of travel.
+pub(super) fn entrainment(radius: f64) -> f64 {
+    0.25 / radius
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Ascent {
     pub(super) base: f64,
@@ -29,7 +34,7 @@ impl Ascent {
         // per metre. Approximate the evaporative cooling of that air from
         // the humidity deficit. These are closure coefficients, not a
         // resolved cloud microphysics or moisture budget.
-        let mixing = 0.25 / core;
+        let mixing = entrainment(core);
         let cooling = 0.22 * (air.temperature - air.dew_point);
         let mut anomaly = 0.0;
         let mut path = vec![Level::default()];

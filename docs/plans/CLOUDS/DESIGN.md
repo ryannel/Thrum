@@ -246,10 +246,20 @@ produces a [shelf cloud](https://www.weather.gov/ddc/glossary). In the moving fr
 samples two staggered streams. New condensate rises at the nose and returns over the top
 while the inflow carries it back into the feeder. Approximate the radius by the smaller of
 the cold depth and half the feeder radius, and the angular speed by local lift divided by
-that radius. Mixing across half the temperature deficit lowers the saturation height.
+that radius.
 A shallow top compresses the vertical part of the stream. Six samples per stream, separated by
 45°, fade in at entry and out by 270°. The projected chord and throughflow widen the support on
 the return. Each time query reconstructs the active samples directly from their birth times.
+Hold the dew point fixed and relax each core toward the temperature of the cold pool.
+The exchanged fraction after distance *s* is 1 − exp(−0.25 *s* / *r*), using the same
+fractional mixing law as the plume, here with the local core radius *r*. Apply the dry
+cooling rate to the resulting temperature difference to find the parcel's condensation
+floor. For the main stream use distance along the circular orbit. Up to three small
+[scud fragments](https://www.weather.gov/spotterguide/glossary_s) per lane move into the
+inflow beneath it. Each mixes over the head radius, then over its own arc and travel in
+the inflow. They rise at the angular speed times their smaller radius. Sample their
+amplitudes and widths at birth. Discard a fragment entirely below saturation. Both
+populations share the feeder's growth and decay, and the ascent limits their height.
 Small lobes move in the returning parcel frame and broader variation moves with the sheared air.
 These are reduced kinematics. There is no stored vortex field or measured mixing rate.
 
@@ -334,16 +344,16 @@ and reserve small-scale, filtered erosion for occupied samples.
 `Shade::into_front` consumes the dedicated sky and retains its weather publisher, light targets
 and extent. The [valley front](../../CAPTURE.md) uses it from the first scene through the cooked
 replacement. The field has 224 × 80 × 96 texels in a box fixed to the line's swept supports,
-including shear and the full fall to the datum. The CPU bins up to 440 storm supports and
+including shear and the full fall to the datum. The CPU bins up to 506 storm supports and
 363 mixed-layer supports into 8³ tiles in two linear passes. In each storm tile one word
 represents up to 24 consecutive parcel numbers. The high byte gives the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
-spans the entire bank, a tile needs only 19 words. The small periodic layer keeps direct
+spans the entire bank, a tile needs only 22 words. The small periodic layer keeps direct
 indices because each support intersects at most 32 tiles. All offsets and the sentinel
-share one upload with the indices. The worst-case reservation falls by 5.40 MiB each
-on CPU and GPU. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
-compares the deposit pass with and without packing.
+share one upload with the indices. At 506 storm supports the packed representation saves 6.20 MiB in each of the
+CPU and GPU index buffers against one word per possible parcel in every tile. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
+compares the deposit pass with and without packing at the earlier 440-support limit.
 
 The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
