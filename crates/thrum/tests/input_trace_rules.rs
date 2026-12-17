@@ -49,6 +49,15 @@ mod rules {
     pub(super) fn player() -> impl Spawn {
         (Transform2d::at(0, 0), Shape2d::circle(1))
     }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn jump(tick: Tick, at: Single<'_, &mut Transform2d>) {
+        let at = at.into_inner();
+        if tick.number() == Tick::test(2).number() {
+            at.teleport(vec2(12, 4));
+        } else {
+            at.position.x += num(1.0);
+        }
+    }
     pub(super) fn walk(at: &mut Transform2d, actions: &Walk) {
         at.position.x += *actions.x;
     }
@@ -142,6 +151,14 @@ fn only_selected_tick_reports_each_write_and_action_reader() -> Result {
         .find(|c| c["path"].as_str().unwrap().starts_with("shape/"))
         .unwrap();
     assert_ne!(moved["before"]["position"], moved["after"]["position"]);
+    assert_eq!(
+        moved["before"]["world_bounds"],
+        serde_json::json!([-1.0, -1.0, 2.0, 2.0])
+    );
+    assert_eq!(
+        moved["after"]["world_bounds"],
+        serde_json::json!([0.0, -1.0, 2.0, 2.0])
+    );
     assert_ne!(moved["before"]["bounds"], moved["after"]["bounds"]);
     assert!(
         report["routing"]["actions"][0]["after"]["x"].is_object()
@@ -413,9 +430,144 @@ fn presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests() -> 
         .find(|c| c["path"].as_str().unwrap().starts_with("sprite/"))
         .unwrap();
     assert_eq!(
+        sprite["after"]["world_bounds"],
+        serde_json::json!([-0.5, 1.0, 3.0, 2.0])
+    );
+    let tiles: Vec<_> = changes
+        .iter()
+        .filter(|c| c["path"].as_str().unwrap().starts_with("tile/"))
+        .collect();
+    assert_eq!(tiles.len(), 2);
+    for tile in tiles {
+        let footprint = &tile["after"]["world_bounds"];
+        let screen = &tile["after"]["bounds"];
+        assert_eq!(footprint[2], 1.0);
+        assert_eq!(footprint[3], 1.0);
+        assert_eq!(screen[2], 40.0);
+        assert_eq!(screen[3], 40.0);
+    }
+    assert_eq!(
         sprite["after"]["bounds"],
         serde_json::json!([260.0, 160.0, 120.0, 80.0]),
         "{value}"
     );
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture() -> Result {
+    fn rig() -> Game {
+        base().tick_rate(4).scene(|scene: &mut Scene| {
+            scene.camera(
+                Camera2d::fit_height(12.0)
+                    .following_my_character()
+                    .damping(seconds(0.8)),
+            );
+            scene.players().spawn(rules::player);
+            scene.rules(rules::jump);
+        })
+    }
+    let mut game = rig().test()?;
+    game.start_recording()?;
+    game.step()?;
+    game.screen().picture(true)?;
+    game.step()?;
+    game.screen().picture(false)?;
+    game.step()?;
+    game.screen().advance(seconds(0.25))?;
+    game.screen().picture(true)?;
+    game.step()?;
+    let report = rig().trace_input(game.finish_recording().unwrap(), 4, None, [640, 480])?;
+    let report: Value = serde_json::from_str(&report).unwrap();
+    let moved = report["screen"]["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["path"].as_str().unwrap().starts_with("shape/"))
+        .unwrap();
+    // The undrawn teleport at x=12 snaps the camera at x=13 when submitted.
+    assert_eq!(moved["before"]["position"], serde_json::json!([13.0, 4.0]));
+    assert_eq!(
+        moved["before"]["bounds"],
+        serde_json::json!([280.0, 200.0, 80.0, 80.0]),
+        "{report}"
+    );
+    assert_eq!(
+        moved["after"]["bounds"],
+        serde_json::json!([320.0, 200.0, 80.0, 80.0])
+    );
+    assert_eq!(report["digest"], format!("{:016x}", game.digest()));
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn the_prefix_and_unrelated_resources_are_never_copied_for_a_trace() -> Result {
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    use thrum::__derive::{DataReader, DataWriter, InvalidData};
+
+    // A real resource outside the signatures of both rules. Even a shallow
+    // per-field snapshot of the whole world would visit or copy this field.
+    static COPIES: AtomicUsize = AtomicUsize::new(0);
+    static READS: AtomicUsize = AtomicUsize::new(0);
+
+    #[derive(Debug, PartialEq)]
+    struct CargoHold(u32);
+
+    impl Clone for CargoHold {
+        fn clone(&self) -> Self {
+            COPIES.fetch_add(1, Relaxed);
+            Self(self.0)
+        }
+    }
+
+    impl Data for CargoHold {
+        const SCHEMA: &'static str = "CargoHold(u32)";
+        const MAX_ENCODED_BYTES: usize = 4;
+        fn same_encoding(&self, other: &Self) -> bool {
+            self == other
+        }
+        fn write(&self, writer: &mut DataWriter<'_, '_>) {
+            self.0.write(writer);
+        }
+        fn read(reader: &mut DataReader<'_, '_>) -> std::result::Result<Self, InvalidData> {
+            u32::read(reader).map(Self)
+        }
+        fn dev_read(&self) -> Value {
+            READS.fetch_add(1, Relaxed);
+            self.0.into()
+        }
+    }
+    impl Resource for CargoHold {}
+
+    fn voyage() -> Game {
+        base().resource(CargoHold(23)).scene(|scene: &mut Scene| {
+            scene.players().spawn(rules::player).control(rules::walk);
+            scene.rules(rules::count);
+        })
+    }
+
+    for ticks in [1, 142] {
+        let run = || -> Result<thrum::Recording> {
+            let mut game = voyage().test()?;
+            game.start_recording()?;
+            game.step_ticks(ticks)?;
+            Ok(game.finish_recording().expect("recorded"))
+        };
+        let ordinary = run()?;
+        let observed = run()?;
+        COPIES.store(0, Relaxed);
+        READS.store(0, Relaxed);
+        let reference = voyage().play_run(ordinary)?;
+        let baseline = COPIES.swap(0, Relaxed);
+        assert_eq!(READS.load(Relaxed), 0);
+        let traced = voyage().trace_input(observed, ticks, None, [640, 480])?;
+        assert_eq!(COPIES.load(Relaxed), baseline, "copies in {ticks} ticks");
+        assert_eq!(READS.load(Relaxed), 0);
+        let trace: Value = serde_json::from_str(&traced).expect("JSON trace");
+        assert_eq!(trace["digest"], format!("{:016x}", reference.digest()));
+        assert_eq!(trace["profile_work"], 0);
+    }
     Ok(())
 }

@@ -99,11 +99,16 @@ impl TestGame {
 
     fn submit_screen_picture(&mut self) {
         self.screen.looks.get_mut().submitted(self.screen.seconds);
-        self.submit_screen_interface();
+        self.observe_input(|| Raw::Submit);
+        self.apply_screen_interface();
     }
 
-    fn submit_screen_interface(&mut self) {
-        self.observe_input(|| Raw::Submit);
+    pub(super) fn submit_screen_interface(&mut self) {
+        self.observe_input(|| Raw::SubmitInterface);
+        self.apply_screen_interface();
+    }
+
+    fn apply_screen_interface(&mut self) {
         let screen = &mut self.screen;
         let interface = screen.interface.get_mut();
         let pause = interface.draft_pause;
@@ -129,7 +134,7 @@ impl TestGame {
                 "no current publication is available",
             ));
         }
-        self.draw_sample(dt, None, None)
+        self.draw_sample(dt, None, None).map(drop)
     }
 
     #[expect(
@@ -200,7 +205,7 @@ impl TestGame {
         dt: f32,
         sample_alpha: Option<f32>,
         viewport: Option<[f32; 2]>,
-    ) -> Result {
+    ) -> Result<f32> {
         self.observe_input(|| Raw::Draw {
             dt,
             alpha: sample_alpha,
@@ -316,7 +321,7 @@ impl TestGame {
             self.inputs.pause = Some(pause);
             screen.input.paused(pause);
         }
-        Ok(())
+        Ok(alpha)
     }
 }
 
@@ -866,13 +871,18 @@ impl TestScreen<'_> {
         let game = &mut *self.0;
         let interface = game.screen.interface.get_mut();
         let id = target.resolve(interface)?;
-        interface.test_activation = Some(TestActivation {
+        // The layout id contains a host-sized ordinal and cannot travel
+        // between a native recording and a browser replay.
+        game.observe_input(|| match &target {
+            TestTarget::Label(text) => Raw::ClickLabel(text.clone()),
+            TestTarget::Key(text, _) => Raw::ChooseKey(text.clone()),
+        });
+        game.screen.interface.get_mut().test_activation = Some(TestActivation {
             target,
             id,
             consumed: false,
         });
 
-        game.observe_input(|| Raw::Activate(id));
         let drawn = game.draw(0.0);
         let interface = game.screen.interface.get_mut();
         let action = interface.test_activation.take().expect("named action");

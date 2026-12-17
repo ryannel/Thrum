@@ -19,6 +19,9 @@ struct Screen {
     display: Display,
     extent: [u32; 2],
     endpoint: Option<[u32; 2]>,
+    drew: bool,
+    followed_character: Option<crate::Entity>,
+    submitted: Option<[u32; 2]>,
     now: Duration,
     routes: Vec<Value>,
 }
@@ -187,6 +190,9 @@ impl Screen {
             display: Display::replay()?,
             extent,
             endpoint: None,
+            drew: false,
+            followed_character: None,
+            submitted: None,
             now: Duration::ZERO,
             routes: Vec::new(),
         })
@@ -197,15 +203,30 @@ impl Screen {
             return Err(Error::invalid("trace", "missing publication"));
         }
         let entering = game.shown_scene != Some(game.authority.state.scene_entry);
-        game.draw_sample(dt, alpha, Some(self.extent.map(|v| v as f32)))?;
-        Self::follow(game, dt, entering);
-        self.display.draw_layout(game, self.extent)
+        game.begin_camera_frame();
+        let sample = game.draw_sample(dt, alpha, Some(self.extent.map(|v| v as f32)))?;
+        let page = game.runtime.latest().expect("published trace page");
+        self.followed_character = game.camera_for_picture(&page, sample, dt, entering).1;
+        self.drew = true;
+        self.display.draw_layout(game, self.extent, false)
     }
 
     fn picture(&mut self, game: &mut TestGame) -> Result {
         self.draw(game, 0.0, Some(1.0))?;
-        self.display.submit_layout(game, self.now);
+        self.submit(game, true);
         Ok(())
+    }
+
+    fn submit(&mut self, game: &mut TestGame, full: bool) {
+        if full {
+            game.screen().__picture_submitted();
+            game.commit_camera(self.followed_character);
+        } else {
+            // TestScreen::advance publishes controls without starting burst lifetimes.
+            game.submit_screen_interface();
+        }
+        self.display.submit_layout(self.now);
+        self.submitted = Some(self.extent);
     }
 
     fn events(
@@ -228,7 +249,8 @@ impl Screen {
                     }
                     self.draw(game, *dt, *alpha)?;
                 }
-                Raw::Submit => self.display.submit_layout(game, self.now),
+                Raw::Submit => self.submit(game, true),
+                Raw::SubmitInterface => self.submit(game, false),
                 Raw::Viewport(size, insets) => {
                     self.resize(*size)?;
                     game.screen()
@@ -239,6 +261,7 @@ impl Screen {
                     raw,
                     self.now,
                     observe && selected.is_none_or(|first| probe::same_contact(first, raw)),
+                    selected.and_then(probe::pad_mask),
                 )?),
             }
         }
@@ -261,14 +284,22 @@ impl Screen {
     fn before(&mut self, game: &mut TestGame, events: &[Observation]) -> Result<usize> {
         let split = events
             .iter()
-            .position(|o| !matches!(o.event, Raw::Draw { .. } | Raw::Submit | Raw::Viewport(..)))
+            .position(|o| {
+                !matches!(
+                    o.event,
+                    Raw::Draw { .. } | Raw::Submit | Raw::SubmitInterface | Raw::Viewport(..)
+                )
+            })
             .unwrap_or(events.len());
         self.events(game, &events[..split], false, None)?;
-        if !events[..split]
-            .iter()
-            .any(|o| matches!(o.event, Raw::Submit))
-        {
+        // The last submission may be several ticks old. Running an extra
+        // handler here would make a discarded modal interactive. A headless
+        // recording has no such submission, so build its initial interface.
+        if !self.drew {
             self.picture(game)?;
+        } else if self.submitted.is_some_and(|size| size != self.extent) {
+            self.display.draw_layout(game, self.extent, true)?;
+            self.display.submit_layout(self.now);
         }
         Ok(split)
     }
@@ -283,9 +314,8 @@ impl Screen {
         before: &Value,
     ) -> Result<Value> {
         game.screen.trace = Some(Box::default());
-        let selected = probe
-            .and_then(|p| recorded.iter().find(|o| probe::matches(&p[0], &o.event)))
-            .map(|o| &o.event);
+        let selected =
+            probe.and_then(|p| probe::select(p, recorded, game.screen.input.pad.reading.buttons));
         let injected = probe.is_some() && selected.is_none();
         if !injected {
             self.events(game, recorded, true, selected)?;
@@ -305,8 +335,14 @@ impl Screen {
                 probe.unwrap_or_default()
             };
             for event in events {
-                self.routes
-                    .extend(self.display.route_recorded(game, event, self.now, true)?);
+                let combined = probe::with_held(event, game.screen.input.pad.raw);
+                self.routes.extend(self.display.route_recorded(
+                    game,
+                    combined.as_ref().unwrap_or(event),
+                    self.now,
+                    true,
+                    probe::pad_mask(event),
+                )?);
             }
             self.picture(game)?;
             Self::inject(game, &mut input);

@@ -19,8 +19,22 @@ struct Controls {
     #[bind(Mouse::look_x(), Touch::look_x())]
     aim: Heading,
 }
+#[derive(Actions)]
+struct Pilot {
+    #[bind(Pad::SOUTH)]
+    armed: Button,
+    #[bind(Pad::LEFT_TRIGGER)]
+    accelerate: Button,
+}
 mod rules {
     use super::*;
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
+    pub(super) fn trigger(input: Inputs<'_, Pilot>, mut score: ResMut<'_, Score>) {
+        let map = input.of(Player::FIRST);
+        if map.armed.held && map.accelerate.pressed {
+            score.0 += 1;
+        }
+    }
     #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
     pub(super) fn read(input: Inputs<'_, Controls>, mut score: ResMut<'_, Score>) {
         if input.of(Player::FIRST).jump.pressed {
@@ -388,5 +402,204 @@ fn an_older_held_contact_stays_suspended_through_the_opening_frame() -> Result {
         suspended["routing"]["events"][0]["disposition"], "suspended_contact",
         "{suspended}"
     );
+    Ok(())
+}
+
+#[test]
+fn a_discarded_draw_never_steals_the_previous_submissions_hit_test() -> Result {
+    fn changing() -> Game {
+        base().scene(|scene: &mut Scene| {
+            scene.each_frame(|mut ui: Ui<'_>, mut frame: Screen<'_, u32>| {
+                *frame += 1;
+                ui.modal("Counter", |ui| {
+                    let _activated = ui.button(format!("Frame {}", *frame)).clicked();
+                });
+            });
+        })
+    }
+    for discarded in [false, true] {
+        let mut game = changing().test()?;
+        game.start_recording()?;
+        game.screen().picture(true)?;
+        game.step()?;
+        if discarded {
+            game.screen().picture(false)?;
+        }
+        game.step()?;
+        let report = changing().trace_input(
+            game.finish_recording().unwrap(),
+            2,
+            Some("key:Enter"),
+            [640, 480],
+        )?;
+        let report: Value = serde_json::from_str(&report).unwrap();
+        let event = &report["routing"]["events"][0];
+        assert_eq!(event["disposition"], "activated", "{report}");
+        assert_eq!(event["label"], "Frame 1", "{report}");
+        let controls = report["screen"]["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["path"] == "controls")
+            .unwrap();
+        assert_eq!(controls["before"][0]["label"], "Frame 1");
+        assert_eq!(
+            controls["after"][0]["label"],
+            if discarded { "Frame 4" } else { "Frame 3" }
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn named_screen_actions_keep_their_public_label_or_key_in_a_recording() -> Result {
+    for keyed in [false, true] {
+        let mut game = offered().test()?;
+        game.start_recording()?;
+        if keyed {
+            game.screen().choose("three")?;
+        } else {
+            game.screen().click("Three")?;
+        }
+        game.step()?;
+        let value = report(&mut game, offered(), None)?;
+        let activated = value["routing"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["disposition"] == "activated")
+            .expect("activated card");
+        assert_eq!(activated["label"], "Three", "{value}");
+        assert_eq!(activated["choice_key"], "three", "{value}");
+        let expected = if keyed {
+            serde_json::json!({"ChooseKey":"\"three\""})
+        } else {
+            serde_json::json!({"ClickLabel":"Three"})
+        };
+        assert_eq!(activated["event"], expected);
+        assert_eq!(value["routing"]["replies"][0]["choice_key"], "three");
+        assert_eq!(value["digest"], format!("{:016x}", game.digest()));
+    }
+    Ok(())
+}
+
+#[test]
+fn pad_edges_distinguish_a_new_press_from_an_unrelated_held_button() -> Result {
+    let mut game = play(0).test()?;
+    game.start_recording()?;
+    game.screen().pad_hold(Pad::SOUTH, true);
+    game.screen().pad_hold(Pad::WEST, true);
+    game.screen().pad_hold(Pad::SOUTH, false);
+    game.step()?;
+    let value = report(&mut game, play(0), Some("pad:West"))?;
+    let events = value["routing"]["events"].as_array().unwrap();
+    assert_eq!(events.len(), 1, "{value}");
+    assert_eq!(events[0]["sampling"], "unbound_input", "{value}");
+    assert_eq!(
+        value["rules"][0]["reads"][0]["bound_fields"],
+        serde_json::json!([])
+    );
+    assert_eq!(value["digest"], format!("{:016x}", game.digest()));
+    Ok(())
+}
+
+#[test]
+fn a_trigger_probe_supplies_travel_and_keeps_the_other_pad_controls_held() -> Result {
+    fn controls() -> Game {
+        base().scene(|s: &mut Scene| {
+            s.rules(rules::trigger);
+        })
+    }
+    let initial = || -> Result<thrum::TestGame> {
+        let mut game = controls().test()?;
+        game.start_recording()?;
+        game.screen().pad_hold(Pad::SOUTH, true);
+        game.step()?;
+        Ok(game)
+    };
+    let mut game = initial()?;
+    game.step()?;
+    let value = report(&mut game, controls(), Some("pad:LEFT_TRIGGER"))?;
+    let mut ordinary = initial()?;
+    ordinary.screen().pad_hold(Pad::LEFT_TRIGGER, true);
+    ordinary.step()?;
+    assert_eq!(ordinary.resource::<Score>()?.0, 1);
+    assert_eq!(
+        value["digest"],
+        format!("{:016x}", ordinary.digest()),
+        "{value}"
+    );
+    assert_eq!(value["routing"]["source"], "probe");
+    assert_eq!(
+        value["rules"][0]["reads"][0]["bound_fields"],
+        serde_json::json!(["accelerate"])
+    );
+    Ok(())
+}
+
+#[derive(Scene, Default)]
+struct Pier;
+#[derive(Scene)]
+struct Harbour {
+    berth: u32,
+}
+
+fn book(mut ui: Ui<'_>, mut request: Request<'_>) {
+    ui.modal("Pier", |ui| {
+        if ui.button("Dock").clicked() {
+            request.scene(Harbour { berth: 17 });
+        }
+    })
+    .pausing();
+}
+
+fn port() -> Game {
+    base()
+        .scene(|scene: &mut Scene<Pier>| {
+            scene.accepts::<Harbour>();
+            scene.each_frame(book);
+        })
+        .scene(|scene: &mut Scene<Harbour>| {
+            scene.each_frame(|mut ui: Ui<'_>| ui.text("Welcome ashore"));
+        })
+}
+
+#[test]
+fn the_activating_frame_queues_a_typed_scene_request_and_replaces_the_modal() -> Result {
+    let mut game = port().test()?;
+    game.start_recording()?;
+    game.screen().picture(true)?;
+    game.step()?;
+    game.screen().click("Dock")?;
+    game.step()?;
+    assert_eq!(game.scene::<Harbour>()?.berth, 17);
+    let digest = game.digest();
+    let run = game.finish_recording().expect("two ticks");
+    let report: Value =
+        serde_json::from_str(&port().trace_input(run, 2, None, [640, 480])?).expect("JSON trace");
+    assert_eq!(report["digest"], format!("{digest:016x}"));
+    let route = &report["routing"];
+    assert_eq!(route["events"][0]["label"], "Dock", "{report}");
+    assert!(
+        route["scene"]
+            .as_str()
+            .is_some_and(|s| s.ends_with("Harbour"))
+    );
+    let handler = route["handlers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["request"] == "scene")
+        .expect("scene request");
+    assert_eq!(handler["scene"], route["scene"]);
+    assert_eq!(handler["fields"]["berth"], 17, "{handler}");
+    let diff = &report["screen"]["changes"];
+    for field in ["scene", "modal", "text", "controls"] {
+        assert!(
+            diff.as_array().unwrap().iter().any(|e| e["path"] == field),
+            "{report}"
+        );
+    }
+    assert!(diff.to_string().contains("Welcome ashore"));
     Ok(())
 }

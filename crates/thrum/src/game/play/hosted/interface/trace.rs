@@ -13,26 +13,40 @@ fn contact(id: RawContact) -> Contact<thrum_app::KeyCode> {
     }
 }
 
+pub(in crate::game) fn choice_key(control: &crate::frame::ui::Control) -> Option<String> {
+    let name = control.choice_key.as_ref()?;
+    Some(serde_json::from_str::<String>(name).unwrap_or_else(|_| name.clone()))
+}
+
 impl Display {
     pub(in crate::game) fn replay() -> Result<Self> {
         Self::new().map_err(|e| Error::invalid("trace layout", e.to_string()))
     }
 
-    pub(in crate::game) fn draw_layout(&mut self, game: &mut TestGame, extent: [u32; 2]) -> Result {
+    pub(in crate::game) fn draw_layout(
+        &mut self,
+        game: &mut TestGame,
+        extent: [u32; 2],
+        reflow: bool,
+    ) -> Result {
         game.sync_touch_bindings();
         let interface = game.screen.interface.borrow();
-        let modal = interface.draft.iter().any(|g| g.place == Place::Modal);
+        let groups = if reflow {
+            &interface.submitted
+        } else {
+            &interface.draft
+        };
+        let modal = groups.iter().any(|g| g.place == Place::Modal);
         let touch = (!modal)
             .then(|| game.screen.input.touch.overlay())
             .flatten();
-        self.paint(extent, &interface.draft, touch)
+        self.paint(extent, groups, touch)
             .map_err(|e| Error::invalid("trace layout", e.to_string()))?;
         Ok(())
     }
 
-    pub(in crate::game) fn submit_layout(&mut self, game: &mut TestGame, now: Duration) {
+    pub(in crate::game) fn submit_layout(&mut self, now: Duration) {
         self.submitted(now);
-        game.screen().__picture_submitted();
     }
 
     pub(in crate::game) fn focus_node(&self) -> Option<u32> {
@@ -71,9 +85,50 @@ impl Display {
         self.routes.as_mut().expect("tracing").push(json!({
             "disposition":reason,"node":witness.node,"modal":modal,
             "control":control.map(|c|if c.detail.is_some(){"card"}else{"button"}),
-            "label":control.map(|c|&c.label),"choice_key":control.and_then(|c|c.key).map(|k|k.to_string()),
+            "label":control.map(|c|&c.label),"choice_key":control.and_then(choice_key),
             "drawn":witness.drawn.map(bounds),"hit":witness.hit.map(bounds)
         }));
+    }
+
+    fn named_action(
+        &mut self,
+        game: &mut TestGame,
+        raw: &Raw,
+        now: Duration,
+    ) -> Result<Event<thrum_app::KeyCode>> {
+        use crate::frame::ui::{TestTarget, key_id};
+        let id = match raw {
+            Raw::Activate(id) => *id,
+            Raw::ClickLabel(label) => {
+                TestTarget::Label(label.clone()).resolve(&game.screen.interface.borrow())?
+            }
+            Raw::ChooseKey(name) => TestTarget::Key(name.clone(), key_id(name))
+                .resolve(&game.screen.interface.borrow())?,
+            _ => unreachable!("named activation"),
+        };
+        let node = self
+            .submitted_keys
+            .iter()
+            .find(|(_, key)| **key == id)
+            .map(|(n, _)| *n);
+        if let Some(p) = node.and_then(|n| self.router.bounds(n)) {
+            let position = Some(std::array::from_fn(|i| p.size[i].mul_add(0.5, p.origin[i])));
+            self.route(
+                Event::Press {
+                    contact: Contact::Pointer(0),
+                    position,
+                    intent: None,
+                },
+                now,
+                game,
+            );
+            Ok(Event::Release(Contact::Pointer(0), position))
+        } else {
+            Err(Error::invalid(
+                "trace input",
+                "control absent from submitted layout",
+            ))
+        }
     }
 
     pub(in crate::game) fn route_recorded(
@@ -82,7 +137,23 @@ impl Display {
         raw: &Raw,
         now: Duration,
         observe: bool,
+        selected: Option<u16>,
     ) -> Result<Vec<Value>> {
+        let pad = if observe {
+            raw.pad_reading().map(|reading| {
+                PadChange::new(
+                    game.screen.input.pad.reading,
+                    reading.conditioned(),
+                    selected,
+                )
+            })
+        } else {
+            None
+        };
+        let observe = observe
+            && pad
+                .as_ref()
+                .is_none_or(|p| p.selected.is_none() || p.buttons != 0);
         let widget = |game: &TestGame| match *raw {
             Raw::Down(RawContact::Touch(id), _)
             | Raw::Move(RawContact::Touch(id), _)
@@ -103,18 +174,16 @@ impl Display {
                     None
                 }
             }
-            Raw::Pad {
-                connected,
-                buttons,
-                axes,
-            } => {
-                let reading = crate::__derive::PadReading {
-                    connected,
-                    buttons,
-                    axes,
-                };
+            Raw::Pad { .. } => {
+                let reading = raw.pad_reading().expect("pad event");
                 for (intent, down) in game.screen.input.pad(reading) {
-                    self.route_pad(intent, down, now, game);
+                    if pad.as_ref().is_none_or(|p| p.follows(intent)) {
+                        self.route_pad(intent, down, now, game);
+                    } else {
+                        let keep = self.routes.take();
+                        self.route_pad(intent, down, now, game);
+                        self.routes = keep;
+                    }
                 }
                 None
             }
@@ -136,33 +205,10 @@ impl Display {
                 game.screen.input.captured(value);
                 None
             }
-            Raw::Activate(id) => {
-                let node = self
-                    .submitted_keys
-                    .iter()
-                    .find(|(_, key)| **key == id)
-                    .map(|(n, _)| *n);
-                if let Some(p) = node.and_then(|n| self.router.bounds(n)) {
-                    let position =
-                        Some(std::array::from_fn(|i| p.size[i].mul_add(0.5, p.origin[i])));
-                    self.route(
-                        Event::Press {
-                            contact: Contact::Pointer(0),
-                            position,
-                            intent: None,
-                        },
-                        now,
-                        game,
-                    );
-                    Some(Event::Release(Contact::Pointer(0), position))
-                } else {
-                    return Err(Error::invalid(
-                        "trace input",
-                        "control absent from submitted layout",
-                    ));
-                }
+            Raw::Activate(_) | Raw::ClickLabel(_) | Raw::ChooseKey(_) => {
+                Some(self.named_action(game, raw, now)?)
             }
-            Raw::Viewport(..) | Raw::Draw { .. } | Raw::Submit => None,
+            Raw::Viewport(..) | Raw::Draw { .. } | Raw::Submit | Raw::SubmitInterface => None,
         };
         if let Some(event) = event {
             self.route(event, now, game);
@@ -177,7 +223,7 @@ impl Display {
                 if matches!(raw, Raw::Captured(true)) {
                     row["disposition"] = json!("pointer_capture_gesture");
                 } else if row["disposition"] == "passed_to_game" {
-                    sampling(game, raw, widget(game).or(held), row);
+                    sampling(game, raw, widget(game).or(held), pad.as_ref(), row);
                 }
             }
         }
@@ -185,7 +231,13 @@ impl Display {
     }
 }
 
-fn sampling(game: &TestGame, raw: &Raw, widget: Option<(&str, Option<&str>)>, row: &mut Value) {
+fn sampling(
+    game: &TestGame,
+    raw: &Raw,
+    widget: Option<(&str, Option<&str>)>,
+    pad: Option<&PadChange>,
+    row: &mut Value,
+) {
     use crate::frame::{
         input::{axis_keys, button_key, stick_keys},
         touch::{is_touch_call, parse_button_label},
@@ -209,13 +261,8 @@ fn sampling(game: &TestGame, raw: &Raw, widget: Option<(&str, Option<&str>)>, ro
             button_key(binding) == key
                 || axis_keys(binding).is_some_and(|keys| keys.contains(&key))
                 || stick_keys(binding).is_some_and(|keys| keys.contains(&key))
-        } else if let Raw::Pad { buttons, axes, .. } = raw {
-            crate::Pad::parse(binding).is_some_and(|pad| {
-                pad.button().is_some_and(|i| buttons & (1 << i) != 0)
-                    || pad.axis().is_some_and(|i| axes[i] != 0.0)
-                    || matches!(pad.name(), "LEFT_STICK" | "RIGHT_STICK")
-                        && axes[..4].iter().any(|v| *v != 0.0)
-            })
+        } else if let Some(change) = pad {
+            crate::Pad::parse(binding).is_some_and(|binding| change.includes(binding))
         } else if let Some((widget, label)) = widget {
             match widget {
                 "Touch::button" => parse_button_label(binding) == label,
@@ -228,8 +275,8 @@ fn sampling(game: &TestGame, raw: &Raw, widget: Option<(&str, Option<&str>)>, ro
             matches!(raw, Raw::Motion(_)) && binding.contains("Mouse") && binding.contains("look_x")
         }
     });
-    let pressed = matches!(raw, Raw::Key(_, true) | Raw::Down(..))
-        || matches!(raw,Raw::Pad{buttons,..} if *buttons!=0);
+    let pressed =
+        matches!(raw, Raw::Key(_, true) | Raw::Down(..)) || pad.is_some_and(|p| p.presses != 0);
     row["sampling"] = if pressed && !input.accepts_play_presses() {
         json!("paused_screen_ignores_new_press")
     } else if bindings.is_empty() && pressed {
@@ -242,4 +289,72 @@ fn sampling(game: &TestGame, raw: &Raw, widget: Option<(&str, Option<&str>)>, ro
         json!("sampled")
     };
     row["bindings"] = json!(bindings);
+}
+
+use crate::{
+    __derive::PadReading,
+    frame::pad::{BUTTONS, PadIntent, button_intent},
+};
+
+impl Raw {
+    pub(in crate::game) fn pad_reading(&self) -> Option<PadReading> {
+        if let Self::Pad {
+            connected,
+            buttons,
+            axes,
+        } = *self
+        {
+            Some(PadReading {
+                connected,
+                buttons,
+                axes,
+            })
+        } else {
+            None
+        }
+    }
+}
+
+/// A shell reports the entire pad at once. Attribute only changed controls,
+/// even on release and when another axis or button is held.
+struct PadChange {
+    buttons: u16,
+    presses: u16,
+    axes: [bool; 6],
+    selected: Option<u16>,
+}
+
+impl PadChange {
+    fn new(before: PadReading, after: PadReading, selected: Option<u16>) -> Self {
+        let buttons = (before.buttons ^ after.buttons) & selected.unwrap_or(u16::MAX);
+        let presses = buttons & after.buttons;
+        let axes = std::array::from_fn(|i| {
+            before.axes[i].to_bits() != after.axes[i].to_bits() && selected.is_none()
+        });
+        Self {
+            buttons,
+            presses,
+            axes,
+            selected,
+        }
+    }
+
+    fn includes(&self, pad: crate::Pad) -> bool {
+        let changed = |p: crate::Pad| p.button().is_some_and(|i| self.buttons & (1 << i) != 0);
+        match pad.name() {
+            "LEFT_STICK" => self.axes[0] || self.axes[1],
+            "RIGHT_STICK" => self.axes[2] || self.axes[3],
+            "DPAD_X" => changed(crate::Pad::DPAD_LEFT) || changed(crate::Pad::DPAD_RIGHT),
+            "DPAD_Y" => changed(crate::Pad::DPAD_UP) || changed(crate::Pad::DPAD_DOWN),
+            _ => changed(pad) || pad.axis().is_some_and(|i| self.axes[i]),
+        }
+    }
+
+    fn follows(&self, intent: PadIntent) -> bool {
+        self.selected.is_none()
+            || BUTTONS
+                .iter()
+                .enumerate()
+                .any(|(i, _)| self.buttons & (1 << i) != 0 && button_intent(i) == Some(intent))
+    }
 }

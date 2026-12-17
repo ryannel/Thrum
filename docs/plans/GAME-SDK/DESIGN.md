@@ -9020,6 +9020,11 @@ rule-set identity, world digest or `SESSION` wire packets:
   and submission boundaries. A skipped picture still runs local handlers. Only a submitted picture replaces
   the interface used for hit testing. Multiple pictures can precede one tick, and a tick can have no picture.
   Reconstructing one artificial picture per tick would change focus, held contacts and local writes.
+  At the selected tick reflow the most recently submitted controls if the requested viewport changed.
+  Synthesize an initial interface only for headless histories. In a dropped-picture fixture an extra
+  draw incorrectly routed Enter to the next button. A separate teleport fixture exposed a drift of
+  29 pixels. Replay uses the hosted camera calculation, including cuts pending until submission,
+  and distinguishes a TestScreen control update from a full picture submission.
 - Existing Format 1 recordings without `screen_events` load unchanged, and `screen_events` never participate in
   world digests or multiplayer packets.
 - In addition, `thrum trace` and `thrum mcp`'s `trace_input` accept an optional `--input <spec>` probe (for
@@ -9088,7 +9093,7 @@ The trace produces one structured JSON report (and concise human summary on the 
    - Always computes a deterministic CPU **semantic screen diff** comparing frame extraction at `T - 1` and `T`
      (at interpolation fraction `1.0`): in WP91 over the 2D/UI/audio surface (`Camera2d` pose/projection
      `before -> after`; extracted sprites, 2D shapes and tiles added, removed or moved with entity, prefab,
-     asset/frame, world position and projected screen bounds using the cook's grid, pivot and units),
+     asset/frame, world position, world and projected screen bounds using the cook's grid, pivot and units),
      interface tree diffs for modals opened/closed,
      focused node, control text/enabled changes and active `InputContext`; and emitted `Shown<Sound>`, `Audio`
      or pad rumble requests, extended in WP4 to 3D scenes (`Camera3d` pose/projection and moving entity or

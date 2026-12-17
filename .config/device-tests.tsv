@@ -1021,6 +1021,8 @@ thrum-engine::it	input::composed_player_values_follow_joins_departures_and_seat_
 thrum-engine::it	input::departed_input_cannot_change_the_new_stays_buttons_or_frame_loss	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
 thrum-engine::it	input::ordered_phase_controls_respawn_and_away_removal	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
 thrum-engine::it	input::repeated_neutral_and_returning_frames_count_presses_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input.rs
+thrum-engine::it	input_trace_routing::a_discarded_draw_never_steals_the_previous_submissions_hit_test	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::a_trigger_probe_supplies_travel_and_keeps_the_other_pad_controls_held	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::an_older_held_contact_stays_suspended_through_the_opening_frame	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::disabled_and_slid_off_contacts_stay_with_the_modal	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::gameplay_suppression_explains_the_active_context_pause_and_mouse_gesture	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
@@ -1029,13 +1031,18 @@ thrum-engine::it	input_trace_routing::legacy_format_one_without_screen_events_pr
 thrum-engine::it	input_trace_routing::malformed_probe_and_wrong_tick_refuse	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::modal_offer_reply_is_attributed_to_the_accepting_rule	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::multi_touch_button_stick_heading_and_actual_inputs_reads	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::named_screen_actions_keep_their_public_label_or_key_in_a_recording	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::pad_edges_distinguish_a_new_press_from_an_unrelated_held_button	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::recorded_filter_keeps_other_actions_authoritative_and_pad_probe_admits_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_routing::routes_a_modal_contact_after_reconstructing_the_frame_local_write	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
+thrum-engine::it	input_trace_routing::the_activating_frame_queues_a_typed_scene_request_and_replaces_the_modal	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_routing.rs
 thrum-engine::it	input_trace_rules::every_skip_reason_stays_in_written_order	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::only_selected_tick_reports_each_write_and_action_reader	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::post_barrier_attribution_covers_structural_edits_level_events_and_phase_change	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::presentation_uses_camera_grid_pivot_tiles_and_sound_and_rumble_requests	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::probe_matches_an_ordinary_step_and_legacy_input_is_identified	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::the_camera_keeps_a_cut_until_the_first_submission_after_a_dropped_picture	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::the_prefix_and_unrelated_resources_are_never_copied_for_a_trace	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::uninstrumented_prefix_adds_no_allocations_or_profile_work	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::warmed_ticks_have_the_same_cost_with_and_without_dev	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	level_contacts::a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs

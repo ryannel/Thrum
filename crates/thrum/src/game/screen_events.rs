@@ -31,7 +31,10 @@ pub(super) enum ScreenEvent {
     Motion([f32; 2]),
     Captured(bool),
     Interrupted,
+    // Older development recordings stored a host-sized control hash.
     Activate(u64),
+    ClickLabel(String),
+    ChooseKey(String),
     Viewport([f32; 2], [f32; 4]),
     Draw {
         dt: f32,
@@ -39,6 +42,7 @@ pub(super) enum ScreenEvent {
         viewport: Option<[f32; 2]>,
     },
     Submit,
+    SubmitInterface,
 }
 
 impl TestGame {

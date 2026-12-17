@@ -48,7 +48,9 @@ The optional `input` argument accepts `key:Space`, `pad:South`, `click:420,260`
 and `touch:180,640`. Use `width` and `height` in pixels for a probe
 (`--width 960 --height 540` on the CLI). The requested extent applies to both
 endpoints, including the control layout, and defaults to 960 × 540. A matching press selects its recorded
-contact. An unmatched press tries a different input on an isolated replay.
+contact. The pad witness attributes changes to the button that moved. An
+unmatched press tries a different input on an isolated replay. A trigger
+probe sets its travel to one and keeps the other pad controls in place.
 Check `routing.source` before drawing conclusions. A value of `probe` means the
 digest can differ from `recorded_digest`. A value of `admitted_recording` means
 only admitted actions and commands were available. For example, with a paused
@@ -59,8 +61,11 @@ screen handles the key, including any pause gate.
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,
 which maps they borrowed, and their writes. A map borrow identifies the bound
-fields the rule could read. The `screen.changes` entries include projected
-bounds. With pictures, `screen.pixels` compares the two submitted frames at
+fields the rule could read. In `screen.changes` a sprite, shape or tile has
+`world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
+top, width, height in viewport pixels) for its extracted quad. A transparent
+margin can make the changed pixels occupy less of the screen than the quad.
+With pictures, `screen.pixels` compares the two submitted frames at
 fraction one. Its bounds are inclusive left, top, right and bottom pixel
 coordinates, or null if nothing changed. MCP returns the earlier image first.
 Each frame includes the SHA-256 of the submitted PNG. The CLI returns both paths

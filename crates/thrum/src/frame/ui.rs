@@ -57,6 +57,8 @@ pub(crate) enum Glyph {
 pub(crate) struct Control {
     pub(crate) id: u64,
     pub(crate) key: Option<u64>,
+    #[cfg(feature = "dev")]
+    pub(crate) choice_key: Option<String>,
     pub(crate) label: String,
     pub(crate) detail: Option<String>,
     pub(crate) enabled: bool,
@@ -421,6 +423,8 @@ impl Ui<'_> {
         group.elements.push(Element::Control(Control {
             id,
             key: None,
+            #[cfg(feature = "dev")]
+            choice_key: None,
             label,
             detail,
             enabled: true,
@@ -528,13 +532,20 @@ impl ButtonView<'_> {
     /// ```
     #[must_use]
     pub fn key(self, key: impl std::fmt::Debug) -> Self {
-        let key = key_id(format_args!("{key:?}").to_string());
+        let name = format!("{key:?}");
+        let key = key_id(&name);
         {
             let mut state = self.state.borrow_mut();
             let id = key_id((state.draft[self.group].place, self.ordinal, true, key));
             let control = self.control(&mut state);
             control.id = id;
             control.key = Some(key);
+            // Keep the text already formatted for this key. Trace reports
+            // can name it without reversing or publishing an internal hash.
+            #[cfg(feature = "dev")]
+            {
+                control.choice_key = Some(name);
+            }
         }
         self
     }

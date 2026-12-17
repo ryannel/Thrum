@@ -15,7 +15,7 @@ pub(super) fn changes(before: &Value, after: &Value) -> Vec<Value> {
         .collect()
 }
 
-use crate::{Data, Pose2d, Shape2d, Sprite, Transform2d, frame::camera::Target};
+use crate::{Data, Pose2d, Shape2d, Sprite, Transform2d};
 
 struct Projection {
     centre: [f32; 2],
@@ -24,51 +24,36 @@ struct Projection {
 }
 
 impl Projection {
-    fn bounds(&self, pose: Pose2d, size: [f32; 2], pivot: [f32; 2]) -> [f32; 4] {
+    fn bounds(&self, pose: Pose2d, size: [f32; 2], pivot: [f32; 2]) -> ([f32; 4], [f32; 4]) {
         let (sin, cos) = pose.turn.sin_cos();
         let [x, y] = pose.position;
         let mut min = [f32::INFINITY; 2];
         let mut max = [f32::NEG_INFINITY; 2];
         for u in [-pivot[0], size[0] - pivot[0]] {
             for v in [pivot[1], pivot[1] - size[1]] {
-                let px = x - self.centre[0] + pose.scale * (u * cos - v * sin);
-                let py = y - self.centre[1] + pose.scale * (u * sin + v * cos);
-                let screen = [
-                    self.extent[0] * 0.5 + px * self.density,
-                    self.extent[1] * 0.5 - py * self.density,
+                let corner = [
+                    x + pose.scale * (u * cos - v * sin),
+                    y + pose.scale * (u * sin + v * cos),
                 ];
                 for i in 0..2 {
-                    min[i] = min[i].min(screen[i]);
-                    max[i] = max[i].max(screen[i]);
+                    min[i] = min[i].min(corner[i]);
+                    max[i] = max[i].max(corner[i]);
                 }
             }
         }
-        [min[0], min[1], max[0] - min[0], max[1] - min[1]]
+        let world = [min[0], min[1], max[0] - min[0], max[1] - min[1]];
+        // Both boxes describe the extracted quad. World y points up, pixels down.
+        let screen = [
+            self.extent[0] * 0.5 + (min[0] - self.centre[0]) * self.density,
+            self.extent[1] * 0.5 - (max[1] - self.centre[1]) * self.density,
+            world[2] * self.density,
+            world[3] * self.density,
+        ];
+        (world, screen)
     }
 }
 
 impl Screen {
-    pub(super) fn follow(game: &mut TestGame, dt: f32, entering: bool) {
-        let mut camera = game.screen().camera2d();
-        let target = match camera.target {
-            Target::Point => None,
-            Target::Character => game
-                .character(game.screen.player.unwrap_or(crate::Player::FIRST))
-                .ok(),
-            Target::Entity(e) => Some(e),
-        };
-        if let Some(entity) = target
-            && let Ok(at) = game.get::<Transform2d>(entity)
-        {
-            camera.follow_position(
-                [at.position.x.float(), at.position.y.float()],
-                dt,
-                entering || game.authority.state.cuts.contains(&entity),
-            );
-            game.screen.set_value(camera);
-        }
-    }
-
     pub(super) fn snapshot(&self, game: &mut TestGame) -> Value {
         let camera = game.screen().camera2d();
         let extent = self.extent.map(|v| v as f32);
@@ -103,7 +88,7 @@ impl Screen {
         items["controls"] = json!(
             interface
                 .controls()
-                .map(|c| json!({"node":nodes.get(&c.id),"choice_key":c.key.map(|k|k.to_string()),"label":c.label,"detail":c.detail,"enabled":c.enabled}))
+                .map(|c| json!({"node":nodes.get(&c.id),"choice_key":crate::game::play::hosted::interface::trace::choice_key(c),"label":c.label,"detail":c.detail,"enabled":c.enabled}))
                 .collect::<Vec<_>>()
         );
         items["text"] = json!(
@@ -146,7 +131,8 @@ impl Screen {
             let id = format!("{:032x}", entity.0);
             if let Ok(shape) = game.get::<Shape2d>(entity) {
                 let size = [shape.size.x.float(), shape.size.y.float()];
-                items[format!("shape/{id}")] = json!({"entity":id,"prefab":prefab,"position":pose.position,"turn":pose.turn,"shape":shape.dev_read(),"bounds":projection.bounds(pose,size,size.map(|v|v*0.5))});
+                let (world, screen) = projection.bounds(pose, size, size.map(|v| v * 0.5));
+                items[format!("shape/{id}")] = json!({"entity":id,"prefab":prefab,"position":pose.position,"turn":pose.turn,"shape":shape.dev_read(),"bounds":screen,"world_bounds":world});
             }
             if let Ok(sprite) = game.get::<Sprite>(entity) {
                 let dressing = looks.dressing.get(&entity);
@@ -176,7 +162,7 @@ impl Screen {
                     projection.bounds(pose, size.map(|v| v / unit), pivot.map(|v| v / unit))
                 });
                 items[format!("sprite/{id}")] = json!({"entity":id,"prefab":prefab,"position":pose.position,"turn":pose.turn,"scale":pose.scale,
-                    "asset":format!("{:?}",sprite.asset),"frame":frame.map(|f|&f.name),"bounds":bounds, "flip":flip,
+                    "asset":format!("{:?}",sprite.asset),"frame":frame.map(|f|&f.name),"bounds":bounds.map(|b|b.1),"world_bounds":bounds.map(|b|b.0), "flip":flip,
                     "flash":dressing.and_then(|d| d.flash_until).is_some_and(|end|end>game.screen.seconds), "layer":sprite.layer,
                     "tint":dressing.and_then(|d|d.tint).unwrap_or(sprite.tint).dev_read()});
             }
@@ -187,7 +173,8 @@ impl Screen {
             layer.visit(tiles,&program.content,|sheet,tile,at,size,top|{
                 let pose=Pose2d{position:[at.x.float(),at.y.float()],scale:1.0,..Pose2d::default()};
                 let size=size.float();
-                items[format!("tile/{piece:?}/{:?}",pose.position)]=json!({"asset":sheet,"frame":tile,"top":top,"position":pose.position,"bounds":projection.bounds(pose,[size;2],[size*0.5;2])});
+                let (world, screen) = projection.bounds(pose, [size; 2], [size * 0.5; 2]);
+                items[format!("tile/{piece:?}/{:?}",pose.position)]=json!({"asset":sheet,"frame":tile,"top":top,"position":pose.position,"bounds":screen,"world_bounds":world});
             });
         }
         for voice in game.screen.speaker.borrow().sounding() {

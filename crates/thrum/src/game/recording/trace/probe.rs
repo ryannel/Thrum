@@ -10,12 +10,59 @@ pub(super) fn bad() -> Error {
     )
 }
 
-pub(super) fn matches(probe: &Raw, recorded: &Raw) -> bool {
+pub(super) fn select<'a>(
+    probe: &'a [Raw],
+    recorded: &'a [super::Observation],
+    mut held: u16,
+) -> Option<&'a Raw> {
+    if let Raw::Pad { buttons, .. } = &probe[0] {
+        for event in recorded {
+            if let Some(reading) = event.event.pad_reading() {
+                let next = reading.conditioned().buttons;
+                if next & !held & buttons != 0 {
+                    return Some(&probe[0]);
+                }
+                held = next;
+            }
+        }
+        None
+    } else {
+        recorded
+            .iter()
+            .find(|o| matches(&probe[0], &o.event))
+            .map(|o| &o.event)
+    }
+}
+
+pub(super) fn pad_mask(raw: &Raw) -> Option<u16> {
+    if let Raw::Pad { buttons, .. } = raw {
+        Some(*buttons)
+    } else {
+        None
+    }
+}
+
+pub(super) fn with_held(raw: &Raw, previous: crate::__derive::PadReading) -> Option<Raw> {
+    let sample = raw.pad_reading()?;
+    let mut axes = previous.axes;
+    for (axis, value) in axes.iter_mut().zip(sample.axes) {
+        if value > 0.0 {
+            *axis = value;
+        }
+    }
+    Some(Raw::Pad {
+        connected: true,
+        buttons: sample.buttons | previous.buttons,
+        axes,
+    })
+}
+
+fn matches(probe: &Raw, recorded: &Raw) -> bool {
     match (probe, recorded) {
         (Raw::Down(Contact::Touch(_), a), Raw::Down(Contact::Touch(_), b)) => {
             a.map(f64::to_bits) == b.map(f64::to_bits)
         }
-        (Raw::Pad { buttons: a, .. }, Raw::Pad { buttons: b, .. }) => a & b != 0,
+        (Raw::Pad { .. }, Raw::Pad { .. }) => true,
         _ => probe == recorded,
     }
 }
@@ -29,10 +76,14 @@ pub(super) fn parse(text: &str, extent: [u32; 2]) -> Result<Vec<Raw>> {
         )]),
         "pad" => {
             let pad = Pad::named(&value.to_ascii_uppercase()).ok_or_else(bad)?;
+            let mut axes = [0.0; 6];
+            if let Some(i) = pad.axis() {
+                axes[i] = 1.0;
+            }
             Ok(vec![Raw::Pad {
                 connected: true,
                 buttons: 1 << pad.button().ok_or_else(bad)?,
-                axes: [0.0; 6],
+                axes,
             }])
         }
         "click" | "touch" => {

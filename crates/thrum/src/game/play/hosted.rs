@@ -31,9 +31,8 @@ use super::{
 };
 
 use crate::{
-    Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d,
-    data::Stored,
-    frame::{camera::Target, look::Shape},
+    Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
+    frame::look::Shape,
 };
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -77,6 +76,7 @@ impl<T> Clone for SceneState<T> {
     }
 }
 
+mod camera;
 mod extraction;
 #[cfg(feature = "ui")]
 pub(in crate::game) mod interface;
@@ -1679,8 +1679,7 @@ impl Source {
             if let Some(interface) = &self.interface {
                 interface.borrow_mut().submitted(game.screen.observed);
             }
-            game.screen.pending_camera_cuts.clear();
-            game.screen.submitted_camera_character = picture.followed_character;
+            game.commit_camera(picture.followed_character);
         }
         submitted
     }
@@ -1845,8 +1844,7 @@ impl Source {
             .as_secs_f32();
         // Frame functions consume a cut on draw. The built-in rig keeps it
         // through a dropped picture until a submission actually shows it.
-        let screen = &mut game.screen;
-        screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
+        game.begin_camera_frame();
         let extent = extent.map(|axis| axis as f32);
         #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
         if let Some(written) = self
@@ -1868,42 +1866,7 @@ impl Source {
         if let Some(ticket) = game.screen.session.ticket_copy.get_mut().take() {
             self.ticket_clipboard.lock().expect("ticket clipboard").copy = Some(ticket);
         }
-        let mut camera = game.screen.value::<Camera2d>().unwrap_or_default();
-        let target = match camera.target {
-            Target::Point => None,
-            Target::Character => game
-                .authority
-                .state
-                .roster
-                .get(game.screen.player.unwrap_or(Player::FIRST))
-                .and_then(|entry| entry.character),
-            Target::Entity(entity) => Some(entity),
-        };
-        let mut followed_character = None;
-        if !game.frozen_trace()
-            && let Some(target) = target
-            && let Some(handle) = game.runtime.handle(target.stable())
-            && let Some(at) = page.component::<Stored<Transform2d>>(handle)
-        {
-            let previous = page.previous_component::<Stored<Transform2d>>(handle);
-            let cut = game.authority.state.cuts.contains(&target);
-            let p = || crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, false);
-            #[cfg(feature = "multiplayer")]
-            let p = game.screen.prediction.pose2d(target).unwrap_or_else(p);
-            #[cfg(not(feature = "multiplayer"))]
-            let p = p();
-            if matches!(camera.target, Target::Character) {
-                followed_character = Some(target);
-            }
-            let replacement = followed_character.is_some()
-                && game.screen.submitted_camera_character != followed_character;
-            camera.follow_position(
-                p.position,
-                dt,
-                entering || replacement || game.screen.pending_camera_cuts.contains(&target),
-            );
-        }
-        game.screen.set_value(camera);
+        let (camera, followed_character) = game.camera_for_picture(&page, alpha, dt, entering);
         let (density, exact) = camera.bounds(extent);
         let centre = camera.centre.map(f64::from);
         let mut rows = std::mem::take(&mut self.rows);
