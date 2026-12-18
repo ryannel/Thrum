@@ -51,6 +51,22 @@ fn liquid_lobes(mu:f32)->vec2<f32>{
     return vec2(single,phase_hg(WATER_G*WATER_G,mu));
 }
 
+// The remaining non-diffracted energy travels through randomly
+// oriented columns or scatters in the background distribution.
+// See the side-face calculation in the cloud design for the fit.
+fn cirrus_phase(mu:f32,columns:f32)->vec3<f32>{
+    let background=vec3(phase_hg(0.50,mu));
+    if columns<=0.0 {return background;}
+    // Work in cosine space, with the same solid angle
+    // per unit interval. The spread covers the aperture and Sun.
+    let delta=vec3(0.9295532,0.9277376,0.9250914)-mu;
+    let width=vec3(0.0078085,0.0064935,0.0054152);
+    let decay=vec3(0.0317776,0.0322926,0.0330289);
+    let gate=smoothstep(-width,width,delta);
+    let sides=vec3(4.978277,4.908656,4.805730)*gate*exp(-max(-width,delta)/decay);
+    return mix(background,sides,vec3(0.28859,0.28668,0.28391)*columns);
+}
+
 fn ice_lobes(mu:f32)->vec2<f32>{
     return vec2(phase_hg(ICE_G,mu),phase_hg(ICE_G*ICE_G,mu));
 }

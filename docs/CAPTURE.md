@@ -325,6 +325,8 @@ gives the inspection list. Choose `tower` (50 minutes at the lake),
 `lifting` (two hours at the lake), `streets` (90 minutes at the coast) or
 `ridge` (45 minutes on the high pass). Compare `ridge.layers` against
 `ridge` at the far landmark to inspect two separate elevated lenses.
+Compare `veil.rough` against `veil` for the arc around the Sun. Keep the
+wind and water path fixed. Use `veil.control` to remove the shear instead.
 `clear` and `overcast` keep the coastal lookout for the lighting references.
 Use `lifting.solar` to start 15 minutes before dawn and `streets.solar`
 to cross sunset and twilight. The `streets.solar`, `clear.solar` and

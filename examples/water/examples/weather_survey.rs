@@ -22,7 +22,7 @@ fn describe(take: Passage) -> Value {
         "pool":f.pool.map(|s|json!({"origin_m":s.origin,"direction":s.direction,
             "depth_m":s.depth,"deficit_k":s.deficit})),
         "ice":f.ice.map(|s|json!({"centre_m":s.centre,"radius_m":s.radius,"depth_m":s.depth,
-            "water_g_m2":s.water_path,"shear_m_s":s.shear,"buoyancy":s.buoyancy})),
+            "smooth_column_fraction":f.smooth_columns,"water_g_m2":s.water_path,"shear_m_s":s.shear,"buoyancy":s.buoyancy})),
         "middle":f.middle.map(|s|json!({"altitude_m":s.altitude,"depth_m":s.depth,
             "deficit_k":s.deficit,"buoyancy":s.buoyancy,"wind_m_s":s.wind})),
         "wedge":f.wedge.map(|s|json!({"normal":s.normal,"offset_m":s.offset,"speed_m_s":s.speed,
@@ -166,7 +166,7 @@ impl<'a> Air<'a> {
         });
         let release = self.field.cirrus().map(|ice| {
             json!({"top_m":ice.origin(),"depth_m":ice.depth(),
-            "tau":ice.optical_depth(),"fall_lag_m":ice.lag()})
+            "tau":ice.optical_depth(),"fall_lag_m":ice.lag(),"smooth_column_fraction":ice.smooth_column_fraction()})
         });
         let air = self.field.mixed_layer().map(|layer| {
             json!({"origin_m":layer.origin(),
@@ -224,6 +224,7 @@ fn catalogue() -> Result<()> {
         // The fixed runs expose crossings too short to judge at 60×,
         // as well as a moving sky best checked against a turning camera.
         match event {
+            "veil" => add("rough", format!("{event}.rough"), full)?,
             "ridge" => add("layers", format!("{event}.layers"), full)?,
             "lifting" => add("cold-dawn", format!("{event}.solar.control"), full)?,
             "squall" => add("shade", format!("{event}.at758.rate1"), 20)?,

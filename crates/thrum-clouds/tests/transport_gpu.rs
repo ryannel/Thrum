@@ -3,6 +3,7 @@ use wgpu::util::DeviceExt;
 
 mod diffusion;
 mod mixing;
+mod prism;
 
 const QUERY: &str = r"
 @group(0) @binding(0) var<storage,read> inputs:array<vec4<f32>>;
@@ -85,6 +86,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     check_horizon_paths(&device, &queue);
     diffusion::check(&device, &queue);
     mixing::check(&device, &queue);
+    prism::check(&device, &queue);
 }
 
 fn observe(

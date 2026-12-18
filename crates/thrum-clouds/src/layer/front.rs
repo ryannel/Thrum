@@ -472,6 +472,17 @@ impl Gpu {
 
     #[expect(
         clippy::cast_possible_truncation,
+        reason = "bounded sounding and crystal fraction fit the GPU view"
+    )]
+    fn ice_optics(sample: Option<&FrontFrame>) -> [f32; 4] {
+        let Some(field) = sample else { return [0.; 4] };
+        let [offset, gradient, cap] = field.freezing_profile();
+        let columns = field.cirrus().map_or(0.0, Cirrus::smooth_column_fraction);
+        [offset, gradient, cap, columns].map(|v| v as f32)
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
         reason = "bounded active front and wrapped noise offsets fit the GPU view"
     )]
     fn upload(
@@ -588,9 +599,8 @@ impl Gpu {
             profile,
             active,
         );
-        let [offset, gradient, cap] = sample.map_or([0.; 3], FrontFrame::freezing_profile);
         let params = Parameters {
-            freezing: [offset as f32, gradient as f32, cap as f32, 0.],
+            freezing: Self::ice_optics(sample),
             levels: profile.levels(),
             plume,
             deck,

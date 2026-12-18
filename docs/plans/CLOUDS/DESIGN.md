@@ -670,8 +670,15 @@ per refresh over the original three, with no new storage or receiver
 lookup. Keep the count fixed as the Sun moves. Average the normalised
 vertical parabola analytically in each step of width *w* in fall fraction.
 Use `6 (f (1 − f) − w²/12)` at its midpoint *f*. A uniform source then
-integrates to the specified column depth. The sky cube takes four samples
-and the player view four, five or seven. The view and cube stretch small
+integrates to the specified column depth. The sky cube takes four samples.
+For the player, estimate the distance across the ice by combining a low
+slant of four layer depths with the end-to-end wind lag in quadrature.
+Request two samples per broad filament cell (4450/8 m). Bound the count
+between one and three times the quality minimum of four, five or seven.
+Thin layers keep the minimum and deep sheared layers gain resolution
+without changing the sample grid when the camera turns. At fine quality
+this costs at most fourteen more release reads per active view ray, each
+with up to three noise reads if ice is present. The view and cube stretch small
 eddies along the shear. Bend the
 trails across the shear with the 8-cell octave of the 35 km tile and along it
 with the 20-cell octave. In each direction scale the displacement by the cell
@@ -1295,10 +1302,59 @@ integrals multiply by 1.5 to recover the specified path.
 The sensor for direct sunlight still sees the full unscattered depth.
 For views and reflections assume large ice crystals and a narrow
 [diffraction peak](https://atmos.uw.edu/~sgw/PAPERS/1999_Bacon.pdf#page=2).
-Carry half the energy along the incoming ray and represent the rest
-with a Henyey–Greenstein phase of mean cosine 0.5. Together they give
-0.75, within the [range measured in cirrus](https://acp.copernicus.org/articles/26/2465/2026/).
-This approximation cannot resolve a halo or the crown of the Sun.
+Carry half the energy along the incoming ray. For rough ice represent
+the rest with a Henyey–Greenstein phase of mean cosine 0.5. Together they
+give 0.75, within the [range measured in cirrus](https://acp.copernicus.org/articles/26/2465/2026/).
+
+An upper layer can specify the fraction of extinction from smooth
+hexagonal columns. This changes angular scattering at fixed water path.
+The default is zero. The veil trial uses 30 percent, within the spread
+retrieved for halo displays by [Forster and Mayer](https://acp.copernicus.org/articles/22/15179/2022/).
+This choice tests a mixture. We do not infer crystal habit from temperature.
+The paired rough case changes only that fraction. The ice and direct
+sunlight sensors should agree to the last bit.
+
+For a smooth column, reserve the rays that cross two side faces with
+one intervening face. They turn by at least `2 asin(n/2) − π/3`. At
+680, 550 and 440 nm the [refractive indices](https://atmos.uw.edu/ice_optical_constants/IOP_2008_ASCIItable.dat)
+are 1.3073, 1.3110 and 1.3163. The near edge of the
+[22° halo](https://cloudatlas.wmo.int/22-halo.html) runs from red at
+21.63° to blue at 22.32°. No ray needs an image-space position for the Sun.
+
+Assume random orientations and length four times the corner radius.
+Integrate directions uniformly over the unit disk projected onto a side
+face. For each direction use Snell refraction and Fresnel transmission
+at both faces. Weight by the illuminated area whose rays reach that
+second face without crossing an end cap. The six sides together account
+for `4 / (4 + √3/2)` of the total surface area. This gives side-path
+fractions (0.28859, 0.28668, 0.28391) of the non-diffracted energy and
+mean scattering cosines (0.89778, 0.89545, 0.89206). All other paths keep
+the rough phase. The transport test integrates independent rays through
+the prism and checks power, mean cosine and peak direction in each band.
+
+Let `x` be the cosine of the minimum turn minus the view–Sun cosine.
+Equal intervals in `x` cover equal solid angles. Approximate the
+side-path distribution by an exponential of scale `h`, the difference
+between the limiting and mean cosines. Round the inner edge over
+`[−s, s]` with a cubic smoothstep. Use
+`exp(−max(x,−s)/h) smoothstep(−s,s,x) / (2π h Z)`, where
+`Z = 3 (k cosh k − sinh k) / k³` and `k = s/h`. The tail past
+backscatter is negligible. Mix this unit-power phase with the rough
+one in proportion to the side-path share of the whole population.
+
+For effective radius `3V/S = 40 µm` the width across corners is 74.92 µm.
+Approximate the diffraction width in radians by
+[3.2 λ/D for a transverse ray, equation 12](https://arxiv.org/pdf/1409.0161#page=11).
+The smoothstep derivative has full width at half maximum `√2 s` and
+variance `s²/5`. Combine the angular half-width parameter in quadrature
+with `√5` times the projected solar disc's standard deviation (one quarter
+of its diameter). Multiply by the sine of the minimum turn to obtain
+`s` in cosine space. This omits aligned crystals, birefringence, other
+arcs and the solar corona. Evaluate the fit once per ice-bearing view or
+cube ray. One spare scalar in the existing uniform carries the fraction.
+The relative optical depth of the anvil and scattered light in low clouds
+remain independent of this upper layer.
+
 For a viewer beneath the ice, integrate the attenuation on both legs
 of a path through a locally uniform slab. With slant depths `v` and
 `s` the mean beam factor in the integral is
@@ -1819,7 +1875,7 @@ arrival time. Never schedule a cloud's appearance from the camera track.
 |---|---|---|---|
 | 1. Afternoon tower · valley · 50 min | Feed a local updraft with humid air under a weak cap. Use a crosswind at the cap to separate the ice from the rising heads. Keep the base and top in view with a ridge for scale. | Small cumulus grows through successive cauliflower heads into towering cumulus and cumulonimbus. A fibrous top spreads downwind. The shower develops after growth, fades and leaves an anvil moving on its own. | Strengthen the cap. The rooted cloud can spread, but the deep tower and downpour should fail to develop. |
 | 2. Squall crossing · coast · 30 min | Approach from clear air as a cold pool advances through sheared inflow. Watch along the line, walk to the shore and look back. | Different cells mature in sequence. A rolling shelf and ragged lower fragments lead a tilted rain shaft. The headland falls into shade before the eye enters rain. Clear patches return through the wake. | Move the observer alongshore outside the rain core. Keep the storm fixed in world space. The player can see rain without getting wet. |
-| 3. Ice veil · coast · 90 min | Feed moisture into a cold upper layer with vertical shear, then taper the supply. Hold the low Sun beside the leading edge, then look overhead. | Separate cirrus fibres trail and overlap into a cirrostratus veil. The disc stays readable through thin ice. The light softens without a low grey ceiling. Drying opens wispy holes. | Remove vertical shear at fixed mean wind. The sheet still travels while the fall streaks lose their sideways stretch. |
+| 3. Ice veil · coast · 90 min | Feed moisture into a cold upper layer with vertical shear, then taper the supply. Hold the low Sun beside the leading edge, then look overhead. | Separate cirrus fibres trail and overlap into a cirrostratus veil. The disc stays readable through thin ice. The light softens without a low grey ceiling. Drying opens wispy holes. | Remove vertical shear at fixed mean wind. The sheet still travels while the fall streaks lose their sideways stretch. In a separate control, keep the shear and roughen the crystals. The halo should vanish without changing direct shadow. |
 | 4. Two winds · high pass · 40 min | Send small patches of cirrocumulus above a separate band of altocumulus with a crossing wind. Pan from the summit to the zenith. | Fine, lightly shaded high ripples and broader, shaded middle clumps cross, occlude and separate. A gap in one reveals motion in the other. No locked texture or shared drift. | Reverse only the middle wind. Track the same upper features across the summit. |
 | 5. A day closing in · coast · 6 h | Drive sustained gentle ascent as moist air overruns cooler air. Face the incoming warm front and keep the far promontory in shot. | Cirrus and cirrostratus precede a thickening altostratus layer. The veiled Sun disappears into nimbostratus, contrast falls and widespread rain reaches the coast. No sudden switch to convective towers. | Dry the lowest layer. Falling precipitation can evaporate aloft, delaying or preventing rain at the eye. |
 | 6. Valley lifting · valley · 2 h | Start in damp, still air before dawn. Let surface heating and mixing grow after sunrise. Climb through the bank and return to the same lake view. | Fog first hides the shore. A lifted stratus base exposes the shore while the ridge stays hidden. Holes widen and low fragments evaporate. The lake and distant air clear in step. | Withhold morning surface heating while keeping solar illumination. The inversion and low cloud should persist longer. |

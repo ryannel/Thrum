@@ -19,6 +19,8 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
         "tower.rate61",
         "tower.walk.walk",
         "tower.layers",
+        "winds.rough",
+        "veil.rough.rough",
         "ridge.layers.layers",
     ] {
         assert!(s.parse::<Passage>().is_err(), "{s}");
@@ -119,6 +121,20 @@ fn the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear() {
     assert!(overhead(&sheared) > 0.1);
     assert_eq!(overhead(&at("veil")), 0.);
     assert_eq!(overhead(&at("veil.at5400")), 0.);
+
+    let rough = at("veil.rough.at2700");
+    let other = rough.cirrus().unwrap();
+    assert_eq!(other.releases(), trail.releases());
+    assert_eq!(other.lag(), trail.lag());
+    assert_eq!(other.origin(), trail.origin());
+    assert_eq!(other.optical_depth(), trail.optical_depth());
+    assert_eq!(overhead(&sheared), overhead(&rough));
+    assert_eq!(trail.smooth_column_fraction(), 0.30);
+    assert_eq!(other.smooth_column_fraction(), 0.);
+    let (front, _) = "veil".parse::<Passage>().unwrap().weather().unwrap();
+    for x in [-0.01, 1.01, f64::INFINITY, f64::NAN] {
+        assert!(front.clone().with_smooth_ice_columns(x).is_err());
+    }
 }
 
 #[test]

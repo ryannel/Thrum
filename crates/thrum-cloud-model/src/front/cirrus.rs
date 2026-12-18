@@ -51,6 +51,7 @@ pub(super) struct Source {
     depth: f64,
     peak: f64,
     modes: Arc<[Modes]>,
+    smooth_columns: f64,
     feed: Option<IceFeed>,
 }
 
@@ -63,6 +64,7 @@ pub struct Cirrus {
     depth: f64,
     peak: f64,
     lag: [f64; 2],
+    smooth_columns: f64,
     plume: Option<IcePlume>,
     releases: Vec<[u8; 4]>,
 }
@@ -93,6 +95,12 @@ impl Cirrus {
     /// Vertical optical depth of a continuously full column.
     pub fn optical_depth(&self) -> f64 {
         self.peak
+    }
+
+    /// Fraction of upper ice extinction due to smooth hexagonal columns.
+    #[must_use]
+    pub fn smooth_column_fraction(&self) -> f64 {
+        self.smooth_columns
     }
 
     /// Horizontal metres by which a crystal at the bottom trails its
@@ -218,8 +226,25 @@ impl Front {
                 peak,
                 modes,
                 feed: None,
+                smooth_columns: 0.,
             }
         });
+        Ok(self)
+    }
+
+    /// Set the fraction of the current cirrus extinction carried by smooth
+    /// hexagonal columns. This changes angular scattering at fixed ice water
+    /// path. It has no effect in a clear column. A new ice supply starts rough.
+    ///
+    /// # Errors
+    /// Rejects non-finite shares and fractions outside zero through one.
+    pub fn with_smooth_ice_columns(mut self, fraction: f64) -> Result<Self, Error> {
+        if !(0.0..=1.0).contains(&fraction) {
+            return Err(Error::Invalid);
+        }
+        if let Some(ice) = &mut self.ice {
+            ice.smooth_columns = fraction;
+        }
         Ok(self)
     }
 
@@ -256,6 +281,7 @@ impl Front {
     )]
     pub(super) fn sample_ice(&self, state: &State, ice: &mut Cirrus) {
         ice.releases.clear();
+        ice.smooth_columns = self.ice.as_ref().map_or(0.0, |s| s.smooth_columns);
         // Detrained ice travels with this air even when there is no
         // surrounding layer of cirrus.
         let cap = self.air.cap;

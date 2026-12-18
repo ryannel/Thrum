@@ -26,7 +26,7 @@ mod tests;
 enum Event {
     Tower,
     Squall,
-    Veil,
+    Veil { rough: bool },
     Winds,
     Closing,
     Lifting,
@@ -57,7 +57,7 @@ impl FromStr for Passage {
         let mut event = match parts.next() {
             Some("tower") => Event::Tower,
             Some("squall") => Event::Squall,
-            Some("veil") => Event::Veil,
+            Some("veil") => Event::Veil { rough: false },
             Some("winds") => Event::Winds,
             Some("closing") => Event::Closing,
             Some("lifting") => Event::Lifting,
@@ -74,6 +74,9 @@ impl FromStr for Passage {
                 "control" if !control => control = true,
                 "walk" if !walk => walk = true,
                 "solar" if !solar => solar = true,
+                "rough" if matches!(event, Event::Veil { rough: false }) => {
+                    event = Event::Veil { rough: true };
+                }
                 "layers" if matches!(event, Event::Ridge { layers: false }) => {
                     event = Event::Ridge { layers: true };
                 }
@@ -120,6 +123,8 @@ pub struct Forcing {
     pub pool: Option<ColdPool>,
     /// Bounded upper supply. The squall has ambient cirrus.
     pub ice: Option<IceFeed>,
+    /// Fraction of cirrus extinction from smooth hexagonal columns.
+    pub smooth_columns: f64,
     /// Independently moving elevated convection.
     pub middle: Option<ElevatedLayer>,
     /// A shallow frontal inversion and the cool air underneath it.
@@ -154,7 +159,7 @@ impl Passage {
             // The moving Sun observation continues for an extra
             // hour to expose nightglow and stars behind cloud gaps.
             Event::Streets | Event::Clear | Event::Overcast if self.solar => 9000,
-            Event::Veil | Event::Streets | Event::Clear | Event::Overcast => 5400,
+            Event::Veil { .. } | Event::Streets | Event::Clear | Event::Overcast => 5400,
         }
     }
 
@@ -162,7 +167,7 @@ impl Passage {
         match self.event {
             Event::Tower | Event::Lifting => Some(Site::Lake),
             Event::Squall
-            | Event::Veil
+            | Event::Veil { .. }
             | Event::Closing
             | Event::Streets
             | Event::Clear
@@ -207,6 +212,7 @@ impl Passage {
                 time_scale: f64::from(self.rate),
             },
             ice: None,
+            smooth_columns: 0.,
             middle: None,
             wedge: None,
             inversion: None,
@@ -244,7 +250,10 @@ impl Passage {
                     deficit: 7.0,
                 });
             }
-            Event::Veil => {
+            Event::Veil { rough } => {
+                // A cloud with the same moisture and geometry can lose
+                // the halo when the scattering faces are rough.
+                forcing.smooth_columns = if rough { 0. } else { 0.30 };
                 forcing.air.shear = [-3.0, 17.0];
                 forcing.ice = Some(IceFeed {
                     centre: [13300.0, -47000.0],
@@ -392,7 +401,9 @@ impl Passage {
             source = source.with_overrun(front)?;
         }
         if let Some(ice) = forcing.ice {
-            source = source.with_ice_feed(ice)?;
+            source = source
+                .with_ice_feed(ice)?
+                .with_smooth_ice_columns(forcing.smooth_columns)?;
         }
         if let Some(layer) = forcing.middle {
             source = source.with_elevated_layer(layer)?;
@@ -418,7 +429,7 @@ impl Passage {
         let (bearing, pitch, sun, azimuth, hour) = match self.event {
             Event::Tower => (51.0, 18.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
-            Event::Veil => (55.0, 24.0, 15.0, 67.0, 16.9),
+            Event::Veil { .. } => (55.0, 24.0, 15.0, 67.0, 16.9),
             Event::Winds => (23.0, 32.0, 32.0, 118.0, 15.3),
             Event::Closing => (55., 17., 23., 68., 9.2),
             Event::Ridge { .. } => (19., 17., 22., -18., 15.75),
@@ -433,7 +444,7 @@ impl Passage {
                 t * t * (3.0 - 2.0 * t)
             };
             let turn = ease(3.0, 5.5) - ease(11.0, 6.0);
-            if matches!(self.event, Event::Veil | Event::Winds) {
+            if matches!(self.event, Event::Veil { .. } | Event::Winds) {
                 (-80.0 * turn, (78.0 - pitch) * turn)
             } else if matches!(self.event, Event::Ridge { .. }) {
                 // Look across the cap to the downwind lens, then
@@ -457,7 +468,7 @@ impl Passage {
         let fov = match self.event {
             Event::Winds => 78.0,
             Event::Tower => 55.0,
-            Event::Veil | Event::Ridge { .. } => 71.0,
+            Event::Veil { .. } | Event::Ridge { .. } => 71.0,
             _ => 59.0,
         };
         sky.camera = Camera::look_at(eye, [a + x * 128.0, b + y * 128.0, c - z * 128.0], fov);

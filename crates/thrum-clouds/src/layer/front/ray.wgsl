@@ -431,7 +431,14 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     let ray=frontal_direction(direction,storm);
     let clip=ice_interval(origin,ray,storm,min(limit,storm.span.w));
     if clip.x>=clip.y || (bank.transmission<=0.0001 && clip.x>bank.distance) {return bank;}
-    let count=select(3u+u32(storm.detail.w),4u,coarse);
+    // Budget two samples per broad filament cell along a low
+    // slant (four depths) and the accumulated shear displacement.
+    // These are properties of the layer. The count stays fixed
+    // as the camera and Sun move across it.
+    let base=3u+u32(storm.detail.w);
+    let extent=length(vec3(storm.lag.xy,4.0*storm.upper.w));
+    let wanted=u32(ceil(extent*(16.0/4450.0)));
+    let count=select(clamp(wanted,base,3u*base),4u,coarse);
     let step=(clip.y-clip.x)/f32(count);
     let step_h=step*length(ray.xz);
     let fraction=step*abs(ray.y)/storm.upper.w;
@@ -495,10 +502,10 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     let depth=0.5*total*step*storm.lag.z/storm.upper.w;
     let through=exp(-depth);
     let mu=clamp(dot(storm.sun.xyz,ray),-1.0,1.0);
-    let phase=phase_hg(0.50,mu);
+    let phase=cirrus_phase(mu,storm.freezing.w);
     let beam=slab_beam(depth,depth*abs(ray.y)/max(0.04,storm.sun.y),ray.y>=0.0);
     let direct=environment_cloud_sun(camera+direction*distance);
-    let ice=direct*(beam*phase+0.009)+0.60*sky_incident().mean;
+    let ice=direct*(beam*phase+vec3(0.009))+0.60*sky_incident().mean;
 
     // Split the high layer around the bank's opacity-weighted
     // distance. Retain the same combined optical depth as they cross.
