@@ -753,3 +753,13 @@
   `85.4 s`, `tests' summed time` `583.6 s` over `2,241` tests across `52` packages) vs warm `AFTER` `2,392.2 s`
   (`0 s` in those three steps, `293.6 s` over `1,630` tests across `34` packages, load `46.92 -> 43.79`).
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs).
+
+- 2026-12-18 WP48 review 2 fix round (`WP48.3`, Shape 1 timing pair). Re-recorded both sides in one scratch clone and
+  one `target/`, each timed run preceded by an untimed run of the identical change at the same commit; `AFTER` stays on
+  `c19344a29` so later GATE-TIME work is not credited to WP48. Verified from the logs: both timed runs warm (`73` vs `61`
+  `Compiling` lines, no `wgpu`/`naga`/`syn` rebuilds), exit `0`, load about 7–24; `52` -> `34` packages, no
+  `2D profile guard` or `test_game_rules.py` with WP48, check total `1,015.4 s` -> `651.9 s`. One `BEFORE` timed run
+  failed on an unrelated `thrum-matches` `google_cloud::placement…` flake and was discarded and rerun after re-warming.
+  The 16 December Shape 1 logs (cold `BEFORE`) moved to the evidence folder's `superseded/`; the earlier Shape 1 numbers
+  in this log no longer count.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs).
