@@ -2,13 +2,15 @@
 @group(1) @binding(20) var soft_values: texture_2d<f32>;
 @group(1) @binding(21) var soft_samples: texture_2d<u32>;
 
-fn verify_sun_rim(origin: vec3<f32>, inside: vec3<f32>, normal: vec3<f32>,
-    outward: vec3<f32>, direction: vec3<f32>, centre: f32, granted: bool) -> bool {
+// Counts the rim rays that reach the Sun on today's geometry.
+fn sun_rim_lit(origin: vec3<f32>, inside: vec3<f32>, normal: vec3<f32>,
+    outward: vec3<f32>, direction: vec3<f32>, granted: bool) -> u32 {
     let tangent = normalize(cross(direction, select(vec3(0.0, 1.0, 0.0),
         vec3(1.0, 0.0, 0.0), abs(direction.y) > 0.9)));
     let bitangent = cross(direction, tangent);
     let rim = array(tangent, -tangent, bitangent, -bitangent);
     let radius = tan(soft_frame.radius);
+    var lit = 0u;
     for (var sample = 0u; sample < soft_frame.rim_rays; sample++) {
         let ray = normalize(direction + rim[sample] * radius);
         var blocked: bool;
@@ -26,9 +28,9 @@ fn verify_sun_rim(origin: vec3<f32>, inside: vec3<f32>, normal: vec3<f32>,
         } else {
             blocked = shadow_ray_blocked(inside, ray, 1e30);
         }
-        if blocked != (centre == 0.0) { return false; }
+        lit += select(1u, 0u, blocked);
     }
-    return true;
+    return lit;
 }
 
 fn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {
@@ -88,15 +90,25 @@ fn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {
     // The stored value may round to an endpoint even though a ray disagreed.
     // Retain that cue. Recheck fractional edges against the disc right now
     // so an edge that moved away cannot stay attached to the old silhouette.
-    if soft_frame.rim_rays > 0u && soft > 0.0 && soft < 1.0 &&
-        verify_sun_rim(origin, inside, receiver.normal, outward, direction, centre, granted) {
+    if soft_frame.rim_rays > 0u && soft > 0.0 && soft < 1.0 {
+        let rays = soft_frame.rim_rays;
+        let lit = sun_rim_lit(origin, inside, receiver.normal, outward, direction, granted);
+        let agree = select(0u, rays, centre == 1.0);
         // Shadow motion alone clears the old edge immediately. If the Sun
         // moved, check the oldest retained disc on today's geometry: a
         // disagreement there can still be leaving the temporal window.
-        if soft_frame.oldest_sun.w < 0.0625 || verify_sun_rim(origin, inside, receiver.normal,
-            outward, soft_frame.oldest_sun.xyz, centre, granted) {
+        if lit == agree && (soft_frame.oldest_sun.w < 0.0625 || sun_rim_lit(origin, inside,
+            receiver.normal, outward, soft_frame.oldest_sun.xyz, granted) == agree) {
             return centre;
         }
+        // The history may still describe where a moving caster was. When
+        // today's centre and rim rays differ from it by more than one and a
+        // quarter of their steps (a quarter of the disc at four rim rays),
+        // they are the current shadow. A settled penumbra stays within that
+        // and keeps its smooth history.
+        let step = 1.0 / f32(rays + 1u);
+        let fresh = (centre + f32(lit)) * step;
+        if abs(soft - fresh) > 1.25 * step { return fresh; }
     }
     return soft;
 }

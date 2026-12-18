@@ -536,7 +536,12 @@ and no other exists.
   the pass's step 2 still holds rays that disagree. The filter there remembers earlier frames. Its memory is
   a runtime value in frames, the **settle length**, which the builder sets by eye and the report states. No
   remnant of an earlier position shows once the settle length and one more frame have passed, and until then the soft
-  edge is displaced by no more than the shadow moved in those frames.
+  edge is displaced by no more than the shadow moved in those frames. Where the rim rays are on, a fragment there
+  also counts which of its centre and rim rays reach the Sun now. If that share differs from the history by
+  more than one and a quarter of its steps (a quarter of the disc at four rim rays), the history describes
+  where the caster was, and the fragment shows the share instead. A caster whose whole shadow is penumbra,
+  thin or high above its receiver, then keeps its shadow under it in that frame; a settled penumbra stays
+  within the tolerance and keeps its smooth history. WP6 measured the lag this removes.
 
 **What that looks like.** A wide edge moves by a small part of its width in a frame, so its one-frame
 remnant lies inside the edge it has now and reads as part of it. A narrow edge that moves further in a frame
