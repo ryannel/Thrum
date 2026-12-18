@@ -4,29 +4,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md",
-    "commit": "9e450c4d8db6b0ed28ffec40734124fd548e9365",
-    "hash": "c3e3656c79fed7ad5fdae25f5fe9da6fec9f58282b7b11b1769f7926dbbd5519",
+    "commit": "14c0a9fe20894ebde96352d4cd017b37ce00090e",
+    "hash": "b308bab3ad97e16e9001ddc870352b733d95840893952c1567ec63aaf13199a0",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
+    "host": "claude",
+    "model": "claude-opus-5-5",
     "effort": "medium",
     "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
+      "model": "claude-opus-5-5"
     },
-    "cli": "codex-cli 0.177.4",
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 37804,
-      "cached": 314880,
-      "output": 2447,
+      "input": 63435,
+      "cached": 418146,
+      "output": 12071,
+      "cost_usd": 0.832457,
       "turns": 1
     },
-    "at": "2026-12-14T00:41:20Z",
-    "items_owed": [
-      "WP18",
-      "WP19"
-    ]
+    "at": "2026-12-18T17:19:28Z"
   },
   "work_packages": {
     "WP0": {
@@ -1895,6 +1891,33 @@
       "at": "2026-12-13T12:47:13Z",
       "items_owed": [
         "WP17"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review-12.md",
+      "commit": "9e450c4d8db6b0ed28ffec40734124fd548e9365",
+      "hash": "c3e3656c79fed7ad5fdae25f5fe9da6fec9f58282b7b11b1769f7926dbbd5519",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.177.4",
+      "path": "headless",
+      "usage": {
+        "input": 37804,
+        "cached": 314880,
+        "output": 2447,
+        "turns": 1
+      },
+      "at": "2026-12-14T00:41:20Z",
+      "items_owed": [
+        "WP18",
+        "WP19"
       ]
     }
   ],
