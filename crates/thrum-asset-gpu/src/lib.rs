@@ -210,6 +210,34 @@ struct Remote {
 }
 
 impl Remote {
+    /// A restore carries the previous device's fetch. When that fetch was made for another
+    /// profile choice its bytes cannot install here, so the restore takes the feed's fetch of
+    /// the same publication for this device's choice. Until that arrives the restore waits; once
+    /// the feed holds this choice's fetch of another publication, the client has moved on and
+    /// the restore gives up its priority.
+    fn restore_from_this_choice(&mut self) {
+        let choice = &self.loader.choice;
+        let Some((generation, attempt)) = &mut self.restore else {
+            return;
+        };
+        if generation.choice().is_none_or(|stamped| stamped == choice) {
+            return;
+        }
+        let Some((_, latest)) = self
+            .feed
+            .latest()
+            .filter(|(_, latest)| latest.choice().is_none_or(|stamped| stamped == choice))
+        else {
+            return;
+        };
+        if latest.head() == attempt.head {
+            *generation = latest;
+        } else {
+            self.restore = None;
+            self.seen = None;
+        }
+    }
+
     fn prepare_newest(&mut self, mailbox: &load::Mailbox, stop: &AtomicBool) {
         let scale = self.loader.config.font_scale();
         if let Some((_, attempt)) = &self.restore
@@ -222,6 +250,7 @@ impl Remote {
             // The first live feed entry may have the same serial as the retained restore.
             self.seen = None;
         }
+        self.restore_from_this_choice();
         let selected = self
             .restore
             .as_ref()
@@ -517,8 +546,10 @@ pub struct SwapRecord {
     pub texture_profile: Option<Profile>,
     /// Volume profile drawn.
     pub volume_profile: Option<Profile>,
-    /// Resident format of each placement's base colour, in placement order.
+    /// Resident format of each placement's base colour, rigid then skinned, in placement order.
     pub base_colour_formats: Vec<wgpu::TextureFormat>,
+    /// Each entity row's base colour product and resident format, in row order.
+    pub row_base_colours: Vec<Option<(ContentHash, wgpu::TextureFormat)>>,
 }
 
 /// Selected cooked-mesh recording mechanism for this device generation.
@@ -2364,6 +2395,7 @@ impl SceneContribution for CookedAssets {
                     texture_profile: set.texture_profile,
                     volume_profile: set.volume_profile,
                     base_colour_formats: set.base_colour_formats(),
+                    row_base_colours: set.row_base_colour_report(),
                 });
             }
             if let Some(rows) = &self.config.rows

@@ -369,3 +369,9 @@
   one `ProfileChoice` per device generation feeds download and loader, ASTC-only and BC-only placements draw
   their fetched hash in their own format, and misses name reader, product and ordered attempts. The WP24
   Metal checks share one device case to hold the device-test count. Not shown: other browsers and GPUs.
+
+- 2026-12-18 WP24 review repair, Must Fix 1. Established: a row or skin made the new device restore the old
+  device's fetch, which its choice refused, so the feed was never read. The restore now takes the feed's fetch of
+  the same publication for this choice, or yields once the client has moved on. Recovery runs on a placement, a
+  row and a skin, with an edit landing during loss; with the fix disabled the row and skin stall
+  ([repair](../../../.orchestrate/evidence/CONTENT-LOOP/WP24/repair/summary.md)).

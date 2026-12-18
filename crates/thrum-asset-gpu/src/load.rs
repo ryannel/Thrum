@@ -255,11 +255,25 @@ impl ResidentSet {
                 .all(|binding| binding.texture.mapped)
     }
 
-    /// Resident format of each placement's base colour, in placement order.
+    /// Resident format of each placement's base colour, rigid then skinned, in placement order.
     pub(crate) fn base_colour_formats(&self) -> Vec<wgpu::TextureFormat> {
-        self.meshes
+        let rigid = self.meshes.iter().map(|placed| &placed.base_colour);
+        let skinned = self.skins.iter().map(|skin| &skin.base_colour);
+        rigid
+            .chain(skinned)
+            .map(|texture| texture.texture.format())
+            .collect()
+    }
+
+    /// Each entity row's base colour product and resident format, in row order.
+    pub(crate) fn row_base_colour_report(&self) -> Vec<Option<(ContentHash, wgpu::TextureFormat)>> {
+        self.row_base_colours
             .iter()
-            .map(|placed| placed.base_colour.texture.format())
+            .map(|binding| {
+                binding
+                    .as_ref()
+                    .map(|binding| (binding.hash, binding.texture.texture.format()))
+            })
             .collect()
     }
 

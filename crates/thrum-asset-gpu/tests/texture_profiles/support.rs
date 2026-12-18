@@ -61,6 +61,13 @@ impl Fixture {
         fs::create_dir_all(source.join("textures")).expect("texture directory");
         demo::write_grid_gltf(&source.join("meshes"), "rock", 1, 0.0).expect("mesh");
         demo::write_grid_gltf(&source.join("meshes"), "row", 1, 0.1).expect("row mesh");
+        // The authored twelve-joint strip, for a skinned placement across replacement.
+        fs::copy(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../tests/fixtures/fauna/strip.thanim"),
+            source.join("strip.thanim"),
+        )
+        .expect("skinned fixture");
         for (file, colour) in [
             ("base.png", [220, 49, 25]),
             ("detail.linear.png", [148, 112, 253]),
