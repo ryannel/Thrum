@@ -1,6 +1,8 @@
 use crate::{Density, Error, Field, State, smooth, unit};
 
+mod exchange;
 mod rolling;
+pub use exchange::{MistSample, MistSurface};
 
 /// One game-supplied surface node. Water below ground is dry land.
 #[derive(Clone, Copy, Debug)]
@@ -513,6 +515,7 @@ pub struct GroundState {
     angstrom_target: f64,
     radiative_day: bool,
     authored_mist: bool,
+    exchanges: Vec<exchange::Exchange>,
 }
 
 impl Default for GroundState {
@@ -529,6 +532,7 @@ impl Default for GroundState {
             angstrom_target: 0.0,
             radiative_day: true,
             authored_mist: false,
+            exchanges: Vec::new(),
         }
     }
 }
@@ -586,6 +590,9 @@ impl GroundState {
             // radiative cooling can deepen it, without turning a clear target into fog.
             self.amounts.get(row).copied().unwrap_or(0.0) * (0.57 + 0.43 * self.cooling)
         } else if radiative && self.radiative_day {
+            if let Some(layer) = self.exchange(row) {
+                return layer.amount;
+            }
             // Even saturated air needs finite cooling to condense. Warming
             // approaches zero asymptotically, so a zero threshold would leave
             // a positive amount throughout every clear saturated afternoon.
@@ -658,6 +665,12 @@ impl GroundState {
         } else {
             p.warming_seconds / (0.25 + smooth(sun / 30.0))
         };
-        self.cooling += (target - self.cooling) * (-(-dt / response).exp_m1());
+        self.advance_surface(
+            ground,
+            dt,
+            state.wind[0].hypot(state.wind[1]),
+            target,
+            response,
+        );
     }
 }

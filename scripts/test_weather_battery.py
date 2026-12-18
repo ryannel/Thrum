@@ -22,6 +22,21 @@ class WeatherTests(unittest.TestCase):
         self.log = dict(passage='closing', stride=6,
                         samples=[dict(tick=3*i, eye={'local': [0, 0, 0.1*i]}) for i in (0, 2, 3)])
 
+    def test_mist_uses_the_submitted_bank_and_wake_count(self):
+        for frame in self.submitted['frames']:
+            frame['clouds'].update(ground_peak=0.024, air_wakes=5)
+        with self.assertRaisesRegex(ValueError, 'unexpected ground'):
+            check_ticks(self.take, self.submitted, self.log)
+        for row in self.log['samples']:
+            row['mist'] = dict(peak_m_inv=0.024000001, uploaded_wakes=5)
+        self.assertEqual(check_ticks(self.take, self.submitted, self.log), 0)
+        data = self.submitted['frames'][2]['clouds']
+        for values in (dict(ground_peak=0), dict(air_wakes=6), dict(ground_peak=float('inf'))):
+            data.update(ground_peak=0.024, air_wakes=5)
+            data.update(values)
+            with self.assertRaisesRegex(ValueError, 'mist'):
+                check_ticks(self.take, self.submitted, self.log)
+
     def test_checks_exposure_between_survey_samples(self):
         frame = self.submitted['frames'][1]
         self.assertEqual(meter(frame), (-0.5, 82.0))

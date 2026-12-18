@@ -347,11 +347,13 @@ pub(super) fn prepare_chart(
     Ok((map, rating))
 }
 
+pub(crate) const LAKE_FETCH: f64 = 71.;
+
 pub(super) fn forcing(site: Site) -> thrum_sea_model::Forcing {
     use thrum_sea_model::{Forcing, Swell};
     let (speed, fetch, swells) = match site {
         Site::River | Site::Valley(_) => (3.0, 24.0, vec![]),
-        Site::Lake => (1.92, 71.0, vec![]),
+        Site::Lake => (1.92, LAKE_FETCH, vec![]),
         Site::Reef(input) => (
             input.wind,
             25_000.0,

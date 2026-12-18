@@ -9,15 +9,16 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 ## Mist at walking height
 
-The launch and its air control now run in the [lake crossing](../../CAPTURE.md#weather-passages).
-Move from a prescribed bank to live condensation. Compare a warm water
-surface with one at air temperature. Check cooling, formation, lifting
-and evaporation, turn the wind and walk through the moving layer. Follow
-the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies)
-through the light and along the water on Metal and Chrome. Measure play
-cadence and the separate costs of ground light, near density, air
-integration, clouds and water. Keep the existing paired weather tests
-and independent ground weather checks.
+The [lake and hollow](../../CAPTURE.md#weather-passages) compare live
+water and heat exchange with controls, two seeds over water, a moving
+observer and a launch. Match submitted extinction bounds and wake
+counts to the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies).
+Check moving detail against the low Sun and away from it. Follow the
+bank into a change of wind, moisture and overhead cloud. Judge the
+shoulders behind the boat at normal speed and retain the unstirred
+control. Measure play cadence and the separate costs of ground light,
+near density, air integration, clouds and water on Metal and Chrome.
+Keep the existing paired weather tests and independent ground checks.
 
 ## Next comparison across weather types
 

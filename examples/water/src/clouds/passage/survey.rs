@@ -6,6 +6,7 @@ use crate::floating::Landscape;
 /// Fixed landmarks and the camera path on the same terrain.
 pub struct Survey {
     passage: Passage,
+    local: Option<super::mist::Local>,
     eye: Box<dyn Fn(f64) -> [f32; 3]>,
     /// Near landmark, shoulder and far landmark, in local world metres.
     pub landmarks: [[f32; 3]; 3],
@@ -32,6 +33,10 @@ impl Passage {
         if let Some(site) = self.site() {
             return Ok(Survey {
                 passage: self,
+                local: self
+                    .local_mist()
+                    .then(|| super::mist::Local::new(self))
+                    .transpose()?,
                 eye: Box::new(crate::shore::weather_eye(site, self)?),
                 landmarks: Landscape::weather_landmarks(site),
             });
@@ -45,6 +50,7 @@ impl Passage {
         .map(|[u, v]| [u, pass::elevation(u, v), v]);
         Ok(Survey {
             passage: self,
+            local: None,
             eye: Box::new(|elapsed| pass::eye(elapsed as f32)),
             landmarks,
         })
@@ -52,6 +58,37 @@ impl Passage {
 }
 
 impl Survey {
+    /// Commit the world between two survey readings, including ground
+    /// cooling, contact and the air motion of a passing body.
+    /// # Errors
+    /// Returns an invalid clock, weather or air sweep.
+    pub fn step(
+        &mut self,
+        state: &mut thrum_cloud_model::State,
+        tick: u64,
+        dt: f64,
+    ) -> Result<(), thrum_cloud_model::Error> {
+        if state.tick().checked_add(1) != Some(tick) {
+            return Err(thrum_cloud_model::Error::Tick);
+        }
+        if !dt.is_finite() || dt <= 0. {
+            return Err(thrum_cloud_model::Error::Invalid);
+        }
+        if let Some(layer) = &mut self.local {
+            layer.step(self.passage, state, tick, dt)
+        } else {
+            state.step(tick, dt)
+        }
+    }
+
+    /// The local bank and its matching seeded density field, if any.
+    #[must_use]
+    pub fn mist(&self) -> Option<(&thrum_clouds::GroundConfig, &thrum_cloud_model::Field)> {
+        self.local
+            .as_ref()
+            .map(|layer| (&layer.config, &layer.field))
+    }
+
     /// Hold the surveyed camera and Sun at the first instant. Install the
     /// production weather column over an empty site for receiver measurements.
     ///
@@ -60,8 +97,8 @@ impl Survey {
     pub fn column(&self) -> Result<super::Scene, Box<dyn Error>> {
         use thrum_app::sky::{Controls, SkyGame};
 
-        if self.passage.crossing() {
-            return Err("the crossing needs the shore and launch, use Passage::build".into());
+        if self.passage.local_mist() {
+            return Err("local mist needs the shore, use Passage::build".into());
         }
         let sky = self.sky(0, 0.);
         // The fixed clock publishes tick zero before the first frame.

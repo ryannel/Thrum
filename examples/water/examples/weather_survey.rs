@@ -173,16 +173,55 @@ impl<'a> Air<'a> {
             "bounds_m":layer.limits(),"rise_m":layer.rise()})
         });
         let nose = self.field.origin();
-        Ok(
-            json!({"tick":tick,"age_s":weather.time(),"travel_m":weather.travel(),
+        let mut reading = json!({"tick":tick,"age_s":weather.time(),"travel_m":weather.travel(),
             "wind_m_s":weather.parameters().wind,
             "camera":{"target_m":camera.target,"vertical_fov_deg":camera.vertical_fov_degrees},
             "sun":{"direction":sun,"elevation_deg":sky.sun_elevation_degrees,"azimuth_deg":sky.sun_azimuth_degrees},
             "origin_m":nose,"parcels":count,
             "storm_100m":self.deep.then(|| self.storm()).transpose()?,"crystals":release,"mixed":air,"spacing_m":self.spacing,
-            "eye":self.column(eye,eye,sun)?,"shoulder":self.column(shoulder,eye,sun)?,"near":self.column(near,eye,sun)?,"far":self.column(far,eye,sun)?}),
-        )
+            "eye":self.column(eye,eye,sun)?,"shoulder":self.column(shoulder,eye,sun)?,"near":self.column(near,eye,sun)?,"far":self.column(far,eye,sun)?});
+        if let Some((ground, field)) = trail.mist() {
+            reading["mist"] = mist(ground, field, weather, eye, camera.target.map(f64::from));
+        }
+        Ok(reading)
     }
+}
+
+/// A horizontal scale for viewing the bank, independent of the volume
+/// renderer and terrain occlusion. Measure only suspended droplets along
+/// the first 50 m of the view ray at half-metre midpoint intervals.
+fn mist(
+    ground: &thrum_clouds::GroundConfig,
+    field: &thrum_cloud_model::Field,
+    state: &State,
+    eye: [f64; 3],
+    target: [f64; 3],
+) -> Value {
+    let air = state.ground().surface_air(0).expect("lake boundary layer");
+    let amount = state.ground().amount(0, true);
+    let from = glam::DVec3::from(eye);
+    let dir = (glam::DVec3::from(target) - from).normalize_or_zero();
+    let mut tau = 0.;
+    for i in 0..100 {
+        let p = from + dir * (f64::from(i) + 0.5) * 0.5;
+        tau += 0.5
+            * ground.fog.density(
+                &ground.surface,
+                field,
+                p.to_array(),
+                state,
+                thrum_cloud_model::Density::Full,
+            );
+    }
+    let count = state.air_wakes().len();
+    json!({
+        "temperature_c":air.temperature,"vapour_kg_kg":air.vapour,
+        "liquid_g_m3":1000.*air.liquid_water,"sensible_w_m2":air.sensible_flux,
+        "cooling":state.ground().cooling(),"amount":amount,"turns":ground.fog.turnover(0,state),
+        "peak_m_inv":amount*ground.fog.rows()[0].extinction(),
+        "tau_50m":tau,"air_wakes":count,"evicted":state.displaced_air_wakes(),
+        "uploaded_wakes":if amount>0. { count } else { 0 }
+    })
 }
 
 fn catalogue() -> Result<()> {
@@ -198,6 +237,9 @@ fn catalogue() -> Result<()> {
         ("ridge", 1260),
         ("clear", 0),
         ("overcast", 0),
+        ("crossing", 0),
+        ("mist", 0),
+        ("hollow", 0),
     ] {
         let record = event.parse::<Passage>()?;
         let mut add = |variant: &str, selector: String, seconds: u32| -> Result<()> {
@@ -211,6 +253,34 @@ fn catalogue() -> Result<()> {
             list.push(json!({"event":event,"view":variant,"passage":selector,"seconds":seconds}));
             Ok(())
         };
+        if matches!(event, "crossing" | "mist" | "hollow") {
+            let takes: &[(&str, &str, u32)] = match event {
+                "crossing" => &[
+                    ("fixed", "", 16),
+                    ("control", ".control", 16),
+                    ("seed", ".seed39", 16),
+                ],
+                "mist" => &[
+                    ("fixed", "", 22),
+                    ("control", ".control", 22),
+                    ("seed", ".seed39", 22),
+                    ("walk", ".at300.walk", 20),
+                    ("roll", ".at300.rate1", 20),
+                ],
+                "hollow" => &[
+                    ("dusk", "", 90),
+                    ("night", ".at7200", 100),
+                    ("dawn", ".at43200", 150),
+                    ("control", ".at43200.control", 150),
+                    ("walk", ".at47000.walk", 20),
+                ],
+                _ => unreachable!(),
+            };
+            for &(view, options, duration) in takes {
+                add(view, format!("{event}{options}"), duration)?;
+            }
+            continue;
+        }
         let full = record.duration() / 60;
         add("fixed", event.to_owned(), full)?;
         let solar = format!("{event}.solar");
@@ -252,12 +322,12 @@ fn main() -> Result<()> {
     }
     let take = name.parse::<Passage>()?;
     let (source, mut weather) = take.weather()?;
-    let trail = take.survey()?;
+    let mut trail = take.survey()?;
     let mut field = source.frame(&weather);
     let mut samples = Vec::new();
     for tick in 0..=last {
         if tick > 0 {
-            weather.step(tick, STEP)?;
+            trail.step(&mut weather, tick, STEP)?;
         }
         if tick % stride == 0 || tick == last {
             source.sample_into(&weather, &mut field);

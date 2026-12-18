@@ -168,7 +168,9 @@ struct Walk {
 impl Walk {
     fn follow(&mut self, pass: crate::clouds::passage::Passage) {
         self.play = pass.walking();
-        self.route = if pass.crossing() {
+        self.route = if pass.inlet() && pass.walking() {
+            Traverse::Along
+        } else if pass.inlet() {
             Traverse::Inlet
         } else if pass.climb() {
             Traverse::Climb
@@ -715,6 +717,30 @@ pub(crate) fn weather_eye(
     })
 }
 
+/// Use the same body's path as foot contact. Camera turns, head motion
+/// and the display sampling phase do not move the body through the air.
+pub(crate) fn weather_walker(
+    pass: crate::clouds::passage::Passage,
+    tick: u64,
+    lake: &thrum_water_model::Map,
+) -> thrum_cloud_model::AirMotion {
+    let mut walk = Walk::new();
+    walk.follow(pass);
+    let mut position = |tick| {
+        walk.seconds = pass.elapsed(tick, 1.);
+        let [x, z] = walk.point(Site::Lake);
+        let y = lake.bed().height([x, z]).expect("lake trail is on the bed");
+        [x, y + 0.94, z]
+    };
+    thrum_cloud_model::AirMotion {
+        id: 1,
+        from: position(tick.saturating_sub(1)),
+        to: position(tick),
+        // Approximate blocked area of torso and limbs, in m².
+        radius: (0.44 * 1.52 / std::f64::consts::PI).sqrt(),
+    }
+}
+
 pub(crate) struct WeatherShore {
     pub survey: SurveyScene,
     pub launch: Option<crate::floating::Launch>,
@@ -746,7 +772,7 @@ fn from_map(
     passage: Option<crate::clouds::passage::Passage>,
 ) -> Result<WeatherShore, Box<dyn Error>> {
     let mut forcing = bed::forcing(site);
-    if let Some(take) = passage.filter(|p| p.crossing()) {
+    if let Some(take) = passage.filter(|p| p.local_mist()) {
         // The same wind drives the mist, the wave spectrum and floating foam.
         let [x, z] = take.forcing().parameters.wind;
         forcing.wind_speed = x.hypot(z);
@@ -858,7 +884,11 @@ fn from_map(
                 }
                 return;
             }
-            walking.seconds += dt;
+            if let Some(take) = passage.filter(|p| p.local_mist()) {
+                walking.seconds = take.elapsed(tick, 1.);
+            } else {
+                walking.seconds += dt;
+            }
             let walk = *walking;
             drop(walking);
             let mut map_guard = map.lock().expect("shore");

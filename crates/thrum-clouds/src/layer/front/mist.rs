@@ -53,6 +53,12 @@ impl Mist {
         }
     }
 
+    pub(super) fn work(&self, state: Option<&State>) -> (f32, usize) {
+        state
+            .filter(|_| self.active)
+            .map_or((0., 0), |s| self.field.work(s))
+    }
+
     pub(super) fn upload(
         &mut self,
         queue: &wgpu::Queue,

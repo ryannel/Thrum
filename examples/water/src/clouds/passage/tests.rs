@@ -45,6 +45,7 @@ fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
     }
     let (_, mut state) = take.weather().unwrap();
     let (_, mut undisturbed) = control.weather().unwrap();
+    let surface = take.mist_ground().unwrap();
     let mut scene = weather_walk(Site::Lake, take).unwrap();
     let lake = scene.survey.map.lock().unwrap();
     let boat = scene.launch.as_mut().unwrap();
@@ -62,7 +63,8 @@ fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
         last = swept;
         first.get_or_insert(swept);
         for (case, model) in [(take, &mut state), (control, &mut undisturbed)] {
-            case.advance_mist(model, tick, dt, Some(swept));
+            case.advance_mist(model, &surface, tick, dt, Some(swept))
+                .unwrap();
         }
     }
     assert!(last.to[2] < -15., "{last:?}");
@@ -73,6 +75,60 @@ fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
     assert_eq!(state.travel(), undisturbed.travel());
     assert_eq!(start, boat.step(0, dt, &lake));
     assert_eq!(first, Some(boat.step(1, dt, &lake)));
+}
+
+#[test]
+fn the_lake_and_hollow_do_not_need_a_fog_timeline() {
+    let at = |name: &str| name.parse::<Passage>().unwrap().weather().unwrap().1;
+    let mist = |name: &str| at(name).ground().surface_air(0).unwrap().liquid_water;
+    assert_eq!(mist("mist"), 0.);
+    assert!(mist("mist.at60") > 0.0001);
+    assert_eq!(mist("mist.at300.control"), 0.);
+    assert_eq!(mist("hollow"), 0.);
+    assert!(mist("hollow.at7200") > 0.);
+    assert!(mist("hollow.at43200") > mist("hollow.at7200"));
+    assert_eq!(mist("hollow.at43200.control"), 0.);
+    assert_eq!(mist("hollow.at54000"), 0.);
+    // Seek and playback use the same local water, wind and Sun.
+    for (path, dest, n) in [
+        ("mist", "mist.at300", 2250),
+        ("hollow.at43200", "hollow.at47000", 3800),
+    ] {
+        let take = path.parse::<Passage>().unwrap();
+        let mut playback = at(path);
+        let ground = take.mist_ground().unwrap();
+        for tick in 1..=n {
+            take.advance_mist(&mut playback, &ground, tick, 1. / 60., None)
+                .unwrap();
+        }
+        let seek = at(dest);
+        assert!((playback.ground().amount(0, true) - seek.ground().amount(0, true)).abs() < 1e-7);
+        assert!(
+            (ground.turnover(0, &playback).unwrap() - ground.turnover(0, &seek).unwrap()).abs()
+                < 1e-5
+        );
+    }
+}
+
+#[test]
+fn walking_stirs_air_while_a_stationary_camera_leaves_it_alone() {
+    for case in ["mist.at300", "hollow.at47000"] {
+        let mut states = Vec::new();
+        for mode in [".rate1", ".walk"] {
+            let take = format!("{case}{mode}").parse::<Passage>().unwrap();
+            let (_, mut state) = take.weather().unwrap();
+            let mut view = take.survey().unwrap();
+            let t = 1. / 60.;
+            for tick in 1..=480 {
+                view.step(&mut state, tick, t).unwrap();
+            }
+            assert_eq!(state.displaced_air_wakes(), 0);
+            assert_eq!(state.air_wakes().len() > 0, take.walking());
+            states.push(state);
+        }
+        assert_eq!(states[0].ground(), states[1].ground());
+        assert_eq!(states[0].travel(), states[1].travel());
+    }
 }
 
 #[test]

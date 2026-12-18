@@ -305,7 +305,16 @@ fn observe_front(input: Option<thrum_clouds::WeatherInput>) {
     let read = wasm_bindgen::closure::Closure::<dyn Fn() -> js_sys::Array>::new(move || {
         let data = js_sys::Array::new();
         if let Some(weather) = &input {
-            append_front(&data, weather.front_report().expect("submitted front"));
+            let frame = weather.front_report().expect("submitted front");
+            append_front(&data, frame);
+            if let Some(peak) = frame.ground_peak {
+                data.push(&peak.into());
+                data.push(
+                    &u32::try_from(frame.air_wakes)
+                        .expect("bounded air history")
+                        .into(),
+                );
+            }
         }
         data
     });

@@ -531,6 +531,11 @@ thrum-cloud-model	front::roll::tests::leading_air_rises_over_the_nose_and_return
 thrum-cloud-model	front::roll::tests::outflow_joins_the_neighbouring_lanes_without_moving_the_storm	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::scud_mixes_across_the_interface_and_lifts_into_the_flow	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::sloping_arc_has_one_long_axis_and_a_finite_mixing_width	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
+thrum-cloud-model	ground::exchange::tests::a_long_night_and_morning_keep_the_same_energy_and_condensate_at_different_step_sizes	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::a_rejected_exchange_preserves_the_parcel_and_the_committed_tick	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::condensation_and_evaporation_return_the_missing_vapour_and_latent_heat	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::steam_forms_from_a_warm_surface_and_drifts_away_under_drier_air	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::the_cold_pool_needs_a_clear_calm_night_and_evaporates_after_sunrise	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	state::air::tests::bounded_history_survives_turns_stops_and_capacity_pressure	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::oblique_motion_has_a_continuous_return_flow	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::still_air_and_a_body_drifting_with_the_air_leave_no_wake	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
@@ -2979,6 +2984,7 @@ water-scene	clouds::passage::tests::the_crossing_keeps_the_same_lake_and_only_wi
 water-scene	clouds::passage::tests::the_downwind_lens_holds_while_air_flows_through_and_the_cap_drives_off_first	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_elevated_moist_layer_condenses_across_a_clear_gap_without_moving_the_lower_clouds	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_lake_and_hollow_do_not_need_a_fog_timeline	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_land_heating_opens_more_streets_inland_under_the_same_wind	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_passage_is_unambiguous_and_the_walk_runs_in_real_time	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_same_shower_reaches_only_one_station	cpu	workspace	examples/water/src/clouds/passage/tests.rs
@@ -2986,6 +2992,7 @@ water-scene	clouds::passage::tests::the_survey_turns_the_camera_and_follows_the_
 water-scene	clouds::passage::tests::the_tower_changes_phase_without_losing_its_occupied_volume	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_two_lighting_references_are_stationary_at_fixed_sun	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_unbroken_deck_intercepts_even_a_tangent_ray	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::walking_stirs_air_while_a_stationary_camera_leaves_it_alone	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	floating::dock::barrel::film::tests::swept_bubbles_cross_the_seam_and_centre_without_gaining_area	cpu	workspace	examples/water/src/floating/dock/barrel/film.rs
 water-scene	floating::dock::barrel::tests::tap_arrival_follows_the_moving_fill_and_all_launched_water_is_accounted_for	cpu	workspace	examples/water/src/floating/dock/barrel.rs
 water-scene	floating::dock::berth::tests::flooded_boat_comes_to_rest_on_the_drawn_bed	cpu	workspace	examples/water/src/floating/dock/berth.rs

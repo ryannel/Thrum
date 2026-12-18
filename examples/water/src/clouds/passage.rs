@@ -32,6 +32,8 @@ enum Event {
     Closing,
     Lifting,
     Crossing,
+    Mist,
+    Hollow,
     Streets,
     Clear,
     Overcast,
@@ -64,6 +66,8 @@ impl FromStr for Passage {
             Some("closing") => Event::Closing,
             Some("lifting") => Event::Lifting,
             Some("crossing") => Event::Crossing,
+            Some("mist") => Event::Mist,
+            Some("hollow") => Event::Hollow,
             Some("streets") => Event::Streets,
             Some("clear") => Event::Clear,
             Some("overcast") => Event::Overcast,
@@ -99,11 +103,13 @@ impl FromStr for Passage {
             event,
             control,
             walk,
-            solar,
+            solar: solar || matches!(event, Event::Hollow),
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
             rate: rate.unwrap_or(if walk || matches!(event, Event::Crossing) {
                 1
+            } else if event == Event::Mist {
+                8
             } else {
                 60
             }),
@@ -161,10 +167,11 @@ impl Passage {
     pub const fn duration(self) -> u32 {
         match self.event {
             Event::Tower => 3000,
-            Event::Squall => 1800,
+            Event::Squall | Event::Mist => 1800,
             Event::Winds => 2400,
             Event::Closing => 21600,
             Event::Crossing => 16,
+            Event::Hollow => 54000,
             Event::Lifting => 7200,
             Event::Ridge { .. } => 2700,
             // The moving Sun observation continues for an extra
@@ -176,7 +183,9 @@ impl Passage {
 
     fn site(self) -> Option<Site> {
         match self.event {
-            Event::Crossing | Event::Tower | Event::Lifting => Some(Site::Lake),
+            Event::Crossing | Event::Mist | Event::Hollow | Event::Tower | Event::Lifting => {
+                Some(Site::Lake)
+            }
             Event::Squall
             | Event::Veil { .. }
             | Event::Closing
@@ -188,7 +197,7 @@ impl Passage {
     }
 
     pub(crate) fn climb(self) -> bool {
-        matches!(self.event, Event::Crossing | Event::Lifting)
+        self.local_mist() || matches!(self.event, Event::Lifting)
     }
 
     pub(crate) fn crossing(self) -> bool {
@@ -302,11 +311,17 @@ impl Passage {
                     supply: 29500.,
                 });
             }
-            Event::Crossing => {
+            Event::Hollow => {
+                forcing.parameters.coverage = 0.;
+                forcing.parameters.wind = [-0.62, 0.27];
+                forcing.air.temperature = 8.;
+                forcing.air.dew_point = 7.35;
+            }
+            Event::Crossing | Event::Mist => {
                 forcing.parameters.coverage = 0.0;
                 forcing.parameters.wind = [-0.38, 1.05];
-                forcing.air.temperature = 7.;
-                forcing.air.dew_point = 6.;
+                forcing.air.temperature = 3.;
+                forcing.air.dew_point = 2.88;
             }
             Event::Lifting => {
                 forcing.air.temperature = 8.;
@@ -429,14 +444,14 @@ impl Passage {
         if let Some(layer) = forcing.middle {
             source = source.with_elevated_layer(layer)?;
         }
-        let mut state =
-            State::new(forcing.parameters, 2.0, 0)?.with_steady_history(f64::from(self.start))?;
-        if self.crossing() {
-            state.set_ground(thrum_cloud_model::GroundState::new(
-                vec![0.66],
-                0.95,
-                60000.,
-            )?);
+        let age = if self.crossing() {
+            300.
+        } else {
+            f64::from(self.start)
+        };
+        let mut state = State::new(forcing.parameters, 2.0, 0)?.with_steady_history(age)?;
+        if self.local_mist() {
+            self.start_air(&mut state)?;
         }
         Ok((source, state))
     }
@@ -462,7 +477,7 @@ impl Passage {
             Event::Closing => (55., 17., 23., 68., 9.2),
             Event::Ridge { .. } => (19., 17., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
-            Event::Crossing => (19., -3., 16., 88., 6.5),
+            Event::Crossing | Event::Mist | Event::Hollow => self.mist_view(),
             Event::Streets | Event::Overcast | Event::Clear => {
                 (28., 18., 18., Self::COAST_AZIMUTH, 17.43)
             }
@@ -481,6 +496,12 @@ impl Passage {
                 let cap = ease(0.5, 4.) - ease(6., 5.);
                 let wave = ease(6., 5.) - ease(14., 5.);
                 (-35. * cap + 32. * wave, -13. * cap + 11. * wave)
+            } else if self.inlet() {
+                (75. * turn, -7. * turn)
+            } else if self.event == Event::Hollow {
+                // From above the bank, look down its length and back
+                // into the sunlit hollow on the return to the water.
+                (-55. * turn, -13. * turn)
             } else if self.climb() {
                 (-131.0 * turn, -6.0 * turn)
             } else {
@@ -497,7 +518,7 @@ impl Passage {
         let fov = match self.event {
             Event::Winds => 78.0,
             Event::Tower => 55.0,
-            Event::Crossing => 54.0,
+            Event::Crossing | Event::Mist => 54.0,
             Event::Veil { .. } | Event::Ridge { .. } => 71.0,
             _ => 59.0,
         };
@@ -519,7 +540,7 @@ impl Passage {
     /// # Panics
     /// The fixed update expects a consecutive world clock and an available mailbox.
     pub fn build(self, enabled: bool) -> Result<Scene, Box<dyn Error>> {
-        if self.crossing() {
+        if self.local_mist() {
             return self.mist_scene(enabled);
         }
         let (game, report) = if let Some(site) = self.site() {

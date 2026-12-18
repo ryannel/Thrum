@@ -169,6 +169,9 @@ main { padding:14px 14px 35px }
 const shots = /*CATALOGUE*/;
 const $ = id => document.getElementById(id);
 const shows = {
+ mist: ['Lake steam', 'Watch cool air over a warm lake. Follow the moving gaps between the surface and the far shore.', 'Unheated lake'],
+ crossing: ['Launch crossing', 'Follow the air just behind the launch. The control keeps the hull and its water wake while withholding the push on the air.', 'Undisturbed air'],
+ hollow: ['Cold pool', 'Follow the shore into the night and watch the slope emerge again after sunrise. The control holds the ground at air temperature.', 'No cooling'],
  tower: ['Afternoon tower', 'Watch the base over the island as the heads rise, then follow the ice after the shower.', 'Stronger cap'],
  squall: ['Squall crossing', 'Track shade from the headland to the beach. Watch when the observer enters rain.', 'Alongshore station'],
  veil: ['Ice veil', 'Follow the fall streaks and the arc around the Sun as the ice thins. Compare the same wind with rough ice.', 'No shear'],
@@ -181,14 +184,18 @@ const shows = {
  overcast: ['Uniform overcast', 'Follow the ground and water under a closed deck with no convective cells.', 'Overcast']
 };
 const labels = {fixed:'Fixed view',solar:'Moving Sun',walk:'Walk at 1×',night:'Moonless walk',control:'Control',seed:'Second seed',
- rough:'Rough ice', 'cold-dawn':'Dawn without heat', layers:'Second moist layer', shade:'Shadow at 1×', shadow:'Rain over summit'};
+ roll:'Drifting at 1×', dusk:'Cooling at dusk', dawn:'First light', rough:'Rough ice', 'cold-dawn':'Dawn without heat', layers:'Second moist layer', shade:'Shadow at 1×', shadow:'Rain over summit'};
 const videos = [...document.querySelectorAll('video')];
 const captions = [...document.querySelectorAll('figcaption')];
 const [primary, other] = videos;
 const format = n => n.toLocaleString('en-US');
 const percent = n => n == null ? '—' : (100 * n).toFixed(0) + '%';
 const height = intervals => intervals.length ? format(intervals[0][0]) + ' m' : '—';
-const label = s => s.view === 'control' ? shows[s.event][2] : labels[s.view];
+const label = s => {
+  if (s.view === 'control') return shows[s.event][2];
+  if (s.event === 'hollow' && s.view === 'night') return 'After dark';
+  return labels[s.view];
+};
 const speed = () => Number($('speed').value);
 let shot, comparison, frame, active = [], running = false, revision = 0, animation;
 
@@ -416,7 +423,7 @@ function render(n) {
   // A 15 Hz sequence can have a shortened final survey interval.
   if (shot.rows.at(-1)[0] - tick < Math.abs(shot.rows[index][0] - tick)) index = shot.rows.length - 1;
   const row = shot.rows[index], column = row[Number($('sensor').value)];
-  $('age').textContent = clock(shot.forcing.age_s + n * shot.forcing.rate / shot.fps);
+  $('age').textContent = clock(shot.rows[0][1] + n * shot.forcing.rate / shot.fps);
   $('elevation').textContent = row[2].toFixed(1) + '°';
   $('beam').textContent = percent(column[0]);
   $('air').textContent = percent(column[3]);

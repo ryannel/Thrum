@@ -474,8 +474,13 @@ fn passage(
         assert_eq!(sample.tick, tick);
         let clouds = weather.map(|input| {
             let report = input.front_report().expect("submitted weather");
-            json!({"quality":report.quality,"extent":report.extent,"parcels":report.parcels,
-                "eye_rain":report.rain,"streaks":report.streaks,"uploaded":report.upload_bytes})
+            let mut receipt = json!({"quality":report.quality,"extent":report.extent,"parcels":report.parcels,
+                "eye_rain":report.rain,"streaks":report.streaks,"uploaded":report.upload_bytes});
+            if let Some(peak) = report.ground_peak {
+                receipt["ground_peak"] = json!(peak);
+                receipt["air_wakes"] = json!(report.air_wakes);
+            }
+            receipt
         });
         raw.write_all(&image.rgba).expect("weather pixels");
         frames.push(json!({"tick":sample.tick,"phase":sample.display_phase,

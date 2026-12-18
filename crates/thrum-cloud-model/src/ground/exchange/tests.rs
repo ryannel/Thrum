@@ -1,0 +1,218 @@
+use super::{K, MistSurface, Mix, moisture};
+use crate::{Affinity, Error, Fog, Ground, GroundProfile, Parameters, Sounding, State};
+
+fn layer() -> Ground {
+    Ground::new(
+        GroundProfile {
+            shore_margin: 2.,
+            calm: [1., 5.],
+            twilight: [-5., 8.],
+            cooling_seconds: 2700.,
+            warming_seconds: 840.,
+        },
+        vec![Fog {
+            liquid_water: 0.0006,
+            droplet_radius: 6e-6,
+            depth: 4.3,
+            softness: 0.8,
+            depression: 0.,
+            pooling: 0.,
+            drifting: false,
+            affinity: Affinity::Any,
+            centre: [0.; 2],
+            radius: [40.; 2],
+            noise: 1.,
+            noise_scale: 5.,
+            radiative: true,
+        }],
+    )
+    .unwrap()
+    .with_rolling_mist(0.)
+    .unwrap()
+}
+
+fn inflow(temperature: f64, dew_point: f64) -> Sounding {
+    Sounding {
+        temperature,
+        dew_point,
+        lapse_rate: 7.,
+        cap: 1900.,
+        shear: [1., 3.],
+    }
+}
+
+fn breeze(speed: f64, cover: f64) -> State {
+    State::new(
+        Parameters {
+            coverage: cover,
+            kind: 0.,
+            wind: [speed, 0.],
+            time_scale: 1.,
+        },
+        2.,
+        0,
+    )
+    .unwrap()
+}
+
+fn measure(state: &State) -> f64 {
+    state.ground().surface_air(0).unwrap().liquid_water
+}
+
+#[test]
+fn condensation_and_evaporation_return_the_missing_vapour_and_latent_heat() {
+    // At fixed pressure the two reservoirs remain linear, while the
+    // saturation curve is not. Mixing saturated parcels can create mist.
+    let warm = Mix::new(23., 23.);
+    let cold = Mix::new(2., 2.);
+    let blend = cold.toward(warm, 0.15);
+    let mist = blend.adjust();
+    let liquid = mist.liquid_water / moisture::dry_density(mist.temperature, mist.vapour);
+    assert!(liquid > 0.0003 && mist.temperature > blend.dry);
+    assert!((liquid + mist.vapour - blend.total).abs() < 1e-14);
+    assert!((mist.temperature + K * mist.vapour - (blend.dry + K * blend.total)).abs() < 1e-12);
+    assert!((mist.vapour - moisture::saturated_ratio(mist.temperature)).abs() < 1e-11);
+    let diluted = blend.toward(Mix::new(20., 4.), 0.5);
+    let clear = diluted.adjust();
+    assert_eq!(clear.liquid_water, 0.);
+    assert_eq!(clear.vapour, diluted.total);
+    assert_eq!(clear.temperature, diluted.dry);
+}
+
+#[test]
+fn steam_forms_from_a_warm_surface_and_drifts_away_under_drier_air() {
+    let ground = layer();
+    let run = |t, fetch, dt, count| {
+        let mut state = breeze(1.1, 0.);
+        state
+            .ground_mut()
+            .set_surface_air(&ground, 0, inflow(3., 2.85), MistSurface::Water(t), fetch)
+            .unwrap();
+        assert_eq!(measure(&state), 0.);
+        for i in 1..=count {
+            state.step_day(i, dt, 18., &ground).unwrap();
+        }
+        state
+    };
+    let mut steam = run(22., 71., 1. / 60., 7200);
+    let warm = measure(&steam);
+    assert!((0.0002..0.0004).contains(&warm));
+    assert!(steam.ground().surface_air(0).unwrap().sensible_flux > 25.);
+    assert_eq!(measure(&run(3., 71., 1., 120)), 0.);
+    assert!(measure(&run(22., 8., 1., 120)) < warm * 0.3);
+    let spinup = run(22., 71., 120., 1);
+    assert!((measure(&spinup) - warm).abs() < 1e-12);
+    assert!(ground.turnover(0, &steam) > ground.turnover(0, &run(3., 71., 1., 120)));
+    let dry = inflow(12., 0.);
+    steam
+        .ground_mut()
+        .set_surface_air(&ground, 0, dry, MistSurface::Water(22.), 71.)
+        .unwrap();
+    // A changed sounding cannot instantaneously clear the whole lake.
+    assert_eq!(warm, measure(&steam));
+    steam.step_day(7201, 1., 18., &ground).unwrap();
+    assert!(measure(&steam) > 0. && measure(&steam) < warm);
+    steam.step_day(7202, 120., 18., &ground).unwrap();
+    assert_eq!(measure(&steam), 0.);
+    assert_eq!(steam.ground().amount(0, true), 0.);
+}
+
+#[test]
+fn the_cold_pool_needs_a_clear_calm_night_and_evaporates_after_sunrise() {
+    let ground = layer();
+    let overnight = |wind, cover| {
+        let mut state = breeze(wind, cover);
+        state
+            .ground_mut()
+            .set_surface_air(&ground, 0, inflow(9., 8.4), MistSurface::Ground(5.), 1600.)
+            .unwrap();
+        for i in 1..=360 {
+            state.step_day(i, 60., -12., &ground).unwrap();
+        }
+        state
+    };
+    let mut cold = overnight(0.65, 0.);
+    assert!(measure(&cold) > 0.00025);
+    assert!(cold.ground().surface_air(0).unwrap().sensible_flux < 0.);
+    assert_eq!(measure(&overnight(6., 0.)), 0.);
+    assert_eq!(measure(&overnight(0.65, 1.)), 0.);
+    let before = measure(&cold);
+    cold.step_day(361, 30., 25., &ground).unwrap();
+    assert!(measure(&cold) > before * 0.9);
+    for i in 362..=480 {
+        cold.step_day(i, 30., 25., &ground).unwrap();
+    }
+    assert_eq!(measure(&cold), 0.);
+}
+
+#[test]
+fn a_long_night_and_morning_keep_the_same_energy_and_condensate_at_different_step_sizes() {
+    let ground = layer();
+    let run = |n: u32| {
+        let mut state = breeze(0.7, 0.);
+        state
+            .ground_mut()
+            .set_surface_air(&ground, 0, inflow(9., 8.4), MistSurface::Ground(6.), 1300.)
+            .unwrap();
+        let mut readings = Vec::new();
+        for (dt, sun) in [(7200., -15.), (1400., 14.), (3600., 30.)] {
+            for _ in 0..n {
+                state
+                    .step_day(state.tick() + 1, dt / f64::from(n), sun, &ground)
+                    .unwrap();
+            }
+            readings.push(state.ground().surface_air(0).unwrap());
+        }
+        readings
+    };
+    let long = run(1);
+    assert!(long[0].liquid_water > 0.00015);
+    assert!(long[1].liquid_water > 0. && long[1].liquid_water < long[0].liquid_water);
+    assert_eq!(long[2].liquid_water, 0.);
+    for (a, b) in long.into_iter().zip(run(3600)) {
+        assert!((a.temperature - b.temperature).abs() < 1e-8, "{a:?} {b:?}");
+        assert!((a.liquid_water - b.liquid_water).abs() < 1e-12);
+    }
+    let limit = super::Cooling {
+        initial: 0.,
+        target: 1.,
+        response: 500.,
+    };
+    let exact = 0.5 * (1. - 2. * (-1_f64).exp());
+    for r in [0.002, 0.002 + 1e-14, 0.002 - 1e-14] {
+        assert!((limit.transfer(500., 0.001, r) - exact).abs() < 1e-10);
+    }
+}
+
+#[test]
+fn a_rejected_exchange_preserves_the_parcel_and_the_committed_tick() {
+    let mut ground = layer();
+    ground.rows[0].affinity = Affinity::Water;
+    let mut state = breeze(1., 0.25);
+    let water = MistSurface::Water(19.);
+    let incoming = inflow(3., 3.);
+    state
+        .ground_mut()
+        .set_surface_air(&ground, 0, incoming, water, 80.)
+        .unwrap();
+    state.step_day(1, 120., 15., &ground).unwrap();
+    let before = state.clone();
+    for (row, air, source, fetch) in [
+        (1, incoming, water, 80.),
+        (0, incoming, MistSurface::Ground(0.), 80.),
+        (0, incoming, MistSurface::Water(f64::NAN), 80.),
+        (0, inflow(3., 4.), water, 80.),
+        (0, incoming, water, 0.),
+    ] {
+        assert_eq!(
+            state
+                .ground_mut()
+                .set_surface_air(&ground, row, air, source, fetch),
+            Err(Error::Invalid)
+        );
+        assert_eq!(state.ground(), before.ground());
+    }
+    assert_eq!(state.step_day(2, 1., 95., &ground), Err(Error::Invalid));
+    assert_eq!(state.tick(), before.tick());
+    assert_eq!(state.ground(), before.ground());
+}

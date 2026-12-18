@@ -43,6 +43,11 @@ pub struct FrontReport {
     pub streaks: u32,
     /// Bytes written to GPU buffers during this submission.
     pub upload_bytes: u64,
+    /// Sum of active ground-row extinction bounds in 1/m, before
+    /// erosion and surface affinity. None without a local layer.
+    pub ground_peak: Option<f32>,
+    /// Wake samples in the current density upload.
+    pub air_wakes: usize,
 }
 
 pub(crate) struct Sky {
@@ -674,7 +679,10 @@ impl Gpu {
         let drops = state.map_or_else(shower::Shower::default, |state| {
             shower::Shower::at(state, rain, frame.camera, quality, &frame.time)
         });
+        let ground = self.mist.as_ref().map(|mist| mist.work(state));
         self.report = FrontReport {
+            ground_peak: ground.map(|(peak, _)| peak),
+            air_wakes: ground.map_or(0, |(_, count)| count),
             rain,
             streaks: drops.instances,
             quality,

@@ -54,6 +54,11 @@ def check_front(frame):
     if not isinstance(data, dict):
         raise ValueError(f"missing submitted front at tick {frame['tick']}")
     extent, rain = data.get('extent'), data.get('eye_rain')
+    if 'ground_peak' in data or 'air_wakes' in data:
+        peak, wakes = data.get('ground_peak'), data.get('air_wakes')
+        if (type(peak) not in (int, float) or not math.isfinite(peak) or peak < 0
+                or type(wakes) is not int or wakes < 0):
+            raise ValueError(f"invalid submitted mist at tick {frame['tick']}")
     if (not isinstance(extent, list) or len(extent) != 2 or any(type(x) is not int or x <= 0 for x in extent)
             or any(type(data.get(k)) is not int or data[k] < 0
                    for k in ('quality', 'parcels', 'streaks', 'uploaded'))
@@ -91,6 +96,14 @@ def check_ticks(take, submitted, log):
             raise ValueError('expected page instance and presentation receipts')
     for row in samples:
         observed = frames[row['tick'] // step]['clouds']
+        mist = row.get('mist')
+        if mist is not None:
+            if (not math.isclose(observed.get('ground_peak', -1), mist['peak_m_inv'], rel_tol=1e-5,
+                                 abs_tol=1e-7)
+                    or observed.get('air_wakes') != mist['uploaded_wakes']):
+                raise ValueError(f"mist upload differs at tick {row['tick']}")
+        elif 'ground_peak' in observed:
+            raise ValueError(f"unexpected ground layer at tick {row['tick']}")
         expected_rain = row['eye']['local'][2]
         if not math.isclose(observed['eye_rain'], expected_rain, abs_tol=1e-5):
             raise ValueError(f"airborne precipitation mismatch at tick {row['tick']}")

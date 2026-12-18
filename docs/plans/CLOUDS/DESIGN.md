@@ -4420,6 +4420,46 @@ after the boat has left. The air is smooth again a few seconds later.
 Withhold the disturbance and compare the same body, water and sky.
 The control for cooling retains the path of the Sun.
 
+#### How droplets form
+
+A radiative row can take a surface and a sounding through
+`GroundState::set_surface_air`. Step it with `State::step_day`.
+Keep the local parcel when the incoming air, surface temperature or
+fetch changes. The surface tells us which process is available. Over
+water, mix with saturated air at the water temperature. Over ground,
+remove sensible heat according to the integral of radiative cooling.
+The true solar elevation, cloud cover and wind control this integral.
+Both processes can produce [fog](https://geo.libretexts.org/Bookshelves/Meteorology_and_Climate_Science/Practical_Meteorology_%28Stull%29/06%3A_Clouds/6.08%3A_Fog).
+A warm lake and a hollow under clear skies exercise different routes
+to saturation.
+
+At the pressure used at the base of the storm, mix total water per kg
+of dry air and liquid-water temperature. The latter is air temperature
+less the heat of evaporating the liquid divided by heat capacity.
+Both are linear under mixing. Together they conserve moist enthalpy in
+the constant-pressure approximation. Solve for a nonnegative amount of
+liquid that leaves the vapour at saturation after latent heating.
+Evaporate all liquid if the mixture would still be dry. Use the same
+saturation curve as the storm. This costs up to 30 bisections per
+active exchange per weather tick, independent of resolution. Report the
+local temperature, vapour ratio, suspended water and sensible heat flux.
+Use that flux for the overturning speed. When heat and water exchange
+are disabled the caller can still set the flux.
+
+This is one ventilated parcel per row. Use a constant
+[bulk transfer coefficient](https://agupubs.onlinelibrary.wiley.com/doi/full/10.1029/2022JD037219)
+of 0.0013 for heat and moisture. Treat the lower quarter of the
+layer as the contact depth, include gusts at 0.3 m/s, renew the air
+over a fetch at the committed wind speed and entrain some overlying
+air. These are closure assumptions. Integrate the linear rates over
+the step, including the exponential cooling transient. Quadrature of
+the buoyant speed gives cumulative rise. The envelope's depth and
+extinction each scale with the square root of the ratio of suspended
+water to the row capacity, up to one. The parcel retains the excess.
+Terrain pooling, taper and local mixing modify the spatial distribution.
+A closed water budget for the lake, carried precipitation, ice fog and
+spatially varying surface temperature remain outside this approximation.
+
 #### How the air moves
 
 Enable `Ground::with_rolling_mist` for turbulent rows. Use the same
@@ -4433,7 +4473,7 @@ The broad moisture field turns over more slowly than the detail. A
 smooth threshold on moisture and height yields a fraction of the
 authored droplet concentration. The moving fractions, diffusivity and
 lifetimes are modelling choices. The analytic column remains an upper
-bound. The Sun band uses a smooth mean through its much larger cells.
+bound. The large regional Sun band uses a smooth mean in its larger cells.
 Point extinction, visual range and the view volume resolve the wake.
 Choose `Density::Full` for a sight line through individual wisps.
 

@@ -4,7 +4,7 @@
 use super::{FREEZING_RANGE, Sounding};
 const GAS: f64 = 287.05;
 const SEA_LEVEL: f64 = 101_325.;
-const KELVIN: f64 = 273.15;
+pub(crate) const KELVIN: f64 = 273.15;
 
 // Murphy and Koop (2005), equations 7 and 10. Pressure in Pa,
 // temperature in K. Use the same mixed phase as the rising water.
@@ -26,6 +26,17 @@ fn vapour(t: f64) -> f64 {
 
 fn mixing_ratio(e: f64, p: f64) -> f64 {
     0.622 * e / (p - e)
+}
+
+// The shallow surface layer and the warm side of the front
+// use the same saturation curve and sea-level reference pressure.
+pub(crate) fn saturated_ratio(temperature: f64) -> f64 {
+    mixing_ratio(vapour(temperature + KELVIN), SEA_LEVEL)
+}
+
+pub(crate) fn dry_density(temperature: f64, vapour: f64) -> f64 {
+    let dry_pressure = SEA_LEVEL * 0.622 / (0.622 + vapour);
+    dry_pressure / (GAS * (temperature + KELVIN))
 }
 
 /// Estimate conversion from cloud water to airborne drops in kg/m³.

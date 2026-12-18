@@ -123,8 +123,9 @@ async function submittedImage(timestamp, url) {
     if (game.capture_omissions()) throw Error('Passage capture omitted a submitted image');
     return game.capture();
   });
-  const [x,y,quality,eye_rain,streaks,uploaded,parcels] = waterWeatherFrame();
+  const [x,y,quality,eye_rain,streaks,uploaded,parcels,ground_peak,air_wakes] = waterWeatherFrame();
   const clouds = x ? {extent:[x,y],quality,eye_rain,streaks,uploaded,parcels} : null;
+  if (clouds && ground_peak !== undefined) Object.assign(clouds, {ground_peak,air_wakes});
   const sent = await fetch(url, {method:'POST', body:image.rgba});
   if (!sent.ok) throw Error('Passage export failed');
   return {identity:image.identity, frame:image.frame, clouds, deferrals, omissions:game.capture_omissions(),

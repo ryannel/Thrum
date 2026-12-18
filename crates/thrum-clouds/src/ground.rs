@@ -327,6 +327,18 @@ impl GroundField {
         self.parameters.has_active_rows != 0
     }
 
+    /// Sum of envelope peaks in 1/m and count of active wake samples.
+    /// Read the actual table compiled for the current upload.
+    pub(crate) fn work(&self, state: &State) -> (f32, usize) {
+        let peak = self
+            .table
+            .iter()
+            .map(|row| row.optics[0] * row.optics[1])
+            .sum();
+        let stirring = self.table.iter().any(|row| row.rolling[2] > 0.);
+        (peak, if stirring { state.air_wakes().len() } else { 0 })
+    }
+
     /// Depth above local terrain with a metre to meet the upper Sun path.
     /// Include the deepest hollow when a row pools below the regional datum.
     #[expect(clippy::cast_possible_truncation, reason = "validated metres")]

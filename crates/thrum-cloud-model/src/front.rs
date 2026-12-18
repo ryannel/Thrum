@@ -12,7 +12,7 @@ pub use cirrus::{Cirrus, IceFeed, IcePlume};
 pub use deck::{Deck, Inversion, Marine, Overrun, Ridge, RidgeLayer};
 pub use ice::IceSpread;
 pub use mixed::{ElevatedLayer, MixedLayer};
-mod moisture;
+pub(crate) mod moisture;
 mod parcels;
 mod roll;
 
@@ -38,7 +38,7 @@ pub struct Sounding {
 const FREEZING_RANGE: f64 = 38.;
 
 impl Sounding {
-    fn valid(self) -> bool {
+    pub(crate) fn valid(self) -> bool {
         (-20.0..=45.0).contains(&self.temperature)
             && (-60.0..=self.temperature).contains(&self.dew_point)
             && (0.0..=10.0).contains(&self.lapse_rate)

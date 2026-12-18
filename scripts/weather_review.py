@@ -83,6 +83,10 @@ def submitted_fronts(pair):
             raise ValueError(f'cloud trace quality or extent differs at frame {i}')
         if not math.isclose(a['eye_rain'], b['eye_rain'], abs_tol=1e-5):
             raise ValueError(f'submitted airborne rain differs at frame {i}')
+        if (a.get('air_wakes') != b.get('air_wakes')
+                or not math.isclose(a.get('ground_peak', -1), b.get('ground_peak', -1),
+                                    rel_tol=1e-5, abs_tol=1e-7)):
+            raise ValueError(f'submitted mist differs at frame {i}')
     return {target: [[*f['extent'], f['quality'], f['parcels'], f['uploaded'],
                       round(f['eye_rain'], 7), f['streaks']] for f in detail['fronts']]
             for target, detail in pair.items()}

@@ -42,7 +42,8 @@ impl Ground {
         let buoyancy = 9.81 * flux / (288. * 1.2 * 1005.);
         let w = (buoyancy * h).cbrt();
         let [seconds, run] = state.mixing_history();
-        Some((w * seconds + 0.14 * run) / h)
+        let rise = state.ground().rise(row).unwrap_or(w * seconds);
+        Some((rise + 0.14 * run) / h)
     }
 }
 
