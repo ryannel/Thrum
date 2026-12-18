@@ -359,3 +359,11 @@
   the hard Traced and Maps shadows by a median of 1.4 frames, and the opt-in shows the same. The cause is open; it
   lies in WP4's soft Sun path. Traced occlusion is ruled out, and so is the forward pass's endpoint rule.
   [WP6.4 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md)
+- 2026-12-18 WP6.4 third round. The fast caster's whole thin shadow is penumbra, so the forward pass's rim rays
+  disagreed across it and it was drawn from the 16-frame window. The engine now sets a moved bit (mask bit 3) on
+  an entity whose transform changed. Where today's disc rays meet one and disagree with the history by more than
+  a quarter of the disc, the fragment shows today's share. A first form without the bit stepped the sunset by 17
+  levels, because five rays are too coarse for a still edge. The [design](DESIGN.md) records the rule. On
+  `6d6fe4fb2` every list passes with every effect on: the soft shadow is a median 0.06 frames from the hard
+  Traced one (Maps 0.06; 1.4 before), and the sunset dims by at most 3.1 levels a frame.
+  [WP6.4 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md)
