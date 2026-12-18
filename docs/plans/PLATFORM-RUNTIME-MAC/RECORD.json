@@ -1179,7 +1179,33 @@
     },
     "WP18": {
       "definitions": "ef983745ea314af88f4e8f61b9361478fe068ceae2b52d83fc772f8e4c138531",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "7e96d3543a7477ca55b550631ef728ee65c7a5b5",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-review.md",
+          "items": {
+            "WP18.1": "pass"
+          },
+          "summary": "PASS. The tracked record holds one measurement of four arms on this Mac. The leased control was right, so set 1 decided. Every built-in-arm game ran its display link at about 120/s and presented nothing, with every acquisition reported occluded, so the rule gives `keep`, which the record, `docs/CAPTURE.md` and the `covered_window` check all state. The raw window-server samples show no measurement window above an owner's window. They also show the owner's front app, front window and pointer unchanged in every arm. The findings below are Suggestions only.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 110356,
+            "cached": 2227750,
+            "output": 21110,
+            "cost_usd": 1.750342,
+            "turns": 1
+          },
+          "at": "2026-12-18T21:58:56Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The owner keeps losing their mouse pointer: Thrum Shared Display, the display host's virtual display, is an extended dis",
@@ -1216,6 +1242,13 @@
           "turns": 5,
           "cost_usd": 6.527625
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "7e96d3543a7477ca55b550631ef728ee65c7a5b5",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-review.md",
+        "checked": "23edfea006cb5091f026d188ef83874755e331b9",
+        "at": "2026-12-18T21:58:56Z"
       }
     },
     "WP19": {
