@@ -2,8 +2,12 @@
 //!
 //! One device case runs every part in turn, so the suite holds one slot of the device-test count.
 
+// Test modules, so their reports print as a test's would.
+#[cfg(test)]
 mod errors;
+#[cfg(test)]
 mod recovery;
+#[cfg(test)]
 mod selection;
 mod support;
 

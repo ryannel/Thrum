@@ -237,6 +237,32 @@ impl ResidentSet {
         }
     }
 
+    /// Every resident mesh, texture, volume and lease originated in a file mapping.
+    pub(crate) fn all_mapped(&self) -> bool {
+        self.meshes.iter().all(|placed| {
+            placed.mesh.mapped
+                && placed.base_colour.mapped
+                && placed
+                    .detail
+                    .as_ref()
+                    .is_none_or(|detail| detail.texture.mapped)
+        }) && self.volume.as_ref().is_none_or(|(_, volume)| volume.mapped)
+            && self.leased.iter().all(|(_, _, _, texture)| texture.mapped)
+            && self
+                .row_base_colours
+                .iter()
+                .flatten()
+                .all(|binding| binding.texture.mapped)
+    }
+
+    /// Resident format of each placement's base colour, in placement order.
+    pub(crate) fn base_colour_formats(&self) -> Vec<wgpu::TextureFormat> {
+        self.meshes
+            .iter()
+            .map(|placed| placed.base_colour.texture.format())
+            .collect()
+    }
+
     /// Bytes of the distinct base-colour and detail textures the rigid placements sample.
     pub(crate) fn sampled_texture_bytes(&self) -> u64 {
         let mut counted = HashSet::new();

@@ -12,6 +12,9 @@ use Profile::{AppleAstc as Astc, DesktopBc as Bc, Portable};
 const ASTC: F = F::TEXTURE_COMPRESSION_ASTC;
 const BC: F = F::TEXTURE_COMPRESSION_BC;
 
+/// A case's name, compression option, removed features, preference and expected texture order.
+type Offer<'a> = (&'a str, bool, F, Option<&'a [Profile]>, &'a [Profile]);
+
 pub(super) fn texture_profiles_selection_binds_the_fetched_variant_for_every_offer() {
     let Some(gpu) = gate("texture_profiles_selection_binds_the_fetched_variant_for_every_offer")
     else {
@@ -20,7 +23,7 @@ pub(super) fn texture_profiles_selection_binds_the_fetched_variant_for_every_off
     let mut fixture = Fixture::new("texture-profiles-selection");
     // Mixed winners: the leaf has no ASTC variant and the detail has no BC variant.
     let mixed = fixture.publish_without(&[(LEAF, Some(Astc)), (DETAIL, Some(Bc))]);
-    let cases: [(&str, bool, F, Option<&[Profile]>, &[Profile]); 7] = [
+    let cases: [Offer<'_>; 7] = [
         ("option off", false, F::empty(), None, &[Portable]),
         ("neither", true, ASTC | BC, None, &[Portable]),
         ("ASTC only", true, BC, None, &[Astc, Portable]),
@@ -118,7 +121,7 @@ pub(super) fn texture_profiles_selection_binds_the_fetched_variant_for_every_off
                 .features()
                 .contains(product.texture.format().required_features())
         );
-        eprintln!(
+        println!(
             "{case}: enabled {:?}; textures {:?}; base {:?}, detail {:?}, leaf {:?}",
             opened.device.features() & (ASTC | BC),
             chosen.textures(),
