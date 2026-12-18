@@ -384,15 +384,23 @@ def host_rows(trace):
     for line in trace.read_text().splitlines():
         if line.endswith("}"):
             row = json.loads(line)
-            rows[row["commit_tick"]] = row
+            if "commit_tick" in row:
+                rows[row["commit_tick"]] = row
     return rows
+
+
+def host_divergences(trace):
+    """Every report of a replica that found its world unequal to the host's."""
+    return [row["divergence"] for line in trace.read_text().splitlines()
+            if line.endswith("}") and "divergence" in (row := json.loads(line))]
 
 
 def chrome_rows(output, name):
     rows = {}
     for line in (output / f"chrome-{name}.jsonl").read_text().splitlines():
         row = json.loads(line)
-        if row.get("match"):
+        # Seated rows only: a page's own world before it joins shares tick numbers with the match.
+        if row.get("match") and row["match"].get("local_seat") is not None:
             rows.setdefault(row["match"]["commit_tick"], row["match"])
     return rows
 
@@ -400,8 +408,10 @@ def chrome_rows(output, name):
 class SimulatorWitness:
     """Samples the simulator app's witness file; it is rewritten every frame."""
 
-    def __init__(self, path):
+    def __init__(self, path, record=None):
         self.path = path
+        self.record = record and record.open("a")
+        self.recorded = None
         self.rows = {}
         self.latest = None
         self.stop = threading.Event()
@@ -413,12 +423,21 @@ class SimulatorWitness:
             row = read_json(self.path)
             if row and row.get("match"):
                 self.latest = row
-                self.rows.setdefault(row["match"]["commit_tick"], row["match"])
+                match = row["match"]
+                if self.record and match.get("commit_tick") != self.recorded:
+                    self.recorded = match.get("commit_tick")
+                    self.record.write(json.dumps({"wall_ms": int(time.time() * 1000), "match": match}) + "\n")
+                # Seated rows only, as for the other machines.
+                if match.get("local_seat") is not None:
+                    self.rows.setdefault(match["commit_tick"], match)
             time.sleep(0.05)
 
     def close(self):
         self.stop.set()
         self.thread.join(timeout=5)
+        if self.record:
+            self.record.close()
+            self.record = None
 
 
 def compare(name, rows, host, tick_rate=60):
@@ -486,7 +505,7 @@ def three_target_relay(state, output):
             ios_env = dict(ios_target(work, env), THRUM_IOS_DEVICE=turn.udid, THRUM_IOS_WITNESS=str(witness))
             stack.enter_context(process(output / "ios-tool.log", [state["tool"], "run", "--ios", "--join", link],
                                         Path(state["game"]), ios_env))
-            simulator = SimulatorWitness(witness)
+            simulator = SimulatorWitness(witness, output / "ios-witness.jsonl")
             stack.callback(simulator.close)
             wait_for(lambda: simulator.latest and simulator.latest["match"].get("local_seat") == 2,
                      "the simulator app in the third seat", timeout=600)
@@ -530,13 +549,15 @@ def three_target_relay(state, output):
             (mac_folder / "trace.request").unlink()
             ios_rows = dict(simulator.rows)
         host = host_rows(served["trace"])
+        divergences = host_divergences(served["trace"])
         digests = [compare("mac", mac_rows(mac_folder), host), compare("chrome", chrome_rows(output, "tab"), host),
                    compare("ios-sim", ios_rows, host)]
         relays = [read_json(file) for file in served["relays"].glob("relay-*.json")]
         (output / "digest-log.json").write_text(json.dumps({
             "host_ticks": len(host), "first_host_tick": min(host), "last_host_tick": max(host),
-            "run_seconds": ended, "machines": digests}, indent=2) + "\n")
+            "run_seconds": ended, "machines": digests, "divergences": divergences}, indent=2) + "\n")
         (output / "relay-trace.json").write_text(json.dumps(relays, indent=2) + "\n")
+        assert not divergences, divergences
         for row in digests:
             assert row["mismatch_count"] == 0, row
             assert row["span_seconds"] >= RUN_SECONDS * 0.9, row

@@ -671,6 +671,22 @@ impl Game {
             {
                 writeln!(trace, "{row}").map_err(drive::link_error)?;
             }
+            // A replica that found its world unequal to the host's: kept in the trace, as the
+            // repair that follows hides it from the digests.
+            if let Some(trace) = &mut trace
+                && let RunningGame::Listen(host) = &mut running
+            {
+                while let Some(divergence) = host.session.take_divergence() {
+                    let parts = divergence.parts.iter().map(|part| format!("{part:032x}"));
+                    let row = serde_json::json!({"divergence": {
+                        "slot": divergence.slot, "tick": divergence.tick,
+                        "expected": divergence.expected.map(|digest| format!("{digest:016x}")),
+                        "actual": divergence.actual.map(|digest| format!("{digest:016x}")),
+                        "parts": parts.collect::<Vec<_>>(),
+                    }});
+                    writeln!(trace, "{row}").map_err(drive::link_error)?;
+                }
+            }
             if let Some(watch) = &mut watch
                 && let RunningGame::Listen(host) = &mut running
                 && watch.exit(host, started.elapsed())
