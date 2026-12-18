@@ -95,8 +95,17 @@ def prepare(mode, work, output):
     # The windowless host the service starts: build it by running one short contract host.
     contract = dict(env, THRUM_HOST_BIND=f"127.0.0.1:{free_port(socket.SOCK_DGRAM)}",
                     THRUM_HOST_EMPTY_SECONDS="1", THRUM_HOST_LONGEST_SECONDS="30")
-    serve = run(log, [tool, "serve"], game, contract)
-    assert '"event":"host"' in serve, serve
+    # Input held open: a contract host whose input is closed stops before it reports.
+    with log.open("a") as sink:
+        sink.write(f"\n$ {tool} serve (launch contract)\n")
+        sink.flush()
+        host = subprocess.Popen([tool, "serve"], cwd=game, env=contract, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=sink, text=True)
+        report = host.stdout.readline()
+        host.stdin.close()
+        host.wait(timeout=60)
+        sink.write(report)
+    assert '"event":"host"' in report, report
     web_env = dict(env, CARGO_TARGET_DIR=str(work / "web-target"))
     with process(output / "web-build.log", [tool, "run", "--web"], game, web_env) as server:
         wait_for(lambda: "THRUM_GAME_URL=" in (output / "web-build.log").read_text() or server.poll() is not None,
