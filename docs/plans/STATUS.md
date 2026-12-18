@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-23 of 51 modules done · 25 in progress · 3 to come
+23 of 51 modules done · 26 in progress · 2 to come
 
 ### Needs you now
 
@@ -532,7 +532,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Friends play one match found by an invite code, and a player who drops comes back to their seat (GAME-SDK WP26): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - VEGETATION's design: Design Ready for Review · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
-- Chrome submits the next frame as soon as a frame slot is safe to reuse (PLATFORM-RUNTIME-WEB WP2): Not Started · [plan](PLATFORM-RUNTIME-WEB/PLAN.md)
+- Chrome submits the next frame as soon as a frame slot is safe to reuse (PLATFORM-RUNTIME-WEB WP2): Ready for Review · [plan](PLATFORM-RUNTIME-WEB/PLAN.md)
 
 ### Recently done
 
@@ -675,4 +675,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | Waiting: On Dependency, SIM-3D:WP6 |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | WP5 of 11 · Waiting: Held On Purpose |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Waiting: Held On Purpose |
-| 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority) | WP2 of 3 · Not Started |
+| 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority) | WP2 of 3 · Ready for Review |
