@@ -434,8 +434,9 @@ def _run_route_observer(binary, store, route_file, params_file, out_dir, extent,
         cooked_report.get("resolved_path")
         or runtime.get("cooked_stats", {}).get("resolved_path")
         or runtime.get("cooked", {}).get("resolved_path")
-        or "Indirect"
     )
+    if not cooked_path:
+        raise AssertionError(f"{out_dir}: the run reported no cooked draw path")
     return {
         "extent": list(extent),
         "launch_env": dict(extra_env),
