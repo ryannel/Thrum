@@ -91,7 +91,7 @@ pub enum ReportTiming {
 }
 
 /// One traced host event, keyed by device generation and submission order.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum AdmissionEvent {
     /// The admission poll ran; slots are as they were after it.
     Admission {
@@ -190,8 +190,23 @@ pub enum AdmissionEvent {
         timing: ReportTiming,
         /// Raw start, end and floor counters of a refused timestamp pair.
         refused_pair: Option<[u64; 3]>,
+        /// The timed pass whose counters were refused.
+        refused_pass: Option<Arc<str>>,
         /// The report carries draw counts.
         draw_counts: bool,
+    },
+    /// A completed sample's cost was offered to the quality governor.
+    GovernorObserved {
+        /// Host-clock offset.
+        at: Duration,
+        /// Device generation.
+        generation: u64,
+        /// Submission order.
+        submission: u64,
+        /// The offered cost.
+        cost: crate::governor::FrameCost,
+        /// The policy admitted it for its current revision.
+        admitted: bool,
     },
     /// The optional report collection hold was set or cleared.
     CollectionHold {
@@ -510,7 +525,7 @@ pub(super) fn published(
     generation: u64,
     sample: &super::FrameSample,
     timing: ReportTiming,
-    refused_pair: Option<[u64; 3]>,
+    (refused_pair, refused_pass): (Option<[u64; 3]>, Option<Arc<str>>),
 ) {
     if let Some(trace) = trace {
         let at = trace.now();
@@ -520,7 +535,26 @@ pub(super) fn published(
             submission: sample.submission_order,
             timing,
             refused_pair,
+            refused_pass,
             draw_counts: sample.camera_culling.is_some(),
+        });
+    }
+}
+
+pub(super) fn governor_observed(
+    trace: &mut Trace,
+    generation: u64,
+    sample: &super::FrameSample,
+    observed: Option<(crate::governor::FrameCost, bool)>,
+) {
+    if let (Some(trace), Some((cost, admitted))) = (trace, observed) {
+        let at = trace.now();
+        trace.push(AdmissionEvent::GovernorObserved {
+            at,
+            generation,
+            submission: sample.submission_order,
+            cost,
+            admitted,
         });
     }
 }

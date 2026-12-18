@@ -854,6 +854,7 @@ impl TargetPreparation {
                         readback: false,
                         counter_floor: 0,
                         refused_pair: None,
+                        refused_pass: None,
                     },
                     sample: None,
                 })
@@ -876,6 +877,7 @@ impl TargetPreparation {
                     readback: false,
                     counter_floor: 0,
                     refused_pair: None,
+                    refused_pass: None,
                 },
                 deferred_timing,
                 timing_records,

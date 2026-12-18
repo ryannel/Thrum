@@ -126,16 +126,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         ready_refusal = true;
                     } else {
                         if let Some(governor) = &mut self.governor {
-                            governor.observe(&sample);
+                            let observed = governor.observe(&sample);
+                            admission_trace::governor_observed(
+                                trace, generation, &sample, observed,
+                            );
                         }
                         let supported = slot.timing.queries.is_enabled();
                         let pair = slot.timing.refused_pair.take();
+                        let pass = slot.timing.refused_pass.take();
                         admission_trace::published(
                             trace,
                             generation,
                             &sample,
                             admission_trace::report_timing(&sample, supported, refusal),
-                            pair,
+                            (pair, pass),
                         );
                         retain_sample(&mut self.completed, &mut self.dropped_reports, sample);
                     }

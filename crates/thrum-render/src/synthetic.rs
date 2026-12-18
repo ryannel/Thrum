@@ -822,6 +822,31 @@ impl SceneContext<'_> {
                 }
             }),
         };
+        let contribution =
+            self.contribution.as_deref().zip(contribution_cascade).map(
+                |(contribution, cascade)| shadow::CasterContribution::Main(contribution, cascade),
+            );
+        // A pass that encodes no caster draw only clears its layer. Tile-based
+        // GPUs write no trustworthy timestamp pair for it, so it reserves none
+        // and the batch records it as cleared in its place.
+        let culled = casters.culled.is_some();
+        // A contribution without caster bounds has selected no casters this frame.
+        let contributes = self
+            .contribution
+            .as_deref()
+            .is_some_and(|contribution| contribution.shadow_bounds().is_some());
+        let draws = (contribution.is_some() && contributes)
+            || casters
+                .draws
+                .iter()
+                .any(|draw| shadow::caster_command(draw, culled).is_some());
+        let timings = match self.timings.as_deref_mut() {
+            Some(timings) if !draws => {
+                timings.record_cleared_pass(self.generation, &pass.name, pass.timing)?;
+                None
+            }
+            timings => timings,
+        };
         shadow.encode_cascade(
             self.encoder,
             shadow_target,
@@ -835,10 +860,8 @@ impl SceneContext<'_> {
                 .shadow
                 .as_ref()
                 .ok_or(RenderError::GraphPassMismatch)?,
-            self.timings.as_deref_mut(),
-            self.contribution.as_deref().zip(contribution_cascade).map(
-                |(contribution, cascade)| shadow::CasterContribution::Main(contribution, cascade),
-            ),
+            timings,
+            contribution,
         )
     }
 

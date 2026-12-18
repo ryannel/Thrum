@@ -23,6 +23,14 @@ pub use light_probe::{BrowserLightProbe, create_light_list_probe};
 mod sun_shadow_probe;
 #[cfg(feature = "draw-probe")]
 pub use sun_shadow_probe::run_sun_shadow_probe;
+#[cfg(feature = "proving")]
+mod shadow_feedback_proof;
+#[cfg(feature = "proving")]
+pub use shadow_feedback_proof::run_shadow_feedback_proof;
+#[cfg(feature = "proving")]
+mod shadow_timing_probe;
+#[cfg(feature = "proving")]
+pub use shadow_timing_probe::run_shadow_timing_probe;
 mod nav_store;
 pub use nav_store::{CookedNavStore, fetch_cooked_nav_store};
 #[cfg(feature = "proving")]

@@ -55,7 +55,7 @@ pub enum TimingSource {
 }
 
 /// Resolved time and the part expected to grow with the drawn pixel area.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FrameCost {
     /// Total time measured for the observation.
     pub elapsed: Duration,
@@ -191,9 +191,10 @@ impl Governor {
     }
 
     /// Admit one resolved frame or animation interval from the current policy revision.
-    pub fn observe(&mut self, order: u64, mark: SampleMark, cost: FrameCost) {
+    /// Returns whether the observation was admitted.
+    pub fn observe(&mut self, order: u64, mark: SampleMark, cost: FrameCost) -> bool {
         if !self.admits(mark) || self.last_order.is_some_and(|last| order <= last) {
-            return;
+            return false;
         }
         if self.last_order.is_some_and(|last| order != last + 1) {
             self.over = 0;
@@ -224,6 +225,7 @@ impl Governor {
         };
         self.over = if over { self.over.saturating_add(1) } else { 0 };
         self.headroom = (self.headroom << 1) | u16::from(under);
+        true
     }
 
     /// Admit a count of consecutive display-link ticks without a present.

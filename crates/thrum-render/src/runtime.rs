@@ -712,6 +712,8 @@ struct FrameTimingBatch {
     counter_floor: u64,
     /// Raw start, end and floor of the last pair this batch refused.
     refused_pair: Option<[u64; 3]>,
+    /// The timed pass that pair belonged to.
+    refused_pass: Option<Arc<str>>,
 }
 
 struct DeferredFrameTiming {

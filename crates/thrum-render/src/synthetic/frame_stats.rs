@@ -153,8 +153,13 @@ pub(crate) const CULLING_PASSES: [&str; 5] = [
     crate::visibility::FINAL_PASS,
 ];
 
+/// Match a collected scene batch against the frame's layout. `cleared` lists the
+/// Sun shadow passes the frame recorded as clears without a timestamp pair, in
+/// recording order; each must stand in for the Sun pass the layout expects at
+/// its position, so a missing, duplicated or misplaced pass refuses the batch.
 pub(crate) fn validate_pass_timings(
     passes: &[crate::timing::PassTiming],
+    cleared: &[Arc<str>],
     presented: bool,
     layout: SceneTimingLayout,
 ) -> Option<(Option<f64>, Option<f64>)> {
@@ -179,7 +184,24 @@ pub(crate) fn validate_pass_timings(
             PassKey::Display => layout.sdr_tone == Some(key),
             _ => true,
         }))
-        .map(PassKey::constant_name);
+        .map(PassKey::constant_name)
+        .enumerate();
+    // The Sun cascades, their outlines and the horizon height layer lead the
+    // sequence; only these may run as clears without a pair.
+    let sun_passes = (layout.cascades + layout.outlines * super::shadow::OUTLINE_EXTRA) as usize
+        + usize::from(layout.shadows != Shadows::Off);
+    let mut cleared = cleared.iter().peekable();
+    // `Some(None)` once every expected pass is matched; `None` when a cleared
+    // pass is left without an expected Sun pass to replace.
+    let mut next_expected = move || {
+        for (index, name) in names.by_ref() {
+            if index < sun_passes && cleared.next_if(|pass| pass.as_ref() == name).is_some() {
+                continue;
+            }
+            return Some(Some(name));
+        }
+        cleared.peek().is_none().then_some(None)
+    };
     // A scene contribution adds one timed compute pass that the graph may order anywhere before
     // forward; it is reported on its own and the fixed scene sequence is matched without it.
     // The Sun air shadow heights pass, present with shadows under atmosphere lighting, is likewise
@@ -265,11 +287,12 @@ pub(crate) fn validate_pass_timings(
                 continue;
             }
             stages = None;
-            match names.next() {
-                Some(expected) if expected == pass.name.as_ref() => {}
-                None if presented
-                    && surface.is_none()
-                    && pass.category == TimingCategory::Surface =>
+            match next_expected() {
+                Some(Some(expected)) if expected == pass.name.as_ref() => {}
+                Some(None)
+                    if presented
+                        && surface.is_none()
+                        && pass.category == TimingCategory::Surface =>
                 {
                     surface = Some(pass.nanoseconds);
                 }
@@ -284,7 +307,9 @@ pub(crate) fn validate_pass_timings(
     {
         return None;
     }
-    (names.next().is_none() && surface.is_some() == presented).then_some((surface, contribution))
+    // Every expected pass ran, and every cleared pass replaced one of them.
+    (next_expected() == Some(None) && surface.is_some() == presented)
+        .then_some((surface, contribution))
 }
 
 #[cfg(test)]

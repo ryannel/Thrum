@@ -41,7 +41,7 @@ fn timing(timing: ReportTiming) -> Value {
     }
 }
 
-fn event(event: AdmissionEvent) -> Value {
+pub(super) fn event(event: AdmissionEvent) -> Value {
     match event {
         AdmissionEvent::Admission {
             at,
@@ -128,11 +128,25 @@ fn event(event: AdmissionEvent) -> Value {
             submission,
             timing: outcome,
             refused_pair,
+            refused_pass,
             draw_counts,
         } => json!({
             "event": "published", "at_ms": ms(at), "generation": generation, "submission": submission,
             "timing": timing(outcome), "draw_counts": draw_counts,
             "refused_pair": refused_pair.map(|pair| pair.map(|value| value.to_string())),
+            "refused_pass": refused_pass.as_deref(),
+        }),
+        AdmissionEvent::GovernorObserved {
+            at,
+            generation,
+            submission,
+            cost,
+            admitted,
+        } => json!({
+            "event": "governor_observed", "at_ms": ms(at), "generation": generation,
+            "submission": submission, "elapsed_ns": cost.elapsed.as_nanos().to_string(),
+            "scale_dependent_ns": cost.scale_dependent.as_nanos().to_string(),
+            "source": format!("{:?}", cost.source), "admitted": admitted,
         }),
         AdmissionEvent::CollectionHold {
             at,

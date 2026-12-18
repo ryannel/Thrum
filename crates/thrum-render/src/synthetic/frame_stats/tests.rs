@@ -10,7 +10,7 @@ pub(crate) fn pass_durations(
     presented: bool,
     layout: SceneTimingLayout,
 ) -> Option<PassDurations> {
-    let (present, contribution) = validate_pass_timings(passes, presented, layout)?;
+    let (present, contribution) = validate_pass_timings(passes, &[], presented, layout)?;
     Some((SceneGpuTimings::new(passes), present, contribution))
 }
 
@@ -382,3 +382,5 @@ fn overlay_records_aerial_before_the_late_lighting_products() {
     assert_eq!(values.aerial(), 1.0);
     assert!(pass_durations(&stages, false, TRANSFORMS).is_none());
 }
+
+mod shadow_timing_feedback;

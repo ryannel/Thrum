@@ -180,3 +180,28 @@ fn named_scene_timings_preserve_optional_pass_identity_and_unavailable_transfers
     assert_eq!(SceneGpuTimings::new(&reordered).forward(), named.forward());
     assert_eq!(SceneGpuTimings::new(&[]).get("atmosphere stars"), None);
 }
+
+#[test]
+fn shadow_timing_feedback_refuses_a_cleared_pass_from_a_stale_generation() {
+    // A cleared Sun pass recorded against a replaced device cannot enter the new
+    // generation's expectation, so it can never excuse a missing pair there.
+    let mut timings = super::GpuTimings {
+        generation: 4,
+        query: None,
+        enabled: None,
+        last_counter: 0,
+    };
+    let name: Arc<str> = Arc::from("synthetic Sun shadow near");
+    assert_eq!(
+        timings.record_cleared_pass(3, &name, TimingCategory::ShadowNear),
+        Err(TimingError::StaleGeneration)
+    );
+    assert_eq!(
+        timings.record_cleared_pass(4, &name, TimingCategory::ShadowNear),
+        Ok(())
+    );
+    assert!(
+        timings.collected().is_none(),
+        "no timestamps, no collected batch"
+    );
+}

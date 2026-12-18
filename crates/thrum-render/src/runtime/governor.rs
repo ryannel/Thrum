@@ -488,10 +488,10 @@ impl GovernorHost {
         self.knobs.snapshot_dirty = true;
     }
 
-    pub(super) fn observe(&mut self, sample: &FrameSample) {
-        let Some(frame) = &sample.governor else {
-            return;
-        };
+    /// Offer a completed sample's cost to the policy: the cost, and whether the
+    /// policy admitted it.
+    pub(super) fn observe(&mut self, sample: &FrameSample) -> Option<(FrameCost, bool)> {
+        let frame = sample.governor.as_ref()?;
         let gpu = sample.gpu_pass_ns.as_ref().and_then(|timing| {
             let segment = match sample.native_segment.as_ref().map(NativeSegment::outcome) {
                 Some(NativeOutcome::Timed([start, end])) => (end - start) * 1e9,
@@ -539,9 +539,10 @@ impl GovernorHost {
             scale_dependent: Duration::ZERO,
             source: TimingSource::RenderCpu,
         }));
-        if let Some(cost) = gpu {
-            self.policy
-                .observe(sample.submission_order, frame.mark, cost);
-        }
+        let cost = gpu?;
+        let admitted = self
+            .policy
+            .observe(sample.submission_order, frame.mark, cost);
+        Some((cost, admitted))
     }
 }

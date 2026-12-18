@@ -245,6 +245,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             };
             let before = self.timing_stats;
             batch.refused_pair = None;
+            batch.refused_pass = None;
             self.frame_counters.last_repeat = None;
             if batch.queries.pending_frame().is_some()
                 && !batch.collect_or_refuse(
@@ -260,6 +261,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 break;
             }
             let mut refused_pair = batch.refused_pair.take();
+            let refused_pass = batch.refused_pass.take();
             if let (Some(pair), Some((index, previous))) = (
                 refused_pair.as_mut(),
                 self.frame_counters.last_repeat.take(),
@@ -292,7 +294,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 sample
             };
             if let Some(governor) = &mut self.governor {
-                governor.observe(&sample);
+                let observed = governor.observe(&sample);
+                super::admission_trace::governor_observed(
+                    &mut self.admission_trace,
+                    self.generation,
+                    &sample,
+                    observed,
+                );
             }
             if let Some(trace) = &mut self.admission_trace {
                 let at = trace.now();
@@ -315,6 +323,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         self.timing_stats.refusal_since(&before),
                     ),
                     refused_pair,
+                    refused_pass,
                     draw_counts: sample.camera_culling.is_some(),
                 });
             }
@@ -394,6 +403,10 @@ impl FrameSlot {
             std::mem::swap(
                 &mut self.timing.refused_pair,
                 &mut deferred.batch.refused_pair,
+            );
+            std::mem::swap(
+                &mut self.timing.refused_pass,
+                &mut deferred.batch.refused_pass,
             );
             deferred.sample = Some(sample);
         } else {
@@ -564,6 +577,7 @@ impl FrameTimingBatch {
         let reason = match error {
             TimingError::InvalidTimestamp { reason, start, end } => {
                 self.refused_pair = Some([start, end, self.counter_floor]);
+                self.refused_pass = self.queries.take_refused_pass();
                 reason
             }
             TimingError::StaleGeneration => TimingRefusal::RetiredDevice,
@@ -594,23 +608,28 @@ impl FrameTimingBatch {
         counters: &mut FrameCounters,
     ) -> Result<bool, TimingError> {
         let frame = self.queries.pending_frame();
-        let Some(passes) = self.queries.collect_in_submission_order(
-            generation,
-            counters,
-            self.counter_floor,
-            sample.submission_order,
-        )?
-        else {
+        if self
+            .queries
+            .collect_in_submission_order(
+                generation,
+                counters,
+                self.counter_floor,
+                sample.submission_order,
+            )?
+            .is_none()
+        {
             return Ok(false);
-        };
+        }
+        let (passes, cleared) = self.queries.collected().expect("collected a timed batch");
         let presented = sample.surface_presented;
         let durations = match target {
             FrameTarget::ThreeD(_) => self
                 .layout
-                .and_then(|layout| validate_pass_timings(passes, presented, layout)),
-            FrameTarget::TwoD(target) => {
-                validate_sprite_timings(passes, presented, target.is_float())
-            }
+                .and_then(|layout| validate_pass_timings(passes, cleared, presented, layout)),
+            FrameTarget::TwoD(target) => cleared
+                .is_empty()
+                .then(|| validate_sprite_timings(passes, presented, target.is_float()))
+                .flatten(),
         };
         let Some((present, contribution)) = durations else {
             self.reject_sample(sample, stats, TimingRefusal::Layout);
