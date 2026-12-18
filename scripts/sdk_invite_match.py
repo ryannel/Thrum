@@ -117,7 +117,8 @@ def prepare(mode, work, output):
     other = None
     if mode == "three-target-relay":
         # Build the simulator app now; a device that is not booted stops the run after the build.
-        ios_env = dict(env, THRUM_IOS_DEVICE="prebuild-without-device")
+        # It builds and cooks in a folder of its own: the Mac window holds its store while it runs.
+        ios_env = dict(ios_target(work, env), THRUM_IOS_DEVICE="prebuild-without-device")
         ios = run(log, [tool, "run", "--ios", "--join", page + "AAAAAAAA"], game, ios_env, expect=1)
         assert "simctl install failed" in ios, ios[-2000:]
     else:
@@ -316,6 +317,11 @@ class Browser:
         return reply
 
 
+def ios_target(work, env):
+    folder = str(Path(work) / "ios-target")
+    return dict(env, CARGO_TARGET_DIR=folder, CARGO_BUILD_BUILD_DIR=folder)
+
+
 def mac_window(stack, state, log, folder, env, *args):
     if folder.exists():
         shutil.rmtree(folder)
@@ -473,7 +479,7 @@ def three_target_relay(state, output):
 
         with simulator_lifecycle.supervise(seconds=1500) as turn:
             witness = work / "ios-witness.json"
-            ios_env = dict(env, THRUM_IOS_DEVICE=turn.udid, THRUM_IOS_WITNESS=str(witness))
+            ios_env = dict(ios_target(work, env), THRUM_IOS_DEVICE=turn.udid, THRUM_IOS_WITNESS=str(witness))
             stack.enter_context(process(output / "ios-tool.log", [state["tool"], "run", "--ios", "--join", link],
                                         Path(state["game"]), ios_env))
             simulator = SimulatorWitness(witness)
