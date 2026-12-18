@@ -365,14 +365,7 @@
   The CPU replay now requires WP11’s production admission and retirement accounting. It checks exact overlap
   fit and refusal one byte over with the submitted set and charges intact. The model supplies expected totals only.
 
-- 2026-12-18 WP24 built. Verified on Metal and hardware Chrome (Apple M3 Max): a portable recipe opts
-  into 2D ASTC and BC, applies restrictions after the offer and retries once without them; one
-  `ProfileChoice` per device generation feeds both `DevClient::choose` and the loader, which refuses a
-  generation fetched for another choice; `RemoteFeed::try_publish` refuses a fetch for an older device;
-  `AssetError::Unavailable` names the reader, logical name and ordered attempts. In Chrome the option off
-  draws RGBA8, on draws ASTC; ASTC-only and BC-only placements draw their fetched hash in their own
-  format with the portable colour; with both removed RGBA8 draws and a compressed-only feed is refused.
-  To hold the device-test count the WP24 Metal checks run as one case beside the existing recipe case,
-  and the two detail replacement cases merged (which caught the old refusal text in that test).
-  Probably true, not shown: other browsers and GPUs behave alike; the sampled-colour check compares a
-  central mean, so it shows the right texture, not block-level decode quality.
+- 2026-12-18 WP24 built. Verified on Metal and hardware Chrome ([proof record](../../../.orchestrate/evidence/CONTENT-LOOP/WP24/summary.md)):
+  one `ProfileChoice` per device generation feeds download and loader, ASTC-only and BC-only placements draw
+  their fetched hash in their own format, and misses name reader, product and ordered attempts. The WP24
+  Metal checks share one device case to hold the device-test count. Not shown: other browsers and GPUs.
