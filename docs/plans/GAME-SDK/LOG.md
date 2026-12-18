@@ -1816,6 +1816,7 @@
   - The reloaded Chrome tab took back seat 1 with the same hero and damage in 0.9 s.
   - Chrome's clipboard held the exact link, and the busy and unreadable lines showed under slow-sender saturation.
   Evidence is in `.orchestrate/evidence/GAME-SDK/WP26/`.
+  The proofs' service runs the windowless host `thrum serve` built, as an operator runs an exported one, because `thrum serve` checks and builds before every start and under load took longer than a player's ten-second wait. Two Mac windows stalled for minutes at load averages of 70–120 and were dropped as unable to keep up; no digest disagreed, and runs at lower load passed.
   Not established: why a run before the divergence trace landed showed a single one-tick iOS mismatch, which no later run repeated.
   Proposals for the SDK:
   - `thrum new` projects build dependencies unoptimised under `thrum run`. A dev game fell behind the host under machine load and was dropped as unable to keep up. The proof's game sets `opt-level = 3` for dependencies, and the template could too.

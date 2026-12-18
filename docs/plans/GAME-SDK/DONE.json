@@ -2088,16 +2088,16 @@
           "statement": "In TestMatch against an in-test match service: Host yields an eight-character code and two peers join by it; a code for another rule-set identity is refused before opening a link with the lobby's build-mismatch words; restarting inside grace rejoins the same seat and score by the code alone, and restarting after grace joins as a new stay; a two-seat game seats two and refuses a third as full with the lobby's words while a four-seat game seats the third; every service refusal renders its own lobby line, while an unreachable service or unreadable non-JSON answer renders the lobby's unreadable-answer line and succeeds when pressed again once the service answers; a game with no service named still hosts and joins by ticket; invite.link() formats <page>#<code> keeping the page's path when .page(url) is configured and returns None (with the copy button copying the code) when omitted; and startup refuses a non-absolute .page(..) URL or one containing a fragment. Guard: merge-tier CPU invite-service and lobby rehearsals.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_invites::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/wp26.1-match_invites.log"
         },
         {
           "id": "WP26.2",
           "statement": "thrum serve started with the launch contract's three values binds the assigned port, writes its single report line with ticket and rule-set identity, exits after the empty time when nobody joins, stays up while its sole player is away longer than the empty time and less than grace and reseats them on return, delivers the session's stopped reason to seated peers and exits within five seconds when standard input closes (including when standard output was closed first), self-stops with the stopped reason no earlier than the longest time and exits within five seconds even with standard input held open and a peer connected throughout, and keeps saves strictly in memory under the contract so three sequential and concurrent contract hosts in a folder pre-populated by a hand-run thrum serve each offer Start alone, share nothing another saved, and leave the on-disk slot file byte-for-byte unchanged so a subsequent hand-run thrum serve still offers Continue from it. Guard: merge-tier process and contract lifecycle tests.",
           "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^serve_contract::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/wp26.2-serve_contract.log"
         },
         {
           "id": "WP26.3",
@@ -2105,8 +2105,8 @@
           "check": "python3 .orchestrate/evidence/GAME-SDK/WP26/check.py three-target-relay",
           "lock": "simulator",
           "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/three-target-relay/pass.json; .orchestrate/evidence/GAME-SDK/WP26/three-target-relay/digest-log.json"
         },
         {
           "id": "WP26.4",
@@ -2115,8 +2115,8 @@
           "lock": "chrome",
           "inspect": "First, of the whole: would the invite-code lobby and its status feedback pass in a shipped party or co-op game such as Among Us or Jackbox? 1. Is the eight-character invite code displayed large and high-contrast enough to read aloud at a glance, alongside a clear copy action? 2. Do the finding, build-mismatch, match-full, busy (on Mac) and unreadable-answer (in cross-origin Chrome under total saturation) states each explain plainly what happened and let the player retry where retrying can succeed?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP26/lobby-and-busy/pass.json; .orchestrate/evidence/GAME-SDK/WP26/lobby-and-busy/inspection.md",
           "verdict": "",
           "review": ""
         }
