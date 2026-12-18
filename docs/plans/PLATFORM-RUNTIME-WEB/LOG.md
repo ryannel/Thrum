@@ -75,7 +75,7 @@
   callbacks came from optional timestamp reports holding completed targets (WP2.1). Draw diagnostics were not a cause.
   Completed browser targets now release before their reports, and a report without storage is refused as `ReportCapacity`.
   After the fix, timing-on runs have no avoidable occupied callbacks and deliver 0.99 profiler samples per timed submission (WP2.4).
-  The engine tests (WP2.2) and the six-arm Chrome check (WP2.3) pass on 6d65cb267. Probable, not verified: the remaining
+  The engine test (WP2.2) and the six-arm Chrome check (WP2.3) pass on 5e67b9460. Probable, not verified: the remaining
   `Repeated` refusals (one duplicated pair per batch, almost always `atmosphere sky view`, matching the preceding submission) are a
   Chrome/Dawn timestamp duplicate. They predate the fix, and the trace records each refusal with its raw pair. This is a
   candidate for WP3 or an upstream report.

@@ -32,7 +32,7 @@
           "check": "sh -c 'cargo test --locked -p thrum-render --lib web_frame_admission -- --list | grep \"web_frame_admission.*: test\" && cargo test --locked -p thrum-render --lib web_frame_admission'",
           "target": "stand_in:chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/wp2.2-check.log: item check on 6d65cb267, 3 web_frame_admission tests listed and passing on Metal (outstanding render holds its target until completion, delayed reports never hold targets and recover through ReportCapacity, stale completion cannot release a replacement render).",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/wp2.2-check.log: item check on 5e67b9460, device test web_frame_admission_releases_completed_targets_and_refuses_stale_completions listed and passing on Metal; it runs three hosts: an outstanding render holds its target until completion, delayed reports never hold targets and recover through ReportCapacity, and a stale completion cannot release a replacement render.",
           "verdict": "",
           "review": ""
         },
@@ -43,7 +43,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check-runs/20261218-154854/check.json: check.py on 6d65cb267, Chrome 159 headless metal-3, six arms (draw x timing, delayed-map control with draw off and on): pass, 0 avoidable occupied callbacks, callbacks reconciled, every stored report delivered once in order with matching generation/submission/timings or traced refusal (Repeated with raw pair, ReportCapacity with refused reservation); controls show 78-79 fresh samples before hold, 60-61 capacity refusals during it and delivery from submission 279 to the end.",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check-runs/20261218-162742/check.json: check.py on 5e67b9460 (also passed on 6d65cb267, check-runs/20261218-154854), Chrome 159 headless metal-3, six arms (draw x timing, delayed-map control with draw off and on): pass, 0 avoidable occupied callbacks, callbacks reconciled, every stored report delivered once in order with matching generation/submission/timings or a traced refusal (Repeated with raw pair, ReportCapacity with refused reservation); controls show 110-119 fresh samples before the hold, 89-90 capacity refusals during it and delivery from submissions 389/402 to the end.",
           "verdict": "",
           "review": ""
         },
