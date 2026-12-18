@@ -73,6 +73,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
         }
     }
     assert_eq!(actual.last(), Some(&[1.0, 0.0, 0.2, 0.0]));
+    check_sky_moments(&device, &queue);
     check_solar_slab(&device, &queue);
     check_dusk_precision(&device, &queue);
     check_horizon_paths(&device, &queue);
@@ -154,6 +155,36 @@ fn observe(
 // Round the production source to the same eight bits as both lighting
 // volumes. Check the ensemble as well as a point. Rows of a uniform
 // deck used to jump together as the Sun crossed three degrees.
+fn check_sky_moments(device: &wgpu::Device, queue: &wgpu::Queue) {
+    // The same lookup serves two different integrals. A bright horizon
+    // has little projected area on the upper boundary of a cloud.
+    let source = concat!(
+        include_str!("../src/layer/front/scatter.wgsl"),
+        r"
+@group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
+@group(0) @binding(1) var<storage,read_write> result:array<vec4<f32>>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id:vec3<u32>){
+    let p=cases[id.x].xy;
+    let low=3.0*(p.x+p.y*SKY_LOW);
+    let high=3.0*(p.x+p.y*SKY_HIGH);
+    let light=sky_moments(vec3(low),vec3(high));
+    result[id.x]=vec4(light.mean.x,light.projected.x,0.0,0.0);
+}
+"
+    );
+    let cases = [
+        [1., 0., 1., 1.],
+        [1., -1., 0.5, 1. / 3.],
+        [0., 1., 0.5, 2. / 3.],
+    ];
+    let actual = observe(device, queue, source.to_owned(), &cases);
+    assert_eq!(actual.len(), cases.len());
+    for ([_, _, mean, projected], row) in cases.into_iter().zip(actual) {
+        assert!((row[0] - mean).abs() < 1e-6 && (row[1] - projected).abs() < 1e-6);
+    }
+}
+
 fn check_dusk_precision(device: &wgpu::Device, queue: &wgpu::Queue) {
     const COLUMNS: usize = 16 * 16;
     let source = concat!(
@@ -332,7 +363,16 @@ fn main(@builtin(global_invocation_id) id:vec3<u32>){
     // Cosine-weighted hemisphere, concentrated toward the pole
     // to resolve the narrow forward peak under the overhead Sun.
     let measure=4.0*3.14159265*sample.z*v/h;
-    flux[id.x]=vec4(measure*vec2(reflected,transmitted),0.0,0.0);
+    // Reverse the incident ray, looking up at a unit sky from below.
+    // Sample the conditional first free path in the same stratum.
+    let g=select(WATER_G,ICE_G,sample.x<0.0);
+    let loss=1.0-exp(-t/h);
+    let d=-h*log(1.0-sample.z*loss);
+    let upper=resistance(t-d,g);
+    let lower=resistance(d,g);
+    let deep=sky_response(upper,lower,g,h);
+    let layer=layer_response(sky_response(upper,lower,g,0.0),g,h);
+    flux[id.x]=vec4(measure*vec2(reflected,transmitted),mix(vec2(1.0),vec2(deep,layer),loss));
 }
 ";
 
@@ -418,6 +458,15 @@ fn check_solar_slab(device: &wgpu::Device, queue: &wgpu::Queue) {
                 && (transmitted - (1. - reference)).abs() < 0.075
                 && residual < 0.10,
             "ice {ice}, Sun {sun}, depth {depth}, R {reflected}, T {transmitted}, expected R {reference}"
+        );
+        // By reciprocity a unit sky over a black surface gives the
+        // escape probability of the reversed ray through the slab.
+        let escape = 1. - reference;
+        let deep = estimate(2);
+        let layer = estimate(3);
+        assert!(
+            (deep - escape).abs() < 0.095 && (layer - escape).abs() < 0.095,
+            "ice {ice}, cosine {sun}, depth {depth}, sky {deep}, layer {layer}, expected {escape}"
         );
     }
 }

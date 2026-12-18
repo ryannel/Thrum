@@ -77,3 +77,39 @@ fn store_diffuse(source:f32, water:f32, span:f32, cell:vec3<u32>)->f32{
     let offset=(f32(code)+0.5)/65536.0-0.5;
     return saturate((source/span)*water+offset/255.0);
 }
+
+// Two-stream response to a uniform sky over a black surface. For
+// vertical optical depths u and d measure the two path resistances
+// X = 1 + 1.5 (1-g) u, Y = 1 + 1.5 (1-g) d. The mean is Y/(X+Y)
+// and the first moment adds 1.5 g mu/(X+Y) toward the sky.
+// The complementary response is for the same light from below.
+fn resistance(depth:f32,g:f32)->f32{
+    return 1.0+1.5*(1.0-g)*depth;
+}
+
+fn sky_response(above:f32,below:f32,g:f32,mu:f32)->f32{
+    return saturate((below+1.5*g*mu)/(above+below));
+}
+
+// The same layer cell can appear at many angles in a periodic field,
+// or contain the eye. Keep the mean in that case. Estimate the nearer
+// resistance at one mean free path along the escaping direction. Its
+// share of the sum is min(mean,1-mean).
+fn layer_response(mean:f32,g:f32,mu:f32)->f32{
+    let inverse=min(mean,1.0-mean)/resistance(abs(mu),g);
+    return saturate(mean+1.5*g*mu*inverse);
+}
+
+// Integrate two zenith rings with six uniformly spaced azimuths.
+// Each argument sums three symmetric pairs, one reading per pair.
+// The scattered field sees the mean radiance. A unit-radiance sky
+// delivers pi units of horizontal irradiance, so project with 2 mu.
+const SKY_LOW=0.2113248654;
+const SKY_HIGH=0.7886751346;
+struct IncidentSky {
+    mean:vec3<f32>,
+    projected:vec3<f32>,
+}
+fn sky_moments(low:vec3<f32>,high:vec3<f32>)->IncidentSky{
+    return IncidentSky((low+high)/6.0,(SKY_LOW*low+SKY_HIGH*high)/3.0);
+}

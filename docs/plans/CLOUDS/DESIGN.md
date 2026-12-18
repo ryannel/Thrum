@@ -644,9 +644,13 @@ cosine with the zenith fixed. Economy and balanced use one ring of four samples 
 by 45°. This includes openings near the horizon under the storm. Cache both paths with
 the local mass. Rain occupies the remaining fraction in a mixed cell. On a view ray
 use the sky lookup on two rings about the zenith, each with six azimuths relative
-to the Sun. Mirrored samples share a lookup. This avoids treating one bright horizon
-direction as the colour of the entire sky at sunset. Interpolate the atmosphere's Sun
-irradiance between three heights.
+to the Sun. Mirrored samples share a lookup. The two Gauss nodes in
+zenith cosine μ give both the mean radiance and the irradiance on a
+horizontal plane divided by π. Use the first for thin ice and rain.
+Weight each ring by 2μ for the diffuse boundary condition on cloud.
+This gives a bright horizon its projected area and costs no further
+texture samples. Interpolate the atmosphere's Sun irradiance between
+three heights.
 
 For the primary lobe use a 0.955 share at *g* = 0.9 and 0.045 at −0.2.
 This gives a mean cosine of 0.8505, near a [shortwave cloud-droplet
@@ -680,7 +684,7 @@ If the vertical depth *u* is less than *h d*, multiply by
 (⅔ + (1 − *g*)*u*) / (⅔ + (1 − *g*)*h d*), a linear diffusion profile
 extrapolated by ⅔ of a transport mean free path. These last two estimates
 approximate three-dimensional transport. They leave the level layer
-unchanged. The remaining 340 m local chord sets the ambient response.
+unchanged.
 
 The Metal slab test integrates transmitted and reflected flux from the
 production source over both hemispheres. Compare with 16,384 deterministic
@@ -702,19 +706,49 @@ sample compare the extinction here with that along the Sun, up and down.
 Use the mean of the filtered density and the fine density as the
 reference. Fill the 55 m before the first cached solar segment with local
 extinction and apply the exponential change in optical depth along the beam.
-The diffuse probes use reciprocal transmission T = 1 / (1 + k τ).
-Treat the nearest scattering layer separately. Replace its factor by
-multiplying the cached result by (1 + k τ_reference) / (1 + k τ_resolved),
-bounded to give at most unit transmission. A homogeneous layer has ratio
-one. Correcting a single reciprocal for the entire column made nearby
-openings disappear under thick cloud. For the sky blend match the slope
-at zero optical depth. Integrate all seven sky segments. At the previous
-cutoff of 33 the long path still transmits about 13%. Use the resulting
-access directly for the ambient term. Rain shares this access and takes
-a directional blend of the upper sky and ground radiance.
+For skylight and light returning from the ground, use the same
+[conservative two-stream approximation](https://amt.copernicus.org/articles/13/3909/2020/amt-13-3909-2020.html)
+with diffuse incident light. Start with a unit sky and a black ground.
+For vertical optical depths *u* upwards and *d* downwards, set
+R(τ) = 1 + 1.5 (1 − *g*) τ, X = R(*u*) and Y = R(*d*).
+The constant net downward flux in units of incident irradiance
+is 2 / (X + Y). The mean intensity is Y / (X + Y).
+The first angular moment then gives a source in direction
+cosine μ of (Y + 1.5 *g* μ) / (X + Y), clamped to [0, 1].
+Positive μ looks towards the sky. The complementary fraction
+sees the ground. With equal light at both boundaries this gives
+unit radiance at every depth and angle.
 
-The two reciprocal corrections replace two exponentials. Denser
-cloud can end the ray sooner. Earlier [paired Metal timings](../../../.orchestrate/evidence/CLOUDS/sky-16/optics-31.md)
+Integrate each of the five or nine upper rays in seven segments.
+Project its optical thickness onto the vertical. Average log R
+with projected solid angle weights and exponentiate. This geometric
+mean reproduces a uniform slab and gives an opening more influence
+than averaging the column depths. Treat the one, two or four lower
+paths the same way, tracing at most five segments each. These
+angular and finite-range approximations matter in a broken layer.
+Rain alone retains the attenuated sky estimate 1 / X.
+
+A finite bank has one direction from the common centre of the view
+and sky cube to each cell. Store the directional response there.
+Periodic or extensive layers, including fog around the eye, store
+the mean instead. Reconstruct the moment on each ray. Estimate the
+shorter vertical depth by |μ|, one mean free path along the ray.
+Dividing the smaller of the two complementary means by R(|μ|)
+then estimates 1 / (X + Y). Neither path needs another light texture.
+The Metal slab test also reverses each ray to test these estimates
+against the escape fractions of the same photon histories.
+
+In the view, multiply each share by R(τ_reference) / R(τ_resolved)
+for the first interval along its path, then renormalize the pair.
+A homogeneous layer has ratio one. The local adjustment lets a fine
+opening affect light from above while preserving the total.
+Rain shares the cached access and takes a directional blend of the
+upper sky and ground radiance.
+
+The weighted averages cost one logarithm per path and up to two
+exponentials per lit cell. Lower probes can now continue to optical
+depth 160 instead of 8 within the same five-step limit. Earlier
+[paired Metal timings](../../../.orchestrate/evidence/CLOUDS/sky-16/optics-31.md)
 include a run in which the full timed span still exceeded 33.3 ms.
 Compare [the turn towards the shelf in Chrome](../../../.orchestrate/evidence/CLOUDS/sky-16/chrome-sunset-31h.mp4)
 with [the descending Sun on Metal](../../../.orchestrate/evidence/CLOUDS/sky-16/metal-dusk-31i.mp4).
@@ -745,9 +779,9 @@ cell. This uses the atmosphere model's ground reflectance. Local surface colour
 and a reflected image of the terrain do not enter this estimate.
 
 Build the Sun map before lighting the volumes. The RGBA8 lighting
-cell carries diffuse solar radiance, beam, sky access and ground access.
-Multiply the two return paths by water and the other paths by water
-plus exposed rain. Read the mass from the original deposit. Its last
+cell carries diffuse solar radiance, beam, sky response and illumination
+of the ground footprint. Weight diffuse sunlight and the ground term
+by water, the beam and sky response by water plus exposed rain. Read the mass from the original deposit. Its last
 channel carries exposed rain or the flow coordinate along a ridge.
 The existing zenith trace supplies *u*. Up to eight more density probes
 per sunlit cloud cell measure *b*. The ground return takes up to twenty

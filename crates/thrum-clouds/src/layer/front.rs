@@ -535,7 +535,10 @@ impl Gpu {
             1.
         };
         let mut air = [0.0; 4];
-        let mut lift = [0.0; 4];
+        let eye_x = frame.camera[0] - x;
+        let eye_z = frame.camera[2] - z;
+        let mut lift = [nz * eye_x - nx * eye_z, nx * eye_x + nz * eye_z, 0.0, 0.0];
+        occupied[1][3] = frame.camera[1] - y;
         if let Some(layer) = sample.and_then(FrontFrame::mixed_layer) {
             let [base, top] = layer.limits();
             overturn[0] = layer.period() as f32;
@@ -557,9 +560,7 @@ impl Gpu {
                 (base - 2.0 * step) as f32,
                 (1.0 / (top - base + 4.0 * step)) as f32,
             ];
-            let u = frame.camera[0] - x;
-            let v = frame.camera[2] - z;
-            lift = [nz * u - nx * v, nx * u + nz * v, layer.rise() as f32, 0.0];
+            lift[2] = layer.rise() as f32;
         }
         lift[3] = self.bins.rain_top;
         let [upper, lag, plume] =

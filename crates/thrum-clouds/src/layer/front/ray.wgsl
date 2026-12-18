@@ -29,13 +29,6 @@ fn sample_bank(p:vec3<f32>) -> vec4<f32> {
     return vec4(max(mass.x,ICE_WEIGHT*mass.y)+rain,l.gba);
 }
 
-// Approximate the last scatter as a separate layer. Replace just
-// that layer's 1/(1+k*tau) factor. A reciprocal over the whole path
-// would suppress variation near the viewer as the far column thickens.
-fn diffuse_path(t:f32, coefficient:f32, coarse:f32, resolved:f32)->f32{
-    return min(1.0,t*(1.0+coefficient*coarse)/(1.0+coefficient*resolved));
-}
-
 // Integrate the upper hemisphere with two Gauss nodes in elevation
 // cosine and six midpoints around each ring. The clear sky LUT is
 // symmetric about the solar plane, so paired directions share a lookup.
@@ -50,11 +43,11 @@ fn sky_ring(axis:vec2<f32>, up:f32)->vec3<f32>{
           +environment_clear_sky_radiance(vec3(far.x,up,far.y));
 }
 
-fn sky_incident()->vec3<f32>{
+fn sky_incident()->IncidentSky{
     let sun=atmosphere.sun_lux.xz;
     let radius=length(sun);
     let axis=select(vec2(1.0,0.0),sun/max(radius,1e-6),radius>1e-6);
-    return (sky_ring(axis,0.21132486)+sky_ring(axis,0.78867513))*(1.0/6.0);
+    return sky_moments(sky_ring(axis,SKY_LOW),sky_ring(axis,SKY_HIGH));
 }
 
 // Bound the largest possible density increase. The filtered billows
@@ -142,7 +135,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     // above for a viewer below the cloud.
     let lower=environment_clear_sky_radiance(vec3(0.0,-1.0,0.0));
     let backscatter=0.5-0.25*ray.y;
-    let rain_sky=mix(ambient,lower,backscatter);
+    let rain_sky=mix(ambient.mean,lower,backscatter);
     let datum=vec3(camera.x,storm.origin.y,camera.z);
     // Near sunrise the upper part of a low cloud can already be in
     // daylight while fog at the shore is still in the Earth's shadow.
@@ -234,7 +227,6 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         // Never cull thin ice or change the rain step.
         let can_freeze=!thermal && p.y>storm.phases.w && field.r>0.0;
         if field.r>CLEAR_LIMIT || can_freeze {
-            let altitude=clamp(p.y/10500.0,0.0,1.0);
             let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
             var flow=select(advect_billows(p,storm),eddy,thermal)/scale;
             if storm.overturn.z>1.0 && !thermal {
@@ -278,8 +270,12 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             cloud_mass=max(water_mass,frozen);
             ice=frozen/max(1e-6,cloud_mass);
             var beam_path=direct;
+            let g=mix(WATER_G,ICE_G,ice);
             var skylight=sky_view;
-            var bounce=min(1.0,field.a/max(1e-6,field.r));
+            if thermal || storm.overturn.z>=1.0 {
+                skylight=layer_response(sky_view,g,ray.y);
+            }
+            let bounce=min(1.0,field.a/max(1e-6,field.r));
             if !coarse && cloud_mass>0.001 && ice<0.999 {
                 // The broad calculation already includes the local column.
                 // Replace its optical thickness by the directed neighbour's
@@ -295,24 +291,20 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 }
                 let up=neighbor_mass(flow,uvw,vec3(0.0,0.5*SKY_STEP,0.0),liquid,detail,large.r,lod);
                 let down=neighbor_mass(flow,uvw,vec3(0.0,-0.5*GROUND_STEP,0.0),liquid,detail,large.r,lod);
-                // The sky stores a blend of short and long paths.
-                // Match its first derivative at zero optical depth.
-                let sky_rate=SKY_LONG_WEIGHT*DIFFUSE_LONG+(1.0-SKY_LONG_WEIGHT)*DIFFUSE_SHORT;
-                skylight=diffuse_path(sky_view,sky_rate*SKY_STEP*sigma,broad,up);
-                bounce=diffuse_path(bounce,DIFFUSE_SHORT*GROUND_STEP*sigma,broad,down);
+                let top=skylight*resistance(SKY_STEP*sigma*broad,WATER_G)
+                                /resistance(SKY_STEP*sigma*up,WATER_G);
+                let floor=(1.0-skylight)*resistance(GROUND_STEP*sigma*broad,WATER_G)
+                                         /resistance(GROUND_STEP*sigma*down,WATER_G);
+                skylight=top/(top+floor);
             }
             // The beam omits the first interval. The diffuse source
             // already includes its filtered extinction at deposit scale.
             beam_path*=exp(-BEAM_RATE*WATER_SIGMA*SUN_OFFSET*scale*cloud_mass);
-            let tau=WATER_SIGMA*340.0*scale*mix(0.5*(liquid+water_mass),frozen,ice);
-            let g=mix(WATER_G,ICE_G,ice);
             let response=mix(liquid_response,ice_response,ice);
-            let retention=1.0-exp(-(1.0-g)*tau);
             let span=solar_span(storm.sun.y,storm.overturn.z>=1.0);
             let diffuse=span*solar_field/field.r;
             lit_cloud=solar*(solar_beam(beam_path,g,response)+diffuse)
-                        +ambient*((0.48+0.34*retention)*skylight+0.035*altitude)
-                        +lower*(backscatter*bounce);
+                        +ambient.projected*skylight+lower*((1.0-skylight)*bounce);
         }
         if rain>0.001 {
             // Follow the same sloping characteristic as the deposited
@@ -444,7 +436,7 @@ fn ice_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, coarse:bool, bank
     let phase=phase_hg(0.50,mu);
     let beam=slab_beam(depth,depth*abs(ray.y)/max(0.04,storm.sun.y),ray.y>=0.0);
     let direct=environment_cloud_sun(camera+direction*distance);
-    let ice=direct*(beam*phase+0.009)+0.60*sky_incident();
+    let ice=direct*(beam*phase+0.009)+0.60*sky_incident().mean;
 
     // Split the high layer around the bank's opacity-weighted
     // distance. Retain the same combined optical depth as they cross.

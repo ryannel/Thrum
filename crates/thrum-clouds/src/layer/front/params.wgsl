@@ -15,7 +15,7 @@ struct FrontParams {
     deck: vec4<f32>, // material travel XZ, evaporation per metre, deck depth scale
     overturn: vec4<f32>,  // mixed period, deck turbulence, layer count, linear radius
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
-    occupied:array<vec4<f32>,2>, // active bank bounds, first w = path scale
+    occupied:array<vec4<f32>,2>, // bank bounds, w = path scale and local eye height
     levels: vec4<f32>, // heights, or (-focus, ice base, ice top, ceiling) for a section
 }
 // The same sheared column is used for viewing and for attenuation of
@@ -159,9 +159,8 @@ const SUN_OFFSET=55.0;
 const SUN_STEP=190.0;
 const SKY_STEP=235.0;
 const GROUND_STEP=168.0;
-const DIFFUSE_LONG=0.21;
-const DIFFUSE_SHORT=0.67;
-const SKY_LONG_WEIGHT=0.74;
+// Soft shadow on the ground seen through a diffuse return path.
+const GROUND_SHADOW=0.21;
 
 // Saturation curve shared by the coarse lighting and the fine ray.
 // Thin margins mix out before the warmer, denser interior.
