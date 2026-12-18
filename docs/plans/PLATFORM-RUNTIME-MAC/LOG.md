@@ -506,14 +506,9 @@ loss after the present call. Times are relative to the measured arm's start.
   timed-out ones, present times and the surface; the observer gained a cover and a PNG reader. Seen, not acted
   on: an owner's Finder window sits on Thrum Shared Display over a run area. An earlier attempt stopped on a
   tool fault with no outcome and is kept. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18/README.md)
-- 2026-12-19 WP19 builder. Built `scripts/pointer_guard.py`: it places the shared display at one corner of the
-  owner's displays (the main display's bottom-right first) and returns a pointer that reaches it; leases and
-  `display_host.py status` start it, and the audit names checkouts whose leases start none. The host's serving code
-  is unchanged; only the status command and the audit changed in `display_host.py`/`display_audit.py`. Verified:
-  macOS keeps a corner-only arrangement of the shared display (a fade effect in the same configuration fails with
-  1006, so the guard sets none); WP19.1's faked cases and the whole suite pass; the live `pointer` arm passes
-  (return 0.074 s, guard 0.03 s CPU a minute, no assertion, no creation). WP19.2 stays open: `native` and `match`
-  fail because an owner's Finder window and a Problem Reporter window sit on Thrum Shared Display over run
-  areas 1, 2 and 4, so leased windows there are fully covered and present nothing, whatever the guard does.
-  Not verified: an untrusted session (this host is Accessibility-trusted) and Screen Sharing.
+- 2026-12-19 WP19 builder. Built `scripts/pointer_guard.py` (corner placement and pointer return), started by
+  leases and `display_host.py status` and named by the audit; the host's serving code is unchanged. Verified:
+  macOS keeps a corner-only arrangement; WP19.1's faked cases and the live `pointer` arm pass (return 0.074 s,
+  0.03 s CPU a minute). WP19.2 stays open: `native` and `match` fail because an owner's Finder window and a
+  Problem Reporter window sit on Thrum Shared Display over run areas, covering leased windows there.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
