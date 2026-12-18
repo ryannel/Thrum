@@ -213,7 +213,7 @@ pub(crate) struct State {
     pub counts: Counters,
 }
 impl State {
-    fn time(&self, caller: u64) -> u64 {
+    pub(crate) fn time(&self, caller: u64) -> u64 {
         if let Some(clock) = self.clock_fn {
             return clock();
         }

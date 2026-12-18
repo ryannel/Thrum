@@ -233,7 +233,10 @@ impl ConditionedLink {
         let mut outbound = Vec::new();
         {
             let mut state = self.outer.state.lock().expect("link state poisoned");
-            state.expire(now);
+            // Queued datagrams carry the outer link's own clock when it has one (a socket
+            // link's, started at connect), which need not be the caller's clock.
+            let queued_now = state.time(now);
+            state.expire(queued_now);
             if state.open {
                 let mut reliable_in_flight: usize = self
                     .flight
@@ -462,5 +465,25 @@ mod tests {
             reliable.push(bytes[0]);
         }
         assert_eq!(reliable, (0_u8..40).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_socket_clock_link_wrapped_long_after_the_caller_clock_started_still_sends_datagrams() {
+        let mut memory = Memory::new(Profile::default(), zero_conditioner()).unwrap();
+        let [client_inner, host] = memory.connect().unwrap();
+        memory.advance(10_000);
+        // A socket link measures queue age from its own connect, here 10 s after the
+        // caller's clock began.
+        let (client, mut cond) = ConditionedLink::wrap(client_inner, zero_conditioner()).unwrap();
+        client.state.lock().unwrap().clock = Some(std::time::Instant::now());
+        cond.pump(10_000);
+        assert!(client.is_open());
+        client.send(Lane::Datagram, b"report", 10_016).unwrap();
+        cond.pump(10_016);
+        memory.advance(10_016);
+        assert_eq!(
+            host.receive(Lane::Datagram).as_deref(),
+            Some(b"report".as_slice())
+        );
     }
 }
