@@ -207,10 +207,6 @@ fn fly_span(test: &str, field_meshes: bool, with_occlusion: bool, span: &Span) {
     }
 }
 
-#[expect(
-    clippy::print_stderr,
-    reason = "the flythrough reports its culling counts"
-)]
 /// A later case reaches its first tick through the world's own fixed-step
 /// updates at the same callback times, with no view.
 fn advance_to_span(
@@ -235,6 +231,10 @@ fn advance_to_span(
     }
 }
 
+#[expect(
+    clippy::print_stderr,
+    reason = "the flythrough reports its culling counts"
+)]
 fn fly_inner(
     gpu: &thrum_test_support::Gpu,
     field_meshes: bool,
