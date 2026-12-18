@@ -1838,7 +1838,7 @@
     {
       "id": "WP49",
       "name": "A change that breaks non-Apple compilation fails its merge's check",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "ATMOSPHERE:WP29",
         "APPLE-PRESENTATION:WP30"

@@ -4458,6 +4458,37 @@
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fi",
         "at": "2026-12-14T21:09:11Z"
+      },
+      "ready_for_review": {
+        "commit": "27fcf1835e6e48e03c3ef286798e24fdfbf2c369",
+        "checked": "27fcf1835e6e48e03c3ef286798e24fdfbf2c369",
+        "at": "2026-12-18T08:01:41Z",
+        "reused": [
+          "WP49.1",
+          "WP49.2"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 142446,
+          "cached": 7906838,
+          "output": 46028,
+          "cost_usd": 3.640912,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 142446,
+          "cached": 7906838,
+          "output": 46028,
+          "cost_usd": 3.640912,
+          "turns": 1
+        }
       }
     }
   },
