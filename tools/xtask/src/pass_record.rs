@@ -211,23 +211,6 @@ impl Recording {
     }
 }
 
-/// Runs `run`, the whole of `command`, between [`Recording::start`] and [`Recording::finish`].
-/// A run that failed, was unjudged (75) or returned an error leaves no entry, as does a run
-/// stopped by a signal, which never returns here.
-#[cfg(test)]
-pub(crate) fn record_run<E>(
-    dir: &Path,
-    command: Option<&'static str>,
-    run: impl FnOnce() -> Result<u8, E>,
-) -> Result<u8, E> {
-    let recording = Recording::start(dir, command);
-    let code = run()?;
-    if let Some(recording) = recording {
-        recording.finish(dir, code);
-    }
-    Ok(code)
-}
-
 fn short(id: &str) -> &str {
     id.get(..12).unwrap_or(id)
 }

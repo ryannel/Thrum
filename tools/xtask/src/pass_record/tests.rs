@@ -1,9 +1,25 @@
 //! Scratch repositories for the pass record (GATE-TIME WP39.1). Every test name contains
 //! `pass_record`, which is how the item's check finds them.
 
-use super::{CleanTree, Judged, command, judged, read, record_run, store};
+use super::{CleanTree, Judged, Recording, command, judged, read, store};
 use crate::selection::{Graph, MAIN_BRANCH, Package, Selection, select};
 use std::path::{Path, PathBuf};
+
+/// Runs `run`, the whole of `command`, between [`Recording::start`] and [`Recording::finish`].
+/// A run that failed, was unjudged (75) or returned an error leaves no entry, as does a run
+/// stopped by a signal, which never returns here.
+fn record_run<E>(
+    dir: &Path,
+    command: Option<&'static str>,
+    run: impl FnOnce() -> Result<u8, E>,
+) -> Result<u8, E> {
+    let recording = Recording::start(dir, command);
+    let code = run()?;
+    if let Some(recording) = recording {
+        recording.finish(dir, code);
+    }
+    Ok(code)
+}
 
 /// A scratch repository with `crates/a`, `crates/b` on `a`, and `crates/c`, whose `origin/main`
 /// is its tip. Removed when dropped.
