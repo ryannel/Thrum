@@ -1924,7 +1924,7 @@
     {
       "id": "WP40",
       "name": "A main-branch check with nothing new to judge ends in seconds, and the whole CPU workspace runs on main every four hours where it ran every hour",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As frugal as a scheduled job that knows what it last proved: it does no work to repeat a verdict, and it never calls a change judged that it did not run.",
       "items": [
         {
@@ -1932,8 +1932,8 @@
           "statement": "`./dev gpu-tests --workspace`, `./dev long-tests` and `./dev check-all` each write a pass entry for their own command, judge what differs from their nearest passing ancestor, and leave a failure record naming the commit when they exit 1. Scratch repositories show, for each of the three: (1) the commits since that ancestor change only files under `docs/`: `gpu-tests --workspace` and `long-tests` exit 0, start no build and name the ancestor, and `check-all` runs the steps `./dev check` runs for that change and no Rust test; (2) they change only `scripts/sim2d_profile.py`, `.config/sim2d-profile/` or `scripts/sdk_surface.py`: `gpu-tests --workspace` and `long-tests` exit 0, start no build and name the ancestor, and `check-all` runs what `./dev check` runs for that change plus the touched guard's refusal controls (`sim2d_profile.py controls` or `sdk_surface.py controls`) and no Rust test; (3) they change one Rust file of any package: the command runs everything it runs today; (4) they change a shared input, or a path with no rule: everything; (5) no ancestor has an entry for that command: everything; (6) an entry for another of the three commands, or for the test command, is not used; (7) a run that exits 1 writes no pass entry and leaves a failure record, and a run that exits 75 leaves neither; (8) with a failure recorded at a commit, a run on an ancestor of it that has its own pass entry runs everything: it exits 1 where the case that failed at the descendant now fails there too and 0 where it passes, and the ancestor's pass entry is as it was either way; (9) a run on an ancestor of the failing commit that has no entry of its own, and differs from its nearest passing ancestor only under `docs/`, runs everything; (10) a run on a commit that is neither the failing commit nor an ancestor of it uses the pass record as in (1). Guard: tests in xtask whose names contain `since_pass`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/since_pass/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP40/record.md",
           "verdict": "",
           "review": ""
         },
@@ -1949,8 +1949,8 @@
             ".config/draw-probe-tests.txt"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP40/record.md",
           "verdict": "",
           "review": ""
         }

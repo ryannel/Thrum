@@ -791,3 +791,16 @@
   wrote that commit's tree entry from merge verification's own checkout. Not verified: a check on main's tip in the
   script's main-branch checkout, which first happens after this merge.
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP39/record.md).
+- 2026-12-18 WP40 built. `tools/xtask/src/since_pass.rs` gives `./dev gpu-tests --workspace`, `./dev long-tests` and
+  `./dev check-all` their own pass entries (`gpu-tests-workspace`, `long-tests`, `check-all`) and a judgement of what
+  differs from their nearest passing ancestor, whatever main is: a change that reaches no package, shared input,
+  `.config/` test list or (for the device commands) declared input of a package they run ends the device commands at
+  once and runs in `check-all` only `./dev check`'s steps for it plus the touched guards' controls. `pass_record.rs`
+  adds the failure record (`thrum-failure-record/<command>/<commit>.json`), written for any exit but 0 and 75 and
+  dropped by a pass on that commit or a descendant; while in force, a run on that commit or an ancestor runs whole.
+  `workspace-tests` moves to every 4h; `gpu-tests` stays hourly; the schedule suite bounds each line on its own.
+  Verified: the item checks; the nine `since_pass` scratch-repository tests; the real `./dev` commands in a scratch
+  clone after a docs and `sim2d_profile.py` commit (device commands exit 0 in 0.8 s, `check-all` narrowed in 235 s
+  with no Rust test). Not verified: runs in the script's main-branch checkout, which come after this merge. The lead
+  fast-forwards the main checkout so the scheduler reads the 4h line.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP40/record.md).
