@@ -3,7 +3,8 @@
 @group(1) @binding(21) var soft_samples: texture_2d<u32>;
 
 // The engine's motion classes: mask bit 3 + k marks an entity whose
-// translation changed by at least 1 cm * 2^k this tick.
+// translation changed by at least 1 cm * 2^k this tick or since the previous
+// recorded frame, whichever is further, so a frame spanning ticks keeps its reach.
 const RAY_MASK_MOTION: u32 = 8u;
 const MOTION_CLASSES: u32 = 5u;
 const MOTION_CLASS_METRES: f32 = 0.01;
@@ -29,7 +30,9 @@ fn shadow_outruns_edge(origin: vec3<f32>, direction: vec3<f32>) -> bool {
         direction - bitangent * tan(soft_frame.radius));
     let width = 2.0 * tan(soft_frame.radius);
     for (var motion = 0u; motion < MOTION_CLASSES; motion++) {
-        let reach = MOTION_CLASS_METRES * f32(1u << motion) / width;
+        // A class marks a step of one to two of its lengths. Judge it at the
+        // longer, so quantisation never hides a shadow that outran its edge.
+        let reach = MOTION_CLASS_METRES * f32(2u << motion) / width;
         for (var sample = 0u; sample <= soft_frame.rim_rays; sample++) {
             if meets_mover(origin, normalize(rim[sample]), RAY_MASK_MOTION << motion, reach) {
                 return true;

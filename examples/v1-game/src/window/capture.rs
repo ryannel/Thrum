@@ -1204,6 +1204,17 @@ async fn record(
             );
         }
     };
+    // A realtime motion take paced below the world's 60 Hz shows the frames a
+    // person sees where the GPU presents slower: two or three ticks a frame.
+    let requested_hz = match crate::content::launch_value("THRUM_CAPTURE_PACE_HZ").as_deref() {
+        Err(std::env::VarError::NotPresent) => requested_hz,
+        Ok(hz) if mode == "realtime" && motion_capture && requested_hz == 60 => match hz {
+            "20" => 20,
+            "30" => 30,
+            _ => return Err("a paced motion take supports 20 or 30 Hz".to_owned()),
+        },
+        _ => return Err("pacing requires a realtime 60 Hz motion take".to_owned()),
+    };
     let mut quality_trace = Vec::new();
     if governed
         && !driver

@@ -26,7 +26,8 @@ pub(super) use view::TracedView;
 const SHADOW_AND_AMBIENT: u8 = 0b11;
 /// Ray instance mask bits 3 to 7, set by the engine alone: the motion classes.
 /// Bit `3 + k` marks an entity whose translation changed by at least
-/// `MOTION_CLASS_METRES * 2^k` since the previous tick. The soft Sun's forward
+/// `MOTION_CLASS_METRES * 2^k` since the previous tick or since the previous
+/// recorded frame, whichever is further. The soft Sun's forward
 /// rays ask them whether a caster's shadow has moved further than its soft
 /// edge is wide, where a stored penumbra can no longer describe it.
 const RAY_MASK_MOTION: u8 = 0b1000;
@@ -210,6 +211,10 @@ struct SceneInstances {
     light_groups: Option<[wgpu::BindGroup; 2]>,
     soft_group: Option<wgpu::BindGroup>,
     ambient_group: Option<wgpu::BindGroup>,
+    /// Each slot's last recorded presentation translation, under the history
+    /// key it was recorded with. The motion classes measure a caster's step
+    /// since that record, so they follow every tick a presented frame spans.
+    recorded: RecordedTranslations,
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
     mesh_rows: Vec<u32>,
 }
@@ -239,6 +244,7 @@ impl SceneStructure {
                 light_groups: None,
                 soft_group: None,
                 ambient_group: None,
+                recorded: RecordedTranslations::default(),
                 #[cfg(all(feature = "creation-counters", target_os = "macos"))]
                 mesh_rows: Vec::with_capacity(slots as usize),
             }),
@@ -293,6 +299,7 @@ impl SceneStructure {
             light_groups,
             soft_group,
             ambient_group,
+            recorded,
             #[cfg(all(feature = "creation-counters", target_os = "macos"))]
             mesh_rows,
         } = &mut *state;
@@ -357,6 +364,7 @@ impl SceneStructure {
             .ok_or(RenderError::RayInstanceLimit)?;
         let (active, retired) = list.split_at_mut(count);
         let alpha = scene.history.presentation_alpha();
+        recorded.synchronize(scene.history.key(), self.slots as usize);
         let meshes = arena.mesh_structures();
         let cube = if matches!(
             scene
@@ -393,10 +401,11 @@ impl SceneStructure {
                 let color = scene.entity_reflection_color(mesh, row.material());
                 table.push_instance(device, queue, color, mesh_structure.normals.as_ref());
             }
-            let moved = motion_classes(row);
+            let placed = transform(row, alpha);
+            let moved = motion_classes(row, recorded.step(slot, row.ids[3], &placed));
             *entry = Some(wgpu::TlasInstance::new(
                 &mesh_structure.blas,
-                transform(row, alpha),
+                placed,
                 slot,
                 entity_mask | moved,
             ));
@@ -446,10 +455,48 @@ fn create_tlas(device: &wgpu::Device, capacity: u32) -> wgpu::Tlas {
     })
 }
 
-fn motion_classes(row: &crate::abi::InstanceRecord) -> u8 {
+/// Presentation translations from the previous record, by slot. A frame that
+/// spans several ticks moves a caster several ticks' steps, and the soft
+/// history it reprojects is one presented frame old, so the classes take the
+/// larger of the tick's step and the step since the last record.
+#[derive(Default)]
+struct RecordedTranslations {
+    key: Option<crate::history::HistoryKey>,
+    slots: Vec<Option<(u32, [f32; 3])>>,
+}
+
+impl RecordedTranslations {
+    /// Forget every record when the history key changes: a cut, a new origin
+    /// convention or a new device makes the old translations incomparable.
+    fn synchronize(&mut self, key: Option<crate::history::HistoryKey>, slots: usize) {
+        if self.key != key || key.is_none() {
+            self.slots.clear();
+        }
+        self.key = key;
+        self.slots.resize(slots, None);
+    }
+
+    /// The distance since this slot's last record, which this record replaces.
+    fn step(&mut self, slot: u32, generation: u32, placed: &[f32; 12]) -> f32 {
+        let now = [placed[3], placed[7], placed[11]];
+        let Some(entry) = self.slots.get_mut(slot as usize) else {
+            return 0.0;
+        };
+        let step = match entry {
+            Some((recorded, then)) if *recorded == generation => {
+                glam::Vec3::from(now).distance(glam::Vec3::from(*then))
+            }
+            _ => 0.0,
+        };
+        *entry = Some((generation, now));
+        step
+    }
+}
+
+fn motion_classes(row: &crate::abi::InstanceRecord, since_record: f32) -> u8 {
     let step = glam::Vec3::from_slice(&row.current[3][..3])
         - glam::Vec3::from_slice(&row.previous[3][..3]);
-    let distance = step.length();
+    let distance = step.length().max(since_record);
     (0..MOTION_CLASSES)
         .filter(|&class| distance >= MOTION_CLASS_METRES * (1u32 << class) as f32)
         .fold(0, |mask, class| mask | (RAY_MASK_MOTION << class))
@@ -694,3 +741,71 @@ pub use diagnostics::RayStructureInstance;
 mod build_probe;
 #[cfg(all(feature = "creation-counters", target_os = "macos"))]
 pub use build_probe::{RayBuildProbe, RayBuildSample};
+
+#[cfg(test)]
+mod tests {
+    use super::{RAY_MASK_MOTION, RecordedTranslations, motion_classes};
+    use crate::abi::InstanceRecord;
+    use crate::history::HistoryKey;
+
+    fn key(correspondence_epoch: u64) -> HistoryKey {
+        HistoryKey {
+            view: 1,
+            provider: 1,
+            extent: [64, 64],
+            device_generation: 1,
+            content_epoch: 1,
+            profile_epoch: 1,
+            origin_epoch: 1,
+            correspondence_epoch,
+        }
+    }
+
+    fn placed(x: f32) -> [f32; 12] {
+        [1.0, 0.0, 0.0, x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+    }
+
+    fn stepping(step: f32) -> InstanceRecord {
+        let mut row = InstanceRecord::identity(0, 0);
+        row.current[3][0] = step;
+        row
+    }
+
+    #[test]
+    fn a_frame_spanning_ticks_classes_the_whole_step() {
+        let mut recorded = RecordedTranslations::default();
+        recorded.synchronize(Some(key(0)), 4);
+        assert_eq!(recorded.step(2, 7, &placed(0.0)), 0.0);
+        // Three centimetres a tick, presented every second tick: six since the record.
+        let since = recorded.step(2, 7, &placed(0.06));
+        assert!((since - 0.06).abs() < 1e-6);
+        let row = stepping(0.03);
+        assert_eq!(
+            motion_classes(&row, 0.0),
+            RAY_MASK_MOTION | RAY_MASK_MOTION << 1
+        );
+        assert_eq!(
+            motion_classes(&row, since),
+            RAY_MASK_MOTION | RAY_MASK_MOTION << 1 | RAY_MASK_MOTION << 2
+        );
+        // A tick's step still counts when the frame repeats the last record.
+        assert_eq!(recorded.step(2, 7, &placed(0.06)), 0.0);
+        assert_eq!(
+            motion_classes(&row, 0.0),
+            RAY_MASK_MOTION | RAY_MASK_MOTION << 1
+        );
+    }
+
+    #[test]
+    fn a_new_key_or_generation_forgets_the_record() {
+        let mut recorded = RecordedTranslations::default();
+        recorded.synchronize(Some(key(0)), 4);
+        recorded.step(1, 3, &placed(0.0));
+        recorded.synchronize(Some(key(1)), 4);
+        assert_eq!(recorded.step(1, 3, &placed(5.0)), 0.0);
+        assert_eq!(recorded.step(1, 4, &placed(9.0)), 0.0);
+        assert!((recorded.step(1, 4, &placed(9.5)) - 0.5).abs() < 1e-6);
+        recorded.synchronize(None, 4);
+        assert_eq!(recorded.step(1, 4, &placed(20.0)), 0.0);
+    }
+}
