@@ -719,33 +719,17 @@
   took Suggestions 5 and 6 (WP49 table/proof sync, atomic shim renames, zero executed build scripts).
   [Detail](../../../.orchestrate/evidence/GATE-TIME/design-revision-2026-12-14.md).
 
-- 2026-12-14 WP46 built. Unified test-binary input tracking behind `selection::package_inputs`, shared by both
-  `selection::select` and `device_tests::proof::compute_input_fingerprint` (which adds `SHARED_INPUTS` including
-  `tools/xtask/` and `.config/device-tests.tsv`). Markdown files inside a workspace package now select that package
-  and its dependants; outside every package, Markdown selects no Rust test unless a declared edge names a reader.
-  Added ten missing declared edges (the five from the design plus `.config/sim2d-profile/clippy.toml` for
-  `thrum-cli`, two tripwire benches, `examples/crowd-2d-run/src/lib.rs` for `match-proof`, and
-  `scripts/transport_relay.py` for `link-proof`) and wired `selection::reads::check_workspace` as the
-  `undeclared-read guard` preflight step of `./dev check`. Updated `ORCHESTRATE.md`, `CONTRIBUTING.md`, and
-  `.agents/skills/thrum-engineering/SKILL.md`. Verified: all 121 `xtask` tests (including `data_readers`,
-  `undeclared_read`, and `proof_inputs` fixtures and the live workspace guard over 37 covered external reads, 0
-  undeclared) and `./dev check` pass. Probably true, not exhaustively shown: runtime-assembled path reads without
-  a literal remain outside static scanning, as documented.
-  [Workspace read audit](../../../.orchestrate/evidence/GATE-TIME/WP46/audit.md).
+- 2026-12-14 WP46 built. `selection::package_inputs` gives the merge selection and the GPU proof fingerprint one
+  list of a test binary's inputs. Markdown inside a package selects it, ten declared edges were added, and the
+  `undeclared-read guard` runs in `./dev check`. Verified: all 121 `xtask` tests and `./dev check`. Not covered:
+  path reads assembled at run time. [Workspace read audit](../../../.orchestrate/evidence/GATE-TIME/WP46/audit.md) ·
+  [full entry](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#wp46-built-14-december).
 
-- 2026-12-16 WP48 built (`c19344a29694`). Moved guard refusal controls (`scripts/sim2d_profile.py controls`,
-  `scripts/sdk_surface.py controls`) to `./dev check-all` on main while keeping `steps::select` marking touched
-  control inputs, removed `PROFILE_CONTROLS` retention from `scripts/merge_verify.py`, and deduplicated
-  `test_shape_rules.py` and `test_shape_ratchet.py` when `test_repo_check.py` runs. Narrowed `selection::package_inputs`
-  (shared with `--check-proof`) to at most one `dev-dependency` hop, added Cargo-feature-scoped `Graph::feature_closure`
-  for guard and suite package inputs, moved `.config/draw-probe-tests.txt`, `.config/shared-gpu-checks.tsv`, and
-  `.config/long-tests.txt` out of `SHARED_INPUTS` (keeping them hashed by `--check-proof`), and synced `ORCHESTRATE.md`
-  and `CONTRIBUTING.md`. Verified: `step_selection`, `merge_tier_trim`, `narrow_merge_reach`, `scripts/test_merge_verify.py`
-  (23 tests), fixture checkout cleanup (`cache-cleanup-verify.log`), and paired `THRUM_MERGE_CACHE=0 THRUM_MERGE_VERIFY=1 ./dev check`
-  runs on both 14 December shapes (atmosphere change: 52 -> 34 packages, 0 s `2D profile guard`/`test_game_rules.py`/`SDK guide examples`,
-  4,047.6 s -> 2,392.2 s; `sim2d_profile.py` + `.config/long-tests.txt`: whole -> 7 packages, `2D profile guard` 721.1 s -> 190.3 s,
-  `tests, side by side` 1,677.7 s -> 193.1 s, 2,868.7 s -> 1,103.5 s).
-  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md).
+- 2026-12-16 WP48 built (`c19344a29694`). Guard refusal controls moved to `./dev check-all` on main,
+  `package_inputs` stops at one `dev-dependency` hop and at active Cargo features, and three `.config/` lists left
+  `SHARED_INPUTS`. Verified: the fixtures, `scripts/test_merge_verify.py` and paired merge-check runs on both
+  14 December shapes (4,047.6 s -> 2,392.2 s, later superseded, and 2,868.7 s -> 1,103.5 s).
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md) · [full entry](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#wp48-built-16-december).
 
 - 2026-12-16 WP48 review fix round (`WP48.3`). Re-ran warm `BEFORE` Shape 1 on `9a6792d21` in a standalone scratch clone
   under `tmp/` after a verified `warmup_exit: 0` (`before-warmup.log`): `exit_code: 0`, load `62.77 -> 46.06`,
@@ -754,56 +738,36 @@
   (`0 s` in those three steps, `293.6 s` over `1,630` tests across `34` packages, load `46.92 -> 43.79`).
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs).
 
-- 2026-12-18 WP48 review 2 fix round (`WP48.3`, Shape 1 timing pair). Re-recorded both sides in one scratch clone and
-  one `target/`, each timed run preceded by an untimed run of the identical change at the same commit; `AFTER` stays on
-  `c19344a29` so later GATE-TIME work is not credited to WP48. Verified from the logs: both timed runs warm (`73` vs `61`
-  `Compiling` lines, no `wgpu`/`naga`/`syn` rebuilds), exit `0`, load about 7–24; `52` -> `34` packages, no
-  `2D profile guard` or `test_game_rules.py` with WP48, check total `1,015.4 s` -> `651.9 s`. One `BEFORE` timed run
-  failed on an unrelated `thrum-matches` `google_cloud::placement…` flake and was discarded and rerun after re-warming.
-  The 16 December Shape 1 logs (cold `BEFORE`) moved to the evidence folder's `superseded/`; the earlier Shape 1 numbers
-  in this log no longer count.
-  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs).
+- 2026-12-18 WP48 review 2 fix round (`WP48.3`, Shape 1 timing pair). Both sides re-recorded warm in one scratch
+  clone and one `target/`, with `AFTER` held at `c19344a29`: `52` -> `34` packages, no `2D profile guard` or
+  `test_game_rules.py`, check total `1,015.4 s` -> `651.9 s` at load about 7–24. The 16 December Shape 1 logs
+  moved to `superseded/`, and the earlier Shape 1 numbers in this log no longer count.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs) ·
+  [full entry](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#wp48-review-2-fix-round-18-december).
 
-- 2026-12-18 WP49 built. `./dev check` on macOS gains `type-check, windows` (`cargo check --locked --offline --workspace
-  --all-targets --target x86_64-pc-windows-msvc`, warnings allowed) in `RUST` and `AFTER_TEST_BUILD` right after
-  `Clippy, wasm`, selected only with `Part::Compile`; `./dev check-windows` runs it alone. The stand-in C/C++ toolchain
-  moved into `tools/xtask/src/cross_target.rs`, kept in `$TMPDIR/thrum-cross-target-shims` and written only when an
-  entry is missing or changed (temporary entry + rename); `scripts/check_cross_target.sh` takes the same variables from
-  `./dev cross-target-env`, so both share one folder. `merge_verify.py` evicts `target/x86_64-pc-windows-msvc` after
-  `wasm32-unknown-unknown`. Verified: the item checks; all six `cross-target` configurations pass with a clean
-  checkout; a warm second Windows check ran 0 build scripts in 1.81 s at load 4.19 with a 371 MiB target folder; a
-  scratch Mac-only helper called from an un-gated test failed `./dev check` in `type-check, windows` while host
-  `cargo check` passed. Not measured: the cold Windows step inside a merge under load.
-  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP49/record.md).
+- 2026-12-18 WP49 built. `./dev check` on macOS gains `type-check, windows` (warnings allowed), selected only with
+  `Part::Compile`, and `./dev check-windows` runs it alone. The stand-in C/C++ toolchain is shared with
+  `scripts/check_cross_target.sh` from one folder under `$TMPDIR`. Verified: the item checks, all six `cross-target`
+  configurations, a warm second Windows check in 1.81 s, and a scratch Mac-only helper that failed the new step.
+  Not measured: the cold Windows step inside a merge under load.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP49/record.md) · [full entry](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#wp49-built-18-december).
 - 2026-12-18 WP47: the held-out rule had already landed in `6cabcd1bb` (`check_held_out` in `scripts/repo_check.py`,
   its `held_out` cases, the list's header, ORCHESTRATE.md and CONTRIBUTING.md); this landing states the
   CONTRIBUTING sentence as the design does (missing, unknown or Done work package). Verified: the item check passes;
   on the tip the list holds no `not-run` or `held-for-failure` line, and against the real plans an owner-less,
   unknown or Done owner fails while an open one and a plain long line pass.
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP47/record.md).
-- 2026-12-18 WP39 built. The pass record is `tools/xtask/src/pass_record.rs`: entries `check/<tree>.json` in
-  `thrum-pass-record/` under Git's common directory, written only after a plain `./dev check` exits 0 with the
-  checkout clean and committed (status empty, every index entry plain) when the check starts, before its
-  selection, and again at its end; `check-all` and `--replay` neither read nor write it. A checkout equal to main
-  takes its change from the nearest ancestor with an entry (2000 commits searched), runs nothing when its own tree
-  has one, and runs whole with the reason when none is in reach; `./dev selection` shows the same. Verified: the
-  nine `pass_record` scratch-repository tests cover the item's nine cases; the real test command at `eb50e379a`
-  wrote that commit's tree entry from merge verification's own checkout. Not verified: a check on main's tip in the
-  script's main-branch checkout, which first happens after this merge.
-  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP39/record.md).
-- 2026-12-18 WP40 built. `tools/xtask/src/since_pass.rs` gives `./dev gpu-tests --workspace`, `./dev long-tests` and
-  `./dev check-all` their own pass entries (`gpu-tests-workspace`, `long-tests`, `check-all`) and a judgement of what
-  differs from their nearest passing ancestor, whatever main is: a change that reaches no package, shared input,
-  `.config/` test list or (for the device commands) declared input of a package they run ends the device commands at
-  once and runs in `check-all` only `./dev check`'s steps for it plus the touched guards' controls. `pass_record.rs`
-  adds the failure record (`thrum-failure-record/<command>/<commit>.json`), written for any exit but 0 and 75 and
-  dropped by a pass on that commit or a descendant; while in force, a run on that commit or an ancestor runs whole.
-  `workspace-tests` moves to every 4h; `gpu-tests` stays hourly; the schedule suite bounds each line on its own.
-  Verified: the item checks; the nine `since_pass` scratch-repository tests; the real `./dev` commands in a scratch
-  clone after a docs and `sim2d_profile.py` commit (device commands exit 0 in 0.8 s, `check-all` narrowed in 235 s
-  with no Rust test). Not verified: runs in the script's main-branch checkout, which come after this merge. The lead
-  fast-forwards the main checkout so the scheduler reads the 4h line.
-  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP40/record.md).
+- 2026-12-18 WP39 built. The pass record (`tools/xtask/src/pass_record.rs`) holds one entry for each tree a plain
+  `./dev check` passed on, clean and committed. A checkout equal to main judges only what differs from the nearest
+  ancestor with an entry, within 2,000 commits. Verified: the nine `pass_record` scratch-repository tests and the
+  real test command at `eb50e379a`. Not verified: a check on main's tip in the script's main-branch checkout.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP39/record.md) · [full entry](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#wp39-built-18-december).
+- 2026-12-18 WP40 built. `tools/xtask/src/since_pass.rs` gives the three main-branch commands their own pass
+  entries and a judgement of what differs from their nearest passing ancestor. A failure record makes a run on the
+  failing commit or an ancestor run whole. `workspace-tests` moves to every 4h and `gpu-tests` stays hourly.
+  Verified: the item checks, the nine `since_pass` tests and the real commands in a scratch clone. Not verified:
+  runs in the script's main-branch checkout. The lead fast-forwards the main checkout for the 4h line.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP40/record.md) · [full entry](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#wp40-built-18-december).
 - 2026-12-18 WP41 built. `tools/xtask/src/gpu_slot.rs`: with `THRUM_GPU_SLOT=take` (set only by the two settings
   lines, which now name no lock) `gpu-tests --workspace` and `long-tests` build first, then hold a `gpu` slot through
   the script's `lock` command only for the device pass, or one binary or feature line at a time; 75 on no grant
@@ -811,3 +775,8 @@
   settings-line runs whose ledger holds began after the last build step. Risk for the lead: `v1-game
   field_occlusion_gpu` ran 1,350–2,612 s this week, so its one-binary hold can reach the 30-minute limit (unjudged).
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP41/record.md).
+- 2026-12-18 Planner, on WP41's block ([handoff](../../../.orchestrate/evidence/GATE-TIME/WP41-handoff.md)). The lead: "the lead prefers the test made
+  shorter or split over raising the limit, so add a CULLING work package (or a GATE-TIME one if it owns test tiers)
+  that keeps what the test proves in a shorter run, and make WP41 depend on it." Added WP50 here, ahead of WP41.
+  WP41.1(3) now asks for a slot for each device case, and WP41.3 is new, from the failed review's proposed item.
+  [Why, and what was left out](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#planner-on-wp41s-block-18-december).

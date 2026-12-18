@@ -19,6 +19,9 @@ Revised 13 December for [the checks' own must-fix findings](#a-verdict-that-can-
 14 December after merge checks ran 40 to 54 minutes in profile controls and over-broad SDK reach and let non-Apple
 compile breaks through: [WP48](#profile-controls-move-to-main-and-selection-stops-at-what-compiles-wp48) and
 [WP49](#a-non-apple-type-check-runs-before-a-merge-that-compiles-rust-wp49) land right after WP46.
+Revised 18 December after WP41's review found one long device case that outlasts a thirty-minute GPU hold:
+[WP50](#a-long-device-case-fits-inside-one-gpu-hold-wp50) shortens it, and builds before WP41, which now holds
+a slot for each device case.
 [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [test tiers](../../../ORCHESTRATE.md#test-tiers), the policy this module applies ·
@@ -1706,7 +1709,8 @@ only for real faults, freeing the Mac for more builders", keeping "fast merge-ti
 on main, failures caught within the detection budget the owner set unless you show a better trade". Changes to
 the orchestrate script and skills are planned elsewhere. WP36 to WP42 build this, in that order, after
 `PLATFORM-RUNTIME-MAC` WP9. From 13 December WP43 to WP47, which make
-[a verdict that can be trusted](#a-verdict-that-can-be-trusted), are built between WP38 and WP39.
+[a verdict that can be trusted](#a-verdict-that-can-be-trusted), are built between WP38 and WP39. From
+18 December [WP50](#a-long-device-case-fits-inside-one-gpu-hold-wp50) is built between WP40 and WP41.
 
 ### What the week's records show
 
@@ -1880,16 +1884,60 @@ for one and a half. This is an assumption in [the plan](PLAN.md). `scripts/test_
 the two lines to those two bounds and no longer to each other. `long-tests`, `exact-images` and `cross-target`
 keep their lines.
 
+### A long device case fits inside one GPU hold (WP50)
+
+The script's `lock` command stops a command that has held a lock for the settings' `Lock hold limit`, thirty
+minutes, so from WP41 no device case of `./dev long-tests` may need a slot for longer. One does. On 18 December
+`mixed_mesh_occlusion_matches_bucket_direct_through_first_cut`, in `v1-game`'s `field_occlusion_gpu` binary, ran
+alone under a `gpu` slot at load averages of 1.8 to 9.5 and was at tick 1,919 of 1,930 when the limit stopped it
+at 1,801 s. The binary's other case, the same flythrough over the sprite field, took 125 s for the same number
+of frames. Main's last ten `long-tests` runs took 1,282 to 2,612 s for the binary, a spread of two to one for
+the same work ([the handoff](../../../.orchestrate/evidence/GATE-TIME/WP41-handoff.md) has the logs). Where the
+mixed-mesh field's time goes has not been measured.
+
+WP50 makes every ignored case of that binary pass within ten minutes under a shared `gpu` slot while builders
+work. Ten minutes is a third of the hold limit, so a run twice as slow as the one measured still ends judged.
+The lead prefers this to a longer hold limit, which would let every builder's lock run that long too.
+
+The binary keeps proving what the one case proved, on the game's mixed-mesh field as the game prepares it:
+
+1. Direct, Frustum and Occlusion each submit and retire a frame on every tick from 1 to 1,930, which takes in
+   the three snap turns and the first cut.
+2. At every scheduled view, Frustum's image and Occlusion's equal Direct's byte for byte. The schedule is each
+   tick that leaves 1 when divided by 30, and the tick before, at and after ticks 301, 421, 901, 1,021, 1,501,
+   1,621 and 1,801. Each case fails when it compared fewer views than a floor, and the floors add up to at
+   least the 75 the one case required.
+3. On every tick where both are counted, Occlusion draws no more than Frustum. On at least one it draws half of
+   Frustum's list or less, and Frustum draws under half of the active slots at its fewest.
+4. `THRUM_FIELD_FULL_PATH=1` compares every tick, `THRUM_FIELD_SEQUENCE` writes the frames near each event, and
+   a failure keeps its pixels and frame context.
+
+How it gets there is the builder's: frames that cost less on the same field, or the path cut into cases that
+each run under a slot of their own. Where the path is cut, a case that starts after tick 1 reaches its first
+tick with the world the uninterrupted flythrough has there. Each event's three views stay in one case, at least
+thirty driven ticks after that case's first frame, so Occlusion meets each turn and the cut with history behind
+it. The work does not take a smaller field, fewer ticks, fewer scheduled views or a wider comparison: the
+renderer's own tests cover small worlds, and this test exists for a culling fault that only the game's dense
+field shows. The sprite-field case, the binary's name, its line in the main-tier list and the Done items that
+name it are unchanged. A case added by a cut is a main-tier test that WP50.1 asks for, so its landing raises the
+`main-tier` rule's version and adds its inventory rows.
+
 ### A GPU slot is held only while device cases run (WP41)
 
-The settings lines for `gpu-tests` and `long-tests` take `lock gpu` around the whole command, so the slot is
-held while Cargo compiles and while a run with nothing to judge exits. From WP41 the two commands compile
+The settings lines for `gpu-tests` and `long-tests` took `lock gpu` around the whole command, so the slot was
+held while Cargo compiled and while a run with nothing to judge exited. From WP41 the two commands compile
 first and take the slot themselves, through the orchestrate script's `lock` command as the capture tools do,
 and the two settings lines carry no lock. `./dev gpu-tests` holds it for its device pass. `./dev long-tests`
-takes it for one listed binary or one feature line at a time and gives it back between them, which keeps every
-hold under the thirty-minute hold limit and lets a builder's device check run between two long binaries. A
-line that the device-case inventory shows needs no device takes no slot, and a line the inventory does not
-cover takes one.
+holds one slot for each device case of a listed binary, and one for each feature line with a device case, and
+gives it back before the next request. A listed binary's cases that need no device run together with no slot.
+The cases of one binary run side by side, and together they can outlast the thirty-minute hold limit when no
+one of them does: `water-scene`'s `floating_gpu` took up to 1,384 s on main, most of it in three CPU cases. A
+hold for each device case keeps every hold as short as its case, frees the GPU while CPU cases run, and lets a
+builder's device check run between two cases. A binary or feature line that the device-case inventory shows
+needs no device takes no slot, and a binary the inventory does not cover runs whole under one. A binary run by
+named cases fails when the test harness reports fewer cases run than were named, so a case the inventory
+misnames cannot pass unrun. [WP50](#a-long-device-case-fits-inside-one-gpu-hold-wp50) builds first, because
+no division of the holds keeps a case judged that outlasts the limit alone.
 
 A run that is not granted a slot within the wait the command allows exits 75, as an unavailable device does. That wait
 now counts against the settings line's timeout, so the builder chooses the two together.
@@ -2229,7 +2277,7 @@ From WP49 (placed right after WP48 so WP46 and WP48 shrink merge checks without 
 | A step's inputs, from WP38 and WP48: a guard step of `./dev check` runs its check when the change touches what it reads (within the Cargo features it enables, from WP48), while guard refusal controls (`sim2d_profile.py controls`, `sdk_surface.py controls`) run on main in `./dev check-all` ([design](#profile-controls-move-to-main-and-selection-stops-at-what-compiles-wp48)) | The module that owns a guard or a script suite. The landing that gives one a new read outside what the selection derives declares it where the selection keeps its rules. `./dev selection` prints the steps a change runs |
 | The three verdicts of a main-branch check, from WP37: exit 0, exit 1 and exit 75 for a case stopped twice on a busy Mac, an unavailable device or a slot not granted ([design](#a-main-branch-check-tells-load-from-a-fault-wp37)) | The lead, who follows up a run that stays unjudged, and the module that receives a failing case: a failure on main is an assertion, a runner error or a case that is slow on a quiet Mac |
 | The pass record, from WP39: one entry for each command that exited 0 on a clean committed tree. `./dev check` on a checkout equal to main, and the three main-branch commands from WP40, judge only what differs from their nearest passing ancestor. From WP40 a run of those three that exits 1 leaves a failure record, and a run on that commit or an ancestor of it really runs, whatever the pass record holds ([design](#the-pass-record-and-a-checkout-that-equals-main-wp39)) | Every builder, the script's runs of the test command on main, and the lead, who may delete the store: every command then runs whole once |
-| The GPU slot of a main-branch check, from WP41: `./dev gpu-tests` and `./dev long-tests` take `gpu` themselves around device execution, and their settings lines name no lock | The lead, who tunes the `gpu` capacity, and every builder waiting for a slot |
+| The GPU slot of a main-branch check, from WP41: `./dev gpu-tests` and `./dev long-tests` take `gpu` themselves around device execution, and their settings lines name no lock. `long-tests` holds one slot for each device case of a listed binary and one for each feature line with a device case, and the script ends a hold at the settings' `Lock hold limit`, which leaves the run unjudged ([design](#a-gpu-slot-is-held-only-while-device-cases-run-wp41)) | The lead, who tunes the `gpu` capacity, and every builder waiting for a slot. Every module with a long device case: one that nears the hold limit under a shared slot is made shorter or cut into cases by a planned work package, as [WP50](#a-long-device-case-fits-inside-one-gpu-hold-wp50) does for the mixed-mesh flythrough |
 | The merge retry's verdict, from WP43: a case stopped at ten seconds side by side runs again alone for up to thirty, and passes when its assertions pass and it used no more than ten seconds of processor time for each thread it declares ([design](#a-merges-retry-is-judged-on-the-tests-own-processor-time-wp43)). This replaces the WP13, WP17 and WP35 merge retry policy | Every module that writes a test. One that runs several threads declares them in `.config/nextest.toml`, or fails as slow when load sends it to the retry |
 | The CPU tiers' reach, from WP44 and WP45: the merge lints the SDK's Chrome code and the AudioWorklet module, runs the `cpu` cases of a selected package's feature lines, and fails on a compiled case with no inventory row or a selected row with no compiled case ([design](#every-cpu-test-the-workspace-compiles-runs-in-a-cpu-tier-wp45)) | `GAME-SDK` and `AUDIO`, whose browser code must lint clean; every module that adds a test by a macro or renames a test module: its inventory rows move in the same landing |
 | The inputs of a test, from WP46 and WP48: one function (`package_inputs`) that the merge selection and the GPU proof fingerprint share, crossing at most one `dev-dependency` hop and transitive normal/build dependencies ([design](#profile-controls-move-to-main-and-selection-stops-at-what-compiles-wp48)); a Markdown file inside a package selects the package; and `./dev check` fails on a path literal that leaves its package with no declared edge ([design](#a-change-to-data-selects-the-tests-that-read-it-wp46)) | Every module that adds a test reading another package's files, `docs/` or the root `tests/fixtures/`: the check now names the edge it must declare. A reviewer who relies on `--check-proof` |
@@ -2252,6 +2300,13 @@ nothing drawn or timed, no builder was at work in `thrum-render`'s runtime, and 
 would cost more. `APPLE-TILE`'s log records the hand-over, its design stays the authority for the frame host, and
 the test belongs to it once landed. Any other engine fault a work package here finds is still a proposal to its
 owner.
+
+WP50 changes `CULLING`'s mixed-mesh field flythrough, as WP1 and WP2 changed the same files. The lead's task of
+18 December allowed the work here because this module owns the test tiers, and every `CULLING` work package is
+Done, so no builder is at work in those files. [`CULLING`'s design](../CULLING/DESIGN.md#the-oracle) stays the
+authority for what the oracle compares and for [the field wait](../CULLING/DESIGN.md#waiting-for-a-field-frame-wp4),
+and the test is `CULLING`'s once landed. WP50 edits test files only. If the mixed-mesh field's frame time turns
+out to be an engine cost, that is a proposal in the log for the module that owns the code.
 
 ## Files each work package touches
 
@@ -2308,7 +2363,8 @@ everyone's: `.config/shape-baseline.json`, `.config/unplanned-test-binaries.txt`
 | WP47 | The main-tier list check in `scripts/repo_check.py` with its suite; the header comments and the held-out lines of `.config/long-tests.txt`; the 7 December rule in `ORCHESTRATE.md` and the long-test paragraph of `CONTRIBUTING.md` | WP49 | `MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 each delete a line of the same file |
 | WP39 | The pass record and the change of a checkout equal to main in `tools/xtask/src/`, with their tests; `scripts/merge_verify.py` and its suite only where the launcher must hand the record's place to the check; in `ORCHESTRATE.md`, the bullet *The risk the selection accepts*; the matching paragraph of `CONTRIBUTING.md` | WP47 | The script's own reuse of a merge's pass is unchanged. Merge verification, batches and the main-branch checks each run in a checkout of their own and share the one store |
 | WP40 | The three main-branch commands' use of the pass record, and the failure record, in `tools/xtask/src/`, with tests; `scripts/test_gpu_tests_schedule.py`; the `workspace-tests` line, the Main row and the `gpu-tests` incident paragraph in `ORCHESTRATE.md`; the cadence cells of `CONTRIBUTING.md` | WP39 | The lead fast-forwards the main checkout after the settings line lands, because the scheduler reads it there |
-| WP41 | The device runner and the long-test command in `tools/xtask/src/`, with tests; a helper under `scripts/` if the lock command is reached through one; `scripts/test_gpu_tests_schedule.py`; the `gpu-tests` and `long-tests` lines and the bullet *A lock is about capacity* in `ORCHESTRATE.md`; the matching rows of `CONTRIBUTING.md`; the run record in the working folder | WP40 | The quiet motion batch counts an hourly runner by its run lock, not by the `gpu` lock, and is unchanged. The lead fast-forwards the main checkout after the lines land |
+| WP50 | `examples/v1-game/tests/support/field_occlusion_gpu.rs`, `field_fly.rs` and `field_fly/`; the rows of `.config/device-tests.tsv` for that binary; the fault written beside the binary's line in `.config/long-tests.txt`; the `main-tier` rule's version in `scripts/shape_matchers.py` when a case is added; the timing record in the working folder | WP40 | `CULLING` owns these test files and has no open work package. No item of another module that is still open names the binary. WP41's unmerged branch touches other rows of `.config/device-tests.tsv` |
+| WP41 | The device runner and the long-test command in `tools/xtask/src/`, with tests; a helper under `scripts/` if the lock command is reached through one; `scripts/test_gpu_tests_schedule.py`; the `gpu-tests` and `long-tests` lines and the bullet *A lock is about capacity* in `ORCHESTRATE.md`; the matching rows of `CONTRIBUTING.md`; the run records in the working folder | WP50 | The quiet motion batch counts an hourly runner by its run lock, not by the `gpu` lock, and is unchanged. The lead fast-forwards the main checkout after the lines land |
 | WP42 | What failed, added to the failure record, and the narrowed run of the three commands in `tools/xtask/src/`, with tests and help text; the tracing sentences of `CONTRIBUTING.md` | WP41 | The script's confirming run and its trace call the commands unchanged |
 | WP5 | The commands table and test-command text of `CONTRIBUTING.md`, the window fixture under `tests/fixtures/gate-time/`, and the closing record in the working folder | After WP33 in the queue, with `DEAD-TOOLS` WP2 | Collection starts at WP32's enabling push. `DEAD-TOOLS` WP3 edits other text of `CONTRIBUTING.md`. `REPO-RULES` WP3, the one rename, waits for this work package |
 
@@ -2444,8 +2500,10 @@ WP36 to WP42 are proved by fast fixtures in the tools' own tests, which stay in 
 for the schedule, a supplied clock and load measure for the verdicts, scratch repositories for the pass record
 and the narrowed run, and a stand-in lock command for the GPU slot. Three things need the Mac once and are
 records: WP37's loaded replay of the cases stopped on 11 and 12 December with a quiet control, WP38's times of
-a plans-only check and a one-package check before and after, and WP41's one run of `./dev gpu-tests
---workspace` through the installed script, read against the lock ledger. A reviewer reads the code for two
+a plans-only check and a one-package check before and after, and WP41's one run each of `./dev gpu-tests
+--workspace` and `./dev long-tests` through the installed script, read against the lock ledger. WP50 is proved
+by the reviewer's comparison of what the one case asserted with what the binary's cases assert now, and by each
+case's hold in the lock ledger, with one case run again by the reviewer. A reviewer reads the code for two
 questions the design rests on: whether any step can be skipped for a change that reaches it (WP38), and whether
 any run but a clean pass can write a pass entry (WP39). Fixtures show the last passing commit really run again once a descendant has failed (WP40, WP42). No item waits for a scheduled run on main, and the
 week after WP42 is compared with this one by the lead, from the same ledgers.

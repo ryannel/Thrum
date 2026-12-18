@@ -21,6 +21,7 @@ Work in the order below and preserve the engine behaviour each test asserts.
 - Assumption: only a work package a planner wrote can hold a test out of its tier. A builder cannot move a failing test to the long tier alone.
 - Assumption: guard refusal controls (2D profile and SDK surface) run on main in `workspace-tests`, not in a merge's check. Each guard's check on workspace packages and the repository guard's profile-file parity check stay in the merge check.
 - Assumption: on macOS a merge that compiles Rust type-checks the workspace for Windows (`x86_64-pc-windows-msvc`), warnings allowed. Linux and the four shipped and iPhone Clippy runs stay in four-hourly `cross-target` on main.
+- Assumption: a long device case may hold a GPU slot for ten minutes, a third of the thirty-minute hold limit, because the same case ran twice as long in one main-branch run as in another. The lead may change either number.
 
 ## WP1 Long water, exit, flythrough and shore-blend tests run on main: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP1-review.md)
@@ -142,41 +143,40 @@ Work in the order below and preserve the engine behaviour each test asserts.
 ## WP45 Every compiled CPU test runs in a CPU tier: done
 [review](../../../.orchestrate/evidence/GATE-TIME/WP45-review.md)
 
-## WP46 A change to a document or a fixture runs the tests that read it, and a recorded GPU proof goes stale when its data changes
+## WP46 A change to a document or a fixture runs the tests that read it: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP46-review.md)
 
-[The design](DESIGN.md#a-change-to-data-selects-the-tests-that-read-it-wp46) lists the five reads the review
-found; the audit will find more.
+## WP48 Guard refusal controls run on main, and merge selection stops at what compiles: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP48-review.md)
 
-## WP48 Guard refusal controls move to main, and merge selection stops at one dev-dependency hop and active Cargo features
+## WP49 A change that breaks non-Apple compilation fails its merge's check: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP49-review.md)
 
-Edit neither `scripts/sim2d_profile.py` nor `GAME-SDK`'s scripts. Keep real-graph assertions in one test process per
-filter so Nextest does not spawn ten `cargo metadata` and Python AST scans at once under load. Set
-`THRUM_MERGE_CACHE=0` beside `THRUM_MERGE_VERIFY=1` for the paired timings so the baseline run leaves
-`merge-cargo-v3` free; verify `merge-cargo-v3` cleanup on the new code separately.
+## WP47 A test held out of its tier names the work package that will return it: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP47-review.md)
 
-## WP49 A change that breaks non-Apple compilation fails its merge's check
+## WP39 A check on a checkout that matches main judges only what no passing check has covered: done
+[review](../../../.orchestrate/evidence/GATE-TIME/WP39-review.md)
 
-Share one stable shim folder outside the checkout between `xtask` and `scripts/check_cross_target.sh` so warm runs
-re-execute zero `cc` or `bindgen` build scripts, and preserve `check_cross_target.sh --list` and all six main-tier configurations.
+## WP40 A main-branch check with nothing new to judge ends in seconds: done
+[review record](RECORD.json)
 
-## WP47 A test held out of its tier names the work package that will return it, and the docs check fails a line that names none
+## WP50 Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved
 
-`MESH-SHADING` WP4 and `MATCH-HOSTING` WP8 own today's two lines; a line already removed needs no annotation.
+[The design](DESIGN.md#a-long-device-case-fits-inside-one-gpu-hold-wp50) lists what the cases keep proving and
+what the work may not trade away. Nobody has measured where the mixed-mesh case's time goes: the sprite-field
+case retires the same number of frames in 125 s.
 
-## WP39 A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace
-
-Main takes about 200 commits a day, so search far enough back. Merge
-verification runs the check through `scripts/merge_verify.py` in its own checkout: its passes must reach the
-same store.
-
-## WP40 A main-branch check with nothing new to judge ends in seconds, and the whole CPU workspace runs on main every four hours where it ran every hour
-
-Tell the lead to fast-forward the main checkout when a settings line lands, here and in WP41.
+Leave room under the ten minutes, because the reviewer times a case again under whatever load the Mac has then.
+[WP41's handoff](../../../.orchestrate/evidence/GATE-TIME/WP41-handoff.md) has a script that times each case alone under `lock gpu`. An engine cost
+you find is a proposal in the log. If nothing keeps the design's four claims inside ten minutes, end `BLOCKED`
+with where the time goes.
 
 ## WP41 The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile
 
-The scheduler's environment may not name the orchestrate script: `scripts/test_gpu_tests_schedule.py` shows
-one way to find it. If a scheduled run cannot reach the `lock` command, end `BLOCKED` with the settings lines unchanged.
+`build/gate-time` at `5cd962f4f` holds the unmerged work, and [the handoff](../../../.orchestrate/evidence/GATE-TIME/WP41-handoff.md) says what is
+there and what to run next. Rebase it onto WP50. `ORCHESTRATE.md` and `CONTRIBUTING.md` still say one binary at
+a time: reword them, and tell the lead to fast-forward the main checkout. Take WP41.3's run after that.
 
 ## WP42 Confirming and tracing a failure on main reruns only what failed, where each step ran the whole check again
 

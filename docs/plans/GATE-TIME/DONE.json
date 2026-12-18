@@ -1959,6 +1959,34 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP50",
+      "name": "Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved",
+      "status": "not_started",
+      "quality_bar": "As careful as a test-suite reduction in a well-kept engine such as Bevy or wgpu: the run gets shorter, every assertion that was made is still made somewhere that runs, and anyone can see where.",
+      "items": [
+        {
+          "id": "WP50.1",
+          "statement": "On the game's mixed-mesh field, prepared with the `GameSetup` the case used at `58e93a703`, the ignored cases of `v1-game`'s `field_occlusion_gpu` binary together prove what `mixed_mesh_occlusion_matches_bucket_direct_through_first_cut` proved there: (1) Direct, Frustum and Occlusion each submit and retire a frame on every tick from 1 to 1,930; (2) at each tick that leaves 1 when divided by 30, and at the tick before, at and after ticks 301, 421, 901, 1,021, 1,501, 1,621 and 1,801, Frustum's image and Occlusion's equal Direct's byte for byte, and each case fails below a floor on views compared, the floors adding up to at least 75; (3) on every tick where both are counted Occlusion draws no more than Frustum, on at least one such tick it draws half of Frustum's list or less, and Frustum draws under half of the active slots at its fewest; (4) `THRUM_FIELD_FULL_PATH=1` compares every tick, `THRUM_FIELD_SEQUENCE` writes the frames within 40 ticks of each event, and a failed comparison keeps its pixels and frame context. Where the path is cut into cases, a case that starts after tick 1 has at its first tick the world the uninterrupted flythrough has there, and each event's three views are in one case, at least 30 driven ticks after that case's first frame. `field_culling_matches_direct_along_the_flythrough` is unchanged, and the binary keeps its name and its line in `.config/long-tests.txt`. This item asks for each case a cut adds, so that landing raises the version of the rule `main-tier`.",
+          "ask": "Compare the binary's ignored cases with `examples/v1-game/tests/support/field_fly.rs` and `field_occlusion_gpu.rs` at `58e93a703`. For each of the statement's four numbered claims, name the case or cases that make it now. Is any tick from 1 to 1,930, any scheduled view, any draw-count assertion or either option missing? Is any comparison wider than byte equality, or the field prepared with a different `GameSetup`? If the path is cut: how does a later case reach its first tick, and is the world there the one the uninterrupted flythrough has; are each event's three views in one case, 30 or more driven ticks after its first frame? Is the sprite-field case's body unchanged?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP50.2",
+          "statement": "At the claimed commit, in the build `./dev long-tests` uses for the binary (release with overflow checks on, `THRUM_REQUIRE_GPU=1`), each ignored case of `v1-game`'s `field_occlusion_gpu` binary, run alone under a shared `gpu` slot through the orchestrate script's `lock` command while other builders work, passes and holds the slot for ten minutes or less. Record, in the evidence folder: for each case its log, with libtest's line that one case passed, its row of the lock ledger (`.git/orchestrate/locks.jsonl`) and the Mac's load average during the hold; and the mixed-mesh case's time before the change, from WP41's handoff.",
+          "ask": "Match each case's log to its ledger row by time. Does every ignored case the binary lists (`-- --list --ignored`) have a row, did each hold run exactly one case, and did that case pass? Is each row's `released_s` minus `got_s` 600 or less? Run the case with the longest hold yourself, alone under `lock gpu` in the same build: does it pass with a hold of 600 s or less?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP41",
       "name": "The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile",
       "status": "blocked",
@@ -1966,7 +1994,7 @@
       "items": [
         {
           "id": "WP41.1",
-          "statement": "Run as the main-branch checks, `./dev gpu-tests --workspace` and `./dev long-tests` take the `gpu` slot themselves through the orchestrate script's `lock` command. With a stand-in for that command which logs each request and release, fixtures show: (1) every build step finishes before the first request; (2) `gpu-tests --workspace` holds the slot for its device pass and for nothing else; (3) `long-tests` requests the slot once for each listed binary or feature line that the device-case inventory shows holds a device case, releases it before the next, requests it too for a line the inventory does not cover, and requests none for a line the inventory shows has no device case; (4) a run that ends early because nothing differs from its passing ancestor makes no request; (5) a request not granted within the command's wait makes it exit 75; (6) with no lock command to reach, the command exits 75 and starts no device case; (7) `./dev gpu-tests` run by a builder, with `--changed`, `-p` or `--short`, makes no request of its own. `ORCHESTRATE.md`'s lines for `gpu-tests` and `long-tests` name no lock, its bullet on locks says these two commands take their own, and `scripts/test_gpu_tests_schedule.py` asserts the `gpu-tests` line has no lock and asks the command to take its own. Guard: tests in xtask whose names contain `gpu_slot`, and the schedule suite, run in `./dev check`.",
+          "statement": "Run as the main-branch checks, `./dev gpu-tests --workspace` and `./dev long-tests` take the `gpu` slot themselves through the orchestrate script's `lock` command. With a stand-in for that command which logs each request and release, fixtures show: (1) every build step finishes before the first request; (2) `gpu-tests --workspace` holds the slot for its device pass and for nothing else; (3) for a listed binary that the device-case inventory shows holds a device case, `long-tests` requests the slot once for each device case and runs that case alone under it, and runs the binary's other cases with no slot; it requests the slot once for a feature line the inventory shows holds a device case, and once for a listed binary the inventory does not cover, which runs whole; it requests none for a binary or a feature line the inventory shows has no device case; and it releases each slot before the next request; (4) a binary run by named cases fails when the test harness's result lines count fewer cases run than were named; (5) a run that ends early because nothing differs from its passing ancestor makes no request; (6) a request not granted within the command's wait makes it exit 75; (7) with no lock command to reach, the command exits 75 and starts no device case; (8) `./dev gpu-tests` run by a builder, with `--changed`, `-p` or `--short`, makes no request of its own. `ORCHESTRATE.md`'s lines for `gpu-tests` and `long-tests` name no lock, its bullet on locks says these two commands take their own, and `scripts/test_gpu_tests_schedule.py` asserts the `gpu-tests` line has no lock and asks the command to take its own. Guard: tests in xtask whose names contain `gpu_slot`, and the schedule suite, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/gpu_slot/)' && python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py && ! grep -E '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*.*; lock gpu' ORCHESTRATE.md && test \"$(grep -Ec '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*' ORCHESTRATE.md)\" = 2",
           "target": "mac-metal",
           "builder_result": "open",
@@ -1983,6 +2011,16 @@
           "evidence": "",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP41-review.md"
+        },
+        {
+          "id": "WP41.3",
+          "statement": "One run on this Mac of `./dev long-tests` on the real `.config/long-tests.txt`, started as the settings line starts it and through the installed orchestrate script, has every slot it requests granted. The script's lock ledger shows each of the run's `gpu` holds beginning after the run's last build step ended and covering one device case of a listed binary, one feature line's device cases, or the retry of cases a time limit stopped. Every device case and every feature line with a device case that the device-case inventory gives for the list has its hold. No hold is ended by the hold limit, and none is longer than thirty minutes. Record: the run's log and the ledger lines for it, in the evidence folder.",
+          "ask": "Match the run's log to the lock ledger by time. Did every `gpu` hold begin after the last build step ended? Does each hold cover one device case of a listed binary, one feature line's device cases or a retry, and does every device case and device feature line the inventory gives for `.config/long-tests.txt` have one? Was any request left ungranted, any hold ended by the hold limit, or any hold over thirty minutes? Which hold was the longest, and how long was it?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
         }
       ],
       "failed_reviews": 1,
