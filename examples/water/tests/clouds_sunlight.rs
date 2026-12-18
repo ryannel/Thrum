@@ -4,17 +4,27 @@ use crate::support::{Fixture, half_value, receiver::receiver};
 use std::time::Duration;
 use thrum_app::sky::ContentStatus;
 use thrum_render::{runtime::CaptureLimits, synthetic::CaptureSource};
-use water_scene::clouds::passage::Passage;
+use water_scene::clouds::passage::{Passage, Survey};
+
+type Device = (
+    wgpu::Device,
+    wgpu::Queue,
+    thrum_render::capabilities::DeviceCapabilities,
+);
 
 pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
+    // Each column gets a fresh scene. All readbacks complete on the
+    // same device before the next pair of landmarks is submitted.
+    let device = crate::support::device(&gpu.fresh_adapter());
     // These probes bracket the upper lens on a single ray.
     // The lower one sits in clear air between the two profiles.
     for (name, lit) in [("ridge.at900", true), ("ridge.layers.at900", false)] {
         let take = name.parse::<Passage>().expect("ridge passage");
-        let sun = take.survey().expect("ridge survey").sky(0, 0.).toward_sun();
+        let survey = take.survey().expect("ridge survey");
+        let sun = survey.sky(0, 0.).toward_sun();
         let centre = [6450., 5250., -1680.];
         let sites = [-1050., 1500.].map(|d| std::array::from_fn(|i| centre[i] + d * sun[i]));
-        let [below, above] = observe(gpu, take, sites);
+        let [below, above] = observe(&device, &survey, sites);
         assert!(above > 0.95, "{name} above {above}");
         assert!(
             if lit { below > 0.95 } else { below < 0.08 },
@@ -75,7 +85,7 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
                 .sum();
             (-tau).exp()
         });
-        let measured = observe(gpu, take, [near, far]);
+        let measured = observe(&device, &survey, [near, far]);
         for (reference, light) in expected.into_iter().zip(measured) {
             assert!(
                 (reference - light).abs() < tolerance,
@@ -85,7 +95,7 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
     }
 }
 
-fn observe(gpu: &thrum_test_support::Gpu, take: Passage, points: [[f32; 3]; 2]) -> [f64; 2] {
+fn observe(device: &Device, survey: &Survey, points: [[f32; 3]; 2]) -> [f64; 2] {
     let [near, far] = points.map(|[x, y, z]| format!("vec3f({x:.5},{y:.5},{z:.5})"));
     let probe = receiver(
         "direct sunlight through a weather column",
@@ -97,11 +107,11 @@ fn observe(gpu: &thrum_test_support::Gpu, take: Passage, points: [[f32; 3]; 2]) 
 }}"
         ),
     );
-    let scene = take.build(true).expect("weather scene");
+    let scene = survey.column().expect("weather column");
     let game = scene
         .game
         .with_contribution(probe, || ContentStatus::Drawn(1));
-    let mut draw = Fixture::from_game(gpu, [64, 36], game, scene.report);
+    let mut draw = Fixture::prepare(device.clone(), [64, 36], game, scene.report);
     let limits = CaptureLimits {
         staging_slots: 1,
         cpu_buffers: 1,

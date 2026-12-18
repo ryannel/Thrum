@@ -251,13 +251,19 @@ fn query_is_identical_at_both_rain_cadences() {
             let mut fixture = support::Fixture::from_game(&gpu, [112, 64], game, report);
             fixture.parameters(r#"{"rain.rate":0,"camera.island":4}"#);
             fixture.warm_cooked();
+            // The async island load can take a different number of dry ticks.
+            // Start the same 1.4 seconds of rain at a common observation after
+            // the full warm-up window, even on a fast load.
+            let start = 1.0;
+            fixture.frame_without_timings(start);
             let knob = fixture.host.quality_knobs().into_iter()
                 .find(|knob| knob.name.ends_with("water.rain_cadence")).expect("rain cadence");
             fixture.host.set_quality_knob(&knob.name, cadence).expect("cadence setting");
             fixture.parameters(r#"{"rain.rate":50,"rain.time_scale":600}"#);
-            fixture.frame_without_timings(1.4);
+            let end = start + 1.4;
+            fixture.frame_without_timings(end);
             for step in 1..=12 {
-                fixture.frame_without_timings(1.4 + f64::from(step) / 60.0);
+                fixture.frame_without_timings(end + f64::from(step) / 60.0);
                 fixture.finish_tick_queries();
             }
             let reply = replies.lock().expect("yard replies");

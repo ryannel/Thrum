@@ -74,6 +74,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     }
     assert_eq!(actual.last(), Some(&[1.0, 0.0, 0.2, 0.0]));
     check_solar_slab(&device, &queue);
+    check_dusk_precision(&device, &queue);
     check_horizon_paths(&device, &queue);
 }
 
@@ -148,6 +149,66 @@ fn observe(
         .iter()
         .map(|chunk| bytemuck::cast::<[u8; 16], [f32; 4]>(*chunk))
         .collect()
+}
+
+// Round the production source to the same eight bits as both lighting
+// volumes. Check the ensemble as well as a point. Rows of a uniform
+// deck used to jump together as the Sun crossed three degrees.
+fn check_dusk_precision(device: &wgpu::Device, queue: &wgpu::Queue) {
+    const COLUMNS: usize = 16 * 16;
+    let source = concat!(
+        include_str!("../src/layer/front/scatter.wgsl"),
+        r"
+@group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
+@group(0) @binding(1) var<storage,read_write> result:array<vec4<f32>>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id:vec3<u32>){
+    let p=cases[id.x];
+    let span=solar_span(p.x,p.w>0.0);
+    let s=solar_diffuse(p.y,32.0,p.x*p.y,p.x,p.w<=0.0,WATER_G);
+    let goal=s*p.z/span;
+    var mean=0.0;
+    var worst=0.0;
+    for(var z=0u;z<16u;z++){
+        let cell=vec3(id.x%16u,(id.x/16u)%16u,z);
+        let packed=store_diffuse(s,p.z,span,cell);
+        let actual=unpack4x8unorm(pack4x8unorm(vec4(packed))).r;
+        worst=max(worst,abs(actual-goal));
+        mean+=actual/16.0;
+    }
+    result[id.x]=vec4(span,goal,mean,worst);
+}
+"
+    );
+    let mut cases = Vec::new();
+    for h in [0., 0.0001, 0.054, 0.055, 0.25, 1.] {
+        for depth in [0.1, 2., 12., 64.] {
+            for mass in [0., 0.35, 1.] {
+                cases.extend([[h, depth, mass, 1.], [h, depth, mass, 0.]]);
+            }
+        }
+    }
+    let inputs = cases
+        .iter()
+        .flat_map(|&p| std::iter::repeat_n(p, COLUMNS))
+        .collect::<Vec<_>>();
+    let actual = observe(device, queue, source.to_owned(), &inputs);
+    assert_eq!(actual.len(), inputs.len());
+    for (p, rows) in cases.into_iter().zip(actual.as_chunks::<COLUMNS>().0) {
+        let span = if p[3] > 0. { 0.5 * p[0].max(1e-6) } else { 0.5 };
+        let mut sum = 0.;
+        for &[scale, goal, mean, worst] in rows {
+            assert_eq!(scale, span);
+            assert!((0.0..=1.0).contains(&goal));
+            assert!(worst <= 1.0001 / 255., "case {p:?}, worst {worst}");
+            if p[2] == 0. || (p[0] == 0. && p[3] > 0.) {
+                assert_eq!(mean, 0.);
+            }
+            sum += mean - goal;
+        }
+        let codes = sum * (255. / 256.);
+        assert!(codes.abs() < 0.01, "case {p:?}, average bias {codes} codes");
+    }
 }
 
 // Clip the production curved ray against the same box for the eye,

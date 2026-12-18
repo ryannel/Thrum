@@ -52,6 +52,24 @@ impl Passage {
 }
 
 impl Survey {
+    /// Hold the surveyed camera and Sun at the first instant. Install the
+    /// production weather column over an empty site for receiver measurements.
+    ///
+    /// # Errors
+    /// Returns weather or renderer preparation failures.
+    pub fn column(&self) -> Result<super::Scene, Box<dyn Error>> {
+        use thrum_app::sky::{Controls, SkyGame};
+
+        let sky = self.sky(0, 0.);
+        // The fixed clock publishes tick zero before the first frame.
+        let game = SkyGame::new(Controls::new(), sky.camera, move |_, s| *s = sky)
+            .with_ground(None)
+            .with_temporal_sampling(true)
+            .with_tick_duration(std::time::Duration::from_nanos(16_666_667))?;
+        self.passage
+            .install(game, crate::SharedReport::default(), true)
+    }
+
     /// Camera and Sun at the presentation endpoint and interpolation fraction.
     #[must_use]
     pub fn sky(&self, tick: u64, alpha: f32) -> Sky {

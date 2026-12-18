@@ -59,3 +59,21 @@ fn solar_diffuse(toward:f32, away:f32, above:f32, h:f32, heap:bool, g:f32)->f32{
     let m=select(h,mix(h,sqrt(0.5+0.5*h),memory),heap);
     return escape*diffuse_slab(toward,away*memory,m,g);
 }
+
+// A level layer intercepts h times the normal irradiance. Store that
+// factor outside the unorm volume so dusk retains the noon precision.
+// A heap can still see the Sun on its flank. Both have headroom above
+// a Lambertian 1/pi. At night the level source itself is zero.
+fn solar_span(h:f32, level:bool)->f32{
+    return 0.5*select(1.0,max(1e-6,h),level);
+}
+
+// Keep the source linear in mass for trilinear filtering. Offset the
+// unorm rounding threshold by a fixed fraction of a code per cell so
+// adjacent columns of the same depth do not all step in one frame.
+// The strides are 2^16 / r^i for i=1,2,3 and r^4=r+1, rounded.
+fn store_diffuse(source:f32, water:f32, span:f32, cell:vec3<u32>)->f32{
+    let code=dot(cell,vec3(53685u,43978u,36025u))&65535u;
+    let offset=(f32(code)+0.5)/65536.0-0.5;
+    return saturate((source/span)*water+offset/255.0);
+}

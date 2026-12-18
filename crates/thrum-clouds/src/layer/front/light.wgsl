@@ -269,9 +269,9 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     // not leak sunlight into a deeply shadowed base or a rain shaft.
     var reflected=0.0;
     if water>0.0 {reflected=water*ground_access(point,access);}
-    // R stores diffuse solar radiance in units of half the beam
-    // irradiance. Allow headroom above the Lambertian 1/pi.
-    let result=vec4(2.0*diffuse*water,beam*mass,access*mass,reflected);
+    let span=solar_span(storm.sun.y,storm.overturn.z>=1.0);
+    let solar=store_diffuse(diffuse,water,span,at);
+    let result=vec4(solar,beam*mass,access*mass,reflected);
     if shallow {textureStore(air_light,at,result);}
     else {textureStore(light_field,at,result);}
 }

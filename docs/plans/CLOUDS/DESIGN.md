@@ -755,6 +755,26 @@ probes. One more sampled texture binding exposes mixed-layer density to
 the view and the sky cube. This adds at most one filtered read per
 occupied step in each volume and no new volume or pass.
 
+#### Scattered sunlight at dusk
+
+A level deck intercepts a fraction *h* of the normal solar irradiance,
+where *h* is the positive part of the Sun's elevation sine. Factor
+*h* out of the stored source. One code in the red channel then covers
+*h / 510* units of radiance per unit normal irradiance. A convective
+column can still receive light on its side and keeps the full 1/510
+increment. For a deck at or below sunset the source is zero. Keep the
+sky and ground terms independent so that twilight can still reach it.
+
+Weight the source by water before filtering. Offset the rounding
+threshold by a fixed fraction of one code at each cell. The three
+strides follow successive inverse powers of the positive root of
+*r⁴ = r + 1*, rounded to a 16-bit phase. A uniform bank no longer
+crosses one rounding boundary all at once. The phase follows the
+volume coordinates and never the display frame. The view and sky
+cube decode the same linear scale. This costs a dot product and
+scalar arithmetic at deposit, with no change to the volume size,
+filtered sample count or history.
+
 #### Rain in the open air
 
 At an outdoor eye, query the committed airborne rain fraction. Assume a

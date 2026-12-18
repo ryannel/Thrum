@@ -489,6 +489,15 @@ impl Passage {
         } else {
             game
         };
+        self.install(game, report, enabled)
+    }
+
+    fn install(
+        self,
+        game: thrum_app::sky::SkyGame,
+        report: crate::SharedReport,
+        enabled: bool,
+    ) -> Result<Scene, Box<dyn Error>> {
         let mut scene = Scene {
             game: game.with_nightglow(),
             report,

@@ -308,7 +308,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let g=mix(WATER_G,ICE_G,ice);
             let response=mix(liquid_response,ice_response,ice);
             let retention=1.0-exp(-(1.0-g)*tau);
-            let diffuse=0.5*solar_field/field.r;
+            let span=solar_span(storm.sun.y,storm.overturn.z>=1.0);
+            let diffuse=span*solar_field/field.r;
             lit_cloud=solar*(solar_beam(beam_path,g,response)+diffuse)
                         +ambient*((0.48+0.34*retention)*skylight+0.035*altitude)
                         +lower*(backscatter*bounce);
