@@ -188,6 +188,8 @@ pub enum AdmissionEvent {
         submission: u64,
         /// Its timing outcome.
         timing: ReportTiming,
+        /// Raw start, end and floor counters of a refused timestamp pair.
+        refused_pair: Option<[u64; 3]>,
         /// The report carries draw counts.
         draw_counts: bool,
     },
@@ -333,13 +335,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// Off, frames carry no [`super::FrameSample::camera_culling`] and record
     /// no count copy or map.
     pub fn set_draw_counts_requested(&mut self, requested: bool) {
-        self.draw_counts_requested = requested;
+        self.admission.draw_counts_requested = requested;
     }
 
     /// Whether culled frames copy and map their draw counts.
     #[must_use]
     pub fn draw_counts_requested(&self) -> bool {
-        self.draw_counts_requested
+        self.admission.draw_counts_requested
     }
 
     /// Delay collection of optional timing reports, as a late map delivery
@@ -347,7 +349,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
     /// For delayed-delivery controls; never used on the ordinary path.
     #[doc(hidden)]
     pub fn hold_report_collection(&mut self, held: bool) {
-        self.report_collection_held = held;
+        self.admission.report_collection_held = held;
         self.trace_event(|at, generation| AdmissionEvent::CollectionHold {
             at,
             generation,
@@ -417,5 +419,143 @@ pub(super) fn report_timing(
             span_ns: timings.timed_pass_span_nanoseconds(),
         },
         None => ReportTiming::Refused(refusal),
+    }
+}
+
+type Trace = Option<Box<AdmissionTrace>>;
+
+pub(super) fn collected(
+    trace: &mut Trace,
+    generation: u64,
+    sample: &super::FrameSample,
+    counted: bool,
+    taking: Option<Duration>,
+) {
+    let (Some(trace), Some(taking)) = (trace, taking) else {
+        return;
+    };
+    let at = trace.now();
+    let callback_at = trace.take_callback(generation, sample.submission_order);
+    trace.push(AdmissionEvent::Collected {
+        at,
+        callback_at,
+        generation,
+        submission: sample.submission_order,
+        draw_counts: (!counted && sample.camera_culling.is_some())
+            .then(|| at.saturating_sub(taking)),
+    });
+}
+
+pub(super) fn refused(
+    trace: &mut Trace,
+    generation: u64,
+    sample: &super::FrameSample,
+    outstanding: usize,
+) {
+    if let Some(trace) = trace {
+        let at = trace.now();
+        trace.push(AdmissionEvent::Reservation {
+            at,
+            generation,
+            submission: sample.submission_order,
+            storage: ReportStorage::Refused,
+            free: 0,
+            outstanding,
+        });
+    }
+}
+
+/// `[free, outstanding]` before this demand; `released` names a freed current slot.
+pub(super) fn stored(
+    trace: &mut Trace,
+    generation: u64,
+    submission: u64,
+    held: bool,
+    [free, outstanding]: [usize; 2],
+    released: Option<usize>,
+) {
+    let Some(trace) = trace else {
+        return;
+    };
+    let at = trace.now();
+    trace.push(AdmissionEvent::ResolveSubmitted {
+        at,
+        generation,
+        submission,
+    });
+    trace.push(AdmissionEvent::Reservation {
+        at,
+        generation,
+        submission,
+        storage: if held {
+            ReportStorage::HeldInSlot
+        } else {
+            ReportStorage::Stored
+        },
+        free,
+        outstanding,
+    });
+    if let Some(slot) = released {
+        trace.push(AdmissionEvent::Released {
+            at,
+            generation,
+            submission,
+            slot,
+        });
+    }
+}
+
+pub(super) fn published(
+    trace: &mut Trace,
+    generation: u64,
+    sample: &super::FrameSample,
+    timing: ReportTiming,
+    refused_pair: Option<[u64; 3]>,
+) {
+    if let Some(trace) = trace {
+        let at = trace.now();
+        trace.push(AdmissionEvent::Published {
+            at,
+            generation,
+            submission: sample.submission_order,
+            timing,
+            refused_pair,
+            draw_counts: sample.camera_culling.is_some(),
+        });
+    }
+}
+
+pub(super) fn released(trace: &mut Trace, generation: u64, submission: u64, slot: usize) {
+    if let Some(trace) = trace {
+        let at = trace.now();
+        trace.push(AdmissionEvent::Released {
+            at,
+            generation,
+            submission,
+            slot,
+        });
+    }
+}
+
+/// How completed browser frames release their targets and what optional work
+/// rides with them.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct AdmissionPolicy {
+    /// A completed render frees its target before its optional report is read;
+    /// a report without storage is counted unavailable. The browser default.
+    pub(super) release_targets_before_reports: bool,
+    /// Copy and map camera draw counts with each culled frame.
+    pub(super) draw_counts_requested: bool,
+    /// Delayed-delivery control: optional report collection is held.
+    pub(super) report_collection_held: bool,
+}
+
+impl Default for AdmissionPolicy {
+    fn default() -> Self {
+        Self {
+            release_targets_before_reports: cfg!(target_arch = "wasm32"),
+            draw_counts_requested: true,
+            report_collection_held: false,
+        }
     }
 }

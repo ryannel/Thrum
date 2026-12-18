@@ -353,10 +353,13 @@ pub enum TimingRefusal {
     Layout,
     /// Consumers still hold every prepared timing record for this slot.
     ReportsHeld,
+    /// The render completed while its slot's report storage still held an
+    /// earlier report, so the optional report was not resolved.
+    ReportCapacity,
 }
 
 impl TimingRefusal {
-    pub(crate) const ALL: [Self; Self::ReportsHeld as usize + 1] = [
+    pub(crate) const ALL: [Self; Self::ReportCapacity as usize + 1] = [
         Self::Zero,
         Self::Sentinel,
         Self::Inverted,
@@ -366,6 +369,7 @@ impl TimingRefusal {
         Self::Readback,
         Self::Layout,
         Self::ReportsHeld,
+        Self::ReportCapacity,
     ];
 }
 
@@ -378,7 +382,7 @@ pub struct TimingStats {
     pub published: u64,
     /// Submitted batches still in render or readback.
     pub pending: usize,
-    refused: [u64; TimingRefusal::ReportsHeld as usize + 1],
+    refused: [u64; TimingRefusal::ReportCapacity as usize + 1],
 }
 
 impl TimingStats {
@@ -413,6 +417,9 @@ pub(crate) struct FrameCounters {
     latest: u64,
     newest_submission: u64,
     overlapping_pairs: HashMap<[u64; 2], u64>,
+    pair: u32,
+    /// Pass index and earlier submission of the last repeated pair.
+    pub(crate) last_repeat: Option<(u32, u64)>,
 }
 
 impl FrameCounters {
@@ -440,13 +447,17 @@ impl FrameCounters {
     }
 
     fn observe(&mut self, order: u64, floor: u64, start: u64, end: u64) -> Result<(), TimingError> {
+        let index = self.pair;
+        self.pair += 1;
         validate_pair(start, end, floor)?;
         let pair = [start, end];
-        if self
+        if let Some(previous) = self
             .overlapping_pairs
             .get(&pair)
-            .is_some_and(|previous| *previous != order)
+            .copied()
+            .filter(|previous| *previous != order)
         {
+            self.last_repeat = Some((index, previous));
             return Err(TimingError::InvalidTimestamp {
                 reason: TimingRefusal::Repeated,
                 start,
@@ -969,6 +980,31 @@ impl GpuTimings {
         Ok(false)
     }
 
+    /// Drop a rendered batch without resolving it, once its render callback
+    /// has run, so the query set can be reused. `Ok(false)` while the render is
+    /// still pending: the callback would otherwise mark a later batch ready.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a stale generation or a failed completion.
+    pub(crate) fn abandon_rendered(&mut self, generation: u64) -> Result<bool, TimingError> {
+        self.check_generation(generation)?;
+        let Some(enabled) = &mut self.enabled else {
+            return Ok(true);
+        };
+        if !matches!(enabled.phase, Phase::Rendering) {
+            return Err(TimingError::Busy);
+        }
+        let ready = enabled.completion.ready();
+        if matches!(ready, Ok(false)) {
+            return Ok(false);
+        }
+        enabled.phase = Phase::Recording;
+        enabled.names.clear();
+        enabled.frame = None;
+        ready.map(|_| true)
+    }
+
     pub(crate) fn pending_frame(&self) -> Option<TimingFrame> {
         self.enabled.as_ref()?.frame
     }
@@ -1064,6 +1100,7 @@ impl GpuTimings {
         let Some(enabled) = &mut self.enabled else {
             return Ok(None);
         };
+        counters.pair = 0;
         Self::collect(enabled, |start, end| {
             counters.observe(order, floor, start, end)
         })

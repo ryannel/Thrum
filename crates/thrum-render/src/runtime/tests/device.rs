@@ -1756,3 +1756,4 @@ fn a_refused_contribution_keeps_the_prepared_replacement_usable() {
 
 mod native;
 mod split_graph;
+mod web_frame_admission;

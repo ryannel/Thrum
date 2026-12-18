@@ -100,11 +100,8 @@ pub use world::FrameWorld;
 pub(crate) const GPU_WAIT: Duration = Duration::from_secs(10);
 const IN_FLIGHT: usize = 2;
 // A native governor can have one detached timing report per render slot.
-const COMPLETED_REPORTS: usize = if cfg!(target_arch = "wasm32") {
-    IN_FLIGHT
-} else {
-    2 * IN_FLIGHT
-};
+// Released browser targets can also have one stored report per render slot.
+const COMPLETED_REPORTS: usize = 2 * IN_FLIGHT;
 
 /// A submitted capture of one committed endpoint, owned by the caller until
 /// [`FrameHost::try_finish_capture`] returns its pixels. It retains its own
@@ -712,6 +709,8 @@ struct FrameTimingBatch {
     metadata: Option<frame_timing::FrameTimingMetadata>,
     readback: bool,
     counter_floor: u64,
+    /// Raw start, end and floor of the last pair this batch refused.
+    refused_pair: Option<[u64; 3]>,
 }
 
 struct DeferredFrameTiming {
@@ -785,9 +784,8 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     governor: Option<governor::GovernorHost>,
     governor_display_tick: Option<governor::DisplayTick>,
     numbered_frame_timing: bool,
+    admission: admission_trace::AdmissionPolicy,
     admission_trace: Option<Box<admission_trace::AdmissionTrace>>,
-    draw_counts_requested: bool,
-    report_collection_held: bool,
     governor_missed_ticks: u64,
     changed_slots: Vec<u32>,
     prepared: PreparedRenderer,
@@ -1481,9 +1479,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             governor: None,
             governor_display_tick: None,
             numbered_frame_timing: false,
+            admission: admission_trace::AdmissionPolicy::default(),
             admission_trace: None,
-            draw_counts_requested: true,
-            report_collection_held: false,
             governor_missed_ticks: 0,
             changed_slots,
             prepared: gpu.prepared,
@@ -2925,8 +2922,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.check_native_completion()?;
         self.collect_frame_timings();
         let numbered = self.numbered_frame_timing;
-        let can_defer =
-            numbered || (self.governor.is_some() && self.governor_display_tick.is_none());
+        // A browser target is released once its render completes; its optional
+        // report moves to the slot's independent storage, or is counted
+        // unavailable when that storage still holds an earlier report.
+        let release = self.admission.release_targets_before_reports
+            && !numbered
+            && self.governor_display_tick.is_none();
+        let can_defer = numbered
+            || release
+            || (self.governor.is_some() && self.governor_display_tick.is_none());
         let mut ready_refusal = false;
         let current = self.slots.len();
         let mut outstanding = self
@@ -2956,71 +2960,50 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     sample.camera_culling = sample
                         .camera_culling
                         .or_else(|| slot.target.take_culling_counts_if_3d());
-                    if let Some(trace) = &mut self.admission_trace
-                        && let Some(taking) = taking
-                    {
-                        let at = trace.now();
-                        let callback_at =
-                            trace.take_callback(self.generation, sample.submission_order);
-                        trace.push(AdmissionEvent::Collected {
-                            at,
-                            callback_at,
-                            generation: self.generation,
-                            submission: sample.submission_order,
-                            draw_counts: (!counted && sample.camera_culling.is_some())
-                                .then(|| at.saturating_sub(taking)),
-                        });
-                    }
+                    let generation = self.generation;
+                    let trace = &mut self.admission_trace;
+                    admission_trace::collected(trace, generation, &sample, counted, taking);
                     let mut refusal = None;
-                    if slot.timing.queries.pending_frame().is_some() {
+                    if release && slot.report_storage_exhausted() {
+                        let Some(refused) = slot.refuse_report_capacity(
+                            &mut sample,
+                            generation,
+                            &mut self.timing_stats,
+                            &self.device,
+                        ) else {
+                            slot.state = SlotState::Rendering(sample);
+                            continue;
+                        };
+                        refusal = Some(refused);
+                        admission_trace::refused(trace, generation, &sample, outstanding);
+                    } else if slot.timing.queries.pending_frame().is_some() {
                         let mut encoder = self
                             .device
                             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
                         match slot
                             .timing
                             .queries
-                            .resolve_if_ready(self.generation, &mut encoder)
+                            .resolve_if_ready(generation, &mut encoder)
                         {
                             Ok(true) => {
                                 self.queue.submit([encoder.finish()]);
                                 let submission = sample.submission_order;
                                 let free = usize::from(slot.report_storage_free());
-                                outstanding += 1;
                                 if can_defer {
                                     slot.defer_timing(sample);
                                 } else {
                                     slot.state = SlotState::Resolving(sample);
                                 }
-                                if let Some(trace) = &mut self.admission_trace {
-                                    let at = trace.now();
-                                    let generation = self.generation;
-                                    trace.push(AdmissionEvent::ResolveSubmitted {
-                                        at,
-                                        generation,
-                                        submission,
-                                    });
-                                    let held = matches!(slot.state, SlotState::Resolving(_));
-                                    trace.push(AdmissionEvent::Reservation {
-                                        at,
-                                        generation,
-                                        submission,
-                                        storage: if held {
-                                            ReportStorage::HeldInSlot
-                                        } else {
-                                            ReportStorage::Stored
-                                        },
-                                        free,
-                                        outstanding: outstanding - 1,
-                                    });
-                                    if !held && index < current {
-                                        trace.push(AdmissionEvent::Released {
-                                            at,
-                                            generation,
-                                            submission,
-                                            slot: index,
-                                        });
-                                    }
-                                }
+                                let held = matches!(slot.state, SlotState::Resolving(_));
+                                admission_trace::stored(
+                                    trace,
+                                    generation,
+                                    submission,
+                                    held,
+                                    [free, outstanding],
+                                    (!held && index < current).then_some(index),
+                                );
+                                outstanding += 1;
                                 continue;
                             }
                             Ok(false) => {
@@ -3048,33 +3031,19 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         if let Some(governor) = &mut self.governor {
                             governor.observe(&sample);
                         }
-                        if let Some(trace) = &mut self.admission_trace {
-                            let at = trace.now();
-                            trace.push(AdmissionEvent::Published {
-                                at,
-                                generation: self.generation,
-                                submission,
-                                timing: admission_trace::report_timing(
-                                    &sample,
-                                    slot.timing.queries.is_enabled(),
-                                    refusal,
-                                ),
-                                draw_counts: sample.camera_culling.is_some(),
-                            });
-                        }
+                        let supported = slot.timing.queries.is_enabled();
+                        let pair = slot.timing.refused_pair.take();
+                        admission_trace::published(
+                            trace,
+                            generation,
+                            &sample,
+                            admission_trace::report_timing(&sample, supported, refusal),
+                            pair,
+                        );
                         retain_sample(&mut self.completed, &mut self.dropped_reports, sample);
                     }
-                    if let Some(trace) = &mut self.admission_trace
-                        && index < current
-                        && matches!(slot.state, SlotState::Free)
-                    {
-                        let at = trace.now();
-                        trace.push(AdmissionEvent::Released {
-                            at,
-                            generation: self.generation,
-                            submission,
-                            slot: index,
-                        });
+                    if index < current && matches!(slot.state, SlotState::Free) {
+                        admission_trace::released(trace, generation, submission, index);
                     }
                 }
                 SlotState::Resolving(_) => slot.state = state,
@@ -3106,15 +3075,26 @@ fn duration_ns_u32(value: Duration) -> u32 {
 
 fn retain_sample(queue: &mut VecDeque<FrameSample>, dropped: &mut u64, sample: FrameSample) {
     if queue.len() == COMPLETED_REPORTS {
-        if queue
+        // A measured report outranks an untimed one: a stored report published
+        // late, behind later untimed frames, must not be the one dropped.
+        let untimed = queue
+            .iter()
+            .rposition(|queued| queued.gpu_pass_ns.is_none());
+        if sample.gpu_pass_ns.is_some()
+            && let Some(index) = untimed
+        {
+            queue.remove(index);
+            *dropped += 1;
+        } else if queue
             .front()
             .is_some_and(|oldest| sample.submission_order <= oldest.submission_order)
         {
             *dropped += 1;
             return;
+        } else {
+            queue.pop_front();
+            *dropped += 1;
         }
-        queue.pop_front();
-        *dropped += 1;
     }
     let insert = queue
         .iter()

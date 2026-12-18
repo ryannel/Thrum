@@ -127,10 +127,12 @@ fn event(event: AdmissionEvent) -> Value {
             generation,
             submission,
             timing: outcome,
+            refused_pair,
             draw_counts,
         } => json!({
             "event": "published", "at_ms": ms(at), "generation": generation, "submission": submission,
             "timing": timing(outcome), "draw_counts": draw_counts,
+            "refused_pair": refused_pair.map(|pair| pair.map(|value| value.to_string())),
         }),
         AdmissionEvent::CollectionHold {
             at,

@@ -853,6 +853,7 @@ impl TargetPreparation {
                         metadata: deferred_readback.then(metadata),
                         readback: false,
                         counter_floor: 0,
+                        refused_pair: None,
                     },
                     sample: None,
                 })
@@ -874,6 +875,7 @@ impl TargetPreparation {
                     metadata: deferred_readback.then(metadata),
                     readback: false,
                     counter_floor: 0,
+                    refused_pair: None,
                 },
                 deferred_timing,
                 timing_records,

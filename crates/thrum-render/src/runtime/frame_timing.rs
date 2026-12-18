@@ -137,6 +137,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         pop_report_before_pending(&mut self.completed, oldest_pending)
     }
 
+    /// Release each completed render's target at the next poll, moving its
+    /// optional timing report to the slot's independent storage, or counting it
+    /// unavailable ([`TimingRefusal::ReportCapacity`]) while that storage holds
+    /// an earlier report. On by default in the browser. A numbered Mac host and
+    /// a display-link governor keep their own report bounds.
+    pub fn set_release_targets_before_reports(&mut self, release: bool) {
+        self.admission.release_targets_before_reports = release;
+    }
+
     /// Request timestamps for subsequently encoded frames. In-flight frames finish as
     /// encoded; prepared query resources are retained. Survives device replacement.
     pub fn set_timing_requested(&mut self, requested: bool) {
@@ -202,7 +211,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         // appears twice, it is the later submission that refuses it.
         let numbered = self.numbered_frame_timing;
         let current = self.slots.len();
-        if self.report_collection_held {
+        if self.admission.report_collection_held {
             return;
         }
         while let Some((_, deferred, (index, slot))) = self
@@ -234,6 +243,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 (&mut slot.timing, sample)
             };
             let before = self.timing_stats;
+            batch.refused_pair = None;
+            self.frame_counters.last_repeat = None;
             if batch.queries.pending_frame().is_some()
                 && !batch.collect_or_refuse(
                     &self.device,
@@ -246,6 +257,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 )
             {
                 break;
+            }
+            let mut refused_pair = batch.refused_pair.take();
+            if let (Some(pair), Some((index, previous))) = (
+                refused_pair.as_mut(),
+                self.frame_counters.last_repeat.take(),
+            ) {
+                // A pair repeated from an earlier submission: record which
+                // pass and which submission in place of the floor.
+                pair[2] = (u64::from(index) << 48) | previous;
             }
             let sample = if deferred {
                 let sample = slot
@@ -288,6 +308,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         true,
                         self.timing_stats.refusal_since(&before),
                     ),
+                    refused_pair,
                     draw_counts: sample.camera_culling.is_some(),
                 });
             }
@@ -364,6 +385,10 @@ impl FrameSlot {
                 &mut self.timing.counter_floor,
                 &mut deferred.batch.counter_floor,
             );
+            std::mem::swap(
+                &mut self.timing.refused_pair,
+                &mut deferred.batch.refused_pair,
+            );
             deferred.sample = Some(sample);
         } else {
             self.state = SlotState::Resolving(sample);
@@ -384,6 +409,37 @@ impl FrameSlot {
                 .camera_culling
                 .or_else(|| self.target.take_culling_counts_if_3d());
             self.defer_timing(sample);
+        }
+    }
+
+    /// A rendered timing batch needs storage that exists but is still taken.
+    pub(super) fn report_storage_exhausted(&self) -> bool {
+        self.timing.queries.pending_frame().is_some()
+            && self.deferred_timing.is_some()
+            && !self.report_storage_free()
+    }
+
+    /// Count a completed render's optional report unavailable without resolving
+    /// it, so the target can be reused. `None` until its render callback has run.
+    pub(super) fn refuse_report_capacity(
+        &mut self,
+        sample: &mut FrameSample,
+        generation: u64,
+        stats: &mut TimingStats,
+        device: &wgpu::Device,
+    ) -> Option<TimingRefusal> {
+        match self.timing.queries.abandon_rendered(generation) {
+            Ok(false) => None,
+            Ok(true) => {
+                self.timing
+                    .reject_sample(sample, stats, TimingRefusal::ReportCapacity);
+                Some(TimingRefusal::ReportCapacity)
+            }
+            Err(error) => {
+                let reason = self.timing.refuse_timing(sample, stats, error);
+                self.timing.queries.recover_readback(device);
+                Some(reason)
+            }
         }
     }
 
@@ -500,7 +556,10 @@ impl FrameTimingBatch {
         error: TimingError,
     ) -> TimingRefusal {
         let reason = match error {
-            TimingError::InvalidTimestamp { reason, .. } => reason,
+            TimingError::InvalidTimestamp { reason, start, end } => {
+                self.refused_pair = Some([start, end, self.counter_floor]);
+                reason
+            }
             TimingError::StaleGeneration => TimingRefusal::RetiredDevice,
             _ => TimingRefusal::Readback,
         };
@@ -508,7 +567,7 @@ impl FrameTimingBatch {
         reason
     }
 
-    fn reject_sample(
+    pub(super) fn reject_sample(
         &mut self,
         sample: &mut FrameSample,
         stats: &mut TimingStats,
