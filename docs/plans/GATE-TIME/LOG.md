@@ -780,6 +780,13 @@
   that keeps what the test proves in a shorter run, and make WP41 depend on it." Added WP50 here, ahead of WP41.
   WP41.1(3) now asks for a slot for each device case, and WP41.3 is new, from the failed review's proposed item.
   [Why, and what was left out](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#planner-on-wp41s-block-18-december).
+- 2026-12-18 WP50 blocked, unmerged on `build/gate-time-444af146` at `305a007a7`. The mixed-mesh flythrough is cut
+  into ten cases that reach their first tick through `advance_without_rendering`, with a build-time check of
+  coverage, event lead and floors (79). Verified: all ten and the sprite case pass alone under `lock gpu` at load
+  30–55, holds 112–211 s (sprite 375 s); Direct's frames are ~1 s each, 78 % of the time. Proposal for a planner:
+  the `device-tests` ceiling never resets and main is at its low (903), so the nine added device cases fail
+  `./dev check`; either offset them with CPU conversions in WP50's row or let a planned cut raise the ceiling.
+  [Handoff](../../../.orchestrate/evidence/GATE-TIME/WP50-handoff.md).
 - 2026-12-18 Planner, on WP50's block ([handoff](../../../.orchestrate/evidence/GATE-TIME/WP50-handoff.md)). The lead: "The lead leans to the second:
   splitting a case doesn't add device work, and the ratchet exists to stop new GPU tests, not reshaped ones; but
   keep it narrow so it can't become a loophole." The count guard now counts the cases of a recorded cut as one,
