@@ -282,6 +282,17 @@ attribute the cost; the span is the wall-clock figure. The penumbra-on span is l
 yet found. Treat the penumbra as the expensive part of the opt-in on this Mac: the governor turns it
 off at its third tier.
 
+On this Mac's built-in 120 Hz panel (`bf671c6ad`, capture-off 1920×1080 window on the exit route, governor
+off, OS-reported presented times, load average 4–7 with the owner's Codex and Chrome sessions running), the
+opt-in launch line presents at a median interval of 33.3 ms (28 Hz mean). Adding lamp shadows and traced
+ambient occlusion gives 33.3 ms (31 Hz mean). About 85% of the missed refreshes wait for a frame slot, which
+means the GPU has not yet retired the earlier frames; frame CPU is 4.8 ms at p50. A Metal system trace of
+penumbra frames shows where the GPU time goes. `synthetic forward opaque`, which reads the soft Sun visibility,
+takes about 8 ms per frame; the visibility trace takes about 1 ms. Chrome's GPU process was busier than the
+game over the trace. The penumbra's cost is therefore in the forward pass, and some of the span's growth since
+`e2df3ab888` is contention. Neither configuration holds 120 Hz without the governor (`THRUM_GOVERNOR=on`),
+which lowers render scale and then steps the ray tiers above.
+
 ## Limits
 
 - **Scope:** shadows (Sun and lamps), ambient occlusion, and single-bounce radiance at a hit for

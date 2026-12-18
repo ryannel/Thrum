@@ -340,3 +340,15 @@
   [WP6.2](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.2-launch.json) ·
   [WP6.3 & WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md) ·
   [handoff](../../../.orchestrate/evidence/RAY-TRACING/WP6-handoff.md)
+- **2026-12-18 — WP6 exact image and the panel sitting.** `e8ed2a314`'s silhouette search shared the
+  forward ambient upsample with screen-space occlusion and broke main's `apple_tile_m1` `portable-sdr-approach`
+  exact image. The portable view should not change, so `986db5f72` scopes the search to traced occlusion
+  (`AMBIENT_TRACED`) and `8a00212cd` updates the shared-source test. Both native exact matrices pass, and the
+  WP6.3/WP6.4 stills retaken on `8a00212cd` still pass inspection. WP6.5 ran in a lead-granted sitting on the
+  built-in panel through `scripts/panel_sitting.py`, with OS-reported presented times from the cadence
+  witness on the exit route. Neither the opt-in (28 Hz mean) nor every effect (31 Hz mean) holds 120 Hz at
+  1920×1080 with the governor off. Every miss is listed and about 85% wait for a frame slot (GPU-bound). A
+  Metal system trace puts the penumbra's cost in the forward opaque pass (about 8 ms per frame) and shows
+  Chrome's GPU process busier than the game. Probably true, not proven: part of the span's growth since
+  `e2df3ab888` is shared-GPU contention.
+  [WP6.5 sitting](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.5-sitting/README.md)
