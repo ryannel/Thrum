@@ -362,6 +362,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - PARTICLES assumes: lamps do not light particles, and particles cast no shadow and show in no reflection. ([plan](PARTICLES/PLAN.md))
 - PARTICLES assumes: rain falling in the air, the spray at a waterfall's foot, dust, sparks, bubbles and drops on the lens are not planned here. Each is for its own module to plan on this one when the owner asks. ([plan](PARTICLES/PLAN.md))
 - PARTICLES assumes: the iPhone simulator is not a target, as it is not for `WATERS`. ([plan](PARTICLES/PLAN.md))
+- PLATFORM-RUNTIME-WEB assumes: no page opts into compressed textures in WP4. The V1 page, the proving ground's existing scenes and SDK games keep today's uncompressed Chrome request until GAME-SDK exposes the option, so no Chrome picture changes. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
+- PLATFORM-RUNTIME-WEB assumes: the owner's "a device replacement may change that choice, and the game finds out" is planned for Chrome only. The Mac and iPhone shells always request compression and give no notice in WP4. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
 - A name in the glossary waits for your agreement: Game SDK (the planner chose the name and the crate's name, `thrum`)
 - A name in the glossary waits for your agreement: Scene (the planner chose this meaning for game code)
 - A name in the glossary waits for your agreement: Rule (the planner chose "rule" over "system" and "behaviour" for game code)
@@ -531,7 +533,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Friends play one match found by an invite code, and a player who drops comes back to their seat (GAME-SDK WP26): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
 - VEGETATION's design: Design Ready for Review · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
-- Chrome keeps feeding GPU time to the governor when Sun shadows drop out (PLATFORM-RUNTIME-WEB WP3): Not Started · [plan](PLATFORM-RUNTIME-WEB/PLAN.md)
+- PLATFORM-RUNTIME-WEB's design: Design Ready for Review · [design](PLATFORM-RUNTIME-WEB/DESIGN.md) · [plan](PLATFORM-RUNTIME-WEB/PLAN.md)
 
 ### Recently done
 
@@ -676,4 +678,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | Waiting: On Dependency, SIM-3D:WP6 |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | WP5 of 11 · Waiting: Held On Purpose |
 | 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start | WP1 of 2 · Waiting: Held On Purpose |
-| 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority) | WP3 of 3 · Not Started |
+| 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority); CONTENT-LOOP WP24 for WP4 | Design Ready for Review |
