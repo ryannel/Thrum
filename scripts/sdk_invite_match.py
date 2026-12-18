@@ -663,6 +663,9 @@ def lock(name, command):
             *map(str, command)]
 
 
+PREPARED = {"build.log", "lease-builds.jsonl", "lease-builds.prebuild.log", "web-build.log"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("three-target-relay", "lobby-and-busy"))
@@ -677,6 +680,10 @@ def main():
             command = lock("simulator", command)
         return subprocess.run(command, cwd=ROOT).returncode
     if args.live:
+        # A live part starts from the prepared builds' logs alone: rows from an earlier live run would mix in.
+        for path in output.iterdir():
+            if path.name not in PREPARED:
+                shutil.rmtree(path) if path.is_dir() else path.unlink()
         state = json.loads((args.live / "state.json").read_text())
         result = {"three-target-relay": three_target_relay, "lobby-and-busy": lobby_and_busy}[args.mode](state, output)
         passed(output, state["revision"], args.mode, result)

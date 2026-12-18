@@ -219,18 +219,19 @@ const handlers = {
     return exclusive(page, async () => {
       page.ready = false;
       const before = page.latest;
+      // Mark the old document, so only the reloaded one is started.
+      await page.evaluate('window.thrumBeforeReload = true');
       await page.run('Page.reload', { ignoreCache: false });
       // The new document may be slow to answer while it loads and compiles the game.
-      const end = performance.now() + 120000;
-      for (;;) {
-        await sleep(200);
+      await waitFor(async () => {
         try {
-          await start(page);
-          break;
-        } catch (error) {
-          if (performance.now() > end) throw error;
+          return await page.evaluate('!window.thrumBeforeReload');
+        } catch {
+          return false;
         }
-      }
+      }, 'the reloaded document', 120000);
+      await start(page);
+      pumpError = null;
       return { before, url: await page.evaluate('location.href') };
     });
   },
