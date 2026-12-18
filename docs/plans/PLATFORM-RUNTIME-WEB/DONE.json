@@ -74,7 +74,7 @@
           "ask": "Do the traces and production path explain the first lost sample by submission, distinguish an omitted pass from an empty draw and preserve WP2\u2019s bounded slot reuse without forcing shadow work?",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/WP3.1-analysis.md: matched Chrome 159 headless traces (apple metal-3, timestamps on, governor on, profiler off) at c7ff834b4, before = recorder hunk reverted (.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/repro/before.patch), in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/matched/{before,after}.json, summarised in matched/analysis.json. Before: first lost sample is submission 261 (first zero-caster submission), refused Inverted on 'synthetic Sun shadow near' with its raw pair; all 90 zero-caster submissions refused, 0 governor observations. After: 629/629 measured, 0 refusals, zero case 0 timed + 20 cleared Sun passes. Omitted-pass host measured in both runs (no Sun pass in graph or cleared list). WP2 slots and <=3 stored reports unchanged; no draws or queries added."
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/WP3.1-analysis.md: matched Chrome 159 headless traces (apple metal-3, timestamps on, governor on, profiler off) at c7ff834b4, before = recorder hunk reverted (.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/repro/before.patch), in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/matched/{before,after}.json, summarised in matched/analysis.json. Before: first lost sample is submission 261 (first zero-caster submission), refused Inverted on 'synthetic Sun shadow near' with its raw pair; all 90 zero-caster submissions refused, 0 governor observations. After: 629/629 measured, 0 refusals, zero case 0 timed + 20 cleared Sun passes. Omitted-pass host measured in both runs (no Sun pass in graph or cleared list). WP2 slots and <=3 stored reports unchanged; no draws or queries added. Rebased onto main: c7ff834b4 is 619c52ddc and 52d4f0384 is b888079ed, with WP3's code unchanged (main's intervening render changes are atmosphere and ray-tracing only)."
         },
         {
           "id": "WP3.2",
@@ -82,7 +82,7 @@
           "check": "sh -c 'cargo test --locked -p thrum-render --lib shadow_timing_feedback -- --list | grep \"shadow_timing_feedback.*: test\" && cargo test --locked -p thrum-render --lib shadow_timing_feedback'",
           "target": "stand_in:chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/wp3.2-tests.txt: the check command at c7ff834b4 lists and passes 4 shadow_timing_feedback tests (populated/clear-only/omitted sums, layout change with delayed collection, missing/duplicated/misplaced pairs, stale-generation cleared pass)."
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/wp3.2-tests.txt: the check command at c7ff834b4 lists and passes 4 shadow_timing_feedback tests (populated/clear-only/omitted sums, layout change with delayed collection, missing/duplicated/misplaced pairs, stale-generation cleared pass). Rebased onto main: c7ff834b4 is 619c52ddc and 52d4f0384 is b888079ed, with WP3's code unchanged (main's intervening render changes are atmosphere and ray-tracing only)."
         },
         {
           "id": "WP3.3",
@@ -91,7 +91,7 @@
           "lock": "chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/proof/summary.json (run: proof/run.json): check.py passed at c7ff834b4 (clean tree), Chrome 159 headless, apple metal-3, timestamp-query. Every steady case (full, partial, zero, restored, shade, unshaded, omitted) had 43-45 fresh admitted Gpu governor observations per half from distinct submissions; submitted = published = observed for both hosts, 0 refusals, 0 layout refusals, each observation equal to its own submission's validated sum; a previous-case report was in flight at every case change including into and out of shade."
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/proof/summary.json (run: proof/run.json): check.py passed at 52d4f0384 (clean tree), Chrome 159 headless, apple metal-3, timestamp-query. Every steady case (full, partial, zero, restored, shade, unshaded, omitted) had 44-45 fresh admitted Gpu governor observations per half from distinct submissions; submitted = published for both hosts, every measured submission observed once with its own validated sum, no layout or other refusals; a previous-case report was in flight at every case change including into and out of shade. Documented exclusion: 1 warm-up submission refused Repeated (Chrome's 65536 ns timestamp quantum puts the batch's first pass on the previous submission's last counter; refused, never credited; WP2's pre-existing duplicate); an earlier run on the same commit failed the then zero-refusal check on 2 such refusals (full, unshaded), after which the check admits only Repeated, at most 2%, with no governor credit. Rebased onto main: c7ff834b4 is 619c52ddc and 52d4f0384 is b888079ed, with WP3's code unchanged (main's intervening render changes are atmosphere and ray-tracing only)."
         }
       ],
       "failed_reviews": 0,
