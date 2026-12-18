@@ -223,7 +223,9 @@ geometry without writing hit shading of its own:
    data marks the instance reflected with the default mid-grey (`[0.5, 0.5, 0.5]`) reflection
    colour. Entities use their material's base colour (multiplied by any cooked row base-colour
    mean), and cooked placements use their material's base colour multiplied by the mean linear
-   colour of their base-colour texture.
+   colour of their base-colour texture. Bit 3 is the engine's own **moved bit**: it marks an entity whose
+   transform changed since the previous tick, and only the soft Sun's forward rays read it. A
+   contribution leaves it clear.
 5. **Fallback where rays cannot run:** If the device did not enable `ray-query`
    (`MissingRayQuery`), the recipe is `Portable` (`UnsupportedRecipe`), or any contribution in
    the scene lacks candidate preparation (`UnsupportedContribution`), `HitRadianceSelection`

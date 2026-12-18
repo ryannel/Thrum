@@ -24,6 +24,10 @@ pub(super) use hit_radiance::{HitRadianceState, TracedReflectionView};
 pub use normals::RayNormals;
 pub(super) use view::TracedView;
 const SHADOW_AND_AMBIENT: u8 = 0b11;
+/// Ray instance mask bit 3, set by the engine alone on an entity whose
+/// transform changed since the previous tick. The soft Sun's forward rays ask
+/// it whether a stored penumbra can still describe today's shadow.
+const RAY_MASK_MOVED: u8 = 0b1000;
 const MAX_IDENTITIES: u32 = 1 << 24;
 
 pub(super) async fn prepare(
@@ -385,11 +389,16 @@ impl SceneStructure {
                 let color = scene.entity_reflection_color(mesh, row.material());
                 table.push_instance(device, queue, color, mesh_structure.normals.as_ref());
             }
+            let moved = if row.current == row.previous {
+                0
+            } else {
+                RAY_MASK_MOVED
+            };
             *entry = Some(wgpu::TlasInstance::new(
                 &mesh_structure.blas,
                 transform(row, alpha),
                 slot,
-                entity_mask,
+                entity_mask | moved,
             ));
         }
         for (entry, placement) in placements.iter_mut().zip(contributed.drain(..)) {

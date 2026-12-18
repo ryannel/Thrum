@@ -2,6 +2,31 @@
 @group(1) @binding(20) var soft_values: texture_2d<f32>;
 @group(1) @binding(21) var soft_samples: texture_2d<u32>;
 
+// The engine's mask bit for an entity whose transform changed this tick.
+const RAY_MASK_MOVED: u32 = 8u;
+
+fn meets_moved(origin: vec3<f32>, direction: vec3<f32>) -> bool {
+    var query: ray_query;
+    rayQueryInitialize(&query, scene_structure, RayDesc(RAY_FLAG_FORCE_OPAQUE |
+        RAY_FLAG_TERMINATE_ON_FIRST_HIT, RAY_MASK_MOVED, 0.0, 1e30, origin, direction));
+    while rayQueryProceed(&query) {}
+    return rayQueryGetCommittedIntersection(&query).kind != RAY_QUERY_INTERSECTION_NONE;
+}
+
+// Whether the Sun's centre or a rim ray meets an entity that moved.
+fn sun_meets_moved(origin: vec3<f32>, direction: vec3<f32>) -> bool {
+    if meets_moved(origin, direction) { return true; }
+    let tangent = normalize(cross(direction, select(vec3(0.0, 1.0, 0.0),
+        vec3(1.0, 0.0, 0.0), abs(direction.y) > 0.9)));
+    let bitangent = cross(direction, tangent);
+    let rim = array(tangent, -tangent, bitangent, -bitangent);
+    let radius = tan(soft_frame.radius);
+    for (var sample = 0u; sample < soft_frame.rim_rays; sample++) {
+        if meets_moved(origin, normalize(direction + rim[sample] * radius)) { return true; }
+    }
+    return false;
+}
+
 // Counts the rim rays that reach the Sun on today's geometry.
 fn sun_rim_lit(origin: vec3<f32>, inside: vec3<f32>, normal: vec3<f32>,
     outward: vec3<f32>, direction: vec3<f32>, granted: bool) -> u32 {
@@ -101,14 +126,19 @@ fn sun_visibility(input: VertexOutput, receiver: ShadowReceiver) -> f32 {
             receiver.normal, outward, soft_frame.oldest_sun.xyz, granted) == agree) {
             return centre;
         }
-        // The history may still describe where a moving caster was. When
-        // today's centre and rim rays differ from it by more than one and a
-        // quarter of their steps (a quarter of the disc at four rim rays),
-        // they are the current shadow. A settled penumbra stays within that
-        // and keeps its smooth history.
+        // The history may still describe where a moving caster was. Where
+        // today's centre and rim rays, or the oldest retained disc's, meet an
+        // entity that moved, and today's share of the Sun differs from the
+        // history by more than one and a quarter of its steps (a quarter of
+        // the disc at four rim rays), the share is the current shadow. Still
+        // geometry keeps its smooth history, under a moving Sun too, and the
+        // terminator band keeps the pass's verdicts.
         let step = 1.0 / f32(rays + 1u);
         let fresh = (centre + f32(lit)) * step;
-        if abs(soft - fresh) > 1.25 * step { return fresh; }
+        if !band && abs(soft - fresh) > 1.25 * step && (sun_meets_moved(origin, direction) ||
+            (soft_frame.oldest_sun.w >= 0.0625 && sun_meets_moved(origin, soft_frame.oldest_sun.xyz))) {
+            return fresh;
+        }
     }
     return soft;
 }
