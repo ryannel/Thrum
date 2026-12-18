@@ -13,8 +13,12 @@ The [lake and hollow](../../CAPTURE.md#weather-passages) compare live
 water and heat exchange with controls, wind shifts shared with the waves,
 two seeds over water, a moving observer and both views of the launch. Match
 submitted extinction bounds and wake counts to the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies).
-Check moving detail against the low Sun and away from it. Follow a
-moving cloud shadow through the bank during formation and clearing.
+The [broken sky](DESIGN.md#heat-under-broken-cloud) now tests a moving
+cloud shadow, the ground's heat response and the lag before the island
+emerges. Keep the full solar input control with the same visible clouds.
+The evening take includes the onset. Check the morning in real time
+and at accelerated weather speed. Improve the repeated round profiles
+over the bank and retain the independent check on clearing time.
 Keep the comparison across days of wind travel. For the mapped wind
 shift, compare the measured transit at 15, 32 and 55 m with the visible
 retreat in both views. Keep the damp inflow control. The dawn walk and

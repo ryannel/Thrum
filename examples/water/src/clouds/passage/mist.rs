@@ -9,6 +9,9 @@ use thrum_cloud_model::{
 use thrum_clouds::{GroundConfig, Shade};
 use thrum_render::{atmosphere::Aerosol, extract::SourceTick};
 
+mod broken;
+use broken::Station;
+
 const NIGHT_START: f32 = 17.5;
 const SUNRISE_BEARING: f32 = 64.;
 
@@ -18,15 +21,17 @@ pub(super) struct Motion {
     lake: Arc<std::sync::Mutex<thrum_water_model::Map>>,
     launch: Option<crate::floating::Launch>,
     turn: Option<crate::shore::turn::Turn>,
+    meter: Option<Station>,
 }
 
 impl Motion {
-    fn new(shore: &mut crate::shore::WeatherShore) -> Self {
-        Self {
+    fn new(shore: &mut crate::shore::WeatherShore, take: Passage) -> Result<Self, WeatherError> {
+        Ok(Self {
             lake: Arc::clone(&shore.survey.map),
             launch: shore.launch.take(),
             turn: shore.local_wind.take(),
-        }
+            meter: Station::new(take)?,
+        })
     }
 
     fn wind(&mut self, endpoint: SourceTick, step: Duration) -> Option<([f64; 2], f64)> {
@@ -63,7 +68,7 @@ pub(super) struct Local {
 impl Local {
     pub(super) fn new(take: Passage) -> Result<Self, Box<dyn Error>> {
         let mut shore = crate::shore::weather_walk(Site::Lake, take)?;
-        let mut motion = Motion::new(&mut shore);
+        let mut motion = Motion::new(&mut shore, take)?;
         motion.wind(
             SourceTick {
                 epoch: 0,
@@ -81,6 +86,10 @@ impl Local {
             config,
             field,
         })
+    }
+
+    pub(super) fn radiation(&self) -> Option<thrum_cloud_model::GroundRadiation> {
+        self.motion.meter.as_ref()?.radiation()
     }
 
     pub(super) fn step(
@@ -106,7 +115,14 @@ impl Local {
             take.update_wind(state, &self.config.fog, wind)?;
         }
         let body = self.motion.sweep(take, tick, dt);
-        take.advance_mist(state, &self.config.fog, tick, dt, body)
+        take.advance_mist(
+            state,
+            &self.config.fog,
+            tick,
+            dt,
+            body,
+            self.motion.meter.as_mut(),
+        )
     }
 }
 
@@ -114,12 +130,23 @@ impl Passage {
     pub(super) fn surface_forcing(self, forcing: &mut super::Forcing) {
         use super::{IceFeed, Sounding, WindChange};
         match self.event {
-            Event::Hollow => {
+            Event::Hollow { broken } => {
                 forcing.parameters.coverage = 0.;
                 forcing.parameters.wind = [-0.62, 0.27];
                 forcing.air.temperature = 8.;
                 forcing.air.dew_point = if self.damp { 7.96 } else { 7.35 };
-                let deficit = if self.control { 0. } else { 6. };
+                if broken {
+                    forcing.parameters.coverage = 0.72;
+                    forcing.middle = Some(super::ElevatedLayer {
+                        altitude: 820.,
+                        depth: 1200.,
+                        deficit: 1.55,
+                        buoyancy: 0.0026,
+                        wind: [3.8, 1.3],
+                    });
+                }
+                // With broken cloud isolate only the change in shortwave heat.
+                let deficit = if !broken && self.control { 0. } else { 6. };
                 forcing.surface = Some((thrum_cloud_model::MistSurface::Ground(deficit), 1600.));
             }
             Event::Crossing | Event::Drift | Event::Mist => {
@@ -168,10 +195,14 @@ impl Passage {
         }
     }
 
+    fn broken_sky(self) -> bool {
+        matches!(self.event, Event::Hollow { broken: true })
+    }
+
     pub(crate) fn local_mist(self) -> bool {
         matches!(
             self.event,
-            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow
+            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow { .. }
         )
     }
 
@@ -255,6 +286,9 @@ impl Passage {
             };
             state.ground_mut().resolve_surface_air(0, surface)?;
         }
+        if let Some(mut sky) = Station::new(self)? {
+            return sky.advance(state, &ground, 0.);
+        }
         // Integrate the same cold pool when the observer joins later.
         // The crossing starts after five minutes over the warm lake.
         let mut seconds = 0.;
@@ -314,9 +348,14 @@ impl Passage {
         tick: u64,
         dt: f64,
         motion: Option<AirMotion>,
+        meter: Option<&mut Station>,
     ) -> Result<(), WeatherError> {
         let seconds = f64::from(self.start) + tick as f64 * f64::from(self.rate) / 60.;
-        state.step_day(tick, dt, self.elevation(seconds), ground)?;
+        if let Some(station) = meter {
+            station.step(state, ground, tick, dt)?;
+        } else {
+            state.step_day(tick, dt, self.elevation(seconds), ground)?;
+        }
         if let Some(body) = motion.filter(|_| !(self.crossing() && self.control)) {
             state.stir_air(body)?;
         }
@@ -325,10 +364,10 @@ impl Passage {
 
     pub(super) fn mist_scene(self, enabled: bool) -> Result<Scene, Box<dyn Error>> {
         let mut bank = crate::shore::weather_walk(Site::Lake, self)?;
-        let mut mover = Motion::new(&mut bank);
+        let mut mover = Motion::new(&mut bank, self)?;
         let shore = bank.survey;
         let mut scene = Scene {
-            game: if self.event == Event::Hollow {
+            game: if matches!(self.event, Event::Hollow { .. }) {
                 super::night::with_stars(shore.game, SUNRISE_BEARING + 90.)
             } else {
                 shore.game
@@ -370,8 +409,15 @@ impl Passage {
                 } else {
                     self.update_wind(&mut state, &model, wind)
                         .expect("incoming air");
-                    self.advance_mist(&mut state, &model, tick, step.as_secs_f64(), motion)
-                        .expect("local atmosphere");
+                    self.advance_mist(
+                        &mut state,
+                        &model,
+                        tick,
+                        step.as_secs_f64(),
+                        motion,
+                        mover.meter.as_mut(),
+                    )
+                    .expect("local atmosphere");
                 }
                 publish
                     .publish(Arc::new(state.clone()))

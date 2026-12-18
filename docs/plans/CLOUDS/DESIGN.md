@@ -4474,6 +4474,59 @@ those losses or gains. Individual columns vary.
 A closed water budget for the lake, carried precipitation, ice fog and
 spatially varying surface temperature remain outside this approximation.
 
+#### Heat under broken cloud
+
+A caller can give the ground absorbed sunshine and thermal losses in
+W/m² through `GroundRadiation`. Apply them for the elapsed weather
+interval after committing the wind. The reference loss is the outward
+flux at air temperature under a clear sky. Use the same temperature
+for the loss beneath the actual sky. The surface cools towards the
+fraction of its full night deficit given by
+
+```text
+(calm × sky loss − absorbed sunlight) / clear loss
+```
+
+Limit the fraction to one on the cold side. For a negative target
+the surface can reach air temperature before the step ends. Solve for
+that time in the exponential response, integrate exchange to it, then
+finish at air temperature. Extra heat cannot warm this surface above
+the incoming air. Overhead cloud can thus delay condensation at dusk
+and slow clearing after sunrise. The air and the cold surface retain
+the history when sunlight returns. Prescribed fog and the simpler
+elevation-driven cooling schedule keep their original inputs.
+
+The hollow uses one horizontal station at the lake datum. Take the
+liquid layer from the same headless weather state as the cloud view,
+every four seconds of weather. A late join replays the preceding
+steady forcing. Changing coverage in play changes the next reading.
+Each observation takes two cosine-weighted directions through the
+layer with 12 midpoints each. Average longwave loss over the last
+32 observations, or the available history if shorter. Compute clear
+[sky emissivity](https://gmd.copernicus.org/articles/15/8349/2022/)
+from air and dew point using Brutsaert's expression, and approximate
+the emission from cloud with the temperature at its base. Use grey
+absorption at half the visible optical depth, a closure for liquid
+drops about 10 μm in radius. An empty layer contributes no additional
+longwave flux.
+
+For sunshine use a separate ray towards the current Sun with 64
+midpoints in daylight. Use continuous supports before erosion, the
+liquid slab transmission from the cloud light model and a surface
+albedo of 0.2 with the [Haurwitz estimate](https://pvlib-python.readthedocs.io/en/latest/_modules/pvlib/clearsky.html)
+of clear horizontal irradiance. The control admits all of that
+clear-sky solar input with the same albedo. Both skies cast the same
+visible shadows. No image, exposure or camera feeds back into the
+heat balance. The work is independent of viewport and GPU quality.
+It scales with the number of parcels, and with simulated time before
+a late join. Keep one frame buffer for the observations.
+
+This isolates one [part of the radiation balance in fog](https://acp.copernicus.org/articles/17/10811/2017/).
+It omits terrain masking of the station, fog's own exchange of
+radiation, soil layers and a spatially varying surface heat budget.
+Direct light can change sharply as a gap crosses the bank. Heat and
+liquid water must still be continuous.
+
 #### Wind turning over water
 
 An active surface parcel tracks the difference between the displacement

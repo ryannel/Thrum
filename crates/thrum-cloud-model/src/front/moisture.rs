@@ -9,7 +9,7 @@ pub(crate) const KELVIN: f64 = 273.15;
 // Murphy and Koop (2005), equations 7 and 10. Pressure in Pa,
 // temperature in K. Use the same mixed phase as the rising water.
 // At the coldest legal cap use the lower end of the ice fit.
-fn vapour(t: f64) -> f64 {
+pub(crate) fn vapour(t: f64) -> f64 {
     let t = t.max(110.);
     let ln = t.ln();
     let ice = (9.550_426 - 5723.265 / t + 3.530_68 * ln - 0.007_283_32 * t).exp();

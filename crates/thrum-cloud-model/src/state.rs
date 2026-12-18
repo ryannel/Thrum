@@ -268,6 +268,24 @@ impl State {
         Ok(())
     }
 
+    /// Apply a measured or modelled surface energy balance over the elapsed
+    /// solar time. Call after [Self::step] in place of [Self::advance_ground_cooling].
+    /// The ground stores the cold deficit. Additional heat after it reaches
+    /// zero leaves that surface at the temperature of the incoming air.
+    ///
+    /// # Errors
+    /// Rejects negative or nonfinite time, a nonpositive reference loss,
+    /// negative absorbed sunlight and nonfinite balances without committing.
+    pub fn advance_ground_radiation(
+        &mut self,
+        ground: &crate::Ground,
+        solar_seconds: f64,
+        flux: crate::GroundRadiation,
+    ) -> Result<(), Error> {
+        self.ground
+            .radiation(ground, solar_seconds, self.parameters.wind, flux)
+    }
+
     /// Last committed weather tick.
     pub fn tick(&self) -> u64 {
         self.tick

@@ -42,8 +42,8 @@ pub use front::{
     IceSpread, Inversion, Marine, MixedLayer, Overrun, Parcel, Ridge, RidgeLayer, Sounding,
 };
 pub use ground::{
-    Affinity, Fog, Ground, GroundProfile, GroundState, MistPatch, MistSample, MistSurface, Surface,
-    SurfacePoint,
+    Affinity, Fog, Ground, GroundProfile, GroundRadiation, GroundState, MistPatch, MistSample,
+    MistSurface, Surface, SurfacePoint,
 };
 pub use library::{HashedShapes, PlacedLibrary, PlacedSlab, ShapeSource};
 pub use medium::{Coefficients, Handover, Light};

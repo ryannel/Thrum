@@ -164,6 +164,19 @@ class WeatherTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'incomplete surface survey'):
             mist_profile(data, {}, 3)
 
+    def test_changing_sunlight_crosses_the_thermal_loss_on_the_survey_clock(self):
+        air = dict(liquid_g_m3=0.16, uploaded_wakes=0, tau_50m=0.5)
+        data = [dict(tick=12 * i, wind_m_s=[-0.6, 0.27], mist=dict(air, radiation=dict(
+            reference_w_m2=80., longwave_w_m2=70., absorbed_w_m2=solar)))
+            for i, solar in enumerate([69., 70., 89., 48., 66., 78.])]
+        result = mist_profile(data, {}, 3)
+        self.assertEqual(result['cues'], [[8, 'Net gain'], [12, 'Net loss'], [20, 'Net gain']])
+        self.assertEqual(result['sun'], 89.)
+        for bad in [None, {}, dict(data[0]['mist']['radiation'], absorbed_w_m2=-1.)]:
+            data[1]['mist']['radiation'] = bad
+            with self.assertRaisesRegex(ValueError, 'surface radiation'):
+                mist_profile(data, {}, 3)
+
     def test_review_uses_matching_frames_and_escapes_the_scene_record(self):
         self.take.update(commit='1256789abc', fps=20, extent=[960, 540], quality='high')
         station = dict(direct_fraction=1, local=[0, 0, 0.3], point_m=[0, 17, 0],

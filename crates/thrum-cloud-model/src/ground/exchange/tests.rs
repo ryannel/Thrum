@@ -298,3 +298,116 @@ fn a_wake_evaporates_more_liquid_in_drier_air() {
     assert!(dry.clearing_fraction < damp.clearing_fraction);
     assert!(dry.retained(0.35) < damp.retained(0.35));
 }
+
+#[test]
+fn cloud_and_sun_change_the_heat_budget_before_the_air_clears() {
+    use crate::GroundRadiation;
+    let ground = layer();
+    let air = inflow(9., 8.4);
+    let initial = || {
+        let mut state = breeze(0.65, 0.);
+        state
+            .ground_mut()
+            .set_surface_air(&ground, 0, air, MistSurface::Ground(5.), 1600.)
+            .unwrap();
+        state
+    };
+    let night = GroundRadiation::low_cloud(air, 400., 0., 0.).unwrap();
+    let overcast = GroundRadiation::low_cloud(air, 400., 1., 0.).unwrap();
+    let mut cold = initial();
+    let mut covered = initial();
+    cold.advance_ground_radiation(&ground, 21600., night)
+        .unwrap();
+    covered
+        .advance_ground_radiation(&ground, 21600., overcast)
+        .unwrap();
+    assert!(cold.ground().cooling() > 0.99);
+    assert!(covered.ground().cooling() < 0.3);
+    assert!(measure(&cold) > 0.00025);
+    assert!(measure(&covered) < measure(&cold) * 0.1);
+    let sun = GroundRadiation {
+        absorbed_sun: 2. * night.clear_loss,
+        ..night
+    };
+    let shade = GroundRadiation {
+        absorbed_sun: 0.5 * night.clear_loss,
+        ..night
+    };
+    let mut lit = cold.clone();
+    lit.advance_ground_radiation(&ground, 620., sun).unwrap();
+    assert_eq!(lit.ground().cooling(), 0.);
+    assert!(measure(&lit) > 0., "the air takes time to warm");
+    let mut dim = cold.clone();
+    dim.advance_ground_radiation(&ground, 620., shade).unwrap();
+    assert!(dim.ground().cooling() > 0.5);
+    assert!(measure(&dim) > measure(&lit));
+    // At this irradiance the target is exactly -1. Cross zero
+    // inside a two-second interval, then rejoin the long step.
+    let before = 840. * cold.ground().cooling().ln_1p() - 1.;
+    for hz in [30_u32, 60, 120] {
+        let mut stepped = cold.clone();
+        stepped
+            .advance_ground_radiation(&ground, before, sun)
+            .unwrap();
+        for _ in 0..2 * hz {
+            stepped
+                .advance_ground_radiation(&ground, 1. / f64::from(hz), sun)
+                .unwrap();
+        }
+        stepped
+            .advance_ground_radiation(&ground, 618. - before, sun)
+            .unwrap();
+        assert!((measure(&stepped) - measure(&lit)).abs() < 1e-10);
+        let temperature = |s: &State| s.ground().surface_air(0).unwrap().temperature;
+        assert!((temperature(&stepped) - temperature(&lit)).abs() < 1e-8);
+    }
+    lit.advance_ground_radiation(&ground, 3600., sun).unwrap();
+    assert_eq!(measure(&lit), 0.);
+}
+
+#[test]
+fn rejected_radiation_leaves_the_air_and_cold_reservoir_alone() {
+    use crate::GroundRadiation;
+    let ground = layer();
+    let mut state = breeze(0.65, 0.);
+    let valid = GroundRadiation {
+        clear_loss: 72.,
+        sky_loss: 43.,
+        absorbed_sun: 0.,
+    };
+    state
+        .advance_ground_radiation(&ground, 600., valid)
+        .unwrap();
+    let original = state.clone();
+    for (dt, bad) in [
+        (-1., valid),
+        (f64::NAN, valid),
+        (
+            10.,
+            GroundRadiation {
+                clear_loss: 0.,
+                ..valid
+            },
+        ),
+        (
+            10.,
+            GroundRadiation {
+                sky_loss: f64::NAN,
+                ..valid
+            },
+        ),
+        (
+            10.,
+            GroundRadiation {
+                absorbed_sun: -1.,
+                ..valid
+            },
+        ),
+    ] {
+        assert_eq!(
+            state.advance_ground_radiation(&ground, dt, bad),
+            Err(Error::Invalid)
+        );
+        assert_eq!(state, original);
+    }
+}

@@ -546,7 +546,9 @@ thrum-cloud-model	ground::exchange::patch::tests::water_controls_the_source_whil
 thrum-cloud-model	ground::exchange::tests::a_long_night_and_morning_keep_the_same_energy_and_condensate_at_different_step_sizes	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::a_rejected_exchange_preserves_the_parcel_and_the_committed_tick	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::a_wake_evaporates_more_liquid_in_drier_air	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::cloud_and_sun_change_the_heat_budget_before_the_air_clears	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::condensation_and_evaporation_return_the_missing_vapour_and_latent_heat	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::rejected_radiation_leaves_the_air_and_cold_reservoir_alone	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::rising_mist_spreads_the_same_water_over_a_deeper_layer	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::steam_forms_from_a_warm_surface_and_drifts_away_under_drier_air	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::the_cold_pool_needs_a_clear_calm_night_and_evaporates_after_sunrise	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
@@ -3001,6 +3003,8 @@ v1-game::view_volume_sky_gpu	metal_medium_corrects_sky_and_sun_and_attenuates_ad
 v1-game::view_volume_sky_gpu	metal_sky_applies_the_sampled_terminal_pair_exactly_once	device	feature:v1-game:draw-probe,creation-counters,thrum-render/creation-counters, workspace	examples/v1-game/tests/view_volume/view_volume_sky_gpu.rs
 v1-game::wet_provider_gpu	registered_dry_wetness_preserves_default_game_pixels	device	workspace	examples/v1-game/tests/wet_provider_gpu.rs
 water-scene	channel::tests::chart_connects_the_authored_island	cpu	workspace	examples/water/src/channel.rs
+water-scene	clouds::passage::mist::broken::tests::overhead_parcels_disperse_in_live_weather_and_the_sky_opens	cpu	workspace	examples/water/src/clouds/passage/mist/broken/tests.rs
+water-scene	clouds::passage::mist::broken::tests::the_sun_and_thermal_window_match_after_a_late_join	cpu	workspace	examples/water/src/clouds/passage/mist/broken/tests.rs
 water-scene	clouds::passage::tests::a_change_of_wind_advects_both_trials_but_only_the_drier_air_clears_the_lake	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::closing_reaches_rain_after_ice_and_the_dry_subcloud_layer_only_changes_the_fall	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::coarse_extinction_distinguishes_air_ice_and_rain_without_mutating_the_field	cpu	workspace	examples/water/src/clouds/passage/tests.rs

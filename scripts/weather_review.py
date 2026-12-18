@@ -119,26 +119,40 @@ def mist_profile(samples, forcing, step):
         tick = change['tick']
         if tick <= samples[-1]['tick']:
             markers.append([tick // step, 'Wind turns'])
+    thermal = any(line['mist'].get('radiation') is not None for line in samples)
+    sun = 0. if thermal else None
     last = None
     for line in samples:
         air = line['mist']
+        gain = None
+        if thermal:
+            flux = air.get('radiation')
+            if not isinstance(flux, dict) or not all(
+                isinstance(flux.get(k), (int, float)) and math.isfinite(flux[k])
+                for k in ('reference_w_m2', 'longwave_w_m2', 'absorbed_w_m2')
+            ) or flux['reference_w_m2'] <= 0 or flux['absorbed_w_m2'] < 0:
+                raise ValueError('incomplete or invalid surface radiation')
+            sun = max(sun, flux['absorbed_w_m2'])
+            gain = flux['absorbed_w_m2'] > flux['longwave_w_m2']
         wet = air['liquid_g_m3'] > 0
         stirred = air['uploaded_wakes'] > 0
         if last is not None:
             if wet != last[0]:
                 markers.append([line['tick'] // step, 'Mist forms' if wet else 'Evaporates'])
+            if gain != last[2]:
+                markers.append([line['tick'] // step, 'Net gain' if gain else 'Net loss'])
             if stirred != last[1]:
                 markers.append([line['tick'] // step, 'Wake enters' if stirred else 'Wake clears'])
         readings.append(dict(air, wind_m_s=line['wind_m_s'],
                              through=math.exp(-air['tau_50m'])))
-        last = wet, stirred
+        last = wet, stirred, gain
     section = lake_line(samples, step, markers)
     if section:
         # Keep the instrument readings compact while scrubbing the full line.
         for reading in readings:
             reading['transect'] = {k: v for k, v in reading['transect'].items()
                                    if k != 'liquid_mg_m3'}
-    return dict(data=readings, cues=sorted(markers), section=section,
+    return dict(data=readings, cues=sorted(markers), section=section, sun=sun,
                 water=max(v['liquid_g_m3'] for v in readings),
                 wakes=max(v['uploaded_wakes'] for v in readings))
 

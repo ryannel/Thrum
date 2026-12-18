@@ -335,7 +335,7 @@ lasts 150 seconds at 60×. Use `streets.solar.at8400.rate1` for a play-speed
 look at stars behind the moving clouds.
 
 The local mist comparisons share the same shore, air and fixed clock.
-Select them with `scripts/weather_battery.py --event mist --event hollow --event crossing`
+Select them with `scripts/weather_battery.py --event mist --event hollow --event crossing --event drift`
 and a fresh output directory. Take the 22-second `mist` view from a clear
 lake at 8× and use `mist.control` with the water at air temperature.
 Use `mist.at300.rate1` for motion at the settled temperature and
@@ -349,6 +349,15 @@ Use `hollow.at47000.walk` for the climb from the shore at normal speed.
 All starts integrate the previous heat exchange. Use
 `hollow.damp.at1200` for an evening starting closer to saturation.
 The other bank at `hollow.across.at44100` gives side light at dawn.
+
+With low clouds, `hollow.damp.broken.at420` starts before the first
+droplets form. Run `hollow.broken.across.at47160` for 24 seconds to
+see a cloud cross the Sun and the bank clear. Add `.control` to admit
+full solar heat to the surface while keeping the same visible sky and
+longwave exchange. In **Surface mist**, blue is absorbed sunlight in
+W/m² for these views. The survey marks net gains and losses against
+thermal emission at air temperature. Use
+`hollow.broken.across.at47736.rate1` for 52 seconds at normal speed.
 
 For a wind shift, run `drift` and `drift.control` for 46 seconds.
 `drift.across` and `drift.across.control` watch the same change

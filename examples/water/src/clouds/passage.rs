@@ -34,7 +34,7 @@ enum Event {
     Crossing,
     Drift,
     Mist,
-    Hollow,
+    Hollow { broken: bool },
     Streets,
     Clear,
     Overcast,
@@ -77,7 +77,7 @@ impl FromStr for Passage {
             Some("crossing") => Event::Crossing,
             Some("drift") => Event::Drift,
             Some("mist") => Event::Mist,
-            Some("hollow") => Event::Hollow,
+            Some("hollow") => Event::Hollow { broken: false },
             Some("streets") => Event::Streets,
             Some("clear") => Event::Clear,
             Some("overcast") => Event::Overcast,
@@ -92,10 +92,16 @@ impl FromStr for Passage {
                 "control" if !control => control = true,
                 "walk" if observer == Observer::Fixed => observer = Observer::Trail,
                 "solar" if !solar => solar = true,
-                "damp" if event == Event::Hollow && !damp => damp = true,
+                "broken" if matches!(event, Event::Hollow { broken: false }) => {
+                    event = Event::Hollow { broken: true };
+                }
+                "damp" if matches!(event, Event::Hollow { .. }) && !damp => damp = true,
                 "across"
                     if observer == Observer::Fixed
-                        && matches!(event, Event::Hollow | Event::Crossing | Event::Drift) =>
+                        && matches!(
+                            event,
+                            Event::Hollow { .. } | Event::Crossing | Event::Drift
+                        ) =>
                 {
                     observer = Observer::Across;
                 }
@@ -122,7 +128,7 @@ impl FromStr for Passage {
             control,
             observer,
             damp,
-            solar: solar || matches!(event, Event::Hollow),
+            solar: solar || matches!(event, Event::Hollow { .. }),
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
             rate: rate.unwrap_or(
@@ -213,7 +219,7 @@ impl Passage {
             Event::Closing => 21600,
             Event::Crossing => 16,
             Event::Drift => 46,
-            Event::Hollow => 54000,
+            Event::Hollow { .. } => 54000,
             Event::Lifting => 7200,
             Event::Ridge { .. } => 2700,
             // The moving Sun observation continues for an extra
@@ -228,7 +234,7 @@ impl Passage {
             Event::Crossing
             | Event::Drift
             | Event::Mist
-            | Event::Hollow
+            | Event::Hollow { .. }
             | Event::Tower
             | Event::Lifting => Some(Site::Lake),
             Event::Squall
@@ -362,7 +368,7 @@ impl Passage {
                     supply: 29500.,
                 });
             }
-            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow => {
+            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow { .. } => {
                 self.surface_forcing(&mut forcing);
             }
             Event::Lifting => {
@@ -451,10 +457,7 @@ impl Passage {
         self.weather_over(None)
     }
 
-    fn weather_over(
-        self,
-        surface: Option<&thrum_cloud_model::Surface>,
-    ) -> Result<(Front, State), thrum_cloud_model::Error> {
+    fn front(self) -> Result<Front, thrum_cloud_model::Error> {
         let forcing = self.forcing();
         let mut source = if let Some(mut pool) = forcing.pool {
             pool.origin[0] -= forcing.station[0];
@@ -493,6 +496,15 @@ impl Passage {
         if let Some(layer) = forcing.middle {
             source = source.with_elevated_layer(layer)?;
         }
+        Ok(source)
+    }
+
+    fn weather_over(
+        self,
+        surface: Option<&thrum_cloud_model::Surface>,
+    ) -> Result<(Front, State), thrum_cloud_model::Error> {
+        let forcing = self.forcing();
+        let source = self.front()?;
         let age = if matches!(self.event, Event::Crossing | Event::Drift) {
             300.
         } else {
@@ -513,12 +525,15 @@ impl Passage {
     const COAST_AZIMUTH: f32 = 82.;
     const NOON: f32 = Self::COAST_AZIMUTH - 90.;
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "bounded view angles and solar orbit"
-    )]
-    pub(crate) fn view(self, eye: [f32; 3], elapsed: f64, tick: u64, sky: &mut Sky) {
-        let (bearing, pitch, sun, azimuth, hour) = match self.event {
+    /// Local solar hour at the beginning of the weather clock, before
+    /// any late join. Fixed lights have no time of day to advance.
+    #[must_use]
+    pub fn solar_epoch(self) -> Option<f32> {
+        self.solar.then(|| self.lookout().4)
+    }
+
+    fn lookout(self) -> (f32, f32, f32, f32, f32) {
+        match self.event {
             Event::Tower => (51.0, 18.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
             Event::Veil { .. } => (55.0, 24.0, 15.0, 67.0, 16.9),
@@ -526,11 +541,19 @@ impl Passage {
             Event::Closing => (55., 17., 23., 68., 9.2),
             Event::Ridge { .. } => (19., 17., 22., -18., 15.75),
             Event::Lifting => (60., 6., 11., 110., 5.75),
-            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow => self.mist_view(),
+            Event::Crossing | Event::Drift | Event::Mist | Event::Hollow { .. } => self.mist_view(),
             Event::Streets | Event::Overcast | Event::Clear => {
                 (28., 18., 18., Self::COAST_AZIMUTH, 17.43)
             }
-        };
+        }
+    }
+
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded view angles and solar orbit"
+    )]
+    pub(crate) fn view(self, eye: [f32; 3], elapsed: f64, tick: u64, sky: &mut Sky) {
+        let (bearing, pitch, sun, azimuth, hour) = self.lookout();
         let (pan, tilt) = if self.walking() {
             let ease = |at: f64, over: f64| {
                 let t = ((elapsed - at) / over).clamp(0.0, 1.0) as f32;
@@ -547,7 +570,7 @@ impl Passage {
                 (-35. * cap + 32. * wave, -13. * cap + 11. * wave)
             } else if self.inlet() {
                 (75. * turn, -7. * turn)
-            } else if self.event == Event::Hollow {
+            } else if matches!(self.event, Event::Hollow { .. }) {
                 // From above the bank, look down its length and back
                 // into the sunlit hollow on the return to the water.
                 (-55. * turn, -13. * turn)

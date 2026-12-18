@@ -1,8 +1,10 @@
 use crate::{Density, Error, Field, State, smooth, unit};
 
 mod exchange;
+mod radiation;
 mod rolling;
 pub use exchange::{MistPatch, MistSample, MistSurface};
+pub use radiation::GroundRadiation;
 
 /// One game-supplied surface node. Water below ground is dry land.
 #[derive(Clone, Copy, Debug)]
@@ -289,6 +291,11 @@ pub struct Ground {
 }
 
 impl Ground {
+    fn calm(&self, wind: [f64; 2]) -> f64 {
+        let [start, end] = self.profile.calm;
+        1. - smooth((wind[0].hypot(wind[1]) - start) / (end - start))
+    }
+
     /// Validate a fog table and its profile.
     /// # Errors
     /// Rejects invalid coefficients, extents and response times.
@@ -685,8 +692,7 @@ impl GroundState {
     pub(crate) fn day(&mut self, ground: &Ground, dt: f64, sun: f64, state: crate::Parameters) {
         let p = ground.profile;
         let night = 1.0 - smooth((sun - p.twilight[0]) / (p.twilight[1] - p.twilight[0]));
-        let calm = 1.0
-            - smooth((state.wind[0].hypot(state.wind[1]) - p.calm[0]) / (p.calm[1] - p.calm[0]));
+        let calm = ground.calm(state.wind);
         // A closed sky removes this radiative source even at saturated
         // moisture; residual cooling would otherwise form fog under overcast.
         let target = night * (1.0 - state.coverage) * calm;

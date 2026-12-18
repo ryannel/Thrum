@@ -36,6 +36,9 @@ fn describe(take: Passage) -> Value {
             "height_m":s.height,"width_m":s.width,"length_m":s.length,"level_m":s.level,
             "supply_m":s.supply})),
     });
+    if let Some(hour) = take.solar_epoch() {
+        observation["solar_epoch_h"] = json!(hour);
+    }
     if let Some((source, fetch)) = f.surface {
         use thrum_cloud_model::MistSurface;
         observation["surface"] = match source {
@@ -195,6 +198,13 @@ impl<'a> Air<'a> {
             "eye":self.column(eye,eye,sun)?,"shoulder":self.column(shoulder,eye,sun)?,"near":self.column(near,eye,sun)?,"far":self.column(far,eye,sun)?});
         if let Some((ground, field)) = trail.mist() {
             reading["mist"] = mist(ground, field, weather, eye, camera.target.map(f64::from));
+            if let Some(flux) = trail.ground_radiation() {
+                reading["mist"]["radiation"] = json!({
+                    "reference_w_m2":flux.clear_loss,
+                    "longwave_w_m2":flux.sky_loss,
+                    "absorbed_w_m2":flux.absorbed_sun,
+                });
+            }
         }
         Ok(reading)
     }
@@ -313,6 +323,10 @@ fn catalogue() -> Result<()> {
                 "hollow" => &[
                     ("dusk", "", 90),
                     ("damp", ".damp.at1200", 43),
+                    ("evening", ".damp.broken.at420", 46),
+                    ("shadowed", ".broken.across.at47160", 24),
+                    ("unshaded", ".broken.across.at47160.control", 24),
+                    ("opening", ".broken.across.at47736.rate1", 52),
                     ("across", ".across.at44100", 115),
                     ("night", ".at7200", 100),
                     ("dawn", ".at43200", 150),

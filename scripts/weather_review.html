@@ -126,7 +126,7 @@ main { padding:14px 14px 35px }
     <small id="season"></small>
   </div>
   <div class="instruments">
-    <div class="measure"><small>Weather time</small><b id="age"></b></div>
+    <div class="measure"><small>Elapsed weather</small><b id="age"></b></div>
     <div class="measure"><small>Sun angle</small><b id="elevation"></b></div>
     <div class="measure"><small>Direct Sun</small><b class="sun" id="beam"></b></div>
     <div class="measure"><small>Through to eye</small><b class="sea" id="air"></b></div>
@@ -187,6 +187,7 @@ const shows = {
  overcast: ['Uniform overcast', 'Follow the ground and water under a closed deck with no convective cells.', 'Overcast']
 };
 const labels = {fixed:'Fixed view',solar:'Moving Sun',walk:'Walk at 1×',night:'Moonless walk',control:'Control',seed:'Second seed',
+ shadowed:'Passing shade', unshaded:'Full solar heat', evening:'Broken cloud at dusk', opening:'Sun returns at 1×',
  damp:'Damp evening', across:'Side light', roll:'Drifting at 1×', dusk:'Cooling at dusk', dawn:'First light', rough:'Rough ice', 'cold-dawn':'Dawn without heat', layers:'Second moist layer', shade:'Shadow at 1×', shadow:'Rain over summit'};
 const videos = [...document.querySelectorAll('video')];
 const captions = [...document.querySelectorAll('figcaption')];
@@ -205,6 +206,11 @@ const label = s => {
 };
 const speed = () => Number($('speed').value);
 let shot, comparison, frame, active = [], running = false, revision = 0, animation;
+
+function weatherClock(age) {
+  const hour = shot.forcing.solar_epoch_h;
+  return clock(hour == null ? age : (Math.round(hour * 3600) + age) % 86400);
+}
 
 function clock(seconds, hours = true) {
   const part = n => String(Math.floor(n)).padStart(2, '0');
@@ -229,7 +235,6 @@ function loadEvent(event, view = 'fixed', mode = 'both') {
   if (available[0].mist) $('sensor').value = '7';
   else if (atSurface()) $('sensor').value = '3';
   $('title').textContent = shows[event][0];
-  $('guide').textContent = shows[event][1];
   menu('take', available.map(s => [s.passage, label(s)]),
        available.find(s => s.view === view)?.passage);
   choose(mode);
@@ -239,6 +244,10 @@ function loadEvent(event, view = 'fixed', mode = 'both') {
 // A steady or moving Sun can also be compared across all three coastal references.
 function choose(mode, start = 0) {
   shot = shots.find(s => s.passage === $('take').value);
+  $('guide').textContent = shot.mist?.sun == null ? shows[shot.event][1]
+    : shot.view === 'evening' ? 'Look for the low mist collecting in the hollow while the clouds keep some heat in.'
+    : shot.view === 'opening' ? 'Watch the light return across the lake at walking speed. The bank takes time to warm.'
+    : 'Compare Passing shade with Full solar heat. Both show the same sky. Only the energy reaching the ground changes. Watch the island after the sunlight returns.';
   const choices = [['both', 'Metal + Chrome'], ['metal', 'Metal'], ['chrome', 'Chrome']];
   const refs = ['streets', 'clear', 'overcast'];
   const candidates = new Map();
@@ -309,8 +318,9 @@ function loadMovies(start) {
   });
   $('source').textContent = label(shot);
   $('season').textContent = shot.forcing.rate + '× weather · seed ' + shot.forcing.seed + ' · ' + shot.quality;
-  $('begin').textContent = clock(shot.rows[0][1]);
-  $('end').textContent = clock(shot.rows.at(-1)[1]);
+  $('age').previousElementSibling.textContent = shot.forcing.solar_epoch_h == null ? 'Elapsed weather' : 'Solar time';
+  $('begin').textContent = weatherClock(shot.rows[0][1]);
+  $('end').textContent = weatherClock(shot.rows.at(-1)[1]);
   $('conditions').textContent = JSON.stringify(comparison ?
     [shot.forcing, comparison.forcing] : shot.forcing, null, 2);
   cues();
@@ -424,21 +434,26 @@ function profiles() {
 }
 
 const atSurface = () => $('sensor').value === '7';
-let waterScale = 1, wakeScale = 1;
+let waterScale = 1, blueScale = 1;
 
 function cues() {
   $('transitions').replaceChildren();
   const surface = atSurface();
-  const names = surface ? ['Liquid · g/m³', 'Through 50 m', 'Wake samples', 'Air', 'Wind']
+  const thermal = surface && shot.mist.sun != null;
+  const names = thermal ? ['Liquid · g/m³', 'Through 50 m', 'Sun absorbed', 'Air', 'Net radiation']
+    : surface ? ['Liquid · g/m³', 'Through 50 m', 'Wake samples', 'Air', 'Wind']
     : ['Direct Sun', 'Through to eye', 'Rain index', 'Liquid base', 'Ice base'];
   ['beam','air','rain','water','ice'].forEach((id, i) => $(id).previousElementSibling.textContent = names[i]);
-  $('chart').setAttribute('aria-label', (surface ? 'Suspended water, transmission and wakes.' : 'Cloud transmission and rain.') + ' Select a time to seek the recordings.');
+  $('chart').setAttribute('aria-label', (thermal ? 'Suspended water, transmission and absorbed sunlight.' : surface ? 'Suspended water, transmission and wakes.' : 'Cloud transmission and rain.') + ' Select a time to seek the recordings.');
   if (surface) {
     waterScale = Math.max(shot.mist.water, comparison?.mist.water || 0, .001);
-    wakeScale = Math.max(shot.mist.wakes, comparison?.mist.wakes || 0);
+    blueScale = thermal ? Math.ceil(Math.max(shot.mist.sun, comparison?.mist.sun || 0))
+      : Math.max(shot.mist.wakes, comparison?.mist.wakes || 0);
     $('note').textContent = 'Amber shows mean suspended water up to ' + waterScale.toFixed(3) + ' g/m³. '
       + 'Teal shows the fraction of light passing through mist alone over 50 m along the centre of the view. '
-      + (wakeScale ? 'Blue counts active wake samples sent to the GPU, up to ' + wakeScale + '. ' : '')
+      + (thermal ? (blueScale ? 'Blue shows sunlight absorbed at the ground, up to ' + blueScale + ' W/m². ' : '')
+        + 'Net radiation subtracts longwave heat loss at air temperature. '
+        : blueScale ? 'Blue counts active wake samples sent to the GPU, up to ' + blueScale + '. ' : '')
       + 'Markers follow the survey clock.' + (comparison ? ' Dashed lines show the comparison.' : '');
     for (const [n,name] of shot.mist.cues) marker(n, name, 'transitions');
     return;
@@ -469,15 +484,21 @@ function render(n) {
   // A 15 Hz sequence can have a shortened final survey interval.
   if (shot.rows.at(-1)[0] - tick < Math.abs(shot.rows[index][0] - tick)) index = shot.rows.length - 1;
   const row = shot.rows[index], column = row[atSurface() ? 3 : Number($('sensor').value)];
-  $('age').textContent = clock(shot.rows[0][1] + n * shot.forcing.rate / shot.fps);
+  $('age').textContent = weatherClock(shot.rows[0][1] + n * shot.forcing.rate / shot.fps);
   $('elevation').textContent = row[2].toFixed(1) + '°';
   if (atSurface()) {
     const m = shot.mist.data[index];
     $('beam').textContent = m.liquid_g_m3.toFixed(3);
     $('air').textContent = percent(m.through);
-    $('rain').textContent = shot.fronts[active[0].target][n][8];
     $('water').textContent = m.temperature_c.toFixed(1) + ' °C';
-    $('ice').textContent = Math.hypot(...m.wind_m_s).toFixed(1) + ' m/s';
+    if (m.radiation) {
+      const sun = m.radiation.absorbed_w_m2;
+      $('rain').textContent = sun.toFixed(1) + ' W/m²';
+      $('ice').textContent = (sun - m.radiation.longwave_w_m2).toFixed(1) + ' W/m²';
+    } else {
+      $('rain').textContent = shot.fronts[active[0].target][n][8];
+      $('ice').textContent = Math.hypot(...m.wind_m_s).toFixed(1) + ' m/s';
+    }
   } else {
     $('beam').textContent = percent(column[0]);
     $('air').textContent = percent(column[3]);
@@ -527,7 +548,7 @@ function draw() {
   }
   const slot = Number($('sensor').value);
   for (const [j, color] of [[3, '#8cdad1'], [1, '#75c3f1'], [0, '#ffca76']]) {
-    if (slot === 7 && j === 1 && !wakeScale) continue;
+    if (slot === 7 && j === 1 && !blueScale) continue;
     for (const s of [shot, comparison].filter(Boolean)) {
       ctx.beginPath();
       ctx.strokeStyle = color;
@@ -539,7 +560,9 @@ function draw() {
         let value;
         if (slot === 7) {
           const m = s.mist.data[i];
-          value = j === 0 ? m.liquid_g_m3 / waterScale : j === 1 ? m.uploaded_wakes / wakeScale : m.through;
+          const blue = shot.mist.sun == null ? m.uploaded_wakes : m.radiation?.absorbed_w_m2;
+          value = j === 0 ? m.liquid_g_m3 / waterScale : j === 1
+            ? (blue == null ? null : blue / blueScale) : m.through;
         } else value = sample[slot][j];
         if (value == null) {
           start = true;

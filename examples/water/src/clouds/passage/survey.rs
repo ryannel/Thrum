@@ -93,6 +93,12 @@ impl Survey {
         }
     }
 
+    /// Last thermal input to the local station, independent of the camera.
+    #[must_use]
+    pub fn ground_radiation(&self) -> Option<thrum_cloud_model::GroundRadiation> {
+        self.local.as_ref()?.radiation()
+    }
+
     /// The local bank and its matching seeded density field, if any.
     #[must_use]
     pub fn mist(&self) -> Option<(&thrum_clouds::GroundConfig, &thrum_cloud_model::Field)> {

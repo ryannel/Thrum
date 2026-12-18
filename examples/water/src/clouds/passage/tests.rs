@@ -22,6 +22,8 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
         "winds.rough",
         "veil.rough.rough",
         "ridge.layers.layers",
+        "drift.broken",
+        "hollow.broken.broken",
     ] {
         assert!(s.parse::<Passage>().is_err(), "{s}");
     }
@@ -63,7 +65,7 @@ fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
         last = swept;
         first.get_or_insert(swept);
         for (case, model) in [(take, &mut state), (control, &mut undisturbed)] {
-            case.advance_mist(model, &surface, tick, dt, Some(swept))
+            case.advance_mist(model, &surface, tick, dt, Some(swept), None)
                 .unwrap();
         }
     }
@@ -98,7 +100,7 @@ fn the_lake_and_hollow_do_not_need_a_fog_timeline() {
         let mut playback = at(path);
         let ground = take.mist_ground().unwrap();
         for tick in 1..=n {
-            take.advance_mist(&mut playback, &ground, tick, 1. / 60., None)
+            take.advance_mist(&mut playback, &ground, tick, 1. / 60., None, None)
                 .unwrap();
         }
         let seek = at(dest);
@@ -544,6 +546,8 @@ fn the_coast_runs_into_night_around_a_single_fixed_pole() {
     for name in ["clear", "overcast", "streets"] {
         let take = format!("{name}.solar").parse::<Passage>().unwrap();
         assert_eq!(take.duration(), 9000);
+        assert_eq!(take.solar_epoch(), Some(17.43));
+        assert_eq!(name.parse::<Passage>().unwrap().solar_epoch(), None);
         let survey = take.survey().unwrap();
         let rotation = |tick| {
             let sun = survey.sky(tick, 0.).toward_sun();
