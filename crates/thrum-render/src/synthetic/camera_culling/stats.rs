@@ -176,7 +176,7 @@ impl PreparedSynthetic {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("counted synthetic frame"),
         });
-        target.arm_culling_stats();
+        target.arm_culling_stats(true);
         self.encode(&mut encoder, generation, target, timings.as_deref_mut())?;
         if let Some(timings) = timings {
             timings
@@ -224,7 +224,8 @@ impl OffscreenTarget {
     /// forgotten, so a mapping that settles later is reaped without being
     /// attributed to this frame. A count the last frame left untaken is
     /// discarded and unmapped.
-    pub(crate) fn arm_culling_stats(&mut self) {
+    /// `requested` false arms nothing: the frame records no count copy or map.
+    pub(crate) fn arm_culling_stats(&mut self, requested: bool) {
         let Some(stats) = self.culling_stats.as_mut() else {
             return;
         };
@@ -239,9 +240,15 @@ impl OffscreenTarget {
                 }
                 stats.frame = None;
                 stats.mapping.store(IDLE, Ordering::Release);
-                true
+                requested
             }
         };
+    }
+
+    /// This frame copies its draw counts and will map them after submission.
+    #[must_use]
+    pub fn culling_stats_armed(&self) -> bool {
+        self.culling_stats.as_ref().is_some_and(|stats| stats.armed)
     }
 
     /// After the host submits this slot: map an armed frame's count,

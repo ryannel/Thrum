@@ -4,6 +4,8 @@
 //! facade keeps the game's controls, cooked valley, material reloads, capture slot and report.
 
 #[cfg(feature = "proving")]
+mod admission;
+#[cfg(feature = "proving")]
 mod cloud_observation;
 #[cfg(feature = "proving")]
 mod environment;

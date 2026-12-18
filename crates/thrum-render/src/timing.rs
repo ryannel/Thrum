@@ -355,6 +355,20 @@ pub enum TimingRefusal {
     ReportsHeld,
 }
 
+impl TimingRefusal {
+    pub(crate) const ALL: [Self; Self::ReportsHeld as usize + 1] = [
+        Self::Zero,
+        Self::Sentinel,
+        Self::Inverted,
+        Self::Repeated,
+        Self::RetiredDevice,
+        Self::Discarded,
+        Self::Readback,
+        Self::Layout,
+        Self::ReportsHeld,
+    ];
+}
+
 /// Cumulative outcomes for GPU frame timing in one host.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TimingStats {
@@ -378,6 +392,13 @@ impl TimingStats {
     #[must_use]
     pub fn total_refused(&self) -> u64 {
         self.refused.iter().sum()
+    }
+
+    /// The reason counted since `before`, when exactly one refusal was added.
+    pub(crate) fn refusal_since(&self, before: &Self) -> Option<TimingRefusal> {
+        TimingRefusal::ALL
+            .into_iter()
+            .find(|reason| self.refused(*reason) > before.refused(*reason))
     }
 
     pub(crate) fn refuse(&mut self, reason: TimingRefusal) {

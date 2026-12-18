@@ -83,7 +83,7 @@ fn opaque_depth_store_and_star_pass_follow_the_current_target_view() {
                             before.compute_pipelines.read(),
                             after.compute_pipelines.read()
                         );
-                        target.arm_culling_stats();
+                        target.arm_culling_stats(true);
                         let mut timings =
                             GpuTimings::new(&capabilities, &queue, prepared.scene_pass_count())
                                 .expect("prepare timestamp capacity");

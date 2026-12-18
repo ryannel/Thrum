@@ -38,7 +38,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .flatten();
         let mut segments = Vec::new();
         if let FrameTarget::ThreeD(target) = &mut slot.target {
-            target.arm_culling_stats();
+            target.arm_culling_stats(self.draw_counts_requested);
         }
         let timing_requested = prepared.sample.timing_requested;
         let capture = submitted_capture::reserve(

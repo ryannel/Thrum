@@ -1,8 +1,8 @@
 //! Frame-slot ownership and publication of delayed GPU timestamp batches.
 
 use super::{
-    FrameHost, FrameSample, FrameSlot, FrameTarget, FrameTimingBatch, FrameWorld, IN_FLIGHT,
-    PreparedRenderer, SceneSource, SlotState, pop_report_before_pending, retain_sample,
+    AdmissionEvent, FrameHost, FrameSample, FrameSlot, FrameTarget, FrameTimingBatch, FrameWorld,
+    IN_FLIGHT, PreparedRenderer, SceneSource, SlotState, pop_report_before_pending, retain_sample,
 };
 use std::sync::Arc;
 
@@ -201,16 +201,22 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         // can differ. Validate the earlier batch first so that if a pair
         // appears twice, it is the later submission that refuses it.
         let numbered = self.numbered_frame_timing;
-        while let Some((_, deferred, slot)) = self
+        let current = self.slots.len();
+        if self.report_collection_held {
+            return;
+        }
+        while let Some((_, deferred, (index, slot))) = self
             .slots
             .iter_mut()
             .chain(&mut self.retired_slots)
-            .filter_map(|slot| {
+            .enumerate()
+            .filter_map(|(index, slot)| {
                 let (order, deferred) = slot.oldest_report(numbered)?;
-                Some((order, deferred, slot))
+                Some((order, deferred, (index, slot)))
             })
             .min_by_key(|(order, _, _)| *order)
         {
+            let current_index = (index < current).then_some(index);
             let (batch, sample) = if deferred {
                 let deferred = slot.deferred_timing.as_mut().expect("deferred timing");
                 (
@@ -227,6 +233,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     .or_else(|| slot.target.take_culling_counts_if_3d());
                 (&mut slot.timing, sample)
             };
+            let before = self.timing_stats;
             if batch.queries.pending_frame().is_some()
                 && !batch.collect_or_refuse(
                     &self.device,
@@ -260,6 +267,29 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             };
             if let Some(governor) = &mut self.governor {
                 governor.observe(&sample);
+            }
+            if let Some(trace) = &mut self.admission_trace {
+                let at = trace.now();
+                let generation = self.generation;
+                if !deferred && let Some(index) = current_index {
+                    trace.push(AdmissionEvent::Released {
+                        at,
+                        generation,
+                        submission: sample.submission_order,
+                        slot: index,
+                    });
+                }
+                trace.push(AdmissionEvent::Published {
+                    at,
+                    generation,
+                    submission: sample.submission_order,
+                    timing: super::admission_trace::report_timing(
+                        &sample,
+                        true,
+                        self.timing_stats.refusal_since(&before),
+                    ),
+                    draw_counts: sample.camera_culling.is_some(),
+                });
             }
             retain_sample(&mut self.completed, &mut self.dropped_reports, sample);
         }
@@ -355,6 +385,19 @@ impl FrameSlot {
                 .or_else(|| self.target.take_culling_counts_if_3d());
             self.defer_timing(sample);
         }
+    }
+
+    /// Independent report storage exists and holds no report.
+    pub(super) fn report_storage_free(&self) -> bool {
+        self.deferred_timing
+            .as_ref()
+            .is_some_and(|deferred| deferred.sample.is_none())
+    }
+
+    /// Reports this slot stores apart from its target or holds with it.
+    pub(super) fn stored_reports(&self) -> usize {
+        usize::from(self.deferred_sample().is_some())
+            + usize::from(matches!(self.state, SlotState::Resolving(_)))
     }
 
     pub(super) fn deferred_sample(&self) -> Option<&FrameSample> {
@@ -455,13 +498,14 @@ impl FrameTimingBatch {
         sample: &mut FrameSample,
         stats: &mut TimingStats,
         error: TimingError,
-    ) {
+    ) -> TimingRefusal {
         let reason = match error {
             TimingError::InvalidTimestamp { reason, .. } => reason,
             TimingError::StaleGeneration => TimingRefusal::RetiredDevice,
             _ => TimingRefusal::Readback,
         };
         self.reject_sample(sample, stats, reason);
+        reason
     }
 
     fn reject_sample(

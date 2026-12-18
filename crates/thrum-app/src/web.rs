@@ -19,7 +19,10 @@ use thrum_render::{
     contribution::SceneContribution,
     governor::{DisplayRecord, ThermalState},
     present::SurfaceProfile,
-    runtime::{FrameError, FrameHost, FrameSample, PendingCapture, SceneSource, SurfaceOutput},
+    runtime::{
+        CallbackOutcome, FrameError, FrameHost, FrameSample, PendingCapture, SceneSource,
+        SurfaceOutput,
+    },
 };
 use web_sys::HtmlCanvasElement;
 
@@ -30,6 +33,8 @@ use crate::{
     web_clock::PageClock,
 };
 
+mod admission;
+pub use admission::ProfileIntake;
 mod capture;
 mod controls;
 pub use controls::ControlBinding;
@@ -185,6 +190,7 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     attach_error: Option<String>,
     governor: Option<BrowserCadence>,
     frame_cost: Option<WebFrameCost>,
+    profile_intake: Option<Vec<ProfileIntake>>,
     #[cfg(feature = "interface")]
     interface_output: Option<(f64, [f64; 4])>,
 
@@ -301,6 +307,7 @@ where
         attach_error: None,
         governor: None,
         frame_cost: None,
+        profile_intake: None,
         #[cfg(feature = "interface")]
         interface_output: None,
         #[cfg(feature = "interface")]
@@ -560,6 +567,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         let mut submit_ms = None;
         let mut present_ms = None;
         if self.graphics.is_lost() {
+            self.host.trace_callback(CallbackOutcome::Lifecycle);
             mark_skip("Thrum Web skipped: device lost");
             self.recovery.awaiting_first_present = false;
             self.unavailable += 1;
@@ -617,6 +625,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
         }
         let advanced = self.host.advance(now).map_err(WebHostError::Frame)?;
         let drawable_ready = extent[0] > 0 && extent[1] > 0 && !resize && !self.needs_reconfigure;
+        let mut outcome = CallbackOutcome::Declined;
         let report = if drawable_ready && advanced.can_acquire_serial() {
             let encoded = advanced.encode_scene().map_err(WebHostError::Frame)?;
             let frame = if encoded.can_acquire_surface() {
@@ -629,12 +638,14 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                         Some(frame)
                     }
                     SurfaceAction::Reconfigure { .. } => {
+                        outcome = CallbackOutcome::Surface;
                         mark_skip("Thrum Web skipped: drawable requires reconfiguration");
                         self.needs_reconfigure = true;
                         self.unavailable += 1;
                         None
                     }
                     SurfaceAction::Skip { .. } => {
+                        outcome = CallbackOutcome::Surface;
                         mark_skip("Thrum Web skipped: drawable unavailable");
                         self.unavailable += 1;
                         None
@@ -656,6 +667,9 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
                     }))
                     .map_err(WebHostError::Frame)?;
                 submit_ms = elapsed(begin);
+                outcome = CallbackOutcome::Submitted {
+                    presented: report.surface_presented,
+                };
                 if report.surface_presented {
                     let begin = stamp();
                     self.queue.present(frame);
@@ -673,22 +687,39 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             let report = advanced.submit(None).map_err(WebHostError::Frame)?;
             // This branch submits no drawable, so it leaves frame-slot occupancy
             // as it was after admission's GPU poll.
+            let (reason, skip) = if !drawable_ready {
+                (
+                    "Thrum Web skipped: canvas configuration pending",
+                    CallbackOutcome::Surface,
+                )
+            } else if report.overload.is_some() {
+                (
+                    "Thrum Web skipped: world overloaded",
+                    CallbackOutcome::World,
+                )
+            } else if !self.host.world().has_current_page() {
+                (
+                    "Thrum Web skipped: world page unavailable",
+                    CallbackOutcome::World,
+                )
+            } else if !self.host.has_free_slot() {
+                (
+                    "Thrum Web skipped: frame slots occupied",
+                    CallbackOutcome::SlotsOccupied,
+                )
+            } else {
+                (
+                    "Thrum Web skipped: scene admission declined",
+                    CallbackOutcome::Declined,
+                )
+            };
+            outcome = skip;
             if clock.is_some() {
-                let reason = if !drawable_ready {
-                    "Thrum Web skipped: canvas configuration pending"
-                } else if report.overload.is_some() {
-                    "Thrum Web skipped: world overloaded"
-                } else if !self.host.world().has_current_page() {
-                    "Thrum Web skipped: world page unavailable"
-                } else if !self.host.has_free_slot() {
-                    "Thrum Web skipped: frame slots occupied"
-                } else {
-                    "Thrum Web skipped: scene admission declined"
-                };
                 mark_skip(reason);
             }
             report
         };
+        self.host.trace_callback(outcome);
         if let Some(cadence) = &mut self.governor
             && report.surface_presented
             && !self
@@ -744,7 +775,10 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
             {
                 sample.detach_gpu_timing();
             }
-            self.profile.push(&sample, self.clock.last());
+            let accepted = self.profile.push(&sample, self.clock.last());
+            if let Some(intake) = &mut self.profile_intake {
+                admission::record_intake(intake, &sample, accepted, self.recovery.generation);
+            }
             if self.timing_observation.is_observing() {
                 self.observed_frame = Some(sample.clone());
             }

@@ -90,9 +90,10 @@ impl ProfileWindow {
         }
     }
 
-    pub(crate) fn push(&mut self, sample: &FrameSample, now: Duration) {
+    /// Take a completed sample into the window; false when it was not taken.
+    pub(crate) fn push(&mut self, sample: &FrameSample, now: Duration) -> bool {
         if !self.enabled || !self.available || sample.submission_order < self.minimum {
-            return;
+            return false;
         }
         if self
             .newest
@@ -127,6 +128,7 @@ impl ProfileWindow {
         }
         self.samples.push_back(sample.clone());
         self.newest = Some(now);
+        true
     }
 
     pub(crate) fn publish(

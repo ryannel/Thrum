@@ -41,6 +41,10 @@ mod creation;
 mod creation_off;
 #[cfg(not(feature = "creation-counters"))]
 use creation_off as creation;
+mod admission_trace;
+pub use admission_trace::{
+    AdmissionEvent, CallbackOutcome, ReportStorage, ReportTiming, SlotPhase, SlotView,
+};
 mod device;
 mod endpoint;
 mod extent;
@@ -781,6 +785,9 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     governor: Option<governor::GovernorHost>,
     governor_display_tick: Option<governor::DisplayTick>,
     numbered_frame_timing: bool,
+    admission_trace: Option<Box<admission_trace::AdmissionTrace>>,
+    draw_counts_requested: bool,
+    report_collection_held: bool,
     governor_missed_ticks: u64,
     changed_slots: Vec<u32>,
     prepared: PreparedRenderer,
@@ -1474,6 +1481,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             governor: None,
             governor_display_tick: None,
             numbered_frame_timing: false,
+            admission_trace: None,
+            draw_counts_requested: true,
+            report_collection_held: false,
             governor_missed_ticks: 0,
             changed_slots,
             prepared: gpu.prepared,
@@ -2096,7 +2106,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.observation = now;
         let wall_start = Instant::now();
         self.governor_boundary(now);
+        let traced = self.trace_started();
         self.poll_gpu()?;
+        self.trace_admission_poll(traced);
         self.commit_governor(now)?;
         let advanced = self.world.advance(now)?;
         let report = self.record_world_advance(&advanced);
@@ -2673,6 +2685,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         if let Some(frame) = slot.timing.queries.pending_frame() {
             self.track_frame_counters(slot_index, frame.submission_order);
         }
+        let stamp = self
+            .admission_trace
+            .as_mut()
+            .map(|trace| trace.callback_stamp(self.generation, self.next_submission_order));
         let slot = &mut self.slots[slot_index];
         slot.render_done.store(false, Ordering::Release);
         Self::submit_segments(
@@ -2703,8 +2719,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             if let Some(native) = native {
                 native.completed();
             }
+            if let Some(stamp) = stamp {
+                stamp.ran();
+            }
             done.store(true, Ordering::Release);
         });
+        let draw_counts = slot
+            .target
+            .three_d()
+            .is_some_and(OffscreenTarget::culling_stats_armed);
         self.creations.frame();
         slot.prepare_submitted_readbacks(
             &self.prepared,
@@ -2747,8 +2770,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 },
             );
         }
+        let (submission, timed) = (
+            sample.submission_order,
+            slot.timing.queries.pending_frame().is_some(),
+        );
         self.next_submission_order = self.next_submission_order.wrapping_add(1);
         slot.state = SlotState::Rendering(sample);
+        self.trace_event(|at, generation| AdmissionEvent::Submitted {
+            at,
+            generation,
+            submission,
+            slot: slot_index,
+            timed,
+            draw_counts,
+        });
         report.submitted = true;
         report.surface_presented = surface_presented;
         report.wall = wall_start.elapsed();
@@ -2893,7 +2928,19 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let can_defer =
             numbered || (self.governor.is_some() && self.governor_display_tick.is_none());
         let mut ready_refusal = false;
-        for slot in self.slots.iter_mut().chain(&mut self.retired_slots) {
+        let current = self.slots.len();
+        let mut outstanding = self
+            .slots
+            .iter()
+            .chain(&self.retired_slots)
+            .map(FrameSlot::stored_reports)
+            .sum::<usize>();
+        for (index, slot) in self
+            .slots
+            .iter_mut()
+            .chain(&mut self.retired_slots)
+            .enumerate()
+        {
             let state = std::mem::replace(&mut slot.state, SlotState::Free);
             match state {
                 SlotState::Free => {}
@@ -2904,9 +2951,27 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     }
                     // Counts never hold the slot: take them if their mapping
                     // has settled, keeping any an earlier pass took.
+                    let counted = sample.camera_culling.is_some();
+                    let taking = self.admission_trace.as_ref().map(|trace| trace.now());
                     sample.camera_culling = sample
                         .camera_culling
                         .or_else(|| slot.target.take_culling_counts_if_3d());
+                    if let Some(trace) = &mut self.admission_trace
+                        && let Some(taking) = taking
+                    {
+                        let at = trace.now();
+                        let callback_at =
+                            trace.take_callback(self.generation, sample.submission_order);
+                        trace.push(AdmissionEvent::Collected {
+                            at,
+                            callback_at,
+                            generation: self.generation,
+                            submission: sample.submission_order,
+                            draw_counts: (!counted && sample.camera_culling.is_some())
+                                .then(|| at.saturating_sub(taking)),
+                        });
+                    }
+                    let mut refusal = None;
                     if slot.timing.queries.pending_frame().is_some() {
                         let mut encoder = self
                             .device
@@ -2918,10 +2983,43 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         {
                             Ok(true) => {
                                 self.queue.submit([encoder.finish()]);
+                                let submission = sample.submission_order;
+                                let free = usize::from(slot.report_storage_free());
+                                outstanding += 1;
                                 if can_defer {
                                     slot.defer_timing(sample);
                                 } else {
                                     slot.state = SlotState::Resolving(sample);
+                                }
+                                if let Some(trace) = &mut self.admission_trace {
+                                    let at = trace.now();
+                                    let generation = self.generation;
+                                    trace.push(AdmissionEvent::ResolveSubmitted {
+                                        at,
+                                        generation,
+                                        submission,
+                                    });
+                                    let held = matches!(slot.state, SlotState::Resolving(_));
+                                    trace.push(AdmissionEvent::Reservation {
+                                        at,
+                                        generation,
+                                        submission,
+                                        storage: if held {
+                                            ReportStorage::HeldInSlot
+                                        } else {
+                                            ReportStorage::Stored
+                                        },
+                                        free,
+                                        outstanding: outstanding - 1,
+                                    });
+                                    if !held && index < current {
+                                        trace.push(AdmissionEvent::Released {
+                                            at,
+                                            generation,
+                                            submission,
+                                            slot: index,
+                                        });
+                                    }
                                 }
                                 continue;
                             }
@@ -2930,15 +3028,16 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                                 continue;
                             }
                             Err(error) => {
-                                slot.timing.refuse_timing(
+                                refusal = Some(slot.timing.refuse_timing(
                                     &mut sample,
                                     &mut self.timing_stats,
                                     error,
-                                );
+                                ));
                                 slot.timing.queries.recover_readback(&self.device);
                             }
                         }
                     }
+                    let submission = sample.submission_order;
                     if numbered {
                         // Queue the outcome even if there was no timestamp batch.
                         // Timing requested without a batch is unavailable, not a
@@ -2949,7 +3048,33 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         if let Some(governor) = &mut self.governor {
                             governor.observe(&sample);
                         }
+                        if let Some(trace) = &mut self.admission_trace {
+                            let at = trace.now();
+                            trace.push(AdmissionEvent::Published {
+                                at,
+                                generation: self.generation,
+                                submission,
+                                timing: admission_trace::report_timing(
+                                    &sample,
+                                    slot.timing.queries.is_enabled(),
+                                    refusal,
+                                ),
+                                draw_counts: sample.camera_culling.is_some(),
+                            });
+                        }
                         retain_sample(&mut self.completed, &mut self.dropped_reports, sample);
+                    }
+                    if let Some(trace) = &mut self.admission_trace
+                        && index < current
+                        && matches!(slot.state, SlotState::Free)
+                    {
+                        let at = trace.now();
+                        trace.push(AdmissionEvent::Released {
+                            at,
+                            generation: self.generation,
+                            submission,
+                            slot: index,
+                        });
                     }
                 }
                 SlotState::Resolving(_) => slot.state = state,
