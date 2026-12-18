@@ -680,7 +680,7 @@
           "check": "python3 scripts/check_texture_profiles.py selection",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/selection.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md (ask answered there: one ProfileChoice feeds DevClient::choose and the loader)",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/selection.log on 3684d25bb; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md (ask answered there)",
           "ask": "Do the download choice and loader use one generation-bound calculation from enabled features and effective preferences?",
           "verdict": "pass",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
@@ -690,8 +690,8 @@
           "statement": "At fixed HEAD replace ASTC with BC, then Portable, then another Portable generation. Delay an old response and abandon a candidate. Assert only active generations supply choices, new variants load without an edit, stale bytes never publish and no old lease survives loss. Verify complete restaging under the configured upload cap.",
           "check": "python3 scripts/check_texture_profiles.py recovery",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/recovery.log on 3684d25bb (placement, entity row and skinned scenes; edit during loss); repair of review Must Fix 1 with a counter-run that stalls without it: .orchestrate/evidence/CONTENT-LOOP/WP24/repair/summary.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
         },
@@ -701,7 +701,7 @@
           "check": "python3 scripts/check_texture_profiles.py errors",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/errors.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/errors.log on 3684d25bb; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md",
           "verdict": "pass",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
         },
@@ -711,7 +711,7 @@
           "check": "python3 scripts/check_texture_profiles.py chrome",
           "target": "chrome-webgpu",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/chrome.log and .orchestrate/evidence/CONTENT-LOOP/WP24/browser.json on 1943e79c2 (hardware Chrome, Apple M3 Max); summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/chrome.log and .orchestrate/evidence/CONTENT-LOOP/WP24/browser.json on 3684d25bb (hardware Chrome, Apple M3 Max); summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md",
           "lock": "chrome",
           "verdict": "pass",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
