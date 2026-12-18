@@ -83,7 +83,7 @@
     },
     {
       "script": "scripts/ray_tracing_proof.py",
-      "function": "launch_proof",
+      "function": "_launch_cases",
       "call": "virtual_display",
       "occurrence": 1,
       "modes": "launch",
