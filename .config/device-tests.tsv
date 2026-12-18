@@ -3276,6 +3276,7 @@ xtask::bin/xtask	gpu_slot::tests::gpu_slot_finds_the_newest_installed_script_whe
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_gpu_tests_builds_first_and_holds_the_slot_for_its_device_pass_only	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_hold_ended_by_the_hold_limit_stops_a_long_test_binary	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_hold_ended_by_the_hold_limit_stops_the_gpu_tests_device_pass_within_seconds	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
+xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_binary_run_by_named_cases_fails_when_fewer_ran_than_were_named	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_case_counts_come_from_libtest_result_lines	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_holds_split_the_real_list_so_no_hold_runs_two_device_cases	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs
 xtask::bin/xtask	gpu_slot::tests::gpu_slot_long_tests_hold_one_slot_per_device_case_or_line_and_none_for_cpu_cases	cpu	workspace	tools/xtask/src/gpu_slot/tests.rs

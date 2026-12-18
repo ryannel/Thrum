@@ -713,11 +713,7 @@ impl long_build::LongSteps for CargoLongSteps<'_> {
         let ended = watch.wait(&mut child)?;
         let ran = counts.join().map_err(|_| "test output reader panicked")?;
         Ok(match ended {
-            Ok(status) if status.success() => cases.and_then(|cases| {
-                (ran != cases.len())
-                    .then(|| format!("{label} (ran {ran} of the {} named case(s))", cases.len()))
-            }),
-            Ok(_) => Some(label),
+            Ok(status) => long_build::binary_verdict(&label, status.success(), cases, ran),
             Err(why) => {
                 writeln!(std::io::stdout().lock(), "long-tests: {label}: {why}")?;
                 None

@@ -600,3 +600,29 @@ fn gpu_slot_long_case_counts_come_from_libtest_result_lines() {
     );
     assert_eq!(long_build::result_count("test a ... ok"), 0);
 }
+
+#[test]
+fn gpu_slot_long_binary_run_by_named_cases_fails_when_fewer_ran_than_were_named() {
+    let named = vec!["renamed_case".to_owned(), "kept_case".to_owned()];
+    // `--exact` with a misnamed case: libtest exits 0 having run only the case it found.
+    let output = "running 1 test\ntest kept_case ... ok\n\n\
+                  test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.1s\n";
+    let ran = long_build::relay_counts(output.as_bytes());
+    assert_eq!(ran, 1);
+    let verdict = long_build::binary_verdict("pkg bin", true, Some(&named), ran);
+    assert_eq!(
+        verdict.as_deref(),
+        Some("pkg bin (ran 1 of the 2 named case(s))")
+    );
+    // Every named case ran: a pass.
+    assert_eq!(
+        long_build::binary_verdict("pkg bin", true, Some(&named), 2),
+        None
+    );
+    // A whole-binary run is judged by its exit alone; a failed harness fails either way.
+    assert_eq!(long_build::binary_verdict("pkg bin", true, None, 0), None);
+    assert_eq!(
+        long_build::binary_verdict("pkg bin", false, Some(&named), 2).as_deref(),
+        Some("pkg bin")
+    );
+}

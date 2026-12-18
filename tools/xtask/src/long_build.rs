@@ -178,6 +178,24 @@ pub(crate) fn result_count(line: &str) -> usize {
         .sum()
 }
 
+/// A long-test binary run's failure text, or `None` when it passed: it fails when the test
+/// harness failed, or when it was run by named cases and its result lines count fewer (or more)
+/// cases run than were named, so a case the inventory misnames cannot pass unrun.
+pub(crate) fn binary_verdict(
+    label: &str,
+    succeeded: bool,
+    cases: Option<&[String]>,
+    ran: usize,
+) -> Option<String> {
+    if !succeeded {
+        return Some(label.to_owned());
+    }
+    cases.and_then(|cases| {
+        (ran != cases.len())
+            .then(|| format!("{label} (ran {ran} of the {} named case(s))", cases.len()))
+    })
+}
+
 /// One run of a long-test binary's ignored cases under one hold, or under none.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct LongHold {
