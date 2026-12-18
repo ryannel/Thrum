@@ -785,9 +785,14 @@ mod ambient_occlusion_selection {
                     assert_eq!(source.matches(&format!("{name}(")).count(), 2);
                 }
             }
+            // The methods share one forward source; traced differs only in its flag (the
+            // silhouette search is traced-only) and the appended receiver.
+            let screen_flag = "const AMBIENT_TRACED: bool = false;";
+            assert_eq!(screen.matches(screen_flag).count(), 1);
             assert_eq!(
                 traced,
-                screen + wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
+                screen.replace(screen_flag, "const AMBIENT_TRACED: bool = true;")
+                    + wgsl!("synthetic/raytrace/ambient_receiver.wgsl")
             );
         }
     }
