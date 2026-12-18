@@ -48,7 +48,7 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
         let fog = ground_rows[row];
         // The visible medium needs the authored thin wisps. The Sun band and
         // field overview still use the inexpensive mean density.
-        let use_mean = coarse && all(fog.noise_stretch == vec2(1.0));
+        let use_mean = coarse && fog.rolling.y == 0.0 && all(fog.noise_stretch == vec2(1.0));
         let local = ground_row(point, surface, fog, use_mean);
         if local.x == 0.0 { continue; }
         if result.extinction == 0.0 {

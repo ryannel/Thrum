@@ -1,6 +1,9 @@
 use crate::{Error, Footprint, HashedShapes, PlacedLibrary, ShapeSource, unit};
 use std::sync::Arc;
 
+mod air;
+pub use air::{AirMotion, AirWake};
+
 /// Game-supplied weather controls. Wind is horizontal X/Z metres per world second in the forest profile.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Parameters {
@@ -60,6 +63,7 @@ pub struct State {
     travel: [f64; 2],
     world_travel: [f64; 2],
     previous: [f64; 2],
+    air: air::Air,
     time: f64,
     shapes: Vec<Directed>,
     placed: Vec<(u64, ShapeSource)>,
@@ -87,6 +91,7 @@ impl State {
             travel: [0.0; 2],
             world_travel: [0.0; 2],
             previous: [0.0; 2],
+            air: air::Air::default(),
             time: 0.0,
             shapes: Vec::with_capacity(limit),
             placed: Vec::new(),
@@ -109,6 +114,7 @@ impl State {
             return Err(Error::Invalid);
         }
         self.time = time;
+        self.air.history = [time, 0.];
         Ok(self)
     }
 
@@ -125,6 +131,11 @@ impl State {
         if seconds < 0.0 || travel.iter().any(|x| !x.is_finite()) {
             return Err(Error::Invalid);
         }
+        let run = travel[0].hypot(travel[1]);
+        if !run.is_finite() {
+            return Err(Error::Invalid);
+        }
+        state.air.history[1] = run;
         state.travel = travel;
         state.previous = travel;
         state.world_travel = travel.map(|x| x / state.parameters.time_scale);
@@ -179,6 +190,7 @@ impl State {
             return Err(Error::Invalid);
         }
         self.world_transport = exact_scale.is_some();
+        self.air.advance(travel_seconds, parameters.wind)?;
         self.previous = self.travel;
         self.travel = travel;
         self.world_travel = world_travel;

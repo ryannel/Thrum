@@ -115,3 +115,88 @@ fn world_factors_stay_at_the_shore_while_banks_travel() {
         );
     }
 }
+
+#[test]
+fn the_rolling_layer_is_carried_and_heated_with_the_weather() {
+    use thrum_cloud_model::{AirMotion, State};
+    let mut row = ground_support::row();
+    row.depth = 3.;
+    row.softness = 0.4;
+    row.noise_scale = 3.55;
+    row.noise = 1.;
+    let surface = ground_support::flat(0.);
+    let field = support::field(11, 0.);
+    let ground = |heat| ground_support::table(vec![row]).with_rolling_mist(heat);
+    assert!(ground(f64::NAN).is_err());
+    let cold = ground(0.).expect("cold");
+    let warm = ground(48.).expect("warm");
+    let mut base = support::state(0., 0.);
+    ground_support::controls(&mut base, vec![0.86], 0.);
+    let mut later = base.clone();
+    later.step(1, 5.).expect("wait");
+    let mut moved = base.clone();
+    let mut p = moved.parameters();
+    p.wind = [1.5, -0.75];
+    moved.set_target(p).expect("wind");
+    moved.step(1, 5.).expect("move");
+    let mut steady = State::new(p, 10., 0)
+        .expect("state")
+        .with_steady_history(5.)
+        .expect("spin up");
+    steady.set_ground(base.ground().clone());
+    let mut disturbed = base.clone();
+    for i in 1..=90 {
+        disturbed.step(i, 1. / 60.).expect("air");
+        let x = (i as f64 - 45.) / 12.;
+        disturbed
+            .stir_air(AirMotion {
+                id: 17,
+                from: [x - 1. / 12., 0.55, 0.],
+                to: [x, 0.55, 0.],
+                radius: 0.75,
+            })
+            .expect("cross");
+    }
+    let mut control = disturbed.clone();
+    control.step(91, 10.).expect("recover");
+    let mut dry = disturbed.clone();
+    ground_support::controls(&mut dry, vec![0.], 1.);
+    let weather = thrum_cloud_model::Weather {
+        field: &field,
+        surface: Some(&surface),
+        ground: Some(&cold),
+    };
+    let mut change = [0.; 3];
+    for i in -28..=28 {
+        for j in -28..=28 {
+            let point = [0.12 * f64::from(i), 1.2, 0.12 * f64::from(j)];
+            let full = |layer: &thrum_cloud_model::Ground, s: &State| {
+                layer.density(&surface, &field, point, s, Density::Full)
+            };
+            let first = full(&cold, &base);
+            let bound = cold.density(&surface, &field, point, &base, Density::Uneroded);
+            assert_eq!(first.to_bits(), full(&cold, &later).to_bits());
+            assert_eq!(first.to_bits(), full(&cold, &control).to_bits());
+            assert_eq!(
+                full(&warm, &moved).to_bits(),
+                full(&warm, &steady).to_bits()
+            );
+            assert_eq!(full(&warm, &dry).to_bits(), 0);
+            let deltas = [
+                full(&warm, &later),
+                full(&cold, &moved),
+                full(&cold, &disturbed),
+            ];
+            let reading = weather.extinction(point, &disturbed, |_| None);
+            assert_eq!(reading.value.to_bits(), deltas[2].to_bits());
+            for (value, score) in deltas.iter().zip(&mut change) {
+                assert!((0.0..=bound).contains(value));
+                *score += (*value - first).abs() / bound;
+            }
+        }
+    }
+    assert!(
+        change.iter().all(|d| *d > 64.),
+        "heat, wind, passage {change:?}"
+    );
+}

@@ -11,6 +11,7 @@ struct GroundFrame {
     top_variation: f32,
     ground_heights: vec3<f32>,
     sun_angular_radius: f32,
+    air: MistGrid,
 }
 struct GroundRow {
     shape: vec4<f32>,  // depth, depression, softness, pooling
@@ -18,6 +19,7 @@ struct GroundRow {
     optics: vec4<f32>, // extinction, amount, noise share, inverse scale
     affinity: vec2<u32>,
     noise_stretch: vec2<f32>,
+    rolling: vec4<f32>, // layer turnovers, rolling profile, moving solids, reserved
 }
 
 fn ground_cubic(t: f32) -> f32 {
@@ -99,12 +101,18 @@ fn ground_row(point: vec3<f32>, surface: vec3<f32>, row: GroundRow, coarse: bool
         top -= ground_frame.top_variation * (1.0 - crest);
         if point.y >= top { return vec3(0.0); }
     }
-    var noise = 0.5;
-    if !coarse && row.optics.z > 0.0 {
-        noise = ground_noise(vec3(air.x / row.noise_stretch.x, point.y, air.y / row.noise_stretch.y) * row.optics.w
-                             + vec3(0.0, 0.0, ground_frame.time / 1000.0));
+    var condensed = 1.0;
+    if row.rolling.y > 0.0 && row.optics.z > 0.0 {
+        condensed = mist_condensed(vec3(air.x,point.y,air.y), surface.x, top-surface.x, row, coarse);
+    } else {
+        var noise = 0.5;
+        if !coarse && row.optics.z > 0.0 {
+            noise = ground_noise(vec3(air.x / row.noise_stretch.x, point.y, air.y / row.noise_stretch.y) * row.optics.w
+                                 + vec3(0.0, 0.0, ground_frame.time / 1000.0));
+        }
+        condensed = ground_cubic((noise - (1.0 - amount)) / 0.2);
     }
-    let eroded = peak * mix(1.0, ground_cubic((noise - (1.0 - amount)) / 0.2), row.optics.z);
+    let eroded = peak * mix(1.0, condensed, row.optics.z);
     let above = top - point.y;
     let upper = ground_profile_integral(above, row.shape.z);
     let whole = ground_profile_integral(top - surface.x, row.shape.z);

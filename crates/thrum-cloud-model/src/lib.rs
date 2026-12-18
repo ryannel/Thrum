@@ -47,7 +47,7 @@ pub use medium::{Coefficients, Handover, Light};
 pub use noise::{BANK_NOISE_PERIOD, DETAIL_PERIOD, DETAIL_SIZE, SHAPE_PERIOD, SHAPE_SIZE};
 pub use optics::{Phase, PhaseTable, Segment};
 pub use shape::{Footprint, Shape};
-pub use state::{Directed, Parameters, State};
+pub use state::{AirMotion, AirWake, Directed, Parameters, State};
 pub use visibility::{Answer, Fidelity, SunPath, Weather, aerosol_extinction, visual_range};
 
 /// A rejected authoritative operation; rejection preserves state except its counter.
@@ -57,7 +57,7 @@ pub enum Error {
     Invalid,
     /// A tick was repeated or skipped.
     Tick,
-    /// Directed shape footprints would overlap, or an id is already present.
+    /// Directed shape footprints would overlap, or a shape or air motion id is already present.
     Overlap,
     /// The profile's directed shape limit was reached.
     Capacity,
@@ -75,7 +75,7 @@ impl std::fmt::Display for Error {
         f.write_str(match self {
             Self::Invalid => "input is nonfinite or outside the supported domain",
             Self::Tick => "weather step must commit exactly the next tick",
-            Self::Overlap => "directed shape identity or footprint overlaps",
+            Self::Overlap => "shape or air motion identity or footprint overlaps",
             Self::Capacity => "directed shape capacity is exhausted",
             Self::Missing => "directed shape identity is absent",
         })

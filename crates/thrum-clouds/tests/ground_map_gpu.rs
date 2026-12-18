@@ -20,7 +20,7 @@ fn probe(@builtin(global_invocation_id) id:vec3<u32>) {
     let sigma = ground_extinction(p, surface, true);
     var shifted_shore = surface;
     shifted_shore.z = ground_surface(p.xz - ground_frame.travel).z;
-    answer[id.x] = vec4(sigma, ground_extinction(p, shifted_shore, true), 2.0 * sigma, 0.0);
+    answer[id.x] = vec4(sigma, ground_extinction(p, shifted_shore, true), 2.0 * sigma, ground_extinction(p, surface, false));
 }
 ";
 
@@ -158,6 +158,101 @@ fn world_probes_and_sight_line_keep_surface_and_air_in_their_own_frames() {
             );
         }
     }
+    check_rolling_mist(&site, &device, &queue, &config, &model);
+}
+
+fn check_rolling_mist(
+    site: &DeviceSite,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    base: &GroundConfig,
+    model: &Field,
+) {
+    let table = Ground::new(
+        GroundProfile {
+            shore_margin: 6.,
+            calm: [2., 8.],
+            twilight: [-6., 10.],
+            cooling_seconds: 10800.,
+            warming_seconds: 3600.,
+        },
+        vec![Fog {
+            depth: 3.,
+            softness: 0.62,
+            liquid_water: 0.00055,
+            noise_scale: 3.1,
+            noise: 1.,
+            ..base.fog.rows()[1]
+        }],
+    )
+    .expect("row")
+    .with_rolling_mist(35.)
+    .expect("rolling mist");
+    let config = GroundConfig {
+        surface: Arc::clone(&base.surface),
+        fog: Arc::new(table),
+    };
+    let mut field = GroundField::new(device, queue, &config, SEED).expect("rolling field");
+    let mut state = State::new(
+        Parameters {
+            coverage: 0.,
+            kind: 0.,
+            wind: [0.02, 0.31],
+            time_scale: 1.,
+        },
+        5.,
+        0,
+    )
+    .expect("air");
+    state.set_ground(GroundState::new(vec![0.9], 0.7, 10000.).expect("moisture"));
+    let points: Vec<_> = (-14_i16..=14)
+        .flat_map(|z| {
+            (-14_i16..=14).map(move |x| [-60. + f32::from(x) * 0.43, 1.3, 0.21 * f32::from(z), 0.])
+        })
+        .collect();
+    let probe = Probe::new(site, &field, &points);
+    let mut quiet = state.clone();
+    for tick in 1..=180 {
+        state.step(tick, 1. / 60.).expect("advance");
+        quiet.step(tick, 1. / 60.).expect("advance");
+        let x = -60. + (tick as f64 - 120.) * 0.082;
+        for (id, z) in [(0, -4.), (1, 4.), (2, 0.)] {
+            state
+                .stir_air(thrum_cloud_model::AirMotion {
+                    id,
+                    from: [x - 0.082, 0.62, z],
+                    to: [x, 0.62, z],
+                    radius: 0.72,
+                })
+                .expect("sweep");
+        }
+    }
+    assert!(state.air_wakes().len() > 64, "include the last mask word");
+    let mut recovered = state.clone();
+    recovered.step(181, 9.).expect("recover");
+    let [still, wake, _] = [quiet, state, recovered].map(|weather| {
+        field.upload(queue, &weather, weather.travel());
+        let values = probe.read(device, queue);
+        let mut worst = 0_f64;
+        for (&[x, y, z, _], &[_, _, _, sigma]) in points.iter().zip(&values) {
+            let cpu = config.fog.density(
+                &config.surface,
+                model,
+                [x, y, z].map(f64::from),
+                &weather,
+                Density::Full,
+            );
+            worst = worst.max((cpu - f64::from(sigma)).abs());
+        }
+        assert!(worst < 5e-6, "maximum rolling fog error {worst}");
+        values
+    });
+    let changes = still
+        .iter()
+        .zip(&wake)
+        .filter(|(a, b)| (a[3] - b[3]).abs() > 0.003)
+        .count();
+    assert!(changes > 64, "only {changes} samples responded to the wake");
 }
 
 fn fixture() -> GroundConfig {

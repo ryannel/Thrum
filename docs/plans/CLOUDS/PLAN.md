@@ -7,6 +7,16 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-clouds) and
 [Exact baselines](../ARCHITECTURE.md#exact-baselines).
 
+## Mist at walking height
+
+Use the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies)
+with a crossing on the lake. Compare matching motion with the disturbance
+withheld. Inspect the windblown wake after the craft leaves, wind and heat
+controls, formation and lifting at dawn and a moving observer on Metal and
+Chrome. Measure cadence and separate the costs of ground light, near
+density, air integration, clouds and water. Keep the existing paired
+weather tests and the independent ground weather checks.
+
 ## Next comparison across weather types
 
 Use the [paired player](../../CAPTURE.md#weather-passages) for all eight

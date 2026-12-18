@@ -1,5 +1,7 @@
 use crate::{Density, Error, Field, State, smooth, unit};
 
+mod rolling;
+
 /// One game-supplied surface node. Water below ground is dry land.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfacePoint {
@@ -281,6 +283,7 @@ pub struct Ground {
     noise_stretch: [f64; 2],
     noise_rate: f64,
     top_variation: f64,
+    heat_flux: Option<f64>,
 }
 
 impl Ground {
@@ -309,6 +312,7 @@ impl Ground {
             noise_stretch: [1.0; 2],
             noise_rate: 1.0,
             top_variation: 0.0,
+            heat_flux: None,
         })
     }
 
@@ -465,14 +469,28 @@ impl Ground {
         } else {
             1.0
         };
-        let noise_value = match fidelity {
-            Density::Uneroded => 1.0,
-            Density::Coarse => 0.5,
-            Density::Full => field.noise([x, point[1] / r.noise_scale, z + time], 70),
-        };
-        let noise = if matches!(fidelity, Density::Uneroded) {
+        let noise = if matches!(fidelity, Density::Uneroded) || r.noise == 0. {
             1.0
+        } else if let Some(turns) = self.turnover(i, state) {
+            let wet = rolling::condensed(
+                field,
+                state,
+                point,
+                height,
+                air,
+                top - height,
+                self.noise_stretch.map(|v| v * r.noise_scale),
+                amount,
+                turns,
+                fidelity,
+            );
+            1.0 - r.noise + r.noise * wet
         } else {
+            let noise_value = if matches!(fidelity, Density::Coarse) {
+                0.5
+            } else {
+                field.noise([x, point[1] / r.noise_scale, z + time], 70)
+            };
             1.0 - r.noise + r.noise * smooth((noise_value - (1.0 - amount)) / 0.2)
         };
         // Multiplying by amount makes zero absent even in deep hollows and

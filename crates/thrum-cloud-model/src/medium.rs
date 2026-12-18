@@ -106,7 +106,7 @@ impl Handover {
 }
 
 impl Weather<'_> {
-    /// f64 medium coefficients for the coarse density, including column erosion.
+    /// Local medium coefficients, including rolling mist and column erosion.
     /// Call `weighted` with the near share before supplying a view-volume cell.
     pub fn medium<'v>(
         &self,
@@ -115,7 +115,7 @@ impl Weather<'_> {
         volume: impl Fn(u64) -> Option<&'v Shape>,
         light: Light,
     ) -> Coefficients {
-        light.coefficients(self.density(point, state, crate::Density::Coarse, volume))
+        light.coefficients(self.local_density(point, state, volume, false).value)
     }
 
     /// Evaluate mixed droplets without assigning a fog row the cloud type's
@@ -144,7 +144,7 @@ impl Weather<'_> {
                     self.field,
                     point,
                     state,
-                    crate::Density::Coarse,
+                    ground.near_density(),
                 ));
                 c.extinction += fog.extinction;
                 c.solar_kernel += fog.solar_kernel;

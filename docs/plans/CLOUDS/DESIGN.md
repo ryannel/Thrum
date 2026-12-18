@@ -4411,6 +4411,74 @@ the shape, so the query, the picture and the shade agree on its outline at any d
   Placed cells beyond it, and every placed cell while no lease is resident, are drawn and shaded in their
   column form, nearest first, and the refusal is counted and reported. The query is the same either way.
 
+### Rolling ground mist and passing bodies
+
+Follow a tongue of mist across a dark trunk at walking height. Wind
+moves it down the shore. Behind a boat, air comes down through the
+centre of the wake and rolls up at its sides. The wake keeps moving
+after the boat has left. The air is smooth again a few seconds later.
+Withhold the disturbance and compare the same body, water and sky.
+The control for cooling retains the path of the Sun.
+
+#### How the air moves
+
+Enable `Ground::with_rolling_mist` for turbulent rows. Use the same
+wind transport as the deck and the same solar cooling, humidity and
+terrain support as ordinary mist. The supplied upward sensible heat
+flux sets a [convective velocity scale](https://www.inscc.utah.edu/~krueger/5220/5220lecture4.pdf#page=13).
+Its integral and 14% of the path length of the wind, divided by layer
+depth, set the number of turnovers. Fold the material through horizontal
+and vertical shears. Each component depends on the other two coordinates.
+The broad moisture field turns over more slowly than the detail. A
+smooth threshold on moisture and height yields a fraction of the
+authored droplet concentration. The moving fractions, diffusivity and
+lifetimes are modelling choices. The analytic column remains an upper
+bound. The Sun band uses a smooth mean through its much larger cells.
+Point extinction, visual range and the view volume resolve the wake.
+Choose `Density::Full` for a sight line through individual wisps.
+
+Call `State::stir_air` for each swept cross-section after the weather
+step and before publication. In the air frame a co-moving body has
+no sweep. A finite line of [vortices](https://www.graphics.stanford.edu/papers/vortex_particle-sig05/)
+represents the displaced air. In units of the spreading core radius,
+use the curl of half the cross product of axial impulse and offset,
+weighted by a quartic in squared distance. This gives a forward core
+and a return flow. Near the surface a second stream function turns
+air down the centre and up at the sides. Reflect both at the local
+tangent plane to cancel normal motion. Sample moisture at the displaced
+point. This approximation neglects the slope of that plane and feedback
+from one wake into another. It can stir the existing mist and cannot
+seed condensate in a dry column.
+
+#### Cost and ownership
+
+The weather state owns air motion in world axes. Use its integral
+of horizontal wind for both advection and the velocity of a body
+relative to the air. Submit previous and current world positions once
+per simulation step. A replay without rendering must produce the same
+field. Rendering consumes each published state and shares its result
+with the existing optics and light transport. This is a reduced model
+of droplet motion and mixing. It supplies no air forces to physics.
+
+A normal view already has 160 × 90 × 40 near cells. A separate dense
+velocity field covering even 100 × 100 × 6 metres at 25 cm pitch
+would need 3.84 million cells, 30.72 MB for one four-channel half
+precision field, and several sweeps per tick. Instead keep samples
+of the displaced air spaced by 0.85 body radius along each path.
+The CPU bounds the history at 96 samples for the whole field, about
+12 KiB at capacity, and allocates it only when disturbed. Age the
+samples once per transport step. A section at 4.7 m/s with a radius
+of 0.76 m produces 7.3 samples per second and retains about 38.
+Retire the least remaining lifetime first on overflow and count it.
+
+Bound the GPU work by the wet part of the layer and the footprint
+of the wake. An 8 × 8 grid of bit masks excludes distant samples. The
+row and grid use the existing bindings. A disturbed frame uploads the
+same 5,648 byte grid at every quality. An undisturbed one skips it. Even 38 kernels at every near sample would cost over
+21 million evaluations in one view. Track the cost of the empty,
+rolling and disturbed layer separately on Metal and portable WebGPU.
+Keep air motion independent of display settings and history resets.
+
 ### Condensate that meets the ground: mist, fog and low cloud
 
 Fog is cloud at the ground: the same droplets in the same field under the same light. It is not a second system.

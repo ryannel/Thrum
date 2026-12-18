@@ -529,6 +529,11 @@ thrum-cloud-model	front::roll::tests::leading_air_rises_over_the_nose_and_return
 thrum-cloud-model	front::roll::tests::outflow_joins_the_neighbouring_lanes_without_moving_the_storm	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::scud_mixes_across_the_interface_and_lifts_into_the_flow	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::sloping_arc_has_one_long_axis_and_a_finite_mixing_width	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
+thrum-cloud-model	state::air::tests::bounded_history_survives_turns_stops_and_capacity_pressure	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
+thrum-cloud-model	state::air::tests::oblique_motion_has_a_continuous_return_flow	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
+thrum-cloud-model	state::air::tests::still_air_and_a_body_drifting_with_the_air_leave_no_wake	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
+thrum-cloud-model	state::air::tests::the_middle_entrains_air_from_above_and_the_sides_rise	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
+thrum-cloud-model	state::air::tests::transport_is_air_relative_with_or_without_frame_publication	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model::haze_kind	angstrom_target_changes_only_the_spectral_exponent	cpu	workspace	crates/thrum-cloud-model/tests/haze_kind.rs
 thrum-cloud-model::it	births::births_have_no_generation_beat	cpu	workspace	crates/thrum-cloud-model/tests/births.rs
 thrum-cloud-model::it	conformance::conformance_finds_an_injected_column_and_path_error	cpu	workspace	crates/thrum-cloud-model/tests/conformance.rs
@@ -578,6 +583,7 @@ thrum-cloud-model::it	ground_absent::absent_and_zero_are_bit_identical_for_cells
 thrum-cloud-model::it	ground_day::invalid_day_and_targets_preserve_state	cpu	workspace	crates/thrum-cloud-model/tests/ground_day.rs
 thrum-cloud-model::it	ground_day::radiative_day_is_deterministic_suppressed_and_tick_continuous	cpu	workspace	crates/thrum-cloud-model/tests/ground_day.rs
 thrum-cloud-model::it	ground_place::air_field_shapes_the_top_without_raising_the_column_bound	cpu	workspace	crates/thrum-cloud-model/tests/ground_place.rs
+thrum-cloud-model::it	ground_place::the_rolling_layer_is_carried_and_heated_with_the_weather	cpu	workspace	crates/thrum-cloud-model/tests/ground_place.rs
 thrum-cloud-model::it	ground_place::world_factors_stay_at_the_shore_while_banks_travel	cpu	workspace	crates/thrum-cloud-model/tests/ground_place.rs
 thrum-cloud-model::it	ground_sun_path::band_tracks_slant_paths_and_rejects_wrong_substitutes	cpu	workspace	crates/thrum-cloud-model/tests/ground_sun_path.rs
 thrum-cloud-model::it	ground_sun_path::placed_density_and_both_medium_entries_share_column_erosion	cpu	workspace	crates/thrum-cloud-model/tests/ground_sun_path.rs

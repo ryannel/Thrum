@@ -1,6 +1,8 @@
 pub(crate) mod band;
 pub(crate) mod lighting;
 pub(crate) mod medium;
+mod rolling;
+use rolling::AirGrid;
 
 use crate::Error;
 use bytemuck::{Pod, Zeroable};
@@ -59,6 +61,7 @@ struct GroundFrame {
     top_variation: f32,
     ground_heights: [f32; 3],
     sun_angular_radius: f32,
+    air: AirGrid,
 }
 
 #[repr(C)]
@@ -69,6 +72,7 @@ struct GroundRow {
     optics: [f32; 4],
     affinity: [u32; 2],
     noise_stretch: [f32; 2],
+    rolling: [f32; 4],
 }
 
 #[expect(
@@ -96,6 +100,7 @@ impl GroundRow {
                 u32::from(row.drifting),
             ],
             noise_stretch: stretch.map(|value| value as f32),
+            rolling: [0.; 4],
         }
     }
 }
@@ -138,7 +143,7 @@ pub struct GroundField {
     pub(crate) frame: wgpu::Buffer,
     pub(crate) rows: wgpu::Buffer,
     view: wgpu::TextureView,
-    parameters: GroundFrame,
+    parameters: Box<GroundFrame>,
     table: Vec<GroundRow>,
     fog: Arc<Ground>,
     source: Arc<Surface>,
@@ -236,7 +241,7 @@ impl GroundField {
             frame,
             rows,
             view,
-            parameters,
+            parameters: Box::new(parameters),
             table,
             fog: Arc::clone(&config.fog),
             source: Arc::clone(&config.surface),
@@ -269,12 +274,30 @@ impl GroundField {
     pub fn upload(&mut self, queue: &wgpu::Queue, state: &State, travel: [f64; 2]) {
         self.parameters.travel = travel.map(|value| value as f32);
         self.parameters.time = self.fog.noise_time(state.time()) as f32;
+        let mut disturbed = false;
         for (index, (gpu, row)) in self.table.iter_mut().zip(self.fog.rows()).enumerate() {
             gpu.optics[1] = state.ground().amount(index, row.radiative) as f32;
+            if let Some(turns) = self.fog.turnover(index, state) {
+                let active = gpu.optics[1] > 0. && row.noise > 0. && state.air_wakes().len() > 0;
+                disturbed |= active;
+                gpu.rolling = [turns as f32, 1., f32::from(u8::from(active)), 0.];
+            }
         }
         self.parameters.has_active_rows =
             u32::from(self.table.iter().any(|row| row.optics[1] > 0.0));
-        queue.write_buffer(&self.frame, 0, bytemuck::bytes_of(&self.parameters));
+        // When the air is undisturbed the table disables all wake reads.
+        // Leave the inactive tail of the uniform in place.
+        let size = if disturbed {
+            self.parameters.air.fill(state);
+            size_of::<GroundFrame>()
+        } else {
+            std::mem::offset_of!(GroundFrame, air)
+        };
+        queue.write_buffer(
+            &self.frame,
+            0,
+            &bytemuck::bytes_of(&*self.parameters)[..size],
+        );
         queue.write_buffer(&self.rows, 0, bytemuck::cast_slice(&self.table));
     }
 
@@ -300,7 +323,7 @@ impl GroundField {
             "@group({group}) @binding({first}) var ground_surface_texture: texture_2d<f32>;\n\
              @group({group}) @binding({frame}) var<uniform> ground_frame: GroundFrame;\n\
              @group({group}) @binding({rows}) var<storage, read> ground_rows: array<GroundRow>;\n{}",
-            include_str!("ground.wgsl"),
+            AirGrid::shader() + include_str!("ground.wgsl"),
             frame = first + 1,
             rows = first + 2,
         )
@@ -491,20 +514,35 @@ impl GroundGpu {
 
 #[cfg(test)]
 mod tests {
-    use super::{GroundField, GroundFrame, GroundRow};
+    use super::{
+        GroundField, GroundFrame, GroundRow,
+        rolling::{AirGrid, Wake},
+    };
+
+    use thrum_test_support::records;
+
+    impl records::Kind for AirGrid {
+        const KIND: Option<records::RecordScalar> = None;
+    }
+
+    impl records::Kind for Wake {
+        const KIND: Option<records::RecordScalar> = None;
+    }
 
     #[test]
     fn ground_density_records_match_the_shader() {
-        thrum_test_support::records::named(
+        records::named(
             "ground density",
             &GroundField::source(0, 0),
             &[
                 thrum_test_support::record!(
                     GroundFrame as "GroundFrame",
                     origin, spacing, shore_margin, travel, time, seed, upper_heights,
-                    has_active_rows, top_variation, ground_heights, sun_angular_radius
+                    has_active_rows, top_variation, ground_heights, sun_angular_radius, air
                 ),
-                thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch),
+                thrum_test_support::record!(Wake as "MistWake",centre_radius,drag_inverse,circulation),
+                thrum_test_support::record!(AirGrid as "MistGrid",origin_scale,masks,wakes),
+                thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch,rolling),
             ],
         );
     }

@@ -125,7 +125,7 @@ impl Weather<'_> {
         fidelity: Density,
         volume: impl Fn(u64) -> Option<&'v Shape>,
     ) -> f64 {
-        self.density_with_footprint(point, state, fidelity, volume, false)
+        self.density_with_footprint(point, state, [fidelity; 2], volume, false)
             .value
     }
 
@@ -135,7 +135,7 @@ impl Weather<'_> {
         &self,
         point: [f64; 3],
         state: &State,
-        fidelity: Density,
+        [fidelity, ground_density]: [Density; 2],
         volume: impl Fn(u64) -> Option<&'v Shape>,
         preserve_footprint: bool,
     ) -> Answer {
@@ -153,7 +153,7 @@ impl Weather<'_> {
                 )
             };
         let value = match (self.surface, self.ground) {
-            (Some(s), Some(g)) => cloud + g.density(s, self.field, point, state, fidelity),
+            (Some(s), Some(g)) => cloud + g.density(s, self.field, point, state, ground_density),
             _ => cloud,
         };
         Answer {
@@ -166,7 +166,25 @@ impl Weather<'_> {
         }
     }
 
-    /// Coarse condensate extinction at any height, and representation fidelity.
+    pub(crate) fn local_density<'v>(
+        &self,
+        point: [f64; 3],
+        state: &State,
+        volume: impl Fn(u64) -> Option<&'v Shape>,
+        preserve_footprint: bool,
+    ) -> Answer {
+        let ground = self.ground.map_or(Density::Coarse, Ground::near_density);
+        self.density_with_footprint(
+            point,
+            state,
+            [Density::Coarse, ground],
+            volume,
+            preserve_footprint,
+        )
+    }
+
+    /// Local extinction at any height with representation fidelity. Resolve
+    /// rolling mist at the point, retaining coarse density for other sources.
     /// Footprint-only estimates preserve the uneroded column integral.
     pub fn extinction<'v>(
         &self,
@@ -174,7 +192,7 @@ impl Weather<'_> {
         state: &State,
         volume: impl Fn(u64) -> Option<&'v Shape>,
     ) -> Answer {
-        self.density_with_footprint(point, state, Density::Coarse, volume, true)
+        self.local_density(point, state, volume, true)
     }
 
     /// Condensate plus clear-air visual range by Koschmieder (metres).
@@ -231,7 +249,7 @@ impl Weather<'_> {
             let t = (f64::from(n) + 0.5) / f64::from(steps);
             let p = std::array::from_fn(|i| from[i] + t * delta[i]);
             let sample =
-                self.density_with_footprint(p, state, density, &volume, preserve_footprint);
+                self.density_with_footprint(p, state, [density; 2], &volume, preserve_footprint);
             answer.value += sample.value * length / f64::from(steps);
             if sample.fidelity == Fidelity::Footprint {
                 answer.fidelity = Fidelity::Footprint;
