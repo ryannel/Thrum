@@ -206,6 +206,8 @@ const handlers = {
           return {record, rgba: Array.from(pixels)};
         })()`);
       }, 'Chrome picture');
+      // One picture per session: end it, so the next picture of this tab can start one.
+      await page.evaluate('thrum.endCapture(); true');
       await fs.writeFile(command.file, Buffer.from(image.rgba));
       return { record: image.record, witness };
     });

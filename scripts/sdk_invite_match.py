@@ -574,7 +574,8 @@ def three_target_relay(state, output):
     (output / "relay-trace.json").write_text(json.dumps(relays, indent=2) + "\n")
     assert relays and all(relay["one_way_ms"] == 50 and relay["loss"] == 0.02 for relay in relays), relays
     assert sum(relay["directions"][0]["forwarded"] for relay in relays) > 0
-    shutil.copyfile(served["trace"], output / "host-trace.jsonl")
+    # The service writes its match trace into the output folder already.
+    assert Path(served["trace"]) == output / "host-trace.jsonl", served["trace"]
     return {"code": code, "link": link}
 
 
