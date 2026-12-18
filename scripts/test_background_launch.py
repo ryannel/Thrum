@@ -28,6 +28,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import background_launch  # noqa: E402
+import covered_window  # noqa: E402
 import display_host  # noqa: E402
 
 FAKE_ID = 4242
@@ -2061,6 +2062,100 @@ class SleepAssertionTests(unittest.TestCase):
         if drop:
             self.assertNotIn("IOPMAssertion", source)
             self.assertNotIn("IOKit", source)
+
+
+class CoveredWindowTests(unittest.TestCase):
+    """WP18: the record of a game window behind the owner's windows, and the design's rule over it."""
+
+    RECORD = SCRIPTS_DIR.parent / covered_window.RECORD
+
+    @staticmethod
+    def game(refresh=120, scale=2, **changes):
+        figures = {"refresh_hz": refresh, "callbacks_per_s": refresh, "presented_per_s": refresh,
+                   "one_period_share": 0.95,
+                   "surface": {"point_extent": [640 / scale, 360 / scale], "pixel_extent": [640, 360], "scale": scale,
+                               "asked_point_extent": [640 / scale, 360 / scale], "asked_pixel_extent": [640, 360],
+                               "asked_scale": scale, "window_pixel_size": [640, 424]},
+                   "captures": [{"produced": True, "width": 640, "height": 424, "blank": False, "digest": "a", "t": 0},
+                                {"produced": True, "width": 640, "height": 424, "blank": False, "digest": "b", "t": 2}]}
+        figures.update(changes)
+        return figures
+
+    def made_up_set(self, control=None, built_in=None):
+        built_in = built_in or {}
+        arms = [{"arm": "control", "games": [control or self.game(refresh=60)]}]
+        for name in covered_window.BUILT_IN_ARMS:
+            count = 2 if name == "two" else 1
+            arms.append({"arm": name, "games": [built_in.get((name, index), self.game()) for index in range(count)]})
+        return {"arms": arms}
+
+    def below(self, bound):
+        game = self.game()
+        if bound == "cadence":
+            game["presented_per_s"] = 0.89 * 120
+        elif bound == "pacing":
+            game["one_period_share"] = 0.89 * 0.95
+        elif bound == "surface":
+            game["surface"] = dict(game["surface"], pixel_extent=[639, 360])
+        else:
+            game["captures"] = [game["captures"][0], dict(game["captures"][1], digest="a")]
+        return game
+
+    def test_covered_window_rule_on_made_up_figures(self):
+        # (1) Every game in the three built-in arms right gives `behind`.
+        self.assertEqual(covered_window.decide([self.made_up_set()]), "behind")
+        # (2) One game below one bound, for each bound in turn, gives `keep`.
+        for bound in ("cadence", "pacing", "surface", "recording"):
+            for where in (("covered", 0), ("behind", 0), ("two", 1)):
+                with self.subTest(bound=bound, where=where):
+                    taken = self.made_up_set(built_in={where: self.below(bound)})
+                    self.assertFalse(covered_window.judge_set(taken["arms"])["void"])
+                    self.assertEqual(covered_window.decide([taken]), "keep")
+        # (3) A control that is not right makes its set void, and the next set decides.
+        for bound in ("cadence", "surface", "recording"):
+            with self.subTest(void_by=bound):
+                control = self.below(bound)
+                control["refresh_hz"] = 120
+                void = self.made_up_set(control=control)
+                self.assertTrue(covered_window.judge_set(void["arms"])["void"])
+                self.assertEqual(covered_window.decide([void, self.made_up_set()]), "behind")
+                kept = self.made_up_set(built_in={("covered", 0): self.below("cadence")})
+                self.assertEqual(covered_window.decide([void, kept]), "keep")
+        # A control below only the pacing bound does not void its set.
+        self.assertFalse(covered_window.judge_set(self.made_up_set(control=self.below("pacing"))["arms"])["void"])
+        # (4) Three void sets give `keep`.
+        void = self.made_up_set(control=self.game(refresh=60, presented_per_s=10))
+        self.assertEqual(covered_window.decide([void, void, void]), "keep")
+
+    def test_covered_window_record_holds_every_arm_and_figure(self):
+        record = json.loads(self.RECORD.read_text())
+        self.assertEqual(covered_window.missing(record), [])
+        self.assertEqual(record["rule"], covered_window.RULE)
+        self.assertEqual(record["not_measured"], covered_window.NOT_MEASURED)
+        self.assertTrue(record["built_in_screen"]["builtin"] and record["built_in_screen"]["main"])
+        for taken in record["sets"]:
+            for arm in taken["arms"]:
+                with self.subTest(set=taken["set"], arm=arm["arm"]):
+                    self.assertTrue(arm["panel_samples"] and arm["load_samples"])
+                    self.assertFalse(any(row["builtin_asleep"] for row in arm["panel_samples"]))
+                    self.assertEqual(arm["activations_of_measurement"], [])
+                    for game in arm["games"]:
+                        builtin = game["display"]["builtin"]
+                        self.assertEqual(builtin, arm["arm"] != "control")
+                        self.assertGreaterEqual(game["interval_s"], covered_window.MIN_INTERVAL_S - 1)
+
+    def test_covered_window_outcome_follows_the_rule(self):
+        record = json.loads(self.RECORD.read_text())
+        self.assertIn(record["outcome"], ("behind", "keep"))
+        self.assertEqual(record["outcome"], covered_window.decide(record["sets"]))
+        for number, taken in enumerate(record["sets"], 1):
+            judged = covered_window.judge_set(taken["arms"])
+            self.assertEqual(taken["void"], judged["void"])
+            # Sets stop at the first that is not void.
+            self.assertEqual(judged["void"], number < len(record["sets"]))
+        text = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
+        self.assertIn(covered_window.RECORD, text)
+        self.assertIn(f"outcome is `{record['outcome']}`", text)
 
 
 class SystemReportTests(unittest.TestCase):

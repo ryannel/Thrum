@@ -1915,7 +1915,11 @@ def stop_game(game):
 
 def profile_rows(dest):
     path = dest / "profile/samples.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    if not path.exists():
+        return []
+    # The game may be writing its last line; only whole lines are records.
+    text = path.read_text()
+    return [json.loads(line) for line in text[:text.rfind("\n") + 1].splitlines() if line]
 
 
 def capture(observer, number, path):
