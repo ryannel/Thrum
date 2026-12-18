@@ -4321,7 +4321,7 @@
         {
           "verdict": "fail",
           "commit": "dd24cca6c18ee8455b90619db39c78d2c25efd1a",
-          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review-1.md",
           "items": {
             "WP48.1": "pass",
             "WP48.2": "pass",
@@ -4348,6 +4348,40 @@
             "turns": 1
           },
           "at": "2026-12-16T06:22:07Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "4bcf467664f2147850536db3f46370a55492a22f",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md",
+          "items": {
+            "WP48.1": "pass",
+            "WP48.2": "pass",
+            "WP48.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Shape 1 timing pair compares a cold before-run with a warm after-run",
+              "item": "WP48.3",
+              "repeat": true
+            }
+          ],
+          "summary": "WP48 fails again on `WP48.3`, for the same defect as before. The re-recorded Shape 1 \"warm `BEFORE`\" run was taken in a fresh scratch clone and recompiled the same 332 crates (1,081 `Compiling` lines, including all 50 `wgpu`/`naga`/`syn`/ `bindgen`/`astcenc-sys`/`intel_tex_2` builds) as the earlier cold run, so it is still a cold baseline set against a warm `AFTER` run that compiled 27 crates. `WP48.1` and `WP48.2` still pass at this commit: their checks pass, and live selection probes behave as the items say.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 75439,
+            "cached": 1221875,
+            "output": 11874,
+            "cost_usd": 1.085215,
+            "turns": 1
+          },
+          "at": "2026-12-18T05:51:33Z"
         }
       ],
       "authorised": {
