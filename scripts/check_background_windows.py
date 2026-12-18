@@ -20,6 +20,8 @@ import time
 import background_launch
 import session_sockets as sockets
 import session_windowed
+import covered_window
+import statistics
 from sim2d_conformance import ROOT, identity
 
 EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP6"
@@ -1840,13 +1842,255 @@ def awake(observer, output):
         yield
 
 
+COVERED_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18"
+COVERED_SETTLE_S = 3.0
+COVERED_INTERVAL_S = 22.0
+# The two arm's games overlap: each is 320 points wide at 2x, 168 points apart.
+COVERED_X = (32, 200)
+# Window-server points from the main display's top-left: wider and taller than both games' windows.
+COVER_RECT = "0,0,760,460"
+
+
+def coverage(sample, number):
+    """Share of the window `number` that windows above it in this window-server sample cover, on a 2-point grid."""
+    windows = sample["windows"]
+    index = next((i for i, row in enumerate(windows) if row.get("number") == number), None)
+    if index is None:
+        return None
+    target = windows[index]["bounds"]
+    above = [row["bounds"] for row in windows[:index] if row.get("alpha", 1) > 0]
+    step = 2.0
+    total = covered = 0
+    y = target["Y"] + step / 2
+    while y < target["Y"] + target["Height"]:
+        x = target["X"] + step / 2
+        while x < target["X"] + target["Width"]:
+            total += 1
+            if any(b["X"] <= x < b["X"] + b["Width"] and b["Y"] <= y < b["Y"] + b["Height"] for b in above):
+                covered += 1
+            x += step
+        y += step
+    return round(covered / total, 4) if total else None
+
+
+def at(rows, t, key="unix"):
+    """The latest row at or before t."""
+    found = None
+    for row in rows:
+        if row[key] <= t:
+            found = row
+        else:
+            break
+    return found
+
+
+def covered_game(dest, label, x, env, *, leased):
+    """Start one game; a leased one goes through background_launch.py as every leased run does."""
+    dest.mkdir(parents=True)
+    (dest / "control").write_text("run\n")
+    game = [dest.parents[2] / "match-proof", "window-host", dest / "game.jsonl", dest / "control", 1000000, x]
+    env = dict(env, THRUM_WINDOW_REPORT=str(dest / "window.jsonl"), THRUM_PROFILE_OUTPUT=str(dest / "profile"),
+               THRUM_REPORT="1")
+    if leased:
+        command = [sys.executable, ROOT / "scripts/background_launch.py", "--record", dest / "lease.json",
+                   "--limit", "300", "--", *game]
+    else:
+        command = [*game]
+        env = dict(env, THRUM_BACKGROUND="1")
+    run = subprocess.Popen([str(arg) for arg in command], cwd=ROOT, env=env, stdout=(dest / "game.log").open("w"),
+                           stderr=subprocess.STDOUT, start_new_session=True)
+    return {"label": label, "dest": dest, "run": run, "journal": sockets.Log(dest / "window.jsonl"), "leased": leased}
+
+
+def stop_game(game):
+    pid = game.get("pid")
+    if pid and live_pid(pid):
+        os.kill(pid, signal.SIGTERM)
+    try:
+        game["run"].wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        os.killpg(game["run"].pid, signal.SIGKILL)
+        game["run"].wait(timeout=5)
+
+
+def profile_rows(dest):
+    path = dest / "profile/samples.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def capture(observer, number, path):
+    started = time.time()
+    exit_code = subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), path]).returncode
+    image = json.loads(subprocess.check_output([observer, "image", path], text=True)) if path.exists() \
+        else {"produced": False}
+    image.pop("event", None)
+    return {**image, "t": round(started, 3), "exit": exit_code, "file": path.name}
+
+
+def game_figures(game, screen, samples, t0, t1, offset, captures):
+    """The figures of one game over [t0, t1] (unix seconds), from its window journal, profile sink and the observer."""
+    window = game["window"]
+    number = window["number"]
+    rows = profile_rows(game["dest"])
+    base = next((row for row in rows if row["unix"] >= t0), rows[-1] if rows else None)
+    end = at(rows, t1) or base
+    span = (t1 - base["unix"]) if end["unix"] < t1 - 1.0 else (end["unix"] - base["unix"])
+    delta = lambda key: end[key] - base[key]
+    elapsed_offset = base["unix"] - base["elapsed"]
+    presents = [t + elapsed_offset for row in rows for t in row["presents"]]
+    presents = [t for t in presents if t0 <= t <= t1]
+    refresh = screen["refresh_hz"]
+    intervals, share = covered_window.present_figures(presents, refresh)
+    journal = [dict(row, unix=row["time"] + offset) for row in game["journal"].read()
+               if row["event"] in ("game", "settled", "occlusion", "first_submission")]
+    frames = {frame["submission"]: frame for row in rows if t0 <= row["unix"] <= t1 + 0.5 for frame in row["frames"]}
+    gpu = [sum(ms for _, ms in frame["gpu"]) for frame in frames.values() if frame.get("gpu")]
+    cpu = [frame["tick_us"] + frame["extract_us"] + frame["upload_us"] + frame["encode_us"] + frame["render_us"]
+           for frame in frames.values()]
+    occlusion, covers = [], []
+    t = t0
+    while t <= t1:
+        state = at(journal, t)
+        sample = at(samples, t)
+        occlusion.append({"t": round(t - t0, 2), "visible": state["visible"] if state else None})
+        covers.append({"t": round(t - t0, 2), "covered": coverage(sample, number) if sample else None})
+        t += 0.5
+    scale = screen["scale"]
+    asked_pixels = [640, 360]
+    return {
+        "label": game["label"], "pid": window["pid"], "window_number": number,
+        "display": {"id": screen["id"], "name": screen["name"], "builtin": screen["builtin"], "main": screen["main"]},
+        "refresh_hz": refresh, "mode_refresh_hz": screen["mode_refresh_hz"],
+        "occlusion_samples": occlusion, "coverage_samples": covers,
+        "occluded_throughout": all(row["visible"] is False for row in occlusion),
+        "wholly_covered_throughout": all(row["covered"] == 1.0 for row in covers),
+        "min_coverage": min((row["covered"] for row in covers if row["covered"] is not None), default=None),
+        "display_link_callbacks": delta("display_link_callbacks"), "drawable_acquisitions": delta("drawable_acquisitions"),
+        "acquisitions_occluded": delta("acquisitions_occluded"), "acquisitions_timed_out": delta("acquisitions_timed_out"),
+        "presented_frames": delta("present_calls"), "interval_s": round(span, 3),
+        "callbacks_per_s": round(delta("display_link_callbacks") / span, 2),
+        "presented_per_s": round(delta("present_calls") / span, 2),
+        "present_interval_ms": intervals, "one_period_share": share,
+        "surface": {"point_extent": end["points"], "pixel_extent": end["surface_extent"], "scale": end["scale"],
+                    "asked_point_extent": [asked_pixels[0] / scale, asked_pixels[1] / scale],
+                    "asked_pixel_extent": asked_pixels, "asked_scale": scale,
+                    "window_frame_points": window["frame"][2:],
+                    "window_pixel_size": [round(window["frame"][2] * scale), round(window["frame"][3] * scale)]},
+        "captures": captures,
+        "frame_cost": {"frames": len(frames),
+                       "gpu_ms_median": round(statistics.median(gpu), 4) if gpu else None,
+                       "cpu_us_median": round(statistics.median(cpu), 2) if cpu else None,
+                       "gpu_ms_p95": covered_window.percentile(gpu, 0.95),
+                       "cpu_us_p95": covered_window.percentile(cpu, 0.95)},
+    }
+
+
+def front(observer):
+    row = json.loads(subprocess.check_output([observer, "front"], text=True))
+    row.pop("event", None)
+    return row
+
+
+def covered_arm(name, dest, observer, ready_offset, log, built_in, shared_screens):
+    """One arm: start its games (and cover), let them settle, measure an interval, capture twice, stop."""
+    dest.mkdir(parents=True)
+    before = front(observer)
+    env = clean_env()
+    cover = None
+    games = []
+    try:
+        if name in ("covered", "two"):
+            cover = subprocess.Popen([str(observer), "cover-rect", "1", COVER_RECT], stdout=(dest / "cover.jsonl").open("w"),
+                                     stderr=subprocess.STDOUT, start_new_session=True)
+            cover_log = sockets.Log(dest / "cover.jsonl")
+            wait(lambda: cover_log.events("ready"), "the cover window")
+        xs = COVERED_X if name == "two" else COVERED_X[:1]
+        for index, x in enumerate(xs):
+            game = covered_game(dest / f"game{index}", f"{name}-{index}", x, env, leased=name == "control")
+            games.append(game)
+            event = "first_submission" if name == "control" else "settled"
+            row = wait(lambda: game["journal"].events(event), f"{name} game {index} {event}", seconds=120)[0]
+            game["window"] = game["journal"].events("game")[0]
+            game["pid"] = row["pid"]
+        time.sleep(COVERED_SETTLE_S)
+        screens_now = {row["id"]: row for row in screens(observer)}
+        t0 = time.time()
+        panel, load = [], []
+        captures = {game["label"]: [] for game in games}
+        shots = (t0 + 8.0, t0 + 10.0)
+        while (now := time.time()) < t0 + COVERED_INTERVAL_S:
+            load.append({"t": round(now - t0, 2), "load": [round(v, 2) for v in os.getloadavg()]})
+            sample = at(log.events("stack"), now)
+            panel.append({"t": round(now - t0, 2), "builtin_asleep": sample["builtin_asleep"] if sample else None})
+            for shot, when in enumerate(shots):
+                for game in games:
+                    if now >= when and len(captures[game["label"]]) == shot:
+                        captures[game["label"]].append(capture(observer, game["window"]["number"],
+                                                               game["dest"] / f"capture-{shot + 1}.png"))
+            time.sleep(0.25)
+        t1 = time.time()
+        time.sleep(0.6)  # let each sink write the interval's last record
+        samples = log.events("stack")
+        figures = [game_figures(game, screens_now[game["window"]["display"]], samples, t0, t1, ready_offset,
+                                captures[game["label"]]) for game in games]
+    finally:
+        for game in games:
+            stop_game(game)
+        if cover and cover.poll() is None:
+            cover.terminate()
+            cover.wait(timeout=10)
+    after = front(observer)
+    activations = [row for row in log.events("activation")
+                   if row["pid"] in {game.get("pid") for game in games} | ({cover.pid} if cover else set())]
+    record = {"arm": name, "games": figures, "interval": [round(t0, 3), round(t1, 3)], "interval_s": round(t1 - t0, 3),
+              "panel_samples": panel, "load_samples": load, "before": before, "after": after,
+              "activations_of_measurement": activations,
+              "lease": json.loads((dest / "game0/lease.json").read_text()) if name == "control" else None}
+    (dest / "arm.json").write_text(json.dumps(record, indent=2) + "\n")
+    return record
+
+
+def covered(output, observer, program, stage):
+    """WP18: one measurement of a game window behind the owner's windows against a leased one, up to three sets."""
+    initial = screens(observer)
+    if any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME for row in initial):
+        print("Screen Sharing is connected: there is no built-in screen to measure", file=sys.stderr)
+        raise SystemExit(75)
+    built_in = next(row for row in initial if row["builtin"])
+    assert built_in["main"], ("the built-in screen must be the main screen", initial)
+    shutil.copy2(program, output / "match-proof")
+    woke = False
+    if not panel_awake(observer):
+        wake_panel(observer)
+        woke = True
+    log = sockets.Log(output / "workspace.jsonl")
+    sets = []
+    hold_s = int(len(covered_window.ARMS) * (COVERED_INTERVAL_S + COVERED_SETTLE_S + 25))
+    with process([observer, "observe", 1], log.path):
+        ready = await_observer(log)
+        offset = ready["unix"] - ready["time"]
+        for number in range(1, covered_window.MAX_SETS + 1):
+            # A short hold for the length of one set: the built-in arms need the panel awake.
+            with process(["/usr/bin/caffeinate", "-d", "-t", str(hold_s)], output / f"hold-{number}.log"):
+                arms = [covered_arm(name, output / f"set{number}" / name, observer, offset, log, built_in, initial)
+                        for name in covered_window.ARMS]
+            judged = covered_window.judge_set(arms)
+            sets.append({"set": number, "arms": arms, "void": judged["void"], "verdicts": judged["verdicts"],
+                         "outcome": judged["outcome"]})
+            if not judged["void"]:
+                break
+    return {"built_in_screen": built_in, "screens": initial, "panel_woken_at_start": woke, "sets": sets,
+            "outcome": covered_window.decide(sets)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
-                                        "bounded", "shared", "kept"))
+                                        "bounded", "shared", "kept", "covered"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE}.get(args.arm,
+    root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE,
+            "covered": COVERED_EVIDENCE}.get(args.arm,
                                                                                              EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
@@ -1859,8 +2103,32 @@ def main():
         all_screens = screens(observer)
         assert all_screens, "No live AppKit screens"
         program = stage / "match-proof"
-        if args.arm in {"native", "displays", "lifetime", "bounded", "shared", "kept"}:
+        if args.arm in {"native", "displays", "lifetime", "bounded", "shared", "kept", "covered"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
+        if args.arm == "covered":
+            # Opens unattended windows behind the owner's on the built-in screen and one leased control;
+            # it stops no host and creates at most the one display an ordinary lease may.
+            result = covered(output, observer, program, stage)
+            summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+            (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+            record = {
+                "measured": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                "revision": metadata.get("revision") or metadata.get("commit"), "identity": metadata,
+                "machine": {"model": subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.model"], text=True).strip(),
+                            "cpu": subprocess.check_output(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"],
+                                                           text=True).strip(),
+                            "os": subprocess.check_output(["/usr/bin/sw_vers", "-productVersion"], text=True).strip()},
+                "game": "match-proof window-host, release (scripts/session_windowed.py build), 640x360 pixels, "
+                        "THRUM_REPORT=1, one Crowd Match Host window per game",
+                "command": "python3 scripts/check_background_windows.py covered",
+                "evidence": os.path.relpath(output, ROOT),
+                "rule": covered_window.RULE, "not_measured": covered_window.NOT_MEASURED,
+                **result}
+            fixture = ROOT / covered_window.RECORD
+            fixture.write_text(json.dumps(record, indent=1) + "\n")
+            print(os.path.relpath(output, ROOT))
+            print(f"outcome: {result['outcome']}")
+            return
         if args.arm == "kept":
             # Never kills or stops the host and never wakes the display; part 4 lets the panel sleep.
             result = kept(output, observer, program, stage)

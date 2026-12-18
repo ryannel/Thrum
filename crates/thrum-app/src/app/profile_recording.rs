@@ -7,6 +7,21 @@ pub(super) struct Recording {
     directory: PathBuf,
     saved: Duration,
     detailed: bool,
+    /// Elapsed seconds at each presented frame since the last saved record.
+    presents: Vec<f64>,
+}
+
+/// The window's surface counters at one record, cumulative since the window opened.
+pub(super) struct Surface {
+    /// Display-link callbacks, render callbacks and presented frames.
+    pub(super) counts: [u64; 3],
+    pub(super) acquisitions: u64,
+    pub(super) occluded: u64,
+    pub(super) timed_out: u64,
+    pub(super) extent: [u32; 2],
+    pub(super) scale: Option<f64>,
+    /// The window's content size in points.
+    pub(super) points: Option<[f64; 2]>,
 }
 
 impl Recording {
@@ -15,7 +30,13 @@ impl Recording {
             directory: path.into(),
             saved: Duration::ZERO,
             detailed: std::env::var("THRUM_PROFILE_DETAIL").as_deref() != Ok("compact"),
+            presents: Vec::new(),
         })
+    }
+
+    /// Note a presented frame; the next saved record lists it.
+    pub(super) fn presented(&mut self, now: Duration) {
+        self.presents.push(now.as_secs_f64());
     }
 
     pub(super) fn observe(
@@ -24,7 +45,7 @@ impl Recording {
         samples: &[FrameSample],
         controls: &Controls,
         panel: Option<&MacPanel>,
-        counts: [u64; 3],
+        surface: &Surface,
     ) -> Result<(), String> {
         if now.saturating_sub(self.saved) < Duration::from_millis(250) {
             return Ok(());
@@ -50,8 +71,16 @@ impl Recording {
         } else {
             None
         };
-        let record = serde_json::json!({"elapsed":now.as_secs_f64(),"model":model,"frames":frames,
-            "display_link_callbacks":counts[0],"render_callbacks":counts[1],"present_calls":counts[2]});
+        let counts = surface.counts;
+        // Wall time lets an outside observer place this record in its own interval.
+        let unix = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |since| since.as_secs_f64());
+        let record = serde_json::json!({"elapsed":now.as_secs_f64(),"unix":unix,"model":model,"frames":frames,
+            "display_link_callbacks":counts[0],"render_callbacks":counts[1],"present_calls":counts[2],
+            "drawable_acquisitions":surface.acquisitions,"acquisitions_occluded":surface.occluded,
+            "acquisitions_timed_out":surface.timed_out,"surface_extent":surface.extent,
+            "scale":surface.scale,"points":surface.points,"presents":std::mem::take(&mut self.presents)});
         let mut log = OpenOptions::new()
             .create(true)
             .append(true)

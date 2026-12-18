@@ -194,6 +194,7 @@ struct App<G: Game> {
     callbacks: usize,
     unavailable: usize,
     occluded: usize,
+    drawable_timeouts: usize,
     surface_faults: usize,
     pre_acquire_epoch_changes: usize,
     drawable_acquire_attempts: usize,
@@ -539,6 +540,7 @@ impl<G: WindowGame + 'static> App<G> {
             callbacks: 0,
             unavailable: 0,
             occluded: 0,
+            drawable_timeouts: 0,
             surface_faults: 0,
             pre_acquire_epoch_changes: 0,
             drawable_acquire_attempts: 0,
@@ -1249,6 +1251,9 @@ impl<G: WindowGame + 'static> App<G> {
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
                 self.presented += 1;
+                if let Some(recording) = &mut self.profile_recording {
+                    recording.presented(self.origin.elapsed());
+                }
                 self.report_background_submission()?;
                 if self.transition_proof.as_ref().is_some_and(|proof| {
                     proof
@@ -1279,12 +1284,15 @@ impl<G: WindowGame + 'static> App<G> {
             | SurfaceStatus::WorldOverloaded
             | SurfaceStatus::WorldPageUnavailable
             | SurfaceStatus::SceneFrameUnavailable
-            | SurfaceStatus::DrawableTimeout
             | SurfaceStatus::WindowExtentEmpty
             | SurfaceStatus::SurfaceConfigurationBlocked
             | SurfaceStatus::SurfaceConfigurationPending
             | SurfaceStatus::SurfacePreparationBusy
             | SurfaceStatus::SubmissionSkipped => self.unavailable += 1,
+            SurfaceStatus::DrawableTimeout => {
+                self.unavailable += 1;
+                self.drawable_timeouts += 1;
+            }
             SurfaceStatus::Occluded => {
                 self.unavailable += 1;
                 self.occluded += 1;
@@ -2233,11 +2241,22 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
                 &self.samples,
                 self.game.controls(),
                 self.panel.as_ref(),
-                [
-                    self.display_link_callbacks as u64,
-                    self.callbacks as u64,
-                    self.presented as u64,
-                ],
+                &profile_recording::Surface {
+                    counts: [
+                        self.display_link_callbacks as u64,
+                        self.callbacks as u64,
+                        self.presented as u64,
+                    ],
+                    acquisitions: self.drawable_acquire_attempts as u64,
+                    occluded: self.occluded as u64,
+                    timed_out: self.drawable_timeouts as u64,
+                    extent: self.surface_extent,
+                    scale: self.window.as_ref().map(|window| window.scale_factor()),
+                    points: self.window.as_ref().map(|window| {
+                        let size = window.inner_size().to_logical::<f64>(window.scale_factor());
+                        [size.width, size.height]
+                    }),
+                },
             )
         {
             self.error = Some(error);

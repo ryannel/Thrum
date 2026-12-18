@@ -25,7 +25,29 @@ let displays = screens.enumerated().map { index, screen in
     return ["index": index + 1, "id": id, "name": name, "frame": bounds(screen.frame),
             "visible": bounds(screen.visibleFrame), "scale": screen.backingScaleFactor,
             "builtin": CGDisplayIsBuiltin(id) == 1, "main": CGMainDisplayID() == id,
-            "temporary": temporary, "shared": shared] as [String: Any]
+            "temporary": temporary, "shared": shared,
+            "refresh_hz": screen.maximumFramesPerSecond,
+            "mode_refresh_hz": CGDisplayCopyDisplayMode(id)?.refreshRate ?? 0] as [String: Any]
+}
+// The frontmost application, its frontmost ordinary window and the pointer, read from the window
+// server with no grant: the key window of another process is not readable, so its front window stands in.
+func front() -> [String: Any] {
+    let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                          kCGNullWindowID) as? [[String: Any]] ?? []
+    let window = list.first { ($0[kCGWindowOwnerPID as String] as? Int32) == pid
+        && ($0[kCGWindowLayer as String] as? Int) == 0 }
+    let pointer = NSEvent.mouseLocation
+    return ["front": pid, "front_app": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "",
+            "front_window": window?[kCGWindowNumber as String] as? Int ?? 0,
+            "pointer": [pointer.x, pointer.y], "unix": Date().timeIntervalSince1970]
+}
+func builtinAsleep() -> Bool {
+    var ids = [CGDirectDisplayID](repeating: 0, count: 32)
+    var count: UInt32 = 0
+    CGGetOnlineDisplayList(32, &ids, &count)
+    return ids.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) == 1 && CGDisplayIsAsleep($0) == 1 }
+        || !ids.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) == 1 }
 }
 if arguments.count == 2 && arguments.first == "settings" {
     let inputs = ProcessInfo.processInfo.environment
@@ -42,16 +64,42 @@ if arguments == ["screens"] {
     emit(["event": "screens", "displays": displays])
     exit(0)
 }
+if arguments == ["front"] {
+    emit(["event": "front"].merging(front()) { a, _ in a })
+    exit(0)
+}
+// A PNG's size, whether it is blank (one colour), its distinct colours and a digest of its pixels.
+if arguments.count == 2 && arguments[0] == "image" {
+    guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: arguments[1]) as CFURL, nil),
+          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+        emit(["event": "image", "produced": false]); exit(0)
+    }
+    let width = image.width, height = image.height
+    var pixels = [UInt32](repeating: 0, count: width * height)
+    let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    var colours = Set<UInt32>()
+    var digest: UInt64 = 1469598103934665603
+    for pixel in pixels {
+        if colours.count < 100000 { colours.insert(pixel) }
+        digest = (digest ^ UInt64(pixel)) &* 1099511628211
+    }
+    emit(["event": "image", "produced": true, "width": width, "height": height,
+          "distinct_colours": colours.count, "blank": colours.count <= 1, "digest": String(digest, radix: 16)])
+    exit(0)
+}
 if arguments == ["console"] {
     let session = CGSessionCopyCurrentDictionary() as? [String: Any]
     let locked = session?["CGSSessionScreenIsLocked"] as? Bool == true
     emit(["event": "console", "awake": !locked && session?["kCGSSessionOnConsoleKey"] as? Bool == true])
     exit(0)
 }
-guard let mode = arguments.first, ["witness", "cover", "observe", "physical-cover", "lifetime"].contains(mode),
+guard let mode = arguments.first, ["witness", "cover", "observe", "physical-cover", "lifetime", "cover-rect"].contains(mode),
       let index = arguments.dropFirst().first.flatMap(Int.init),
       screens.indices.contains(index - 1) else {
-    fatalError("usage: observer screens | console | (witness | cover | observe | physical-cover | lifetime) display-index [run-area]")
+    fatalError("usage: observer screens | console | front | image PATH | (witness | cover | observe | physical-cover | lifetime | cover-rect) display-index [run-area | cover rect]")
 }
 
 let workspace = NSWorkspace.shared
@@ -66,7 +114,7 @@ let screen = screens[index - 1]
 // An optional run area, "x,y,width,height" in points from the display's top-left corner:
 // overlays then stay inside it, less any part the menu bar covers, as thrum-app places windows.
 var visible = screen.visibleFrame
-if let area = arguments.dropFirst(2).first {
+if mode != "cover-rect", let area = arguments.dropFirst(2).first {
     let v = area.split(separator: ",").compactMap { Double($0) }
     precondition(v.count == 4, "run area must be x,y,width,height")
     let f = screen.frame
@@ -112,6 +160,13 @@ if mode == "observe" || mode == "lifetime" {
         let x = min(400, max(0, visible.width - width))
         area = NSRect(x: visible.minX + x - 12, y: visible.maxY - 64 - height - 58,
                       width: width + 24, height: height + 72)
+    } else if mode == "cover-rect" {
+        // WP18's cover: "x,y,width,height" in window-server points from the main display's top-left,
+        // opaque, input-ignoring and ordered behind every other window.
+        let v = arguments[2].split(separator: ",").compactMap { Double($0) }
+        precondition(v.count == 4, "cover rect must be x,y,width,height")
+        let top = NSScreen.screens[0].frame.maxY
+        area = NSRect(x: v[0], y: top - v[1] - v[3], width: v[2], height: v[3])
     } else {
         area = NSRect(x: visible.midX - 60, y: visible.midY - 40, width: 120, height: 80)
     }
@@ -123,7 +178,7 @@ if mode == "observe" || mode == "lifetime" {
 emit(["event": "ready", "pid": ProcessInfo.processInfo.processIdentifier,
       "front": workspace.frontmostApplication?.processIdentifier ?? 0,
       "number": panel?.windowNumber ?? 0, "frame": bounds(panel?.frame ?? .zero),
-      "time": clock(), "displays": displays,
+      "time": clock(), "unix": Date().timeIntervalSince1970, "displays": displays,
       "physical_probe": physicalProbe?.windowNumber ?? 0,
       "physical_cover": physicalCover?.windowNumber ?? 0])
 
@@ -139,7 +194,8 @@ let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
         let owner = w[kCGWindowOwnerPID as String] as? Int32 ?? -1
         return ["pid": w[kCGWindowOwnerPID as String], "number": w[kCGWindowNumber as String],
          "group": owner > 0 ? getpgid(owner) : -1,
-         "layer": w[kCGWindowLayer as String], "bounds": w[kCGWindowBounds as String]]
+         "layer": w[kCGWindowLayer as String], "bounds": w[kCGWindowBounds as String],
+         "alpha": w[kCGWindowAlpha as String]]
     }.map { $0.compactMapValues { $0 } }
     var ids = [CGDirectDisplayID](repeating: 0, count: 128)
     var count: UInt32 = 0
@@ -147,7 +203,7 @@ let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
     let online = Array(ids.prefix(Int(count))).sorted()
     let geometry = mode == "lifetime" ? online.map { ["id": $0, "bounds": bounds(CGDisplayBounds($0))] as [String: Any] } : []
     let row: [String: Any] = ["event": "stack", "online": online, "main": CGMainDisplayID(),
-                               "display_bounds": geometry,
+                               "display_bounds": geometry, "builtin_asleep": builtinAsleep(),
                                "cover_key": physicalCover?.isKeyWindow ?? false,
                                "probe_key": physicalProbe?.isKeyWindow ?? false,
                                "probe_visible": physicalProbe?.occlusionState.contains(.visible) ?? false, "front": workspace.frontmostApplication?.processIdentifier ?? 0,
@@ -156,6 +212,7 @@ let timer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in
     if bytes != previous {
         var sample = row
         sample["time"] = clock()
+        sample["unix"] = Date().timeIntervalSince1970
         emit(sample)
         previous = bytes
     }
