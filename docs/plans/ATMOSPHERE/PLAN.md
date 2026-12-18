@@ -111,7 +111,10 @@ a distant ridge and an open gap in the same view, at both stationary held poses 
 boundaries and moving walks with temporal upscaling active. Extend `ground_fog_sun_visibility` rather than adding
 a new GPU test case so the workspace device-test count does not rise, and stay within WebGPU's 16 sampled-texture
 stage and 256 array-layer limits. Keep all private diagnostic notes, scenes, assets and captures out of tests,
-qualification and Git.
+qualification and Git. For side lighting, compare the moving bank
+in `drift.across` with the wind control and an increased number of
+shadow samples. Check the sunward branch of the [shallow mist
+resolve](DESIGN.md#sunlight-across-shallow-mist) in the ridge crossing.
 [Hidden Sun across thin blockers](DESIGN.md#hidden-sun-across-thin-blockers-in-motion-and-held-views-wp30)
 
 ## WP27 A maker can lower cloud tracing and Sun refresh cost while mist still moves

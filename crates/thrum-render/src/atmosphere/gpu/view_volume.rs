@@ -160,8 +160,9 @@ fn forward_air_terrain_visibility(point: vec3<f32>, depth: f32) -> f32 {
     return forward_air_terrain_visibility(point, depth);
 }\n"
     };
+    let mapped = sun == crate::capabilities::SunShadowMethod::Maps;
     format!(
-        "{terrain}{visibility}{}",
+        "{terrain}{visibility}const VOLUME_MAPPED_SUN = {mapped};\n{}",
         wgsl!("atmosphere/volume_forward_resolve.wgsl")
     )
 }

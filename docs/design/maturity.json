@@ -3592,6 +3592,12 @@
     {
       "id": "E1.atmosphere",
       "name": "Atmosphere and sky",
+      "mist_shadow_sampling": {
+        "implementation": "The finite forward view compares projected shadow spacing in mapped light. It reuses the shadowed volume across the light and refines the pixel integral close to the Sun. Traced visibility keeps the pixel path.",
+        "correctness": "The ground fog device test moves a seven-metre shadow through uniform fog, compares direct loss to the transmission integral and retains the thin blocker and foreground controls.",
+        "visuals": "Check the moving mapped wind shift across the lake and the low Sun behind the near trunk. The two projection errors differ. This is separate from WP30 qualification.",
+        "device": "No new resource or pass. A wet receiver can take zero or sixteen shadow checks, a dry one up to eight. Paired timings are subject to builder load."
+      },
       "ground_fog_ridge_evidence": {
         "implementation": "ATMOSPHERE WP25 resolves direct fog lighting with the lower of cascade and ground band visibility on common support. The band apron blends back to the cascades.",
         "correctness": "A finite Metal read separates lit foreground from shaded receiver and checks diffuse light and transmission. At the blocked ridge the repaired Portable centre matches the direct-disabled control. Both Mac recipes retain the open gap profile.",

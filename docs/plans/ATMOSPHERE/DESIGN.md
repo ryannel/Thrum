@@ -3490,8 +3490,8 @@ hillside (`WP25.1`) retains its positive foreground increments $\Delta U_j$ wher
 Non-`ViewVolume` scenes (including all five registered exact baselines) keep WP7.1 off-parity
 bit-for-bit. When `ViewVolume` is active, the two 81-layer `Rgba16Float` forward-resolve banks add ~18.7 MB of
 static volume storage and zero extra passes. Gate the forward `[0, d]` visibility loop cleanly when
-$\lVert U(d, uv) \rVert$ is negligible (night, shadowless directions or zero direct source), keep
-$N$ small (4–8 stratified intervals on $(0, d)$), and record paired before/after GPU timings for
+$\lVert U(d, uv) \rVert$ is negligible (night, shadowless directions or zero direct source), use
+the [sampling rule for shallow mist](#sunlight-across-shallow-mist), and record paired before/after GPU timings for
 `atmosphere aerial perspective` and `synthetic forward opaque` on Portable, Apple Tile and Chrome
 WebGPU with fog on and off.
 
@@ -3506,6 +3506,57 @@ with CPU interval/admission guards (WP30.1), an extension of `ground_fog_sun_vis
 scene-linear profiles across slice-straddling held poses and pass-time records (WP30.3), and
 independent T2 `fixed` held-pose plus T2 `realtime` moving inspections with temporal upscaling active
 on Portable, Apple Tile and hardware Chrome WebGPU (WP30.4, WP30.5).
+
+### Sunlight across shallow mist
+
+An opaque receiver can expose a sampling error even with the correct
+path endpoints. A whole tree shadow can fall between two of the eight
+samples. As the eye moves, that shadow can jump to an entire interval.
+It appears as dark diagonal bands across a smooth plume. Check this by
+holding the simulation fixed, increasing the number of pixel samples
+and comparing to a dense integral of extinction alone.
+
+Keep the exact pixel ray along the Sun, against near blockers and for
+traced Sun shadows. For mapped shadows the volume has another estimate
+of the same integral. In each near interval it takes three Sun samples
+where droplets scatter direct light. Across the light this can be much
+finer than eight checks along a pixel ray. When looking into the Sun a
+neighbouring column may see past a thin branch. The two estimates have
+different useful angles.
+
+At distance `s` on a quadratic grid of range `D` with `N` steps the
+local spacing is `2 sqrt(s D)/N`. Project onto the plane normal to the
+light by multiplying by the sine of the angle between the two rays.
+Compare the pixel grid (`D = d`, the distance to the hit, `N = 8`)
+with the volume (`D = 500 m`, `N = 40 × 3`). Add the square of the
+column width to the squared volume spacing, using the vertical angular
+pitch at the centre of the view. Relative to the pixel spacing the
+angular error grows with distance, so compare at the hit. Keep the
+reference spacing during a double-depth diagnostic. From a twofold to
+a fourfold advantage in spacing, blend smoothly in the squared ratio
+toward the shadowed volume. These are reconstruction choices. The
+density field, Sun position and shadow maps stay fixed.
+
+Keep cumulative medium opacity in the spare alpha of the forward
+multiple-scattering bank. Compare it with the total opacity in green
+with a floor of 0.001. Smooth the response from zero to half the total.
+This scales the volume weight. Away from the Sun, sufficiently fine
+columns in substantial mist can skip the pixel loop entirely. Where
+the pixel ray still matters, use the same response to split each of
+its eight intervals in two, moving the extra boundary continuously
+from the near edge in grid coordinates. Each increment still samples
+only inside the interval. Clear paths and traced shadows keep eight
+checks. Blend only the solar integral. Apply transmission, ambient
+light and night scatter once. There is no new pass, history, binding
+or texture. Angular filtering can still soften a small side-lit caster.
+
+In `ground_fog_sun_visibility` a post casts a seven-metre shadow
+across a 64 m ray in a uniform medium. Check the fraction of the open
+solar term removed against the integral of `exp(-0.02 s)` through the
+shadow. Move it between two old sample positions and over one. Keep
+the existing thin-blocker checks. Review `drift.across` during clearing
+and the moving ridge against denser pixel samples. Inspect narrow gaps,
+thin silhouettes, motion and cost separately.
 
 ## Empty Sun draws (WP26)
 

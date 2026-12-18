@@ -346,6 +346,7 @@ fn ground_fog_sun_visibility() {
     }
     assert!(front[2] > blocked[2] && open[2] > front[2]);
     pollster::block_on(thin_blocker_crossing_probe(&gpu));
+    pollster::block_on(side_light(&gpu));
 }
 
 fn fill_uniform_fog(surface: &thrum_render::contribution::SceneSurface<'_>, direct_coeff: f32) {
@@ -430,9 +431,19 @@ impl thrum_render::contribution::SceneContribution for CrossingFill {
 
 async fn render_crossing_linear(
     gpu: &thrum_test_support::Opened,
+    scene: thrum_render::synthetic::SyntheticScene,
+    fill: fn(&thrum_render::contribution::SceneSurface<'_>),
+    band_tau: f32,
+) -> Vec<[f32; 4]> {
+    crossing_with_sun(gpu, scene, fill, band_tau, [0.0, 0.087_155_74, 0.996_194_7]).await
+}
+
+async fn crossing_with_sun(
+    gpu: &thrum_test_support::Opened,
     mut scene: thrum_render::synthetic::SyntheticScene,
     fill: fn(&thrum_render::contribution::SceneSurface<'_>),
     band_tau: f32,
+    sun: [f32; 3],
 ) -> Vec<[f32; 4]> {
     use thrum_render::{
         atmosphere::{GroundBand, GroundBandMapping, SunOpticalDepth},
@@ -470,15 +481,9 @@ async fn render_crossing_linear(
     .expect("crossing camera")
     .with_exposure(1.0 / 1024.0)
     .expect("fixed exposure");
-    let frame = AtmosphereFrame::new(
-        [0.0, 0.087_155_74, 0.996_194_7],
-        40_000.0,
-        [1.0; 3],
-        40.0,
-        1,
-    )
-    .expect("low Sun")
-    .with_view_volume_medium(1);
+    let frame = AtmosphereFrame::new(sun, 40_000.0, [1.0; 3], 40.0, 1)
+        .expect("low Sun")
+        .with_view_volume_medium(1);
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let surface = Some(SurfaceProfile { format, extent });
     let output = support::drawable(&gpu.device, format, extent);
@@ -629,6 +634,46 @@ async fn thin_blocker_crossing_probe(gpu: &thrum_test_support::Opened) {
         fg_px[0] < open_px[0] * 0.85,
         "shaded rear interval must stay suppressed: {fg_px:?} vs open {open_px:?}"
     );
+}
+
+// Sweep a vertical post sideways through a slab of uniform mist. From
+// the centre of the image the post is off to one side with a shadow
+// exactly seven metres long along the view ray. Its first position lies
+// between two forward samples. Its second straddles a sample.
+async fn side_light(gpu: &thrum_test_support::Opened) {
+    use thrum_render::{abi::MaterialRecord, synthetic::SyntheticScene};
+    let sun = [0.979_795_9, 0.2, 0.0];
+    let receiver = |post: Option<f32>| {
+        let mut scene = SyntheticScene::grid(if post.is_some() { 2 } else { 1 }).expect("slab");
+        scene.sun_shadows = true;
+        scene.materials[0] = MaterialRecord {
+            base_rgba: [0., 0., 0., 1.],
+            surface: [1.; 4],
+            ..MaterialRecord::default()
+        };
+        scene.instances[0] = box_instance(0, [0., 40., 64.5], [42., 15., 0.5]);
+        if let Some(z) = post {
+            scene.instances[1] = box_instance(1, [12., 40., z], [0.5, 14., 3.5]);
+        }
+        scene
+    };
+    let red = |im: &[[f32; 4]]| im[32 * 64 + 32][0];
+    let sky =
+        red(&crossing_with_sun(gpu, receiver(None), fill_crossing_diffuse_only, 0., sun).await);
+    let lit = red(&crossing_with_sun(gpu, receiver(None), fill_crossing_direct, 0., sun).await);
+    assert!(lit > sky, "the open slab must receive sunlight");
+    for z in [36., 42.5] {
+        let measured =
+            red(&crossing_with_sun(gpu, receiver(Some(z)), fill_crossing_direct, 0., sun).await);
+        let loss = (lit - measured) / (lit - sky);
+        let t = |metres: f32| (-0.02 * metres).exp();
+        let expected = (t(z - 3.5) - t(z + 3.5)) / (1. - t(64.));
+        // Allow for filtered edges, angular pixel width and depth sampling.
+        assert!(
+            (loss - expected).abs() < 0.025,
+            "post {z} open {lit} sky {sky} measured {measured} lost {loss}, expected {expected}"
+        );
+    }
 }
 
 async fn fog_samples(gpu: &thrum_test_support::Opened) -> [[f32; 4]; 4] {

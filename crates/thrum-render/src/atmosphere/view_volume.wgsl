@@ -182,7 +182,10 @@ fn view_volume_main(@builtin(global_invocation_id) id: vec3<u32>) {
             let t_unshadowed_rgb = project_spectrum(unshadowed_ray.lo.radiance, unshadowed_ray.hi.radiance);
             let u_rgb = max(vec3(0.0), t_unshadowed_rgb - m_rgb);
             textureStore(scatter_out, xy, bank_layer, vec4(min(u_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 0.0));
-            textureStore(trans_out, xy, bank_layer, vec4(min(m_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 0.0));
+            // The forward reader needs the medium's own opacity to
+            // distinguish a mist crossing from an equally long clear ray.
+            textureStore(trans_out, xy, bank_layer,
+                vec4(min(m_rgb * SKY_LUT_GAIN, vec3(MAX_FINITE_HALF)), 1.0 - relative));
         }
     }
     let baseline_rgb = project_spectrum(baseline.lo.radiance, baseline.hi.radiance);
