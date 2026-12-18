@@ -1961,7 +1961,7 @@
     {
       "id": "WP41",
       "name": "The main-branch GPU checks hold a GPU slot only while device tests run, so a builder's device check no longer waits while they compile",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As considerate as a well-behaved job on a shared device: it prepares off the device, takes its turn for the work that needs it, and gives the turn back.",
       "items": [
         {
@@ -1969,8 +1969,8 @@
           "statement": "Run as the main-branch checks, `./dev gpu-tests --workspace` and `./dev long-tests` take the `gpu` slot themselves through the orchestrate script's `lock` command. With a stand-in for that command which logs each request and release, fixtures show: (1) every build step finishes before the first request; (2) `gpu-tests --workspace` holds the slot for its device pass and for nothing else; (3) `long-tests` requests the slot once for each listed binary or feature line that the device-case inventory shows holds a device case, releases it before the next, requests it too for a line the inventory does not cover, and requests none for a line the inventory shows has no device case; (4) a run that ends early because nothing differs from its passing ancestor makes no request; (5) a request not granted within the command's wait makes it exit 75; (6) with no lock command to reach, the command exits 75 and starts no device case; (7) `./dev gpu-tests` run by a builder, with `--changed`, `-p` or `--short`, makes no request of its own. `ORCHESTRATE.md`'s lines for `gpu-tests` and `long-tests` name no lock, its bullet on locks says these two commands take their own, and `scripts/test_gpu_tests_schedule.py` asserts the `gpu-tests` line has no lock and asks the command to take its own. Guard: tests in xtask whose names contain `gpu_slot`, and the schedule suite, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/gpu_slot/)' && python3 -m unittest discover -s scripts -p test_gpu_tests_schedule.py && ! grep -E '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*.*; lock gpu' ORCHESTRATE.md && test \"$(grep -Ec '^- \\*\\*Main-branch check (gpu-tests|long-tests):\\*\\*' ORCHESTRATE.md)\" = 2",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP41/record.md",
           "verdict": "",
           "review": ""
         },
