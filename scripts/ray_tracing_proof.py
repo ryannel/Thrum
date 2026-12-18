@@ -504,6 +504,9 @@ def opt_in_captures(output, binary, exit_store, lamp_store, only=None):
                     "camera.yaw": pose["yaw_degrees"], "camera.pitch": pose["pitch_degrees"],
                 }) + "\n")
                 env["THRUM_CAPTURE_FIXED_EYE"] = json.dumps(pose["eye"])
+                # Warm a still until its history holds steady frames, so late residency under
+                # machine load cannot restart it just before the take.
+                env["THRUM_CAPTURE_SETTLE_HISTORY"] = "48"
                 scene = "valley" if store == lamp_store else "exit"
                 if scene == "valley":
                     env["THRUM_ROUTE_OVERLAY"] = "lamp-stop"

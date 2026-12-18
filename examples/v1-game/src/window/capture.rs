@@ -570,19 +570,31 @@ fn warmup_checkpoint<G: Game>(
 ) -> Result<(), String> {
     let warmup = Instant::now();
     let last_warmup_submission = driver.host().last_submission().map_or(127, |id| id + 128);
+    // Under heavy machine load, content can become resident late in the wall-time
+    // warmup and restart the view's history. A take may ask for this many steady
+    // history frames before the still, whatever the wall time.
+    let steady_history = match std::env::var("THRUM_CAPTURE_SETTLE_HISTORY") {
+        Ok(frames) => frames
+            .parse::<u64>()
+            .map_err(|_| "THRUM_CAPTURE_SETTLE_HISTORY must be a frame count".to_owned())?,
+        Err(_) => 0,
+    };
+    let mut history = 0;
     while if parity_checkpoint {
         driver
             .host()
             .last_submission()
             .is_none_or(|id| id < last_warmup_submission)
     } else {
-        warmup.elapsed() < Duration::from_secs(3)
+        warmup.elapsed() < Duration::from_secs(3) || history < steady_history
     } {
         if warmup.elapsed() >= Duration::from_secs(30) {
             return Err("fixed checkpoint warmup submission timeout".to_owned());
         }
         driver.step().map_err(|error| error.to_string())?;
-        while driver.completed()?.is_some() {}
+        while let Some(sample) = driver.completed()? {
+            history = sample.history_identity[0];
+        }
         std::thread::sleep(Duration::from_millis(8));
     }
     let deadline = Instant::now() + Duration::from_secs(10);
