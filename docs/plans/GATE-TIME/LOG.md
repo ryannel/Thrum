@@ -763,3 +763,15 @@
   The 16 December Shape 1 logs (cold `BEFORE`) moved to the evidence folder's `superseded/`; the earlier Shape 1 numbers
   in this log no longer count.
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs).
+
+- 2026-12-18 WP49 built. `./dev check` on macOS gains `type-check, windows` (`cargo check --locked --offline --workspace
+  --all-targets --target x86_64-pc-windows-msvc`, warnings allowed) in `RUST` and `AFTER_TEST_BUILD` right after
+  `Clippy, wasm`, selected only with `Part::Compile`; `./dev check-windows` runs it alone. The stand-in C/C++ toolchain
+  moved into `tools/xtask/src/cross_target.rs`, kept in `$TMPDIR/thrum-cross-target-shims` and written only when an
+  entry is missing or changed (temporary entry + rename); `scripts/check_cross_target.sh` takes the same variables from
+  `./dev cross-target-env`, so both share one folder. `merge_verify.py` evicts `target/x86_64-pc-windows-msvc` after
+  `wasm32-unknown-unknown`. Verified: the item checks; all six `cross-target` configurations pass with a clean
+  checkout; a warm second Windows check ran 0 build scripts in 1.81 s at load 4.19 with a 371 MiB target folder; a
+  scratch Mac-only helper called from an un-gated test failed `./dev check` in `type-check, windows` while host
+  `cargo check` passed. Not measured: the cold Windows step inside a merge under load.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP49/record.md).

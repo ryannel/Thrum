@@ -1838,7 +1838,7 @@
     {
       "id": "WP49",
       "name": "A change that breaks non-Apple compilation fails its merge's check",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "ATMOSPHERE:WP29",
         "APPLE-PRESENTATION:WP30"
@@ -1850,8 +1850,8 @@
           "statement": "When `Part::Compile` is selected on macOS, `./dev check` and `./dev check-all` schedule the Windows workspace type-check step (`type-check, windows`: `cargo check --locked --offline --workspace --all-targets --target x86_64-pc-windows-msvc`, warnings allowed) in `RUST` and `AFTER_TEST_BUILD`, and skip it when `Part::Compile` is not selected (such as docs-only, plans-only or script-only changes) and on non-macOS hosts. Cross-target shim preparation uses a deterministic directory outside the checkout and updates missing or changed compiler, archiver, tool symlinks and `libcxx/__config_site` stand-ins by writing a temporary entry in that directory and atomically renaming it into place, leaving unchanged entries untouched so consecutive preparations keep identical paths, contents and modification times. `scripts/merge_verify.py` evicts `target/x86_64-pc-windows-msvc` beside `target/wasm32-unknown-unknown` after linked test binaries and before resetting `target`, covered by unit tests in `scripts/test_merge_verify.py`. Guard: tests in xtask whose names contain `windows_type_check`, and `scripts/test_merge_verify.py`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/windows_type_check/)' && python3 -m unittest discover -s scripts -p test_merge_verify.py",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP49/record.md#wp491",
           "verdict": "",
           "review": ""
         },
@@ -1861,8 +1861,8 @@
           "check": "grep -q 'x86_64-pc-windows-msvc' .github/workflows/ci.yml && grep -q 'x86_64-pc-windows-msvc' CONTRIBUTING.md && test \"$(bash scripts/check_cross_target.sh --list | wc -l | tr -d ' ')\" = 6",
           "ask": "From the recorded logs: does a second warm Windows type-check execute zero build scripts, what were its wall time, load and `target/x86_64-pc-windows-msvc` size, and did the negative control fail `./dev check` specifically in `type-check, windows`? Does `scripts/check_cross_target.sh` reuse the stable shims outside the checkout while keeping all six configurations passing, and do `ORCHESTRATE.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml` match what was built?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP49/record.md#wp492",
           "verdict": "",
           "review": ""
         }
