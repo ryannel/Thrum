@@ -518,6 +518,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Two-word generator (the planner chose the name)
 - A name in the glossary waits for your agreement: Shader hook (the planner chose the name)
 - A name in the glossary waits for your agreement: Input trace (the planner chose the name)
+- A name in the glossary waits for your agreement: Ground selection (the builder chose the name)
+- A name in the glossary waits for your agreement: Stitch (the builder chose the name)
 
 ### Now and next
 
@@ -527,7 +529,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved (GATE-TIME WP50): Not Started · [plan](GATE-TIME/PLAN.md)
 - Friends play one match found by an invite code, and a player who drops comes back to their seat (GAME-SDK WP26): Not Started · [plan](GAME-SDK/PLAN.md)
 - V1-FRAME-COST WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output: Blocked: Needs Context: WP10.3 needs the lead to reserve a quiet built-in-panel candidate sitting (pausing competing builders and scheduled `long-tests`/`gpu-tests` checks) so both complete 120 Hz capture-off routes and final AB/BA proofs can run without drawable-acquire stalls. The lead finds the missing fact, or asks you for it
-- A client can locate the triangles drawn across a tile edge (TERRAIN WP5): Not Started · [plan](TERRAIN/PLAN.md)
+- A client can locate the triangles drawn across a tile edge (TERRAIN WP5): Ready for Review · [plan](TERRAIN/PLAN.md)
 - VEGETATION's design: Design Ready for Review · [design](VEGETATION/DESIGN.md) · [plan](VEGETATION/PLAN.md)
 - Chrome submits the next frame as soon as a frame slot is safe to reuse (PLATFORM-RUNTIME-WEB WP2): Not Started · [plan](PLATFORM-RUNTIME-WEB/PLAN.md)
 
@@ -662,7 +664,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 40 | V1-FRAME-COST | The shipped valley and exit cost less to draw at the 67% workload on the Mac and in Chrome | APPLE-PRESENTATION WP18, ATMOSPHERE WP12 and SHOWCASE WP7 to start; APPLE-PRESENTATION WP20, APPLE-TILE WP16 and ATMOSPHERE WP16 for WP7; SHOWCASE WP8 for WP9 | WP10 of 10 · Blocked: Needs Context |
 | 41 | MATCH-HOSTING | Friends play one match over the internet from an invite code: a small service starts a host for each match and tells a friend's game where it is | Nothing to start; GAME-SDK's hosted-play and export work packages for an SDK game end to end; the owner, for a rented machine | Waiting: On Dependency, GAME-SDK:WP26, GAME-SDK:WP27 |
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Done 9 Dec |
-| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1; FOREST-ASSETS WP7 for WP3's ground materials, track 12 round one for WP5 | WP5 of 5 · Not Started |
+| 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1; FOREST-ASSETS WP7 for WP3's ground materials, track 12 round one for WP5 | WP5 of 5 · Ready for Review |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1; FOREST-ASSETS WP7 and TERRAIN WP3 for WP4's forest floor, TERRAIN WP5 for WP16–18; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP9, WP11, WP21, WP19 and WP12 | Design Ready for Review |
 | 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock; the owner's approval of track 10's design for WP3 | WP3 of 4 · Parked |
 | 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP7 of 8 · Parked |
