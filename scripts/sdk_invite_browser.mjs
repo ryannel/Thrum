@@ -220,8 +220,17 @@ const handlers = {
       page.ready = false;
       const before = page.latest;
       await page.run('Page.reload', { ignoreCache: false });
-      await sleep(200);
-      await start(page);
+      // The new document may be slow to answer while it loads and compiles the game.
+      const end = performance.now() + 120000;
+      for (;;) {
+        await sleep(200);
+        try {
+          await start(page);
+          break;
+        } catch (error) {
+          if (performance.now() > end) throw error;
+        }
+      }
       return { before, url: await page.evaluate('location.href') };
     });
   },
