@@ -128,6 +128,7 @@ struct App<G: Game> {
     display: Option<display::MacDisplay>,
     display_options: Option<WindowDisplayOptions>,
     display_link: Option<ViewDisplayLink>,
+    first_submission: display_link::FirstSubmission,
     frame_rate: Option<FrameRateRequest>,
     refresh_period: Option<f64>,
     window: Option<Arc<Window>>,
@@ -389,6 +390,10 @@ impl<G: WindowGame + 'static> App<G> {
 
     fn observe_occlusion(&mut self, occluded: bool) -> Result<(), String> {
         self.sample_output()?;
+        if self.presented == 0 {
+            self.first_submission
+                .visibility(!occluded, self.origin.elapsed(), self.display_tick);
+        }
         let held = self.output_mode.held();
         if occluded {
             if self.window_visibility != WindowVisibility::Visible {
@@ -480,6 +485,7 @@ impl<G: WindowGame + 'static> App<G> {
             display: None,
             display_options: None,
             display_link: None,
+            first_submission: display_link::FirstSubmission::default(),
             frame_rate: None,
             refresh_period: None,
             window: None,
@@ -2282,6 +2288,14 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
             self.error = Some(error);
             event_loop.exit();
         }
+        let first_submission = match self.check_first_submission(now) {
+            Ok(at) => at,
+            Err(error) => {
+                self.error = Some(error);
+                event_loop.exit();
+                return;
+            }
+        };
         let mut placement = None;
         if let (Some(background), Some(window)) = (self.placement.unattended(), &self.window) {
             match background.settled(window) {
@@ -2299,6 +2313,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
             .into_iter()
             .chain(self.output_mode.deadline())
             .chain(placement)
+            .chain(first_submission)
             .min();
         event_loop.set_control_flow(refresh.map_or(ControlFlow::Wait, |at| {
             ControlFlow::WaitUntil(self.origin + at)
@@ -2464,7 +2479,11 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
 ) {
     // This is the native shell process boundary. Read settings once before
     // starting AppKit, rather than reading the environment in the event/render paths.
-    let options = background::LaunchOptions::from_vars(config.frames_variable, std::env::vars_os());
+    let mut leased = false;
+    let inputs = std::env::vars_os().inspect(|(key, value)| {
+        leased |= key == "THRUM_VIRTUAL_DISPLAY_ID" && !value.is_empty();
+    });
+    let options = background::LaunchOptions::from_vars(config.frames_variable, inputs);
     let target_frames = match frame_limit(
         config.frames_variable,
         options.frames.as_deref(),
@@ -2522,6 +2541,9 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
         }
     };
     app.placement = placement;
+    if unattended && leased {
+        app.first_submission = display_link::FirstSubmission::Hidden;
+    }
     app.extent_capture = extent_capture;
     app.transition_proof = transition_proof;
     app.qualification = qualification.map(qualification::Pan::new);

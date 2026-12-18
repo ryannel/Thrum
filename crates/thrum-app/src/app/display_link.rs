@@ -12,7 +12,7 @@ use objc2_foundation::{
     NSRunLoop, NSRunLoopCommonModes,
 };
 use objc2_quartz_core::{CADisplayLink, CAFrameRateRange};
-use std::cell::Cell;
+use std::{cell::Cell, time::Duration};
 use thrum_render::governor::ThermalState;
 use winit::{
     event_loop::EventLoopProxy,
@@ -161,6 +161,82 @@ pub fn thermal_state() -> ThermalState {
     }
 }
 
+/// A leased view can stop receiving callbacks when the display sleeps,
+/// even if it received a few while hidden. Before its first submission,
+/// allow one reconnection after a full second of visible silence.
+#[derive(Default)]
+pub(super) enum FirstSubmission {
+    #[default]
+    Off,
+    Hidden,
+    Visible {
+        deadline: Duration,
+        callbacks: u64,
+    },
+}
+
+impl FirstSubmission {
+    const GRACE: Duration = Duration::from_secs(1);
+
+    pub(super) fn visibility(&mut self, visible: bool, now: Duration, callbacks: u64) {
+        match (&*self, visible) {
+            (Self::Hidden, true) => {
+                *self = Self::Visible {
+                    deadline: now + Self::GRACE,
+                    callbacks,
+                }
+            }
+            (Self::Visible { .. }, false) => *self = Self::Hidden,
+            _ => {}
+        }
+    }
+
+    fn poll(
+        &mut self,
+        now: Duration,
+        count: u64,
+        rearm: impl FnOnce() -> Result<(), String>,
+    ) -> Result<Option<Duration>, String> {
+        let Self::Visible {
+            deadline,
+            callbacks,
+        } = self
+        else {
+            return Ok(None);
+        };
+        if *callbacks != count {
+            *deadline = now + Self::GRACE;
+            *callbacks = count;
+        }
+        if now < *deadline {
+            return Ok(Some(*deadline));
+        }
+        *self = Self::Off;
+        rearm()?;
+        Ok(None)
+    }
+}
+
+impl<G: super::WindowGame + 'static> super::App<G> {
+    pub(super) fn check_first_submission(
+        &mut self,
+        now: Duration,
+    ) -> Result<Option<Duration>, String> {
+        if self.presented == 0
+            && self.placement.unattended().is_some()
+            && let (Some(link), Some(window)) = (&mut self.display_link, &self.window)
+        {
+            // Include callbacks already queued on AppKit's main loop, even
+            // when winit has yet to deliver the matching DisplayTarget.
+            let count = link.target.ivars().callbacks.get();
+            return self
+                .first_submission
+                .poll(now, count, || link.rearm(window));
+        }
+        Ok(None)
+    }
+}
+
 /// One display link tied to the actual NSView selected by winit. Retaining the
 /// target and link together ensures the callback cannot outlive its event sink.
 pub(super) struct ViewDisplayLink {
@@ -173,7 +249,31 @@ pub(super) struct ViewDisplayLink {
 impl ViewDisplayLink {
     #[expect(
         unsafe_code,
-        reason = "the winit NSView handle and AppKit run-loop method require a narrow checked Objective-C bridge"
+        reason = "register a display callback on AppKit's main loop"
+    )]
+    fn connect(window: &Window, target: &LinkTarget) -> Result<Retained<CADisplayLink>, String> {
+        let view = super::display::window_view(window)?;
+        // SAFETY: the live NSView owns the selector and the retained target
+        // accepts one CADisplayLink argument on the main thread.
+        let link: Retained<CADisplayLink> = unsafe {
+            msg_send![&*view, displayLinkWithTarget: target, selector: sel!(displayFrame:)]
+        };
+        // SAFETY: window_view requires the main thread, as does removal.
+        unsafe { link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
+        Ok(link)
+    }
+
+    fn rearm(&mut self, window: &Window) -> Result<(), String> {
+        let link = Self::connect(window, &self.target)?;
+        link.setPreferredFrameRateRange(self.link.preferredFrameRateRange());
+        self.link.invalidate();
+        self.link = link;
+        Ok(())
+    }
+
+    #[expect(
+        unsafe_code,
+        reason = "register the display notification observer on the main thread"
     )]
     pub(super) fn start(
         window: &Window,
@@ -182,25 +282,9 @@ impl ViewDisplayLink {
         rate: FrameRateRequest,
     ) -> Result<Self, String> {
         let mtm = MainThreadMarker::new().ok_or("display link must start on AppKit main thread")?;
-        let handle = window
-            .window_handle()
-            .map_err(|error| format!("view handle: {error}"))?;
-        let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-            return Err("macOS window did not provide an NSView".into());
-        };
-        let thermal = ThermalObserver::start(wake.clone());
-        let target = LinkTarget::new(wake, mtm);
-        // SAFETY: winit owns this NSView for at least the lifetime of `window`.
-        // The selector is declared on NSView in the macOS SDK and returns an
-        // autoreleased CADisplayLink, which objc2 retains for this owner.
-        let view = unsafe { &*handle.ns_view.as_ptr().cast::<AnyObject>() };
-        // SAFETY: The selector belongs to the live NSView and the target's
-        // method signature accepts one CADisplayLink argument.
-        let link: Retained<CADisplayLink> = unsafe {
-            msg_send![view, displayLinkWithTarget: &*target, selector: sel!(displayFrame:)]
-        };
-        // SAFETY: creation and removal both occur on AppKit's main thread.
-        unsafe { link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
+        let target = LinkTarget::new(wake.clone(), mtm);
+        let link = Self::connect(window, &target)?;
+        let thermal = ThermalObserver::start(wake);
         if observes_display {
             // SAFETY: AppKit posts this notification on the main thread. The
             // retained target implements the selector and unregisters in Drop.
@@ -276,4 +360,53 @@ pub(super) fn window_number(window: &Window) -> Result<isize, String> {
     let native = native.ok_or("view has no AppKit window")?;
     // SAFETY: windowNumber is an NSInteger-returning selector on NSWindow.
     Ok(unsafe { msg_send![&*native, windowNumber] })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, FirstSubmission};
+
+    #[test]
+    fn a_leased_view_gets_one_check_after_it_stays_visible() {
+        let at = Duration::from_secs;
+        let unexpected = || -> Result<(), String> {
+            panic!("a hidden, healthy or ordinary view must not retry")
+        };
+        let mut ordinary = FirstSubmission::default();
+        ordinary.visibility(true, at(1), 0);
+        assert_eq!(ordinary.poll(at(9), 0, unexpected).unwrap(), None);
+
+        for hidden_callbacks in [0, 2] {
+            let mut leased = FirstSubmission::Hidden;
+            assert_eq!(leased.poll(at(7), 0, unexpected).unwrap(), None);
+            leased.visibility(true, at(8), 0);
+            assert_eq!(leased.poll(at(8), 0, unexpected).unwrap(), Some(at(9)));
+            leased.visibility(false, at(8), 0);
+            assert_eq!(
+                leased.poll(at(9), hidden_callbacks, unexpected).unwrap(),
+                None
+            );
+            leased.visibility(true, at(10), hidden_callbacks);
+            leased.visibility(true, at(11), hidden_callbacks);
+            let mut attempts = 0;
+            let result = leased.poll(at(11), hidden_callbacks, || {
+                attempts += 1;
+                Ok(())
+            });
+            assert_eq!(result.unwrap(), None);
+            assert_eq!(attempts, 1);
+            leased.visibility(false, at(12), hidden_callbacks);
+            leased.visibility(true, at(14), hidden_callbacks);
+            assert_eq!(
+                leased.poll(at(20), hidden_callbacks, unexpected).unwrap(),
+                None
+            );
+        }
+
+        let mut active = FirstSubmission::Hidden;
+        active.visibility(true, at(1), 2);
+        // A callback queued at the deadline must win over the timer.
+        assert_eq!(active.poll(at(2), 3, unexpected).unwrap(), Some(at(3)));
+        assert_eq!(active.poll(at(3), 4, unexpected).unwrap(), Some(at(4)));
+    }
 }
