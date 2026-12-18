@@ -7,44 +7,37 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 [web](../PLATFORM-RUNTIME-WEB/PLAN.md)
 
 ## Open for the owner
-- Assumption: the OS-reported presented time of each game drawable is an acceptable witness for built-in ProMotion
-  cadence, in place of the Instruments display-swap table, which is empty on this Mac. It is not the kernel's
-  swap record or photons. Overturning it means finding why the display source is silent before WP2 can close.
-- Assumption: a virtual-display lease lasts 30 minutes unless its caller names a limit, which may be at most two
-  hours, and only while the lease holds no display-sleep assertion. The owner asked for a bounded lifetime and
-  gave no number.
-- Assumption: "the launching run is gone" means any process that was an ancestor of the launcher when the lease
-  began has exited, so a window launched and deliberately detached from its shell ends with that shell.
-- Assumption: once a run has needed a window, the shared display stays beside the owner's screen until logout
-  or restart, with no run holding it. The owner asked that a boot create it at most a handful of times; keeping
-  it is the only way found, and it means an extra screen in the display arrangement all day.
-- Assumption: the display creation budget is five a boot. The owner said "a small per-boot budget" and gave no
-  number. Past it every background window is refused until the Mac restarts.
-- Assumption: a checkout from before WP10 is stopped by an audit the lead runs before builders start again, not
-  by the tools refusing it, because such a checkout shares nothing the tools can reach without root. The load
-  gate is the backstop. A checkout with WP10 is refused outright.
-- Assumption: four runs hold the shared display at once, each in its own area, and a fifth waits up to five
-  minutes for one before it is deferred. The owner gave no number.
-- Assumption: display records made before WP10 stay, because removing them needs root.
-- Assumption: WP10 does not rerun the V1 showcase game's own window commands (`mac`, `exit`, `frames`) on the
-  shared display. It proves that the games repository creates no display and leases through the engine's
-  launcher; the game's next gate run is the first live game window on it.
-
-- Assumption: a lease keeps its own bounded display-sleep hold, and wakes a sleeping panel once as it starts.
-  The owner's rule says unattended work never holds the panel awake; WP9 measured that a leased window presents
-  nothing once the panel sleeps, so "never" is read as "never outside a lease, and never past its limit".
-  Overturning it means windowed proofs run only in sittings.
+- Assumption: the OS-reported presented time of each game drawable is an acceptable witness for built-in
+  ProMotion cadence, in place of the Instruments display-swap table, which is empty on this Mac.
+- Assumption: a virtual-display lease lasts 30 minutes unless its caller names a limit, at most two hours and
+  only while the lease holds no display-sleep assertion. The owner gave no number.
+- Assumption: "the launching run is gone" means any ancestor of the launcher at lease start has exited.
+- Assumption: once a run has needed a window, the shared display stays in the display arrangement until logout
+  or restart, because a boot may create it only a few times. On 18 December the owner lost their pointer on it
+  and asked whether it is needed: it stays only if WP18's record says `keep`, with WP19 keeping the pointer off it.
+- Assumption: the display creation budget is five a boot. The owner gave no number.
+- Assumption: a checkout from before WP10 is stopped by an audit the lead runs, not by the tools refusing it,
+  and display records made before WP10 stay, because both would need root. The load gate is the backstop.
+- Assumption: four runs hold the shared display at once, and a fifth waits up to five minutes before it is
+  deferred. The owner gave no number.
+- Assumption: the V1 showcase game's next gate run, not WP10, is its first live window on the shared display.
+- Assumption: a lease keeps its own bounded display-sleep hold and wakes a sleeping panel once as it starts,
+  because a leased window presents nothing once the panel sleeps (WP9). "Unattended work never holds the panel
+  awake" is read as "never outside a lease, and never past its limit".
 - Assumption: "when the lead or owner really means it" means a session the orchestrate script did not start. A
-  builder or reviewer uses the panel only inside a sitting grant such a session gave, and otherwise ends
-  `BLOCKED needs_access`.
+  builder or reviewer uses the panel only inside a sitting grant, and otherwise ends `BLOCKED needs_access`.
 - Assumption: a sitting lasts 30 minutes unless its opener names a limit, and a sitting or a grant lasts two
   hours at most. The owner gave no number.
-- Assumption: the panel watch ends a builder's hold or window only after the lead has turned that on; until
-  then it reports. The owner asked that the guard not trip ordinary work.
-- Assumption: the watch stops the one process that owns the hold or the window, and nothing else of that run.
-- Assumption: WP14 does not rerun the attended commands whose hold it removes (the panel arms of the Apple
-  presentation, output scale, paired and SDK proofs and the showcase cost capture). It would take a sitting
-  for each; a reviewer reads each change instead, and the command's first run is its module's next sitting.
+- Assumption: the panel watch only reports until the lead turns ending on, and then stops the one process
+  that owns the hold or the window, nothing else of that run.
+- Assumption: WP14 does not rerun the attended commands whose hold it removes; a reviewer reads each change,
+  and the command's first run is its module's next sitting.
+- Assumption: "full cadence" and "still right" for a covered window mean at least 90% of the built-in screen's
+  refresh rate and of a leased window's pacing, the bound WP9's measurement used. The owner gave no number.
+- Assumption: WP18 measures a window covered or ordered behind on the Space the owner is on. Another Space,
+  native full screen and Mission Control are not measured: producing them would take over the owner's screen.
+- Assumption: a pointer that reaches the shared display is back on the owner's screen within one second, and
+  WP19's live proof may move the owner's pointer once, for about a second, and put it back.
 
 ## WP0 The Mac qualification plan passes independent review: done
 [record and review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP0-M1-records.md#m0-reviewed-mac-qualification-plan-done)
@@ -76,23 +69,33 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 ## WP11 A boot makes the shared display only a few times, and the tools refuse before the Mac can wedge: done
 [design](DESIGN.md#a-display-kept-for-the-boot-and-a-creation-budget-wp11)
 
-## WP12 A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget
-
-Build [the design](DESIGN.md#every-way-to-spend-a-creation-is-counted-and-a-failure-is-reported-once-wp12) in
-`scripts/display_host.py`, `scripts/background_launch.py`, `scripts/display_audit.py` and
-`scripts/test_background_launch.py`. Create no display and open no window: every case is faked, and the host
-that is running is left alone. The suite's case that expects a killed host to lead to a second counted
-creation describes the behaviour this replaces for the lease that was waiting; a later lease still starts a
-new host. The six worktrees the audit names today are the lead's to clear.
+## WP12 A display host that fails says why and spends no second creation, and an old host cannot keep a looser budget: done
+[design](DESIGN.md#every-way-to-spend-a-creation-is-counted-and-a-failure-is-reported-once-wp12)
 
 ## WP9 A background window never outlives its run or keeps the display awake: done
 [design](DESIGN.md#bounded-leases-and-a-display-that-can-sleep-wp9)
 
-## WP17 Mac power and process checks still find the right records when another app emits invalid UTF-8
+## WP17 Mac power and process checks still find the right records when another app emits invalid UTF-8: done
+[design](DESIGN.md#reading-mac-system-reports-wp17)
 
-Run before WP13. The failure at d49ed7bd9478 depends on what other apps have asserted. Reproduce it
-with bytes fed to the readers without waiting for the host's idle minute. As in WP14, keep edits in
-other checks to the Mac tool calls covered by [the design](DESIGN.md#reading-mac-system-reports-wp17).
+## WP18 A record shows whether a game window behind the owner's windows still presents and measures as a leased one does
+
+Build [the measurement](DESIGN.md#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19) as
+an arm of `scripts/check_background_windows.py` and take it once, under the `gpu` lock. WP6's focus check has
+the cover window and the observer, and WP9's measurement the counters and the capture. Take it before WP13 merges, because WP13's decision refuses
+the built-in arms' windows; if it has merged, end `BLOCKED` saying so. Either outcome finishes this work
+package. End your report with the outcome on its own line.
+
+## WP19 The owner's pointer stays on their own screens while leased runs go on
+
+Read WP18's record first. These items are written for `keep`. When the record says `behind`, build nothing and
+end `BLOCKED: WP18's outcome is behind; a planner replaces WP19 with the move behind the owner's windows and
+the retirement of the shared display`.
+
+For `keep`, build [the pointer guard](DESIGN.md#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19)
+as a script of its own; `scripts/display_host.py` stays as it is. The running host is an older checkout's and
+holds other builders' leases, so stop nothing. Measure early whether macOS keeps a corner-only arrangement, and
+log what it did.
 
 ## WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting
 

@@ -566,6 +566,59 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP18",
+      "name": "A record shows whether a game window behind the owner's windows still presents and measures as a leased one does",
+      "status": "not_started",
+      "quality_bar": "As plain as a calibration note on an instrument: one measurement on this Mac, the figures as taken, the rule stated before them, and one word, `behind` or `keep`, that the next work package acts on. While it is taken the owner's windows, keyboard focus, pointer and Space are left as they were, and nothing opens in front of the owner's work.",
+      "items": [
+        {
+          "id": "WP18.1",
+          "statement": "A tracked record under `tests/fixtures/platform-runtime-mac/` holds one measurement taken on this Mac, with the built-in screen online as the main screen and awake throughout, of one light release game of this workspace, with the game's GPU and CPU frame cost. It holds up to three sets of the design's four arms, each arm measured for at least twenty seconds: control (a window in a leased run area of the shared display), covered (on the built-in screen, ordered behind every other window and wholly covered by an opaque window of another process that is itself behind the owner's windows), behind (the same with no cover of the test's own) and two (two games at once on the built-in screen, overlapping each other, both covered). For each game in each arm it gives: the display and its reported refresh rate; AppKit's occlusion state for the window and the share of it other windows covered, sampled through the interval; display-link callbacks, drawable acquisitions, those reported occluded or timed out, and presented frames; the median, 95th and 99th percentile interval between presents and the share of intervals one refresh period long; the surface's point extent, pixel extent and backing scale beside those asked for; and two captures of the window by an observer outside the game, at least a second apart, with each one's size, whether it is blank and whether the two differ. For each arm it gives the panel's sleep state and the Mac's load through the interval, and the frontmost application and key window before and after, which are the same. It lists as not measured a window on a Space the owner is not on, one behind an app in native full screen, and Mission Control. It states the design's rule (cadence, pacing, surface and recording, each with its bound; a set whose control is not right is void; the first set that is not void decides) and the outcome, `behind` or `keep`. A case named `covered_window` fails when the record lacks an arm or a figure above, or when its stated outcome disagrees with its figures under the rule; and on made-up figures it shows the rule itself: (1) every game in the three built-in arms right gives `behind`; (2) one game below one bound, tried for each of the four bounds in turn, gives `keep`; (3) a control that is not right makes its set void and the next set decides; (4) three void sets give `keep`. `docs/CAPTURE.md` states the outcome in a sentence and names the record.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k covered_window",
+          "target": "mac-metal",
+          "reads": [
+            "scripts/test_background_launch.py",
+            "tests/fixtures/platform-runtime-mac/"
+          ],
+          "ask": "Do the record's sets come from one run of the measurement on one build, with every set that was taken kept in it, none repeated to change the outcome, and the outcome decided by the first set that is not void? In the covered and two arms, do the sampled occlusion state and coverage show that each game's window really was wholly covered through its interval, so the arms measure what they are named for? Does anything in the record or the code that took it show a window of the measurement in front of the owner's windows, or the owner's focus, pointer or Space changed?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
+      "id": "WP19",
+      "name": "The owner's pointer stays on their own screens while leased runs go on",
+      "status": "not_started",
+      "quality_bar": "As unnoticeable as the edge of a single screen: while leased runs go on, the owner's pointer stops at the edges of their own screens as if no other display were there, and in the rare case it gets past, it is back before they look for it. Leased runs measure what they measured before, nothing appears in front of the owner's work, and nothing asks the owner for a setting or a permission.",
+      "items": [
+        {
+          "id": "WP19.1",
+          "statement": "The pointer guard keeps the shared display at a corner and returns a pointer that reaches it. With the display list, the window list, the pointer and the clock faked, in a state folder of the test's own, so no test moves a real display or the real pointer: (1) with the shared display online, sharing an edge with an owner's display and with no window on it, the guard places it so that it meets the owner's displays at one corner point and shares no length of edge with any of them, for each of: the built-in screen alone; the built-in screen with an external display to its right; the built-in screen with an external display above it; and `Screen Sharing Virtual Display` as the only owner's display. In none of them does an owner's display move, the main display change or mirroring change; (2) while a window is on the shared display the guard leaves the display where it is, and places it once the last such window has gone; (3) after a reconfiguration that leaves an edge shared again, the guard places the display again by the same rule; (4) when the corner placement is refused, the guard leaves the display where it is, records the refusal and still returns the pointer; (5) a pointer at the centre of each of the four run areas, at a point just inside the shared display from the corner it touches, and at its far corner, is on an owner's display within one second, with a mouse button held and with none; (6) a pointer on an owner's display, at its centre, its edges and its corners, is never moved; (7) with the shared display not online the guard does not start, and when the display leaves the display list the guard exits within 30 seconds; (8) three starts together leave one guard, a lease and the status command each start one when the display is online and none is running, and a lease whose guard cannot start goes on and says so; (9) killing the guard leaves the display host, its display and every held lease as they were, and the next lease starts another; (10) the status command says whether a guard is running and how the display is placed; (11) the checkout audit names a checkout whose leases start no pointer guard. Guard: cases in `scripts/test_background_launch.py` whose names contain `pointer_guard`.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k pointer_guard",
+          "target": "mac-metal",
+          "ask": "Reading the guard: does it read the pointer, move it and place the display only with calls that need no Accessibility, Input Monitoring or Screen Recording grant, with no event tap, no Accessibility API, no screen capture and no call that asks for access? Does it share no process, lock or connection with the display host, hold no assertion and show no window, so that no fault in it can end the host, spend a display creation or keep the panel awake? Is there any path on which it moves a pointer that is on an owner's display, or moves an owner's display?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP19.2",
+          "statement": "On the live Mac, on whichever display host is running, the `pointer` arm of `scripts/check_background_windows.py`, which stops no host and starts one only through an ordinary lease: (1) after its first lease a pointer guard is running, and within five minutes of the arm's start the shared display meets the owner's displays at one corner point and shares no length of edge with any of them, or is placed as the guard's recorded refusal says. The arm waits that long for a moment with no run's window on the shared display, holding no lease of its own while it waits, and fails naming the busy display when none comes; (2) with an ordinary game window open in a leased run area, the arm notes where the pointer is, moves it once to the centre of that window, and an observer outside the guard finds it on an owner's display within one second. The arm then puts the pointer back where it was, and moves it at no other time; (3) the game submits through the five seconds around the move and exits 0; (4) the frontmost application and the key window are the same after the arm as before it, and the guard has no window on any display; (5) over one minute in which the arm moves nothing, the guard's processor time is under 0.6 seconds and `pmset -g assertions` lists nothing it owns; (6) the boot's creation count rose by at most one, and not at all when a display host was running at the start. The `native` and `match` arms then pass with the guard running. With Screen Sharing connected the owner's display is `Screen Sharing Virtual Display` and every part still holds. `docs/CAPTURE.md` describes the pointer guard, what it does to the display's place and to a pointer that reaches it, and where the status command shows it; AGENTS.md's display paragraph names it in a clause.",
+          "check": "python3 -m unittest discover -s scripts -p test_background_launch.py -k pointer_guard && python3 scripts/check_background_windows.py pointer && python3 scripts/check_background_windows.py native && python3 scripts/check_background_windows.py match",
+          "target": "mac-metal",
+          "lock": "gpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP13",
       "name": "A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting",
       "status": "blocked",

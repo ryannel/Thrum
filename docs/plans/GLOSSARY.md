@@ -1637,6 +1637,19 @@ finding and, once the lead turns that on, ends it. Separate from the **display h
 
 Proposed: the planner chose the name.
 
+### Pointer guard
+
+The one per-user process that keeps the owner's mouse pointer off the **shared virtual display**: it places
+that display so it meets the owner's screens at a single corner point, and moves a pointer that reaches it back
+to the owner's screen. Any **virtual-display lease** starts it while the display is online. Separate from the
+**display host** and from the **panel watch**, and it needs no permission. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19).
+
+- **Source** — X11's term for a line the pointer cannot cross is a pointer barrier; this one also brings the
+  pointer back, so "guard".
+
+Proposed: the planner chose the name.
+
 ### Keyed draw
 
 The deterministic rules profile's random number for a rule: `random_u64(seed, tick, entity, stream)` and the

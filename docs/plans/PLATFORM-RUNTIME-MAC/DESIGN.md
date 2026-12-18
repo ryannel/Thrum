@@ -84,7 +84,9 @@ Leave the owner's windows, keyboard focus, pointer and Space alone. Overlap the 
 virtual display with drawable area for both and require actual surface submissions from each.
 
 **Proofs that need window submissions.** macOS can suspend presentation when another window fully
-covers a game. Place proof windows on the run's virtual display with room for each to draw.
+covers a game. That was assumed, not measured, until
+[WP18](#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19), whose record holds the
+answer. Place proof windows on the run's virtual display with room for each to draw.
 Once ordered, each native window reports its AppKit occlusion state to the launcher,
 independently of render callbacks. Admit the measured run when each required window is at least
 partly visible. For the Mac-to-Mac windowed match, check both peers before starting play and observe changes
@@ -593,6 +595,127 @@ This covers the idle host test and both background-window assertion queries, the
 host's ColorSync log and the background checks' process and idle readings. Include the same system-wide
 reads across the scripts for Mac qualification, capture and cost reporting (including recipe and showcase
 power reports) wherever they read `pmset -g`, process tables from `ps`, `ioreg` or `system_profiler`.
+
+### Whether the shared display is needed, and the owner's pointer (WP18 and WP19)
+
+Owner, through the lead, 18 December 2026. The owner keeps losing their mouse pointer. The shared display is an
+extended display of 3456×2234 points that macOS arranges beside the built-in screen, which is 1728 points wide,
+and nothing on the built-in screen shows that it is there: the pointer slides off the screen's edge onto it. On
+18 December it was at x=4889. The owner asks whether the display is needed at all, because a game built on the
+SDK (thrum-environments) kept working while its window sat behind their other windows.
+
+**What was assumed.** WP6 put unattended windows on a display of their own, and WP10 gave runs separate areas of
+it, for one reason: "macOS can suspend presentation when another window fully covers a game." Nothing in this
+repository records a measurement of that. What is recorded is narrower: with the panel asleep a leased window's
+surface reports every acquisition occluded and presents nothing
+(`tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json`, 1,794 of 1,794), and the game already
+counts acquisitions the surface reports occluded. WP18 measures the assumption once. Its record carries one of
+two outcomes, `behind` or `keep`, and what is built next follows from it.
+
+**The measurement (WP18).** One light release game from this workspace, such as the SDK's 2D starter, so that
+the Mac's load does not decide its cadence; the record gives its GPU and CPU frame cost. One set is four arms,
+each measured for at least twenty seconds, with the built-in screen online as the main screen and awake
+throughout:
+
+| Arm | Display | Window |
+| --- | --- | --- |
+| Control | a leased run area of the shared display | as every leased run's is today |
+| Covered | the built-in screen | ordered behind every other window, and wholly covered by an opaque, input-ignoring window of another process that is itself behind the owner's windows |
+| Behind | the built-in screen | ordered behind every other window, with no cover of the test's own; the record says how much of it the owner's windows left showing |
+| Two | the built-in screen | two games at once, overlapping each other, both covered as in the second arm, as the Mac-to-Mac windowed match needs |
+
+For each game in each arm the record gives the display and its reported refresh rate; AppKit's occlusion state
+for the window and the share of it other windows covered, sampled through the interval; display-link callbacks,
+drawable acquisitions, those reported occluded or timed out, and presented frames; the median, 95th and 99th
+percentile interval between presents and the share of intervals one refresh period long (from half a period to
+one and a half); the surface's point extent, pixel extent and backing scale beside those asked for; and two
+captures of the window taken at least a second apart by an observer outside the game, as WP9's measurement took
+one. It also gives the panel's sleep state and the Mac's load through each interval.
+
+A game in an arm is **right** when all four hold:
+
+1. Cadence: its display-link callbacks and its presented frames, per second, are each at least 90% of its
+   display's reported refresh rate. On the built-in screen that is its 120 Hz, not the shared display's 60.
+2. Pacing: its share of present intervals one refresh period long is at least 90% of the control's share.
+3. Surface: its point extent, pixel extent and backing scale are those asked for.
+4. Recording: both captures were produced at the window's pixel size, neither is blank, and they differ from
+   each other.
+
+A set whose control is not right by 1, 3 and 4 is void: the Mac was too busy, or the leased route was broken,
+and the set says nothing about covering. The builder takes at most three sets and keeps every one in the
+record; the first that is not void decides. The outcome is `behind` when every game in the three built-in arms
+is right, and `keep` otherwise, including when all three sets were void. The 90% is WP9's bound, and the
+decision is mechanical: the builder does not weigh it. The measurement is not repeated by any check.
+
+The built-in arms open their windows as WP6's unattended launch does with no display selected: nonactivating,
+ordered behind, on the main screen. They take a short hold of their own for the length of a set, which is the
+"work that shows on the built-in panel" AGENTS.md allows, and wake the panel once if it sleeps. They leave the
+owner's windows, keyboard focus, pointer and Space alone, and the record shows the frontmost application and
+key window unchanged. The control goes through an ordinary lease, so the measurement creates at most one
+display, and none when a host is running. With Screen Sharing connected there is no built-in screen to measure:
+the arm measures nothing and exits 75.
+
+The measurement is taken before WP13 merges. WP13's decision refuses an unattended window with no lease in a
+role run, which is what the three built-in arms open, and once the record exists nothing opens such a window
+again.
+
+Not measured, because producing them would take over the owner's screen: a game window on a Space the owner is
+not on, one behind an app in native full screen, and Mission Control. The record lists them as not measured.
+
+**When the outcome is `behind`.** Unattended real-window runs move behind the owner's windows on the main
+screen, and the shared display is retired, as the owner asked. That reaches more than this section: a lease
+keeps its limit, its watchdog and its hold but no longer asks a host for an area; WP6's deferral of a fully
+covered window goes; the display host, the creation budget, the load gate and the run areas go, with old
+checkouts stopped from creating the display again; leased windows then run at the built-in screen's 120 Hz
+where they ran at 60; the three states above need an answer; and WP13's decision table, the panel watch's
+finding and WP16's leased route are all worded for a shared display. A planner writes that work from the
+record, in WP19's place. No builder starts it from this section.
+
+**When the outcome is `keep` (WP19).** The display stays, and the owner's pointer stays off it. The **pointer
+guard** is one small per-user process, separate from the display host for the reason the panel watch is: a
+fault in it must never end the host or cost a display creation. The host's code does not change, so no running
+host needs replacing and the protocol stays as it is. Any lease and the status command start the guard when the
+shared display is online and no guard is running; a lease never waits on it or fails because of it. It runs
+for as long as the display is online, whichever checkout's host made it, and exits when the display leaves
+the display list. One kernel lock admits one guard. It holds no assertion, shows no window, and never connects
+to or signals the host. It does two things.
+
+- **It keeps the shared display at a corner.** macOS lets the pointer cross wherever two displays share an
+  edge. The guard places the shared display so that it meets the owner's displays at a single corner point and
+  shares no length of edge with any of them, so the pointer can leave the owner's screens only by being pushed
+  diagonally through that one point. It never moves an owner's display, changes the main display or touches
+  mirroring, which keeps WP6's rule that the physical arrangement stays in place. It places the display only
+  at a moment when no window is on it, because a run compares its windows with its area and must not see the
+  display move under them; windows on a display are readable without any permission. It places it again
+  after macOS reports a reconfiguration (a display plugged in or removed, Screen Sharing connecting, the owner
+  rearranging) that leaves an edge shared. The range is the built-in screen alone, the built-in screen with
+  one external display beside or above it, and `Screen Sharing Virtual Display` as the session's only screen.
+  Which corner is the builder's choice, recorded with its reason. Not measured: that macOS accepts and keeps a
+  corner-only arrangement of a `CGVirtualDisplay`. If it does not, the guard uses the shortest shared edge
+  macOS keeps, fixed as a constant, and the return below carries the rest.
+- **It returns a pointer that gets there.** A pointer on the shared display is moved to the nearest point of
+  the owner's displays within one second, whether or not a button is held. A pointer on an owner's display is
+  never moved. No leased run needs the system pointer on its window: WP6 moved input to window-addressed
+  events, and the one proof that needs a real pointer (`scripts/game_sdk_proof.py`'s pointer lock) is
+  attended. So the return applies during leases too.
+
+The guard needs nothing from the owner. It reads the pointer, moves it and places the display only with calls
+that need no Accessibility, Input Monitoring or Screen Recording grant: no event tap, no Accessibility API, no
+screen capture, and no call that asks for access. If no such way exists to see the pointer arrive, the builder
+stops and reports that; it does not add a prompt. While the pointer is on the owner's screens the guard costs
+about nothing: under 1% of a processor, the bound the panel watch has. This replaces WP11's "no periodic
+work" for the guard only; the host still does none. It is not the panel watch, which WP15 builds and which
+looks for holds and windows every fifteen seconds; whether the two become one process is for WP15's builder to
+propose.
+
+What `keep` does not reach: a checkout from before WP19 starts no guard, so a boot in which only such checkouts
+lease has an unguarded display until a current one leases; the checkout audit names them. An owner's window
+sent to the shared display by a window manager or a keyboard shortcut stays there until the owner brings it
+back.
+
+**Proving it.** Every case of the guard is proved with the display list, the window list, the pointer and the
+clock faked, so no test moves a real display or the real pointer. One live arm runs on whatever host is
+running, stops none, and moves the owner's pointer once, for about a second, then puts it back.
 
 ### The built-in panel is for panel sittings only (WP13 to WP16)
 

@@ -483,13 +483,17 @@ loss after the present call. Times are relative to the measured arm's start.
 - 2026-12-14 Planner added WP17 before WP13. The workspace-tests traceback at d49ed7bd9478 shows
   strict decoding of the system-wide assertion list failed on byte 0xa5 before PID selection. The input
   was transient. WP17 guards the readers with synthetic bytes and retains the idle host check.
-- 2026-12-14 WP17 builder. Updated Mac Python readers of `pmset -g`, `ps`, `ioreg`, `system_profiler`
-  and `/usr/bin/log` across `scripts/` to decode captured stdout/stderr as UTF-8 with replacement
-  (`encoding="utf-8", errors="replace"`), preserving existing exit, timeout and filter rules and leaving
-  Thrum's own protocols/files and the pinned `exact_images_dispatch.py` blob (whose `args=` reader
-  already uses `errors='replace'`) unchanged. Added fast `SystemReportTests` in
-  `scripts/test_background_launch.py` injecting raw malformed bytes (`0xa5`, `0xff`) through real
-  `subprocess.run` pipes without a live display, host or idle wait. Verified: `SystemReportTests` (7/7
-  passing in ~0.6 s) and `THRUM_MERGE_VERIFY=1 ./dev check`. Not exercised live: qualification and cost
-  scripts whose Mac tool calls were updated only at the decoding boundary.
+- 2026-12-14 WP17 builder. Mac Python readers of `pmset -g`, `ps`, `ioreg`, `system_profiler` and
+  `/usr/bin/log` across `scripts/` now decode captured output as UTF-8 with replacement, keeping their exit,
+  timeout and filter rules; Thrum's own protocols and the pinned `exact_images_dispatch.py` blob are unchanged.
+  `SystemReportTests` feeds malformed bytes through real pipes with no display, host or idle wait. Verified:
+  those tests and `./dev check`. Not exercised live: the qualification and cost scripts.
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP17/proof.md)
+- 2026-12-18 From the lead, for the owner: "The owner keeps losing their mouse pointer: Thrum Shared Display
+  [...] is an extended display beside the built-in screen, so the pointer slides off the screen edge onto an
+  invisible display." "First, measure on this Mac whether a Thrum game window that is fully covered by the
+  owner's windows, or ordered behind them, keeps presenting frames at full cadence". Planned WP18 (the
+  measurement, outcome `behind` or `keep`) and WP19 (for `keep`: the pointer guard) before WP13, whose items
+  are unchanged; for `behind` a planner writes the move and the retirement from the record. For the lead: hold
+  WP13's sitting grant until WP18 is Done. Plan file shortened; WP12 and WP17 are Done.
+  [The full words and what planning found](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-request.md)
