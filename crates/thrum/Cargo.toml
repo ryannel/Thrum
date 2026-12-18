@@ -145,7 +145,7 @@ doc = false
 # thrum-cli's launch contract tests host this game as `thrum serve` builds it.
 [[bin]]
 name = "sdk-fixture-serve-contract"
-path = "test-fixtures/serve_contract.rs"
+path = "test-fixtures/serve_contract/main.rs"
 required-features = ["multiplayer"]
 test = false
 bench = false

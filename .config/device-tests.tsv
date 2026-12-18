@@ -1076,6 +1076,7 @@ thrum-engine	game::multiplayer::tests::seats::a_person_replaces_the_lowest_bot_o
 thrum-engine	game::multiplayer::tests::seats::a_two_seat_sdk_host_refuses_new_players_until_its_guest_returns	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/seats.rs
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/appearance_tests.rs
 thrum-engine	game::play::hosted::interface::tests::reload_keeps_window_points_and_insets_even_after_a_ui_free_game	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/interface.rs
+thrum-engine	game::play::hosted::interface::tests::a_long_message_wraps_onto_lines_and_a_short_one_keeps_one	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/interface.rs
 thrum-engine	game::play::hosted::pictures::tests::png_wire_encoding_keeps_the_standard_alphabet_and_padding	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
 thrum-engine	game::play::hosted::pictures::tests::submitted_picture_preserves_pixels_including_transparent_rgb	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
 thrum-engine	game::recording::live::active_assets::inspect_replays_the_running_catalog_after_a_refused_save	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
@@ -1454,6 +1455,7 @@ thrum-network::it	reliable_delivery::a_peer_whose_reliable_send_stays_full_close
 thrum-network::it	results::each_authored_input_resolves_and_each_ack_releases_its_sets	cpu	workspace	crates/thrum-network/tests/results.rs
 thrum-network::it	roster::heroes_respond_to_the_same_four_roster_events_on_authority_and_replicas	cpu	workspace	crates/thrum-network/tests/roster.rs
 thrum-network::it	roster::oversized_world_images_are_bounded_while_writing_and_close_the_join	cpu	workspace	crates/thrum-network/tests/roster.rs
+thrum-network::it	roster::a_returning_token_takes_its_seat_from_a_link_the_host_still_sees_open	cpu	workspace	crates/thrum-network/tests/roster.rs
 thrum-network::it	state_ack::independent_little_endian_ack_bytes	cpu	workspace	crates/thrum-network/tests/state_ack.rs
 thrum-network::it	state_ack::truncated_extended_and_zero_identity_refuse	cpu	workspace	crates/thrum-network/tests/state_ack.rs
 thrum-network::it	state_delta::full_image_rebuilds_membership_from_checked_bytes	cpu	workspace	crates/thrum-network/tests/state_delta.rs
@@ -2472,6 +2474,7 @@ thrum-test-support	tests::terminated_cooked_scratch_preserves_live_case	cpu	work
 thrum-test-support	tests::wait_returns_the_first_value_and_fails_at_its_deadline	cpu	workspace	crates/thrum-test-support/src/tests.rs
 thrum-transport	conditioner::tests::delay_raises_measured_rtt_by_twice_one_way_delay	cpu	feature:thrum-transport:native,conditioner	crates/thrum-transport/src/conditioner.rs
 thrum-transport	conditioner::tests::loss_and_recondition_preserve_reliable_order_and_report_counts	cpu	feature:thrum-transport:native,conditioner	crates/thrum-transport/src/conditioner.rs
+thrum-transport	conditioner::tests::a_socket_clock_link_wrapped_long_after_the_caller_clock_started_still_sends_datagrams	cpu	feature:thrum-transport:native,conditioner	crates/thrum-transport/src/conditioner.rs
 thrum-transport	native::tests::idle_timeout_survives_http3_capsule_and_stream_error_wrappers	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/src/native/tests.rs
 thrum-transport::it	link_script::deterministic_lanes_and_duplicate_control	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/link_script.rs
 thrum-transport::it	link_script::lifecycle_idle_cut_startup_close_and_new_identity	cpu	feature:thrum-transport:native,conditioner, workspace	crates/thrum-transport/tests/link_script.rs
@@ -3925,6 +3928,20 @@ npc-run::it	watch::recorded_watch_reproduces_every_retained_tick_after_replay	cp
 npc-run::it	watch::straight_watch_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/watch.rs
 npc-run::it	watch::parallel_watch_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/watch.rs
 thrum-engine	game::multiplayer::tests::dev_authority::code_reload_in_match_is_refused_with_reason	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_authority.rs
+thrum-engine	game::multiplayer::courier::tests::a_post_reads_the_status_and_body_and_a_closed_port_reads_nothing	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/courier.rs
+thrum-engine	game::multiplayer::harness::tests::invites::a_restart_inside_grace_returns_to_the_seat_and_score_and_after_grace_is_a_new_stay	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::harness::tests::invites::another_build_is_refused_before_a_link_opens	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::harness::tests::invites::every_refusal_has_its_own_line_and_unreadable_answers_ask_again	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::harness::tests::invites::host_yields_a_code_and_two_peers_join_by_it	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::harness::tests::invites::invite_links_keep_the_page_path_and_without_a_page_the_button_copies_the_code	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::harness::tests::invites::startup_refuses_a_relative_page_or_one_with_a_fragment	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::harness::tests::invites::two_seats_refuse_a_third_as_full_and_four_seats_seat_it	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::harness::tests::invites::without_a_service_the_game_hosts_and_joins_by_ticket	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/invites.rs
+thrum-engine	game::multiplayer::service::tests::a_stay_survives_its_bytes	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
+thrum-engine	game::multiplayer::service::tests::addresses_must_be_absolute_and_pages_carry_no_fragment	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
+thrum-engine	game::multiplayer::service::tests::codes_are_read_from_text_and_links	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
+thrum-engine	game::multiplayer::service::tests::every_word_reads_with_its_status_and_has_its_own_line	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
+thrum-engine	game::multiplayer::service::tests::links_keep_the_page_path_and_none_without_a_page	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
 thrum-cli::it	code_reload_recordings::fallback_scene_reentry_recordings_preserve_dead_handles_and_counts	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
 thrum-cli::it	code_reload_recordings::kept_world_reload_splits_recordings_and_replays_image_root_standalone	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
 thrum-cli::it	code_reload_recordings::queued_hands_and_bot_hand_for_image_rooted_recordings	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
@@ -3936,6 +3953,20 @@ thrum-cli::it	code_reload_world::missing_record_missing_map_and_changed_prefab_r
 thrum-cli::it	code_reload_world::non_first_scene_data_enum_and_scene_rename_fallback	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
 thrum-cli::it	code_reload_world::queued_choices_with_offers_and_all_players_bot_offer_reload	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
 thrum-cli::it	code_reload_world::three_phase_clock_continuation_phase_insertion_and_resume_scene	cpu	workspace	tools/thrum-cli/tests/code_reload_world.rs
+thrum-cli::it	match_invites::host_yields_a_code_and_two_peers_join_by_it	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::another_build_is_refused_before_a_link_opens	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::a_restart_inside_grace_returns_to_the_seat_and_score_and_after_grace_is_a_new_stay	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::two_seats_refuse_a_third_as_full_and_four_seats_seat_it	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::every_refusal_has_its_own_line_and_unreadable_answers_ask_again	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::without_a_service_the_game_hosts_and_joins_by_ticket	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::invite_links_keep_the_page_path_and_without_a_page_the_button_copies_the_code	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::startup_refuses_a_relative_page_or_one_with_a_fragment	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	match_invites::the_service_line_reads_codes_words_and_stays	cpu	workspace	tools/thrum-cli/tests/match_invites.rs
+thrum-cli::it	serve_contract::binds_its_port_reports_first_and_ends_after_the_empty_time	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
+thrum-cli::it	serve_contract::an_away_player_holds_the_match_and_closed_input_stops_it	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
+thrum-cli::it	serve_contract::closed_input_stops_the_match_after_its_output_closed	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
+thrum-cli::it	serve_contract::the_longest_time_stops_the_match_with_input_open_and_a_player_seated	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
+thrum-cli::it	serve_contract::contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder	cpu	workspace	tools/thrum-cli/tests/serve_contract.rs
 thrum-npc::it	known::known_target_go_to_and_pursue_follow_percept_and_fail_lost_at_last_seen	cpu	workspace	crates/thrum-npc/tests/known.rs
 thrum-npc::it	known::known_target_re_seen_before_arrival_carries_on_and_entity_target_uses_true_place	cpu	workspace	crates/thrum-npc/tests/known.rs
 thrum-npc::it	known::place_only_percept_go_to_and_pursue_succeed_on_arrival	cpu	workspace	crates/thrum-npc/tests/known.rs

@@ -116,17 +116,18 @@ fn spawn(contract: Option<Contract>, folder: &Folder) -> (Child, Instant) {
     command
         .args(["--thrum-serve", "127.0.0.1:0", "--thrum-slot-directory"])
         .arg(&folder.0)
-        .env_remove("THRUM_HOST_BIND")
-        .env_remove("THRUM_HOST_EMPTY_SECONDS")
-        .env_remove("THRUM_HOST_LONGEST_SECONDS")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     if let Some(contract) = contract {
+        // `thrum serve` passes the service's three values on as these options.
         command
-            .env("THRUM_HOST_BIND", contract.bind.to_string())
-            .env("THRUM_HOST_EMPTY_SECONDS", contract.empty.to_string())
-            .env("THRUM_HOST_LONGEST_SECONDS", contract.longest.to_string());
+            .arg("--thrum-host-bind")
+            .arg(contract.bind.to_string())
+            .arg("--thrum-host-empty-seconds")
+            .arg(contract.empty.to_string())
+            .arg("--thrum-host-longest-seconds")
+            .arg(contract.longest.to_string());
     }
     let spawned = Instant::now();
     (command.spawn().expect("start the windowless host"), spawned)
@@ -224,14 +225,10 @@ impl Host {
 
     /// Wait for the host to exit, returning its status and when, from its start.
     fn exit(&mut self, wait: Duration) -> (ExitStatus, Duration) {
-        let deadline = Instant::now() + wait;
-        loop {
-            if let Some(status) = self.child.try_wait().expect("host status") {
-                return (status, self.spawned.elapsed());
-            }
-            assert!(Instant::now() < deadline, "the host did not exit in time");
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        let status = thrum_test_support::wait::until("the host exits", wait, || {
+            self.child.try_wait().expect("host status")
+        });
+        (status, self.spawned.elapsed())
     }
 
     /// Close the host's input, as the service does to stop it.
@@ -478,11 +475,9 @@ fn contract_hosts_keep_saves_in_memory_beside_a_hand_run_folder() {
     peer.seated();
     assert!(!peer.offers_continue(), "an empty folder has no checkpoint");
     assert_eq!(peer.start(), (1, 1));
-    let deadline = Instant::now() + STOP;
-    while folder.files().len() < 2 {
-        assert!(Instant::now() < deadline, "the hand-run host saved");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    thrum_test_support::wait::until("the hand-run host saves", STOP, || {
+        (folder.files().len() >= 2).then_some(())
+    });
     drop(peer);
     drop(by_hand);
     let saved = folder.files();

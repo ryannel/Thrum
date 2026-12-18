@@ -1243,7 +1243,11 @@ mod tests {
             "This match runs a different build of the game.",
             "The match service is busy. Try again shortly.",
         ] {
-            assert!((2..=3).contains(&lines(message)), "{message}: {}", lines(message));
+            assert!(
+                (2..=3).contains(&lines(message)),
+                "{message}: {}",
+                lines(message)
+            );
         }
     }
 

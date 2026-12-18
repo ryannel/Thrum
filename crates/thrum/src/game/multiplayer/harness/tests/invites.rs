@@ -88,6 +88,9 @@ fn hosted_code(table: &mut TestMatch, peer: Peer) -> String {
     }
 }
 
+/// A game description to build a table from.
+type Factory = fn() -> Game;
+
 #[test]
 fn host_yields_a_code_and_two_peers_join_by_it() {
     let service = TestService::new();
@@ -292,7 +295,7 @@ fn without_a_service_the_game_hosts_and_joins_by_ticket() {
 
 #[test]
 fn invite_links_keep_the_page_path_and_without_a_page_the_button_copies_the_code() {
-    let cases: [(fn() -> Game, Option<&str>); 2] = [(four, Some(PAGE)), (no_page, None)];
+    let cases: [(Factory, Option<&str>); 2] = [(four, Some(PAGE)), (no_page, None)];
     for (factory, page) in cases {
         let service = TestService::new();
         let mut table = table(factory, &service);
@@ -337,7 +340,7 @@ fn startup_refuses_a_relative_page_or_one_with_a_fragment() {
     fn bare_service() -> Game {
         invited(2, |m| m.service("matches.example.org"), false)
     }
-    let cases: [(fn() -> Game, &str); 3] = [
+    let cases: [(Factory, &str); 3] = [
         (relative, "absolute"),
         (fragment, "fragment"),
         (bare_service, "absolute"),

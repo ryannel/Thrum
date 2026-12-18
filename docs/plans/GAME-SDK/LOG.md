@@ -1804,3 +1804,20 @@
   Checked at `da28a26ad`: `MATCH-HOSTING` WP1 and WP2 are Done by review, and both are needed (WP26.3 and WP26.4 run against WP1's match service; WP27.4 places the exported host in WP2's operator package under its Linux recipe). `CLOUDS:WP48` is Done, so WP86 waits only on `WATERS:WP41`.
   WP16 stays behind WP4, because WP16.5 extends WP4's 3D screen diff. WP74–WP76 need only WP65, so they no longer queue behind WP87 and `TERRAIN:WP4`, which supersedes "before WP74" in [the module list](../ARCHITECTURE.md#walking-scale-terrain-materials).
   The lead's note for 3D: "the owner says 3D games already use the SDK, in the valley built in the thrum-environments repository; don't add 3D work from this task." None was added.
+
+- 2026-12-18 WP26 built invite codes on `MATCH-HOSTING`'s service: Host yields an eight-character code and a `<page>#<code>` link, joining by code or link, plain lobby lines for every service refusal, `thrum serve` under the launch contract, and `thrum run --ios --join`. The proof runner is `scripts/sdk_invite_match.py`. Three engine defects found on the way and fixed:
+  - Dev builds wrap each guest link in a zero conditioner, which expired queued datagrams on the app's clock rather than the socket's own. A guest that joined from the lobby screen, after more than 250 ms of play, lost every progress report and was never seated. `--join` at launch hid it. Fixed in `thrum-transport`, with a regression test.
+  - A reloaded browser tab returned with its seat token while the host still saw the old link open, and was refused as "match full". The host now hands a Present seat to a returning token and closes the superseded link. Test: `a_returning_token_takes_its_seat_from_a_link_the_host_still_sees_open`.
+  - Hosted interface text had a one-line height, so the lobby cut long reasons off ("This match runs a differe…"). Right-hand panels also touched the window edge. Text now wraps onto the lines it needs, and right and bottom panels keep the 14-point margin.
+  A serve host's `--match-trace` now also records divergence reports.
+  `thrum serve` reads the launch contract's three environment values at the process edge and passes them to the game's host as launch options; the engine library reads no environment.
+  Verified on the Mac:
+  - Mac, Chrome and the iOS simulator played ten minutes through the A0 relay, comparing 33,188, 34,339 and 10,647 seated ticks with no mismatch or divergence.
+  - The reloaded Chrome tab took back seat 1 with the same hero and damage in 0.9 s.
+  - Chrome's clipboard held the exact link, and the busy and unreadable lines showed under slow-sender saturation.
+  Evidence is in `.orchestrate/evidence/GAME-SDK/WP26/`.
+  Not established: why a run before the divergence trace landed showed a single one-tick iOS mismatch, which no later run repeated.
+  Proposals for the SDK:
+  - `thrum new` projects build dependencies unoptimised under `thrum run`. A dev game fell behind the host under machine load and was dropped as unable to keep up. The proof's game sets `opt-level = 3` for dependencies, and the template could too.
+  - Mac and iOS reach the service over plain HTTP only. Native HTTPS is not supported.
+  - A contract host whose standard input is closed at start exits before it reports.

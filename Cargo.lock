@@ -3555,6 +3555,7 @@ dependencies = [
  "thrum-cook",
  "thrum-engine",
  "thrum-render",
+ "thrum-test-support",
 ]
 
 [[package]]

@@ -37,6 +37,8 @@ pub struct ProcessEnvironment {
     ios: launch::ios::IosEnvironment,
     /// A live game's silenced output tap, passed to the Mac and simulator shells as launch options.
     sound_tap: Vec<String>,
+    /// A match service's launch contract, passed to `thrum serve`'s host as launch options.
+    launch_contract: Vec<std::ffi::OsString>,
 }
 
 impl ProcessEnvironment {
@@ -70,6 +72,14 @@ impl ProcessEnvironment {
                 Some("THRUM_IOS_TOUCH_SCRIPT") => selected.ios.touch_script = Some(value),
                 Some("THRUM_SOUND_TAP") => tap = value.into_string().ok(),
                 Some("THRUM_SOUND_TAP_SECONDS") => tap_seconds = value.into_string().ok(),
+                Some(
+                    name @ ("THRUM_HOST_BIND"
+                    | "THRUM_HOST_EMPTY_SECONDS"
+                    | "THRUM_HOST_LONGEST_SECONDS"),
+                ) => {
+                    let flag = format!("--{}", name.to_ascii_lowercase().replace('_', "-"));
+                    selected.launch_contract.extend([flag.into(), value]);
+                }
                 Some("ORCHESTRATE_ROLE") => {
                     automation = matches!(value.to_str(), Some("build" | "review"));
                 }
@@ -137,6 +147,14 @@ pub fn entry(
                 .and_then(|directory| {
                     if game.mode == Mode::Mac {
                         game.game_args.extend(environment.sound_tap.iter().cloned());
+                    }
+                    if game.mode == Mode::Serve {
+                        game.game_args.extend(
+                            environment
+                                .launch_contract
+                                .iter()
+                                .map(|value| value.to_string_lossy().into_owned()),
+                        );
                     }
                     dispatch(&directory, &game, legacy, environment)
                 })

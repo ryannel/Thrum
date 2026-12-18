@@ -616,7 +616,8 @@ impl Game {
     /// Enable the `multiplayer` feature and disable the game's renderer feature for this binary.
     ///
     /// Started by a match service with `THRUM_HOST_BIND`, `THRUM_HOST_EMPTY_SECONDS` and
-    /// `THRUM_HOST_LONGEST_SECONDS`, it keeps the launch contract instead: it binds that address,
+    /// `THRUM_HOST_LONGEST_SECONDS`, which `thrum serve` passes on as launch options, it keeps the
+    /// launch contract instead: it binds that address,
     /// reports its ticket and rule-set identity as its first line of JSON, keeps its saves in
     /// memory, and ends itself when its input closes, after the empty time and at the longest time.
     ///
@@ -636,7 +637,7 @@ impl Game {
             .ok_or_else(|| Error::invalid("match host", "the game has no checked rules module"))?
             .package();
         let options = ServeOptions::from_args(std::env::args_os().skip(1))?;
-        let contract = contract::LaunchContract::from_env()?;
+        let contract = contract::LaunchContract::read(|name| options.contract.get(name).cloned())?;
         // A contract host reads no slot and writes none: its saves end with its process.
         self.description.save_setup.backend = if contract.is_some() {
             crate::save::Backend::Memory
@@ -703,6 +704,8 @@ struct ServeOptions {
     address: std::net::SocketAddr,
     slots: Option<std::path::PathBuf>,
     trace: Option<std::path::PathBuf>,
+    /// The launch contract's values, by option name.
+    contract: std::collections::HashMap<&'static str, std::ffi::OsString>,
 }
 
 #[cfg(all(target_os = "macos", not(feature = "play")))]
@@ -712,6 +715,7 @@ impl ServeOptions {
             address: std::net::SocketAddr::from(([127, 0, 0, 1], 0)),
             slots: None,
             trace: None,
+            contract: std::collections::HashMap::new(),
         };
         while let Some(flag) = args.next() {
             let flag = flag.to_string_lossy();
@@ -724,6 +728,13 @@ impl ServeOptions {
                 }
                 "--thrum-slot-directory" => options.slots = Some(value.into()),
                 "--thrum-match-trace" => options.trace = Some(value.into()),
+                name @ (contract::BIND | contract::EMPTY | contract::LONGEST) => {
+                    let name = [contract::BIND, contract::EMPTY, contract::LONGEST]
+                        .into_iter()
+                        .find(|known| *known == name)
+                        .expect("a contract option");
+                    options.contract.insert(name, value);
+                }
                 _ => {
                     return Err(Error::invalid(
                         flag.as_ref(),

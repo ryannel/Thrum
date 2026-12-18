@@ -1,7 +1,8 @@
 //! The match service's launch contract for a windowless host
 //! (MATCH-HOSTING, "The launch contract"; GAME-SDK, "Hosted play and invite codes").
 //!
-//! Started with the contract's three values in its environment, the host binds what it was
+//! Started with the contract's three values, which `thrum serve` passes on from its environment
+//! as launch options, the host binds what it was
 //! given, reports its ticket and rule-set identity as its first line, keeps its saves in its own
 //! memory, and ends itself on closed input, the empty time or the longest time. Run by hand
 //! without them it watches nothing here.
@@ -21,9 +22,9 @@ use thrum_network::session::HostState;
 use super::Listen;
 use crate::{Error, Result};
 
-const BIND: &str = "THRUM_HOST_BIND";
-const EMPTY: &str = "THRUM_HOST_EMPTY_SECONDS";
-const LONGEST: &str = "THRUM_HOST_LONGEST_SECONDS";
+pub(super) const BIND: &str = "--thrum-host-bind";
+pub(super) const EMPTY: &str = "--thrum-host-empty-seconds";
+pub(super) const LONGEST: &str = "--thrum-host-longest-seconds";
 
 /// The contract allows five seconds from a stop to exit. A connected player normally closes on
 /// the stopped reason long before this, which ends the wait at once.
@@ -37,12 +38,8 @@ pub(super) struct LaunchContract {
 }
 
 impl LaunchContract {
-    /// Read the contract from the environment. None when no value is present: a hand run.
-    pub(super) fn from_env() -> Result<Option<Self>> {
-        Self::read(|name| std::env::var_os(name))
-    }
-
-    fn read(value: impl Fn(&str) -> Option<std::ffi::OsString>) -> Result<Option<Self>> {
+    /// Read the contract from its launch options. None when no value is present: a hand run.
+    pub(super) fn read(value: impl Fn(&str) -> Option<std::ffi::OsString>) -> Result<Option<Self>> {
         if [BIND, EMPTY, LONGEST]
             .iter()
             .all(|name| value(name).is_none())

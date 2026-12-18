@@ -247,6 +247,28 @@ by its own clients. It records both sides of the HTTPS proxy and tears down the 
 python3 scripts/match_hosting_proxy.py proxy-admission --evidence /path/to/records
 ```
 
+A game built with Thrum keeps this contract when the launcher runs `thrum serve` in the game's folder.
+`thrum serve` passes the three values to the game's windowless host as launch options.
+
+## Reproduce the invite-code proofs
+
+These proofs play a game made with `thrum new --template multiplayer` against the service on one Mac,
+with Chrome and the iOS simulator. They need Chrome and Xcode's simulator. Records go under
+`.orchestrate/evidence/GAME-SDK/WP26/`, which Git does not hold.
+[`scripts/sdk_invite_match.py`](../scripts/sdk_invite_match.py) builds the game once, then takes the chrome and
+simulator locks for the live part. It drives Chrome through
+[`scripts/sdk_invite_browser.mjs`](../scripts/sdk_invite_browser.mjs) and starts each host behind a TRANSPORT
+relay through [`scripts/sdk_invite_relay_host.py`](../scripts/sdk_invite_relay_host.py).
+
+```sh
+python3 scripts/sdk_invite_match.py three-target-relay --keep
+python3 scripts/sdk_invite_match.py lobby-and-busy --keep
+```
+
+The first proof plays a ten-minute three-player match through the relay, with a mid-run reload of the Chrome
+tab. The second captures the lobby's code display, its waiting and refusal lines, and the busy and
+unreadable lines while slow senders fill the service.
+
 ## Local Google Cloud restart proof
 
 `THRUM_MATCH_GOOGLE_CLOUD` selects the local Compute Engine launcher instead of the one-machine launcher.
