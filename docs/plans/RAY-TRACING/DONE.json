@@ -742,7 +742,7 @@
     {
       "id": "WP6",
       "name": "A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps",
-      "status": "blocked",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "depends_on": [
@@ -840,20 +840,7 @@
           "verdict": "",
           "review": ""
         }
-      ],
-      "blocked": {
-        "reason": "needs_access",
-        "items": [
-          "WP6.5"
-        ],
-        "what": "WP6.5 needs the Mac's built-in display awake for one sitting, so the agent can run the exit route twice on the panel and record a presented interval for every frame.",
-        "work": {
-          "commit": "d633407bed9fff54adeca701b02b765113777641",
-          "branch": "build/ray-tracing",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/RAY-TRACING/WP6-handoff.md"
-      }
+      ]
     }
   ]
 }
