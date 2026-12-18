@@ -503,12 +503,21 @@ def three_target_relay(state, output):
         with simulator_lifecycle.supervise(seconds=1500) as turn:
             witness = work / "ios-witness.json"
             ios_env = dict(ios_target(work, env), THRUM_IOS_DEVICE=turn.udid, THRUM_IOS_WITNESS=str(witness))
-            stack.enter_context(process(output / "ios-tool.log", [state["tool"], "run", "--ios", "--join", link],
-                                        Path(state["game"]), ios_env))
+            # A kept work folder holds the last run's witness: this run's app writes a fresh one.
+            witness.unlink(missing_ok=True)
+            ios_tool = stack.enter_context(process(output / "ios-tool.log",
+                                                   [state["tool"], "run", "--ios", "--join", link],
+                                                   Path(state["game"]), ios_env))
             simulator = SimulatorWitness(witness, output / "ios-witness.jsonl")
             stack.callback(simulator.close)
-            wait_for(lambda: simulator.latest and simulator.latest["match"].get("local_seat") == 2,
-                     "the simulator app in the third seat", timeout=600)
+
+            def ios_seated():
+                if simulator.latest and simulator.latest["match"].get("local_seat") == 2:
+                    return True
+                if ios_tool.poll() not in (None, 0):
+                    raise RuntimeError("thrum run --ios failed: " + (output / "ios-tool.log").read_text()[-2000:])
+                return False
+            wait_for(ios_seated, "the simulator app in the third seat", timeout=600)
             (output / "ios-joined.json").write_text(json.dumps(simulator.latest, indent=2) + "\n")
             lobby_picture(mac_folder, mac, output, "mac-three-seated", "Seats 3 / 3")
             tap(mac_folder, "F")
