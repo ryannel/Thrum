@@ -88,11 +88,14 @@ def prepare(mode, work, output):
          f'.multiplayer(Multiplayer::players(1..=3).service("{service}").page("{page}"))')
     # Heroes survive the ten-minute run: the swarm still fights, but bites land once an hour.
     edit(game / "src/rules.rs", "enemies_hurt_heroes.every(seconds(0.35))", "enemies_hurt_heroes.every(seconds(3600.0))")
+    # Optimised dependencies, as Rust game projects set: the ten-minute run shares a loaded Mac with other
+    # work, and an unoptimised engine falls behind the host once the waves grow.
+    with (game / "Cargo.toml").open("a") as manifest:
+        manifest.write('\n[profile.dev.package."*"]\nopt-level = 3\n')
     run(log, [tool, "check"], game, env)
     builds = output / "lease-builds.jsonl"
     builds.unlink(missing_ok=True)
-    # Mac windows run the game as one program (`--record`), as a shipped game runs. The edit-mode
-    # reload host, as a match guest, is never seated (recorded in GAME-SDK's LOG, 18 Dec 2026).
+    # Mac windows run the game as one program (`--record`), as a shipped game runs.
     lease_build.prebuild([tool, "run", "--record", work / "prebuild.run"], game, env, builds)
     # The windowless host the service starts: build it by running one short contract host.
     # The service's hosts cook and build in a folder of their own: a running window holds its store.
@@ -353,10 +356,11 @@ def lobby_picture(folder, child, output, label, *text, timeout=60):
 
 
 def mac_rows(folder):
+    # Only ticks the window played seated: its solo world before joining shares tick numbers with the match.
     rows = {}
     for file in folder.glob("trace.world-*.json"):
         row = read_json(file)
-        if row and row.get("match"):
+        if row and row.get("match") and row["match"].get("local_seat") is not None:
             rows[row["match"]["commit_tick"]] = row["match"]
     return rows
 
