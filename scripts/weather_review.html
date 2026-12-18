@@ -140,7 +140,8 @@ main { padding:14px 14px 35px }
   <p id="note" class="sub"></p>
   <div id="layers" hidden>
     <div class="labels">
-      <div class="row">
+      <span class="kicker" id="sectionLabel" hidden>Across the lake</span>
+      <div class="row" id="phaseLabels">
         <span class="kicker">Height</span>
         <select id="scope" aria-label="Height diagram">
           <option value="storm">Whole storm</option><option value="station">Selected station</option>
@@ -197,6 +198,8 @@ const label = s => {
   if (s.view === 'control') return shows[s.event][2];
   if (s.event === 'crossing' && s.view === 'across') return 'Abeam at 1×';
   if (s.event === 'crossing' && s.view === 'still') return 'Abeam · undisturbed';
+  if (s.event === 'drift' && s.view === 'across') return 'Across the wind';
+  if (s.event === 'drift' && s.view === 'still') return 'Across the wind · cool, damp air';
   if (s.event === 'hollow' && s.view === 'night') return 'After dark';
   return labels[s.view];
 };
@@ -332,16 +335,21 @@ function loadMovies(start) {
 // Plot occupied station layers or, separately, peaks across the convective field.
 // Build the image once per selection. Only the time cursor moves during playback.
 function profiles() {
-  if (atSurface()) {
+  const lake = atSurface();
+  const takes = [shot, comparison].filter(Boolean);
+  if (lake && !takes.every(s => s.mist?.section)) {
     $('layers').hidden = true;
     return;
   }
+  $('phaseLabels').style.display = lake ? 'none' : '';
+  $('sectionLabel').hidden = !lake;
   const local = !shot.storm || $('scope').value === 'station';
   $('scope').hidden = !shot.storm;
   const slot = Number($('sensor').value);
-  const takes = [shot, comparison].filter(Boolean);
-  const series = takes.map(s => local ? s.rows.map(row => row[slot][4]) : s.storm.columns);
-  const max = local ? series.reduce((top, data) =>
+  const series = takes.map(s => lake ? s.mist.section.rows
+    : local ? s.rows.map(row => row[slot][4]) : s.storm.columns);
+  const strength = lake ? Math.max(1, ...takes.map(s => s.mist.section.maximum)) : 1;
+  const max = lake ? shot.mist.section.span : local ? series.reduce((top, data) =>
     data.reduce((m, row) => row.flat().reduce((n, [,hi]) => Math.max(n, hi), m), top), 0)
     : Math.max(...series.map(data => data[0].length * 100));
   $('layers').hidden = !max && !shot.storm;
@@ -352,12 +360,13 @@ function profiles() {
     return;
   }
   const step = max <= 250 ? 100 : max <= 1800 ? 500 : 2000;
-  const ceiling = Math.ceil(max / step) * step;
+  const ceiling = lake ? max : Math.ceil(max / step) * step;
   const colors = ['#76dec6', '#e3d8ff', '#539dff'];
   for (const [j, s] of takes.entries()) {
     const plot = document.createElement('canvas');
     const name = s.event === shot.event ? label(s) : shows[s.event][0];
-    plot.setAttribute('aria-label', name + ' · height over time. Select a time to seek the recordings.');
+    const axis = lake ? 'distance across the lake' : 'height';
+    plot.setAttribute('aria-label', name + ' · ' + axis + ' over time. Select a time to seek the recordings.');
     $('vertical').append(plot);
     scrub(plot);
     const w = plot.width = Math.round(plot.clientWidth * devicePixelRatio);
@@ -374,7 +383,12 @@ function profiles() {
         ctx.globalAlpha = alpha;
         ctx.fillRect(left, Math.min(h-1, y(high)), width, Math.max(1, y(low) - y(high)));
       }
-      if (local) {
+      if (lake) {
+        const pitch = ceiling / (layers.length - 1);
+        for (const [k,v] of layers.entries()) {
+          if (v) band(0, (k - .5) * pitch, (k + .5) * pitch, Math.sqrt(v / strength));
+        }
+      } else if (local) {
         layers.forEach((phase,c) => phase.forEach(([lo,hi]) => band(c, lo, hi, .83)));
       } else {
         ctx.globalCompositeOperation = 'lighter';
@@ -400,8 +414,11 @@ function profiles() {
     }
   }
   $('vertical').style.setProperty('--time', 100 * frame / (shot.frames-1) + '%');
-  if (!local) for (const [n, name] of shot.storm.cues) marker(n, name, 'phaseChanges');
-  $('layerHelp').textContent = local
+  if (!lake && !local) for (const [n, name] of shot.storm.cues) marker(n, name, 'phaseChanges');
+  $('layerHelp').textContent = lake
+    ? 'Read from the near bank at the bottom to the far bank at the top. Brighter teal shows more water in the air, up to '
+      + strength + ' mg/m³. Select a time to follow the clearing.'
+    : local
     ? 'Cloud and rain above the selected station. Height is measured from the scene datum.'
     : 'Peaks across the storm at 100 m intervals. The brightest parts of each phase can be kilometres apart.';
 }
@@ -419,7 +436,7 @@ function cues() {
   if (surface) {
     waterScale = Math.max(shot.mist.water, comparison?.mist.water || 0, .001);
     wakeScale = Math.max(shot.mist.wakes, comparison?.mist.wakes || 0);
-    $('note').textContent = 'Amber shows suspended water up to ' + waterScale.toFixed(3) + ' g/m³. '
+    $('note').textContent = 'Amber shows mean suspended water up to ' + waterScale.toFixed(3) + ' g/m³. '
       + 'Teal shows the fraction of light passing through mist alone over 50 m along the centre of the view. '
       + (wakeScale ? 'Blue counts active wake samples sent to the GPU, up to ' + wakeScale + '. ' : '')
       + 'Markers follow the survey clock.' + (comparison ? ' Dashed lines show the comparison.' : '');

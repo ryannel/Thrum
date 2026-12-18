@@ -2,7 +2,7 @@ use crate::{Density, Error, Field, State, smooth, unit};
 
 mod exchange;
 mod rolling;
-pub use exchange::{MistSample, MistSurface};
+pub use exchange::{MistPatch, MistSample, MistSurface};
 
 /// One game-supplied surface node. Water below ground is dry land.
 #[derive(Clone, Copy, Debug)]
@@ -434,7 +434,7 @@ impl Ground {
         }
         let air = state.to_air(world);
         let r = &self.rows[i];
-        let [amount, peak] = state.ground().envelope(i, r.radiative);
+        let ([amount, peak], parcel) = state.ground().at(i, r.radiative, world);
         if amount == 0.0 {
             return 0.0;
         }
@@ -471,7 +471,6 @@ impl Ground {
         } else {
             1.0
         };
-        let parcel = state.ground().surface_air(i);
         let noise = if matches!(fidelity, Density::Uneroded) || (r.noise == 0. && parcel.is_none())
         {
             1.0
@@ -590,8 +589,28 @@ impl GroundState {
         self.envelope(row, radiative)[0]
     }
 
-    /// Fractions of the row's depth and peak liquid concentration.
+    /// Local fractions of depth and peak optical density at world XZ.
     /// Their product tracks supply while the air lifts or settles.
+    #[must_use]
+    pub fn envelope_at(&self, row: usize, radiative: bool, world: [f64; 2]) -> [f64; 2] {
+        self.at(row, radiative, world).0
+    }
+
+    fn at(&self, row: usize, radiative: bool, world: [f64; 2]) -> ([f64; 2], Option<MistSample>) {
+        let parcel = self.surface_air(row);
+        if radiative && let (Some(patch), Some(mut air)) = (self.mist_patch(row), parcel) {
+            let [r, clear, a, b] = patch.column(world);
+            if r > 0. {
+                air.clearing_fraction = clear / r;
+                air.dilution_curve = [a / r, b / r];
+            }
+            return (air.envelope(r), Some(air));
+        }
+        (self.envelope(row, radiative), parcel)
+    }
+
+    /// Maximum fractions of the row's depth and peak liquid concentration.
+    /// For a resolved footprint these bound all its local envelopes.
     #[must_use]
     pub fn envelope(&self, row: usize, radiative: bool) -> [f64; 2] {
         let amount = if radiative && self.authored_mist {

@@ -181,7 +181,12 @@ impl Passage {
 
     pub(super) fn mist_view(self) -> (f32, f32, f32, f32, f32) {
         if self.inlet() {
-            (if self.across() { 66. } else { 19. }, -3., 16., 88., 6.5)
+            let (bearing, pitch) = match (self.across(), self.event) {
+                (true, Event::Crossing) => (137., -3.),
+                (true, Event::Drift) => (-3., -4.),
+                _ => (19., -3.),
+            };
+            (bearing, pitch, 16., 88., 6.5)
         } else if self.across() {
             (21., -5., 8., SUNRISE_BEARING, NIGHT_START)
         } else {
@@ -199,7 +204,7 @@ impl Passage {
             depression: if water { 0. } else { 0.18 },
             pooling: if water { 0. } else { 0.95 },
             drifting: false,
-            affinity: if water {
+            affinity: if water && self.event != Event::Drift {
                 Affinity::Water
             } else {
                 Affinity::Any
@@ -224,7 +229,11 @@ impl Passage {
         .with_rolling_mist(0.)
     }
 
-    pub(super) fn start_air(self, state: &mut State) -> Result<(), WeatherError> {
+    pub(super) fn start_air(
+        self,
+        state: &mut State,
+        surface: Option<&thrum_cloud_model::Surface>,
+    ) -> Result<(), WeatherError> {
         let ground = self.mist_ground()?;
         let forcing = self.forcing();
         let air = forcing.air;
@@ -232,12 +241,30 @@ impl Passage {
         state
             .ground_mut()
             .set_surface_air(&ground, 0, air, source, fetch)?;
+        if self.event == Event::Drift {
+            // Headless callers can start the weather independently of
+            // the walk. Use its same deterministic terrain and water.
+            let surveyed;
+            let surface = if let Some(s) = surface {
+                s
+            } else {
+                let (lake, _) = crate::shore::bed::prepare(Site::Lake, None)
+                    .map_err(|_| WeatherError::Invalid)?;
+                surveyed = super::super::surface(&lake)?;
+                &surveyed
+            };
+            state.ground_mut().resolve_surface_air(0, surface)?;
+        }
         // Integrate the same cold pool when the observer joins later.
         // The crossing starts after five minutes over the warm lake.
         let mut seconds = 0.;
         // One solar second per fixed tick at the fastest supported
         // rate. A shorter stride resolves the first warm-water plumes.
-        let stride = if self.inlet() { 0.125 } else { 1. };
+        let stride = if self.inlet() && self.event != Event::Drift {
+            0.125
+        } else {
+            1.
+        };
         while seconds < state.time() {
             let dt = (state.time() - seconds).min(stride);
             seconds += dt;
@@ -320,7 +347,7 @@ impl Passage {
         }
         let ground = mover.model(self)?;
         let model = Arc::clone(&ground.fog);
-        let (source, initial) = self.weather()?;
+        let (source, initial) = self.weather_over(Some(&ground.surface))?;
         let mut state = initial.clone();
         let (mut config, sky) = Selection::walk_quality();
         config.seed = self.seed;

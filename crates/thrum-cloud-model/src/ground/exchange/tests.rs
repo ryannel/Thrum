@@ -1,7 +1,7 @@
 use super::{K, MistSurface, Mix, moisture};
 use crate::{Affinity, Error, Fog, Ground, GroundProfile, Parameters, Sounding, State};
 
-fn layer() -> Ground {
+pub(super) fn layer() -> Ground {
     Ground::new(
         GroundProfile {
             shore_margin: 2.,
@@ -31,7 +31,7 @@ fn layer() -> Ground {
     .unwrap()
 }
 
-fn inflow(temperature: f64, dew_point: f64) -> Sounding {
+pub(super) fn inflow(temperature: f64, dew_point: f64) -> Sounding {
     Sounding {
         temperature,
         dew_point,
@@ -41,7 +41,7 @@ fn inflow(temperature: f64, dew_point: f64) -> Sounding {
     }
 }
 
-fn breeze(speed: f64, cover: f64) -> State {
+pub(super) fn breeze(speed: f64, cover: f64) -> State {
     State::new(
         Parameters {
             coverage: cover,

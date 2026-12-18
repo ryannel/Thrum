@@ -539,6 +539,10 @@ thrum-cloud-model	front::roll::tests::leading_air_rises_over_the_nose_and_return
 thrum-cloud-model	front::roll::tests::outflow_joins_the_neighbouring_lanes_without_moving_the_storm	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::scud_mixes_across_the_interface_and_lifts_into_the_flow	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	front::roll::tests::sloping_arc_has_one_long_axis_and_a_finite_mixing_width	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
+thrum-cloud-model	ground::exchange::patch::tests::a_dry_change_clears_the_upwind_bank_first_at_either_heading	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/patch/tests.rs
+thrum-cloud-model	ground::exchange::patch::tests::oblique_transport_conserves_both_stores_until_they_reach_an_edge	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/patch/tests.rs
+thrum-cloud-model	ground::exchange::patch::tests::the_phase_table_matches_closed_parcels_across_the_sounding_range	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/patch/tests.rs
+thrum-cloud-model	ground::exchange::patch::tests::water_controls_the_source_while_wind_can_carry_mist_over_dry_ground	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/patch/tests.rs
 thrum-cloud-model	ground::exchange::tests::a_long_night_and_morning_keep_the_same_energy_and_condensate_at_different_step_sizes	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::a_rejected_exchange_preserves_the_parcel_and_the_committed_tick	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::a_wake_evaporates_more_liquid_in_drier_air	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs

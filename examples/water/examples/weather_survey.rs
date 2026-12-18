@@ -227,7 +227,7 @@ fn mist(
             );
     }
     let count = state.air_wakes().len();
-    json!({
+    let mut observation = json!({
         "temperature_c":air.temperature,"vapour_kg_kg":air.vapour,
         "vertical_shear_m":air.shear,"convective_share":air.convective,
         "liquid_g_m3":1000.*air.liquid_water,"sensible_w_m2":air.sensible_flux,
@@ -235,7 +235,26 @@ fn mist(
         "peak_m_inv":peak*ground.fog.rows()[0].extinction(),
         "tau_50m":tau,"air_wakes":count,"evicted":state.displaced_air_wakes(),
         "uploaded_wakes":if amount>0. { count } else { 0 }
-    })
+    });
+    if state.ground().mist_patch(0).is_some() {
+        // Survey a fixed line across the inlet at Z=0.
+        // The spatial solver is coarser than this readout.
+        let row = ground.fog.rows()[0];
+        let at = |x| state.ground().envelope_at(0, true, [x, 0.]);
+        let x_m = [15., 32., 55.];
+        let peak = x_m.map(|x| at(x)[1] * row.extinction());
+        let liquid = (0..=65)
+            .map(|x| {
+                let [depth, peak] = at(f64::from(x));
+                (depth * peak * row.liquid_water * 1e6).round()
+            })
+            .collect::<Vec<_>>();
+        observation["transect"] = json!({
+            "station_x_m":x_m,"peak_m_inv":peak,"z_m":0.0,
+            "step_m":1.0,"liquid_mg_m3":liquid,
+        });
+    }
+    observation
 }
 
 fn catalogue() -> Result<()> {
@@ -285,9 +304,11 @@ fn catalogue() -> Result<()> {
                     ("roll", ".at300.rate1", 20),
                 ],
                 "drift" => &[
-                    ("fixed", "", 36),
-                    ("control", ".control", 36),
-                    ("seed", ".seed39", 36),
+                    ("fixed", "", 46),
+                    ("control", ".control", 46),
+                    ("seed", ".seed39", 46),
+                    ("across", ".across", 46),
+                    ("still", ".across.control", 46),
                 ],
                 "hollow" => &[
                     ("dusk", "", 90),

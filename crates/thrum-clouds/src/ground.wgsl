@@ -27,6 +27,29 @@ struct GroundRow {
     scale: vec4<f32>,    // inverse spatial scales, leading and trailing parts
 }
 
+struct GroundRecord {
+    row: GroundRow,
+    region: vec4<f32>,   // first cell centre, inverse spacing
+    strength: vec4<f32>, // unscaled extinction in x
+    samples: array<vec4<f32>, MIST_PATCH_SIDE*MIST_PATCH_SIDE>,
+}
+
+// Bilinear interpolation of supply and its premultiplied response.
+// Continue to clear air one cell beyond the last centre.
+fn ground_local(index: u32, point: vec2<f32>, region: vec4<f32>) -> vec4<f32> {
+    let uv = (point-region.xy)*region.zw;
+    let at = clamp(uv,vec2(0.0),vec2(f32(MIST_PATCH_SIDE-1u)));
+    let inside = max(vec2(0.0), vec2(1.0)-abs(uv-at));
+    let lo = vec2<u32>(at);
+    let hi = min(lo+vec2(1u),vec2(MIST_PATCH_SIDE-1u));
+    let a = ground_rows[index].samples[lo.x+lo.y*MIST_PATCH_SIDE];
+    let b = ground_rows[index].samples[hi.x+lo.y*MIST_PATCH_SIDE];
+    let c = ground_rows[index].samples[lo.x+hi.y*MIST_PATCH_SIDE];
+    let d = ground_rows[index].samples[hi.x+hi.y*MIST_PATCH_SIDE];
+    let f = fract(at);
+    return inside.x * inside.y * mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+}
+
 fn ground_cubic(t: f32) -> f32 {
     let x = clamp(t, 0.0, 1.0);
     return x * x * (3.0 - 2.0 * x);
@@ -97,11 +120,27 @@ fn ground_top_noise(at: vec2<f32>) -> f32 {
 }
 
 // Coefficient and vertical optical depths of a row at the point.
-fn ground_row(point: vec3<f32>, surface: vec3<f32>, row: GroundRow, coarse: bool) -> vec3<f32> {
+fn ground_row(point: vec3<f32>, surface: vec3<f32>, index: u32, coarse: bool) -> vec3<f32> {
+    var row = ground_rows[index].row;
+    if row.optics.y == 0.0 || point.y < surface.x { return vec3(0.0); }
+    let region = ground_rows[index].region;
+    if region.z > 0.0 {
+        let local = ground_local(index, point.xz, region);
+        let r = local.x;
+        if r <= 0.0 { return vec3(0.0); }
+        let stable = sqrt(r);
+        row.optics.y = stable + (1.0-stable)*row.mixing.z;
+        row.optics.x = ground_rows[index].strength.x * r / row.optics.y;
+        if row.rolling.z > 0.0 {
+            row.rolling.z = local.y / r;
+            row.rolling.w = local.z / r;
+            row.mixing.w = local.w / r;
+        }
+    }
     let amount = row.optics.y;
     var top = surface.x + amount * row.shape.x
         + row.shape.w * (surface.y - surface.x - row.shape.y);
-    if amount == 0.0 || point.y < surface.x || point.y >= top { return vec3(0.0); }
+    if point.y >= top { return vec3(0.0); }
     let affinity = row.affinity.x;
     let shore = surface.z / ground_frame.shore_margin;
     let mask = select(select(1.0, ground_cubic(1.0 + shore), affinity == 1u),
@@ -147,7 +186,7 @@ fn ground_profile_integral(height: f32, softness: f32) -> f32 {
 fn ground_extinction(point: vec3<f32>, surface: vec3<f32>, coarse: bool) -> f32 {
     var extinction = 0.0;
     for (var row = 0u; row < arrayLength(&ground_rows); row++) {
-        extinction += ground_row(point, surface, ground_rows[row], coarse).x;
+        extinction += ground_row(point, surface, row, coarse).x;
     }
     return extinction;
 }

@@ -4492,11 +4492,73 @@ the committed boundary, water publishes a power transition. Use its
 wind vector at the same endpoint for cloud travel and air renewal, and
 its response fraction to mix the incoming temperatures and dew points.
 The local heat and water reservoirs persist. Only the received sounding
-differs in the control. The change here is uniform over this small lake.
+differs in the control. The wind vector is uniform over the lake. The
+new air enters at the upwind edges of the surveyed footprint.
 Wave interactions and live wind waves currently have separate water
 paths. The wind shift observes the open wind field from a stationary
 view. The crossing and wading passages exercise interactive water
 at steady wind.
+
+#### Moving air across a shoreline
+
+A regional parcel has a prescribed fetch. For a finite footprint, call
+`GroundState::resolve_surface_air` on that row with the same `Surface`
+the light and visibility queries use. Refresh the wet area on a change
+of water level. Retain the moving air on a refresh of the same lattice.
+Use `Affinity::Any` for an over-water source whose plume can move over
+land. In the wind comparison, the surface covers 106 × 124 m. No
+condensate originates in a draw call or a camera motion.
+
+On each of 16 × 16 cells keep two pairs of conserved variables. The
+contact layer and its overlying air each carry liquid-water temperature
+and total water. These four doubles take 8 KiB. Determine the water
+fraction of each cell from 8 × 8 samples at setup. Renew the upper air
+slowly over 30 minutes. Replace the regional wind renewal term with
+resolved transport. Take the incoming sounding at inflow and allow
+free outflow. Ventilate the contact layer from the air above it.
+Use the same exchange coefficient as for a parcel, acting only over
+the fraction of the surface supplying heat and moisture. Include
+mechanical mixing in the ventilation. Keep the integrated overturning
+phase and the filtered shear coherent across the area.
+
+Advect along X and Z in turn by the committed wind displacement.
+Use a [limited linear reconstruction](https://faculty.washington.edu/rjl/slides/fvmhp/fvmhp10_hires.pdf)
+of each conserved variable with monotonized central slopes. For motion
+by a cell fraction `f`, the overlap integral is the linear blend of
+this average with the upwind average, plus
+`0.5 f (1 - f) (slope_upwind - slope_here)`. Neighbours share a single
+interface flux. Split exchange around the sweeps. Limit travel per
+sweep to half a cell to sample the changing contact area. If the
+interval exceeds a complete transit with constant forcing, integrate
+the arriving air through the last transit. This bounds the work at 32
+sweep pairs. The ordinary fixed tick needs one.
+
+At the same pressure, saturated enthalpy in temperature units is
+`T + K q_sat(T)`. Invert this monotone curve once using the existing
+mixed-phase pressure function. Look up the saturation mixing ratio at
+a spacing of 1/32 K of enthalpy divided by specific heat. This replaces
+a root solve in each cell. Test the liquid content and temperature
+against the parcel solver. Phase adjustment follows transport. The
+wind can bring moist air ashore. An island interrupts the supply.
+
+`surface_air` reports area means and a liquid-weighted response for
+a resolved row. `envelope` bounds all cells. For a point use
+`envelope_at`. Interpolate the capped supply and the three wake
+coefficients weighted by supply. Fade to clear outside the outermost
+centres over one cell. The analytic column, visible volume and Sun
+rays use this same field. A local disturbance can clear the nearby
+air but does not deplete the regional store. This shallow model omits
+vertical wind profiles within a cell, lateral wind variation, terrain
+diversion of flow, droplet settling and two-way water loss.
+
+The resolved field adds 8 KiB of projected values and 2 KiB
+of wet fractions in double precision. Upload four floats per cell
+in the existing storage binding. A resolved wet row uses 4,272 bytes
+including its header. A regional or dry row uploads 160 bytes and
+skips all cell reads. Storage reserves the full record per row.
+A resolved wet row takes four extra reads per density sample.
+There is no additional GPU pass or separate simulation for a second
+view.
 
 #### Light escaping shallow mist
 

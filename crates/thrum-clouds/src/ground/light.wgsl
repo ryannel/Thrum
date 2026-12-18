@@ -54,11 +54,11 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
     let lo = min(u32(phase_index), GROUND_PHASE_ENTRIES - 2u);
     let angles = vec4(ground_incidence(), -ray.y, 0.0, 1.0);
     for (var row = 0u; row < arrayLength(&ground_rows); row++) {
-        let fog = ground_rows[row];
+        let fog = ground_rows[row].row;
         // Keep the full signal for rolling mist, even on the Sun grid.
         // The regional overview can use the prescribed bank's mean.
         let use_mean = coarse && fog.rolling.y == 0.0 && all(fog.noise_stretch == vec2(1.0));
-        let local = ground_row(point, surface, fog, use_mean);
+        let local = ground_row(point, surface, row, use_mean);
         if local.x == 0.0 { continue; }
         if result.extinction == 0.0 {
             depths = ground_sun_depths(point, surface.x).xyz;

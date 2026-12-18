@@ -286,7 +286,7 @@ fn alder(
     Ok((map, Some(rating)))
 }
 
-pub(super) fn prepare(
+pub(crate) fn prepare(
     site: Site,
     store: Option<&std::path::Path>,
 ) -> Result<(Map, Option<RiverRouting>), WaterError> {

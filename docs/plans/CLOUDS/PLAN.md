@@ -15,8 +15,9 @@ two seeds over water, a moving observer and both views of the launch. Match
 submitted extinction bounds and wake counts to the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies).
 Check moving detail against the low Sun and away from it. Follow a
 moving cloud shadow through the bank during formation and clearing.
-Keep the comparison across days of wind travel. Look for an incoming
-front to clear the near bank before the far bank. Inspect which mist
+Keep the comparison across days of wind travel. For the mapped wind
+shift, compare the measured transit at 15, 32 and 55 m with the visible
+retreat in both views. Keep the damp inflow control. Inspect which mist
 is visible on the reflected side of the water path.
 Judge the
 shoulders behind the boat at normal speed and retain the unstirred

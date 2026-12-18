@@ -24,7 +24,7 @@ fn ground_field_value(field: u32, uv: vec2<f32>) -> f32 {
     }
     var tau = 0.0;
     for (var index = 0u; index < arrayLength(&ground_rows); index++) {
-        tau += ground_row(vec3(world.x, surface.x, world.y), surface, ground_rows[index], true).y;
+        tau += ground_row(vec3(world.x, surface.x, world.y), surface, index, true).y;
     }
     return 1.0 - exp(-tau);
 }

@@ -98,6 +98,7 @@ enum Traverse {
     Bluff,
     Channel,
     Inlet,
+    Rim,
     Along,
     Across,
     Ride { exit: bool },
@@ -175,6 +176,8 @@ impl Walk {
             Traverse::Along
         } else if pass.crossing() && pass.across() {
             Traverse::Channel
+        } else if pass.inlet() && pass.across() {
+            Traverse::Rim
         } else if pass.inlet() {
             Traverse::Inlet
         } else if pass.across() {
@@ -256,7 +259,10 @@ impl Walk {
     fn point(self, site: Site) -> [f64; 2] {
         let p = self.fraction(site);
         if matches!(self.route, Traverse::Channel) {
-            return [4.1, 7.6];
+            return [3.7, -9.6];
+        }
+        if matches!(self.route, Traverse::Rim) {
+            return [33., 46.5];
         }
         if matches!(self.route, Traverse::Inlet) {
             let z = 18.;

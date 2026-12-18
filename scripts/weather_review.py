@@ -76,6 +76,37 @@ def storm_profile(samples, step):
     return dict(columns=profiles, cues=cues)
 
 
+def lake_line(samples, step, markers):
+    """Measure the first local clearing at each fixed X on the same inlet."""
+    rows = [line['mist'].get('transect') for line in samples]
+    if not any(rows):
+        return None
+    if not all(rows):
+        raise ValueError('incomplete lake transect')
+    first = rows[0]
+    stations = first['station_x_m']
+    size = len(first['liquid_mg_m3'])
+    if size < 2 or first['step_m'] <= 0 or not stations:
+        raise ValueError('empty lake transect')
+    last = first['peak_m_inv']
+    cleared = set()
+    for line, row in zip(samples, rows):
+        if (row['station_x_m'] != stations or row['step_m'] != first['step_m']
+                or row['z_m'] != first['z_m'] or len(row['liquid_mg_m3']) != size
+                or len(row['peak_m_inv']) != len(stations)
+                or not all(math.isfinite(v) and v >= 0
+                           for v in row['liquid_mg_m3'] + row['peak_m_inv'])):
+            raise ValueError('inconsistent lake transect')
+        for x, before, now in zip(stations, last, row['peak_m_inv']):
+            if before > 0 and now == 0 and x not in cleared:
+                markers.append([line['tick'] // step, f'{x:g} m clears'])
+                cleared.add(x)
+        last = row['peak_m_inv']
+    return dict(span=(size - 1) * first['step_m'], z=first['z_m'],
+                maximum=max(max(row['liquid_mg_m3']) for row in rows),
+                rows=[row['liquid_mg_m3'] for row in rows])
+
+
 def mist_profile(samples, forcing, step):
     """Report the lower atmosphere separately from the upper cloud columns."""
     if not any('mist' in line for line in samples):
@@ -101,7 +132,13 @@ def mist_profile(samples, forcing, step):
         readings.append(dict(air, wind_m_s=line['wind_m_s'],
                              through=math.exp(-air['tau_50m'])))
         last = wet, stirred
-    return dict(data=readings, cues=sorted(markers),
+    section = lake_line(samples, step, markers)
+    if section:
+        # Keep the instrument readings compact while scrubbing the full line.
+        for reading in readings:
+            reading['transect'] = {k: v for k, v in reading['transect'].items()
+                                   if k != 'liquid_mg_m3'}
+    return dict(data=readings, cues=sorted(markers), section=section,
                 water=max(v['liquid_g_m3'] for v in readings),
                 wakes=max(v['uploaded_wakes'] for v in readings))
 

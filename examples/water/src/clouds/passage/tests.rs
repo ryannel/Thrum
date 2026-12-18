@@ -127,7 +127,11 @@ fn a_change_of_wind_advects_both_trials_but_only_the_drier_air_clears_the_lake()
     let change = f.change.unwrap();
     let step = std::time::Duration::from_nanos(16_666_667).as_secs_f64();
     let suspended = |s: &thrum_cloud_model::State| s.ground().surface_air(0).unwrap().liquid_water;
-    for tick in 1..=2160_u64 {
+    let stations = |s: &thrum_cloud_model::State| {
+        [15., 32., 55.].map(|x| s.ground().envelope_at(0, true, [x, 0.])[1])
+    };
+    let mut cleared = [None; 3];
+    for tick in 1..=2760_u64 {
         for (trajectory, sky) in &mut trials {
             trajectory.step(sky, tick, step).unwrap();
         }
@@ -143,13 +147,35 @@ fn a_change_of_wind_advects_both_trials_but_only_the_drier_air_clears_the_lake()
             assert_eq!(dry.ground(), damp.ground());
         }
         assert!(suspended(damp) > 0.);
+        let local = stations(dry);
         if tick == change.tick + 60 {
-            assert!(suspended(dry) > 0. && suspended(dry) < suspended(damp));
+            assert!(local.iter().all(|v| *v > 0.));
+        }
+        if tick > change.tick {
+            for (record, v) in cleared.iter_mut().zip(local) {
+                if v == 0. {
+                    record.get_or_insert(tick);
+                }
+            }
         }
         if tick >= change.tick + 900 {
+            assert!(suspended(dry) < suspended(damp));
+        }
+        if tick >= change.tick + 1980 {
             assert_eq!(suspended(dry), 0.);
+            assert!(stations(damp).iter().all(|&v| v > 0.));
         }
     }
+    let [near, middle, far] = cleared.map(Option::unwrap);
+    assert!(
+        near > change.tick + 300 && near + 120 < middle && middle + 240 < far,
+        "{cleared:?}"
+    );
+    let elapsed = (far - near) as f64 * step;
+    assert!(
+        (change.wind[0] * elapsed - 40.).abs() < 8.,
+        "40 m transit took {elapsed} s"
+    );
 }
 
 #[test]
@@ -157,7 +183,7 @@ fn the_other_bank_keeps_solar_time_and_only_extra_humidity_brings_forward_conden
     for name in [
         "hollow.damp.damp",
         "mist.damp",
-        "drift.across",
+        "drift.across.walk",
         "hollow.across.walk",
     ] {
         assert!(name.parse::<Passage>().is_err(), "{name}");

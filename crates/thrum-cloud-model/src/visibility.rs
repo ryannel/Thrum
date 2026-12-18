@@ -74,7 +74,9 @@ impl Weather<'_> {
         let mut c = self.field.query(point, state);
         if let (Some(surface), Some(ground)) = (self.surface, self.ground) {
             for (i, r) in ground.rows.iter().enumerate() {
-                let a = state.ground().amount(i, r.radiative);
+                let [a, _] = state
+                    .ground()
+                    .envelope_at(i, r.radiative, [point[0], point[2]]);
                 if a == 0.0 {
                     continue;
                 }

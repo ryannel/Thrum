@@ -128,6 +128,26 @@ class WeatherTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'profile'):
             storm_profile([sample(0, dry, dry), sample(1, dry, [0, 1.1, 0])], 3)
 
+    def test_surface_instruments_follow_local_clearing_along_the_line(self):
+        def sample(tick, peaks):
+            line = dict(step_m=2., z_m=0., station_x_m=[0., 4.], peak_m_inv=peaks,
+                        liquid_mg_m3=[round(peaks[0] * 100), 12, round(peaks[1] * 100)])
+            return dict(tick=tick, wind_m_s=[0, 3], mist=dict(
+                liquid_g_m3=0.16, uploaded_wakes=0, tau_50m=0.5, transect=line))
+        data = [sample(0, [0.2, 0.1]), sample(12, [0., 0.3]), sample(24, [0., 0.])]
+        result = mist_profile(data, {}, 3)
+        self.assertEqual(result['cues'], [[4, '0 m clears'], [8, '4 m clears']])
+        self.assertEqual(result['section']['rows'][1], [0, 12, 30])
+        self.assertEqual((result['section']['maximum'], result['section']['span']), (30, 4))
+        self.assertNotIn('liquid_mg_m3', result['data'][0]['transect'])
+        self.assertIn('liquid_mg_m3', data[0]['mist']['transect'])
+        data[1]['mist']['transect']['z_m'] = 1.
+        with self.assertRaisesRegex(ValueError, 'inconsistent lake'):
+            mist_profile(data, {}, 3)
+        del data[1]['mist']['transect']
+        with self.assertRaisesRegex(ValueError, 'incomplete lake'):
+            mist_profile(data, {}, 3)
+
     def test_mist_review_keeps_the_wind_and_the_body_on_the_weather_clock(self):
         air = dict(liquid_g_m3=0.36, uploaded_wakes=5, tau_50m=0.7)
         data = [dict(tick=12 * i, wind_m_s=[i, 1],

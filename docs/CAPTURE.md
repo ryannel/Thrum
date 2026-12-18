@@ -350,12 +350,19 @@ All starts integrate the previous heat exchange. Use
 `hollow.damp.at1200` for an evening starting closer to saturation.
 The other bank at `hollow.across.at44100` gives side light at dawn.
 
-For a wind shift, run `drift` and `drift.control` for 36 seconds.
+For a wind shift, run `drift` and `drift.control` for 46 seconds.
+`drift.across` and `drift.across.control` watch the same change
+from the bank with the wind crossing the view.
 The air turns 10 seconds into both recordings. Only the first gets
 warmer, drier inflow. In the paired player choose **Surface mist**
 to inspect suspended water, the first 50 m of the view and wake
 samples against the weather clock. The blue curve samples the
 survey and the numerical count follows each submitted frame.
+For the wind shift the lower diagram shows suspended water along a
+65 m line across the inlet. It reads interpolated supply before fine
+eddies at one-metre intervals, from a grid with cells about seven
+metres wide. Seek the first clearing at 15, 32 and 55 m. The damp
+control should retain liquid at those stations.
 
 Run `crossing` and `crossing.control` for 16 seconds
 at 1×. Both start at release, looking along the wake from the shallows.

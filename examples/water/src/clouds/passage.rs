@@ -95,7 +95,7 @@ impl FromStr for Passage {
                 "damp" if event == Event::Hollow && !damp => damp = true,
                 "across"
                     if observer == Observer::Fixed
-                        && matches!(event, Event::Hollow | Event::Crossing) =>
+                        && matches!(event, Event::Hollow | Event::Crossing | Event::Drift) =>
                 {
                     observer = Observer::Across;
                 }
@@ -212,7 +212,7 @@ impl Passage {
             Event::Winds => 2400,
             Event::Closing => 21600,
             Event::Crossing => 16,
-            Event::Drift => 36,
+            Event::Drift => 46,
             Event::Hollow => 54000,
             Event::Lifting => 7200,
             Event::Ridge { .. } => 2700,
@@ -448,6 +448,13 @@ impl Passage {
     /// # Errors
     /// Reports an invalid sounding or an unsupported epoch.
     pub fn weather(self) -> Result<(Front, State), thrum_cloud_model::Error> {
+        self.weather_over(None)
+    }
+
+    fn weather_over(
+        self,
+        surface: Option<&thrum_cloud_model::Surface>,
+    ) -> Result<(Front, State), thrum_cloud_model::Error> {
         let forcing = self.forcing();
         let mut source = if let Some(mut pool) = forcing.pool {
             pool.origin[0] -= forcing.station[0];
@@ -493,7 +500,7 @@ impl Passage {
         };
         let mut state = State::new(forcing.parameters, 2.0, 0)?.with_steady_history(age)?;
         if self.local_mist() {
-            self.start_air(&mut state)?;
+            self.start_air(&mut state, surface)?;
         }
         Ok((source, state))
     }

@@ -7,7 +7,7 @@ use rolling::AirGrid;
 use crate::Error;
 use bytemuck::{Pod, Zeroable};
 use std::sync::Arc;
-use thrum_cloud_model::{Affinity, Fog, Ground, State, Surface};
+use thrum_cloud_model::{Affinity, Fog, Ground, MistPatch, State, Surface};
 use thrum_render::binding;
 
 /// World-anchored surface field and fog table supplied by the game.
@@ -78,6 +78,53 @@ struct GroundRow {
     cycles: [i32; 2],
     offset: [f32; 2],
     scale: [f32; 4],
+}
+
+const CELLS: usize = MistPatch::SIDE * MistPatch::SIDE;
+
+// Keep the patch in the existing storage binding. Only pass the
+// small header by value in the shader. Skip the tail on regional rows.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct GroundRecord {
+    row: GroundRow,
+    region: [f32; 4],
+    strength: [f32; 4],
+    samples: [[f32; 4]; CELLS],
+}
+
+impl GroundRecord {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "matches f32 ground coordinates and optical depth"
+    )]
+    fn send(
+        &mut self,
+        queue: &wgpu::Queue,
+        store: &wgpu::Buffer,
+        index: usize,
+        patch: Option<&MistPatch>,
+        extinction: f64,
+    ) -> u64 {
+        let n = if let Some(field) = patch.filter(|_| self.row.optics[1] > 0.) {
+            let ([x, z], [dx, dz]) = field.grid();
+            self.region = [x, z, dx.recip(), dz.recip()].map(|n| n as f32);
+            self.strength[0] = extinction as f32;
+            for (dst, src) in self.samples.iter_mut().zip(field.nodes()) {
+                *dst = src.map(|v| v as f32);
+            }
+            size_of::<Self>()
+        } else {
+            self.region = [0.; 4];
+            std::mem::offset_of!(Self, strength)
+        };
+        queue.write_buffer(
+            store,
+            (index * size_of::<Self>()) as u64,
+            &bytemuck::bytes_of(self)[..n],
+        );
+        n as u64
+    }
 }
 
 #[expect(
@@ -176,7 +223,7 @@ pub struct GroundField {
     pub(crate) rows: wgpu::Buffer,
     view: wgpu::TextureView,
     parameters: Box<GroundFrame>,
-    table: Vec<GroundRow>,
+    table: Vec<GroundRecord>,
     fog: Arc<Ground>,
     source: Arc<Surface>,
 }
@@ -207,7 +254,7 @@ impl GroundField {
             .fog
             .rows()
             .len()
-            .saturating_mul(size_of::<GroundRow>());
+            .saturating_mul(size_of::<GroundRecord>());
         if row_bytes == 0 {
             return Err(Error::Unsupported("Ground requires at least one fog row"));
         }
@@ -266,7 +313,10 @@ impl GroundField {
             .rows()
             .iter()
             .copied()
-            .map(|row| GroundRow::new(row, config.fog.noise_stretch()))
+            .map(|row| GroundRecord {
+                row: GroundRow::new(row, config.fog.noise_stretch()),
+                ..GroundRecord::zeroed()
+            })
             .collect();
         Ok(Self {
             surface,
@@ -316,7 +366,9 @@ impl GroundField {
         self.parameters.travel = travel.map(|value| value as f32);
         self.parameters.time = self.fog.noise_time(state.time()) as f32;
         let mut disturbed = false;
-        for (index, (gpu, row)) in self.table.iter_mut().zip(self.fog.rows()).enumerate() {
+        let mut table_bytes = 0;
+        for (index, (record, row)) in self.table.iter_mut().zip(self.fog.rows()).enumerate() {
+            let gpu = &mut record.row;
             let [depth, peak] = state.ground().envelope(index, row.radiative);
             gpu.optics[0] = row.extinction() as f32 * peak as f32;
             gpu.optics[1] = depth as f32;
@@ -344,9 +396,16 @@ impl GroundField {
                     gpu.mixing = [0.; 4];
                 }
             }
+            table_bytes += record.send(
+                queue,
+                &self.rows,
+                index,
+                state.ground().mist_patch(index),
+                row.extinction(),
+            );
         }
         self.parameters.has_active_rows =
-            u32::from(self.table.iter().any(|row| row.optics[1] > 0.0));
+            u32::from(self.table.iter().any(|entry| entry.row.optics[1] > 0.0));
         // When the air is undisturbed the table disables all wake reads.
         // Leave the inactive tail of the uniform in place.
         let size = if disturbed {
@@ -360,8 +419,7 @@ impl GroundField {
             0,
             &bytemuck::bytes_of(&*self.parameters)[..size],
         );
-        queue.write_buffer(&self.rows, 0, bytemuck::cast_slice(&self.table));
-        size as u64 + self.rows.size()
+        size as u64 + table_bytes
     }
 
     #[expect(
@@ -383,8 +441,8 @@ impl GroundField {
     /// Sum of envelope peaks in 1/m and count of active wake samples.
     /// Read the actual table compiled for the current upload.
     pub(crate) fn work(&self, state: &State) -> (f32, usize) {
-        let peak = self.table.iter().map(|row| row.optics[0]).sum();
-        let stirring = self.table.iter().any(|row| row.rolling[2] > 0.);
+        let peak = self.table.iter().map(|entry| entry.row.optics[0]).sum();
+        let stirring = self.table.iter().any(|entry| entry.row.rolling[2] > 0.);
         (peak, if stirring { state.air_wakes().len() } else { 0 })
     }
 
@@ -415,8 +473,9 @@ impl GroundField {
         format!(
             "@group({group}) @binding({first}) var ground_surface_texture: texture_2d<f32>;\n\
              @group({group}) @binding({frame}) var<uniform> ground_frame: GroundFrame;\n\
-             @group({group}) @binding({rows}) var<storage, read> ground_rows: array<GroundRow>;\n{}",
+             @group({group}) @binding({rows}) var<storage, read> ground_rows: array<GroundRecord>;\nconst MIST_PATCH_SIDE:u32={side}u;\n{}",
             AirGrid::shader() + include_str!("ground.wgsl"),
+            side = MistPatch::SIDE,
             frame = first + 1,
             rows = first + 2,
         )
@@ -433,7 +492,7 @@ impl GroundField {
                 wgpu::TextureViewDimension::D2,
             ),
             binding::uniform(first + 1, stages, size_of::<GroundFrame>() as u64),
-            binding::storage(first + 2, stages, true, size_of::<GroundRow>() as u64),
+            binding::storage(first + 2, stages, true, size_of::<GroundRecord>() as u64),
         ]
     }
 
@@ -608,11 +667,15 @@ impl GroundGpu {
 #[cfg(test)]
 mod tests {
     use super::{
-        GroundField, GroundFrame, GroundRow,
+        GroundField, GroundFrame, GroundRecord, GroundRow,
         rolling::{AirGrid, Wake},
     };
 
     use thrum_test_support::records;
+
+    impl records::Kind for GroundRow {
+        const KIND: Option<records::RecordScalar> = None;
+    }
 
     impl records::Kind for AirGrid {
         const KIND: Option<records::RecordScalar> = None;
@@ -635,6 +698,7 @@ mod tests {
                 ),
                 thrum_test_support::record!(Wake as "MistWake",centre_radius,drag_inverse,circulation),
                 thrum_test_support::record!(AirGrid as "MistGrid",origin_scale,masks,wakes),
+                thrum_test_support::record!(GroundRecord as "GroundRecord", row, region,strength,samples),
                 thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch,rolling,mixing,cells,cycles,offset,scale),
             ],
         );

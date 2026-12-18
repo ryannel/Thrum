@@ -5,8 +5,10 @@
 use super::{Affinity, Fog, Ground, GroundState};
 use crate::{Error, Sounding, front::moisture};
 
+mod patch;
 #[cfg(test)]
 mod tests;
+pub use patch::MistPatch;
 
 const CP: f64 = 1005.;
 const LATENT: f64 = 2_500_000.;
@@ -84,6 +86,10 @@ impl Mix {
                 }
             }
         }
+        self.condensed(liquid)
+    }
+
+    fn condensed(self, liquid: f64) -> MistSample {
         let temperature = self.dry + K * liquid;
         let vapour = self.total - liquid;
         MistSample {
@@ -104,6 +110,21 @@ impl MistSample {
     // clear mixture, then fit a cubic through the original, two intermediate
     // and clear parcels. This keeps phase changes off the sampling path.
     fn entrainment(&mut self, local: Mix, air: Mix) {
+        self.fit(
+            local,
+            air,
+            |p| p.total > moisture::saturated_ratio(p.dry),
+            |p| p.adjust().liquid_water,
+        );
+    }
+
+    fn fit(
+        &mut self,
+        local: Mix,
+        air: Mix,
+        cloudy: impl Fn(Mix) -> bool,
+        liquid: impl Fn(Mix) -> f64,
+    ) {
         if self.liquid_water <= 0. {
             return;
         }
@@ -112,14 +133,14 @@ impl MistSample {
         for _ in 0..20 {
             let at = f64::midpoint(wet, clear);
             let parcel = local.toward(air, at);
-            if parcel.total > moisture::saturated_ratio(parcel.dry) {
+            if cloudy(parcel) {
                 wet = at;
             } else {
                 clear = at;
             }
         }
         let curvature = |at: f64| {
-            let wet = local.toward(air, at * clear).adjust().liquid_water;
+            let wet = liquid(local.toward(air, at * clear));
             (wet / (self.liquid_water * (1. - at)) - 1.) / at
         };
         let lo = curvature(0.25);
@@ -146,6 +167,7 @@ pub(super) struct Exchange {
     surface: MistSurface,
     fetch: f64,
     parcel: Mix,
+    patch: Option<std::sync::Arc<MistPatch>>,
     sample: MistSample,
     pub(super) envelope: [f64; 2],
     rise: f64,
@@ -184,6 +206,10 @@ impl Cooling {
 
 impl Exchange {
     fn advance(&mut self, row: Fog, seconds: f64, flow: [f64; 2], cooling: Cooling, end: f64) {
+        if self.patch.is_some() {
+            self.advance_patch(row, seconds, flow, cooling, end);
+            return;
+        }
         let wind = flow[0].hypot(flow[1]).min(200.);
         let air = self.incoming;
         let (source, deficit) = match self.surface {
@@ -225,7 +251,21 @@ impl Exchange {
             source.dry - deficit * cooling.initial,
         );
         let finish = speed(sample.temperature, surface);
+        let supply = (sample.liquid_water / row.liquid_water).min(1.);
+        self.turn(row, seconds, flow, sample, [start, finish], supply);
+    }
+
+    fn turn(
+        &mut self,
+        row: Fog,
+        seconds: f64,
+        flow: [f64; 2],
+        mut sample: MistSample,
+        [start, finish]: [f64; 2],
+        supply: f64,
+    ) {
         self.rise = (self.rise + seconds * f64::midpoint(start, finish)).min(f64::MAX);
+        let wind = flow[0].hypot(flow[1]).min(200.);
         // Differential advection. Carry the shear through changes of
         // wind, mixing it away over one local overturning time. Bound
         // the calm limit with the same unresolved gust speed.
@@ -240,17 +280,22 @@ impl Exchange {
             self.sample.shear[i] + (stable - self.sample.shear[i]) * mix
         });
         self.sample = sample;
+        self.envelope = sample.envelope(supply);
+    }
+}
+
+impl MistSample {
+    pub(super) fn envelope(self, supply: f64) -> [f64; 2] {
         // In stable air share liquid between depth and peak equally.
         // Buoyant transport can reach the full mixing height, diluting
         // the updraft. Preserve depth times peak in either regime.
-        let supply = (sample.liquid_water / row.liquid_water).min(1.);
-        self.envelope = if supply > 0. {
+        if supply > 0. {
             let stable = supply.sqrt();
-            let depth = stable + (1. - stable) * sample.convective;
+            let depth = stable + (1. - stable) * self.convective;
             [depth, supply / depth]
         } else {
             [0.; 2]
-        };
+        }
     }
 }
 
@@ -305,6 +350,7 @@ impl GroundState {
                 surface,
                 fetch,
                 parcel: incoming,
+                patch: None,
                 sample: incoming.adjust(),
                 envelope: [0.; 2],
                 rise: 0.,
