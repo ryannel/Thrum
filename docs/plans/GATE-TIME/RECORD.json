@@ -4356,26 +4356,14 @@
         "at": "2026-12-14T21:09:11Z"
       },
       "ready_for_review": {
-        "commit": "ae1cd2ba6a28d2d7de1692996fd352f801874b45",
-        "checked": "ae1cd2ba6a28d2d7de1692996fd352f801874b45",
-        "at": "2026-12-16T05:57:11Z",
-        "host": "antigravity",
-        "model": "gemini-4-neon",
+        "commit": "2f9dc202d17ce22789478da76f6cde345a5a856b",
+        "checked": "2f9dc202d17ce22789478da76f6cde345a5a856b",
+        "at": "2026-12-18T05:47:46Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
         "effort": "medium",
         "observed": {},
-        "cli": null,
-        "path": "headless",
-        "usage": {
-          "cached": 260684853,
-          "output": 1123825,
-          "turns": 11
-        },
-        "session_usage": {
-          "input": 0,
-          "cached": 260684853,
-          "output": 1123825,
-          "turns": 11
-        }
+        "cli": "2.1.319 (Claude Code)"
       }
     },
     "WP49": {
