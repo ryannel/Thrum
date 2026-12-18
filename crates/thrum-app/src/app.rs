@@ -1137,6 +1137,19 @@ impl<G: WindowGame + 'static> App<G> {
         self.samples.push(sample);
     }
 
+    /// Count timed-out acquisitions and note each present's time for the profile sink.
+    fn note_surface(&mut self, status: &SurfaceStatus) {
+        match status {
+            SurfaceStatus::DrawableTimeout => self.drawable_timeouts += 1,
+            SurfaceStatus::Presented => {
+                if let Some(recording) = &mut self.profile_recording {
+                    recording.presented(self.origin.elapsed());
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn receive_render(&mut self, mut reply: RenderReply<G::Readback>) -> Result<(), String> {
         self.trim_history();
         if let Some((id, image)) = reply.platform.picture.take() {
@@ -1248,12 +1261,10 @@ impl<G: WindowGame + 'static> App<G> {
         if reply.platform.retire_target {
             self.retire_target(reply.sequence);
         }
+        self.note_surface(&reply.platform.surface_status);
         match reply.platform.surface_status {
             SurfaceStatus::Presented => {
                 self.presented += 1;
-                if let Some(recording) = &mut self.profile_recording {
-                    recording.presented(self.origin.elapsed());
-                }
                 self.report_background_submission()?;
                 if self.transition_proof.as_ref().is_some_and(|proof| {
                     proof
@@ -1284,15 +1295,12 @@ impl<G: WindowGame + 'static> App<G> {
             | SurfaceStatus::WorldOverloaded
             | SurfaceStatus::WorldPageUnavailable
             | SurfaceStatus::SceneFrameUnavailable
+            | SurfaceStatus::DrawableTimeout
             | SurfaceStatus::WindowExtentEmpty
             | SurfaceStatus::SurfaceConfigurationBlocked
             | SurfaceStatus::SurfaceConfigurationPending
             | SurfaceStatus::SurfacePreparationBusy
             | SurfaceStatus::SubmissionSkipped => self.unavailable += 1,
-            SurfaceStatus::DrawableTimeout => {
-                self.unavailable += 1;
-                self.drawable_timeouts += 1;
-            }
             SurfaceStatus::Occluded => {
                 self.unavailable += 1;
                 self.occluded += 1;
