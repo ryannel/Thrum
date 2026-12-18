@@ -4453,7 +4453,34 @@
     },
     "WP49": {
       "definitions": "26baeb413c4cf518c9858d24751840ed4a7cf7fd25f629e7e2e50603183fe869",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "8593e034da1611358d31619bdb8089bb913454c6",
+          "review": ".orchestrate/evidence/GATE-TIME/WP49-review.md",
+          "items": {
+            "WP49.1": "pass",
+            "WP49.2": "pass"
+          },
+          "summary": "WP49 passes. On this Mac, from `8593e034da16`, a Unix-only import I added to an un-gated example test passed host `cargo check` but failed `./dev check` in `type-check, windows` within 0.5 s. A warm second Windows type-check ran zero build scripts in 1.1 s, and `scripts/check_cross_target.sh` passed all six configurations through the shared stable shims and left the checkout clean. The selection, schedule, shim, eviction and documentation changes match the item statements and the design's \"A non-Apple type-check runs before a merge that compiles Rust (WP49)\" section.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 89523,
+            "cached": 2894285,
+            "output": 18561,
+            "cost_usd": 1.665957,
+            "turns": 1
+          },
+          "at": "2026-12-18T08:09:12Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fi",
@@ -4489,6 +4516,13 @@
           "cost_usd": 3.640912,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "8593e034da1611358d31619bdb8089bb913454c6",
+        "review": ".orchestrate/evidence/GATE-TIME/WP49-review.md",
+        "checked": "27fcf1835e6e48e03c3ef286798e24fdfbf2c369",
+        "at": "2026-12-18T08:09:12Z"
       }
     }
   },

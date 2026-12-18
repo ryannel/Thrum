@@ -1838,7 +1838,7 @@
     {
       "id": "WP49",
       "name": "A change that breaks non-Apple compilation fails its merge's check",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "ATMOSPHERE:WP29",
         "APPLE-PRESENTATION:WP30"
@@ -1852,8 +1852,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP49/record.md#wp491",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP49-review.md"
         },
         {
           "id": "WP49.2",
@@ -1863,8 +1863,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP49/record.md#wp492",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP49-review.md"
         }
       ],
       "failed_reviews": 0,
