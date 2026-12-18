@@ -44,15 +44,42 @@ fn mist_collision(vertical:vec2<f32>, broad:f32)->f32{
     return 1.0 - 0.25 * (openings.x + openings.y);
 }
 
-fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
-                distance: f32, transmission: f32, coarse: bool, sky_limit: vec4<f32>) -> GroundLight {
-    let surface = ground_surface(point.xz);
-    var result = GroundLight(0.0, 0.0, vec3(0.0), 1.0);
-    var depths = vec3(0.0);
+// Density, vertical escape, sunlight reaching the sample and ambient
+// light are properties of the same parcel for both observers. Only the
+// scattering angle and the view of its lit boundary change.
+fn ground_kernel(row: u32, ray: vec3<f32>, true_sun: vec3<f32>, depths: vec2<f32>,
+                 distance: f32, transmission: f32, gain: f32) -> f32 {
     let angle = dot(ray - true_sun, ray - true_sun) * 0.25;
     let phase_index = sqrt(sqrt(clamp(angle, 0.0, 1.0))) * f32(GROUND_PHASE_ENTRIES - 1u);
     let lo = min(u32(phase_index), GROUND_PHASE_ENTRIES - 2u);
     let angles = vec4(ground_incidence(), -ray.y, 0.0, 1.0);
+    let droplet = ground_phase[row].droplet;
+    let first = mix(ground_phase[row].phase[lo], ground_phase[row].phase[lo+1u], phase_index-f32(lo));
+    let phases = vec3(first, cloud_hg_phase(angle, droplet.w * droplet.z), 1.0);
+    var beam = 0.0;
+    if ground_rows[row].row.rolling.y == 2.0 {
+        beam = exp(-droplet.y * depths.x) * (first + phases.y * gain);
+    } else {
+        beam = cloud_solar_beam(phases, depths.x, droplet.xyz);
+    }
+    let diffuse = cloud_solar_diffuse(depths.xy, angles, -log(transmission),
+        cloud_boundary_weight(distance), droplet.xyz, droplet.w);
+    return beam + diffuse;
+}
+
+// The last member holds the response along the virtual eye ray.
+struct GroundPair {
+    main: GroundLight,
+    reflected: f32,
+}
+
+fn ground_pair(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>, distance: f32,
+               transmission: f32, coarse: bool, sky_limit: vec4<f32>,
+               virtual_eye: vec4<f32>) -> GroundPair {
+    var reflected = 0.0;
+    let surface = ground_surface(point.xz);
+    var result = GroundLight(0.0, 0.0, vec3(0.0), 1.0);
+    var depths = vec3(0.0);
     for (var row = 0u; row < arrayLength(&ground_rows); row++) {
         let fog = ground_rows[row].row;
         // Keep the full signal for rolling mist, even on the Sun grid.
@@ -65,18 +92,14 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
             result.surface_visibility = depths.z;
         }
         let droplet = ground_phase[row].droplet;
-        let first = mix(ground_phase[row].phase[lo], ground_phase[row].phase[lo+1u], phase_index-f32(lo));
-        let phases = vec3(first, cloud_hg_phase(angle, droplet.w * droplet.z), 1.0);
-        var beam = 0.0;
-        if fog.rolling.y == 2.0 {
-            let gain = mist_collision(local.yz, droplet.y);
-            beam = exp(-droplet.y * depths.x) * (first + phases.y * gain);
-        } else {
-            beam = cloud_solar_beam(phases, depths.x, droplet.xyz);
+        var gain = 0.0;
+        if fog.rolling.y == 2.0 { gain = mist_collision(local.yz, droplet.y); }
+        let kernel = ground_kernel(row, ray, true_sun, depths.xy, distance, transmission, gain);
+        if virtual_eye.w > 0.0 {
+            let offset = point - virtual_eye.xyz;
+            let bounce = offset / max(length(offset), 1e-6);
+            reflected += local.x * ground_kernel(row, bounce, true_sun, depths.xy, distance, transmission, gain);
         }
-        let diffuse = cloud_solar_diffuse(depths.xy, angles, -log(transmission),
-            cloud_boundary_weight(distance), droplet.xyz, droplet.w);
-        let kernel = beam + diffuse;
         let ambient_depth = 0.75 * (1.0 - droplet.w) * local.yz;
         result.extinction += local.x;
         result.solar_kernel += local.x * kernel;
@@ -93,7 +116,12 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
         let twilight_ambient = clamp(result.ambient, floor, ceiling);
         result.ambient = mix(result.ambient, twilight_ambient, sky_limit.w);
     }
-    return result;
+    return GroundPair(result, reflected);
+}
+
+fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
+                distance: f32, transmission: f32, coarse: bool, sky_limit: vec4<f32>) -> GroundLight {
+    return ground_pair(point, ray, true_sun, distance, transmission, coarse, sky_limit, vec4(0.0)).main;
 }
 
 fn ground_near_weight(distance: f32) -> f32 {

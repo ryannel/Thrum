@@ -1,5 +1,7 @@
 //! Metal mirror radiance against an independent reflected path quadrature.
 #[cfg(target_os = "macos")]
+mod mirror_mist;
+#[cfg(target_os = "macos")]
 mod support;
 
 #[cfg(target_os = "macos")]
@@ -115,6 +117,9 @@ fn prove(meters: f32, scale: f32) {
     else {
         return;
     };
+    if meters < 100. {
+        mirror_mist::check(&gpu, scale);
+    }
     let height = 0.08 * f64::from(meters);
     let length = f64::from(meters)
         .hypot(height)

@@ -46,12 +46,21 @@ pub(super) fn check(device: &super::Device) {
         assert_eq!(tick, 347);
         let band = samples(&draw, &products.band, 3);
         let air = samples(&draw, &products.medium.coefficients, 0);
+        let reflected = samples(&draw, &products.medium.coefficients, 3);
         assert!(air.iter().any(|&v| v > 0.001));
         let report = tap.front_report().expect("submitted atmosphere");
         let image = draw.image();
         let error = pollster::block_on(scope.pop());
         assert!(error.is_none(), "mist submission: {error:?}");
-        (start, tick, report.upload_bytes, band, air, image)
+        (
+            start,
+            tick,
+            report.upload_bytes,
+            band,
+            air,
+            image,
+            reflected,
+        )
     });
     assert!(still.0 == stirred.0, "mismatched sky at release");
     assert_eq!(still.1, stirred.1);
@@ -78,6 +87,7 @@ pub(super) fn check(device: &super::Device) {
     };
     check_change(&still.3, &stirred.3);
     check_change(&still.4, &stirred.4);
+    check_change(&still.6, &stirred.6);
     assert!(
         still
             .5

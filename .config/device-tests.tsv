@@ -657,6 +657,7 @@ thrum-clouds	layer::front::grid::tests::shadow_profiles_cover_the_column_and_res
 thrum-clouds	layer::front::grid::tests::thin_layers_size_the_support_buffers_for_their_own_sites	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::front::grid::tests::tile_index_lists_every_intersecting_support_and_clears_on_reset	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
 thrum-clouds	layer::front::grid::tests::view_lighting_and_deposition_shaders_agree_on_the_gpu_records	cpu	workspace	crates/thrum-clouds/src/layer/front/grid.rs
+thrum-clouds	layer::front::mist::tests::only_a_shared_wet_level_advertises_the_reflected_kernel	cpu	workspace	crates/thrum-clouds/src/layer/front/mist.rs
 thrum-clouds	layer::front::shower::tests::falling_drops_follow_the_world_wind_under_accelerated_weather_and_hold	cpu	workspace	crates/thrum-clouds/src/layer/front/shower.rs
 thrum-clouds	layer::front::tests::history_travel_follows_the_air_separately_from_the_front	cpu	workspace	crates/thrum-clouds/src/layer/front.rs
 thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_storage_changes	device	workspace	crates/thrum-clouds/src/layer/tests/history.rs

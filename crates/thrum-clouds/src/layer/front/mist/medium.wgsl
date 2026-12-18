@@ -28,7 +28,9 @@ fn integrate(@builtin(global_invocation_id) cell:vec3<u32>){
     let b = volume_distance(cell.z+1u);
     let y = eye.y + ray.y * vec2(a,b);
     let range = ground_frame.ground_heights.xy;
-    var total = vec3(0.0);
+    var total = vec4(0.0);
+    let plane=ground_light_window.top_border.zw;
+    let virtual_eye=vec3(eye.x,2.0*plane.x-eye.y,eye.z);
     if max(y.x,y.y) >= range.x && min(y.x,y.y) < range.y {
         let sun = medium_observer.sun_lux.xyz;
         let sky = ground_sky_limit(ray,sun);
@@ -38,12 +40,19 @@ fn integrate(@builtin(global_invocation_id) cell:vec3<u32>){
             let distance = a+(f32(i)+0.5)*ds;
             let at = eye+ray*distance;
             if at.y < range.x || at.y >= range.y {continue;}
-            let mist = ground_light(at,ray,sun,distance,1.0,false,sky);
+            let pair = ground_pair(at,ray,sun,distance,1.0,false,sky,vec4(virtual_eye,plane.y));
+            let mist = pair.main;
             let beam = ground_solar_kernel(mist,cloud_ambient[34].rgb,sky);
             let ambient = dot(mist.ambient,vec3(0.2126,0.7152,0.0722));
-            total += ground_near_weight(distance) * vec3(mist.extinction,beam,ambient);
+            // The virtual observer has the same bearing but a different
+            // elevation. A narrow forward lobe can move off the Sun
+            // entirely. Keep the angular response for each substep.
+            var back = mist;
+            back.solar_kernel = pair.reflected;
+            let reflected = ground_solar_kernel(back,cloud_ambient[34].rgb,sky)*mist.surface_visibility;
+            total += ground_near_weight(distance) * vec4(mist.extinction,beam,ambient,reflected);
         }
         total /= f32(count);
     }
-    textureStore(medium_out,xy,layer,vec4(total,0.0));
+    textureStore(medium_out,xy,layer,total);
 }

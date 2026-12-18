@@ -2,7 +2,14 @@ struct GroundBandMapping {
     region: vec4<f32>,
     top_m: f32,
     border_m: f32,
-    padding: vec2<f32>,
+    padding: vec2<f32>, // optional reflected Sun plane and validity
+}
+
+// The fourth coefficient uses the angle from the virtual eye of this
+// level. A different level or an ordinary band cannot use that kernel.
+fn ground_reflected_sun(level:f32)->bool {
+    let survey=ground_band_mapping.padding;
+    return survey.y==1.0 && abs(level-survey.x)<0.001;
 }
 
 // Return the optical-depth factor, the surface visibility, and the band's

@@ -4574,6 +4574,20 @@ escape from a local slab using the eroded density. Horizontal openings
 and higher scattering orders remain approximate. Prescribed banks and
 clouds aloft retain their own light model.
 
+#### Light returning from water
+
+If the wet surface nodes agree within 1 mm and the eye is above them,
+evaluate the solar kernel toward a second eye reflected in that level.
+Each near sample shares density, ambient source and solar depth between
+the two directions. Re-evaluate the phase and the view of the lit
+boundary before accumulating the cell. The two eyes have the same
+azimuth from a given point, so they share the twilight limit. Include
+the band visibility once in the reflected coefficient. The auxiliary
+channel of the existing medium carries this response. Its plane tag
+is valid only for the current active field. Cache the reduction over
+wet nodes until the surface changes. An empty field, a dry survey or
+several levels turn the tag off.
+
 #### How the air moves
 
 Enable `Ground::with_rolling_mist` for turbulent rows. Use the same

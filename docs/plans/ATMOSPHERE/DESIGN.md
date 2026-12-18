@@ -1326,6 +1326,15 @@ only, because the provider has already put its own optical depth into the kernel
 order. The cell holds the summed extinction and the summed lit source. Beside them it holds the **clear
 baseline**: the air and haze alone, with no shadow, no cloud factor and no medium.
 
+A provider can use the fourth medium coefficient for the solar kernel
+toward the eye reflected across a single horizontal plane. The primary
+integration ignores it. The provider sets the plane and validity together
+in `GroundBandMapping::with_reflected_sun` for that submission. The
+reflected kernel includes local visibility and the Sun path. The
+[water mirror](../WATERS/DESIGN.md) can read it with the same frame's
+extinction and ambient source after the medium write. The ordinary band
+leaves this use disabled. No second view writes or advances these cells.
+
 **A cell under the model's ground.** The grid's rows descend as the aerial volume's do, and a read blends
 them the same way. So a cell's point under the ground takes the air's terms by
 [the rule WP9 gives a column](#the-air-at-the-ground): the densities their laws give at that depth, and the

@@ -16,8 +16,23 @@ pub struct GroundBandMapping {
     pub top_m: f32,
     /// Width of the transition to the 2D field, in metres.
     pub border_m: f32,
-    /// Reserved for uniform alignment. Set to zero.
+    /// Keep zero for a normal band. A GPU writer may opt into the
+    /// fourth medium coefficient with [Self::with_reflected_sun].
     pub padding: [f32; 2],
+}
+
+impl GroundBandMapping {
+    /// Advertise a solar kernel for the virtual observer across a horizontal
+    /// plane. The producer must fill the matching fourth channel of
+    /// [super::ViewVolumeMediumTarget] on this submission. Clear the flag
+    /// when the surface is absent or ambiguous, or the medium is inactive.
+    #[must_use]
+    pub fn with_reflected_sun(mut self, level_m: Option<f32>) -> Self {
+        self.padding = level_m
+            .filter(|h| h.is_finite())
+            .map_or([0.; 2], |h| [h, 1.]);
+        self
+    }
 }
 
 /// A ground band's whole-path optical depth and separate surface visibility.

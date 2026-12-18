@@ -1,11 +1,11 @@
-@group(2) @binding(0) var source_colour: texture_2d<f32>;
-@group(2) @binding(1) var source_depth: texture_depth_2d;
-@group(2) @binding(2) var<uniform> source_view: SecondaryViewRecord;
-@group(2) @binding(3) var base_colour: texture_storage_2d<rgba16float, write>;
-@group(2) @binding(7) var<storage, read_write> mirror_output: MirrorStorage;
-@group(2) @binding(8) var<uniform> output_layer: vec4<u32>;
-@group(2) @binding(5) var mip_source: texture_2d<f32>;
-@group(2) @binding(6) var mip_output: texture_storage_2d<rgba16float, write>;
+@group(3) @binding(0) var source_colour: texture_2d<f32>;
+@group(3) @binding(1) var source_depth: texture_depth_2d;
+@group(3) @binding(2) var<uniform> source_view: SecondaryViewRecord;
+@group(3) @binding(3) var base_colour: texture_storage_2d<rgba16float, write>;
+@group(3) @binding(7) var<storage, read_write> mirror_output: MirrorStorage;
+@group(3) @binding(8) var<uniform> output_layer: vec4<u32>;
+@group(3) @binding(5) var mip_source: texture_2d<f32>;
+@group(3) @binding(6) var mip_output: texture_storage_2d<rgba16float, write>;
 
 @compute @workgroup_size(8, 8)
 fn copy_mirror(@builtin(global_invocation_id) id: vec3<u32>) {
@@ -17,6 +17,7 @@ fn copy_mirror(@builtin(global_invocation_id) id: vec3<u32>) {
         let source = textureLoad(source_colour, id.xy, 0);
         colour = vec4(source.rgb * source.a, source.a);
         depth = textureLoad(source_depth, id.xy, 0);
+        colour = mirror_air(vec2<f32>(id.xy) + 0.5, depth, colour);
     }
     textureStore(base_colour, id.xy, colour);
     mirror_store_depth(id.xy, depth);

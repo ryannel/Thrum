@@ -137,6 +137,7 @@ impl Mist {
             rays,
             target,
             top,
+            level: super::water_level(&config.surface),
             active: false,
         }))
     }

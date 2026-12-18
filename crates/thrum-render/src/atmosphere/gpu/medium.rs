@@ -3,7 +3,10 @@ use crate::{binding, records::VolumeHistory, shaders::wgsl};
 /// Scene-owned target for a provider's medium coefficients. Its RGBA16F
 /// channels hold grey extinction in inverse metres, the grey solar kernel
 /// per unit solar illuminance per metre, grey ambient source in luminance per
-/// metre, and padding.
+/// metre, and an optional reflected solar kernel. The last channel
+/// is valid only for the plane declared by [crate::atmosphere::GroundBandMapping::with_reflected_sun].
+/// It carries the same units as the solar kernel, including local surface
+/// visibility. Multiply it once by Sun irradiance on the reflected path.
 /// Every frame the provider writes all cells using the leased sample points.
 #[derive(Clone)]
 pub struct ViewVolumeMediumTarget {

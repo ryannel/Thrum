@@ -253,6 +253,7 @@ impl Mirrors {
         self.mask = 0;
         self.draws = [None; COUNT];
         self.pending_eye = frame.camera;
+        self.filter.exposure_side = frame.exposure_side;
         // For rotation about a fixed eye, the planar reflection and the water
         // point have the same screen motion. Translation introduces parallax.
         let fixed_eye = !frame.history_reset && self.eye == Some(frame.camera);

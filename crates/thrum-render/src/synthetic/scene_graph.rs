@@ -580,6 +580,9 @@ impl super::SyntheticTargetInputs {
         {
             late_uniforms.push(Access::new(structure.clone(), 0..1, AccessKind::RayQuery));
         }
+        // A late mirror may follow a reflected ray through the same
+        // coefficients used to integrate the main view.
+        late_uniforms.extend(effect_resources.medium_read.iter().cloned());
         let secondary = self.append_secondary_consumers(
             &mut graph,
             &mut prepared_keys,

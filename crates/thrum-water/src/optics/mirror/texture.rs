@@ -1,4 +1,5 @@
 use thrum_render::{
+    atmosphere::EnvironmentProducts,
     binding,
     contribution::{
         AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, EffectAccess, EffectCadence,
@@ -29,7 +30,39 @@ struct Layer {
 }
 
 #[derive(Clone)]
+struct Medium {
+    light: [wgpu::BindGroup; 2],
+    coefficients: wgpu::TextureView,
+}
+
+impl Medium {
+    fn prepare(surface: &SceneSurface<'_>) -> Option<(EnvironmentProducts, Self)> {
+        let target = surface.view_volume_medium_target()?;
+        let light = surface.environment_products_with_cloud()?;
+        if light.reads_ground_band() != Some(true) {
+            return None;
+        }
+        let coefficients = target
+            .coefficients
+            .create_view(&wgpu::TextureViewDescriptor {
+                dimension: Some(wgpu::TextureViewDimension::D2Array),
+                ..Default::default()
+            });
+        let groups = [light.group(0)?.clone(), light.group(1)?.clone()];
+        Some((
+            light,
+            Self {
+                light: groups,
+                coefficients,
+            },
+        ))
+    }
+}
+
+#[derive(Clone)]
 pub(super) struct Filter {
+    medium: Option<Medium>,
+    pub(super) exposure_side: usize,
     device: thrum_render::runtime::DeviceSite,
     base: wgpu::ComputePipeline,
     base_layout: wgpu::BindGroupLayout,
@@ -56,7 +89,15 @@ impl Filter {
         };
         let float = wgpu::TextureSampleType::Float { filterable: false };
         let input = declaration(Vec::new()).input_layout(device);
-        let source = SecondaryView::record_wgsl().to_owned()
+        let medium = Medium::prepare(surface);
+        let air = medium.as_ref().map_or_else(
+            || "fn mirror_air(pixel:vec2<f32>, depth:f32, source:vec4<f32>)->vec4<f32>{return source;}".to_owned(),
+            |(light,_)| crate::prepare::receiver_environment(light)
+                + crate::VIEW_RECORDS
+                + include_str!("reflected.wgsl"),
+        );
+        let source = air
+            + SecondaryView::record_wgsl()
             + &surface_records(buffered)
             + include_str!("filter.wgsl")
             + if buffered {
@@ -73,9 +114,15 @@ impl Filter {
                 label: Some(entry),
                 entries,
             });
+            let mut layouts = [Some(surface.view_layout), Some(&input), None, Some(&group)];
+            if entry == "copy_mirror"
+                && let Some((light, _)) = &medium
+            {
+                layouts[2] = Some(&light.layout);
+            }
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(entry),
-                bind_group_layouts: &[Some(surface.view_layout), Some(&input), Some(&group)],
+                bind_group_layouts: &layouts,
                 immediate_size: 0,
             });
             let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
@@ -99,6 +146,14 @@ impl Filter {
         if !buffered {
             copy.push(write(4, DEPTH));
         }
+        if medium.is_some() {
+            copy.push(binding::texture(
+                9,
+                compute,
+                wgpu::TextureSampleType::Float { filterable: true },
+                wgpu::TextureViewDimension::D2Array,
+            ));
+        }
         let (base, base_layout) = pipeline("copy_mirror", &copy);
         let (mip, mip_layout) = pipeline("filter_mirror", &[sampled(5, float), write(6, COLOUR)]);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -110,6 +165,8 @@ impl Filter {
         });
         Self {
             device: device.clone(),
+            medium: medium.map(|(_, bindings)| bindings),
+            exposure_side: 0,
             base,
             base_layout,
             mip,
@@ -220,6 +277,9 @@ impl Images {
             if let Some(depth) = &depth_slice {
                 entries.push(view(4, depth));
             }
+            if let Some(m) = &filter.medium {
+                entries.push(view(9, &m.coefficients));
+            }
             let base = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(PASS),
                 layout: &filter.base_layout,
@@ -275,11 +335,14 @@ impl Images {
                 continue;
             }
             pass.set_pipeline(&filter.base);
-            pass.set_bind_group(2, &layer.base, &[]);
+            pass.set_bind_group(3, &layer.base, &[]);
+            if let Some(m) = &filter.medium {
+                pass.set_bind_group(2, m.light.get(filter.exposure_side), &[]);
+            }
             dispatch(pass, 0);
             pass.set_pipeline(&filter.mip);
             for (mip, group) in (1..).zip(&layer.levels) {
-                pass.set_bind_group(2, group, &[]);
+                pass.set_bind_group(3, group, &[]);
                 dispatch(pass, mip);
             }
         }

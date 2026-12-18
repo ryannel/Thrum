@@ -17,11 +17,11 @@ Check moving detail against the low Sun and away from it. Follow a
 moving cloud shadow through the bank during formation and clearing.
 Keep the comparison across days of wind travel. For the mapped wind
 shift, compare the measured transit at 15, 32 and 55 m with the visible
-retreat in both views. Keep the damp inflow control. Inspect which mist
-is visible on the reflected side of the water path.
-Judge the
-shoulders behind the boat at normal speed and retain the unstirred
-control. Measure play cadence and the separate costs of ground light,
+retreat in both views. Keep the damp inflow control. The dawn walk and
+launch now take the local bank along the reflected path. Retain the
+uniform panel check and watch the bright return within three degrees
+of the Sun for changes of direction. Judge the shoulders behind the
+boat at normal speed and retain the unstirred control. Measure play cadence and the separate costs of ground light,
 near density, air integration, clouds and water on Metal and Chrome.
 Keep the existing paired weather tests and independent ground checks.
 

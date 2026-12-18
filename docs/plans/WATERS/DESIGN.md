@@ -2464,7 +2464,36 @@ scene is drawn a second time, from the camera's mirror image in the water's plan
   out, and none of the air between the camera and the water. The surface pass takes it as it stands:
   `L_reflected = colour / E`. The optics equation's `T_air` and `S_air` then carry the air from the camera to
   the surface point, once, as for every other term. Nothing is subtracted or divided, so fog between the
-  camera and the water reaches a reflection through the lent operation while the image keeps clear air.
+  camera and the water reaches a reflection through the lent operation.
+- **Mist beyond the plane.** Start with the secondary view's clear air.
+  Where [CLOUDS](../CLOUDS/DESIGN.md#light-returning-from-water) supplies
+  a reflected kernel for this plane, integrate droplets on the segment from
+  the plane to the reflected hit. With sky behind it, mist still returns
+  light. Stop after 128 m, fade distant starting points over the last 16 m
+  of that reach and fade at the camera volume's edge. The mirror filter
+  projects each segment into the existing camera volume. If `q` points
+  from the eye to the plane hit and `v` continues toward the reflected
+  scene, the distance to the real eye at travel `t` satisfies
+  `r² = (t + dot(q,v))² + |q|² - dot(q,v)²`. Split at each cell radius,
+  including the inward leg of a steep reflection. Sample the shared
+  coefficients at the projected midpoint, one bilinear read per segment.
+  Accumulate source and transmittance in order. With reflected segment
+  pair `S,T`, replace premultiplied colour and coverage by
+  `(E S + T c, 1 - T + T a)` before filtering. Keep depth. Fresnel still
+  applies once. Direct glint still reads the Sun path at the water.
+  A second level, missing coverage in the main view and the screen-space
+  ray path remain limits.
+
+  This short segment puts droplets in front of the clear air already in
+  the mirror. C08's exact joint solution would include the clear transport
+  up to each scattering point. With clear extinction at most `k` along
+  the segment, the resulting error per unit maximum contrast of clear and
+  droplet sources is bounded by `k ∫ t T_m(t) σ_m(t) dt`, since
+  `1 - exp(-k t) ≤ k t`. Here `T_m` and `σ_m` refer to droplets alone.
+  At `k = 0.0000375 / m` this is at most 0.0048 before Fresnel and
+  camera transmission. At 0.0002531 / m the bound rises to 0.0324.
+  This allowance covers ordering, with neither phase nor spatial sampling
+  errors included.
 - **Roughness.** The view lends one level. The water filters it into mips of premultiplied radiance and
   coverage in a resource of its own, and a pixel reads the level
   its slope covariance and its ray's length cover, as it reads the environment product. A reflection

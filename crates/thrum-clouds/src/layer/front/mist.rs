@@ -29,7 +29,21 @@ pub(super) struct Mist {
     sun: Kernel,
     medium: Kernel,
     top: f32,
+    level: Option<f32>,
     pub(super) active: bool,
+}
+
+// One medium channel can carry the directional response of one
+// horizontal plane. Recheck only when the surveyed surface changes.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "use the same validated metres as the uploaded surface"
+)]
+fn water_level(surface: &Surface) -> Option<f32> {
+    let mut wet = surface.nodes().filter(|v| v[2] > 0.).map(|v| v[0]);
+    let first = wet.next()?;
+    wet.all(|h| (h - first).abs() < 0.001)
+        .then_some(first as f32)
 }
 
 fn window([x, _, z]: [f32; 3], top_m: f32) -> GroundBandMapping {
@@ -73,7 +87,13 @@ impl Mist {
         let mut bytes = self.window.size() + self.settings.size();
         self.active = false;
         if let (Some(state), Some(environment)) = (state, frame.environment) {
-            let replaced = surface.map_or(Ok(false), |s| self.field.update_surface(queue, s));
+            let replaced = surface.map_or(Ok(false), |s| {
+                let changed = self.field.update_surface(queue, Arc::clone(&s))?;
+                if changed {
+                    self.level = water_level(&s);
+                }
+                Ok::<_, crate::Error>(changed)
+            });
             let radius = environment.true_sun.angular_radius_radians;
             let tables = self.phases.upload_frame(queue, radius);
             if let (Ok(changed), Ok(written)) = (replaced, tables) {
@@ -99,11 +119,9 @@ impl Mist {
             _ => [11, 7],
         };
         let params = [u32::from(self.active), light, view, 0];
-        queue.write_buffer(
-            &self.window,
-            0,
-            bytemuck::bytes_of(&window(frame.camera, self.top)),
-        );
+        let level = self.level.filter(|&h| self.active && frame.camera[1] > h);
+        let mapping = window(frame.camera, self.top).with_reflected_sun(level);
+        queue.write_buffer(&self.window, 0, bytemuck::bytes_of(&mapping));
         queue.write_buffer(&self.settings, 0, bytemuck::bytes_of(&params));
         bytes
     }
@@ -131,5 +149,25 @@ impl Mist {
             size.height.div_ceil(8),
             size.depth_or_array_layers,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use thrum_cloud_model::SurfacePoint;
+
+    #[test]
+    fn only_a_shared_wet_level_advertises_the_reflected_kernel() {
+        let level = |water: [Option<f64>; 4]| {
+            let bed = water.map(|water| SurfacePoint { ground: -3., water });
+            let surface = Surface::new([0.; 2], [2, 2], 8., 0., &bed).expect("bed");
+            water_level(&surface)
+        };
+        assert!(level([None; 4]).is_none());
+        assert!(level([Some(-4.); 4]).is_none());
+        let pool = level([None, Some(-2.), Some(-2.), Some(-4.)]);
+        assert!(pool.is_some_and(|h| (h + 2.).abs() < 1e-6));
+        assert!(level([None, Some(-2.), Some(-1.9), None]).is_none());
     }
 }
