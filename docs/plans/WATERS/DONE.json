@@ -2717,7 +2717,7 @@
     {
       "id": "WP41",
       "name": "A water cost tripwire that trips is answered by what its builder found, and never by the script",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "As honest as a performance dashboard a studio trusts: a regression shows as open until someone has said what caused it.",
       "items": [
@@ -2729,8 +2729,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP41/WP41.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/WATERS/WP41-review.md"
         }
       ],
       "failed_reviews": 0,

@@ -5291,7 +5291,33 @@
     },
     "WP41": {
       "definitions": "ab797e77ba6f1d29981dcbbf418c3e3aee1a7641ad5f7eb88ac4500eea0410d9",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "ebf075fd405ba888068adca65660064269ede33a",
+          "review": ".orchestrate/evidence/WATERS/WP41-review.md",
+          "items": {
+            "WP41.1": "pass"
+          },
+          "summary": "PASS. `scripts/water_cost.py` no longer writes any disposition or finding. Its `check` command now judges one whole, checksummed record per scene and set of options, and answers come only from that record's own dispositions file. I confirmed this with the item's tests and by running the real `check` at the commit of an answered gale record: it passed twice without measuring. When I edited a water shader, scene content or the script, `check` measured again, but a change outside the water's sources still reused the answered record. No Must Fix. The Suggestions cover the follow-up field, which accepts free text, and a water shader that sits in `thrum-render` outside the fingerprint.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 153723,
+            "cached": 6219856,
+            "output": 34371,
+            "cost_usd": 3.160719,
+            "turns": 1
+          },
+          "at": "2026-12-18T11:57:14Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of WATERS at .orchestrate/evidence/WATERS/design-review.md asked for changes, with its 1 Must Fix find",
@@ -5306,6 +5332,13 @@
         "effort": "medium",
         "observed": {},
         "cli": "2.1.319 (Claude Code)"
+      },
+      "done": {
+        "by": "review",
+        "commit": "ebf075fd405ba888068adca65660064269ede33a",
+        "review": ".orchestrate/evidence/WATERS/WP41-review.md",
+        "checked": "58e93a7030ebcddf6bfc3e492a8e01241be48c96",
+        "at": "2026-12-18T11:57:14Z"
       }
     },
     "WP42": {
