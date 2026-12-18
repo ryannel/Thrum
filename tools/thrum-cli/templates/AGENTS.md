@@ -18,6 +18,8 @@ Step once for a new rule to act, or call `picture` immediately for a visual edit
 Set `"auto_reload":true` at start to check for saves before each step and picture.
 
 Follow a committed input through UI, rules and the screen with MCP `trace_input`.
+For one live turn, pass just `{"tick":42,"ticks":44}` for the starting controls, changes and digests.
+Read this before rewinding. The changes use the same zero-based offsets as `experiment`.
 Pass `tick` and `pictures: true`, or run `thrum trace play.thrum-rec --tick 42 --pictures target/trace` on a saved run.
 For an action you sent with MCP `input`, omit the trace's `input` argument.
 A fresh `key:S` probe checks what the keyboard would do, including while paused.

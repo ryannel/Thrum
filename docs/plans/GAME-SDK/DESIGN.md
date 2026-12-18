@@ -9112,6 +9112,18 @@ large, noisy images fall back to adaptive filtering before applying the comparis
 budget. Twelve samples share an 8 MiB payload limit. A pinned comparison holds
 one such result, even if a particular call requests interleaved pairs.
 
+Recover the steering from a live attempt before rewinding it. Forty-four individual
+traces reconstruct the world and replay the shared prefix 44 times. The live
+`trace_input` range starts once at the closest retained root preceding the first
+requested tick. It uses the running build's immutable content and the ordinary D1
+decoder and digest check for every commit, including the prefix. Across a rotation
+the second segment supplies the subsequent inputs. The game retains no additional
+history. Copy only the root and one admitted input at a time. Read the initial
+action maps and up to 120 successive states in the isolated world. Keep changes
+at zero-based offsets, all verified digests and at most 256 KiB of result. No screen
+event replay, picture, new device, subscription or per-tick observer is needed.
+Refuse a missing interval, digest mismatch or oversized result as a whole.
+
 An owned game runs the existing reload path. For a watched game, attach can wait
 for this folder's loopback health check. An experiment waits for a watcher receipt
 across a browser navigation. Record the waiters before scanning. Answer only

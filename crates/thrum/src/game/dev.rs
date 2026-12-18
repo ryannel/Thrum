@@ -559,6 +559,12 @@ impl TestGame {
             } => self
                 .inspect_input(tick, input.as_deref(), viewport)
                 .map(Reply::Now),
+            #[cfg(all(
+                feature = "play",
+                feature = "ui",
+                any(target_os = "macos", target_arch = "wasm32")
+            ))]
+            Request::TraceRange { tick, ticks } => self.inspect_range(tick, ticks).map(Reply::Now),
             #[cfg(feature = "dev")]
             Request::TraceRecording { tick, offset } => {
                 self.recording_fragment(tick, offset).map(Reply::Now)

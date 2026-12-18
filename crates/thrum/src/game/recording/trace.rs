@@ -11,6 +11,7 @@ use crate::{
     },
     scene::RuleTrace,
 };
+pub(super) use picture::changes;
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -36,7 +37,7 @@ fn invalid_tick(tick: u64) -> Error {
     )
 }
 
-fn incompatible() -> Error {
+pub(super) fn incompatible() -> Error {
     Error::refused(
         "T0902",
         "recording",
@@ -436,7 +437,7 @@ impl Screen {
                 "immediate"
             });
         }
-        let actions = picture::changes(&trace.previous, &trace.actions);
+        let actions = changes(&trace.previous, &trace.actions);
         self.picture(game)?;
         let after = self.snapshot(game);
         Ok(json!({
@@ -444,7 +445,7 @@ impl Screen {
             "tick":tick,"digest":format!("{:016x}",game.digest()),"recorded_digest":format!("{expected:016x}"),
             "routing":{"source":source,"events":self.routes,"handlers":handlers,"commands":commands,"replies":replies,
                 "pause":input.pause,"scene":input.scene.as_ref().map(|s|s.name()),"actions":actions},
-            "rules":trace.rows,"screen":{"fraction":1.0,"extent":self.extent,"changes":picture::changes(before,&after)}
+            "rules":trace.rows,"screen":{"fraction":1.0,"extent":self.extent,"changes":changes(before,&after)}
         }))
     }
 

@@ -119,6 +119,7 @@ fn mcp_accepts_saved_or_live_sources_and_returns_structured_diagnostics() {
     assert_eq!(schema["required"], json!(["tick"]));
     for (name, kind) in [
         ("tick", "integer"),
+        ("ticks", "integer"),
         ("input", "string"),
         ("recording", "string"),
         ("width", "integer"),
@@ -133,6 +134,33 @@ fn mcp_accepts_saved_or_live_sources_and_returns_structured_diagnostics() {
     ]) {
         assert_eq!(answer["isError"], true, "{answer}");
         assert_eq!(answer["structuredContent"]["error_code"], code);
+    }
+}
+
+#[test]
+fn a_range_must_fit_the_turn_and_only_reads_a_live_recording() {
+    let queries = [
+        json!({"tick":10,"ticks":0}),
+        json!({"tick":10,"ticks":121}),
+        json!({"tick":10,"ticks":1.5}),
+        json!({"tick":u64::MAX,"ticks":2}),
+        json!({"tick":10,"ticks":4,"input":"key:Space"}),
+        json!({"tick":10,"ticks":4,"pictures":true}),
+        json!({"tick":10,"ticks":4,"recording":"clip.thrum-rec"}),
+        json!({"tick":10,"ticks":4,"target":"chrome-webgpu"}),
+        json!({"tick":10,"ticks":4,"width":200}),
+        json!({"tick":10,"ticks":4,"height":120}),
+        json!({"tick":10,"ticks":120}),
+    ];
+    let requests = queries.iter().enumerate().map(|(id, arguments)| {
+        json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":"trace_input","arguments":arguments}})
+    }).collect::<Vec<_>>();
+    for (answer, code) in mcp(&requests).iter().zip([
+        "T0901", "T0901", "T0901", "T0901", "T0903", "T0903", "T0903", "T0903", "T0903", "T0903",
+        "T0902",
+    ]) {
+        assert_eq!(answer["isError"], true, "{answer}");
+        assert_eq!(answer["structuredContent"]["error_code"], code, "{answer}");
     }
 }
 

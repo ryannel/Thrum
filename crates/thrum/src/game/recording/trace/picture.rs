@@ -1,7 +1,7 @@
 use super::{Screen, TestGame, Value, json};
 use std::collections::BTreeSet;
 
-pub(super) fn changes(before: &Value, after: &Value) -> Vec<Value> {
+pub(in crate::game::recording) fn changes(before: &Value, after: &Value) -> Vec<Value> {
     let keys = |v: &Value| {
         v.as_object()
             .into_iter()

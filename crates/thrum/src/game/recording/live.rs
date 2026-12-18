@@ -4,6 +4,13 @@
 use super::{Error, FILE_LIMIT, FORMAT, RecordedRun, Recording, Result, TestGame};
 use serde_json::{Value, json};
 
+#[cfg(all(
+    feature = "play",
+    feature = "ui",
+    any(target_os = "macos", target_arch = "wasm32")
+))]
+mod range;
+
 fn invalid_tick(tick: u64) -> Error {
     Error::refused(
         "T0901",
@@ -247,16 +254,9 @@ impl TestGame {
         input: Option<&str>,
         viewport: [u32; 2],
     ) -> Result<Value> {
-        let entry = self.dev_entry.ok_or_else(unavailable)?;
         let run = Recording(self.retained_run(tick)?.into_owned());
-        let mut report = crate::library::with_set(self.authority.program.library_set, || {
-            // The on-disk files or web input can contain an unaccepted edit.
-            // Reuse immutable records from the loaded revision, never its world.
-            let mut replay = entry();
-            replay.description.active_content =
-                Some(std::sync::Arc::clone(&self.authority.program.content));
-            replay.trace_report(run, tick, input, viewport)
-        })?;
+        let mut report =
+            self.inspect_loaded(|replay| replay.trace_report(run, tick, input, viewport))?;
         if let Some(adapter) = self
             .dev_link
             .as_ref()
@@ -410,6 +410,96 @@ mod clock_control {
 mod active_assets {
     #[cfg(all(feature = "ui", target_os = "macos"))]
     #[test]
+    fn one_input_range_matches_detailed_ticks_across_a_segment_boundary() -> crate::Result {
+        use crate::{RulesModule, prelude::*};
+        use serde_json::json;
+
+        #[derive(Actions)]
+        struct Driving {
+            #[bind(Key::Space)]
+            go: Button,
+        }
+
+        fn read(_: Inputs<'_, Driving>) {}
+
+        fn describe() -> Game {
+            Game::new("Live input")
+                .add(RulesModule::declared(
+                    module_path!(),
+                    "crate::game::recording::live::active_assets",
+                    Some("live"),
+                    None,
+                    (None, None, "thrum", None),
+                ))
+                .scene(|scene: &mut Scene| scene.rules(read))
+        }
+
+        let mut game = describe().test()?;
+        game.retain_inputs()?;
+        game.dev_entry = Some(describe);
+        game.step()?;
+        let root = game.digest();
+        game.hold(Driving::GO);
+        game.step()?;
+        game.trace_live.as_mut().unwrap().observations = super::MAX_OBSERVATIONS;
+        game.step_ticks(3)?;
+        game.release(Driving::GO);
+        game.step_ticks(2)?;
+        let end = game.digest();
+        assert_eq!(game.retained_range(), Some((1, 7)));
+        let full = game.inspect_range(2, 6)?;
+        assert_eq!(
+            full["start"],
+            json!({"tick":1,"digest":format!("{root:016x}")})
+        );
+        assert_eq!(full["last_tick"], 7);
+        let mut expected = Vec::new();
+        for (at, tick) in (2..=7).enumerate() {
+            let one = game.inspect_input(tick, None, [320, 240])?;
+            assert_eq!(one["digest"], full["digests"][at]);
+            let actions = &one["routing"]["actions"];
+            if !actions.as_array().unwrap().is_empty() {
+                expected.push(json!({"at":at,"actions":actions}));
+            }
+        }
+        assert_eq!(full["changes"], json!(expected));
+        assert_eq!(
+            expected
+                .iter()
+                .map(|row| row["at"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            [0, 1, 4, 5]
+        );
+        // A query starting mid-hold must carry its initial state even if
+        // there are no transitions before the end of the requested span.
+        let held = game.inspect_range(4, 2)?;
+        let map = expected[0]["actions"][0]["path"].as_str().unwrap();
+        assert_eq!(held["initial"][map]["go"]["held"], true);
+        assert_eq!(held["changes"], json!([]));
+        assert_eq!(
+            game.inspect_range(7, 1)?["digests"],
+            json!([format!("{end:016x}")])
+        );
+        for (tick, ticks) in [(0, 1), (2, 0), (1, 121), (2, 7), (u64::MAX, 2)] {
+            assert_eq!(game.inspect_range(tick, ticks).unwrap_err().code(), "T0901");
+        }
+        assert_eq!(game.committed_tick(), 7);
+        assert_eq!(game.digest(), end);
+        game.step_ticks(113)?;
+        let long = game.inspect_range(1, 120)?;
+        assert_eq!(long["digests"].as_array().unwrap().len(), 120);
+        assert_eq!(long["digests"][119], format!("{:016x}", game.digest()));
+        assert!(game.inspect_range(1, 121).is_err());
+        let before = game.digest();
+        let segment = game.trace_live.as_mut().unwrap().previous.as_mut().unwrap();
+        segment.0.ticks[0].digest ^= 1;
+        assert!(game.inspect_range(2, 6).is_err());
+        assert_eq!(game.digest(), before);
+        Ok(())
+    }
+
+    #[cfg(all(feature = "ui", target_os = "macos"))]
+    #[test]
     fn inspect_replays_the_running_catalog_after_a_refused_save() -> crate::Result {
         use crate::{Game, RulesModule, Scene};
         fn describe(source: &'static str) -> Game {
@@ -431,6 +521,8 @@ mod active_assets {
         game.dev_entry = Some(|| describe("?"));
         let report = game.inspect_input(3, None, [320, 240])?;
         assert_eq!(report["digest"], format!("{before:016x}"));
+        let range = game.inspect_range(1, 3)?;
+        assert_eq!(range["digests"][2], report["digest"]);
         assert_eq!(before, game.digest());
         assert_eq!(game.committed_tick(), 3);
         Ok(())

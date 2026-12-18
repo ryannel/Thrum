@@ -102,9 +102,10 @@ const TOOLS: &[Tool] = &[
     ),
     (
         "trace_input",
-        "Trace one committed tick of a saved recording or the active game without advancing it. Optional input selects a recorded press or probes key:Space, pad:South, click:420,260 or touch:180,640. Pictures return the before and after submitted images in that order.",
+        "Trace a committed tick in a recording or live game. Optional input selects a recorded press or probes key:Space, pad:South, click:420,260 or touch:180,640. Pictures return before and after submissions. In a live game, pass just tick and ticks (1–120) for initial controls, changes at zero-based offsets and verified digests in one replay.",
         &[
             ("tick", "integer", true),
+            ("ticks", "integer", false),
             ("recording", "string", false),
             ("input", "string", false),
             ("pictures", "boolean", false),

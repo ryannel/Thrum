@@ -69,6 +69,15 @@ pub(crate) enum Request {
         input: Option<String>,
         viewport: [u32; 2],
     },
+    #[cfg(all(
+        feature = "play",
+        feature = "ui",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    TraceRange {
+        tick: u64,
+        ticks: u64,
+    },
     #[cfg(feature = "dev")]
     TraceRecording {
         tick: u64,

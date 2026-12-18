@@ -662,10 +662,27 @@ impl Game {
         Ok(game)
     }
 
-    pub(super) fn open_recording(mut self, Recording(run): Recording) -> Result<TestGame> {
+    pub(super) fn open_recording(self, Recording(run): Recording) -> Result<TestGame> {
         let rules = self.__rules_digest().ok_or_else(unchecked)?;
         let compare = rules == run.rules;
-        let (mut game, initial_tick) = match (run.start, run.image) {
+        let mut game = self.recording_root(run.start, run.image, compare, run.initial_digest)?;
+        let mut remaining = run.ticks.into_iter().peekable();
+        if remaining.peek().is_some() {
+            game.playback = Some(Playback { compare, remaining });
+        } else {
+            game.replay_finished = true;
+        }
+        Ok(game)
+    }
+
+    fn recording_root(
+        mut self,
+        start: Option<Start>,
+        image: Option<super::reload::ReloadImage>,
+        compare: bool,
+        initial_digest: u64,
+    ) -> Result<TestGame> {
+        let (game, initial_tick) = match (start, image) {
             (Some(start), None) => {
                 self.description.save_setup = super::save::Setup::replay(start.starting_values);
                 let value = (self.first)();
@@ -699,13 +716,7 @@ impl Game {
                 ));
             }
         };
-        verify(&game, compare, initial_tick, run.initial_digest)?;
-        let mut remaining = run.ticks.into_iter().peekable();
-        if remaining.peek().is_some() {
-            game.playback = Some(Playback { compare, remaining });
-        } else {
-            game.replay_finished = true;
-        }
+        verify(&game, compare, initial_tick, initial_digest)?;
         Ok(game)
     }
 }
@@ -721,6 +732,17 @@ impl TestGame {
             return Ok(());
         };
         let entry = replay.remaining.next().expect("next replay commit");
+        self.replay_entry(entry, replay.compare)?;
+        if replay.remaining.peek().is_some() {
+            self.playback = Some(replay);
+        } else {
+            self.sampler.resume(&self.authority.state.input);
+            self.replay_finished = true;
+        }
+        Ok(())
+    }
+
+    fn replay_entry(&mut self, entry: Committed, compare: bool) -> Result {
         if self.runtime.tick().saturating_add(1) != entry.tick {
             return Err(Error::invalid(
                 "recording",
@@ -729,14 +751,7 @@ impl TestGame {
         }
         let input = entry.input.decode(self)?;
         self.step_admitted(&input)?;
-        verify(self, replay.compare, entry.tick, entry.digest)?;
-        if replay.remaining.peek().is_some() {
-            self.playback = Some(replay);
-        } else {
-            self.sampler.resume(&self.authority.state.input);
-            self.replay_finished = true;
-        }
-        Ok(())
+        verify(self, compare, entry.tick, entry.digest)
     }
 
     /// The number of commits since this world started, including ticks committed during pause.

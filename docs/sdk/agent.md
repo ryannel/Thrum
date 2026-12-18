@@ -27,7 +27,7 @@ They are not part of an exported game.
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with the session, submission, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. |
 | `reload` | Apply saved game code, content, shaders and art in a started solo game. |
-| `trace_input` | Follow one committed tick through UI, rules and screen changes, with an optional pair of submitted pictures. |
+| `trace_input` | [Read a turn's controls](#read-the-controls-for-a-turn) in one request, or follow a single tick through UI, rules and screen changes with optional pictures. |
 | `profile` | Start or stop timing rules and frame passes. Start with `operation` of `start`, then drain samples with `events` while the game commits ticks and submits pictures. Stop with the subscription ID. |
 | `network` | In a match, read (`operation: "get"`) or set (`operation: "set"`) one-way `delay_ms`, `jitter_ms`, and `loss_ppm` (optionally for a `seat` on the host) and read live RTT, loss, ticks ahead, and corrections. |
 | `log` | Drain coded dev-link errors since the last log read. |
@@ -149,6 +149,34 @@ stack frames and the project's normal compiler settings.
   speculative ticks leave the live trace when it rewinds. Use an ordinary
   step to keep a tick for `trace_input`.
 
+## Read the controls for a turn
+
+For a live solo session with `recording.inspect`, call `trace_input` with
+`{"tick":42,"ticks":44}`. This reads ticks 42 through 85 in one replay.
+The live game stays where it is. Use the values the rules received. A
+short key tap can begin and end between ticks.
+
+- `result.start` is the tick and digest just before the turn. `initial`
+  gives the controls already held then, keyed by seat and full map name.
+- Each entry in `changes` has an `at` offset and an `actions` list.
+  Each action gives its map `path`, `before` and `after`. Unchanged maps
+  retain their previous values. `digests[at]` covers every tick, including
+  ticks with no changes.
+- For example, an axis that becomes −1 at offset 3 and returns to zero
+  at 8 is a five-tick steer. Use `{"at":3,"ticks":5,"map":"Pilot","field":"steer","edit":{"kind":"steer","x":-1}}`
+  in an [experiment](#repeat-a-turn-from-the-same-tick) starting at tick 41.
+
+To try a live turn again, pause and call `time` with `{"operation":"mark"}`.
+Resume, play, then pause within the mark's limit. Request the range **before
+rewinding**. Use the marked tick plus one as `tick`, and the difference
+between the two paused ticks as `ticks`. Check `result.start` against the
+mark, then rewind and use the offsets. Leave out physical keys when
+replaying. Local UI events and side effects stay live.
+
+A range must fit the retained recording, span 1 to 120 ticks and fit a
+256 KiB result. Shorten it on overflow. Omit `ticks` to trace a single
+tick with UI routing, a probe, pictures, another target or a saved file.
+
 ## Trace a key press or touch
 
 Use the committed tick from `status` or `time`. A solo development session
@@ -268,6 +296,7 @@ list of nested field names.
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
 | `trace_inspect` | `tick`, `input?`, `viewport` | Replay retained input on an independent world with the loaded game code. Available when status reports `recording.inspect`. |
+| `trace_range` | `tick`, `ticks` | Return the initial controls, changes and verified digests for 1 to 120 consecutive retained ticks when `recording.inspect` is true. |
 | `trace_recording` | `tick`, `offset` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. |
 | `trace_prepare` | `tick`, `input?`, `viewport` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |

@@ -70,6 +70,35 @@ impl Session<'_> {
         }
     }
 
+    fn trace_range(&mut self, query: &Value, tick: u64) -> Result<Value> {
+        let Some(ticks) = query["ticks"]
+            .as_u64()
+            .filter(|n| (1..=120).contains(n) && tick.checked_add(n.saturating_sub(1)).is_some())
+        else {
+            return Ok(refusal(
+                "T0901",
+                "Choose 1 to 120 consecutive ticks inside the retained recording.",
+            ));
+        };
+        if ["input", "recording", "width", "height", "target"]
+            .iter()
+            .any(|field| query.get(field).is_some())
+            || query.get("pictures").is_some_and(|v| v != false)
+        {
+            return Ok(refusal(
+                "T0903",
+                "For a live action range send only tick and ticks. Omit ticks for a detailed trace.",
+            ));
+        }
+        if self.running.is_none() || !self.inspect_live {
+            return Ok(refusal(
+                "T0902",
+                "Start or attach to a solo game with recording.inspect before requesting a range.",
+            ));
+        }
+        self.wire("trace_range", json!({"tick":tick,"ticks":ticks}))
+    }
+
     fn trace_run(&mut self, query: &Value) -> Result<Value> {
         let Some(tick) = query["tick"].as_u64().filter(|n| *n > 0) else {
             return Ok(refusal(
@@ -77,6 +106,9 @@ impl Session<'_> {
                 "Choose a positive committed tick after the recording root.",
             ));
         };
+        if query.get("ticks").is_some() {
+            return self.trace_range(query, tick);
+        }
         let dimension = |axis: &str, default| {
             query
                 .get(axis)

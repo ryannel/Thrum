@@ -418,6 +418,7 @@ thrum-cli::it	dev_reads::bounded_groups_keep_spawn_order_after_slot_reuse	cpu	wo
 thrum-cli::it	dev_reads::departed_value_has_the_typed_lifetime_and_player_identity	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
 thrum-cli::it	dev_reads::groups_fields_and_watches_read_only_the_last_committed_world	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
 thrum-cli::it	dev_reads::per_player_reads_project_the_committed_value_of_an_occupied_seat	cpu	workspace	tools/thrum-cli/tests/dev_reads.rs
+thrum-cli::it	input_trace_cli::a_range_must_fit_the_turn_and_only_reads_a_live_recording	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::cli_live_attaches_to_the_existing_session_and_detaches_after_a_refusal	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::cli_refuses_out_of_range_missing_and_malformed_queries_with_codes	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
 thrum-cli::it	input_trace_cli::guide_and_generated_agents_teach_the_same_trace_command	cpu	workspace	tools/thrum-cli/tests/input_trace_cli.rs
@@ -1048,6 +1049,7 @@ thrum-engine	game::play::hosted::interface::tests::reload_keeps_window_points_an
 thrum-engine	game::play::hosted::pictures::tests::png_wire_encoding_keeps_the_standard_alphabet_and_padding	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
 thrum-engine	game::play::hosted::pictures::tests::submitted_picture_preserves_pixels_including_transparent_rgb	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/hosted/pictures.rs
 thrum-engine	game::recording::live::active_assets::inspect_replays_the_running_catalog_after_a_refused_save	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
+thrum-engine	game::recording::live::active_assets::one_input_range_matches_detailed_ticks_across_a_segment_boundary	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::clock_control::only_a_profile_subscription_reads_the_rule_clock	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::retention::a_paused_mark_restores_the_same_branch_across_recording_rotation	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs
 thrum-engine	game::recording::live::retention::a_query_just_after_rotation_still_routes_against_the_submitted_menu	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/recording/live.rs

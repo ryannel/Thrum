@@ -174,9 +174,9 @@ impl Broker {
                 Some(
                     "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
                     | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
-                    | "trace_commit" | "trace_inspect" | "trace_recording" | "input" | "pause"
-                    | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn" | "despawn"
-                    | "network" | "set_network",
+                    | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording"
+                    | "input" | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource"
+                    | "spawn" | "despawn" | "network" | "set_network",
                 ) => false,
                 Some(
                     "take_reload_handoff" | "code_reload" | "reload_shader" | "reload_content",
