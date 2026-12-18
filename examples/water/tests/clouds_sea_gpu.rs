@@ -12,12 +12,20 @@ fn sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport() {
     use water_scene::clouds::Selection;
 
     let Some(gpu) = thrum_test_support::gpu("clouds over sea", Some(wgpu::Backend::Metal)) else { return };
+    // Keep scene and temporal history independent. All pairs can use
+    // one device and its compiled Metal pipelines. Read back before
+    // building the next scene.
+    let device = support::device(&gpu.fresh_adapter());
     let Some(selection) = Selection::from_query("?clouds=broken&cloud-sun=low&cloud-height=40") else {
         panic!("broken sky selection");
     };
     let [clear, cloudy] = [false, true].map(|enabled| {
         let scene = selection.build(false, enabled).expect("sea scene");
-        let mut scene = Fixture::from_game(&gpu, [64, 36], scene.game.with_temporal_sampling(true), scene.report);
+        let mut scene = Fixture::prepare(
+            device.clone(), [64, 36],
+            support::proof_presentation(scene.game.with_temporal_sampling(true)),
+            scene.report,
+        );
         scene.frame_without_timings(0.0);
         scene.frame_without_timings(0.033);
         let passes = scene.host.scene_graph().expect("compiled graph");
@@ -36,14 +44,21 @@ fn sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport() {
     assert!(changed_water > 64, "weather must reach visible water");
     // The same composition must also transport the direct sky before
     // the foreground cloud, including emissive point sources at night.
-    check_starlight(&gpu);
-    clouds_sunlight::check_ground_light(&gpu);
-    clouds_mist::check(&gpu);
+    check_starlight(&device);
+    clouds_sunlight::check_ground_light(&device);
+    clouds_mist::check(&device);
 }
 }
 
 #[cfg(target_os = "macos")]
-fn check_starlight(gpu: &thrum_test_support::Gpu) {
+type Device = (
+    wgpu::Device,
+    wgpu::Queue,
+    thrum_render::capabilities::DeviceCapabilities,
+);
+
+#[cfg(target_os = "macos")]
+fn check_starlight(device: &Device) {
     use support::Fixture;
     use water_scene::clouds::passage::Passage;
     // Change the light behind the clouds. A grid of point sources
@@ -62,7 +77,7 @@ fn check_starlight(gpu: &thrum_test_support::Gpu) {
     let change = |name: &str| {
         let take = name.parse::<Passage>().expect("night");
         let [empty, lit] = [false, true].map(|above| {
-            let scene = take.build(true).expect("coast");
+            let scene = take.skyline().expect("coast");
             let star: &'static [[f32; 4]] = if above {
                 &LIGHTS
             } else {
@@ -71,13 +86,18 @@ fn check_starlight(gpu: &thrum_test_support::Gpu) {
             let game = scene
                 .game
                 .with_stars(star, |_, _, _| glam::Mat3::IDENTITY.to_cols_array_2d());
-            let mut draw = Fixture::from_game(gpu, [160, 90], game, scene.report);
+            let mut draw = Fixture::prepare(
+                device.clone(),
+                [160, 90],
+                support::proof_presentation(game),
+                scene.report,
+            );
             draw.frame_without_timings(0.);
             draw.frame_without_timings(1. / 60.);
             draw.image()
         });
-        // Include silhouettes in the upper half. Ignore the water and
-        // tolerate a code of rounding on otherwise identical pixels.
+        // Include silhouettes in the upper half. Tolerate a code of
+        // rounding on otherwise identical pixels.
         empty
             .iter()
             .zip(&lit)

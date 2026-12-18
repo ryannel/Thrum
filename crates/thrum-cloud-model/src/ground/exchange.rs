@@ -39,6 +39,10 @@ pub struct MistSample {
     pub shear: [f64; 2],
     /// Fraction of mixing energy supplied by surface heating.
     pub convective: f64,
+    /// Fraction of outside air needed to evaporate all the liquid.
+    pub clearing_fraction: f64,
+    /// Curvature of the liquid response to entrainment. See `retained`.
+    pub dilution_curve: [f64; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,7 +93,49 @@ impl Mix {
             sensible_flux: 0.,
             shear: [0.; 2],
             convective: 0.,
+            clearing_fraction: 1.,
+            dilution_curve: [0.; 2],
         }
+    }
+}
+
+impl MistSample {
+    // At fixed pressure the two reservoirs mix linearly. Find the first
+    // clear mixture, then fit a cubic through the original, two intermediate
+    // and clear parcels. This keeps phase changes off the sampling path.
+    fn entrainment(&mut self, local: Mix, air: Mix) {
+        if self.liquid_water <= 0. {
+            return;
+        }
+        let mut wet = 0.;
+        let mut clear = 1.;
+        for _ in 0..20 {
+            let at = f64::midpoint(wet, clear);
+            let parcel = local.toward(air, at);
+            if parcel.total > moisture::saturated_ratio(parcel.dry) {
+                wet = at;
+            } else {
+                clear = at;
+            }
+        }
+        let curvature = |at: f64| {
+            let wet = local.toward(air, at * clear).adjust().liquid_water;
+            (wet / (self.liquid_water * (1. - at)) - 1.) / at
+        };
+        let lo = curvature(0.25);
+        let hi = curvature(0.75);
+        let b = 2. * (hi - lo);
+        self.clearing_fraction = clear;
+        self.dilution_curve = [lo - 0.25 * b, b];
+    }
+
+    /// Liquid retained after replacing part of a wet parcel with fresh air.
+    /// The wake cannot exceed the undisturbed envelope.
+    #[must_use]
+    pub fn retained(self, outside: f64) -> f64 {
+        let q = (outside / self.clearing_fraction).clamp(0., 1.);
+        let [a, b] = self.dilution_curve;
+        ((1. - q) * (1. + q * (a + b * q))).clamp(0., 1.)
     }
 }
 
@@ -101,7 +147,7 @@ pub(super) struct Exchange {
     fetch: f64,
     parcel: Mix,
     sample: MistSample,
-    pub(super) amount: f64,
+    pub(super) envelope: [f64; 2],
     rise: f64,
 }
 
@@ -164,6 +210,7 @@ impl Exchange {
             self.parcel.dry -= deficit * cooling.transfer(seconds, surface_rate, rate);
         }
         let mut sample = self.parcel.adjust();
+        sample.entrainment(self.parcel, air);
         let density = moisture::dry_density(sample.temperature, sample.vapour);
         let surface = source.dry - deficit * end;
         sample.sensible_flux = CP * density * contact * (surface - sample.temperature);
@@ -193,9 +240,17 @@ impl Exchange {
             self.sample.shear[i] + (stable - self.sample.shear[i]) * mix
         });
         self.sample = sample;
-        // The envelope's thickness and peak both scale with amount.
-        // Its integrated mass therefore scales with amount squared.
-        self.amount = (sample.liquid_water / row.liquid_water).min(1.).sqrt();
+        // In stable air share liquid between depth and peak equally.
+        // Buoyant transport can reach the full mixing height, diluting
+        // the updraft. Preserve depth times peak in either regime.
+        let supply = (sample.liquid_water / row.liquid_water).min(1.);
+        self.envelope = if supply > 0. {
+            let stable = supply.sqrt();
+            let depth = stable + (1. - stable) * sample.convective;
+            [depth, supply / depth]
+        } else {
+            [0.; 2]
+        };
     }
 }
 
@@ -251,7 +306,7 @@ impl GroundState {
                 fetch,
                 parcel: incoming,
                 sample: incoming.adjust(),
-                amount: 0.,
+                envelope: [0.; 2],
                 rise: 0.,
             });
         }

@@ -253,3 +253,48 @@ fn a_rejected_exchange_preserves_the_parcel_and_the_committed_tick() {
     assert_eq!(state.tick(), before.tick());
     assert_eq!(state.ground(), before.ground());
 }
+
+#[test]
+fn rising_mist_spreads_the_same_water_over_a_deeper_layer() {
+    let ground = layer();
+    let mut steam = breeze(1.1, 0.);
+    steam
+        .ground_mut()
+        .set_surface_air(&ground, 0, inflow(3., 2.85), MistSurface::Water(22.), 71.)
+        .unwrap();
+    assert_eq!(steam.ground().envelope(0, true), [0.; 2]);
+    for tick in 1..=48 {
+        steam.step_day(tick, 5., 18., &ground).unwrap();
+        let supply = measure(&steam) / ground.rows()[0].liquid_water;
+        let [depth, peak] = steam.ground().envelope(0, true);
+        assert!(depth > peak && depth <= 1. && peak > 0.);
+        assert!((depth * peak - supply).abs() < 1e-14);
+    }
+    steam.ground_mut().set_radiative_day(false);
+    assert_eq!(steam.ground().envelope(0, true), [0.; 2]);
+}
+
+#[test]
+fn a_wake_evaporates_more_liquid_in_drier_air() {
+    let local = Mix::new(21., 21.).toward(Mix::new(3., 2.85), 0.9);
+    let warm = local.adjust();
+    assert!(warm.liquid_water > 0.);
+    let mut dry = warm;
+    let mut damp = warm;
+    for (sample, incoming) in [
+        (&mut damp, Mix::new(3., 2.85)),
+        (&mut dry, Mix::new(8., 1.)),
+    ] {
+        sample.entrainment(local, incoming);
+        assert_eq!(sample.retained(0.), 1.);
+        assert_eq!(sample.retained(sample.clearing_fraction), 0.);
+        for step in 1..100 {
+            let fraction = f64::from(step) / 100.;
+            let after = local.toward(incoming, fraction).adjust();
+            let expected = (after.liquid_water / warm.liquid_water).min(1.);
+            assert!((sample.retained(fraction) - expected).abs() < 0.002);
+        }
+    }
+    assert!(dry.clearing_fraction < damp.clearing_fraction);
+    assert!(dry.retained(0.35) < damp.retained(0.35));
+}

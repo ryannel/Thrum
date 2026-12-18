@@ -1829,6 +1829,13 @@ existing star pass places the points behind clouds and solid objects.
 Keep their response to twilight and obscuration in the lighting,
 atmosphere and exposure paths. There is no lunar source in this test.
 
+The Metal comparison keeps the real coastal terrain, trees, sky and
+camera for the four starlight readings. `Passage::skyline` leaves out
+the water draw below the horizon. Check the reflected sky separately
+with water drawing. The launch comparison still uses the full scene.
+All of these use one device. Each reading starts a fresh scene after
+readback of the previous one.
+
 The [capture-off comparison](../../CAPTURE.md#weather-in-play) runs at
 play speed. On Metal the elapsed clock requests up to 120 views each
 second. Separate a missed clock slot from a call that found no free
@@ -4453,10 +4460,17 @@ layer as the contact depth, include gusts at 0.3 m/s, renew the air
 over a fetch at the committed wind speed and entrain some overlying
 air. These are closure assumptions. Integrate the linear rates over
 the step, including the exponential cooling transient. Quadrature of
-the buoyant speed gives cumulative rise. The envelope's depth and
-extinction each scale with the square root of the ratio of suspended
-water to the row capacity, up to one. The parcel retains the excess.
-Terrain pooling, taper and local mixing modify the spatial distribution.
+the buoyant speed gives cumulative rise. The row retains this supply, including
+liquid in excess of its capacity. Write `r` for the suspended water
+divided by the capacity, capped at one. Use zero peak and depth when
+dry. In stable air, depth and peak both scale with `sqrt(r)`. Mix
+this depth towards the full mixing height in proportion to convective
+energy. Divide `r` by the resulting fraction to get the peak. Thus
+buoyancy can lift and dilute an existing wet layer at constant supply.
+`GroundState::envelope` gives the two fractions. Both weather samples
+and GPU light paths use them. Terrain pooling, taper and local mixing
+modify the spatial distribution. The target is the mean over flat terrain before
+those losses or gains. Individual columns vary.
 A closed water budget for the lake, carried precipitation, ice fog and
 spatially varying surface temperature remain outside this approximation.
 
@@ -4507,13 +4521,28 @@ flux sets a [convective velocity scale](https://www.inscc.utah.edu/~krueger/5220
 Its integral and 14% of the path length of the wind, divided by layer
 depth, set the number of turnovers. Fold the material through horizontal
 and vertical shears. Each component depends on the other two coordinates.
-The broad moisture field turns over more slowly than the detail. A
-smooth threshold on moisture and height yields a fraction of the
-authored droplet concentration. The moving fractions, diffusivity and
-lifetimes are modelling choices. The analytic column remains an upper
-bound. The large regional Sun band uses a smooth mean in its larger cells.
-Point extinction, visual range and the view volume resolve the wake.
-Choose `Density::Full` for a sight line through individual wisps.
+For live surface air split a
+[Taylor-Green roll](https://www.iist.ac.in/sites/default/files/2025-06/taylor_green.pdf#page=1)
+into two shears in diagonal coordinates. Each depends only on the other
+coordinate. Compose half a step, a full step and a half step. This
+preserves area in each vertical plane. Phase may vary along the third
+axis. Use the filtered wind shear and convective speed fraction for
+the strength. These are short displacements of the moisture field.
+
+The broad moisture field turns over more slowly than the detail. For a
+surface parcel, combine three scales with relative amplitudes 1,
+`1/sqrt(2)` and 1/2. Their standard deviation together is about 1/4
+given independent smooth lattice values. Approximate a percentile `u`
+with a smooth step spanning four standard deviations. A local fill
+height `u³` has mean 1/4 for uniform `u`, matching the contact depth.
+At relative height `v`, the surviving fraction averages `1 - cbrt(v)`.
+Use that for the smooth part of the row and its coarse representation.
+Smooth the threshold across a contact depth. The fine detail, mixing
+rates and diffusivity are modelling choices. The analytic column
+remains an upper bound. The regional overview can use a smooth mean
+in its larger cells. The local light band, point extinction, visual
+range and the view volume resolve individual moving wisps. Choose
+`Density::Full` for a sight line through them.
 
 Call `State::stir_air` for each swept cross-section after the weather
 step and before publication. In the air frame a co-moving body has
@@ -4525,8 +4554,28 @@ and a return flow. Near the surface a second stream function turns
 air down the centre and up at the sides. Reflect both at the local
 tangent plane to cancel normal motion. Sample moisture at the displaced
 point. This approximation neglects the slope of that plane and feedback
-from one wake into another. It can stir the existing mist and cannot
-seed condensate in a dry column.
+from one wake into another.
+
+As an eddy grows from width `w0` to `w`, the original core occupies
+`(w0/w)²` of its cross section. Accumulate the negative logarithm of
+this fraction across overlapping wake segments with the same compact
+kernel and arc length normalization as motion. Exponentiate once to
+obtain the fraction of original air. Of the replacements only the mean
+clear fraction at that height brings in the outside sounding. Wet air
+keeps the existing liquid. The same heating, evaporation and saturation
+calculation as the parent parcel determines how much survives mixing.
+Approximate [droplet mixing](https://acp.copernicus.org/articles/16/9235/2016/)
+at fixed effective radius. The wake redistributes and evaporates
+existing liquid within the row's envelope. It cannot seed a dry column.
+
+For a wet row on a weather tick, locate the clearing fraction in
+20 bisections. Evaluate the equilibrium at a quarter and three quarters
+of that fraction. The endpoints and those two values give a cubic in
+the fraction of outside air. Share its coefficients between headless
+and device consumers. This adds at most 80 bisections per wet row
+per tick. Each active sample evaluates the cubic with two coefficients.
+The weather parcel remains a regional reservoir. The local disturbance
+dies as the wake is advected and dissipates.
 
 #### Cost and ownership
 
@@ -4557,6 +4606,20 @@ same 5,648 byte grid at every quality. An undisturbed one skips it. Even 38 kern
 rolling and disturbed layer separately on Metal and portable WebGPU.
 Keep air motion independent of display settings and history resets.
 
+#### Long travel
+
+Keep fine detail as the wind moves the material hundreds of kilometres.
+For each rolling row, separate whole pairs of cells from the local phase
+in X, Z and time. A pair spans one period of the roll. All lattice
+frequencies are multiples of a hundredth. Address them with integers
+in hundreds and units. Only the local fraction, body displacement and
+shear need floating point. Carry two parts of the inverse spatial scale
+for the conversion to cells. This adds 48 bytes per row and keeps
+a passing body's centre near its physical position by applying
+presentation travel in double precision before upload. The Metal
+probe repeats the comparison with the headless field after half a
+day and another six days of wind.
+
 #### Mist under a moving front
 
 Both sky routes accept `Shade::with_ground`. For a travelling front,
@@ -4581,8 +4644,8 @@ and view coefficients, including empty cells after a bank has passed.
 When the overhead source is empty, skip the late cloud trace and the draw
 that reads it together. Retain the shared shadow and reflection updates.
 
-The `crossing` comparison starts a cabin launch underway in a prescribed
-bank of mist. At each world step the six buoyancy stations sample the
+The `crossing` comparison starts a cabin launch underway after five
+minutes of exchange with warm water. At each world step the six buoyancy stations sample the
 incident waves. The resulting body supplies pressure and foam to the
 lake and a sweep at the centre of its projected topsides to the weather.
 The weather supplies the lake wind. `crossing.control` withholds just

@@ -14,7 +14,11 @@ water and heat exchange with controls, wind shifts shared with the waves,
 two seeds over water, a moving observer and both views of the launch. Match
 submitted extinction bounds and wake counts to the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies).
 Check moving detail against the low Sun and away from it. Follow a
-moving cloud shadow through the bank during formation and clearing. Judge the
+moving cloud shadow through the bank during formation and clearing.
+Keep the comparison across days of wind travel. Look for an incoming
+front to clear the near bank before the far bank. Inspect which mist
+is visible on the reflected side of the water path.
+Judge the
 shoulders behind the boat at normal speed and retain the unstirred
 control. Measure play cadence and the separate costs of ground light,
 near density, air integration, clouds and water on Metal and Chrome.

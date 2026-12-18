@@ -39,6 +39,9 @@ pub struct AirWake {
     pub across: [f64; 2],
     /// Circulation displacement near the ground, metres.
     pub overturn: f64,
+    /// Integrated rate of replacement by outside air at the core.
+    /// Sum over overlapping wake sections before taking the exponential.
+    pub renewal: f64,
 }
 
 impl AirWake {
@@ -53,34 +56,41 @@ impl AirWake {
     /// or land. A deeply submerged motion cannot disturb the air.
     #[must_use]
     pub fn displacement(&self, point: [f64; 3], surface: f64) -> [f64; 3] {
+        self.disturb(point, surface).0
+    }
+
+    pub(crate) fn disturb(&self, point: [f64; 3], surface: f64) -> ([f64; 3], f64) {
         let h = (self.centre[1] - surface) / self.width;
         let y = (point[1] - surface) / self.width;
         let above = (self.centre[1] - surface) / self.radius;
         if above <= -1. || y < 0. {
-            return [0.; 3];
+            return ([0.; 3], 0.);
         }
         let x = (point[0] - self.centre[0]) / self.width;
         let z = (point[2] - self.centre[2]) / self.width;
         let down = self.overturn * (1. - smooth((h - 1.) * 0.5));
-        let direct = self.kernel(x, y - h, z, down);
+        let (direct, core) = self.kernel(x, y - h, z, down);
         if above >= 0. && h + y >= Self::SUPPORT {
-            return direct;
+            return (direct, core);
         }
-        let mirror = self.kernel(x, -y - h, z, down);
+        let (mirror, image) = self.kernel(x, -y - h, z, down);
         let contact = smooth(1. + above);
-        [
-            contact * (direct[0] + mirror[0]),
-            contact * (direct[1] - mirror[1]),
-            contact * (direct[2] + mirror[2]),
-        ]
+        (
+            [
+                contact * (direct[0] + mirror[0]),
+                contact * (direct[1] - mirror[1]),
+                contact * (direct[2] + mirror[2]),
+            ],
+            contact * (core + image),
+        )
     }
 
-    fn kernel(&self, x: f64, y: f64, z: f64, down: f64) -> [f64; 3] {
+    fn kernel(&self, x: f64, y: f64, z: f64, down: f64) -> ([f64; 3], f64) {
         let d = [x, y, z];
         let r2 = dot(d, d);
         let radius2 = Self::SUPPORT * Self::SUPPORT;
         if r2 >= radius2 {
-            return [0.; 3];
+            return ([0.; 3], 0.);
         }
         let shape = 1. - r2 / radius2;
         let f = shape.powi(4);
@@ -97,7 +107,7 @@ impl AirWake {
         v[0] += self.across[0] * side;
         v[2] += self.across[1] * side;
         v[1] -= down * (f + 2. * df * t * t);
-        v
+        (v, self.renewal * f)
     }
 }
 
@@ -141,7 +151,8 @@ impl Sample {
         // Core spreading under an effective eddy diffusivity (m²/s).
         // The extra turbulent diffusivity scales with length and speed.
         let diffusion = 0.008 + 0.020 * r * speed;
-        let width = ((0.70 * r).powi(2) + 4. * diffusion * age).sqrt();
+        let initial = 0.70 * r;
+        let width = (initial.powi(2) + 4. * diffusion * age).sqrt();
         let develops = -(-0.6 * age * speed / r).exp_m1();
         // 256/105 is the integral of (1 - (x/3)^2)^4 from -3 to 3.
         // Weight by arc length. Volume dilution costs two powers of
@@ -162,6 +173,10 @@ impl Sample {
                 .map(|v| v * weight * (0.56 + 0.90 * develops)),
             across: [-dz / cross, dx / cross],
             overturn: 1.25 * horizontal * weight * develops,
+            // Expansion from w0 to w entrains the fraction 1-(w0/w)².
+            // In log space these contributions add along a continuous
+            // line. Divide by the present width to normalize its kernel.
+            renewal: (4. * diffusion * age / initial.powi(2)).ln_1p() * weight * width / r.powi(2),
         }
     }
 

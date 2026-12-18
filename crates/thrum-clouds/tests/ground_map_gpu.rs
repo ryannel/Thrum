@@ -257,26 +257,61 @@ fn check_rolling_mist(
     })
     .expect("veer");
     lake.step_day(183, 2., 18., &config.fog).expect("mix");
-    let [still, wake, _, live] = [quiet, state, recovered, lake].map(|weather| {
-        field.upload(queue, &weather, weather.travel());
-        let values = probe.read(device, queue);
-        let mut worst = 0_f64;
-        for (&[x, y, z, _], &[_, _, _, sigma]) in points.iter().zip(&values) {
-            let cpu = config.fog.density(
-                &config.surface,
-                model,
-                [x, y, z].map(f64::from),
-                &weather,
-                Density::Full,
-            );
-            worst = worst.max((cpu - f64::from(sigma)).abs());
+    let mut plume = lake.clone();
+    for tick in 184..=303 {
+        let x = -60. + (tick as f64 - 243.) * 0.1;
+        for sky in [&mut plume, &mut lake] {
+            sky.step_day(tick, 1. / 60., 18., &config.fog)
+                .expect("flow");
         }
-        assert!(worst < 5e-6, "maximum rolling fog error {worst}");
-        values
-    });
+        plume
+            .stir_air(thrum_cloud_model::AirMotion {
+                id: 9,
+                from: [x - 0.1, 1.1, 0.],
+                to: [x, 1.1, 0.],
+                radius: 0.93,
+            })
+            .expect("stir");
+    }
+    // Even many days into the same wind, a metre-scale wisp and a
+    // passing body must retain their phase relative to the shore.
+    let mut dusk = lake.clone();
+    dusk.step_day(304, 43200., 18., &config.fog)
+        .expect("half a day");
+    let mut week = dusk.clone();
+    week.step_day(305, 6. * 86400., 18., &config.fog)
+        .expect("steady wind");
+    let [still, wake, _, live, swept, evening, late] =
+        [quiet, state, recovered, lake, plume, dusk, week].map(|weather| {
+            field.upload(queue, &weather, weather.travel());
+            let values = probe.read(device, queue);
+            let mut worst = 0_f64;
+            for (&[x, y, z, _], &[_, _, _, sigma]) in points.iter().zip(&values) {
+                let cpu = config.fog.density(
+                    &config.surface,
+                    model,
+                    [x, y, z].map(f64::from),
+                    &weather,
+                    Density::Full,
+                );
+                worst = worst.max((cpu - f64::from(sigma)).abs());
+            }
+            assert!(worst < 5e-6, "maximum rolling fog error {worst}");
+            values
+        });
     assert!(
-        live.iter().filter(|v| v[3] > 0.003).count() > 12,
+        [&live, &evening, &late].into_iter().all(|points| points
+            .iter()
+            .filter(|v| v[3] > 0.003)
+            .count()
+            > 12),
         "probe the live layer"
+    );
+    assert!(
+        live.iter()
+            .zip(swept)
+            .any(|(a, b)| (a[3] - b[3]).abs() > 1e-4),
+        "probe the stirred parcel"
     );
     let changes = still
         .iter()

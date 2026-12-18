@@ -765,16 +765,16 @@ pub(crate) fn weather_walk(
     site: Site,
     pass: crate::clouds::passage::Passage,
 ) -> Result<WeatherShore, Box<dyn Error>> {
+    weather_shore(site, pass, valley::Surface::Live)
+}
+
+pub(crate) fn weather_shore(
+    site: Site,
+    pass: crate::clouds::passage::Passage,
+    surface: valley::Surface,
+) -> Result<WeatherShore, Box<dyn Error>> {
     let (map, rating) = bed::prepare(site, None).map_err(|e| format!("{e:?}"))?;
-    from_map(
-        site,
-        true,
-        map,
-        rating,
-        valley::Surface::Live,
-        false,
-        Some(pass),
-    )
+    from_map(site, true, map, rating, surface, false, Some(pass))
 }
 
 fn from_map(

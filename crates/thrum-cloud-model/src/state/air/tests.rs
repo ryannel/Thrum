@@ -97,6 +97,7 @@ fn oblique_motion_has_a_continuous_return_flow() {
         drag: [0.3, 0.12, 0.4],
         across: [-0.8, 0.6],
         overturn: 1.0,
+        renewal: 0.7,
     };
     for point in [
         [0.45, 0.07, 0.85],
@@ -192,4 +193,26 @@ fn bounded_history_survives_turns_stops_and_capacity_pressure() {
         .expect("turn");
     assert_eq!(state.displaced_air_wakes(), 2);
     assert!(self::motion(&state, [0., 1., 0.])[1] > 0.);
+}
+
+#[test]
+fn spreading_replaces_the_core_without_counting_a_pass_again_per_tick() {
+    let renewal = |sky: &State, at| {
+        let rate = sky
+            .air_wakes()
+            .map(|wake| wake.disturb(at, 0.).1)
+            .sum::<f64>();
+        -(-rate).exp_m1()
+    };
+    let mut slow = pass(30, [0.; 2]);
+    let fast = pass(120, [0.; 2]);
+    let centre = [0., 0.64, 0.];
+    let stirred = renewal(&slow, centre);
+    assert!((0.3..0.95).contains(&stirred), "{stirred}");
+    assert!((stirred - renewal(&fast, centre)).abs() < 0.02);
+    assert!(renewal(&fast, [0., 0.64, 1.3]) < 0.7 * stirred);
+    assert_eq!(renewal(&fast, [0., 0.64, 4.]), 0.);
+    assert_eq!(renewal(&fast, [0., -0.01, 0.]), 0.);
+    slow.step(61, 12.).unwrap();
+    assert_eq!(renewal(&slow, centre), 0.);
 }

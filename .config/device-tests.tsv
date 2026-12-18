@@ -541,12 +541,15 @@ thrum-cloud-model	front::roll::tests::scud_mixes_across_the_interface_and_lifts_
 thrum-cloud-model	front::roll::tests::sloping_arc_has_one_long_axis_and_a_finite_mixing_width	cpu	workspace	crates/thrum-cloud-model/src/front/roll.rs
 thrum-cloud-model	ground::exchange::tests::a_long_night_and_morning_keep_the_same_energy_and_condensate_at_different_step_sizes	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::a_rejected_exchange_preserves_the_parcel_and_the_committed_tick	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::a_wake_evaporates_more_liquid_in_drier_air	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::condensation_and_evaporation_return_the_missing_vapour_and_latent_heat	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::rising_mist_spreads_the_same_water_over_a_deeper_layer	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::steam_forms_from_a_warm_surface_and_drifts_away_under_drier_air	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::the_cold_pool_needs_a_clear_calm_night_and_evaporates_after_sunrise	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::the_shear_keeps_its_history_when_the_wind_veers_and_the_view_changes	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	state::air::tests::bounded_history_survives_turns_stops_and_capacity_pressure	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::oblique_motion_has_a_continuous_return_flow	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
+thrum-cloud-model	state::air::tests::spreading_replaces_the_core_without_counting_a_pass_again_per_tick	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::still_air_and_a_body_drifting_with_the_air_leave_no_wake	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::the_middle_entrains_air_from_above_and_the_sides_rise	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::transport_is_air_relative_with_or_without_frame_publication	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
@@ -598,6 +601,7 @@ thrum-cloud-model::it	front::wind_turns_a_rising_head_more_than_its_attached_fee
 thrum-cloud-model::it	ground_absent::absent_and_zero_are_bit_identical_for_cells_deck_and_placed	cpu	workspace	crates/thrum-cloud-model/tests/ground_absent.rs
 thrum-cloud-model::it	ground_day::invalid_day_and_targets_preserve_state	cpu	workspace	crates/thrum-cloud-model/tests/ground_day.rs
 thrum-cloud-model::it	ground_day::radiative_day_is_deterministic_suppressed_and_tick_continuous	cpu	workspace	crates/thrum-cloud-model/tests/ground_day.rs
+thrum-cloud-model::it	ground_day::the_rolling_layer_accounts_for_the_water_in_its_contact_layer	cpu	workspace	crates/thrum-cloud-model/tests/ground_day.rs
 thrum-cloud-model::it	ground_place::air_field_shapes_the_top_without_raising_the_column_bound	cpu	workspace	crates/thrum-cloud-model/tests/ground_place.rs
 thrum-cloud-model::it	ground_place::the_rolling_layer_is_carried_and_heated_with_the_weather	cpu	workspace	crates/thrum-cloud-model/tests/ground_place.rs
 thrum-cloud-model::it	ground_place::world_factors_stay_at_the_shore_while_banks_travel	cpu	workspace	crates/thrum-cloud-model/tests/ground_place.rs

@@ -98,3 +98,66 @@ fn invalid_day_and_targets_preserve_state() {
     );
     assert_eq!(s, before);
 }
+
+#[test]
+fn the_rolling_layer_accounts_for_the_water_in_its_contact_layer() {
+    use thrum_cloud_model::{Density, Fog, MistSurface, Sounding};
+    let row = Fog {
+        depth: 6.,
+        softness: 0.6,
+        liquid_water: 0.0007,
+        noise: 1.,
+        noise_scale: 4.,
+        radiative: true,
+        ..ground_support::row()
+    };
+    let ground = ground_support::table(vec![row])
+        .with_rolling_mist(0.)
+        .unwrap();
+    let surface = ground_support::flat(0.);
+    let incoming = Sounding {
+        temperature: 4.,
+        dew_point: 3.85,
+        lapse_rate: 6.,
+        cap: 1200.,
+        shear: [0.; 2],
+    };
+    for (boundary, seconds) in [
+        (MistSurface::Water(20.), 160.),
+        (MistSurface::Ground(6.), 45000.),
+    ] {
+        let mut p = support::parameters(0., 0.);
+        p.wind = [-0.8, 0.6];
+        let mut s = State::new(p, 2., 0).unwrap();
+        s.ground_mut()
+            .set_surface_air(&ground, 0, incoming, boundary, 120.)
+            .unwrap();
+        s.step_day(1, seconds, -12., &ground).unwrap();
+        let supply = s.ground().surface_air(0).unwrap().liquid_water;
+        assert!(supply > 0. && supply < row.liquid_water);
+        // No pooling or shore losses. Integrate the *rendered* extinction
+        // over separated columns and convert m^-1 back to kilograms.
+        let mut column = 0.;
+        let dz = row.depth / 16.;
+        for seed in 1..=4 {
+            let field = support::field(seed, 0.);
+            for i in 0..20 {
+                for j in 0..20 {
+                    let x = 17. * f64::from(i) - 112.;
+                    let z = 19. * f64::from(j) - 127.;
+                    for k in 0..16 {
+                        let p = [x, dz * (f64::from(k) + 0.5), z];
+                        let e = ground.density(&surface, &field, p, &s, Density::Full);
+                        let bound = ground.density(&surface, &field, p, &s, Density::Uneroded);
+                        assert!((0. ..=bound).contains(&e));
+                        column += dz * e * (2000. * row.droplet_radius / 3.);
+                    }
+                }
+            }
+        }
+        let measured = column / (4. * 20. * 20.);
+        let expected = supply * row.depth / 4.;
+        let ratio = measured / expected;
+        assert!((0.85..1.15).contains(&ratio), "{boundary:?} {ratio}");
+    }
+}

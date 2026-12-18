@@ -434,7 +434,7 @@ impl Ground {
         }
         let air = state.to_air(world);
         let r = &self.rows[i];
-        let amount = state.ground().amount(i, r.radiative);
+        let [amount, peak] = state.ground().envelope(i, r.radiative);
         if amount == 0.0 {
             return 0.0;
         }
@@ -471,10 +471,12 @@ impl Ground {
         } else {
             1.0
         };
-        let noise = if matches!(fidelity, Density::Uneroded) || r.noise == 0. {
+        let parcel = state.ground().surface_air(i);
+        let noise = if matches!(fidelity, Density::Uneroded) || (r.noise == 0. && parcel.is_none())
+        {
             1.0
         } else if let Some(turns) = self.turnover(i, state) {
-            let wet = rolling::condensed(
+            rolling::condensed(
                 field,
                 state,
                 point,
@@ -484,10 +486,10 @@ impl Ground {
                 self.noise_stretch.map(|v| v * r.noise_scale),
                 amount,
                 turns,
-                state.ground().surface_air(i),
+                parcel,
                 fidelity,
-            );
-            1.0 - r.noise + r.noise * wet
+                r,
+            )
         } else {
             let noise_value = if matches!(fidelity, Density::Coarse) {
                 0.5
@@ -496,9 +498,8 @@ impl Ground {
             };
             1.0 - r.noise + r.noise * smooth((noise_value - (1.0 - amount)) / 0.2)
         };
-        // Multiplying by amount makes zero absent even in deep hollows and
-        // keeps the uneroded row a bound on both eroded fidelities.
-        r.extinction() * amount * affinity * extent * noise * smooth((top - point[1]) / r.softness)
+        // The uneroded profile bounds both eroded fidelities.
+        r.extinction() * peak * affinity * extent * noise * smooth((top - point[1]) / r.softness)
     }
 }
 
@@ -584,15 +585,22 @@ impl GroundState {
         Ok(())
     }
 
-    /// Current row amount; missing controls are absent.
+    /// Fraction of row depth in use. Missing controls are absent.
     pub fn amount(&self, row: usize, radiative: bool) -> f64 {
-        if radiative && self.authored_mist {
+        self.envelope(row, radiative)[0]
+    }
+
+    /// Fractions of the row's depth and peak liquid concentration.
+    /// Their product tracks supply while the air lifts or settles.
+    #[must_use]
+    pub fn envelope(&self, row: usize, radiative: bool) -> [f64; 2] {
+        let amount = if radiative && self.authored_mist {
             // The authored selection supplies low mist at sunset. Continuous
             // radiative cooling can deepen it, without turning a clear target into fog.
             self.amounts.get(row).copied().unwrap_or(0.0) * (0.57 + 0.43 * self.cooling)
         } else if radiative && self.radiative_day {
             if let Some(layer) = self.exchange(row) {
-                return layer.amount;
+                return layer.envelope;
             }
             // Even saturated air needs finite cooling to condense. Warming
             // approaches zero asymptotically, so a zero threshold would leave
@@ -600,8 +608,10 @@ impl GroundState {
             smooth((self.cooling + 0.5 * self.moisture - 1.0) / 0.5)
         } else {
             self.amounts.get(row).copied().unwrap_or(0.0)
-        }
+        };
+        [amount; 2]
     }
+
     /// Whether the radiative response is enabled for rows marked radiative.
     pub fn radiative_day(&self) -> bool {
         self.radiative_day

@@ -68,7 +68,7 @@ fn ground_light(point: vec3<f32>, ray: vec3<f32>, true_sun: vec3<f32>,
         let first = mix(ground_phase[row].phase[lo], ground_phase[row].phase[lo+1u], phase_index-f32(lo));
         let phases = vec3(first, cloud_hg_phase(angle, droplet.w * droplet.z), 1.0);
         var beam = 0.0;
-        if fog.mixing.w > 0.0 {
+        if fog.rolling.y == 2.0 {
             let gain = mist_collision(local.yz, droplet.y);
             beam = exp(-droplet.y * depths.x) * (first + phases.y * gain);
         } else {

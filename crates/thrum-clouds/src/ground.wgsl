@@ -16,11 +16,15 @@ struct GroundFrame {
 struct GroundRow {
     shape: vec4<f32>,  // depth, depression, softness, pooling
     bank: vec4<f32>,   // air centre and radii
-    optics: vec4<f32>, // extinction, amount, noise share, inverse scale
+    optics: vec4<f32>, // peak extinction, depth fraction, noise share, inverse scale
     affinity: vec2<u32>,
     noise_stretch: vec2<f32>,
-    rolling: vec4<f32>, // layer turnovers, rolling profile, moving solids, reserved
-    mixing: vec4<f32>, // shear displacement XZ, convective energy fraction, live exchange
+    rolling: vec4<f32>,  // turns, mode (0 still, 1 prescribed, 2 live), active clearing fraction, linear term
+    mixing: vec4<f32>,   // shear XZ, convective share, quadratic term
+    cells: vec4<i32>,    // hundreds and units in X then Z
+    cycles: vec2<i32>,   // hundreds and units of turnover
+    offset: vec2<f32>,   // fractional cells in XZ
+    scale: vec4<f32>,    // inverse spatial scales, leading and trailing parts
 }
 
 fn ground_cubic(t: f32) -> f32 {
@@ -50,8 +54,23 @@ fn ground_random(cell: vec3<i32>) -> f32 {
     return f32(x ^ (x >> 15u)) / 4294967296.0;
 }
 
-fn ground_noise(at: vec3<f32>) -> f32 {
-    let cell = vec3<i32>(floor(at));
+fn ground_noise(at:vec3<f32>) -> f32 {
+    return ground_sample(at,vec3<i32>(0));
+}
+
+// Advected coordinates are (hundreds, units) of whole cells. Each
+// frequency is a multiple of 1/100. Multiply the two parts by the
+// integer numerator in the caller, carrying only the units into
+// the local signal. The large part wraps like the CPU lattice hash.
+fn mist_noise(x:vec2<i32>, y:vec2<i32>, z:vec2<i32>, offset:vec3<f32>)->f32 {
+    let small = vec3(x.y,y.y,z.y);
+    let carry = small / vec3<i32>(100);
+    let frac = vec3<f32>(small - carry*100)*0.01;
+    return ground_sample(frac + offset,vec3(x.x,y.x,z.x) + carry);
+}
+
+fn ground_sample(at: vec3<f32>, origin:vec3<i32>) -> f32 {
+    let cell = vec3<i32>(floor(at))+origin;
     let f = smoothstep(vec3(0.0), vec3(1.0), fract(at));
     var value = 0.0;
     for (var x = 0; x <= 1; x++) {
@@ -91,7 +110,7 @@ fn ground_row(point: vec3<f32>, surface: vec3<f32>, row: GroundRow, coarse: bool
     let uv = 2.0 * abs(air - row.bank.xy) / row.bank.zw - 1.0;
     let extent = select(1.0, (1.0 - ground_cubic(uv.x)) * (1.0 - ground_cubic(uv.y)),
                         row.affinity.y != 0u);
-    let peak = row.optics.x * amount * mask * extent;
+    let peak = row.optics.x * mask * extent;
     if peak == 0.0 { return vec3(0.0); }
     if ground_frame.top_variation > 0.0 {
         var crest = 0.5;
@@ -103,17 +122,17 @@ fn ground_row(point: vec3<f32>, surface: vec3<f32>, row: GroundRow, coarse: bool
         if point.y >= top { return vec3(0.0); }
     }
     var condensed = 1.0;
-    if row.rolling.y > 0.0 && row.optics.z > 0.0 {
-        condensed = mist_condensed(vec3(air.x,point.y,air.y), surface.x, top-surface.x, row, coarse);
+    if row.rolling.y > 0.0 && (row.optics.z > 0.0 || row.rolling.y == 2.0) {
+        condensed = mist_condensed(point,surface.x,top-surface.x,row,coarse);
     } else {
         var noise = 0.5;
         if !coarse && row.optics.z > 0.0 {
             noise = ground_noise(vec3(air.x / row.noise_stretch.x, point.y, air.y / row.noise_stretch.y) * row.optics.w
                                  + vec3(0.0, 0.0, ground_frame.time / 1000.0));
         }
-        condensed = ground_cubic((noise - (1.0 - amount)) / 0.2);
+        condensed = mix(1.0, ground_cubic((noise - (1.0 - amount)) / 0.2), row.optics.z);
     }
-    let eroded = peak * mix(1.0, condensed, row.optics.z);
+    let eroded = peak * condensed;
     let above = top - point.y;
     let upper = ground_profile_integral(above, row.shape.z);
     let whole = ground_profile_integral(top - surface.x, row.shape.z);

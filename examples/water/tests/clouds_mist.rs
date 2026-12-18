@@ -21,8 +21,7 @@ fn samples(draw: &Fixture, texture: &wgpu::Texture, channel: usize) -> Vec<f32> 
         .collect()
 }
 
-pub(super) fn check(gpu: &thrum_test_support::Gpu) {
-    let device = crate::support::device(&gpu.fresh_adapter());
+pub(super) fn check(device: &super::Device) {
     let [still, stirred] = ["crossing.control", "crossing"].map(|name| {
         let take = name.parse::<Passage>().expect("lake passage");
         let scene = take.build(true).expect("mist over lake");

@@ -13,6 +13,18 @@ pub struct Survey {
 }
 
 impl Passage {
+    /// Keep the surveyed coastline, moving sky, terrain and trees for
+    /// silhouette tests. Omit the water draw below the horizon.
+    ///
+    /// # Errors
+    /// Returns an error outside the coastal reference or if preparation fails.
+    pub fn skyline(self) -> Result<super::Scene, Box<dyn Error>> {
+        if !self.coastal_reference() {
+            return Err("skyline measurements need the coastal reference".into());
+        }
+        self.outdoor_scene(true, crate::shore::valley::Surface::Off)
+    }
+
     pub(crate) fn elapsed(self, tick: u64, alpha: f32) -> f64 {
         if self.walking() {
             ((tick as f64 + f64::from(alpha) - 1.0) / 60.0).clamp(0., 20.)

@@ -6,16 +6,11 @@ use thrum_app::sky::ContentStatus;
 use thrum_render::{runtime::CaptureLimits, synthetic::CaptureSource};
 use water_scene::clouds::passage::{Passage, Survey};
 
-type Device = (
-    wgpu::Device,
-    wgpu::Queue,
-    thrum_render::capabilities::DeviceCapabilities,
-);
+use super::Device;
 
-pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
+pub(super) fn check_ground_light(device: &Device) {
     // Each column gets a fresh scene. All readbacks complete on the
     // same device before the next pair of landmarks is submitted.
-    let device = crate::support::device(&gpu.fresh_adapter());
     // These probes bracket the upper lens on a single ray.
     // The lower one sits in clear air between the two profiles.
     for (name, lit) in [("ridge.at900", true), ("ridge.layers.at900", false)] {
@@ -24,7 +19,7 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
         let sun = survey.sky(0, 0.).toward_sun();
         let centre = [6450., 5250., -1680.];
         let sites = [-1050., 1500.].map(|d| std::array::from_fn(|i| centre[i] + d * sun[i]));
-        let [below, above] = observe(&device, &survey, sites);
+        let [below, above] = observe(device, &survey, sites);
         assert!(above > 0.95, "{name} above {above}");
         assert!(
             if lit { below > 0.95 } else { below < 0.08 },
@@ -85,7 +80,7 @@ pub(super) fn check_ground_light(gpu: &thrum_test_support::Gpu) {
                 .sum();
             (-tau).exp()
         });
-        let measured = observe(&device, &survey, [near, far]);
+        let measured = observe(device, &survey, [near, far]);
         for (reference, light) in expected.into_iter().zip(measured) {
             assert!(
                 (reference - light).abs() < tolerance,

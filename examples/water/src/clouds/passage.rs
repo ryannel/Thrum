@@ -585,8 +585,16 @@ impl Passage {
         if self.local_mist() {
             return self.mist_scene(enabled);
         }
+        self.outdoor_scene(enabled, crate::shore::valley::Surface::Live)
+    }
+
+    fn outdoor_scene(
+        self,
+        enabled: bool,
+        surface: crate::shore::valley::Surface,
+    ) -> Result<Scene, Box<dyn Error>> {
         let (game, report) = if let Some(site) = self.site() {
-            let shore = crate::shore::weather_walk(site, self)?.survey;
+            let shore = crate::shore::weather_shore(site, self, surface)?.survey;
             (shore.game, shore.report)
         } else {
             (pass::game(self)?, crate::SharedReport::default())

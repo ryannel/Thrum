@@ -74,6 +74,10 @@ struct GroundRow {
     noise_stretch: [f32; 2],
     rolling: [f32; 4],
     mixing: [f32; 4],
+    cells: [i32; 4],
+    cycles: [i32; 2],
+    offset: [f32; 2],
+    scale: [f32; 4],
 }
 
 #[expect(
@@ -86,12 +90,7 @@ impl GroundRow {
             shape: [row.depth, row.depression, row.softness, row.pooling].map(|value| value as f32),
             bank: [row.centre[0], row.centre[1], row.radius[0], row.radius[1]]
                 .map(|value| value as f32),
-            optics: [
-                row.extinction() as f32,
-                0.0,
-                row.noise as f32,
-                row.noise_scale.recip() as f32,
-            ],
+            optics: [0.0, 0.0, row.noise as f32, row.noise_scale.recip() as f32],
             affinity: [
                 match row.affinity {
                     Affinity::Any => 0,
@@ -103,7 +102,38 @@ impl GroundRow {
             noise_stretch: stretch.map(|value| value as f32),
             rolling: [0.; 4],
             mixing: [0.; 4],
+            cells: [0; 4],
+            cycles: [0; 2],
+            offset: [0.; 2],
+            scale: [0.; 4],
         }
+    }
+
+    // Work in the same frame as the f64 sampler even late in a
+    // long-running world. Keep an even number of whole cells for
+    // the two-cell period of each roll. Lattice addressing wraps
+    // at 32 bits. See mist_noise in the shader.
+    fn anchor(&mut self, travel: [f64; 2], size: [f64; 2], turns: f64) -> f32 {
+        let split = |v: f64| {
+            let pair = (0.5 * v).round() * 2.;
+            let cell = pair as i64;
+            (
+                [cell.div_euclid(100) as i32, cell.rem_euclid(100) as i32],
+                (v - pair) as f32,
+            )
+        };
+        for axis in 0..2 {
+            let inverse = size[axis].recip();
+            let leading = inverse as f32;
+            self.scale[axis] = leading;
+            self.scale[2 + axis] = (inverse - f64::from(leading)) as f32;
+            let (base, local) = split(-travel[axis] * inverse);
+            self.cells[axis * 2..axis * 2 + 2].copy_from_slice(&base);
+            self.offset[axis] = local;
+        }
+        let (base, local) = split(turns);
+        self.cycles = base;
+        local
     }
 }
 
@@ -287,19 +317,32 @@ impl GroundField {
         self.parameters.time = self.fog.noise_time(state.time()) as f32;
         let mut disturbed = false;
         for (index, (gpu, row)) in self.table.iter_mut().zip(self.fog.rows()).enumerate() {
-            gpu.optics[1] = state.ground().amount(index, row.radiative) as f32;
+            let [depth, peak] = state.ground().envelope(index, row.radiative);
+            gpu.optics[0] = row.extinction() as f32 * peak as f32;
+            gpu.optics[1] = depth as f32;
             if let Some(turns) = self.fog.turnover(index, state) {
+                let size = self.fog.noise_stretch().map(|v| v * row.noise_scale);
+                let phase = gpu.anchor(travel, size, turns);
                 let active = gpu.optics[1] > 0. && row.noise > 0. && state.air_wakes().len() > 0;
                 disturbed |= active;
-                gpu.mixing = state.ground().surface_air(index).map_or([0.; 4], |sample| {
-                    [
+                if let Some(sample) = state.ground().surface_air(index) {
+                    let [a, b] = sample.dilution_curve;
+                    let clear = if active {
+                        sample.clearing_fraction as f32
+                    } else {
+                        0.
+                    };
+                    gpu.rolling = [phase, 2., clear, a as f32];
+                    gpu.mixing = [
                         sample.shear[0] as f32,
                         sample.shear[1] as f32,
                         sample.convective as f32,
-                        1.,
-                    ]
-                });
-                gpu.rolling = [turns as f32, 1., f32::from(u8::from(active)), 0.];
+                        b as f32,
+                    ];
+                } else {
+                    gpu.rolling = [phase, 1., f32::from(u8::from(active)), 0.];
+                    gpu.mixing = [0.; 4];
+                }
             }
         }
         self.parameters.has_active_rows =
@@ -307,7 +350,7 @@ impl GroundField {
         // When the air is undisturbed the table disables all wake reads.
         // Leave the inactive tail of the uniform in place.
         let size = if disturbed {
-            self.parameters.air.fill(state);
+            self.parameters.air.fill(state, travel);
             size_of::<GroundFrame>()
         } else {
             std::mem::offset_of!(GroundFrame, air)
@@ -340,11 +383,7 @@ impl GroundField {
     /// Sum of envelope peaks in 1/m and count of active wake samples.
     /// Read the actual table compiled for the current upload.
     pub(crate) fn work(&self, state: &State) -> (f32, usize) {
-        let peak = self
-            .table
-            .iter()
-            .map(|row| row.optics[0] * row.optics[1])
-            .sum();
+        let peak = self.table.iter().map(|row| row.optics[0]).sum();
         let stirring = self.table.iter().any(|row| row.rolling[2] > 0.);
         (peak, if stirring { state.air_wakes().len() } else { 0 })
     }
@@ -596,7 +635,7 @@ mod tests {
                 ),
                 thrum_test_support::record!(Wake as "MistWake",centre_radius,drag_inverse,circulation),
                 thrum_test_support::record!(AirGrid as "MistGrid",origin_scale,masks,wakes),
-                thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch,rolling,mixing),
+                thrum_test_support::record!(GroundRow as "GroundRow", shape, bank, optics, affinity, noise_stretch,rolling,mixing,cells,cycles,offset,scale),
             ],
         );
     }

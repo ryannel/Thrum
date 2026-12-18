@@ -211,7 +211,7 @@ fn mist(
     target: [f64; 3],
 ) -> Value {
     let air = state.ground().surface_air(0).expect("lake boundary layer");
-    let amount = state.ground().amount(0, true);
+    let [amount, peak] = state.ground().envelope(0, true);
     let from = glam::DVec3::from(eye);
     let dir = (glam::DVec3::from(target) - from).normalize_or_zero();
     let mut tau = 0.;
@@ -232,7 +232,7 @@ fn mist(
         "vertical_shear_m":air.shear,"convective_share":air.convective,
         "liquid_g_m3":1000.*air.liquid_water,"sensible_w_m2":air.sensible_flux,
         "cooling":state.ground().cooling(),"amount":amount,"turns":ground.fog.turnover(0,state),
-        "peak_m_inv":amount*ground.fog.rows()[0].extinction(),
+        "peak_m_inv":peak*ground.fog.rows()[0].extinction(),
         "tau_50m":tau,"air_wakes":count,"evicted":state.displaced_air_wakes(),
         "uploaded_wakes":if amount>0. { count } else { 0 }
     })

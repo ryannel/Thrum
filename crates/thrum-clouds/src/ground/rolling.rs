@@ -43,19 +43,22 @@ impl AirGrid {
         clippy::cast_sign_loss,
         reason = "bounded local wake parameters and tile coordinates clamped to the grid"
     )]
-    pub(super) fn fill(&mut self, state: &State) {
+    pub(super) fn fill(&mut self, state: &State, travel: [f64; 2]) {
         let n = state.air_wakes().len();
         let mut lo = [f32::INFINITY; 2];
         let mut hi = [f32::NEG_INFINITY; 2];
         for (target, sample) in self.wakes.iter_mut().zip(state.air_wakes()) {
-            let [x, y, z] = sample.centre.map(|v| v as f32);
+            // The body and its wake remain in world metres even when
+            // the wind has carried the air frame hundreds of kilometres.
+            let [u, y, v] = sample.centre;
+            let [x, y, z] = [u + travel[0], y, v + travel[1]].map(|value| value as f32);
             let [a, b, c] = sample.drag.map(|v| v as f32);
             let [u, v] = sample.across.map(|v| v as f32);
             let span = sample.width as f32 * AirWake::SUPPORT as f32;
             *target = Wake {
                 centre_radius: [x, y, z, sample.radius as f32],
                 drag_inverse: [a, b, c, sample.width.recip() as f32],
-                circulation: [u, v, sample.overturn as f32, span],
+                circulation: [u, v, sample.overturn as f32, sample.renewal as f32],
             };
             for (i, p) in [x, z].into_iter().enumerate() {
                 lo[i] = lo[i].min(p - span);
@@ -66,7 +69,7 @@ impl AirGrid {
         self.origin_scale = [lo[0], lo[1], scale[0], scale[1]];
         self.masks.fill([0; 4]);
         for (i, wake) in self.wakes[..n].iter().enumerate() {
-            let span = wake.circulation[3];
+            let span = AirWake::SUPPORT as f32 / wake.drag_inverse[3];
             let [x, _, z, _] = wake.centre_radius;
             let tile = |a: usize, p: f32| (((p - lo[a]) * scale[a]) as usize).min(SIDE - 1);
             for row in tile(1, z - span)..=tile(1, z + span) {
