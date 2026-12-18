@@ -15,7 +15,7 @@ behind TRANSPORT's A0 relay (`sdk_invite_relay_host.py`).
 Builds run before any lock; the live part re-runs this script under the locks it needs.
 """
 import argparse
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 import http.server
 import json
 import os
@@ -313,6 +313,8 @@ class Browser:
 
 
 def mac_window(stack, state, log, folder, env):
+    if folder.exists():
+        shutil.rmtree(folder)
     folder.mkdir()
     (folder / "slots").mkdir()
     witness = folder / "pid.txt"
@@ -345,6 +347,20 @@ def mac_rows(folder):
         if row and row.get("match"):
             rows[row["match"]["commit_tick"]] = row["match"]
     return rows
+
+
+def mac_timeline(folder, output, name):
+    """Each change of the Mac window's lobby text or roster, for a run that went wrong."""
+    rows = sorted(((row["commit_tick"], row) for file in folder.glob("trace.world-*.json")
+                   if (row := read_json(file))), key=lambda pair: pair[0])
+    changes, previous = [], None
+    for tick, row in rows:
+        match = row.get("match") or {}
+        key_ = (tuple(row.get("ui_text", [])[:6]), json.dumps(match.get("roster")), match.get("local_seat"))
+        if key_ != previous:
+            changes.append({"tick": tick, "ui_text": row.get("ui_text"), "match": match})
+            previous = key_
+    (output / f"{name}-timeline.json").write_text(json.dumps(changes[:400], indent=2) + "\n")
 
 
 def host_rows(trace):
@@ -421,6 +437,7 @@ def three_target_relay(state, output):
         window_env = lease_build.guard(background_launch.with_lease(env), builds)
         wake_display(output / "window.log")
         mac_folder = work / "mac-window"
+        stack.callback(mac_timeline, mac_folder, output, "mac-window")
         mac = mac_window(stack, state, output / "mac-window.log", mac_folder, window_env)
         lobby_picture(mac_folder, mac, output, "mac-fresh-lobby", "Host", "Join")
         (mac_folder / "trace.request").write_text("trace")
@@ -634,8 +651,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("three-target-relay", "lobby-and-busy"))
     parser.add_argument("--live", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--keep", action="store_true", help="keep the work folder in the temporary directory")
+    parser.add_argument("--again", type=Path, help="run the live part again on a kept work folder")
     args = parser.parse_args()
     output = EVIDENCE / args.mode
+    if args.again:
+        command = lock("chrome", [sys.executable, __file__, args.mode, "--live", args.again])
+        if args.mode == "three-target-relay":
+            command = lock("simulator", command)
+        return subprocess.run(command, cwd=ROOT).returncode
     if args.live:
         state = json.loads((args.live / "state.json").read_text())
         result = {"three-target-relay": three_target_relay, "lobby-and-busy": lobby_and_busy}[args.mode](state, output)
@@ -644,8 +668,12 @@ def main():
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
-    with tempfile.TemporaryDirectory(prefix="thrum-wp26-") as work:
+    keep = Path(tempfile.gettempdir()) / f"thrum-wp26-{args.mode}"
+    if args.keep and keep.exists():
+        shutil.rmtree(keep)
+    with (nullcontext(str(keep)) if args.keep else tempfile.TemporaryDirectory(prefix="thrum-wp26-")) as work:
         work = Path(work)
+        work.mkdir(exist_ok=True)
         assert not work.resolve().is_relative_to(ROOT), "the game must be outside the engine checkout"
         prepare(args.mode, work, output)
         live = [sys.executable, __file__, args.mode, "--live", work]
