@@ -100,3 +100,13 @@
 - 2026-12-18 WP3.3 documented exclusion: Chrome's 65,536 ns timestamp quantum can put a batch's first pass on the
   previous submission's last counter. The engine refuses it as `Repeated`, with no governor credit. Probable: WP2's
   duplicate. The check admits at most 2% of these. Verified: one such refusal in the passing run at 52d4f0384.
+
+- 2026-12-19 WP3 review fixes. Verified in Chrome 159 (Apple `metal-3`): across command buffers the resolved timestamps
+  can jump about 59 s back, then climb in ~8.4 s steps. A cross-batch counter floor latched ahead and refused batches for
+  about a minute. Frame hosts now refuse a pair only when it exactly replays the same query slot's previous value or
+  exactly matches another in-flight batch; within a batch, order is still checked. Suspected, not verified: Dawn's
+  timestamp conversion. This supersedes the 18 Dec exclusion note: the floor refusals are gone, and the check now admits
+  only exact cross-batch duplicates, up to 2%.
+- 2026-12-19 WP3: a contribution that culls casters for each Sun layer (cooked foliage, impostors) left reserved pairs
+  unwritten. `SceneContribution::main_shadow_drew` (new, defaulting to bounds) reports the actual draws, and the recorder
+  voids the pair, which is then listed as cleared. `thrum-asset-gpu` implements it. GAME-SDK and CONTENT-LOOP owners: note this.

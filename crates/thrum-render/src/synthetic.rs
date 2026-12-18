@@ -835,11 +835,12 @@ impl SceneContext<'_> {
             .contribution
             .as_deref()
             .is_some_and(|contribution| contribution.shadow_bounds().is_some());
-        let draws = (contribution.is_some() && contributes)
-            || casters
-                .draws
-                .iter()
-                .any(|draw| shadow::caster_command(draw, culled).is_some());
+        let synthetic = casters
+            .draws
+            .iter()
+            .any(|draw| shadow::caster_command(draw, culled).is_some());
+        let draws = (contribution.is_some() && contributes) || synthetic;
+        let reserved = draws && self.timings.is_some();
         let timings = match self.timings.as_deref_mut() {
             Some(timings) if !draws => {
                 timings.record_cleared_pass(self.generation, &pass.name, pass.timing)?;
@@ -862,7 +863,20 @@ impl SceneContext<'_> {
                 .ok_or(RenderError::GraphPassMismatch)?,
             timings,
             contribution,
-        )
+        )?;
+        // A contribution may cull a layer it overlaps; the pass then received no
+        // draw, and its reserved pair is never read.
+        if reserved
+            && !synthetic
+            && !self
+                .contribution
+                .as_deref()
+                .is_some_and(SceneContribution::main_shadow_drew)
+            && let Some(timings) = self.timings.as_deref_mut()
+        {
+            timings.void_last_pass(self.generation, &pass.name)?;
+        }
+        Ok(())
     }
 
     fn opaque(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {

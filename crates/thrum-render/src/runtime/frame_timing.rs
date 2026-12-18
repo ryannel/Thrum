@@ -184,8 +184,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.frame_counters.reset();
     }
 
-    pub(super) fn track_frame_counters(&mut self, slot_index: usize, order: u64) {
-        let mut oldest_floor: Option<u64> = None;
+    pub(super) fn track_frame_counters(&mut self, order: u64) {
+        let mut oldest_pending: Option<u64> = None;
         let mut pending_capacity = 0;
         for (frame, batch) in self
             .slots
@@ -195,15 +195,12 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         {
             pending_capacity += batch.queries.capacity() as usize;
             if frame.submission_order != order {
-                oldest_floor = Some(
-                    oldest_floor
-                        .map_or(batch.counter_floor, |floor| floor.min(batch.counter_floor)),
-                );
+                oldest_pending = Some(oldest_pending.map_or(frame.submission_order, |oldest| {
+                    oldest.min(frame.submission_order)
+                }));
             }
         }
-        self.slots[slot_index].timing.counter_floor =
-            self.frame_counters
-                .submit(order, oldest_floor, pending_capacity);
+        self.frame_counters.submit(oldest_pending, pending_capacity);
     }
 
     pub(super) fn collect_frame_timings(&mut self) {
@@ -255,7 +252,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     &mut slot.timing_records,
                     sample,
                     &mut self.timing_stats,
-                    &mut self.frame_counters,
+                    (&mut self.frame_counters, &mut slot.resolved_counters),
                 )
             {
                 break;
@@ -266,8 +263,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 refused_pair.as_mut(),
                 self.frame_counters.last_repeat.take(),
             ) {
-                // A pair repeated from an earlier submission: in place of the
-                // floor, the first repeated pass, how many of the batch's
+                // A pair repeated from an earlier submission: the first repeated pass, how many of the batch's
                 // pairs repeated, and the earlier submission.
                 let counters = &self.frame_counters;
                 pair[2] = (u64::from(index) << 48)
@@ -324,6 +320,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     ),
                     refused_pair,
                     refused_pass,
+                    counters: sample.gpu_pass_ns.as_ref().and(self.frame_counters.span),
                     draw_counts: sample.camera_culling.is_some(),
                 });
             }
@@ -396,10 +393,6 @@ impl FrameSlot {
             std::mem::swap(&mut self.timing.layout, &mut deferred.batch.layout);
             std::mem::swap(&mut self.timing.metadata, &mut deferred.batch.metadata);
             std::mem::swap(&mut self.timing.readback, &mut deferred.batch.readback);
-            std::mem::swap(
-                &mut self.timing.counter_floor,
-                &mut deferred.batch.counter_floor,
-            );
             std::mem::swap(
                 &mut self.timing.refused_pair,
                 &mut deferred.batch.refused_pair,
@@ -554,7 +547,7 @@ impl FrameTimingBatch {
         records: &mut TimingRecords,
         sample: &mut FrameSample,
         stats: &mut TimingStats,
-        counters: &mut FrameCounters,
+        counters: (&mut FrameCounters, &mut [[u64; 2]]),
     ) -> bool {
         match self.collect_timing(generation, target, records, sample, stats, counters) {
             Ok(ready) => ready,
@@ -576,7 +569,7 @@ impl FrameTimingBatch {
     ) -> TimingRefusal {
         let reason = match error {
             TimingError::InvalidTimestamp { reason, start, end } => {
-                self.refused_pair = Some([start, end, self.counter_floor]);
+                self.refused_pair = Some([start, end, 0]);
                 self.refused_pass = self.queries.take_refused_pass();
                 reason
             }
@@ -605,15 +598,15 @@ impl FrameTimingBatch {
         records: &mut TimingRecords,
         sample: &mut FrameSample,
         stats: &mut TimingStats,
-        counters: &mut FrameCounters,
+        (frame_counters, resolved): (&mut FrameCounters, &mut [[u64; 2]]),
     ) -> Result<bool, TimingError> {
         let frame = self.queries.pending_frame();
         if self
             .queries
             .collect_in_submission_order(
                 generation,
-                counters,
-                self.counter_floor,
+                frame_counters,
+                resolved,
                 sample.submission_order,
             )?
             .is_none()

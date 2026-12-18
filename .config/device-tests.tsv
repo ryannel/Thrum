@@ -4020,6 +4020,10 @@ thrum-render	synthetic::frame_stats::tests::shadow_timing_feedback::a_layout_cha
 thrum-render	synthetic::frame_stats::tests::shadow_timing_feedback::missing_duplicated_or_misplaced_pairs_cannot_supply_feedback	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/frame_stats/tests/shadow_timing_feedback.rs
 thrum-render	synthetic::frame_stats::tests::shadow_timing_feedback::populated_clear_only_and_omitted_layouts_yield_the_remaining_work	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/frame_stats/tests/shadow_timing_feedback.rs
 thrum-render	timing::tests::shadow_timing_feedback_refuses_a_cleared_pass_from_a_stale_generation	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
+thrum-render	timing::tests::shadow_timing_feedback_accepts_a_browser_timeline_that_steps_between_batches	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
+thrum-render	timing::tests::shadow_timing_feedback_refuses_a_query_the_gpu_did_not_write	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
+thrum-render	timing::tests::shadow_timing_feedback_refuses_a_pair_another_batch_in_flight_owns	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
+thrum-render	timing::tests::shadow_timing_feedback_lists_a_voided_pass_as_cleared_not_timed	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 xtask::bin/xtask	check_schedule::tests::windows_type_check_is_scheduled_with_the_cargo_metadata_writers	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_environment_names_only_the_stable_folder_and_sdk	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_are_identical_across_preparations	cpu	workspace	tools/xtask/src/cross_target/tests.rs

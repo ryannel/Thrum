@@ -188,8 +188,13 @@ pub enum AdmissionEvent {
         submission: u64,
         /// Its timing outcome.
         timing: ReportTiming,
-        /// Raw start, end and floor counters of a refused timestamp pair.
+        /// Raw start and end counters of a refused timestamp pair, and for a
+        /// repeated pair its witness: the first repeated pass index, the batch's
+        /// repeated and total pairs, and the submission it repeated (its own for
+        /// a replay of its own query set).
         refused_pair: Option<[u64; 3]>,
+        /// Raw earliest start and latest end counters of a measured batch.
+        counters: Option<[u64; 2]>,
         /// The timed pass whose counters were refused.
         refused_pass: Option<Arc<str>>,
         /// The report carries draw counts.
@@ -536,6 +541,7 @@ pub(super) fn published(
             timing,
             refused_pair,
             refused_pass,
+            counters: None,
             draw_counts: sample.camera_culling.is_some(),
         });
     }

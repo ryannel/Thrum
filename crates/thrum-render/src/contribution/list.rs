@@ -747,6 +747,9 @@ impl SceneContribution for SceneContributions {
             entry.draw_main_shadow(cascade, pass);
         }
     }
+    fn main_shadow_drew(&self) -> bool {
+        self.entries.iter().any(|entry| entry.main_shadow_drew())
+    }
     fn submitted(&mut self, history_advanced: bool) {
         for entry in &mut self.entries {
             entry.submitted(history_advanced);

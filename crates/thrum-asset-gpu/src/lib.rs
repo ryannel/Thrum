@@ -836,6 +836,8 @@ struct Live {
     skin_main_draws: std::cell::Cell<usize>,
     skin_secondary_draws: std::cell::Cell<usize>,
     skin_main_shadow_draws: std::cell::Cell<usize>,
+    /// The last main Sun layer call encoded at least one caster draw.
+    main_shadow_drew: std::cell::Cell<bool>,
     skin_secondary_shadow_draws: std::cell::Cell<usize>,
     secondary_count: usize,
     pending: Option<Pending>,
@@ -1405,6 +1407,7 @@ impl CookedAssets {
             skin_main_draws: std::cell::Cell::new(0),
             skin_secondary_draws: std::cell::Cell::new(0),
             skin_main_shadow_draws: std::cell::Cell::new(0),
+            main_shadow_drew: std::cell::Cell::new(false),
             skin_secondary_shadow_draws: std::cell::Cell::new(0),
             pending: None,
             current,
@@ -1699,6 +1702,9 @@ impl CookedAssets {
         cascade: Option<SecondaryShadowCascade>,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
+        if let Some(live) = &self.live {
+            live.main_shadow_drew.set(false);
+        }
         if let Some(live) = &self.live
             && let Some(bound) = live.drawn()
         {
@@ -1708,6 +1714,7 @@ impl CookedAssets {
             live.skin_main_shadow_draws
                 .set(live.skin_main_shadow_draws.get() + skin_draws);
             let draws = live.draw_pipelines().draw_shadow(bound, pass, cascade) + skin_draws;
+            live.main_shadow_drew.set(draws > 0);
             #[cfg(not(feature = "draw-probe"))]
             let _ = draws;
             #[cfg(feature = "draw-probe")]
@@ -2231,6 +2238,12 @@ impl SceneContribution for CookedAssets {
 
     fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_sun_casters(Some(cascade), pass);
+    }
+
+    fn main_shadow_drew(&self) -> bool {
+        self.live
+            .as_ref()
+            .is_some_and(|live| live.main_shadow_drew.get())
     }
 
     fn submitted(&mut self, history_advanced: bool) {

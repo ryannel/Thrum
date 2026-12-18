@@ -205,3 +205,145 @@ fn shadow_timing_feedback_refuses_a_cleared_pass_from_a_stale_generation() {
         "no timestamps, no collected batch"
     );
 }
+
+/// Feed one batch's pairs through a frame host's cross-batch checks.
+fn observe_batch(
+    counters: &mut super::FrameCounters,
+    resolved: &mut [[u64; 2]],
+    order: u64,
+    pairs: &[[u64; 2]],
+) -> Vec<Result<(), TimingError>> {
+    counters.pair = 0;
+    counters.repeats = 0;
+    counters.span = None;
+    pairs
+        .iter()
+        .zip(resolved.iter_mut())
+        .map(|([start, end], slot)| counters.observe(order, *start, *end, slot))
+        .collect()
+}
+
+#[test]
+fn shadow_timing_feedback_accepts_a_browser_timeline_that_steps_between_batches() {
+    // Chrome on Apple returned counters about 59 s ahead for the first submissions,
+    // then fell back and climbed in ~8.43 s jumps (WP3 review, clean1). Each batch
+    // is internally valid; none repeats another, so every pair is fresh.
+    const Q: u64 = 65_536;
+    let mut counters = super::FrameCounters::default();
+    let mut slots = [[[0; 2]; 3]; 2];
+    let base = 1_000_000 * Q;
+    let ahead = base + 900_000 * Q; // ~59 s later
+    let jump = 128_700 * Q; // ~8.43 s
+    let starts = [
+        ahead,
+        ahead + 300 * Q,
+        ahead + 600 * Q,
+        base,
+        base + 300 * Q,
+        base + jump,
+        base + jump + 300 * Q,
+        base + 2 * jump,
+    ];
+    for (index, start) in starts.into_iter().enumerate() {
+        let order = u64::try_from(index).expect("small index");
+        counters.submit(order.checked_sub(1), 3);
+        let pairs = [
+            [start, start + 2 * Q],
+            [start + 2 * Q, start + 5 * Q],
+            [start + 5 * Q, start + 6 * Q],
+        ];
+        let slot = &mut slots[index % 2];
+        let results = observe_batch(&mut counters, slot, order, &pairs);
+        assert!(
+            results.iter().all(Result::is_ok),
+            "batch {order}: {results:?}"
+        );
+        assert_eq!(counters.span, Some([start, start + 6 * Q]));
+        assert_eq!(counters.repeats, 0);
+    }
+}
+
+#[test]
+fn shadow_timing_feedback_refuses_a_query_the_gpu_did_not_write() {
+    // An unwritten query resolves to the value its slot held last time.
+    let mut counters = super::FrameCounters::default();
+    let mut slot = [[0; 2]; 2];
+    counters.submit(None, 2);
+    let first = [[100, 200], [200, 300]];
+    assert!(
+        observe_batch(&mut counters, &mut slot, 0, &first)
+            .iter()
+            .all(Result::is_ok)
+    );
+    counters.submit(Some(0), 2);
+    let results = observe_batch(&mut counters, &mut slot, 1, &[[900, 1_000], [1_000, 1_200]]);
+    assert!(results.iter().all(Result::is_ok));
+    counters.submit(Some(1), 2);
+    // Pass 1's end query was not written this time: it still reads 1_200.
+    let results = observe_batch(
+        &mut counters,
+        &mut slot,
+        2,
+        &[[1_500, 1_600], [1_100, 1_200]],
+    );
+    assert!(results[0].is_ok());
+    assert!(matches!(
+        results[1],
+        Err(TimingError::InvalidTimestamp {
+            reason: super::TimingRefusal::Repeated,
+            ..
+        })
+    ));
+    assert_eq!(
+        counters.last_repeat,
+        Some((1, 2)),
+        "names its own submission"
+    );
+}
+
+#[test]
+fn shadow_timing_feedback_refuses_a_pair_another_batch_in_flight_owns() {
+    let mut counters = super::FrameCounters::default();
+    let mut slots = [[[0; 2]; 1]; 3];
+    counters.submit(None, 1);
+    assert!(observe_batch(&mut counters, &mut slots[0], 7, &[[400, 500]])[0].is_ok());
+    counters.submit(Some(7), 1);
+    let results = observe_batch(&mut counters, &mut slots[1], 8, &[[400, 500]]);
+    assert!(results[0].is_err());
+    assert_eq!(
+        counters.last_repeat,
+        Some((0, 7)),
+        "names the earlier submission"
+    );
+    // Once submission 7 is no longer pending, its pairs are forgotten.
+    counters.last_repeat = None;
+    counters.submit(Some(9), 1);
+    assert!(observe_batch(&mut counters, &mut slots[2], 9, &[[400, 500]])[0].is_ok());
+}
+
+#[test]
+fn shadow_timing_feedback_lists_a_voided_pass_as_cleared_not_timed() {
+    // A pass that reserved a pair but drew nothing (a contribution culled every
+    // caster for that Sun layer) is voided: its pair is never read.
+    let mut names = PassNames::with_capacity(4);
+    for (name, category) in [
+        ("synthetic Sun shadow near", TimingCategory::ShadowNear),
+        ("synthetic Sun shadow far", TimingCategory::ShadowFar),
+    ] {
+        names.push(name, category, || Arc::from(name));
+    }
+    assert!(
+        !names.void_last("synthetic Sun shadow near"),
+        "only the last pass"
+    );
+    assert!(names.void_last("synthetic Sun shadow far"));
+    assert!(!names.is_void(0));
+    assert!(names.is_void(1));
+    names.clear();
+    names.push(
+        "synthetic Sun shadow far",
+        TimingCategory::ShadowFar,
+        || Arc::from("synthetic Sun shadow far"),
+    );
+    assert!(!names.is_void(0), "a reused slot starts unvoided");
+}

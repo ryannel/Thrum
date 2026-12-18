@@ -852,7 +852,6 @@ impl TargetPreparation {
                         layout: None,
                         metadata: deferred_readback.then(metadata),
                         readback: false,
-                        counter_floor: 0,
                         refused_pair: None,
                         refused_pass: None,
                     },
@@ -867,6 +866,7 @@ impl TargetPreparation {
             } else {
                 TimingRecords::new(0, 0, 0)
             };
+            let resolved_counters = vec![[0; 2]; timings.capacity() as usize];
             slots.push(FrameSlot {
                 target,
                 presentation: None,
@@ -875,12 +875,12 @@ impl TargetPreparation {
                     layout: timing_layout,
                     metadata: deferred_readback.then(metadata),
                     readback: false,
-                    counter_floor: 0,
                     refused_pair: None,
                     refused_pass: None,
                 },
                 deferred_timing,
                 timing_records,
+                resolved_counters,
                 render_done: Arc::new(AtomicBool::new(false)),
                 state: SlotState::Free,
             });

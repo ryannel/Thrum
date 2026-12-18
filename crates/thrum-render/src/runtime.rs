@@ -700,6 +700,8 @@ struct FrameSlot {
     timing: FrameTimingBatch,
     deferred_timing: Option<DeferredFrameTiming>,
     timing_records: TimingRecords,
+    /// Counters this slot's query set last resolved, one entry per pass pair.
+    resolved_counters: Vec<[u64; 2]>,
     render_done: Arc<AtomicBool>,
     state: SlotState,
 }
@@ -709,8 +711,8 @@ struct FrameTimingBatch {
     layout: Option<SceneTimingLayout>,
     metadata: Option<frame_timing::FrameTimingMetadata>,
     readback: bool,
-    counter_floor: u64,
-    /// Raw start, end and floor of the last pair this batch refused.
+    /// Raw start and end of the last pair this batch refused, and the repeat
+    /// witness when it repeated an earlier pair.
     refused_pair: Option<[u64; 3]>,
     /// The timed pass that pair belonged to.
     refused_pass: Option<Arc<str>>,
@@ -2683,7 +2685,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             }
         }
         if let Some(frame) = slot.timing.queries.pending_frame() {
-            self.track_frame_counters(slot_index, frame.submission_order);
+            self.track_frame_counters(frame.submission_order);
         }
         let stamp = self
             .admission_trace

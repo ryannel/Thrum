@@ -422,69 +422,76 @@ impl TimingStats {
     }
 }
 
-/// Counters observed on a host's current device. GPU stages from frames in
-/// flight together can overlap, even though frames are submitted in order.
+/// Cross-batch timestamp checks for one frame host. Counters are compared
+/// exactly, never by order across batches: a browser's resolved timeline can
+/// step backwards or forwards between command buffers, so a later batch may
+/// legitimately read earlier counters than a batch already collected.
 #[derive(Default)]
 pub(crate) struct FrameCounters {
-    latest: u64,
-    newest_submission: u64,
+    /// Exact pairs of batches still in flight, with their submission.
     overlapping_pairs: HashMap<[u64; 2], u64>,
     pub(crate) pair: u32,
     /// Pass index and earlier submission of the first repeated pair, the
-    /// batch's repeated pairs and its pairs.
+    /// batch's repeated pairs and its pairs. A replay of the batch's own query
+    /// set names its own submission.
     pub(crate) last_repeat: Option<(u32, u64)>,
     pub(crate) repeats: u32,
+    /// Earliest start and latest end of the last collected batch's accepted pairs.
+    pub(crate) span: Option<[u64; 2]>,
 }
 
 impl FrameCounters {
     pub(crate) fn reset(&mut self) {
-        self.latest = 0;
-        self.newest_submission = 0;
         self.overlapping_pairs.clear();
     }
 
-    pub(crate) fn submit(
-        &mut self,
-        order: u64,
-        oldest_pending_floor: Option<u64>,
-        pending_capacity: usize,
-    ) -> u64 {
-        self.newest_submission = order;
-        if let Some(floor) = oldest_pending_floor {
-            self.overlapping_pairs.retain(|[_, end], _| *end > floor);
+    /// Keep the pairs of batches from `oldest_pending` on, and room for the
+    /// pending batches' pairs.
+    pub(crate) fn submit(&mut self, oldest_pending: Option<u64>, pending_capacity: usize) {
+        if let Some(oldest) = oldest_pending {
+            self.overlapping_pairs.retain(|_, order| *order >= oldest);
             // Reserve before publication, including the new batch's capacity.
             self.overlapping_pairs.reserve(pending_capacity);
         } else {
             self.overlapping_pairs.clear();
         }
-        self.latest
     }
 
-    fn observe(&mut self, order: u64, floor: u64, start: u64, end: u64) -> Result<(), TimingError> {
+    /// Check one pair of submission `order`. `resolved` holds the counters the
+    /// same query slots of this query set returned last time: a query the GPU
+    /// did not write resolves to that value again.
+    pub(crate) fn observe(
+        &mut self,
+        order: u64,
+        start: u64,
+        end: u64,
+        resolved: &mut [u64; 2],
+    ) -> Result<(), TimingError> {
         let index = self.pair;
         self.pair += 1;
-        validate_pair(start, end, floor)?;
-        let pair = [start, end];
-        if let Some(previous) = self
+        let previous = std::mem::replace(resolved, [start, end]);
+        validate_pair(start, end, 0)?;
+        let replayed =
+            (previous[0] != 0 && previous[0] == start) || (previous[1] != 0 && previous[1] == end);
+        let duplicate = self
             .overlapping_pairs
-            .get(&pair)
+            .get(&[start, end])
             .copied()
-            .filter(|previous| *previous != order)
-        {
+            .filter(|previous| *previous != order);
+        if replayed || duplicate.is_some() {
             self.repeats += 1;
-            self.last_repeat.get_or_insert((index, previous));
+            self.last_repeat
+                .get_or_insert((index, duplicate.unwrap_or(order)));
             return Err(TimingError::InvalidTimestamp {
                 reason: TimingRefusal::Repeated,
                 start,
                 end,
             });
         }
-        // Only frames already in flight need exact pairs. A future submission
-        // starts after this readback and can use the scalar floor instead.
-        if order != self.newest_submission {
-            self.overlapping_pairs.insert(pair, order);
-        }
-        self.latest = self.latest.max(end);
+        self.overlapping_pairs.insert([start, end], order);
+        self.span = Some(self.span.map_or([start, end], |[first, last]| {
+            [first.min(start), last.max(end)]
+        }));
         Ok(())
     }
 }
@@ -667,6 +674,8 @@ impl Drop for CompletionTicket {
 struct PassNames {
     slots: Vec<Arc<str>>,
     categories: Vec<TimingCategory>,
+    /// Passes whose reserved pair is not read: they encoded no draw.
+    voided: Vec<bool>,
     active: usize,
 }
 impl PassNames {
@@ -674,8 +683,28 @@ impl PassNames {
         Self {
             slots: Vec::with_capacity(capacity),
             categories: Vec::with_capacity(capacity),
+            voided: Vec::with_capacity(capacity),
             active: 0,
         }
+    }
+
+    /// Mark the last pushed pass, which must be `name`, as encoding no draw.
+    fn void_last(&mut self, name: &str) -> bool {
+        let Some(index) = self.active.checked_sub(1) else {
+            return false;
+        };
+        if self.slots[index].as_ref() != name {
+            return false;
+        }
+        self.voided[index] = true;
+        true
+    }
+
+    fn is_void(&self, index: usize) -> bool {
+        self.voided[..self.active]
+            .get(index)
+            .copied()
+            .unwrap_or(false)
     }
 
     fn push(&mut self, name: &str, category: TimingCategory, own: impl FnOnce() -> Arc<str>) {
@@ -685,9 +714,11 @@ impl PassNames {
                 *slot = own();
             }
             self.categories[index] = category;
+            self.voided[index] = false;
         } else {
             self.slots.push(own());
             self.categories.push(category);
+            self.voided.push(false);
         }
         self.active += 1;
     }
@@ -968,6 +999,28 @@ impl GpuTimings {
         Ok(())
     }
 
+    /// The pass `name` just recorded with a reserved pair encoded no draw. Its
+    /// pair is never read, and the batch lists it as cleared in its place.
+    pub(crate) fn void_last_pass(
+        &mut self,
+        generation: u64,
+        name: &Arc<str>,
+    ) -> Result<(), TimingError> {
+        self.check_generation(generation)?;
+        let Some(enabled) = &mut self.enabled else {
+            return Ok(());
+        };
+        if !matches!(enabled.phase, Phase::Recording) || !enabled.names.void_last(name) {
+            return Err(TimingError::Busy);
+        }
+        if enabled.cleared.len() >= enabled.capacity as usize {
+            return Err(TimingError::Capacity);
+        }
+        let category = enabled.names.categories[enabled.names.len() - 1];
+        enabled.cleared.push(name, category, || Arc::clone(name));
+        Ok(())
+    }
+
     /// The results and cleared passes of the last collected batch.
     pub(crate) fn collected(&self) -> Option<(&[PassTiming], &[Arc<str>])> {
         self.enabled
@@ -1152,18 +1205,21 @@ impl GpuTimings {
             return Ok(None);
         };
         let floor = self.last_counter;
-        Self::collect(enabled, |start, end| {
+        Self::collect(enabled, |_, start, end| {
             validate_pair(start, end, floor)?;
             self.last_counter = self.last_counter.max(end);
             Ok(())
         })
     }
 
+    /// Collect a frame host's batch. `resolved` is the counters the query set
+    /// that recorded this batch returned last time, one entry per pair; it is
+    /// updated with this batch's counters.
     pub(crate) fn collect_in_submission_order(
         &mut self,
         generation: u64,
         counters: &mut FrameCounters,
-        floor: u64,
+        resolved: &mut [[u64; 2]],
         order: u64,
     ) -> Result<Option<&[PassTiming]>, TimingError> {
         self.check_generation(generation)?;
@@ -1172,14 +1228,18 @@ impl GpuTimings {
         };
         counters.pair = 0;
         counters.repeats = 0;
-        Self::collect(enabled, |start, end| {
-            counters.observe(order, floor, start, end)
+        counters.span = None;
+        let mut unrecorded = [0; 2];
+        Self::collect(enabled, |index, start, end| {
+            counters.pair = u32::try_from(index).unwrap_or(u32::MAX);
+            let slot = resolved.get_mut(index).unwrap_or(&mut unrecorded);
+            counters.observe(order, start, end, slot)
         })
     }
 
     fn collect(
         enabled: &mut Enabled,
-        mut observe: impl FnMut(u64, u64) -> Result<(), TimingError>,
+        mut observe: impl FnMut(usize, u64, u64) -> Result<(), TimingError>,
     ) -> Result<Option<&[PassTiming]>, TimingError> {
         let Phase::Mapping = enabled.phase else {
             return Ok(None);
@@ -1212,6 +1272,9 @@ impl GpuTimings {
         let mut result = Ok(());
         let mut refused_index = None;
         for (index, (name, category)) in enabled.names.iter().enumerate() {
+            if enabled.names.is_void(index) {
+                continue;
+            }
             let base = index * 16;
             let start =
                 u64::from_le_bytes(values[base..base + 8].try_into().expect("query scalar"));
@@ -1220,7 +1283,7 @@ impl GpuTimings {
                     .try_into()
                     .expect("query scalar"),
             );
-            if let Err(error) = observe(start, end) {
+            if let Err(error) = observe(index, start, end) {
                 if result.is_ok() {
                     refused_index = Some(index);
                     result = Err(error);

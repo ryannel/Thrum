@@ -1079,6 +1079,15 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
         self.draw_shadow(pass);
     }
 
+    /// Whether the last [`Self::draw_main_shadow`] call encoded any draw. A Sun layer
+    /// that received no draw is timed as cleared: tile-based GPUs write no valid
+    /// timestamps for a pass without draws. The default assumes a contribution
+    /// with caster bounds draws into every layer; one that culls per layer in
+    /// [`Self::draw_main_shadow`] reports what it actually drew.
+    fn main_shadow_drew(&self) -> bool {
+        self.shadow_bounds().is_some()
+    }
+
     /// The encoder holding this frame's recording was submitted: commit it. `history_advanced`
     /// is false for a capture, which renders without making itself the scene's previous frame.
     /// This is where a contribution commits what [`Self::encode_upload`] staged; the default

@@ -4,19 +4,23 @@
 //! between cases, then a second host whose Sun shadow pass is omitted. Returns every
 //! published sample and the engine's admission trace, including governor observations.
 use serde_json::{Value, json};
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 use thrum_app::sky::StillWorld;
 use thrum_render::{
     abi::InstanceRecord,
     capabilities::{DeviceCapabilities, DeviceProfile, DeviceRecipe, OpenedDevice},
     contribution::{
-        ContributionFrame, ContributionPasses, SceneContribution, SceneSurface, ShadowBounds,
+        ContributionFrame, ContributionPasses, SceneContribution, SceneSurface,
+        SecondaryShadowCascade, ShadowBounds,
     },
     extract::{ExtractReport, RenderExtractor, SourceTick},
     governor::{DisplayRecord, ThermalState},
     present::SurfaceProfile,
     runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
-    synthetic::{FrameLighting, SyntheticLight, SyntheticScene, SyntheticView},
+    synthetic::{
+        CullMode, FrameLighting, SyntheticLight, SyntheticMeshChoice, SyntheticMeshes,
+        SyntheticScene, SyntheticView,
+    },
 };
 use wasm_bindgen::prelude::*;
 
@@ -53,11 +57,39 @@ async fn next_frame() -> Result<f64, JsValue> {
     Ok(stamp.as_f64().unwrap_or_default())
 }
 
+/// Where the alpha-cut impostor (understory) cards stand, if they cast.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Cards {
+    Off,
+    /// Beside the placements, near the camera.
+    Near,
+    /// In view, 60 m beyond the placements.
+    Distant,
+}
+
+impl Cards {
+    fn bounds(self) -> Option<ShadowBounds> {
+        match self {
+            Self::Off => None,
+            Self::Near => ShadowBounds::new([-6.4, 0.0, 1.0], [6.4, 2.6, 1.0]),
+            Self::Distant => ShadowBounds::new([-6.4, 0.0, -60.0], [6.4, 2.6, -60.0]),
+        }
+    }
+
+    fn instances(self) -> std::ops::Range<u32> {
+        match self {
+            Self::Off => 0..0,
+            Self::Near => 0..CARDS,
+            Self::Distant => CARDS..2 * CARDS,
+        }
+    }
+}
+
 /// What the current case casts and where the Sun is.
 #[derive(Clone, Copy)]
 struct Case {
     placement: bool,
-    understory: bool,
+    understory: Cards,
     ridge: bool,
     sun: [f32; 3],
 }
@@ -65,20 +97,32 @@ struct Case {
 fn case(name: &str) -> Option<Case> {
     let full = Case {
         placement: true,
-        understory: true,
+        understory: Cards::Near,
         ridge: true,
         sun: HIGH_SUN,
     };
     Some(match name {
         "warm" | "full" | "restored" | "unshaded" | "omitted" => full,
         "partial" => Case {
-            understory: false,
+            understory: Cards::Off,
             ..full
         },
         "zero" => Case {
             placement: false,
-            understory: false,
+            understory: Cards::Off,
             ridge: false,
+            ..full
+        },
+        // Contribution-only casters, culled per Sun layer as cooked foliage is.
+        "understory" => Case {
+            placement: false,
+            ridge: false,
+            ..full
+        },
+        "distant" => Case {
+            placement: false,
+            ridge: false,
+            understory: Cards::Distant,
             ..full
         },
         "shade" => Case {
@@ -142,10 +186,28 @@ fn proof_view() -> Result<SyntheticView, JsValue> {
     .with_reconstruction(true))
 }
 
-fn proof_scene(sun_shadows: bool) -> Result<SyntheticScene, JsValue> {
+fn proof_scene(sun_shadows: bool, culled: bool) -> Result<SyntheticScene, JsValue> {
     let mut scene = SyntheticScene::grid(1).map_err(render_error)?;
     scene.view = proof_view()?;
     scene.sun_shadows = sun_shadows;
+    if culled {
+        // The shipped valley route: GPU frustum compaction and indirect caster draws.
+        scene.camera_culling = CullMode::Frustum;
+        // The scene shares its mesh set by `Arc`; browser GPU handles are single-threaded.
+        #[cfg_attr(
+            target_arch = "wasm32",
+            expect(
+                clippy::arc_with_non_send_sync,
+                reason = "the scene's field type is an Arc"
+            )
+        )]
+        let meshes = Arc::new(SyntheticMeshes {
+            updates: None,
+            meshes: Vec::new(),
+            slots: vec![SyntheticMeshChoice::Cube; BOXES.len()],
+        });
+        scene.meshes = Some(meshes);
+    }
     scene.instances = BOXES
         .iter()
         .enumerate()
@@ -189,8 +251,9 @@ struct CardOut { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f
 @vertex fn card_vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) card: u32) -> CardOut {
     var q = array<vec2<f32>, 6>(vec2(0.,0.), vec2(1.,0.), vec2(1.,1.), vec2(0.,0.), vec2(1.,1.), vec2(0.,1.));
     let uv = q[i];
-    let x = -5.0 + f32(card) * 3.3333;
-    let world = vec3(x + (uv.x - 0.5) * 2.4, uv.y * 2.6, 1.0);
+    let x = -5.0 + f32(card % 4u) * 3.3333;
+    let z = select(1.0, -60.0, card >= 4u);
+    let world = vec3(x + (uv.x - 0.5) * 2.4, uv.y * 2.6, z);
     var o: CardOut;
     o.position = view.light_view_proj * vec4(world, 1.0);
     o.uv = uv;
@@ -203,9 +266,11 @@ struct CardOut { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f
 
 const CARDS: u32 = 4;
 
-/// The visible ground receiver and the alpha-cut impostor (understory) casters.
+/// The visible ground receiver and the alpha-cut impostor (understory) casters,
+/// which it culls to each exact Sun layer as cooked foliage and impostors do.
 struct ProofContribution {
-    understory: Rc<Cell<bool>>,
+    understory: Rc<Cell<Cards>>,
+    drew: Cell<bool>,
     ground: Option<wgpu::RenderPipeline>,
     cards: Option<wgpu::RenderPipeline>,
 }
@@ -305,16 +370,29 @@ impl SceneContribution for ProofContribution {
     }
 
     fn shadow_bounds(&self) -> Option<ShadowBounds> {
-        (self.understory.get() && self.cards.is_some())
-            .then(|| ShadowBounds::new([-6.4, 0.0, 1.0], [6.4, 2.6, 1.0]))
-            .flatten()
+        self.cards.as_ref().and(self.understory.get().bounds())
     }
 
     fn draw_shadow(&self, pass: &mut wgpu::RenderPass<'_>) {
-        if let (true, Some(cards)) = (self.understory.get(), &self.cards) {
-            pass.set_pipeline(cards);
-            pass.draw(0..6, 0..CARDS);
+        let cards = self.understory.get();
+        if let (Cards::Near | Cards::Distant, Some(pipeline)) = (cards, &self.cards) {
+            pass.set_pipeline(pipeline);
+            pass.draw(0..6, cards.instances());
         }
+    }
+
+    fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        let drew = self
+            .shadow_bounds()
+            .is_some_and(|bounds| cascade.overlaps(bounds));
+        self.drew.set(drew);
+        if drew {
+            self.draw_shadow(pass);
+        }
+    }
+
+    fn main_shadow_drew(&self) -> bool {
+        self.drew.get()
     }
 }
 
@@ -342,7 +420,7 @@ struct Run {
 async fn run_cases(
     host: &mut FrameHost<StillWorld, ProofSource>,
     device: &wgpu::Device,
-    understory: &Cell<bool>,
+    understory: &Cell<Cards>,
     cases: &[&str],
     frames: u32,
 ) -> Result<Run, JsValue> {
@@ -405,8 +483,8 @@ async fn run_cases(
 async fn proof_host(
     capabilities: &DeviceCapabilities,
     queue: &wgpu::Queue,
-    sun_shadows: bool,
-    understory: Rc<Cell<bool>>,
+    (sun_shadows, culled): (bool, bool),
+    understory: Rc<Cell<Cards>>,
 ) -> Result<FrameHost<StillWorld, ProofSource>, JsValue> {
     let mut host = FrameHost::new(
         capabilities,
@@ -423,13 +501,14 @@ async fn proof_host(
             view: proof_view()?,
             case: case("full").expect("full case"),
         },
-        proof_scene(sun_shadows)?,
+        proof_scene(sun_shadows, culled)?,
         1.0,
     )
     .await
     .map_err(render_error)?;
     host.set_scene_contribution(Box::new(ProofContribution {
         understory,
+        drew: Cell::new(false),
         ground: None,
         cards: None,
     }))
@@ -452,8 +531,9 @@ fn host_json(host: &mut FrameHost<StillWorld, ProofSource>, governed: bool, run:
 }
 
 /// Run the WP3 Chrome proof: `cases` (comma-separated: full, partial, zero, restored,
-/// shade, unshaded, warm) on a Sun-shadowed host and `omitted_cases` on a host prepared without Sun
-/// shadows, `frames` display callbacks per case. Returns JSON.
+/// shade, unshaded, understory, distant, warm) on a Sun-shadowed host with direct caster draws,
+/// `omitted_cases` on a host prepared without Sun shadows and `culled_cases` on a Sun-shadowed
+/// host with GPU-culled caster draws, `frames` display callbacks per case. Returns JSON.
 ///
 /// # Errors
 /// Returns device, preparation, encoding or polling failures.
@@ -461,6 +541,7 @@ fn host_json(host: &mut FrameHost<StillWorld, ProofSource>, governed: bool, run:
 pub async fn run_shadow_feedback_proof(
     cases: String,
     omitted_cases: String,
+    culled_cases: String,
     frames: u32,
 ) -> Result<String, JsValue> {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
@@ -484,19 +565,29 @@ pub async fn run_shadow_feedback_proof(
         thermal: ThermalState::Nominal,
     };
     let mut hosts = Vec::new();
-    for (sun_shadows, list) in [(true, &cases), (false, &omitted_cases)] {
+    for (route, sun_shadows, culled, list) in [
+        ("direct", true, false, &cases),
+        ("omitted", false, false, &omitted_cases),
+        ("culled", true, true, &culled_cases),
+    ] {
         let cases: Vec<&str> = list.split(',').filter(|c| !c.is_empty()).collect();
         if cases.is_empty() {
             continue;
         }
-        let understory = Rc::new(Cell::new(true));
-        let mut host =
-            proof_host(&capabilities, &queue, sun_shadows, Rc::clone(&understory)).await?;
+        let understory = Rc::new(Cell::new(Cards::Near));
+        let mut host = proof_host(
+            &capabilities,
+            &queue,
+            (sun_shadows, culled),
+            Rc::clone(&understory),
+        )
+        .await?;
         let governed = host.enable_governor(display);
         host.trace_admission(40_000);
         let run = run_cases(&mut host, &device, &understory, &cases, frames).await?;
         let mut record = host_json(&mut host, governed, &run);
         record["sun_shadows"] = json!(sun_shadows);
+        record["route"] = json!(route);
         record["cases"] = json!(cases);
         hosts.push(record);
     }

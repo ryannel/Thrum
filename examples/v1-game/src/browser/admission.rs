@@ -129,12 +129,14 @@ pub(super) fn event(event: AdmissionEvent) -> Value {
             timing: outcome,
             refused_pair,
             refused_pass,
+            counters,
             draw_counts,
         } => json!({
             "event": "published", "at_ms": ms(at), "generation": generation, "submission": submission,
             "timing": timing(outcome), "draw_counts": draw_counts,
             "refused_pair": refused_pair.map(|pair| pair.map(|value| value.to_string())),
             "refused_pass": refused_pass.as_deref(),
+            "counters": counters.map(|pair| pair.map(|value| value.to_string())),
         }),
         AdmissionEvent::GovernorObserved {
             at,
