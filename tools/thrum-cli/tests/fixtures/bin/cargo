@@ -6,6 +6,35 @@ if [ "$THRUM_COUNT_CARGO" = 1 ]; then
     esac
 fi
 if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
+    if [ -f "$THRUM_FIXTURE/logic/src/lib.rs" ]; then
+        case "$1" in
+            clean|build)
+                test "$CARGO_BUILD_BUILD_DIR" = "$THRUM_FIXTURE/target/thrum-rules/thrum-mac-reload" || exit 64 ;;
+        esac
+        case "$1" in
+            clean)
+                case " $* " in
+                    *" --package narrows-logic "*) ;;
+                    *) exit 61 ;;
+                esac
+                case " $* " in
+                    *" --target-dir $THRUM_FIXTURE/target/thrum-rules/thrum-mac-reload "*) ;;
+                    *) exit 62 ;;
+                esac
+                if [ -f "$THRUM_FIXTURE/refuse-clean" ]; then exit 63; fi
+                : > "$THRUM_FIXTURE/compiled-rules"
+                exit 0 ;;
+            build)
+                # Model a dependency Cargo would treat as fresh by date.
+                if [ -f "$THRUM_FIXTURE/second-logic" ]; then
+                    /bin/cat "$THRUM_FIXTURE/second-logic" > "$THRUM_FIXTURE/logic/src/lib.rs"
+                fi
+                if [ ! -s "$THRUM_FIXTURE/compiled-rules" ]; then
+                    /bin/cat "$THRUM_FIXTURE/logic/src/lib.rs" > "$THRUM_FIXTURE/compiled-rules"
+                fi
+                /bin/mkdir -p "$THRUM_FIXTURE/target/thrum-rules/thrum-mac-reload" ;;
+        esac
+    fi
     case "$1" in
         rustc|build)
             if [ "$1" = rustc ] && [ "$THRUM_DEV_WEB_LIBRARY" = 1 ]; then
@@ -17,6 +46,10 @@ if [ -f "$THRUM_FIXTURE/use-test-host" ]; then
                 printf '{"reason":"compiler-artifact","fresh":true,"package_id":"engine","target":{"name":"thrum","kind":["lib"]},"filenames":["%s/target/libthrum.rlib"]}\n' "$THRUM_FIXTURE"
                 printf '{"reason":"compiler-artifact","fresh":false,"package_id":"game","target":{"name":"game","kind":["cdylib"]},"filenames":["%s/target/game.wasm"]}\n' "$THRUM_FIXTURE"
                 exit 0
+            fi
+            if [ "$1" = rustc ] && [ "$THRUM_WEB_RULES_PROBE" = 1 ]; then
+                printf '%s\n' "$THRUM_DEV_GAME_CODE" >"$THRUM_FIXTURE/compiled-probe"
+                printf '%s\n' "$THRUM_DEV_GAME_ENTRY" >"$THRUM_FIXTURE/probe-entry"
             fi
             if [ "$1" = build ]; then
                 if [ -f "$THRUM_FIXTURE/silent-build" ]; then

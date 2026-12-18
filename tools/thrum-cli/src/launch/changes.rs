@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs,
+    hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
     time::{Duration, Instant, SystemTime},
 };
@@ -11,7 +12,7 @@ use crate::{
 };
 use serde_json::Value;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Stamp {
     File {
         modified: Option<SystemTime>,
@@ -178,12 +179,11 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
 }
 
 fn layers_stamp(text: &str) -> u64 {
-    use std::hash::{Hash, Hasher};
     let list = text
         .find("layers")
         .and_then(|at| text[at..].find(']').map(|end| &text[at..=at + end]))
         .unwrap_or_default();
-    let mut hasher = std::hash::DefaultHasher::new();
+    let mut hasher = DefaultHasher::new();
     list.split_whitespace()
         .for_each(|word| word.hash(&mut hasher));
     hasher.finish()
@@ -195,7 +195,8 @@ pub(super) struct Edition {
     // The Mac host normally reads records at startup. The independent replay
     // must use the exact bytes admitted with this edition, even after a refusal.
     pub(super) records: Option<BTreeMap<String, String>>,
-    code: String,
+    code: [u8; 32],
+    pub(super) inputs: rules::package::Inputs,
     content: [u8; 32],
     shaders: [u8; 32],
 }
@@ -206,11 +207,15 @@ pub(super) struct Plan {
     pub(super) content: bool,
     pub(super) shaders: bool,
 }
-impl Edition {
-    pub(super) fn code_key(&self) -> &str {
-        &self.code
-    }
 
+#[derive(Clone, Copy)]
+pub(super) enum Check {
+    Startup,
+    Candidate,
+    Published,
+}
+
+impl Edition {
     pub(super) fn since(&self, prior: &Self) -> Plan {
         Plan {
             code: self.code != prior.code,
@@ -230,9 +235,23 @@ impl Changes {
 
     // A client waiting to compare editions needs the bytes, even when
     // a save preserved the timestamp. Never consume a watcher change here.
-    pub(super) fn verify(&self, accepted: &Edition) -> Result<()> {
-        let changes = self.sample(false)?.1.since(accepted);
-        if changes.code || changes.content || changes.shaders {
+    pub(super) fn verify(&self, accepted: &Edition, check: Check) -> Result<()> {
+        let current = self.sample(false)?.1;
+        let rewritten = current.inputs.game != accepted.inputs.game;
+        // A data save during startup can still be handled by the watcher.
+        // Never start from a library compiled across multiple Rust saves.
+        if matches!(check, Check::Startup) {
+            if rewritten {
+                return Err("the game files changed while compiling the first build. Wait for the save to finish and start the game again".into());
+            }
+            return Ok(());
+        }
+        let changes = current.since(accepted);
+        if changes.code
+            || changes.content
+            || changes.shaders
+            || (matches!(check, Check::Candidate) && rewritten)
+        {
             return Err("the game files changed before they could be confirmed. Wait for the save to finish and retry the experiment".into());
         }
         Ok(())
@@ -243,6 +262,11 @@ impl Changes {
         let files = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
         let root = self.base.join("assets/content");
         let mut records = keep_records.then(BTreeMap::new);
+        let mut package = self.rules.as_ref().map(|_| Sha256::new());
+        // Decide whether to build from bytes alone. Once compiling, also
+        // distinguish separate writes of the same bytes. If B was replaced
+        // with C during Cargo, restoring B must not reuse C under B's key.
+        let mut writes = DefaultHasher::new();
         let (mut code, mut content, mut shaders) = (Sha256::new(), Sha256::new(), Sha256::new());
         for (path, stamp) in &files {
             let digest = if catalog::is_shader(path) {
@@ -250,6 +274,7 @@ impl Changes {
             } else if path.starts_with(&root) {
                 &mut content
             } else {
+                stamp.hash(&mut writes);
                 &mut code
             };
             digest.update(path.as_os_str().as_encoded_bytes());
@@ -258,7 +283,18 @@ impl Changes {
                 digest.update(stamp.to_le_bytes());
             } else {
                 let bytes = fs::read(path)?;
-                digest.update(Sha256::digest(&bytes));
+                let hash = Sha256::digest(&bytes);
+                digest.update(hash);
+                if let (Some((manifest, source)), Some(package)) = (&self.rules, &mut package)
+                    && (path == manifest || path.starts_with(source))
+                {
+                    package.update(path.as_os_str().as_encoded_bytes());
+                    package.update([0]);
+                    package.update(hash);
+                    let mut revision = DefaultHasher::new();
+                    stamp.hash(&mut revision);
+                    package.update(revision.finish().to_le_bytes());
+                }
                 if let Some(records) = &mut records
                     && path.starts_with(&root)
                     && path.extension().is_some_and(|ext| ext == "ron")
@@ -274,11 +310,16 @@ impl Changes {
                 }
             }
         }
+        let code = code.finalize();
         Ok((
             files,
             Edition {
                 records,
-                code: format!("{:x}", code.finalize()),
+                code: code.into(),
+                inputs: rules::package::Inputs {
+                    game: format!("{code:x}-{:016x}", writes.finish()),
+                    rules: package.map(|hash| hash.finalize().into()),
+                },
                 content: content.finalize().into(),
                 shaders: shaders.finalize().into(),
             },

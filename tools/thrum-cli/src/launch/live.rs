@@ -65,6 +65,10 @@ impl Live {
         })
     }
 
+    pub(super) fn verify_start(&self) -> Result<()> {
+        self.changes.verify(&self.accepted, changes::Check::Startup)
+    }
+
     fn promote(&mut self, host: &mut AgentGame) -> Result<Value> {
         let started = Instant::now();
         let watch = &host.watch;
@@ -164,7 +168,7 @@ fn promote_code(
                 edition,
             )
         })?;
-        live.changes.verify(edition)?;
+        live.changes.verify(edition, changes::Check::Candidate)?;
         let handoff = Instant::now();
         let reply = server.promote(&host.tools.bridge, cargo, &built.built, &built.pass)?;
         built.accepted(cargo)?;
@@ -178,7 +182,7 @@ fn promote_code(
     let built = warm::build(cargo, &live.output, || {
         mac_reload::build_parts(cargo, &host.session, number, edition)
     })?;
-    live.changes.verify(edition)?;
+    live.changes.verify(edition, changes::Check::Candidate)?;
     let handoff = Instant::now();
     let reply = if host
         .native
@@ -432,7 +436,8 @@ impl AgentGame {
                     if latest.get("error").is_some() {
                         Ok(())
                     } else {
-                        live.changes.verify(&live.accepted)
+                        live.changes
+                            .verify(&live.accepted, changes::Check::Published)
                     }
                 });
                 if self.watch.published() > live.attempted {

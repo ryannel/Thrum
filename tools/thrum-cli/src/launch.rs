@@ -18,7 +18,7 @@ use crate::{
     Result,
     args::{GameCommand, Mode},
     catalog, metadata,
-    rules::{Cargo, has_kind, probe::messages, text},
+    rules::{Cargo, has_kind, package, probe::messages, text},
     source, tools_page,
 };
 
@@ -206,14 +206,15 @@ fn launch_game(
     editor: bool,
 ) -> Result<AgentGame> {
     let is_web = command.mode == Mode::Web;
-    // Keep the same edition from compilation through admission. A save
-    // during startup must remain pending when the first link comes up.
+    // Keep the same edition from compilation through admission. Data
+    // saves can remain pending when the first link comes up.
     let live = editor
         .then(|| live::Live::new(cargo, command, output))
         .transpose()?;
     let edition = live.as_ref().map(|live| &live.accepted);
     let executable = || {
-        let digest = crate::rules::check(cargo, output)?;
+        let digest =
+            crate::rules::check_saved(cargo, output, edition.map(|edition| &edition.inputs))?;
         game_binary(
             cargo,
             &digest,
@@ -229,6 +230,9 @@ fn launch_game(
     let mut native_parts = None;
     let (tools, web, child) = if is_web {
         let executable = executable()?;
+        if let Some(live) = &live {
+            live.verify_start()?;
+        }
         let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
         let child = command
             .mcp
@@ -244,15 +248,18 @@ fn launch_game(
         let tools = tools_page::Server::start(marker, false, browser)?;
         let link = tools.link.as_ref();
         let entry = session.0.join("entry");
-        let child = if let Some(edition) = edition {
+        let child = if let Some(live) = &live {
             // Validate the actual library before opening a device, as on
             // an engine restart. This avoids compiling and linking a second
             // copy of the game just to run its startup checks.
             let parts = crate::rules::warm::start(
                 cargo,
                 output,
-                || mac_reload::build_parts(cargo, &session, 1, edition),
-                |parts, pass| mac_reload::preflight(cargo, parts, pass),
+                || mac_reload::build_parts(cargo, &session, 1, &live.accepted),
+                |parts, pass| {
+                    live.verify_start()?;
+                    mac_reload::preflight(cargo, parts, pass)
+                },
             )?;
             let child =
                 native_two_part(cargo.directory, cargo.assets, command, &parts, &entry, link)?;
@@ -656,10 +663,19 @@ fn game_binary(
         "--message-format=json",
     ]);
     build.env_remove("THRUM_DEV_WEB_LIBRARY");
+    let _package = if live_web {
+        let output = if library.is_some() {
+            package::Output::WebLibrary
+        } else {
+            package::Output::WebBinary
+        };
+        output.configure(cargo, edition.map(|edition| &edition.inputs), &mut build)?
+    } else {
+        None
+    };
     let kind = if library.is_some() {
         // The library and binary can have the same wasm file name. Keep
         // their artifacts separate, including when a custom main is added.
-        let output = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-web-library");
         if compact_web {
             // Pay once for a smaller engine. Every edit links and passes
             // that code through wasm-bindgen again. Leave the game's own
@@ -670,8 +686,7 @@ fn game_binary(
             ]);
         }
         build
-            .args(["--lib", "--crate-type=cdylib", "--target-dir"])
-            .arg(output)
+            .args(["--lib", "--crate-type=cdylib"])
             .env("THRUM_DEV_WEB_LIBRARY", "1");
         "cdylib"
     } else {
@@ -679,7 +694,11 @@ fn game_binary(
         "bin"
     };
     if live_web {
-        crate::rules::warm::dev_inputs(cargo, &mut build, edition.map(changes::Edition::code_key));
+        crate::rules::warm::dev_inputs(
+            cargo,
+            &mut build,
+            edition.map(|edition| edition.inputs.game.as_str()),
+        );
     } else if !dev {
         build.env("THRUM_CHECKED_RULES_DIGEST", digest);
     } else {

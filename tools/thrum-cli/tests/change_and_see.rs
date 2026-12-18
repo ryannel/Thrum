@@ -2,6 +2,7 @@
 //! The fixture records subprocesses and refuses at compile, so these assertions
 //! include admission, locking, invalidation and errors without a nested game build.
 
+mod split;
 mod web;
 use super::version_match::Scratch;
 use serde_json::{Value, json};
@@ -487,7 +488,12 @@ fn cpu_peer(base: &Path) -> std::thread::JoinHandle<()> {
                         fs::read_to_string(path).expect("read isolated rules proof"),
                         proof["digest"]
                     );
-                    assert_eq!(proof["module"], "crate::rules");
+                    let module = if base.join("logic/Cargo.toml").exists() {
+                        "pilot_rules"
+                    } else {
+                        "crate::rules"
+                    };
+                    assert_eq!(proof["module"], module);
                     if base.join("bad-start").exists() {
                         writeln!(game.get_mut(),"{}",json!({"id":id,"tick":19,"error":"conflicting writes","error_code":"T0301"})).expect("send startup refusal");
                         line.clear();
@@ -756,16 +762,19 @@ fn saved_code_uses_bytes_and_refuses_a_second_save_during_the_build() {
     let compiled = || fs::read(dir.join("compiled-source")).expect("development input");
     fs::write(&path, "mod rules {}\nfn draw(){}").unwrap();
     let before = fs::metadata(&path).unwrap().modified().unwrap();
+    let copy = |text| {
+        fs::write(&path, text).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(before)
+            .unwrap();
+    };
     let peer = cpu_peer(&dir);
     agent.call("start", &json!({"target":"offscreen"}));
     let original = compiled();
-    fs::write(&path, "mod rules {}\nfn view(){}").unwrap();
-    fs::File::options()
-        .write(true)
-        .open(&path)
-        .unwrap()
-        .set_modified(before)
-        .unwrap();
+    copy("mod rules {}\nfn view(){}");
     let saved = agent.call("reload", &json!({}));
     assert_eq!(saved["compiled_units"], 1, "{saved}");
     assert_ne!(original, compiled());
@@ -774,7 +783,8 @@ fn saved_code_uses_bytes_and_refuses_a_second_save_during_the_build() {
     assert_eq!(agent.call("reload", &json!({}))["compiled_units"], 0);
     assert_eq!(agent.count("build"), 2);
 
-    fs::write(&path, "mod rules {}\nfn paint(){}").unwrap();
+    let paint = "mod rules {}\nfn paint(){}";
+    copy(paint);
     let second = dir.join("second-save");
     fs::write(&second, "mod rules {}\nfn draw(){}").unwrap();
     let refusal = agent.call("reload", &json!({}));
@@ -783,9 +793,28 @@ fn saved_code_uses_bytes_and_refuses_a_second_save_during_the_build() {
         "{refusal}"
     );
     assert_eq!(agent.call("status", &json!({}))["tick"], 19);
+    // Cargo could have read draw under the key for paint. Returning to
+    // paint with the old timestamp must not reuse that artifact.
+    let interrupted = compiled();
+    fs::remove_file(&second).unwrap();
+    copy(paint);
+    assert_eq!(agent.call("reload", &json!({}))["compiled_units"], 1);
+    assert_ne!(compiled(), interrupted);
+    // Even identical bytes at both observations do not prove which
+    // file the compiler read between two overlapping saves.
+    let draw = "mod rules {}\nfn draw(){}";
+    copy(draw);
+    fs::write(&second, draw).unwrap();
+    let refused = agent.call("reload", &json!({}));
+    assert!(
+        refused["error"].as_str().unwrap().contains("files changed"),
+        "{refused}"
+    );
     fs::remove_file(second).unwrap();
     assert_eq!(agent.call("reload", &json!({}))["compiled_units"], 1);
-    assert_eq!(compiled(), original);
+    assert_ne!(compiled(), original);
+    copy(draw);
+    assert_eq!(agent.call("reload", &json!({}))["compiled_units"], 0);
     agent.call("stop", &json!({}));
     peer.join().unwrap();
 }
@@ -819,6 +848,21 @@ fn native_start_checks_the_library_before_publishing_a_receipt_or_starting_the_g
     assert!(!dir.join("host-address").exists());
     assert_eq!(agent.count("build"), 1);
     assert_eq!(agent.count("rustc"), 0);
+
+    // The same admission rule applies before the first library opens.
+    // A copy and undo can leave the same bytes at both observations.
+    fs::copy(dir.join("src/lib.rs"), dir.join("second-save")).unwrap();
+    let racing = agent.response("start", &json!({"target":"offscreen"}));
+    assert_eq!(racing["isError"], true, "{racing}");
+    assert!(
+        racing["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("files changed"),
+        "{racing}"
+    );
+    assert!(!receipts.join(digest).exists());
+    assert!(!dir.join("host-address").exists());
 }
 
 #[cfg(target_os = "macos")]

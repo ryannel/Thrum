@@ -7,7 +7,7 @@ use std::{
 
 use serde_json::Value;
 
-use super::{Cargo, Result, has_kind, text};
+use super::{Cargo, Result, has_kind, package, text, warm};
 
 const WRAPPER: &str = include_str!("../../support/rules-rustc.rs");
 const RUSTDOC: &str = include_str!("../../support/rules-rustdoc.rs");
@@ -155,11 +155,27 @@ fn mark_documented(folder: &Path, document: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn build(cargo: &Cargo<'_>, target: &Value, work: &Path) -> Result<PathBuf> {
+pub(super) fn build(
+    cargo: &Cargo<'_>,
+    target: &Value,
+    work: &Path,
+    inputs: Option<&package::Inputs>,
+) -> Result<PathBuf> {
     let name = text(target, "name")?;
+    // On Web a fresh launch has a second, host-side Cargo build. A
+    // timestamp-preserving copy must refresh that probe as well as wasm.
+    let inputs = inputs.filter(|_| cargo.web.is_some());
+    let _package = inputs
+        .and_then(|inputs| inputs.rules)
+        .map(|key| package::refresh(cargo, &probe_target(cargo)?, key, false))
+        .transpose()?;
     let command = |marker: Option<&str>| -> Result<Command> {
         let mut command = host_command(cargo, "rustc")?;
         cargo.assets.apply(&mut command);
+        if let Some(inputs) = inputs {
+            command.env_remove("THRUM_DEV_WEB_LIBRARY");
+            warm::dev_inputs(cargo, &mut command, Some(&inputs.game));
+        }
         command.args([
             "--locked",
             "-p",

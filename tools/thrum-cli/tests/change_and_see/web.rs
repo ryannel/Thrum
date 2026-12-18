@@ -81,7 +81,19 @@ exit 55
             .count(),
         1
     );
-    assert!(root.join("compiled-web").exists());
+    // Both halves of a fresh launch must see the same saved revision.
+    // A copy can change the accepted rules and preserve the original date.
+    let revision = || fs::read_to_string(root.join("compiled-web")).unwrap();
+    let initial = revision();
+    assert_ne!(initial.trim(), "");
+    assert_eq!(
+        fs::read_to_string(root.join("compiled-probe")).unwrap(),
+        initial
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("probe-entry")).unwrap().trim(),
+        root.to_str().unwrap()
+    );
     let compile = commands
         .lines()
         .find(|cmd| cmd.contains("--crate-type=cdylib"))
@@ -92,8 +104,22 @@ exit 55
     );
     assert!(compile.contains("profile.dev.package.thrum-engine.opt-level"));
     fs::write(root.join("commands"), "").unwrap();
+    let source = root.join("src/lib.rs");
+    let time = fs::metadata(&source).unwrap().modified().unwrap();
+    fs::write(&source, "mod rules {}\nfn paint() {}").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(source)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
     let debug = launch(true);
     assert!(debug.contains("wasm-bindgen refused"), "{debug}");
+    assert_ne!(revision(), initial);
+    assert_eq!(
+        fs::read_to_string(root.join("compiled-probe")).unwrap(),
+        revision()
+    );
     let commands = fs::read_to_string(root.join("commands")).unwrap();
     let compile = commands
         .lines()

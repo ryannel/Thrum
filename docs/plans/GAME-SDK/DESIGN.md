@@ -9127,11 +9127,30 @@ This keeps a new game from displacing the tool another game needs.
 A copied Rust file can retain both its size and its old modification time. In
 one such edit the tool reported success while Cargo reused a stale game and the
 old caption remained visible even after saving again. On Unix include identity
-and change time in the cheap watch scan. On an actual build, give Cargo the
-existing hash of the game's code inputs through a tracked `option_env!` in the
-selected development entry. This changes neither the D1 proof nor the engine
-package. Recheck the source bytes before handing over a candidate. If another
-save arrived mid-build, keep the running game and let the next check see it.
+and change time in the cheap watch scan. Decide to build from changed bytes.
+An identical save still costs zero units. On an actual build, give Cargo the
+code hash and the revision of the source files through a tracked `option_env!`
+in the selected development entry. A compiler can read a second save under
+the first save's hash. Restoring the first file must then force a fresh
+compilation even if it has its old timestamp. Recheck bytes and revision
+before handing over a candidate. A superseded build leaves the game running.
+Check the Rust revision at initial startup too. If it changed during the
+first build, refuse that start before opening a device and identify the retry.
+These checks do not enter the D1 proof or the engine package.
+
+A separate local rules package has no game entry. For this layout only,
+give Cargo a private target and build directory under `target/thrum-rules`.
+Lock its input record through the build. When that package's revision
+changes, ask Cargo to discard just its outputs there before building. This
+costs an extra Cargo invocation on a rules edit and a cold build on first
+use. A UI edit with unchanged rules retains the dependency. No source
+timestamp or ordinary project build output needs to change.
+
+Web also compiles a native startup check under `target/rules-web-probe`.
+Use the same game revision for this build and the Web module, and refresh a
+separate rules package in each private output. Otherwise a copy can work
+in the open tab, then fail its digest check on the next launch.
+
 On the Mac, query the compiler version and library directory alongside Cargo,
 and key the host by the resolved graph, compiler and selected engine library.
 

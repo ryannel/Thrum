@@ -1,4 +1,5 @@
 mod check;
+pub(crate) mod package;
 pub(crate) mod probe;
 pub(crate) mod warm;
 
@@ -114,6 +115,14 @@ impl Cargo<'_> {
 }
 
 pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
+    check_saved(cargo, output, None)
+}
+
+pub(crate) fn check_saved(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    inputs: Option<&package::Inputs>,
+) -> Result<String> {
     let selection = check::Selection::read(cargo, output)?;
     let digest = selection.digest.clone();
     let expected = selection.expected.clone();
@@ -122,7 +131,7 @@ pub(crate) fn check(cargo: &Cargo<'_>, output: &Path) -> Result<String> {
     let root = Path::new(text(target, "src_path")?);
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
-    let probe = probe::build(cargo, target, &probe_dir)?;
+    let probe = probe::build(cargo, target, &probe_dir, inputs)?;
     let result = probe::run(cargo, &probe, false)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
     if declared != expected {

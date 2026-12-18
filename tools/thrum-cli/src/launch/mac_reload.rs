@@ -179,11 +179,11 @@ pub(super) fn build_parts(
             &format!("{sdk_alias}/dev"),
             "--message-format=json",
         ])
-        .arg("--target-dir")
-        .arg(&target_dir)
         .env("CARGO_BUILD_PIPELINING", "false")
         .env("RUSTC_WRAPPER", &wrapper);
-    crate::rules::warm::dev_inputs(cargo, &mut build, Some(edition.code_key()));
+    let _package =
+        super::package::Output::Mac.configure(cargo, Some(&edition.inputs), &mut build)?;
+    crate::rules::warm::dev_inputs(cargo, &mut build, Some(&edition.inputs.game));
 
     // Both toolchain queries are independent of game compilation. Refresh
     // them on every save, outside the serial path to a loaded library.
