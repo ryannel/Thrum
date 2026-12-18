@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md",
-    "commit": "28cc0dc42d8e9796c1d3e18753bf71cf59650611",
-    "hash": "78c2fbaa2ee08705a47de98177b98c780d3389a764c47508b078191a34198804",
+    "commit": "97cc6cb31faf945e39eb4820411eb0513bc5e1e5",
+    "hash": "a1a1c142e68d4e7db0c979713f5a4d92ac64e015b29782020841a7205f1b4062",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
+    "host": "claude",
+    "model": "claude-opus-5-5",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 6244075,
-      "output": 64360,
+      "input": 83059,
+      "cached": 1625051,
+      "output": 12358,
+      "cost_usd": 1.23645,
       "turns": 1
     },
-    "at": "2026-12-15T23:12:55Z",
-    "items_owed": [
-      "WP4"
-    ]
+    "at": "2026-12-18T16:45:28Z"
   },
   "work_packages": {
     "WP2": {
@@ -240,6 +240,29 @@
         "turns": 1
       },
       "at": "2026-12-14T06:05:16Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review-5.md",
+      "commit": "28cc0dc42d8e9796c1d3e18753bf71cf59650611",
+      "hash": "78c2fbaa2ee08705a47de98177b98c780d3389a764c47508b078191a34198804",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 6244075,
+        "output": 64360,
+        "turns": 1
+      },
+      "at": "2026-12-15T23:12:55Z",
+      "items_owed": [
+        "WP4"
+      ]
     }
   ]
 }
