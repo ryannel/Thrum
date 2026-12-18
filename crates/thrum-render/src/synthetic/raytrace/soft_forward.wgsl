@@ -17,10 +17,25 @@ fn meets_mover(origin: vec3<f32>, direction: vec3<f32>, mask: u32, reach: f32) -
     return rayQueryGetCommittedIntersection(&query).kind != RAY_QUERY_INTERSECTION_NONE;
 }
 
+// The distance to the nearest entity that moved at all, within reach. Every
+// moving entity carries the lowest class bit, because the classes nest.
+fn nearest_mover(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> f32 {
+    var query: ray_query;
+    rayQueryInitialize(&query, scene_structure, RayDesc(RAY_FLAG_FORCE_OPAQUE,
+        RAY_MASK_MOTION, 0.0, reach, origin, direction));
+    while rayQueryProceed(&query) {}
+    let hit = rayQueryGetCommittedIntersection(&query);
+    return select(reach * 2.0, hit.t, hit.kind != RAY_QUERY_INTERSECTION_NONE);
+}
+
 // Whether the Sun's centre or a rim ray meets an entity whose shadow here moved
-// further this tick than the soft edge is wide. The edge at distance t is the
-// disc's width there, t * 2 tan(radius), so a caster that moved d casts an
-// outrunning shadow on this fragment when it lies nearer than d / (2 tan r).
+// further since the history's frame than the soft edge is wide. The edge at
+// distance t is the disc's width there, t * 2 tan(radius), so a caster that
+// moved d casts an outrunning shadow on this fragment when it lies nearer than
+// d / (2 tan r). A class marks a step of one to two of its lengths; each is
+// judged at the longer, so quantisation never hides a shadow that outran its
+// edge. One query finds the nearest mover; only classes whose reach covers it
+// are asked, the furthest-reaching first.
 fn shadow_outruns_edge(origin: vec3<f32>, direction: vec3<f32>) -> bool {
     let tangent = normalize(cross(direction, select(vec3(0.0, 1.0, 0.0),
         vec3(1.0, 0.0, 0.0), abs(direction.y) > 0.9)));
@@ -28,13 +43,15 @@ fn shadow_outruns_edge(origin: vec3<f32>, direction: vec3<f32>) -> bool {
     let rim = array(direction, direction + tangent * tan(soft_frame.radius),
         direction - tangent * tan(soft_frame.radius), direction + bitangent * tan(soft_frame.radius),
         direction - bitangent * tan(soft_frame.radius));
-    let width = 2.0 * tan(soft_frame.radius);
-    for (var motion = 0u; motion < MOTION_CLASSES; motion++) {
-        // A class marks a step of one to two of its lengths. Judge it at the
-        // longer, so quantisation never hides a shadow that outran its edge.
-        let reach = MOTION_CLASS_METRES * f32(2u << motion) / width;
-        for (var sample = 0u; sample <= soft_frame.rim_rays; sample++) {
-            if meets_mover(origin, normalize(rim[sample]), RAY_MASK_MOTION << motion, reach) {
+    let unit_reach = MOTION_CLASS_METRES / (2.0 * tan(soft_frame.radius));
+    let furthest = unit_reach * f32(2u << (MOTION_CLASSES - 1u));
+    for (var sample = 0u; sample <= soft_frame.rim_rays; sample++) {
+        let ray = normalize(rim[sample]);
+        let nearest = nearest_mover(origin, ray, furthest);
+        for (var motion = MOTION_CLASSES; motion > 0u; motion--) {
+            let reach = unit_reach * f32(1u << motion);
+            if reach < nearest { break; }
+            if meets_mover(origin, ray, RAY_MASK_MOTION << (motion - 1u), reach) {
                 return true;
             }
         }

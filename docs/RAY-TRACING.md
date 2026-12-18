@@ -226,7 +226,8 @@ geometry without writing hit shading of its own:
    colour of their base-colour texture. Bits 3 to 7 are the engine's own **motion classes**: bit 3 + k marks
    an entity whose translation changed by at least 1 cm × 2^k since the previous tick or since the previous
    drawn frame, whichever is further, so a frame that spans several ticks keeps the whole step. Only the soft
-   Sun's forward rays read them, each class as far as twice its step allows. A contribution leaves them clear.
+   Sun's forward rays read them: one ray finds the nearest mover, and only the classes whose reach covers it
+   are asked, each as far as twice its step allows. A contribution leaves them clear.
 5. **Fallback where rays cannot run:** If the device did not enable `ray-query`
    (`MissingRayQuery`), the recipe is `Portable` (`UnsupportedRecipe`), or any contribution in
    the scene lacks candidate preparation (`UnsupportedContribution`), `HitRadianceSelection`
