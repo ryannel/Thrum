@@ -1924,7 +1924,7 @@
     {
       "id": "WP40",
       "name": "A main-branch check with nothing new to judge ends in seconds, and the whole CPU workspace runs on main every four hours where it ran every hour",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "As frugal as a scheduled job that knows what it last proved: it does no work to repeat a verdict, and it never calls a change judged that it did not run.",
       "items": [
         {
