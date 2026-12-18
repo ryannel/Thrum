@@ -4722,12 +4722,12 @@
       }
     },
     "WP50": {
-      "definitions": "50cd55ba6c0b3f7992942b565caae7e22d9275bfd40b4d1e415c3e0b449bef5f",
+      "definitions": "1184bb049cade8460ab358b616b4100d8b62986eac55675964b6fc71fa24ed38",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "GATE-TIME WP41 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP41-handoff.md, work on build/gate-time at 5cd962f4f",
-        "at": "2026-12-18T12:36:57Z"
+        "task": "GATE-TIME WP50 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP50-handoff.md; work on build/gate-time-444af146 at ",
+        "at": "2026-12-18T15:08:59Z"
       }
     }
   },
@@ -4926,11 +4926,15 @@
     {
       "task": "GATE-TIME WP41 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP41-handoff.md, work on build/gate-time at 5cd962f4f3c1). Two needs: (1) CULLING's test mixed_mesh_occlusion_matches_bucket_direct_through_first_cut runs over 30 minutes alone, past the lock hold limit; the lead prefers the test made shorter or split over raising the limit, so add a CULLING work package (or a GATE-TIME one if it owns test tiers) that keeps what the test proves in a shorter run, and make WP41 depend on it. (2) Reword WP41.1(3) to allow one slot per device case, if the builder's reasoning in the handoff holds.",
       "at": "2026-12-18T12:36:57Z"
+    },
+    {
+      "task": "GATE-TIME WP50 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP50-handoff.md; work on build/gate-time-444af146 at 305a007a7, all eleven cases measured passing). Splitting one over-limit device case into ten spans adds nine device cases, and scripts/shape_rules.py's device-tests ceiling (never above its historical low, 903) refuses it. The handoff gives two ways out: convert nine existing device cases to CPU, or let a cut of a planned main-tier case raise the ceiling by the cases it adds. The lead leans to the second: splitting a case doesn't add device work, and the ratchet exists to stop new GPU tests, not reshaped ones; but keep it narrow so it can't become a loophole. Choose, put it where it belongs, and let 305a007a7 merge as it is.",
+      "at": "2026-12-18T15:08:59Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-18T12:36:57Z"
+    "at": "2026-12-18T15:08:59Z"
   },
   "design_history": [
     {
