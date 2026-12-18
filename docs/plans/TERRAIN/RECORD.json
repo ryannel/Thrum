@@ -411,6 +411,37 @@
         "by": "plan",
         "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one)",
         "at": "2026-12-14T07:13:11Z"
+      },
+      "ready_for_review": {
+        "commit": "6847e9555054225f020a007802471ede017810e4",
+        "checked": "6847e9555054225f020a007802471ede017810e4",
+        "at": "2026-12-18T12:58:36Z",
+        "reused": [
+          "WP5.1",
+          "WP5.2"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 273973,
+          "cached": 20529874,
+          "output": 123749,
+          "cost_usd": 8.771843,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 273973,
+          "cached": 20529874,
+          "output": 123749,
+          "cost_usd": 8.771843,
+          "turns": 1
+        }
       }
     }
   },
