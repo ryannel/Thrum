@@ -75,6 +75,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     assert_eq!(actual.last(), Some(&[1.0, 0.0, 0.2, 0.0]));
     check_sky_moments(&device, &queue);
     check_freezing(&device, &queue);
+    check_beam_path(&device, &queue);
     check_solar_slab(&device, &queue);
     check_ground_return(&device, &queue);
     check_dusk_precision(&device, &queue);
@@ -152,6 +153,62 @@ fn observe(
         .iter()
         .map(|chunk| bytemuck::cast::<[u8; 16], [f32; 4]>(*chunk))
         .collect()
+}
+
+// The cached step is 190 m after a 55 m gap. Replace that whole span
+// with an independently integrated local profile. Keep the rest once,
+// including after mass weighting and an eight-bit storage round trip.
+fn check_beam_path(device: &wgpu::Device, queue: &wgpu::Queue) {
+    let source = concat!(
+        include_str!("../src/layer/front/scatter.wgsl"),
+        r"
+@group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
+@group(0) @binding(1) var<storage,read_write> result:array<vec4<f32>>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id:vec3<u32>){
+    let p=cases[id.x];
+    let span=245.0;
+    let x=sun_node(span)/span;
+    let next=p.x+p.y*x+p.z*x*x;
+    let near=near_depth(span,p.x,next);
+    let first=190.0*(p.x+0.006);
+    let value=pack_beam(first+p.w,first,true);
+    let byte=unpack4x8unorm(pack4x8unorm(vec4(value*0.6))).r;
+    let fine=unpack_beam(min(1.0,byte/0.6),true)*exp(-BEAM_RATE*near);
+    let coarse=unpack_beam(pack_beam(first+p.w,first,false),false);
+    result[id.x]=vec4(near,value,pow(fine,1.0/BEAM_RATE),coarse);
+}
+"
+    );
+    let mut cases = Vec::new();
+    for far in [0., 0.03, 0.5, 1., 2., 4., 8., 16., 64., 320.] {
+        for [a, b, c] in [
+            [0., 0., 0.],
+            [0.001, 0., 0.],
+            [0., 0.006, 0.],
+            [0.03, -0.06, 0.03],
+            [0., 0., 0.03],
+        ] {
+            cases.push([a, b, c, far]);
+        }
+    }
+    let observed = observe(device, queue, source.to_owned(), &cases);
+    assert_eq!(cases.len(), observed.len());
+    for (p, [depth, encoded, beam, coarse]) in cases.into_iter().zip(observed) {
+        let [a, b, c, far] = p;
+        let integral = 245. * (a + 0.5 * b + c / 3.);
+        let original = 190. * (a + 0.006) + far;
+        assert!((depth - integral).abs() < 2e-5, "depth {p:?}");
+        assert!((encoded - (1. + far).recip()).abs() < 2e-6, "cache {p:?}");
+        assert!(
+            (coarse - (-0.15 * original).exp()).abs() < 2e-5,
+            "coarse {p:?}"
+        );
+        assert!(
+            (beam - (-integral - far).exp()).abs() < 0.006,
+            "resolved {p:?}"
+        );
+    }
 }
 
 fn check_freezing(device: &wgpu::Device, queue: &wgpu::Queue) {

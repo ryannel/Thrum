@@ -18,6 +18,29 @@ const WATER_G=0.955*0.90+0.045*(-0.20);
 const ICE_G=0.75;
 const BEAM_RATE=0.15;
 
+// Store a mass-weighted ray in one unorm channel. A reciprocal retains
+// unit sensitivity at the bright edge and a tail for rain in deep shade.
+// The diffuse solution always receives the entire optical depth.
+fn pack_beam(depth:f32, first:f32, resolve:bool)->f32{
+    if resolve {return 1.0/(1.0+max(0.0,depth-first));}
+    return exp(-BEAM_RATE*depth);
+}
+
+fn unpack_beam(value:f32, resolve:bool)->f32{
+    if !resolve {return value;}
+    return exp(BEAM_RATE*(1.0-1.0/max(1e-6,value)));
+}
+
+// Two-point Gauss-Radau with the local sample as the fixed endpoint.
+// The second node lies two thirds of the way along the segment.
+fn sun_node(span:f32)->f32{
+    return (2.0/3.0)*span;
+}
+
+fn near_depth(span:f32, here:f32, next:f32)->f32{
+    return span*(0.25*here+0.75*next);
+}
+
 fn phase_hg(g:f32, mu:f32) -> f32 {
     let v=max(0.001,1.0+g*g-2.0*g*mu);
     return 0.07957747*(1.0-g*g)*inverseSqrt(v*v*v);

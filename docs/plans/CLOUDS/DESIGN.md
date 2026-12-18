@@ -726,7 +726,8 @@ The portable compute path deposits into RGBA8 and builds another RGBA8
 light volume, each 6.56 MiB. The broad wind-carried billows enter before the Sun integration,
 so direct light reaching the ground and the light seen in a billow encounter the same bank.
 Weight the light paths by local condensate to avoid bright seams against clear air.
-The stored beam exp(−0.15 τ) falls below half a code at optical depth 42.
+The usual encoding exp(−0.15 τ) falls below half a code at optical depth 42.
+Fine deep convection uses the reciprocal encoding below.
 The diffuse solution still depends on thickness there. Keep the existing Sun
 segments until an optical depth of 320 or the end of the trace.
 Estimate how much diffuse light reaches a billow by Gauss–Radau quadrature in zenith
@@ -792,11 +793,28 @@ views](../../../.orchestrate/evidence/CLOUDS/sky-16/relief-20a.png) at the same
 weather times before and after this change in density, before narrowing the primary
 lobe. A bright strip in backlight and rounded tops still need attention.
 
-The shortest segment also sees the variation inside a filtered cell. At a view
-sample compare the extinction here with that along the Sun, up and down.
-Use the mean of the filtered density and the fine density as the
-reference. Fill the 55 m before the first cached solar segment with local
-extinction and apply the exponential change in optical depth along the beam.
+For deep convection on Fine, start the cached beam at 245 m. The
+first 55 m were already local. Remove the first 190 m step from the
+cached beam alone. Keep it in the diffuse solution. Store 1 / (1 + τ)
+in the same mass-weighted channel. This keeps unit slope at zero
+and retains differences deep in the shadow of a shower. Undo the
+reciprocal after filtering and removing the mass weight. Integrate the
+245 m once at view resolution. At the start use the local extinction.
+At ⅔ of the distance sample the deposited water, rain and ice again.
+Recompute the wind displacement and the two scales of liquid erosion
+there for a detailed liquid sample. The weights ¼ and ¾ integrate
+constant, linear and quadratic extinction exactly. This costs a bank
+lookup and, where the path enters the mixed layer, a shallow lookup.
+The two billow samples replace the previous pair for liquid. Rain
+alone, the reflection cube and resolved drops use the deposited
+neighbour without that extra detail. No pass, upload or stored volume
+is added. Both deposits use the same encoding throughout the storm.
+
+For other sources and lower settings, fill the 55 m before the first
+cached solar step with local extinction. Adjust that step for the
+difference between fine extinction towards the Sun and the mean of
+the filtered and fine extinction here. Apply the same comparison up
+and down for skylight and ground return at every setting.
 For skylight and light returning from the ground, use the same
 [conservative two-stream approximation](https://amt.copernicus.org/articles/13/3909/2020/amt-13-3909-2020.html)
 with diffuse incident light. Start with a unit sky and a black ground.

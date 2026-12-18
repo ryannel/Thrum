@@ -74,7 +74,9 @@ fn away_from_sun(point:vec3<f32>,ray:vec3<f32>)->f32{
     return depth;
 }
 
-fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
+// Total optical depth and the part in the first cached step.
+fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
+    var first = 0.0;
     var depth = 0.0;
     var step = SUN_STEP*path_scale(storm);
     var distance = SUN_OFFSET*path_scale(storm);
@@ -103,10 +105,11 @@ fn towards_light(point: vec3<f32>, ray: vec3<f32>) -> f32 {
         // With no deep bank the rising ray cannot re-enter the layer.
         if storm.minimum.w==0.0 && ray.y>0.0 && (p.y-storm.air.z)*storm.air.w>1.0 {break;}
         depth += field_sigma(p)*span;
+        if i==0u {first=depth;}
         distance += span;
         step *= 1.29;
     }
-    return depth;
+    return vec2(depth,first);
 }
 
 // A zenith column alone leaves every upward-facing obstruction at
@@ -247,10 +250,11 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     var diffuse=0.0;
     var reflected=0.0;
     if mass>0.0 {
-        let tau=towards_light(point,storm.sun.xyz);
+        let path=towards_light(point,storm.sun.xyz);
+        let tau=path.x;
         var high=0.0;
         if tau<42.0 {high=ice_shadow(point,3u,0.0);}
-        beam=exp(-BEAM_RATE*(tau+high));
+        beam=pack_beam(tau+high,path.y,resolve_sun(storm));
         let medium=mixed_extinction(point.y,liquid_extinction(c.x),ice_extinction(c.y),storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA);
         let g=mix(WATER_G,ICE_G,medium.y);
         let sky=sky_access(point,g);

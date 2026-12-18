@@ -70,18 +70,68 @@ fn liquid_variation(large:f32, small:vec4<f32>)->f32{
     return 0.63*large+0.27*small.r+0.10*small.g;
 }
 
+fn liquid_detail(amount:f32)->f32{
+    return (EDGE_GAIN-0.61*smoothstep(0.40,0.80,amount))*smoothstep(EDGE_START,EDGE_END,amount);
+}
+
+fn liquid_flow(p:vec3<f32>,thermal:bool)->vec3<f32>{
+    let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
+    return select(advect_billows(p,storm),eddy,thermal)/path_scale(storm);
+}
+
+struct Billow {
+    warped:vec3<f32>,
+    large:f32,
+    variation:f32,
+}
+
+fn liquid_billow(flow:vec3<f32>,lod:vec2<f32>)->Billow{
+    let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
+    let uvw=flow+vec3(470.0,290.0,470.0)*(large.agb-0.5);
+    let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
+    return Billow(uvw,large.r,liquid_variation(large.r,small));
+}
+
+// Revisit both the deposited cloud and its fine erosion. A ray pointing
+// out of a billow can reach clear air or another parcel in one step.
+fn sun_sigma(p:vec3<f32>,lod:vec2<f32>,coarse:bool)->f32{
+    let cells=frontal_uv(p,storm);
+    let bank=textureSampleLevel(phases,field_filter,cells,0.0).rgb;
+    let air=air_uv(p,storm);
+    var shallow=0.0;
+    if air.y>0.0 && air.y<1.0 {
+        shallow=textureSampleLevel(air_density,periodic_filter,air,0.0).r;
+    }
+    let amount=max(shallow,bank.x);
+    var water=liquid_extinction(amount);
+    if !coarse && amount>CLEAR_LIMIT {
+        let noise=liquid_billow(liquid_flow(p,shallow>bank.x),lod);
+        water=cloud_density(amount,noise.variation,liquid_detail(amount));
+    }
+    let medium=mixed_extinction(p.y,water,ice_extinction(bank.y),storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA);
+    let rain=bank.z*(1.0-max(amount,bank.y*ICE_WEIGHT));
+    return WATER_SIGMA*medium.x+RAIN_SIGMA*rain;
+}
+
+fn local_beam(path:f32,p:vec3<f32>,here:f32,lod:vec2<f32>,coarse:bool)->f32{
+    if path<=0.0 {return 0.0;}
+    let span=SUN_NEAR*path_scale(storm);
+    let next=sun_sigma(p+storm.sun.xyz*sun_node(span),lod,coarse);
+    return path*exp(-BEAM_RATE*near_depth(span,here,next));
+}
+
 // Re-evaluate the shortest segment of each lighting path at the
 // resolution of the view. Keep the same filtered water amount on
 // either side, changing only the unresolved part of the density.
-fn neighbor_mass(flow:vec3<f32>, uvw:vec3<f32>, offset:vec3<f32>,
-                 amount:f32, detail:f32, large:f32, lod:vec2<f32>)->f32{
+fn neighbor_mass(flow:vec3<f32>, noise:Billow, offset:vec3<f32>,
+                 amount:f32, detail:f32, lod:vec2<f32>)->f32{
     // At reduced quality share the already-filtered broad billow
     // across the short segment. Retain the directional fine sample.
-    var a=large;
+    var a=noise.large;
     if storm.detail.w>2.0 {
         a=textureSampleLevel(billows,periodic_filter,(flow+offset)/7600.0,lod.x).r;
     }
-    let b=textureSampleLevel(billows,periodic_filter,(uvw+offset)/3120.0,lod.y);
+    let b=textureSampleLevel(billows,periodic_filter,(noise.warped+offset)/3120.0,lod.y);
     return cloud_density(amount,liquid_variation(a,b),detail);
 }
 
@@ -147,6 +197,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let mid_sun=environment_cloud_sun(datum+vec3(0.0,3700.0,0.0));
     let top_sun=environment_cloud_sun(datum+vec3(0.0,11300.0,0.0));
     let scale=path_scale(storm);
+    let resolve=resolve_sun(storm);
     let base_step=select(storm.direction.z,storm.direction.w,coarse)*scale;
     let step_limit=select(252u,88u,coarse);
     // The sky behind this layer includes bright point sources. A
@@ -221,7 +272,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         if support<0.0005 {continue;}
         let solar=mix(mix(low_sun,mid_sun,clamp((p.y-low_height)/(3700.0-low_height),0.0,1.0)),
                       top_sun,clamp((p.y-3700.0)/7600.0,0.0,1.0));
-        let direct=min(1.0,field.g/support);
+        let direct=unpack_beam(min(1.0,field.g/support),resolve);
+        var rain_path=direct;
         let sky_view=min(1.0,field.b/support);
         var cloud_mass=0.0;
         var outflow=0.0;
@@ -230,8 +282,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         // Never cull thin ice or change the rain step.
         let can_freeze=!thermal && p.y>storm.phases.w && field.r>0.0;
         if field.r>CLEAR_LIMIT || can_freeze {
-            let eddy=vec3(p.x+storm.air.x,p.y-storm.lift.z,p.z+storm.air.y);
-            var flow=select(advect_billows(p,storm),eddy,thermal)/scale;
+            var flow=liquid_flow(p,thermal);
             if storm.overturn.z>1.0 && !thermal {
                 // The ridge stores the flow coordinate weighted
                 // by liquid to keep dry neighbours from pulling
@@ -246,10 +297,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let width=at*width_per_metre;
             let footprint=sqrt(span*span+2.0*width*width)/(3.0*scale);
             let lod=max(vec2(0.0),log2(footprint*texels_per_metre));
-            let large=textureSampleLevel(billows,periodic_filter,flow/7600.0,lod.x);
-            let uvw=flow+vec3(470.0,290.0,470.0)*(large.agb-0.5);
-            let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
-            let breakup=liquid_variation(large.r,small);
+            let noise=liquid_billow(flow,lod);
             var liquid=field.r;
             var anvil=0.0;
             if can_freeze {
@@ -267,9 +315,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                     anvil=ice_extinction(parts.g)*2.0*trail;
                 }
             }
-            let detail=(EDGE_GAIN-0.61*smoothstep(0.40,0.80,liquid))
-                      *smoothstep(EDGE_START,EDGE_END,liquid)*select(storm.overturn.y,1.0,thermal);
-            let water_mass=cloud_density(liquid,breakup,detail);
+            let detail=liquid_detail(liquid)*select(storm.overturn.y,1.0,thermal);
+            let water_mass=cloud_density(liquid,noise.variation,detail);
             let medium=mixed_extinction(p.y,water_mass,anvil,storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA);
             cloud_mass=medium.x;
             let ice=medium.y;
@@ -291,22 +338,27 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 // Estimate unresolved diffuse attenuation about the mean of
                 // the filtered path density and the local water sample.
                 let broad=0.5*(liquid_extinction(liquid)+water_mass);
-                if direct>0.01 {
-                    let toward=neighbor_mass(flow,uvw,storm.sun.xyz*(SUN_OFFSET+0.5*SUN_STEP),liquid,detail,large.r,lod);
+                if !resolve && direct>0.01 {
+                    let toward=neighbor_mass(flow,noise,storm.sun.xyz*(SUN_OFFSET+0.5*SUN_STEP),liquid,detail,lod);
                     let delta=SUN_STEP*sigma*(toward-broad);
                     beam_path=min(1.0,direct*exp(-BEAM_RATE*delta));
                 }
-                let up=neighbor_mass(flow,uvw,vec3(0.0,0.5*SKY_STEP,0.0),liquid,detail,large.r,lod);
-                let down=neighbor_mass(flow,uvw,vec3(0.0,-0.5*GROUND_STEP,0.0),liquid,detail,large.r,lod);
+                let up=neighbor_mass(flow,noise,vec3(0.0,0.5*SKY_STEP,0.0),liquid,detail,lod);
+                let down=neighbor_mass(flow,noise,vec3(0.0,-0.5*GROUND_STEP,0.0),liquid,detail,lod);
                 let top=skylight*resistance(SKY_STEP*sigma*broad,WATER_G)
                                 /resistance(SKY_STEP*sigma*up,WATER_G);
                 let floor=(1.0-skylight)*resistance(GROUND_STEP*sigma*broad,WATER_G)
                                          /resistance(GROUND_STEP*sigma*down,WATER_G);
                 skylight=top/(top+floor);
             }
-            // The beam omits the first interval. The diffuse source
-            // already includes its filtered extinction at deposit scale.
-            beam_path*=exp(-BEAM_RATE*WATER_SIGMA*SUN_OFFSET*scale*cloud_mass);
+            if resolve {
+                // Both phases see the light reaching this sample.
+                let here=WATER_SIGMA*cloud_mass+RAIN_SIGMA*rain;
+                beam_path=local_beam(direct,p,here,lod,coarse || field.r<=CLEAR_LIMIT);
+                rain_path=beam_path;
+            } else {
+                beam_path*=exp(-BEAM_RATE*WATER_SIGMA*SUN_OFFSET*scale*cloud_mass);
+            }
             let response=mix(liquid_response,ice_response,ice);
             let span=solar_span(storm.sun.y,storm.overturn.z>=1.0);
             let diffuse=span*solar_field/field.r;
@@ -314,6 +366,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                          +ground_sky*diffuse_transmission(skylight,ray.y);
             lit_cloud=solar*(solar_beam(beam_path,g,response)+diffuse)
                         +ambient.projected*skylight+reflected*(1.0-skylight);
+        } else if resolve && rain>0.0 {
+            rain_path=local_beam(direct,p,RAIN_SIGMA*rain,vec2(0.0),true);
         }
         if rain>0.001 {
             // Follow the same sloping characteristic as the deposited
@@ -337,9 +391,8 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         }
         let sigma=WATER_SIGMA*cloud_mass+RAIN_SIGMA*rain;
         if sigma<=0.0 { continue; }
-        // The shaft shares the cloud's diffuse openings. The local
-        // droplet probes apply only to cloud water.
-        let lit_rain=rain_sky*sky_view+solar*liquid_response.x*direct*0.42;
+        // The shaft shares the cloud's diffuse openings.
+        let lit_rain=rain_sky*sky_view+solar*liquid_response.x*rain_path*0.42;
         let rain_share=clamp(RAIN_SIGMA*rain/sigma,0.0,1.0);
         let source=mix(lit_cloud,lit_rain,rain_share);
         let opacity=1.0-exp(-sigma*span);

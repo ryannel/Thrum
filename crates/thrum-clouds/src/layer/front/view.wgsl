@@ -5,9 +5,15 @@
 
 fn illuminate_shower(camera:vec3<f32>)->ShowerLight{
     if cloud.weather[0].z<=0.0 {return ShowerLight(vec4(0.0),vec4(0.0));}
-    let field=sample_bank(frontal_position(camera,storm));
-    // Undo the stored path compression for the direct solar beam.
-    let sun=pow(clamp(field.g/max(1e-6,field.r),0.0,1.0),1.0/BEAM_RATE);
+    let eye=frontal_position(camera,storm);
+    let field=sample_bank(eye);
+    let resolve=resolve_sun(storm);
+    var path=unpack_beam(clamp(field.g/max(1e-6,field.r),0.0,1.0),resolve);
+    if resolve && path>0.0 {
+        let here=sun_sigma(eye,vec2(0.0),true);
+        path=local_beam(path,eye,here,vec2(0.0),true);
+    }
+    let sun=pow(path,1.0/BEAM_RATE);
     let scale=environment_storage_scale();
     let sky=environment_diffuse(vec3(0.0,1.0,0.0))*(0.31830989*scale);
     let beam=sun_irradiance(camera)*(scale*sun);

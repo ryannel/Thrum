@@ -155,9 +155,17 @@ fn ice_axes(point: vec3<f32>, wind:vec2<f32>) -> vec3<f32> {
 }
 
 // Lengths in metres. The view revisits the first probes made by
-// the lighting pass. The compressed beam stores exp(-BEAM_RATE*tau).
+// the lighting pass. The first cached step follows the local interval.
 const SUN_OFFSET=55.0;
 const SUN_STEP=190.0;
+const SUN_NEAR=SUN_OFFSET+SUN_STEP;
+
+// Deep convection has a freezing column even before the first parcel
+// rises. Keep one encoding for its whole lifetime and both deposits.
+// Stratified decks can shorten the first step to follow the horizon.
+fn resolve_sun(field:FrontParams)->bool{
+    return field.freezing.z>0.0 && field.overturn.z<1.0 && field.detail.w>2.0;
+}
 const SKY_STEP=235.0;
 const GROUND_STEP=168.0;
 // Soft shadow on the ground seen through a diffuse return path.
