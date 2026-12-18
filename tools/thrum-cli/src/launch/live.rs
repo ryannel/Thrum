@@ -91,7 +91,10 @@ impl Live {
         self.changes.retarget(&project)?;
         let keep_records = self.accepted.records.is_some();
         let mut next = self.changes.read(keep_records)?;
-        let plan = next.since(&self.accepted);
+        let mut plan = next.since(&self.accepted);
+        // A late reply can leave the host on a different program even
+        // when a revert exactly matches the last confirmed source.
+        plan.code |= host.native_unconfirmed;
         let assets = if plan.code {
             let _gate = watch.admission();
             let assets = self.assets.refresh(&self.base, true)?;
@@ -145,6 +148,7 @@ impl Live {
         }
         self.drawn = generation;
         self.accepted = next;
+        host.native_unconfirmed = false;
         Ok(reply)
     }
 }
@@ -190,15 +194,27 @@ fn promote_code(
         .as_ref()
         .is_some_and(|active| active.host == built.built.host)
     {
-        request(
-            &host.tools.bridge,
+        // dyld can take seconds on a busy Mac. Keep the same request
+        // pending, leaving time in the watcher wait for the build.
+        let answer = host.tools.bridge.reload_request(
             json!({"request":"code_reload","library":built.built.game_dylib,"pass":built.pass}),
-        )?
+            Duration::from_secs(90),
+        );
+        if let Ok(refused) = &answer
+            && refused.get("error").is_some()
+        {
+            // A definite refusal leaves the previous program in place.
+            return Err(refused.to_string().into());
+        }
+        host.native_unconfirmed = true;
+        answer?["result"].clone()
     } else {
         // A changed engine cannot be installed into this process. Validate
         // its entry before closing the current window or offscreen host.
         mac_reload::preflight(cargo, &built.built, &built.pass)?;
         built.accepted(cargo)?;
+        host.native_unconfirmed = true;
+        host.native = None;
         drop(host.child.take());
         host.child = Some(Running(native_two_part(
             cargo.directory,
@@ -336,15 +352,7 @@ fn connected(bridge: &Bridge) -> Result<()> {
 }
 
 pub(super) fn request(bridge: &Bridge, query: Value) -> Result<Value> {
-    // A native load may spend seconds inside dyld before the game can
-    // answer. Stay on the same request, leaving time inside the watcher's
-    // two-minute wait for the build and the receipt. Never send it twice.
-    let budget = if query["request"] == "code_reload" {
-        Duration::from_secs(90)
-    } else {
-        Duration::from_secs(20)
-    };
-    let reply = bridge.reload_request(query, budget)?;
+    let reply = bridge.reload_request(query, Duration::from_secs(20))?;
     if reply.get("error").is_some() {
         return Err(reply.to_string().into());
     }
@@ -412,9 +420,19 @@ impl AgentGame {
         let Some(mut live) = self.live.take() else {
             return refusal("this session cannot reload a solo game");
         };
+        let was_unconfirmed = self.native_unconfirmed;
         let result = live.promote(self);
         self.live = Some(live);
-        result.unwrap_or_else(|error| refusal(&error.to_string()))
+        result.unwrap_or_else(|error| {
+            let mut item = refusal(&error.to_string());
+            if self.native_unconfirmed {
+                if !was_unconfirmed {
+                    item["error_code"] = "reload-unconfirmed".into();
+                }
+                item["unconfirmed"] = true.into();
+            }
+            item
+        })
     }
 
     pub(super) fn run_edits(mut self) -> Result<()> {

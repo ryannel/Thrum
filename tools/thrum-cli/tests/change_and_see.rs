@@ -772,6 +772,53 @@ fn attach_waits_for_a_live_link_and_leaves_the_owner_running() {
 
 #[cfg(target_os = "macos")]
 #[test]
+fn an_unconfirmed_load_cannot_make_a_revert_look_fresh() {
+    let mut agent = Agent::new();
+    let dir = agent.game.0.clone();
+    use_test_host(&dir);
+    let peer = cpu_peer(&dir);
+    let path = dir.join("src/lib.rs");
+    let original = fs::read(&path).unwrap();
+    agent.call("start", &json!({"target":"offscreen"}));
+    // The part after the hyphen identifies a write, including a revert.
+    // The first part identifies the source bytes.
+    let compiled = || {
+        let revision = fs::read_to_string(dir.join("compiled-source")).unwrap();
+        revision.split_once('-').unwrap().0.to_owned()
+    };
+    let initial = compiled();
+
+    // The host installs the new library, but the confirmation cannot
+    // establish what is now drawn. Disk still has the new bytes.
+    let refuse = dir.join("refuse-status");
+    fs::write(&refuse, "").unwrap();
+    fs::write(&path, "mod rules {}\nfn other_hud() {}").unwrap();
+    let failed = agent.call("reload", &json!({}));
+    assert_eq!(failed["error_code"], "reload-unconfirmed", "{failed}");
+    assert_eq!(failed["unconfirmed"], true);
+    assert_ne!(compiled(), initial);
+    fs::remove_file(refuse).unwrap();
+
+    // A new compiler error must not clear the need to check the load.
+    fs::write(dir.join("broken-compile"), "").unwrap();
+    let refused = agent.call("reload", &json!({}));
+    assert_eq!(refused["unconfirmed"], true);
+    assert!(
+        refused.to_string().contains("unresolved value"),
+        "{refused}"
+    );
+    fs::remove_file(dir.join("broken-compile")).unwrap();
+    fs::write(&path, original).unwrap();
+    let repair = agent.call("reload", &json!({}));
+    assert_eq!(repair["compiled_units"], 1, "{repair}");
+    assert_eq!(compiled(), initial);
+    assert_eq!(agent.call("reload", &json!({}))["compiled_units"], 0);
+    agent.call("stop", &json!({}));
+    peer.join().unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
 fn saved_code_uses_bytes_and_refuses_a_second_save_during_the_build() {
     let mut agent = Agent::new();
     let dir = agent.game.0.clone();

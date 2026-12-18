@@ -160,6 +160,9 @@ pub(super) struct AgentGame {
     pub(super) tools: tools_page::Server,
     watch: std::sync::Arc<catalog::AssetWatch>,
     native: Option<mac_reload::MacParts>,
+    // The host can install a library before we receive its confirmation.
+    // Until a complete receipt, never infer what is running from disk.
+    native_unconfirmed: bool,
     session: Session,
     live: Option<live::Live>,
 }
@@ -314,6 +317,7 @@ fn launch_game(
         tools,
         watch: std::sync::Arc::new(watch),
         native: native_parts,
+        native_unconfirmed: false,
         session,
         live,
     })

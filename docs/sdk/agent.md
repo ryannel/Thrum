@@ -49,8 +49,11 @@ the browser tab. Each watcher prints a `THRUM_RELOAD` result for each save.
 A Mac window needs an active display to receive frame callbacks. If it
 stalls during display sleep, let the pending call finish when the display
 resumes. After an attach timeout, attach again to the same watcher. A slow
-native library load can take up to 90 seconds to confirm. If it times out,
-check status and a submitted picture before trying another edit. Use
+native library load can take up to 90 seconds to confirm. If a reply
+reports `unconfirmed: true`, the game may have installed the save. Read
+status and a submitted picture. Reload the intended source or save it
+again under the watcher. Thrum checks the code even if you restored the
+last confirmed files. A confirmed rejection keeps the previous game. Use
 `offscreen` for work that only needs submitted pictures. It works while
 the display sleeps.
 

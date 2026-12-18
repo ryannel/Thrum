@@ -380,6 +380,7 @@ thrum-cli	tools_page::broker::tests::watcher_observation_cannot_outlive_the_read
 thrum-cli	tools_page::broker::tests::watcher_observation_ends_only_on_its_own_receipt	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli	tools_page::broker::tests::watcher_receipts_survive_navigation_and_cannot_issue_game_commands	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
+thrum-cli::it	change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::arbitrary_root_expansion_is_checked_for_a_second_rules_module	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::attach_waits_for_a_live_link_and_leaves_the_owner_running	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::check_refuses_invalid_shader_before_any_game_compile	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
