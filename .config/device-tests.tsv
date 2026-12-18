@@ -3890,3 +3890,8 @@ thrum-npc::it	tier_clock::dormant_left_out_runs_far_routine_in_same_step_order_a
 npc-run::it	range::recorded_range_reproduces_every_retained_tick_after_replay	cpu	workspace	examples/npc-run/tests/range.rs
 npc-run::it	range::straight_range_reproduces_the_retained_ticks	cpu	workspace	examples/npc-run/tests/range.rs
 npc-run::it	range::parallel_range_reproduces_the_retained_ticks_after_replay	cpu	workspace	examples/npc-run/tests/range.rs
+xtask::bin/xtask	check_schedule::tests::windows_type_check_is_scheduled_with_the_cargo_metadata_writers	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
+xtask::bin/xtask	cross_target::tests::windows_type_check_environment_names_only_the_stable_folder_and_sdk	cpu	workspace	tools/xtask/src/cross_target/tests.rs
+xtask::bin/xtask	cross_target::tests::windows_type_check_shims_are_identical_across_preparations	cpu	workspace	tools/xtask/src/cross_target/tests.rs
+xtask::bin/xtask	cross_target::tests::windows_type_check_shims_replace_only_a_missing_or_changed_entry	cpu	workspace	tools/xtask/src/cross_target/tests.rs
+xtask::bin/xtask	selection::steps::tests::windows_type_check_runs_on_macos_when_the_change_compiles_rust	cpu	workspace	tools/xtask/src/selection/steps/tests.rs

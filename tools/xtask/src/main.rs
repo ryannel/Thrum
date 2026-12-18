@@ -10,6 +10,7 @@ use std::{
 };
 
 mod check_schedule;
+// platform-only tests: the stand-in C/C++ toolchain is the Mac's, for cross-checks run from macOS
 #[cfg(target_os = "macos")]
 mod cross_target;
 mod device_tests;
