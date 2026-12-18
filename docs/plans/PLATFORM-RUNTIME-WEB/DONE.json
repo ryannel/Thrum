@@ -18,11 +18,11 @@
       "items": [
         {
           "id": "WP2.1",
-          "statement": "The Chrome baseline accounts for every callback and distinguishes outstanding render work and browser delivery from host collection, readback and draw reporting using the design\u2019s controls.",
+          "statement": "The Chrome baseline accounts for every callback and distinguishes outstanding render work and browser delivery from host collection, readback and draw reporting using the design’s controls.",
           "ask": "Do the matched traces isolate the cause of the occupied callbacks by changing one source of work at a time and separating GPU measurements from queue and CPU time?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/comparison.md (WP2.1 section): matched baseline traces at 5f3f30077, Chrome 159 headless, metal-3, exit scene 1920x1080, 2 rounds x 5 arms in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/compare/baseline-r*/. With timing off (draw counts off or on) every occupied callback had both renders outstanding; with timing on 73-94% found a completed render held for its timestamp map (collection-to-release 16.7 ms); light control cut GPU span 26.0->21.3 ms and genuine occupancy but not held-for-report skips. Queue (submit->onSubmittedWorkDone 26-38 ms), host poll CPU <=0.2 ms p95 and GPU timed span reported separately.",
           "verdict": "",
           "review": ""
         },
@@ -31,8 +31,8 @@
           "statement": "With the ring full, an outstanding render prevents reuse. On completion the next eligible poll admits a frame even with an optional map delayed through report capacity. A stale completion after replacement cannot release a new render.",
           "check": "sh -c 'cargo test --locked -p thrum-render --lib web_frame_admission -- --list | grep \"web_frame_admission.*: test\" && cargo test --locked -p thrum-render --lib web_frame_admission'",
           "target": "stand_in:chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/wp2.2-check.log: item check on 6d65cb267, 3 web_frame_admission tests listed and passing on Metal (outstanding render holds its target until completion, delayed reports never hold targets and recover through ReportCapacity, stale completion cannot release a replacement render).",
           "verdict": "",
           "review": ""
         },
@@ -42,8 +42,8 @@
           "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check.py",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check-runs/20261218-154854/check.json: check.py on 6d65cb267, Chrome 159 headless metal-3, six arms (draw x timing, delayed-map control with draw off and on): pass, 0 avoidable occupied callbacks, callbacks reconciled, every stored report delivered once in order with matching generation/submission/timings or traced refusal (Repeated with raw pair, ReportCapacity with refused reservation); controls show 78-79 fresh samples before hold, 60-61 capacity refusals during it and delivery from submission 279 to the end.",
           "verdict": "",
           "review": ""
         },
@@ -52,8 +52,8 @@
           "statement": "The reproduced bottleneck costs less at matched scene output, profiler delivery and in-flight capacity.",
           "ask": "Do repeated Chrome traces show fewer avoidable occupied callbacks or less work at the identified cause after accounting for samples delivered per submission, with unchanged scene output and no credit for dropped timing work? Does the production fix preserve capture and native timing?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/comparison.md: interleaved baseline 5f3f30077 vs fix 6d65cb267, 2 rounds, under load. Timing-on arms: avoidable occupied callbacks 89/114.5/95.5 -> 0, collection-to-release 16.7 -> 0.1 ms, presented/s 45.9->52.4, 42.9->50.7, 48.1->51.1, samples per timed submission 0.90/0.93/0.99 -> 0.99 each, GPU span unchanged, refusals counted. Native default unchanged (browser-only policy); thrum-render lib 396 GPU tests incl. capture and native timing pass on 4b352b38b.",
           "verdict": "",
           "review": ""
         }
@@ -71,7 +71,7 @@
         {
           "id": "WP3.1",
           "statement": "The engine reproducer identifies where GPU feedback first disappears with zero casters and demonstrates why the repair restores it. Record: matched Chrome traces before and after.",
-          "ask": "Do the traces and production path explain the first lost sample by submission, distinguish an omitted pass from an empty draw and preserve WP2\u2019s bounded slot reuse without forcing shadow work?",
+          "ask": "Do the traces and production path explain the first lost sample by submission, distinguish an omitted pass from an empty draw and preserve WP2’s bounded slot reuse without forcing shadow work?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": ""

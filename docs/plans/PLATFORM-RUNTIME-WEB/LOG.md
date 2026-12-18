@@ -70,3 +70,12 @@
 - 2026-12-14 Must Fix 2. ATMOSPHERE WP26.2 now requires the affected Chrome run to show
   both the raw warning and the issuing call before the repaired run can pass.
 - 2026-12-15 Planner (design only, from [`CREATOR` design review](../../../.orchestrate/evidence/CREATOR/design-review.md) Must Fix 2): recorded [the completed-frame game observation seam](DESIGN.md#completed-frame-game-observation-creator-wp7-seam) for [`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7) under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact). `WebShell` delivers every drained `FrameSample` in `collect_completed` / `frame_game` to `Game::observe_frame` in submission order without gating on `Game::frame_timing_demand() == Some(true)`, matching `App::keep_sample` and `Offscreen::completed` while keeping GPU timestamp query demand governed solely by `frame_timing_demand()` and `update_profiler`. No `PLATFORM-RUNTIME-WEB` work package or item changed.
+
+- 2026-12-18 WP2 built. Verified: in matched Chrome traces (Chrome 159 headless, metal-3, under load) the avoidable occupied
+  callbacks came from optional timestamp reports holding completed targets (WP2.1). Draw diagnostics were not a cause.
+  Completed browser targets now release before their reports, and a report without storage is refused as `ReportCapacity`.
+  After the fix, timing-on runs have no avoidable occupied callbacks and deliver 0.99 profiler samples per timed submission (WP2.4).
+  The engine tests (WP2.2) and the six-arm Chrome check (WP2.3) pass on 6d65cb267. Probable, not verified: the remaining
+  `Repeated` refusals (one duplicated pair per batch, almost always `atmosphere sky view`, matching the preceding submission) are a
+  Chrome/Dawn timestamp duplicate. They predate the fix, and the trace records each refusal with its raw pair. This is a
+  candidate for WP3 or an upstream report.
