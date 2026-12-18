@@ -211,6 +211,30 @@ fn fly_span(test: &str, field_meshes: bool, with_occlusion: bool, span: &Span) {
     clippy::print_stderr,
     reason = "the flythrough reports its culling counts"
 )]
+/// A later case reaches its first tick through the world's own fixed-step
+/// updates at the same callback times, with no view.
+fn advance_to_span(
+    hosts: &mut [FrameHost<GameWorld, GameScene>],
+    span: &Span,
+    progress: &std::cell::Cell<u64>,
+) {
+    for tick in 1..span.first {
+        progress.set(tick);
+        let now = Duration::from_nanos(tick * TICK_NS + 1);
+        for host in &mut *hosts {
+            let report = host
+                .advance_without_rendering(now)
+                .expect("field world update");
+            assert_eq!(report.tick, tick, "one world tick per callback");
+            assert_eq!(
+                report.completed_ticks, 1,
+                "tick {tick} updated the world once"
+            );
+            assert!(!report.submitted, "no view before the case's first tick");
+        }
+    }
+}
+
 fn fly_inner(
     gpu: &thrum_test_support::Gpu,
     field_meshes: bool,
@@ -300,23 +324,7 @@ fn fly_inner(
         let extent = [640, 360];
         let mut compared = 0;
         let mut observed = vec![failure::FrameObservation::default(); hosts.len()];
-        // A later case reaches its first tick through the world's own
-        // fixed-step updates at the same callback times, with no view.
-        for tick in 1..span.first {
-            progress.set(tick);
-            let now = Duration::from_nanos(tick * TICK_NS + 1);
-            for host in &mut hosts {
-                let report = host
-                    .advance_without_rendering(now)
-                    .expect("field world update");
-                assert_eq!(report.tick, tick, "one world tick per callback");
-                assert_eq!(
-                    report.completed_ticks, 1,
-                    "tick {tick} updated the world once"
-                );
-                assert!(!report.submitted, "no view before the case's first tick");
-            }
-        }
+        advance_to_span(&mut hosts, span, progress);
         for tick in span.first..=span.last {
             progress.set(tick);
             let now = Duration::from_nanos(tick * TICK_NS + 1);
