@@ -79,3 +79,12 @@
   `Repeated` refusals (one duplicated pair per batch, almost always `atmosphere sky view`, matching the preceding submission) are a
   Chrome/Dawn timestamp duplicate. They predate the fix, and the trace records each refusal with its raw pair. This is a
   candidate for WP3 or an upstream report.
+
+- 2026-12-18 Planner: the plan named no work package after WP3. Added WP4 from
+  [CONTENT-LOOP WP24's follow-up for this module](../CONTENT-LOOP/DESIGN.md#browser-texture-selection-wp24)
+  and the owner's 14 December words it quotes: the shell carries the compressed-texture opt-in through first
+  open, replacement and retry, withdraws the profile choice on loss and gives one notice per published device
+  ([design](DESIGN.md#browser-profile-choice-through-the-shell-wp4)). It depends on CONTENT-LOOP WP24. GAME-SDK's
+  public API over it is not planned yet and needs its planner. WP2 and WP3 are unchanged. Not taken as scope:
+  the WP2 review's suggestions (the check's undelivered-submission gap, samples dropped behind a delayed
+  report, the native eviction preference). Its fourth, the unexplained `Repeated` refusals, is in WP3's trace.

@@ -338,6 +338,79 @@ metadata while the profiler is off (`gpu_pass_ns == None`, zero timestamp writes
 readbacks) and receives timestamped `gpu_pass_ns` when the profiler or a report enables timing. This
 preserves WP2's frame-slot admission and profiler-intake invariants and WP3's governor feedback.
 
+## Browser profile choice through the shell (WP4)
+
+Owner, 14 December, through the lead: "The SDK exposes the texture profiles the live device will
+actually sample, early enough to choose a download." "The game can opt into native compression
+where it is supported." "A device replacement, after loss or recovery, may change that choice,
+and the game finds out." "A failure names the logical product that was unavailable and the
+profiles that were tried."
+
+[CONTENT-LOOP WP24](../CONTENT-LOOP/DESIGN.md#browser-texture-selection-wp24) built the parts and
+proved them on a device its probe opened itself: the portable recipe's opt-in
+(`DeviceRecipe::compressed_textures`), the one calculation of a
+[profile choice](../GLOSSARY.md#profile-choice) (`thrum_asset_gpu::profile_choice`), the download
+client's `DevClient::choose`, and the loader's named refusal. None of it reaches a game hosted by
+the shell. `recovery::open_canvas_device` never sets the opt-in, so every hosted game gets
+Portable alone, and a replacement device tells the game nothing, so a game that fetched for the
+old device cannot know to fetch again. This work package carries those parts through
+`thrum_app::web`. GAME-SDK's public API on top of it is GAME-SDK's own work package, which will
+depend on this one.
+
+**What a hosted game gets.**
+
+- **The opt-in.** A game asks for compressed textures when its shell is created. Both creation
+  routes take it: `create_game`, and `PageGame`, which is how `crates/thrum` hosts a game. The
+  shell keeps the answer beside the feature mask it already keeps for replacements, so the first
+  open, every replacement and every retry send the same request. The recipe already retries once
+  without compression when compression alone stops a device opening, and the shell inherits
+  that. A game that does not ask sends exactly today's request. The V1 page, the proving ground's
+  existing scenes and SDK games do not ask in this work package, so no Chrome baseline moves
+  ([HOST's assumption](../HOST/PLAN.md), the exact-baselines rule).
+- **The ready point.** The game learns the device generation and what that device enabled before
+  the shell needs any content from it. At first open that is `Game::prepare`, which already
+  receives the opened device and may await its first fetch there. Nothing about the ready point
+  waits for an asset.
+- **Withdrawal.** From an observed loss until a replacement publishes, the shell reports no
+  choice. A game that asks during loss learns that there is none, never the lost device's.
+- **The notice.** Each successful `publish_device` gives the game exactly one notice carrying the
+  new generation and what the new device enabled, even when the profile lists equal the last
+  ones, because the loader restages for every generation and the download client must choose
+  again for it. A candidate that fails, is abandoned or is lost before it publishes gives none. A
+  failed attempt uses up its generation number, so the notice after a retry names the generation
+  that published.
+- **Failures.** A content failure is not a device failure. The loader's named refusal (reader,
+  logical name, ordered attempts) and a fetch failure reach the game with their own text, and
+  neither sets `recovery_error` or offers Restore, which would invite a retry on a healthy
+  device. A failed replacement stays a recovery error with an explicit retry, as now.
+
+**One calculation.** Everything the shell tells a game about profiles comes from the opened
+device's enabled features and generation. `thrum_asset_gpu::profile_choice` over those, with the
+game's preference, stays the only place a choice is worked out, so the game's download and the
+loader of that generation agree by construction. The shell never reports what it requested.
+
+**Where it lives.** The choice state (present, withdrawn, one notice per published generation) is
+a pure part of the shell, tested natively like `web_clock`, with no `web-sys` or `wgpu` device in
+it. The notice reaches the game through the shell, as `take_attach_error` and
+`PageGame::on_attachment_error` do today. `thrum_app::Game` is HOST's contract, implemented by the
+Mac and iPhone shells too, and does not change here. `DeviceRecipe`, `profile_choice`,
+`DevClient` and the loader are used as built.
+
+**Range.** Chrome with hardware WebGPU. An adapter may offer ASTC, BC, both or neither, and a
+replacement may offer a different set from the device it replaces. The Mac and iPhone shells
+always request compression and are out of this work package.
+
+**Cost.** The opt-in is read at each device open and the notice is produced at each publication.
+Nothing is added per frame: no device probe, readback, allocation or listener.
+
+**Chrome proof.** Two small engine clients on the proving ground, hosted through the shell and
+restored through its real recovery path, with CONTENT-LOOP WP24's fixture stores (`full`, and the
+ASTC-only and BC-only stores). One client is unchanged: it does not opt in. The other opts in
+through `PageGame` and chooses its download from the ready point and from each notice. They are
+the kind of client GAME-SDK will write, so what is awkward for them is a finding for this design.
+The arms are WP4.2's list. Feature removal on a replacement uses the recipe's restriction, which
+only removes features. Software adapters and missing draws fail the run.
+
 ## Follow-ups
 
 Neither is planned; each needs its own commission.

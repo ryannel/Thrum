@@ -96,6 +96,42 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "A Chrome game on the engine's shell opts into compressed textures and learns its profile choice at start and after every restore",
+      "status": "not_started",
+      "depends_on": [
+        "CONTENT-LOOP:WP24"
+      ],
+      "quality_bar": "A hosted game is told only what the live device enabled: the right profile choice before its first download, none while the device is lost, and one notice for each device that publishes. A game that does not opt in sends the same request and draws the same picture as today.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "The shell's choice state reports the opened device's generation and enabled texture families from first open, nothing from an observed loss until a replacement publishes, and exactly one notice for each published generation, including one whose families equal the last. A replacement that fails or is abandoned before it publishes gives no notice, and the notice after a retry names the generation that published. Guard: native CPU test in thrum-app.",
+          "check": "sh -c 'cargo test --locked -p thrum-app --lib web_profile_choice -- --list | grep \"web_profile_choice.*: test\" && cargo test --locked -p thrum-app --lib web_profile_choice'",
+          "target": "stand_in:chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.2",
+          "statement": "On hardware Chrome, two engine clients hosted through thrum_app::web with CONTENT-LOOP WP24's fixture stores show seven things. (1) The client that does not opt in gets no compressed family, a Portable-only choice and an RGBA8 draw, and across one loss and restore one notice with Portable again. (2) The client that opts in through PageGame reads the generation and the families the device enabled before the server has answered any content request, fetches one variant for each name from that choice and draws its fetched hash in that variant's format. (3) After a real device destroy the shell reports no choice until the replacement publishes, and gives no notice meanwhile. (4) A restore onto a device with the drawn family removed gives one notice with the new generation and the shorter list, and the client fetches again at an unchanged HEAD and draws the next variant's fetched hash. (5) A restore onto a device with the same families still gives one notice with the new generation. (6) A restore attempt that fails before it publishes gives no notice, leaves no choice, reports a recovery error and offers a retry, and the retry gives exactly one notice, naming the generation that published. (7) A restore that leaves a compressed-only store unusable reaches the client as the loader's named refusal with its ordered attempts, and a content request answered 404 reaches it as a fetch failure, each with no recovery error and no Restore offered. Record: for each arm the adapter, enabled families, notices with their generations, served hashes, and drawn hash and format.",
+          "check": "python3 scripts/check_web_profile_choice.py",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "The opt-in reaches every device open from one stored value, and the device's enabled features are the only source of what the shell tells a game about profiles.",
+          "ask": "Reading the shell's first open, replacement and retry paths: does each take the opt-in from the one value stored at creation, does everything a game is told about profiles come from the opened device's enabled features and generation rather than from the request, and does a caller that does not opt in send the same device request as before this work package?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
     }
   ]
 }
