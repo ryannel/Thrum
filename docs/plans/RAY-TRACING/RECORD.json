@@ -1051,7 +1051,36 @@
         "task": "The design review of RAY-TRACING at .orchestrate/evidence/RAY-TRACING/design-review.md asked for changes, with its 1 Mus",
         "at": "2026-11-28T02:57:21Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "1ea0e908082696cd3b006cc12c23e36aca1d3ff5",
+        "checked": "1ea0e908082696cd3b006cc12c23e36aca1d3ff5",
+        "at": "2026-12-18T04:46:52Z",
+        "host": "claude",
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "observed": {
+          "model": "claude-opus-5-5"
+        },
+        "cli": "2.1.319 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 294307,
+          "cached": 32251315,
+          "output": 40721,
+          "incomplete_turns": 2,
+          "turns": 5,
+          "cost_usd": 19.374279
+        },
+        "session_usage": {
+          "input": 294307,
+          "cached": 32251315,
+          "output": 40721,
+          "incomplete_turns": 2,
+          "turns": 5,
+          "cost_usd": 19.374279
+        }
+      }
     },
     "WP7": {
       "definitions": "b639094c39f6b52b08c576ef78a1b80a86ea3f772fd9e85cd7dd33da24d3a8c3",
