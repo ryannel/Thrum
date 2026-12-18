@@ -16,7 +16,8 @@ pub enum SunProofGeometry {
     Off,
     /// A low opaque caster on a short, fast drift.
     Fast,
-    /// A low caster that clears a still ambient receiver for the rest of the take.
+    /// A 0.9 m block that clears a still ambient receiver for the rest of the take. It stands tall enough
+    /// that its occlusion reaches ground a camera can see while the block itself is out of view.
     Ambient,
     /// The cooked balloon stopped with its basket at the lookout terrain.
     GroundedBalloon,
@@ -54,7 +55,7 @@ impl SunProofGeometry {
         }
         match self {
             Self::Fast => Some(Drift([-0.8, 241.4, -13.4], [2.8, 0.0, 0.45], 42, 0)),
-            Self::Ambient => Some(Drift([-29.0, 240.12, -13.4], [31.0, 0.0, 0.0], 360, 0)),
+            Self::Ambient => Some(Drift([-29.0, 240.43, -13.4], [31.0, 0.0, 0.0], 360, 0)),
             Self::GroundedBalloon => None,
             _ => authored,
         }
@@ -63,7 +64,9 @@ impl SunProofGeometry {
     pub(crate) fn prepare(self, scene: &mut SyntheticScene) {
         if matches!(self, Self::Fast | Self::Ambient) {
             let mut caster = instance(scene, FAST_SLOT);
-            for (axis, value) in [0.30_f32, 0.14, 0.24].into_iter().enumerate() {
+            // Half extents of the unit cube. The block's foot stays at 239.98 m, on the terrain.
+            let half_height = if self == Self::Ambient { 0.45 } else { 0.14 };
+            for (axis, value) in [0.30_f32, half_height, 0.24].into_iter().enumerate() {
                 caster.current[axis][axis] = value;
                 caster.normal[axis][axis] = value.recip();
             }
