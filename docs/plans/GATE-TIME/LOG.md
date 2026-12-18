@@ -792,3 +792,9 @@
   keep it narrow so it can't become a loophole." The count guard now counts the cases of a recorded cut as one,
   and `REPO-RULES`' ratchet is untouched. Added WP50.3, and WP50.2 takes times measured on the same test files.
   [Why, and what was left out](../../../.orchestrate/evidence/GATE-TIME/planning/log-detail-2026-12-18.md#planner-on-wp50s-block-18-december).
+- 2026-12-18 WP50 built. The cut at `305a007a7` lands unchanged; `scripts/device_tests.py` now counts the cases
+  of a cut recorded in `.config/device-test-cuts.tsv` as the case they replaced, and refuses a record on the
+  design's six grounds. The ratchet in `scripts/shape_rules.py` is untouched. Verified: `device-tests` stays at
+  903, `shape_rules.py check` passes, nine `case_cut` fixtures pass; the test files equal the measured commit's,
+  so WP50.2 keeps its holds (112–211 s per span, 375 s sprite). Proposed glossary entry *Case cut* kept as the
+  planner wrote it. [Evidence](../../../.orchestrate/evidence/GATE-TIME/WP50/wp50.1-comparison.md).

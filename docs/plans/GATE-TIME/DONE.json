@@ -1969,8 +1969,8 @@
           "statement": "On the game's mixed-mesh field, prepared with the `GameSetup` the case used at `58e93a703`, the ignored cases of `v1-game`'s `field_occlusion_gpu` binary together prove what `mixed_mesh_occlusion_matches_bucket_direct_through_first_cut` proved there: (1) Direct, Frustum and Occlusion each submit and retire a frame on every tick from 1 to 1,930; (2) at each tick that leaves 1 when divided by 30, and at the tick before, at and after ticks 301, 421, 901, 1,021, 1,501, 1,621 and 1,801, Frustum's image and Occlusion's equal Direct's byte for byte, and each case fails below a floor on views compared, the floors adding up to at least 75; (3) on every tick where both are counted Occlusion draws no more than Frustum, on at least one such tick it draws half of Frustum's list or less, and Frustum draws under half of the active slots at its fewest; (4) `THRUM_FIELD_FULL_PATH=1` compares every tick, `THRUM_FIELD_SEQUENCE` writes the frames within 40 ticks of each event, and a failed comparison keeps its pixels and frame context. Where the path is cut into cases, a case that starts after tick 1 has at its first tick the world the uninterrupted flythrough has there, and each event's three views are in one case, at least 30 driven ticks after that case's first frame. `field_culling_matches_direct_along_the_flythrough` is unchanged, and the binary keeps its name and its line in `.config/long-tests.txt`. This item asks for each case a cut adds, so that landing raises the version of the rule `main-tier`.",
           "ask": "Compare the binary's ignored cases with `examples/v1-game/tests/support/field_fly.rs` and `field_occlusion_gpu.rs` at `58e93a703`. For each of the statement's four numbered claims, name the case or cases that make it now. Is any tick from 1 to 1,930, any scheduled view, any draw-count assertion or either option missing? Is any comparison wider than byte equality, or the field prepared with a different `GameSetup`? If the path is cut: how does a later case reach its first tick, and is the world there the one the uninterrupted flythrough has; are each event's three views in one case, 30 or more driven ticks after its first frame? Is the sprite-field case's body unchanged?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.1-comparison.md, .orchestrate/evidence/GATE-TIME/WP50/runs/",
           "verdict": "",
           "review": ""
         },
@@ -1979,8 +1979,8 @@
           "statement": "With the binary's test files (`examples/v1-game/tests/support/field_occlusion_gpu.rs`, `field_fly.rs` and `field_fly/`) as the claimed commit has them, in the build `./dev long-tests` uses for the binary (release with overflow checks on, `THRUM_REQUIRE_GPU=1`), each ignored case of `v1-game`'s `field_occlusion_gpu` binary, run alone under a shared `gpu` slot through the orchestrate script's `lock` command while other builders work, passes and holds the slot for ten minutes or less. The cases may have been measured at an earlier commit whose copies of those files are the same. Record, in the evidence folder: the measured commit; for each case its log, with libtest's line that one case passed, its row of the lock ledger (`.git/orchestrate/locks.jsonl`) and the Mac's load average during the hold; and the mixed-mesh case's time before the change, from WP41's handoff.",
           "ask": "Is `git diff` between the measured commit and the claimed commit empty over the binary's test files? Match each case's log to its ledger row by time. Does every ignored case the binary lists (`-- --list --ignored`) have a row, did each hold run exactly one case, and did that case pass? Is each row's `released_s` minus `got_s` 600 or less? Run the case with the longest hold yourself at the claimed commit, alone under `lock gpu` in the same build: does it pass with a hold of 600 s or less?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.2-holds.md, case-times.log, ledger-rows.jsonl, runs/ (measured at 305a007a7)",
           "verdict": "",
           "review": ""
         },
@@ -1989,8 +1989,8 @@
           "statement": "The `device-tests` count treats the cases of a recorded case cut as the one device case they replaced, and the ratchet in `scripts/shape_rules.py` is unchanged: the rule's low still survives a version change, and this landing raises no version for it. In scratch repositories, fixtures show: (1) with a device case replaced by three recorded long device cases, `tighten` and `check` pass and the count is what it was; (2) the same three cases with no record count two more and are refused as above the historical low; (3) a recorded cut beside one new unrecorded device case is refused as above the low; and a record is refused outright, whatever the counts, when (4) a case it lists is not a registered device case of the binary it names, (5) a case it lists is not a long test of a binary the main-tier list names, (6) it lists fewer than two cases, (7) the case it says was cut is still registered in that binary, (8) a case it lists is in another record too, or (9) the item it names is in no done-when file under the plans folder, or has no `ask`. In the tree, the cut list records `mixed_mesh_occlusion_matches_bucket_direct_through_first_cut` of `v1-game::field_occlusion_gpu` as cut into the binary's mixed-mesh cases, naming WP50.1; the inventory holds a `device` row for each of those cases; and `python3 scripts/shape_rules.py check` passes. The engineering patterns' paragraph on the `device-tests` rule says that a cut counts once and what its record needs. Guard: the fixtures, whose names contain `case_cut`, run with the shape suites in `./dev check`.",
           "check": "python3 -m unittest discover -s scripts -p 'test_shape_r*.py' -k case_cut && awk -F'\\t' '$1 == \"v1-game::field_occlusion_gpu\" && $3 == \"device\" { n++ } END { exit !(n > 2) }' .config/device-tests.tsv && python3 scripts/shape_rules.py check --rule device-tests",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.3-case-cut.log",
           "verdict": "",
           "review": ""
         }
