@@ -568,7 +568,7 @@
     {
       "id": "WP18",
       "name": "A record shows whether a game window behind the owner's windows still presents and measures as a leased one does",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "As plain as a calibration note on an instrument: one measurement on this Mac, the figures as taken, the rule stated before them, and one word, `behind` or `keep`, that the next work package acts on. While it is taken the owner's windows, keyboard focus, pointer and Space are left as they were, and nothing opens in front of the owner's work.",
       "items": [
         {
