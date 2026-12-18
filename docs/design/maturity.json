@@ -3936,6 +3936,12 @@
         "device": "Apple M3 Max Metal. Paired Showcase-extent (1280×720) capture-off Gale cost at 276718d46c7c is a shared-load tripwire, not display cadence. The capture-off built-in-panel sitting running both recipes together via scripts/panel_sitting.py (WP11.6) is owed on the final merged revision; the historical portable-only sitting at 127af39ea (953 submissions, 1,450 missed nominal 120 Hz opportunities) does not qualify Apple or the current assembly. No iPhone, simulator, or other native GPU claim.",
         "evidence": "../../.orchestrate/evidence/WATERS/WP11/head-276718d46/"
       },
+      "waters_breaking_sea_depth": {
+        "implementation": "The Apple tile recipe can test opaque depth per visible range on a single mapped sea with breaking waves, an optical gather and a wave cache. It retains full colour shading, the same pass and the portable single draw.",
+        "correctness": "A Metal comparison checks shaded and replayed indices and the shoreline on a walking camera. At 960 × 540 the depth replay and a single draw with the same invariant positions matched in all 275 frames, including a nine-frame lake control with no replay.",
+        "visuals": "Development comparisons include the wet edge in rain, twilight, night and rough surf. Against the previous vertex arithmetic, 69 of 142,560,000 pixels differed by at least 16 levels in a channel. Check higher resolutions and camera immersion.",
+        "device": "Apple M3 Max under load, MetalFX at half scale to 2560 × 1440 High. The median water interval fell from 29.07–30.34 to 9.96 ms on the open coast and from 34.92–35.80 to 13.82 ms in the squall. Full-scene submissions in those trials reached 21.8 and 18.0 Hz respectively."
+      },
       "waters_open_sea": {
         "implementation": "partial",
         "functional_validation": "passed",

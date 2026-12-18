@@ -238,9 +238,12 @@ pub struct WaterReport {
     pub submitted_forcing_witness: Option<ForcingWitness>,
     /// Index count of the selected surface topology, before per-view culling.
     pub submitted_surface_indices: Option<usize>,
-    /// Indices actually sent to the primary surface pipelines, after
-    /// ownership and view culling. Excludes the separate hollow tiles.
+    /// Colour indices sent to the primary surface pipelines after ownership
+    /// and view culling. Excludes the depth replay and separate hollow tiles.
     pub drawn_surface_indices: Option<usize>,
+    /// Indices replayed for opaque sheet depth in the same surface pass.
+    /// Zero on the single-draw path. Absent before submission.
+    pub drawn_depth_indices: Option<usize>,
     /// Viewports requested by the last submitted water surface, in slot order.
     /// The outer option is absent when mirror resources were omitted.
     pub submitted_mirrors: Option<[Option<MirrorViewDraw>; 2]>,
@@ -1293,6 +1296,7 @@ impl Water {
             submitted_forcing_witness: None,
             submitted_surface_indices: None,
             drawn_surface_indices: None,
+            drawn_depth_indices: None,
             submitted_mirrors: None,
             submitted_mirror_visibility: false,
         };
@@ -2331,6 +2335,14 @@ impl SceneContribution for Water {
                             &view,
                             |range| {
                                 drawn += range.len();
+                                // Keep the original range order at the translucent
+                                // shore. A later ring must not mask an earlier
+                                // contact before its colour has been blended.
+                                if let Some(depth) = &p.sea_depth {
+                                    pass.set_pipeline(depth);
+                                    pass.draw_indexed(range.clone(), 0, 0..1);
+                                    pass.set_pipeline(surface);
+                                }
                                 pass.draw_indexed(range, 0, 0..1);
                             },
                         );
@@ -2541,10 +2553,11 @@ impl SceneContribution for Water {
                 report.submitted_long_cache =
                     p.ambient.as_ref().map(|_| self.cache_cadence.evaluates());
                 report.submitted_surface_history_valid = Some(!self.invalid);
-                report.drawn_surface_indices = Some(
-                    p.recorded_indices
-                        .load(std::sync::atomic::Ordering::Relaxed),
-                );
+                let drawn = p
+                    .recorded_indices
+                    .load(std::sync::atomic::Ordering::Relaxed);
+                report.drawn_surface_indices = Some(drawn);
+                report.drawn_depth_indices = Some(if p.sea_depth.is_some() { drawn } else { 0 });
                 report.submitted_surface_indices =
                     Some(p.surface_indices[usize::from(self.cache_quality.knobs()[3].value == 1)]);
                 if let Some(tap) = &self.river_tap {

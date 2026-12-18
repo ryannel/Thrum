@@ -930,6 +930,10 @@ impl MapGpu {
         candidates.coverage.overlaps(id, lo, hi, sea)
     }
 
+    pub(super) fn sea_only(&self) -> bool {
+        self.record.size_count_sea[2] == 1 && self.record.size_count_sea[3] == 0
+    }
+
     pub(crate) fn has_rivers(&self) -> bool {
         self.flow || self.rivers.iter().any(Option::is_some)
     }

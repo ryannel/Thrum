@@ -140,5 +140,60 @@ fn wave_only_and_full_open_sea_have_the_same_submitted_colour() {
     let full = render(true);
     let delta = waves.iter().zip(&full).map(|(&a, &b)| a.abs_diff(b)).max().unwrap();
     assert!(delta <= 1, "maximum submitted 8-bit channel difference was {delta}");
+    compare_breaking_sea(&gpu);
 }
+}
+
+#[cfg(target_os = "macos")]
+fn compare_breaking_sea(gpu: &thrum_test_support::Gpu) {
+    use support::Fixture;
+    use water_scene::clouds::passage::Passage;
+
+    // Hold reconstruction fixed. Only the Apple tile recipe should
+    // submit the extra depth draw for each range on this shore.
+    let take = "squall.at500.walk"
+        .parse::<Passage>()
+        .expect("coastal walk");
+    let (device, queue, caps) = support::device(&gpu.fresh_adapter());
+    let [single, replay] = ["portable", "apple-tile"].map(|recipe| {
+        let scene = take.build(true).expect("coast");
+        let mut rig = Fixture::prepare(
+            (
+                device.clone(),
+                queue.clone(),
+                caps.clone().with_recipe_override(recipe).expect("recipe"),
+            ),
+            [256, 144],
+            scene.game.with_temporal_sampling(false),
+            scene.report,
+        );
+        [0., 1. / 60., 3. / 60., 5. / 60.].map(|time| {
+            rig.frame_without_timings(time);
+            let report = rig.report.lock().expect("submitted sea");
+            let colour = report.drawn_surface_indices.expect("shaded indices");
+            assert!(colour > 0);
+            let depth = if recipe == "apple-tile" { colour } else { 0 };
+            assert_eq!(report.drawn_depth_indices, Some(depth));
+            drop(report);
+            rig.image()
+        })
+    });
+    for (a, b) in single.iter().zip(&replay) {
+        assert_eq!(a.len(), 256 * 144 * 4);
+        assert_eq!(a.len(), b.len());
+        // Invariant vertex math may round a crest to the other side
+        // of a pixel. Bound aggregate error and count strong changes
+        // separately so a thin broken contact cannot hide in the mean.
+        let mut sum = 0;
+        let mut large = 0;
+        for (&x, &y) in a.iter().zip(b) {
+            let error = x.abs_diff(y);
+            sum += usize::from(error);
+            large += usize::from(error >= 16);
+        }
+        assert!(
+            sum * 100 < a.len() && large * 8192 < a.len(),
+            "shore changed by {sum} levels across channels, {large} by at least 16"
+        );
+    }
 }

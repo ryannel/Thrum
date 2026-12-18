@@ -1,3 +1,5 @@
+// Distance in metres at which the optical sheet fully covers the background.
+const OPAQUE_WATER_DEPTH: f32 = 0.095;
 struct Output { @location(0) colour:vec4<f32>,@location(1) motion:vec2<f32>,@location(2) reactive:f32, }
 // Single scattering between the two solved interfaces. Integrate the
 // exponential along the complete refracted sightline. Each sample has

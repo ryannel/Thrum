@@ -1,8 +1,10 @@
 mod carried;
 pub(crate) mod hollow_tiles;
 mod mesh;
+mod pipeline;
 mod portable;
 use super::river_work;
+use pipeline::{SurfaceDraw, create_pipeline};
 pub(super) mod support;
 pub(super) use carried::Carried;
 #[cfg(not(target_arch = "wasm32"))]
@@ -75,6 +77,7 @@ pub(super) struct Prepared {
     #[cfg(not(target_arch = "wasm32"))]
     film_mirror_bindings: Option<Bindings>,
     pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) sea_depth: Option<wgpu::RenderPipeline>,
     pub(super) river_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) film: Option<wgpu::RenderPipeline>,
     pub(super) film_group: Option<wgpu::BindGroup>,
@@ -121,6 +124,7 @@ pub(super) struct UnderwaterPipelines {
 struct SurfacePipelines {
     sampled_textures: Option<usize>,
     sheet: wgpu::RenderPipeline,
+    sea_depth: Option<wgpu::RenderPipeline>,
     river: Option<wgpu::RenderPipeline>,
     film: Option<wgpu::RenderPipeline>,
     overlay: Option<wgpu::RenderPipeline>,
@@ -1260,6 +1264,7 @@ pub(super) fn new(
         film_mirror_bindings,
         film_group,
         pipeline: pipelines.sheet,
+        sea_depth: pipelines.sea_depth,
         river_pipeline: pipelines.river,
         film: pipelines.film,
         overlay: pipelines.overlay,
@@ -1489,6 +1494,16 @@ fn surface_pipelines(
         .iter()
         .any(|entry| entry.binding == optics::mirror::FIRST_BINDING);
     let pattern = entries.iter().any(|e| e.binding == 12);
+    // The sea measurements cover a mapped, cached, breaking surface
+    // with an optical gather. Other topologies keep one draw.
+    let depth_first = surface.recipe == thrum_render::capabilities::Recipe::AppleTile
+        && map.is_some_and(|m| m.sea_only() && !m.has_rivers())
+        && cache.is_some()
+        && surface_gather.is_some()
+        && falls.is_none()
+        && plunging
+        && !tidal_grid
+        && !matches!(waves, SurfaceWaves::Still);
     let assemble = |optics, track_history| {
         let mut source = format!(
             "const PLUNGING_SURF: bool = {plunging};\nconst HOLLOW_MIRROR_ENABLED: bool = {mirror};\n"
@@ -1500,7 +1515,7 @@ fn surface_pipelines(
             interaction.is_some(),
             foam,
             optics,
-            (waves, track_history, pattern),
+            (waves, track_history, pattern, depth_first),
             flow.is_some(),
             falls,
         ));
@@ -1613,7 +1628,10 @@ fn surface_pipelines(
     let river = SurfaceDraw::River {
         gather: surface_gather.is_some(),
     };
-    let ordinary_source = source.clone() + UNUSED_UNDERSIDE;
+    let mut ordinary_source = source.clone() + UNUSED_UNDERSIDE;
+    if depth_first {
+        ordinary_source.push_str(include_str!("surface/sea_depth.wgsl"));
+    }
     let caustics = first_caustic
         .map(|index| {
             Caustics::new(
@@ -1632,6 +1650,15 @@ fn surface_pipelines(
     let sampled_textures = None;
     let ordinary = module(ordinary_source);
     let pipeline = create_pipeline(surface, layout, environment, &ordinary, sheet);
+    let sea_depth = depth_first.then(|| {
+        create_pipeline(
+            surface,
+            layout,
+            environment,
+            &ordinary,
+            SurfaceDraw::SeaDepth,
+        )
+    });
     let river_pipeline =
         has_rivers.then(|| create_pipeline(surface, layout, environment, &ordinary, river));
     let diagnostic = |suffix: &str, draw| {
@@ -1761,6 +1788,7 @@ fn surface_pipelines(
     Ok(SurfacePipelines {
         sampled_textures,
         sheet: pipeline,
+        sea_depth,
         river: river_pipeline,
         film,
         overlay,
@@ -1832,7 +1860,7 @@ fn shader_source(
     wake: bool,
     foam: Option<&Foam>,
     optics: ShaderOptics,
-    (waves, track_history, pattern): (SurfaceWaves, bool, bool),
+    (waves, track_history, pattern, depth_first): (SurfaceWaves, bool, bool, bool),
     flow: bool,
     falls: Option<&falls::Falls>,
 ) -> String {
@@ -1926,9 +1954,9 @@ fn shader_source(
             + include_str!("crest_map.wgsl")
             + include_str!("crest.wgsl")
             + "struct VertexOut {\n    "
-            // Mixed maps draw the same geometry through regular and refined
-            // entry points. Keep their raster positions invariant on Metal.
-            + if has_rivers { "@invariant " } else { "" }
+            // Mixed maps and sea depth draw the same geometry through
+            // distinct pipelines. Keep raster positions invariant on Metal.
+            + if has_rivers || depth_first { "@invariant " } else { "" }
             + include_str!("surface_vertex_output.wgsl")
             + varying
             + include_str!("surface_vertex_entry.wgsl")
@@ -2173,199 +2201,6 @@ fn compose_rain_film(
         "fn film_rings(_ground: vec3<f32>, _n: vec3<f32>, _footprint: f32) -> vec2<f32> { return vec2(0.0); }"
     });
     source
-}
-
-#[derive(Clone, Copy)]
-enum SurfaceDraw<'a> {
-    Sheet {
-        mapped: bool,
-        gather: bool,
-    },
-    River {
-        gather: bool,
-    },
-    Film {
-        standing_water: bool,
-    },
-    Overlay {
-        inputs: Option<&'a wgpu::BindGroupLayout>,
-    },
-    Spray,
-    RainStreaks,
-    Lens,
-    LensMedium,
-}
-
-fn create_pipeline(
-    surface: &SceneSurface<'_>,
-    layout: &wgpu::BindGroupLayout,
-    environment: &EnvironmentProducts,
-    shader: &wgpu::ShaderModule,
-    draw: SurfaceDraw<'_>,
-) -> wgpu::RenderPipeline {
-    let device = surface.device;
-    let (pass, vertex, fragment) = match draw {
-        SurfaceDraw::Sheet { gather, .. } => {
-            (declaration(gather), "water_vertex", "water_fragment")
-        }
-        SurfaceDraw::River { gather } => (declaration(gather), "water_vertex", "river_fragment"),
-        SurfaceDraw::Film { standing_water } => (
-            film_declaration(standing_water),
-            "film_vertex",
-            "film_fragment",
-        ),
-        SurfaceDraw::Overlay { .. } => (
-            overlay_declaration(),
-            "water_overlay_vertex",
-            "water_field_overlay",
-        ),
-        SurfaceDraw::Spray => (spray_declaration(), "spray_vertex", "spray_fragment"),
-        SurfaceDraw::RainStreaks => (
-            rain_streaks_declaration(),
-            "rain_streak_vertex",
-            "rain_streak_fragment",
-        ),
-        SurfaceDraw::Lens => (
-            declaration(true),
-            "lens_image_vertex",
-            "underwater_fragment",
-        ),
-        SurfaceDraw::LensMedium => (
-            History::compare_pass(),
-            "underwater_vertex",
-            "lens_medium_fragment",
-        ),
-    };
-    let film = matches!(draw, SurfaceDraw::Film { .. });
-    let overlay = matches!(draw, SurfaceDraw::Overlay { .. });
-    let spray = matches!(draw, SurfaceDraw::Spray | SurfaceDraw::RainStreaks);
-    let underwater = matches!(draw, SurfaceDraw::Lens);
-    let lens_medium = matches!(draw, SurfaceDraw::LensMedium);
-    let mapped = matches!(
-        draw,
-        SurfaceDraw::Sheet { mapped: true, .. }
-            | SurfaceDraw::River { .. }
-            | SurfaceDraw::Film { .. }
-    );
-    let name = if underwater {
-        super::underwater::DRAW
-    } else {
-        &pass.name
-    };
-    let inputs = pass.input_layout(device);
-    let inputs = match draw {
-        SurfaceDraw::Overlay {
-            inputs: Some(overlay_inputs),
-        } => overlay_inputs,
-        _ => &inputs,
-    };
-    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some(name),
-        bind_group_layouts: &[
-            Some(surface.view_layout),
-            Some(inputs),
-            Some(&environment.layout),
-            Some(layout),
-        ],
-        immediate_size: 0,
-    });
-    let targets: Vec<_> = surface
-        .color_formats
-        .iter()
-        .enumerate()
-        .take(if overlay {
-            1
-        } else {
-            surface.color_formats.len()
-        })
-        .map(|(i, f)| {
-            Some(wgpu::ColorTargetState {
-                format: *f,
-                blend: match i {
-                    0 if mapped || underwater || overlay || spray => {
-                        Some(wgpu::BlendState::ALPHA_BLENDING)
-                    }
-                    2 if film || underwater || spray || lens_medium => {
-                        let max = wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Max,
-                        };
-                        Some(wgpu::BlendState {
-                            color: max,
-                            alpha: max,
-                        })
-                    }
-                    _ => None,
-                },
-                write_mask: if (film || underwater || spray) && i == 1 || lens_medium && i < 2 {
-                    wgpu::ColorWrites::empty()
-                } else {
-                    wgpu::ColorWrites::ALL
-                },
-            })
-        })
-        .collect();
-    device.render(&wgpu::RenderPipelineDescriptor {
-        label: Some(name),
-        layout: Some(&pipeline_layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some(vertex),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            buffers: if underwater {
-                // One instance, the two counters already published by the
-                // lens displacement pass. No vertex-stage storage slot.
-                &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 8,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &[wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Uint32x2,
-                        offset: 0,
-                        shader_location: 0,
-                    }],
-                })]
-            } else if film || spray || lens_medium {
-                &[]
-            } else {
-                &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 16,
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &[wgpu::VertexAttribute {
-                        format: wgpu::VertexFormat::Float32x4,
-                        offset: 0,
-                        shader_location: 0,
-                    }],
-                })]
-            },
-        },
-        primitive: wgpu::PrimitiveState {
-            cull_mode: None,
-            ..Default::default()
-        },
-        depth_stencil: (!film && !overlay && !spray && !lens_medium).then_some(
-            wgpu::DepthStencilState {
-                format: surface.depth_format,
-                depth_write_enabled: Some(!underwater),
-                depth_compare: Some(if underwater {
-                    wgpu::CompareFunction::Always
-                } else {
-                    wgpu::CompareFunction::GreaterEqual
-                }),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            },
-        ),
-        multisample: wgpu::MultisampleState::default(),
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some(fragment),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
-            targets: &targets,
-        }),
-        multiview_mask: None,
-        cache: None,
-    })
 }
 
 pub(super) struct WaterDraw {

@@ -3422,6 +3422,38 @@ rows are in [the sea's design](../SEA/DESIGN.md#cost-account).
 
 Interaction, foam and query work lands on alternate frames at 120 Hz, so both frame kinds are recorded.
 
+**Depth before shading at a breaking shore.**
+
+At the waterline many folded waves can cover one pixel. In the Apple
+tile recipe, for a single mapped sea with a wave cache, plunging surf
+and an optical gather, replay each visible index range for depth just
+before drawing its colour. Keep both draws in the existing water surface
+pass. The portable recipe, tidal grids, mixed maps, rivers, falls and
+surfaces without plunging surf keep the single draw. The wave solver, optical paths,
+coverage and underwater lens are shared.
+
+The first draw masks all colour attachments. Use the same vertex entry,
+[an invariant raster position](https://www.w3.org/TR/WGSL/#invariant-attr),
+reverse depth and the same winding and bias. Check ownership and hull
+exclusion. The optical sheet fully covers its background at 95 mm of
+contact depth. Require that depth over the bed and behind the incident
+pixel where the gather can shorten it. Defer pixels with a possible
+refracted body hit. Foam and the underside can only raise coverage.
+The ordinary draw still tests every contact and accepts equal depth.
+Retain the original range order so that a translucent near edge can
+still take the colour of the earlier ranges behind it.
+
+This doubles vertex submissions for the eligible ranges, adds two
+pipeline switches per range and repeats the map and hull
+tests. It needs no new texture, depth copy or pass boundary. The
+submitted report gives colour and replayed index counts separately.
+A five-second Metal development trial on M3 Max, High, MetalFX from
+1280 × 720 to 2560 × 1440, measured the median water surface interval
+in a squall at 13.82 ms between single-draw controls of 34.92 and
+35.80 ms. The full timed GPU span was 47.37 ms between 75.20 and
+73.41 ms. These intervals can overlap. The run shared the machine
+and missed the 30 fps floor. Keep the recipe selection explicit.
+
 **Records and tripwires, never gates** ([brief](../VISION.md#goal-and-exit-rule), decision 3). `scripts/water_cost.py`,
 created in WP2, takes a paired record of one scene at one view, capture off: the scene with the water and with it
 absent, on tick frames and on repeat frames, giving the whole frame, each water pass's GPU time by name, the bytes
