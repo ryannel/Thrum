@@ -4,11 +4,20 @@ use super::{Condensate, Emission, FADE, Parcel, smooth};
 use crate::front::{Ascent, ascent::entrainment};
 use std::f64::consts::PI;
 
-// At most three in flight and two rolling off at the top. Resolve each
-// with an ascending core and an outboard return, plus two stem sections.
-const RISING: u32 = 3;
+mod vortex;
+
+// One leading lobe and three returning through the perimeter.
+pub(super) const RISING: u32 = 4;
 const SHEDDING: u32 = 2;
-pub(super) const SUPPORTS: usize = 2 + 2 * (RISING + SHEDDING) as usize;
+pub(super) const PER_HEAD: usize = 1 + vortex::LOBES as usize;
+pub(super) const SUPPORTS: usize = 2 + PER_HEAD * (RISING + SHEDDING) as usize;
+
+// Two equal ellipsoids on [0,2/3] and [1/3,1]. Their stronger
+// parabola integrates to 51/80 of a cylinder of the same radius
+// with parabolic cross section. Correct the area once.
+fn stem_radius(mixed: f64, fraction: f64) -> f64 {
+    mixed * ((80. / 51.) * fraction).sqrt()
+}
 
 #[derive(Clone, Copy)]
 struct Train {
@@ -56,6 +65,14 @@ fn pulse_flux(remaining: f64, width: f64, period: f64) -> f64 {
         width * t.powi(3) * (1. - 0.5 * t) + (r - width).max(0.)
     };
     (total(remaining) - total(remaining - period)) / period
+}
+
+/// Integral of travel divided by the mixed core radius. After
+/// arrival let the speed decay with the same taper as the supply.
+fn circulation(core: f64, rise: f64, since: f64, arrival: f64, roll: f64) -> f64 {
+    let growth = 0.5 * entrainment(core);
+    let extra = since * arrival * (1. - roll * roll * (1. - 0.5 * roll));
+    (growth * rise).ln_1p() / (growth * core) + extra / (core * (1. + growth * rise))
 }
 
 impl Emission<'_> {
@@ -114,7 +131,7 @@ impl Emission<'_> {
         // time as the first. Keep only the occupied part of the stem.
         let tail = (path.height(self.age - last) - base).max(0.) * self.convection;
         let span = reach - tail;
-        for (low, high, weight) in [(0.0, 0.64, 1.4), (0.31, 1.0, 1.08)] {
+        for (low, high) in [(0., 2. / 3.), (1. / 3., 1.)] {
             if span <= 0. {
                 break;
             }
@@ -130,11 +147,11 @@ impl Emission<'_> {
                 continue;
             }
             let protection = (-entrainment(core) * level).exp();
-            let root = (width(level) * weight).min(fed);
+            let root = stem_radius(width(level), protection).min(fed);
             self.lifted(
                 path,
                 [x, base + level, z],
-                [root, 0.5 * (high - low) * span, 1.05 * root],
+                [root, 0.5 * (high - low) * span, root],
                 strength * (0.77 + 0.23 * protection) * flux,
             );
         }
@@ -145,40 +162,38 @@ impl Emission<'_> {
             if rise <= 0. {
                 continue;
             }
-            let scale = width(rise).min(0.41 * rise);
             // The head keeps the supply of its own release interval.
             let flux = pulse_flux(last - delay - release, crossing, train.interval);
             if flux <= 0. {
                 continue;
             }
             let density = strength * flux * smooth(rise / 1050.) * smooth(1. - roll);
-            // Rise through the centre, turn outward and sink at the
-            // perimeter. The release phase is fixed in the feeder frame.
+            // The stem carries the protected fraction. Integrate the
+            // rest over this release interval by its midpoint area.
+            // Stop the interval at arrival so its tail cannot consume
+            // the head before it has turned over.
+            let elapsed = stage - release;
+            let climb = elapsed.min(path.travel_time());
+            let low = (path.height(climb - train.interval) - base).max(0.) * self.convection;
+            let mid = f64::midpoint(low, rise);
+            let area = width(mid).powi(2) * -(-entrainment(core) * mid).exp_m1();
+            let radius = (0.75 * (rise - low) * area).cbrt().min(r).min(0.5 * rise);
+            if radius <= 0. {
+                continue;
+            }
+
             let heading = phase + release / cell.turnover;
-            let (along, across) = heading.sin_cos();
-            let (outward, up) = (PI * roll).sin_cos();
-            let lean = 0.31 + 0.27 * outward;
-            let sink = 0.48 * (1. - up);
-            let arc = (rise / r + heading).sin();
-            let radius = 0.68 + 0.10 * arc;
-            for (shift, span, drop) in [
-                (lean, radius, sink),
-                (
-                    -(0.73 + 0.15 * arc + 0.22 * outward),
-                    0.52 - 0.09 * arc,
-                    sink + 0.38 + 0.32 * arc,
-                ),
-            ] {
-                let w = scale * span;
-                let height = base + rise - scale * drop - 0.92 * w;
+            let centre = vortex::CENTRE * radius;
+            let apex = base + rise - 0.5 * radius * (1. - (PI * roll).cos());
+            self.lifted(path, [x, apex - centre, z], [centre; 3], density);
+            let turns = circulation(core, rise, elapsed - climb, path.arrival_speed(), roll);
+            for lobe in vortex::returns(heading, turns) {
+                let [u, v, w] = lobe.offset;
+                let width = radius * lobe.width;
                 self.lifted(
                     path,
-                    [
-                        x + shift * scale * along,
-                        height,
-                        z + shift * scale * across,
-                    ],
-                    [w, 0.92 * w, w],
+                    [x + radius * u, apex - radius * (1. - v), z + radius * w],
+                    [width, radius * lobe.half, width],
                     density,
                 );
             }
@@ -188,6 +203,23 @@ impl Emission<'_> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn overlapping_stems_preserve_the_integrated_column_at_constant_width() {
+        let n = 4096;
+        let width = super::stem_radius(1., 1.);
+        let mass = (0..n)
+            .map(|k| {
+                let at = (f64::from(k) + 0.5) / f64::from(n);
+                let d = 3. * at.min(1. - at) - 1.;
+                // Integrate the radial parabola through one horizontal
+                // section, relative to a unit-radius section at the peak.
+                width * width * (1. - d * d).powi(2)
+            })
+            .sum::<f64>()
+            / f64::from(n);
+        assert!((mass - 1.).abs() < 1e-7);
+    }
+
     #[test]
     fn each_pulse_carries_the_integral_of_its_supplied_air() {
         let period = 160.;

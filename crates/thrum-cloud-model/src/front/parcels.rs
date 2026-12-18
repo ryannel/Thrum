@@ -338,8 +338,8 @@ mod tests {
                 continue;
             };
             let saturation = path.time_at(path.base).expect("crosses the base");
-            let period =
-                (2. * cell.core / cell.radius * cell.turnover).max((top - saturation) / 3.);
+            let period = (2. * cell.core / cell.radius * cell.turnover)
+                .max((top - saturation) / f64::from(super::thermal::RISING));
             if top + period > cell.supply || top - saturation <= period {
                 continue;
             }
@@ -361,7 +361,8 @@ mod tests {
             let first = heads(top);
             let later = heads(top + 0.75 * period);
             // After the two stem sections, each thermal emits the
-            // core followed by its outboard return, oldest first.
+            // core followed by its circulation, oldest first.
+            let following = 2 + super::thermal::PER_HEAD;
             let apex = |v: &[super::Parcel], i: usize| v[i].centre[1] + v[i].radii[1];
             assert!((apex(&first, 2) - path.cap).abs() < 1e-8);
             // The top has been in the shear longer than the bottom.
@@ -374,10 +375,10 @@ mod tests {
             assert!((2. * head.incline[0] - turn).abs() < 1e-8);
             assert!(apex(&later, 2) < apex(&first, 2));
             assert!(later[2].concentration < first[2].concentration);
-            assert!(apex(&later, 4) > apex(&first, 4));
+            assert!(apex(&later, following) > apex(&first, following));
             let next = heads(top + period);
-            assert!((apex(&next, 4) - path.cap).abs() < 1e-8);
-            assert!(apex(&next, 4) > apex(&next, 2));
+            assert!((apex(&next, following) - path.cap).abs() < 1e-8);
+            assert!(apex(&next, following) > apex(&next, 2));
             assert_eq!(later, heads(top + 0.75 * period));
             observed += 1;
         }

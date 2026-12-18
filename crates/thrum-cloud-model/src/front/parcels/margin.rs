@@ -275,16 +275,20 @@ impl Emission<'_> {
                     .min(cell.radius)
                     .min(held);
                 let inner = path.radius(plume.core, 0., rise).min(width);
+                // The coherent wake contains the air released over
+                // one residence time, expanded by mixing. Use the
+                // occupied area at full supply for its width. The
+                // finite start and stop act through the water integral
+                // so a vanishing release cannot keep a dense centre.
+                let renewal = entrainment(plume.core) * band.speed * self.convection;
+                let active = inner.powi(2) * renewal * band.lifetime * (m.area / m.mass);
                 // A parabolic ellipsoid has axis variance radius²/7.
                 // Keep the integrated release as the wake spreads.
                 let [rx, rz] = std::array::from_fn(|i| {
                     let variance = (m.second[i] / m.mass - (m.first[i] / m.mass).powi(2)).max(0.);
-                    (width * width * (m.area / m.mass) + 7. * variance)
-                        .sqrt()
-                        .min(held)
+                    (active + 7. * variance).sqrt().min(held)
                 });
-                let flux = entrainment(plume.core) * band.speed * self.convection * m.mass
-                    / crate::Front::CLOUD_WATER;
+                let flux = renewal * m.mass / crate::Front::CLOUD_WATER;
                 let fraction = (flux * (inner / rx) * (inner / rz)).min(1.);
                 self.out.push(Parcel {
                     phase: Condensate::Cloud,

@@ -283,13 +283,11 @@ ends when binning, bounding the view and testing the domain.
 
 The column carries a succession of rising heads. Each follows the same flight
 table at its own age. The release interval is the time to refill a diameter of
-the core at the feeder speed. For a deep, slow plume, group pulses down to three
-in flight by setting a lower bound of a third of the transit time from saturation
+the core at the feeder speed. For a deep, slow plume, group pulses down to four
+in flight by setting a lower bound of a quarter of the transit time from saturation
 to the cap or stall. Keep a head for two more intervals as it turns outward,
-sinks and thins. Fresh cloud can overtake it. Each head has a core and a smaller
-return on the far side. Their orientation comes from the feeder phase when the
-pulse starts. Reconstruct the five possible release times directly. No part of
-this depends on how often a view is drawn.
+sinks and thins. Fresh cloud can overtake it. Reconstruct the six possible release
+times directly from the weather clock, including after a seek.
 
 Resolve the end of the updraft with the same ascent table. The seeded
 active interval ends 260 s after the nominal supply duration. Count back
@@ -310,8 +308,8 @@ own residence times. Air already aloft can outlive the lower column.
 
 Apply the same wind secant to the lower and upper ends of each rising and
 returning lobe. Each active train needs at most two inverse lookups for the
-stems and one more drift evaluation per lobe. The pulse integral uses no
-time steps. Support limits, GPU storage and draw passes are unchanged.
+stems and two endpoint drifts per lobe. The pulse integral uses no
+time steps.
 
 For a rising column of radius *R* and speed *w*, approximate
 [volume flux](https://gmd.copernicus.org/articles/15/3447/2022/index.html)
@@ -326,8 +324,63 @@ radius as *w* approaches zero. The stems thin as a larger fraction of
 their core mixes out. Acceleration costs one squared speed per
 flight level. Interpolate it in height when sampling a stem or head.
 The [radar observations of rising turrets](https://journals.ametsoc.org/view/journals/atsc/63/5/jas3701.1.xml)
-inform the succession and return flow. Their representation by two lobes,
-the grouping, and the lifetime after ascent are game approximations.
+inform the succession and return flow.
+
+#### Circulation within a rising head
+
+In a uniform column the broad stem can hide almost every passing head.
+Separate the part still rising continuously from the circulating air.
+At rise *z* reserve a fraction *P* = exp(−*εz*) of the moist area for
+the stem. Use two equal supports, each two thirds of the occupied
+height. For unit radius their stronger parabola integrates to 51/80
+of a cylinder with the same radial profile. The factor follows from
+integrating (1 − *u*²)² over −1 to ½ for each half of the stem, in
+vertical semi-axes. Scale each radius by √(80*P*/51), limited by the
+reach of moist inflow.
+
+A pulse represents a length Δ*z* of air between two successive launches.
+Stop measuring the length when the first reaches its ceiling. Using
+the mixed radius *R* and *P* at the midpoint, set the equivalent head
+radius cubed to ¾ *R*² (1 − *P*) Δ*z*. Bound it by the feeder radius
+and by half the rise. Give half this volume to a leading sphere and
+the other half to three lobes 120° apart on a circulating ring.
+Release phase sets their orientation. Their volumes sum before
+overlap. The optical field still takes the maximum of overlapping
+parabolas and makes no claim to conserve water for surface wetting.
+
+Use the interior of [Hill’s spherical vortex](https://eprints.nottingham.ac.uk/56753/1/HelenTerryThesis.pdf#page=25)
+(equation 2.22) as an approximation for the [circulation of a convective
+thermal](https://weather.ou.edu/~hblue/metr6223/MorrisonPeters18.pdf).
+For dimensionless horizontal radius *r* and vertical offset *h*, the
+velocity in the moving frame is (*rh*, 1 − 2*r*² − *h*²). Measure
+time in units of 3/2 times travel divided by the mixed core radius.
+With initial core radius *a*, this clock advances by
+3 log(1 + *εz*/2) / (*εa*) during ascent. After arrival integrate
+the terminal speed tapered by one minus smoothstep across the
+two remaining intervals, using the final mixed radius. Lower the
+head by one radius on a half cosine as its supply expires.
+
+Retain the normal strain of this velocity field. Both horizontal
+axes expand in proportion to *r* and the vertical axis contracts
+as 1/*r*². Set *s* = (1/6)^(1/3), *c* the squared radius at maximum
+height and *v* = *r*²/*c*. Each lobe has width *s*√*v* and half-height
+*s*/*v*. On a streamline *r*²(1 − *r*² − *h*²) = *c*². Choose the widest
+excursion with |*h*| + *s*/*v* ≤ 1 so the lobe reaches the ceiling
+without clipping. This gives *c* = max *s*(2 − *s*/*v*)/(1 + *v*²),
+at the positive root of 4*v*³ = *s*(3*v*² + 1).
+
+Let *A* and *B* be the larger and smaller radial turning points.
+The solution for *r* is *A* dn(*Aτ* | *m*) with *m* = 1 − (*B/A*)².
+With *K* the complete elliptic integral of the first kind in parameter
+notation, use frequency π*A*/*K*(*m*) and nome
+*q* = exp(−π*K*(1 − *m*)/*K*(*m*)). Stagger the three phases by their
+azimuths. Keep harmonics 1 and 2 in the ratio of Jacobi theta functions
+and take the logarithmic derivative to find *h*. The next coefficient
+before doubling is *q*⁹ < 9 × 10⁻¹². The CPU test differentiates the
+orbit and checks both velocity components. The same geometry drives
+the point query, the light field and the view on every recipe.
+
+#### Cloud carried out of the column
 
 Air that mixes out of an updraft can stay cloudy after it stops rising.
 Carry a bulk total water mixing ratio up the same flight table. Integrate
@@ -371,9 +424,14 @@ still present, with the same final inflow taper as the rising heads. Four
 Gauss points on each side of the taper integrate mass, age and expanded
 area exactly for this model and approximate the momentum terms. The
 variance of a parabolic ellipsoid on an axis is its squared radius divided
-by seven. Add seven times the variance of the transported centres to the
-mean squared radius, then dilute the original core flux by the resulting
-area. Limit the concentration at the reference water content of 0.20 g/m³.
+by seven. The fraction of a core volume exchanged over a residence time
+*T* is approximated by *ε w T*. Multiply that fraction by core area
+and the water-weighted mean expansion. Add seven times the variance
+of the transported centres to each squared radius. Use this width
+even during startup and cutoff, and apply the finite release through
+the water integral. A thinning release can then lose density without
+collapsing onto a saturated point. Dilute the water by the resulting
+area and cap the concentration at the reference 0.20 g/m³.
 The active margin fades with the shower. It contributes to the same
 convective material sampled by observers, lighting and the visible layer.
 
@@ -697,13 +755,13 @@ including shear and the full fall to the datum. The 33 updrafts have at most
 162 flight levels each, including the ground and a split at cloud base.
 Each stores six doubles including 16 bytes for water and evaporation
 capacity, up to 85,536 added bytes excluding spare vector capacity.
-With up to 1,243 supports in a line with surface heating, incline costs 19,888 bytes and
-optional plume shape costs 49,720 on this Mac (152 bytes for a whole support).
+With up to 1,705 supports in a line with surface heating, incline costs 27,280 bytes and
+optional plume shape costs 68,200 on this Mac (152 bytes for a whole support).
 The 64-byte GPU record reuses the drift lanes and a spare scalar for a linear
 weight over altitude. Rain and rising air are separate constituents.
 Ice stores travel, area ratio and dilution in the same record. Each
-updraft can supply two stem sections, ten pulse supports and four
-cloudy margins. The CPU bins up to 880 storm supports and
+updraft can supply two stem sections, 24 pulse supports and four
+cloudy margins. The CPU bins up to 1,342 storm supports and
 363 surface-layer supports into 8³ tiles in two linear passes. An elevated
 layer replaces the surface layer and can carry up to 2,523 supports. Reserve
 the source's actual maximum at setup. A source without a line reserves
@@ -711,15 +769,16 @@ no storm records or index masks. In each storm tile one word
 represents up to 26 consecutive parcel numbers. Six high bits give the group and the
 low bits identify the parcels present. Count each group once, then emit nonempty groups
 in ascending order. The GPU visits the set bits from low to high. Even if every support
-spans the entire bank, a tile needs only 34 words. The small periodic layer keeps direct
+spans the entire bank, a tile needs only 52 words. The small periodic layer keeps direct
 indices because each support intersects at most 32 tiles. All offsets and the sentinel
-share one upload with the indices. Packing saves 10.84 MiB per index buffer
-against one word per possible parcel in every tile. The 132 possible
-margins add 8,448 bytes of GPU records and 67,200 bytes of mask capacity
-over the 726-support version. At most 1,056 margin quadrature samples
-per frame cover the entire line on the CPU. Sampling drops at two
-levels per cell adds up to 22 supports, 1,408 bytes of GPU records and
-26,880 bytes of mask capacity. These share the existing volume and passes. Only populated records and masks are uploaded. The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
+share one upload with the indices. Packing saves 16.53 MiB per index buffer
+against one word per possible parcel in every tile. Resolving the
+circulation and a fourth rising head adds up to 462 supports,
+29,568 bytes of GPU records and 241,920 bytes of mask capacity
+over the 880-support version. At most 1,056 margin quadrature samples
+per frame cover the entire line on the CPU. These changes share the
+existing volume and passes. Only populated records and masks are uploaded.
+The [first paired run](../../../.orchestrate/evidence/CLOUDS/sky-16/timing-11.md)
 compares the deposit pass with and without packing at the earlier 440-support limit.
 
 The portable compute path deposits into RGBA8 and builds another RGBA8

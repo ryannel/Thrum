@@ -15,7 +15,7 @@ const COUNT: usize = BANK_COUNT + (SHALLOW_TILES[0] * SHALLOW_TILES[1] * SHALLOW
 // than three horizontal tiles. The two vertical tiles cover every height.
 const PER_HEAD: usize = 4 * 4 * SHALLOW_TILES[1] as usize;
 // Six high bits identify the group. The remaining bits select its
-// parcels in original order. At most 34 groups can occupy a tile.
+// parcels in original order. At most 52 groups can occupy a tile.
 const GROUP: u32 = 26;
 const GROUPS: usize = thrum_cloud_model::Front::MAX_PARCELS.div_ceil(GROUP as usize);
 const _: () = assert!(GROUPS <= 1 << (u32::BITS - GROUP));
