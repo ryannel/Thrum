@@ -6,6 +6,7 @@ use std::{
 use serde_json::{Value, json};
 
 const LEASE: Duration = Duration::from_secs(3);
+const MAX_OBSERVATION: Duration = Duration::from_secs(15);
 const MAX_CLIENTS: usize = 8;
 pub(crate) const MAX_REQUESTS: usize = 32;
 const MAX_EVENTS: usize = 256;
@@ -15,6 +16,7 @@ pub(super) struct Broker {
     // Read-only receipts belong to the CLI watcher. They never enter
     // the game's command stream, even during a Chrome page replacement.
     pub(super) watch: Option<BTreeMap<String, u64>>,
+    observation: Option<Observation>,
     clients: BTreeMap<String, Observer>,
     routes: BTreeMap<u64, Route>,
     outgoing: VecDeque<String>,
@@ -25,6 +27,15 @@ pub(super) struct Broker {
 struct Observer {
     seen: Instant,
     events: VecDeque<Value>,
+    observe: bool,
+}
+
+// Only an experiment on an attached client needs the watcher's receipt
+// to stay current across several requests. A plain read never holds it.
+struct Observation {
+    client: String,
+    receipt: u64,
+    started: Instant,
 }
 
 struct Route {
@@ -34,6 +45,26 @@ struct Route {
 }
 
 impl Broker {
+    pub(super) fn observing(&self) -> bool {
+        self.observation.is_some()
+    }
+
+    pub(super) fn observation_remaining(&mut self) -> Option<Duration> {
+        let current = self.observation.as_ref()?;
+        let idle = self
+            .clients
+            .get(&current.client)
+            .map_or(LEASE, |c| c.seen.elapsed());
+        let left = LEASE
+            .saturating_sub(idle)
+            .min(MAX_OBSERVATION.saturating_sub(current.started.elapsed()));
+        if left.is_zero() {
+            self.observation = None;
+            return None;
+        }
+        Some(left)
+    }
+
     pub(super) fn waiting(&self, client: &str) -> bool {
         self.clients
             .get(client)
@@ -55,6 +86,7 @@ impl Broker {
     }
 
     pub(super) fn disconnect(&mut self) {
+        self.observation = None;
         self.heard = None;
         self.outgoing.clear();
         for observer in self.clients.values_mut() {
@@ -84,12 +116,15 @@ impl Broker {
             self.close(client);
             return Some(VecDeque::new());
         }
+        // An expired reader cannot renew by polling or acknowledging late.
+        let _remaining = self.observation_remaining();
         let observer = self
             .clients
             .entry(client.to_owned())
             .or_insert_with(|| Observer {
                 seen: Instant::now(),
                 events: VecDeque::new(),
+                observe: false,
             });
         observer.seen = Instant::now();
         for message in messages {
@@ -107,14 +142,29 @@ impl Broker {
             if let Some(waiting) = &mut self.watch
                 && client.starts_with("mcp-attach-")
                 && !waiting.contains_key(client)
+                && let Some(reader) = self.clients.get_mut(client)
             {
                 waiting.insert(client.to_owned(), id);
+                reader.observe = message["observe"] == true;
             } else {
                 self.reject(
                     client,
                     id,
                     "Attach to a watched solo game and await one receipt at a time",
                 );
+            }
+            return;
+        }
+        if request == Some("observed_edits") {
+            if let Some(active) = &self.observation
+                && active.client == client
+                && message["receipt"] == active.receipt
+                && let Some(reader) = self.clients.get_mut(client)
+            {
+                self.observation = None;
+                reader.events.push_back(json!({"id":id,"result":true}));
+            } else {
+                self.reject(client, id, "The thrum run watcher receipt expired or belongs to another turn. Check status and retry the experiment.");
             }
             return;
         }
@@ -194,9 +244,19 @@ impl Broker {
             if observer.events.len() >= MAX_EVENTS {
                 observer.events.pop_front();
             }
-            observer
-                .events
-                .push_back(json!({"id": id, "result": result}));
+            let reply = if !observer.observe {
+                json!({"id":id,"result":result})
+            } else if self.observation.is_some() {
+                json!({"id":id,"error":"Use one experiment at a time on this game"})
+            } else {
+                self.observation = Some(Observation {
+                    client: client.to_owned(),
+                    receipt: id,
+                    started: Instant::now(),
+                });
+                json!({"id":id,"result":result,"observing":true})
+            };
+            observer.events.push_back(reply);
         }
     }
 
@@ -241,6 +301,13 @@ impl Broker {
     }
 
     fn close(&mut self, client: &str) {
+        if self
+            .observation
+            .as_ref()
+            .is_some_and(|active| active.client == client)
+        {
+            self.observation = None;
+        }
         self.clients.remove(client);
         if let Some(waiting) = &mut self.watch {
             waiting.remove(client);
@@ -263,6 +330,88 @@ impl Broker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn watcher_observation_cannot_outlive_the_reader_or_the_deadline() {
+        let client = "mcp-attach-42-1";
+        let ask = |who: &str| json!({"client":who,"requests":[{"id":7,"request":"await_edits","observe":true}]});
+        let open = || {
+            let mut broker = Broker {
+                watch: Some(BTreeMap::new()),
+                ..Broker::default()
+            };
+            assert!(broker.poll(&ask(client), false).unwrap().is_empty());
+            broker.receipt(client, 7, &json!({"revision":3}));
+            assert!(broker.observation_remaining().is_some());
+            broker
+        };
+        let mut broker = open();
+        let other = "mcp-attach-42-2";
+        assert!(broker.poll(&ask(other), false).unwrap().is_empty());
+        broker.receipt(other, 7, &json!({"revision":3}));
+        assert!(broker.clients[other].events[0].get("error").is_some());
+        broker.close(other);
+        assert!(broker.observing());
+        broker.close(client);
+        assert!(!broker.observing());
+        let mut broker = open();
+        broker.disconnect();
+        assert!(!broker.observing());
+        let mut broker = open();
+        broker.clients.get_mut(client).unwrap().seen = Instant::now().checked_sub(LEASE).unwrap();
+        let ack =
+            json!({"client":client,"requests":[{"id":8,"request":"observed_edits","receipt":7}]});
+        assert!(
+            broker
+                .poll(&ack, false)
+                .unwrap()
+                .back()
+                .unwrap()
+                .get("error")
+                .is_some()
+        );
+        assert!(!broker.observing());
+        let mut broker = open();
+        broker.observation.as_mut().unwrap().started =
+            Instant::now().checked_sub(MAX_OBSERVATION).unwrap();
+        assert!(broker.observation_remaining().is_none());
+        assert!(!broker.observing());
+    }
+
+    #[test]
+    fn watcher_observation_ends_only_on_its_own_receipt() {
+        let client = "mcp-attach-18-1";
+        let ask =
+            json!({"client":client,"requests":[{"id":7,"request":"await_edits","observe":true}]});
+        let ack = |who: &str, receipt: u64| json!({"client":who,"requests":[{"id":8,"request":"observed_edits","receipt":receipt}]});
+        let mut broker = Broker {
+            watch: Some(BTreeMap::new()),
+            ..Broker::default()
+        };
+        assert!(broker.poll(&ask, false).unwrap().is_empty());
+        broker.receipt(client, 7, &json!({"revision":3}));
+        let reply = broker
+            .poll(&json!({"client":client,"requests":[]}), false)
+            .unwrap();
+        assert_eq!(reply[0]["observing"], true);
+        for request in [ack("mcp-attach-18-2", 7), ack(client, 6)] {
+            assert!(
+                broker.poll(&request, false).unwrap()[0]
+                    .get("error")
+                    .is_some()
+            );
+        }
+        assert_eq!(
+            broker.poll(&ack(client, 7), false).unwrap()[0]["result"],
+            true
+        );
+        assert!(
+            broker.poll(&ack(client, 7), false).unwrap()[0]
+                .get("error")
+                .is_some()
+        );
+        assert!(broker.outgoing().is_empty());
+    }
 
     #[test]
     fn watcher_receipts_survive_navigation_and_cannot_issue_game_commands() {

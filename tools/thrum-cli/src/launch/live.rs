@@ -391,6 +391,14 @@ pub(super) fn refusal(message: &str) -> Value {
 }
 
 impl AgentGame {
+    /// MCP owns promotion of code and data in this game. The independent
+    /// cook must also stay on this drawn generation while we sample.
+    pub(crate) fn experiment_art(&self) -> Option<(std::sync::Arc<catalog::AssetWatch>, u64)> {
+        self.live
+            .as_ref()
+            .map(|live| (std::sync::Arc::clone(&self.watch), live.drawn))
+    }
+
     pub(crate) fn reload(&mut self) -> Value {
         let Some(mut live) = self.live.take() else {
             return refusal("this session cannot reload a solo game");
@@ -440,6 +448,9 @@ impl AgentGame {
                             .verify(&live.accepted, changes::Check::Published)
                     }
                 });
+                // Keep both the watcher and the independent cook on one
+                // version through the attached client's last picture and rewind.
+                let _art = self.watch.admission();
                 if self.watch.published() > live.attempted {
                     continue;
                 }
@@ -450,6 +461,7 @@ impl AgentGame {
                 self.tools
                     .bridge
                     .publish(waiting, &json!({"revision":revision,"receipt":receipt}));
+                continue;
             }
             thread::sleep(Duration::from_millis(45));
         }

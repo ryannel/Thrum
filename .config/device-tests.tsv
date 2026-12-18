@@ -359,6 +359,8 @@ thrum-cli	mcp::trace::pixels::tests::submitted_pairs_measure_alpha_and_preserve_
 thrum-cli	mcp::trace::tests::text_trace_names_the_input_reader_and_its_isolated_write	cpu	workspace	tools/thrum-cli/src/mcp/trace.rs
 thrum-cli	rules::tests::rules_refusal_syntax_before_expansion	cpu	workspace	tools/thrum-cli/src/rules.rs
 thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
+thrum-cli	tools_page::broker::tests::watcher_observation_cannot_outlive_the_reader_or_the_deadline	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
+thrum-cli	tools_page::broker::tests::watcher_observation_ends_only_on_its_own_receipt	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli	tools_page::broker::tests::watcher_receipts_survive_navigation_and_cannot_issue_game_commands	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::arbitrary_root_expansion_is_checked_for_a_second_rules_module	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs

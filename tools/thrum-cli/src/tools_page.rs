@@ -63,6 +63,11 @@ impl Bridge {
         for (client, id) in waiting {
             broker.receipt(&client, id, result);
         }
+        // Leave the broker free for inputs, pictures and the final rewind.
+        // A stopped client costs at most one lease after its last poll.
+        while let Some(left) = broker.observation_remaining() {
+            broker = self.1.wait_timeout(broker, left).expect("tools broker").0;
+        }
     }
 
     pub(super) fn reset(&self) {
@@ -412,7 +417,11 @@ fn respond(mut socket: TcpStream, address: SocketAddr, bridge: &Bridge) -> io::R
             .ok()
             .and_then(|request| {
                 let mut broker = bridge.0.lock().expect("tools broker");
+                let observing = broker.observing();
                 let events = broker.poll(&request, false)?;
+                if observing && !broker.observing() {
+                    bridge.1.notify_all();
+                }
                 Some(json!({"ready": broker.ready(), "events": events}).to_string())
             });
         return if let Some(events) = events {

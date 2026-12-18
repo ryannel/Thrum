@@ -107,7 +107,11 @@ For a UI, shader or art adjustment, send `{"frames":[0]}` once and `{}`
 after each save. With a watched `thrum run`, attach from the game folder, pause
 with `time`, then use the same calls. The watcher still controls promotion.
 The tool waits up to 120 seconds for its scan and asset publication.
-An owned game checks saves directly. Look at `reload.world` and `reload.reason`
+An owned game checks saves directly. A save during a turn takes effect
+after the turn and rewind. The watcher releases its receipt if the client
+disconnects, stops polling for three seconds or takes more than 15 seconds
+to finish the turn. If that happens, check `status` and try again.
+Look at `reload.world` and `reload.reason`
 when the scene changes. A refused save reports the error, keeps the previous
 plan and, when available, shows the running game under `running`. Fix the
 source and repeat. The generated Web launcher optimizes the engine for

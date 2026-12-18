@@ -48,9 +48,15 @@ impl Session<'_> {
     pub(super) fn experiment(&mut self, input: &Value) -> Value {
         let start = Instant::now();
         let mut receipt = Value::Null;
-        let result = (|| -> Result<Value> {
+        let mut observing = None;
+        let result = (|| -> Result<Option<Comparison>> {
             let plan = Plan::parse(input, self.experiments.last.as_ref())?;
-            receipt = self.saved_edits()?;
+            receipt = self.saved_edits(&mut observing)?;
+            let art = match &self.running {
+                Some(Connection::Owned(game)) => game.experiment_art(),
+                _ => None,
+            };
+            let _gate = art.as_ref().map(|(watch, _)| watch.admission());
             if receipt.get("error").is_some() {
                 // Keep diagnostics primary. A refused save never runs the
                 // inputs or replaces the comparison. Show what is still live.
@@ -58,7 +64,14 @@ impl Session<'_> {
                     Ok(picture) => receipt["running"] = picture,
                     Err(why) => receipt["running_error"] = why.to_string().into(),
                 }
-                return Ok(receipt.take());
+                return Ok(None);
+            }
+            if let Some((watch, drawn)) = &art
+                && watch.published() > *drawn
+            {
+                return Err(
+                    "another art edit arrived before sampling. Retry the experiment".into(),
+                );
             }
             let advancing = plan.frames != [0];
             // A still cannot change the playhead. Read its status, fields
@@ -96,22 +109,36 @@ impl Session<'_> {
                     || restored["result"]["digest"] != anchor["digest"]
                     || restored.get("error").is_some()
                 {
-                    return Ok(
+                    return Err(
                         json!({"error":"Could not return to the marked world. Check status before continuing.",
                         "error_code":"rewind-failed","expected":anchor,"reply":restored,
-                        "sample_error":sampled.err().map(|why| why.to_string())}),
+                        "sample_error":sampled.err().map(|why| why.to_string())}).to_string().into(),
                     );
                 }
             }
-            let current = Comparison {
+            Ok(Some(Comparison {
                 plan,
                 label: input["label"].clone(),
                 start: anchor,
                 samples: sampled?,
-            };
-            Ok(self.experiments.compare(current, input))
+            }))
         })();
-        let mut result = result.unwrap_or_else(|why| error(&why.to_string()));
+        // Release even on a refusal or a bad read. Never replace a known
+        // comparison with a sequence the watcher could no longer confirm.
+        let confirmed = observing
+            .map(|id| {
+                self.wire("observed_edits", json!({"receipt":id}))
+                    .and_then(checked)
+            })
+            .transpose();
+        let mut result = match result {
+            Ok(None) => receipt.take(),
+            Ok(Some(turn)) => match confirmed {
+                Ok(_) => self.experiments.compare(turn, input),
+                Err(why) => error(&why.to_string()),
+            },
+            Err(why) => error(&why.to_string()),
+        };
         if !receipt.is_null() {
             result["reload"] = receipt;
         }
@@ -120,12 +147,15 @@ impl Session<'_> {
         result
     }
 
-    fn saved_edits(&mut self) -> Result<Value> {
+    fn saved_edits(&mut self, observing: &mut Option<u64>) -> Result<Value> {
         match &mut self.running {
             None => Err("start a game before running an experiment".into()),
             Some(Connection::Owned(game)) => Ok(game.reload()),
             Some(Connection::Attached { .. }) => {
-                let mut reply = checked(self.wire("await_edits", json!({}))?)?;
+                let mut reply = checked(self.wire("await_edits", json!({"observe":true}))?)?;
+                if reply["observing"] == true {
+                    *observing = reply["id"].as_u64();
+                }
                 let revision = reply["result"]["revision"]
                     .as_u64()
                     .ok_or("missing watcher revision")?;

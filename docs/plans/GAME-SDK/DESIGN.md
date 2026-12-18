@@ -9095,6 +9095,11 @@ across a browser navigation. Record the waiters before scanning. Answer only
 after a stable scan, a check of the accepted inputs or a refusal, and the cooker's
 publication check. The watcher alone decides to build or promote. A waiter times
 out after 120 seconds. It never gives the game a library path or advances time.
+Hold asset publication through the turn and rewind on both paths. For an
+attached experiment the watcher also waits for the client to acknowledge the
+receipt before its next pass. End the wait at disconnect, after three seconds
+without a poll or after 15 seconds in total. A late acknowledgement cannot
+replace a comparison with pictures from two different saves.
 
 The small game also paid to compile engine work on every Rust edit. In its development
 library, tree operations and sorting alone accounted for about 63 KiB of 209 KiB of
