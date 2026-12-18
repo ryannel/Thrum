@@ -323,7 +323,8 @@ which lowers render scale and then steps the ray tiers above.
 - **Opaque geometry only:** material alpha does not cut holes in traced shadows.
 - **Temporal latency:** with soft Sun shadows on, the shadow body is traced inline each frame, while
   soft edges and traced ambient occlusion settle over their declared settle length (default 16
-  frames). A fast-moving shadow's left-behind soft edge can show for at most one frame, and ground
+  frames). A fast-moving shadow's left-behind soft edge can show for at most one frame, also at the
+  opt-in's real rate in a 1080p window on this Mac (about 30 Hz, two ticks a frame), and ground
   newly revealed by a camera cut or snap turn shows a hard edge for one frame.
 - **Terminator-band passage:** smooth-shaded coarse curved meshes excuse one bounded crossing of
   their own far face in the terminator band. At an open rim of a single-sided shell, a thin joined

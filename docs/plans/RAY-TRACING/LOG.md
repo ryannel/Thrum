@@ -375,3 +375,15 @@
   passes in one session. The opt-in record was retaken on `424cd4c563`, and its check now refuses a record older
   than the sources it times. [WP6.3](../../../.orchestrate/evidence/RAY-TRACING/WP6/captures/README.md),
   [WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md)
+- 2026-12-19 WP6 fifth round. At the opt-in's real rate (about 30 Hz in a 1080p window, two ticks a frame) the
+  fast caster's soft shadow faded to 0.62 of the hard one (review Must Fix 1). Established cause: with several
+  ticks between frames, the mover test under-reached, because classes measured one tick's step against an older
+  history and each class's reach used its lower bound. A build without the mover test restored the paced takes. The
+  engine now classes each instance by the larger of its tick step and its step since the previous recorded frame,
+  and the forward pass judges each class at its upper reach. One nearest-mover query per sample keeps the forward
+  pass's cost. On `cf5ec57d0` captures paced to 30 and 20 Hz read 0.88 and 0.89 of hard (Maps 0.89 and 0.88), and
+  the balloons keep their spike baseline at both rates. Every list passes in one session, and the opt-in record was
+  retaken on `29c7ff095`. Proposal for the planner: the [design](DESIGN.md)'s motion classes still read "since the
+  previous tick"; they now take the larger of that and the step since the previous recorded frame, and are reached
+  at their upper bound. [WP6.4](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md),
+  [WP6.1](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md)
