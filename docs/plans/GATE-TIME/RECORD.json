@@ -4021,7 +4021,34 @@
     },
     "WP39": {
       "definitions": "4cdf71cfded399704d32dd2ec3b609d7ff8a253402328db830a16ce2bd93abc0",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "b53678d44b401d400bdd38a9751c8028e1a420de",
+          "review": ".orchestrate/evidence/GATE-TIME/WP39-review.md",
+          "items": {
+            "WP39.1": "pass",
+            "WP39.2": "pass"
+          },
+          "summary": "WP39 passes. The pass record is written only by `Recording::finish` after a plain `./dev check` exits 0 with the checkout clean and committed both before its selection and after the run. A checkout equal to main judges what differs from its nearest ancestor with an entry. I confirmed this with the item's nine scratch-repository tests and with the real `./dev check` binary on this Mac: a tip with an entry exits 0 in 6 s naming the entry, a failing run and a dirty run leave no entry, and a clean run writes one. The docs state the changed risk as the design does. There are no Must Fixes, only Suggestions about the tests' reach.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 97009,
+            "cached": 2614582,
+            "output": 20116,
+            "cost_usd": 1.701036,
+            "turns": 1
+          },
+          "at": "2026-12-18T08:46:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Owner (12 Dec): make the delivery, build and orchestration process as efficient as possible; its performance is the proj",
@@ -4053,6 +4080,13 @@
           "cost_usd": 3.505586,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "b53678d44b401d400bdd38a9751c8028e1a420de",
+        "review": ".orchestrate/evidence/GATE-TIME/WP39-review.md",
+        "checked": "2912eef89111cdc644f17a1887880c514623bf92",
+        "at": "2026-12-18T08:46:52Z"
       }
     },
     "WP40": {
