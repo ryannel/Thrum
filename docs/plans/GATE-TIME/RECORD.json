@@ -4136,7 +4136,40 @@
     },
     "WP41": {
       "definitions": "c0c05df95dcdb917e50aba6f67e9c992efd119ffcf374895fc3872947ed89456",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "eb44845074e3e8675dc695d33211ec6968a9c313",
+          "review": ".orchestrate/evidence/GATE-TIME/WP41-review.md",
+          "items": {
+            "WP41.1": "pass",
+            "WP41.2": "pass"
+          },
+          "findings": [
+            {
+              "name": "A long-test binary's slot outlasts the hold limit",
+              "repeat": false
+            }
+          ],
+          "summary": "Both items pass: the fixtures exercise the real ordering code, and my own settings-line `gpu-tests --workspace` run exited 0 with its one `gpu` hold starting 0.1 s after the build ended and ending with the device pass. The work package fails on one Must Fix outside the items. `long-tests` now holds a slot per binary through the `lock` command, which stops a holder at the 30-minute hold limit. Main's `v1-game field_occlusion_gpu` binary ran 1,282\u20132,612 s in the last ten main runs, two of them over 1,800 s. Those runs now end unjudged instead of judged, and a hang in that binary can no longer fail. Before WP41, the whole-command lock judged every one of those runs.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 140640,
+            "cached": 5006949,
+            "output": 29204,
+            "cost_usd": 2.71019,
+            "turns": 1
+          },
+          "at": "2026-12-18T11:15:51Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
