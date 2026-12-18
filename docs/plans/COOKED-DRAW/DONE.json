@@ -220,7 +220,7 @@
     {
       "id": "WP8",
       "name": "Static meshes outside the camera cost no main-view work while keeping shadows and reflections",
-      "status": "in_progress",
+      "status": "blocked",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -271,7 +271,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "WP8.2's whole-frame cost tripwire is tighter than this shared machine's run-to-run noise (the balanced Mac pair passes GPU frame time and forward pass on both paths but fails auto CPU wall time 2.90 against 2.44 ms on noise between runs, and Chrome got no data because the display slept); a planner needs to change the tripwire, for example to the GPU forward pass or a pooled bound with a noise allowance, before a final window with the display woken.",
+        "work": {
+          "commit": "9b34fadba64e66b3203e0773c3c20d4ef86c3397",
+          "branch": "build/cooked-draw",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/COOKED-DRAW/WP8-handoff.md"
+      }
     },
     {
       "id": "WP7",
