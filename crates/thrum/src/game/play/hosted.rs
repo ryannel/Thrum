@@ -1133,10 +1133,26 @@ impl World {
         Some(alpha)
     }
 
-    #[cfg(target_os = "macos")]
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn dev_attached(&self) -> bool {
         self.game.borrow_mut().dev_link.is_some()
+    }
+
+    #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+    fn publish_picture(&self, game: &mut TestGame) {
+        if let Some(frames) = &self.dev_frames {
+            frames.pictures.lock().expect("dev pictures").publish(game);
+        }
+    }
+
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn wait_for_dev_input(&self, interval: Duration) -> std::io::Result<()> {
+        let mut game = self.game.borrow_mut();
+        self.publish_picture(&mut game);
+        if let Some(link) = &game.dev_link {
+            link.wait_for_input(interval)?;
+        }
+        Ok(())
     }
 
     #[cfg(target_os = "macos")]
@@ -1157,6 +1173,7 @@ impl World {
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]
     pub(super) fn exchange_dev(&self, input: &str) -> String {
         let mut game = self.game.borrow_mut();
+        self.publish_picture(&mut game);
         let Some(link) = &mut game.dev_link else {
             return String::new();
         };
@@ -1484,9 +1501,7 @@ impl FrameWorld for World {
         if let Some(frames) = &self.dev_frames {
             {
                 let mut pictures = frames.pictures.lock().expect("dev pictures");
-                if let Some((id, result)) = pictures.reply.take() {
-                    game.publish_dev_picture(id, result);
-                }
+                pictures.publish(game);
                 game.__dev_pump();
                 pictures.request = game.dev_link.as_ref().and_then(|link| link.picture);
                 if pictures.request.is_none() {

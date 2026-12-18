@@ -23,7 +23,10 @@ pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::err
         output.step_at(elapsed)?;
         wait_frames(&mut output)?;
         if output.host().world().paused() {
-            std::thread::sleep(Duration::from_millis(12));
+            output
+                .host()
+                .world()
+                .wait_for_dev_input(Duration::from_millis(12))?;
         } else {
             // Fixed virtual opportunities, independent of how fast the GPU retires.
             elapsed += step;

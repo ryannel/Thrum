@@ -19,6 +19,15 @@ pub(super) struct Pictures {
 }
 
 impl Pictures {
+    /// Retire the submitted picture once, whether the next opportunity
+    /// comes from the frame pump, an idle offscreen host or the web link.
+    pub(super) fn publish(&mut self, game: &mut crate::TestGame) {
+        if let Some((id, result)) = self.reply.take() {
+            game.publish_dev_picture(id, result);
+            self.request = None;
+        }
+    }
+
     pub(super) fn remember(&mut self, page: &PublicationPage) {
         if self.request.is_none() {
             return;

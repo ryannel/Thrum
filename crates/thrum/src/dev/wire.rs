@@ -266,6 +266,24 @@ impl Connection {
         self.closed
     }
 
+    /// Only the paused offscreen loop waits here. A nonblocking peek
+    /// cannot sleep until the next request, so bound a blocking peek by
+    /// the usual frame interval. Only receive() consumes or parses bytes.
+    #[cfg(any(test, all(feature = "play", target_os = "macos")))]
+    pub(crate) fn wait_for_input(&self, interval: Duration) -> std::io::Result<()> {
+        let Some(stream) = &self.stream else {
+            return Ok(());
+        };
+        if self.closed || self.input.contains(&b'\n') {
+            return Ok(());
+        }
+        stream.set_read_timeout(Some(interval))?;
+        stream.set_nonblocking(false)?;
+        // The normal receive path handles EOF, partial frames and errors.
+        let _readiness = stream.peek(&mut [0]);
+        stream.set_nonblocking(true)
+    }
+
     pub(crate) fn receive(&mut self) -> Vec<Envelope> {
         let mut envelopes = Vec::new();
         let mut bytes = [0; 4096];
@@ -346,5 +364,37 @@ impl Connection {
                 Err(_) => self.closed = true,
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Connection, Duration, Request, TcpStream};
+    use std::{io::Write as _, net::TcpListener};
+
+    #[test]
+    fn waiting_for_input_leaves_framing_and_disconnect_to_the_pump() -> std::io::Result<()> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let mut writer = TcpStream::connect(listener.local_addr()?)?;
+        let (reader, _) = listener.accept()?;
+        reader.set_nonblocking(true)?;
+        let mut link = Connection::new(Some(reader));
+        link.wait_for_input(Duration::from_millis(1))?;
+        assert!(link.receive().is_empty());
+        writer.write_all(br#"{"id":7,"request":"sta"#)?;
+        link.wait_for_input(Duration::from_secs(1))?;
+        assert!(link.receive().is_empty());
+        writer.write_all(b"tus\"}\n")?;
+        link.wait_for_input(Duration::from_secs(1))?;
+        let requests = link.receive();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].id, 7);
+        assert!(matches!(requests[0].request, Request::Status));
+        assert!(!link.closed());
+        drop(writer);
+        link.wait_for_input(Duration::from_secs(1))?;
+        assert!(link.receive().is_empty());
+        assert!(link.closed());
+        Ok(())
     }
 }
