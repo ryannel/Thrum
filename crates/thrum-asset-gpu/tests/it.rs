@@ -10,6 +10,7 @@ mod ground;
 mod mapped_indices;
 mod placement_detail;
 mod static_scene;
+mod texture_profiles;
 mod wgsl_records;
 
 mod skin_binding;
