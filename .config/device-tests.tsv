@@ -181,6 +181,11 @@ thrum-asset-gpu	drawn::tests::a_drawn_generation_other_than_the_wanted_one_keeps
 thrum-asset-gpu	drawn::tests::a_failed_probe_ends_the_wait_without_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
 thrum-asset-gpu	drawn::tests::a_probe_drawn_after_frames_returns_its_generation_after_drawing_them	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
 thrum-asset-gpu	load::tests::a_retired_loader_publishes_no_observation	cpu	workspace	crates/thrum-asset-gpu/src/load.rs
+thrum-asset-gpu	ground::tests::a_coarse_page_restitches_when_its_neighbour_refines_and_keeps_its_level	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
+thrum-asset-gpu	ground::tests::a_discarded_frame_does_not_advance_the_accepted_selection	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
+thrum-asset-gpu	ground::tests::a_held_selection_is_reused_without_allocating_a_new_one	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
+thrum-asset-gpu	ground::tests::closed_faces_cover_their_edges_and_footprints_test_both_axes	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
+thrum-asset-gpu	ground::tests::layouts_with_bad_neighbours_or_repeated_pages_are_refused	cpu	workspace	crates/thrum-asset-gpu/src/ground/tests.rs
 thrum-asset-gpu	lod::tests::level_tracks_projected_error_and_visibility_is_independent	cpu	workspace	crates/thrum-asset-gpu/src/lod.rs
 thrum-asset-gpu	material::tests::a_burst_during_a_compile_supersedes_waiting_requests_before_they_compile	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
 thrum-asset-gpu	material::tests::a_failed_compile_spawn_settles_the_jobs_queued_behind_it	cpu	workspace	crates/thrum-asset-gpu/src/material.rs
@@ -233,6 +238,9 @@ thrum-asset-gpu::it	far_instances::select_far_writes_direct_slots_without_compac
 thrum-asset-gpu::it	far_instances::submitted_views_retain_independent_samples_across_skips_and_tiers	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/far_instances.rs
 thrum-asset-gpu::it	mapped_indices::mapped_section_is_retained_without_an_index_allocation	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/mapped_indices.rs
 thrum-asset-gpu::it	mapped_indices::metal_receives_the_mapped_index_bytes	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/mapped_indices.rs
+thrum-asset-gpu::it	ground::faces_both_callers_match_the_decoded_selected_triangles_through_refine_coarsen_and_restitch	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/ground.rs
+thrum-asset-gpu::it	ground::faces_the_cooked_draw_rule_needs_stitches_only_where_a_neighbour_is_finer	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/ground.rs
+thrum-asset-gpu::it	ground::pages_partial_replaced_evicted_reused_and_returned_never_mix_generations	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/ground.rs
 thrum-asset-gpu::it	placement_detail::apple_and_portable_share_one_detail_image_and_absence_costs_no_detail_upload	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/placement_detail.rs
 thrum-asset-gpu::it	placement_detail::fetched_replacement_refuses_incomplete_detail_and_switches_atomically	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/placement_detail.rs
 thrum-asset-gpu::it	placement_detail::mapped_replacement_refuses_incomplete_detail_and_switches_atomically	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/placement_detail.rs
@@ -2834,6 +2842,7 @@ v1-game::it	lent_products_gpu::placement_and_lease_switch_together_in_both_contr
 v1-game::it	sprite_launch::sprite_startup_refuses_each_native_witness_selection	cpu	workspace	examples/v1-game/tests/sprite_launch.rs
 v1-game::it	terrain_bank::dressed_bend_transect_mist_refresh_and_bounds	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
 v1-game::it	terrain_bank::folded_bank_cell_preserves_dry_centre_and_cross_section	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
+v1-game::it	terrain_bank::tiled_valley_prepares_ground_pages_with_neighbours	cpu	workspace	examples/v1-game/tests/terrain_bank.rs
 v1-game::it	vegetation_canopy::wp2_3_wind_expanded_selection_preserves_camera_and_caster_edge_tips	cpu	workspace	examples/v1-game/tests/vegetation_canopy.rs
 v1-game::it	vegetation_canopy::wp2_4_skipped_acquisition_reprojects_to_retained_a_and_invalidates_impostor_exchange	cpu	workspace	examples/v1-game/tests/vegetation_canopy.rs
 v1-game::it	vegetation_canopy::wp2_5_bank_seed_clears_sightline_and_preserves_cell_edge_tree_and_ground_cover	cpu	workspace	examples/v1-game/tests/vegetation_canopy.rs

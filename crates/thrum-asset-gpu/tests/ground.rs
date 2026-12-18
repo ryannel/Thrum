@@ -2,8 +2,6 @@
 //! reader and the tile draw caller agree with an independent scan of the decoded selected draw
 //! triangles, and resident pages keep generations apart through admission, replacement,
 //! eviction, slot reuse and return.
-//!
-//! This binary runs apart from `it` because it installs its own counting global allocator.
 #![expect(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -26,10 +24,7 @@ use thrum_asset_gpu::ground::{
 };
 use thrum_cook::{CookConfig, Cooker, Durability, Quality};
 use thrum_render::contribution::{ContributionFrame, EffectTime, SunLayers};
-use thrum_test_support::{CountingAllocator, Scratch, allocations::count};
-
-#[global_allocator]
-static ALLOCATOR: CountingAllocator = CountingAllocator;
+use thrum_test_support::{Scratch, allocations::count};
 
 /// Fine cells per tile side; a coarse cell spans two.
 const TILE: i32 = 4;

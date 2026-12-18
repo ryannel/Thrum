@@ -54,11 +54,6 @@ path = "tests/it.rs"
 name = "error_types"
 path = "tests/error_types.rs"
 
-# A target of its own: it installs a counting global allocator, and TERRAIN WP5's item checks name it.
-[[test]]
-name = "ground"
-path = "tests/ground.rs"
-
 # GAME-SPLIT WP3 names these two standalone regression tests.
 [[test]]
 name = "cooked_fault_gpu"
