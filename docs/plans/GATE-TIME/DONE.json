@@ -1970,7 +1970,7 @@
           "ask": "Compare the binary's ignored cases with `examples/v1-game/tests/support/field_fly.rs` and `field_occlusion_gpu.rs` at `58e93a703`. For each of the statement's four numbered claims, name the case or cases that make it now. Is any tick from 1 to 1,930, any scheduled view, any draw-count assertion or either option missing? Is any comparison wider than byte equality, or the field prepared with a different `GameSetup`? If the path is cut: how does a later case reach its first tick, and is the world there the one the uninterrupted flythrough has; are each event's three views in one case, 30 or more driven ticks after its first frame? Is the sprite-field case's body unchanged?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.1-comparison.md, .orchestrate/evidence/GATE-TIME/WP50/runs/",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.1-comparison.md, .orchestrate/evidence/GATE-TIME/WP50/runs-v2/",
           "verdict": "",
           "review": ""
         },
@@ -1980,7 +1980,7 @@
           "ask": "Is `git diff` between the measured commit and the claimed commit empty over the binary's test files? Match each case's log to its ledger row by time. Does every ignored case the binary lists (`-- --list --ignored`) have a row, did each hold run exactly one case, and did that case pass? Is each row's `released_s` minus `got_s` 600 or less? Run the case with the longest hold yourself at the claimed commit, alone under `lock gpu` in the same build: does it pass with a hold of 600 s or less?",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.2-holds.md, case-times.log, ledger-rows.jsonl, runs/ (measured at 305a007a7)",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.2-holds.md, case-times-v2.log, ledger-rows-v2.jsonl, runs-v2/ (measured at 655f5b282)",
           "verdict": "",
           "review": ""
         },

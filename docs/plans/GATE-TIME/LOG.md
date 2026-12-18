@@ -796,5 +796,5 @@
   of a cut recorded in `.config/device-test-cuts.tsv` as the case they replaced, and refuses a record on the
   design's six grounds. The ratchet in `scripts/shape_rules.py` is untouched. Verified: `device-tests` stays at
   903, `shape_rules.py check` passes, nine `case_cut` fixtures pass; the test files equal the measured commit's,
-  so WP50.2 keeps its holds (112–211 s per span, 375 s sprite). Proposed glossary entry *Case cut* kept as the
+  and after a clippy fix (`advance_to_span`) all eleven cases were timed again at `655f5b282`: spans 139–220 s, sprite 366 s. Proposed glossary entry *Case cut* kept as the
   planner wrote it. [Evidence](../../../.orchestrate/evidence/GATE-TIME/WP50/wp50.1-comparison.md).
