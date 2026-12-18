@@ -276,6 +276,8 @@ def _listening(port):
 class Browser:
     def __init__(self, stack, work, output):
         self.output = output
+        # A fresh profile: a kept one holds a stale DevTools port and earlier stays.
+        shutil.rmtree(work / "chrome", ignore_errors=True)
         log = (output / "browser-driver.log").open("a")
         self.child = stack.enter_context(subprocess.Popen(
             ["/usr/bin/caffeinate", "-di", "node", ROOT / "scripts/sdk_invite_browser.mjs", output, work / "chrome"],
