@@ -234,10 +234,12 @@ geometry without writing hit shading of its own:
 
 ## Measured cost on this Mac
 
-Recorded on commit `e8ed2a3145` (Apple M3 Max, 14 CPU cores, 30 GPU cores, 36 GB unified memory,
+Recorded on commit `424cd4c563` (Apple M3 Max, 14 CPU cores, 30 GPU cores, 36 GB unified memory,
 macOS 26.6.2, registry digest `113d537547c2d3ff`) in
 [`tests/fixtures/ray-tracing/opt-in-record.json`](../tests/fixtures/ray-tracing/opt-in-record.json),
-capture-off on the exit flythrough route under shared machine load (load average 19–34).
+capture-off on the exit flythrough route with the GPU lock held alone while other work ran on the
+machine (load average falling from 23 to 6 across the runs). `python3 scripts/ray_tracing_cost.py check`
+refuses a record older than the last change to the traced sources it times.
 
 All eight paired runs resolved `Recipe::AppleTile`, `Indirect` cooked draw path, and screen-space
 ambient occlusion (`1.0 m`), differing only in the Sun shadow method (`Maps` via
@@ -252,19 +254,22 @@ the first pass and lie outside the span, while their CPU cost is inside frame CP
 
 | Extent | Method | Timed-pass span medians (ms) | Span delta vs within-method spread | Frame CPU medians (ms) | CPU delta vs within-method spread |
 |---|---|---|---|---|---|
-| 1280×720 | `Maps` (Apple tile) | 5.791 / 5.487 | — | 2.499 / 2.323 | — |
-| 1280×720 | `Traced` + penumbra (opt-in) | 15.946 / 14.614 | +9.641 ms (+171.0%) vs 1.332 ms spread | 4.309 / 4.234 | +1.860 ms (+77.2%) vs 0.176 ms spread |
-| 1920×1080 | `Maps` (Apple tile) | 7.425 / 8.382 | — | 2.629 / 4.126 | — |
-| 1920×1080 | `Traced` + penumbra (opt-in) | 31.183 / 29.590 | +22.483 ms (+284.5%) vs 1.593 ms spread | 5.667 / 5.131 | +2.022 ms (+59.9%) vs 1.498 ms spread |
+| 1280×720 | `Maps` (Apple tile) | 6.932 / 7.422 | — | 5.010 / 5.054 | — |
+| 1280×720 | `Traced` + penumbra (opt-in) | 14.218 / 14.257 | +7.060 ms (+98.4%) vs 0.490 ms spread | 10.372 / 10.098 | +5.202 ms (+103.4%) vs 0.274 ms spread |
+| 1920×1080 | `Maps` (Apple tile) | 7.229 / 7.110 | — | 2.016 / 2.054 | — |
+| 1920×1080 | `Traced` + penumbra (opt-in) | 18.905 / 18.830 | +11.698 ms (+163.2%) vs 0.118 ms spread | 4.791 / 4.678 | +2.700 ms (+132.6%) vs 0.113 ms spread |
 
-Additional 1280×720 rows on the same route (Apple tile, capture-off under shared load, one run each):
+The 720p runs ran under higher load (18–23) than the 1080p runs (8–18), so compare CPU time within an
+extent, not across extents.
+
+Additional 1280×720 rows on the same route (Apple tile, capture-off, load 8–6, one run each):
 
 | Configuration | Ambient occlusion | Lamp shadows | Timed-pass span median (ms) | Frame CPU median (ms) |
 |---|---|---|---|---|
-| `Traced` hard edges (`THRUM_SUN_PENUMBRA=off`) | Screen-space | Off | 6.397 | 3.846 |
-| `Traced` + penumbra + lamp shadows | Screen-space | On | 17.028 | 3.886 |
-| `Traced` + penumbra + traced AO (`traced:1`) | Traced (replaces screen-space) | Off | 13.508 | 5.665 |
-| Every effect together (`traced:1` + lamps) | Traced (replaces screen-space) | On | 17.491 | 6.453 |
+| `Traced` hard edges (`THRUM_SUN_PENUMBRA=off`) | Screen-space | Off | 7.090 | 4.908 |
+| `Traced` + penumbra + lamp shadows | Screen-space | On | 14.551 | 9.675 |
+| `Traced` + penumbra + traced AO (`traced:1`) | Traced (replaces screen-space) | Off | 14.574 | 8.313 |
+| Every effect together (`traced:1` + lamps) | Traced (replaces screen-space) | On | 14.726 | 8.689 |
 
 Radiance at a hit (diagnostic primary-ray `ray traced reflection view` pass in the populated valley on `AppleTile` with `Maps`, capture-off under heavy shared load 175/170):
 
@@ -277,15 +282,15 @@ Radiance at a hit (diagnostic primary-ray `ray traced reflection view` pass in t
 | 640×360 | Hit radiance, Sun shadow on | 0.437 | 11.433 | 7.390 |
 | 640×360 | Hit radiance, Sun shadow off | 0.232 | 4.331 | 6.275 |
 
-Every paired difference exceeds the 25% tripwire. An investigation pair on the same build with the
-GPU lock held alone repeats it (720p Maps 8.918 / 6.316 ms, Traced 23.293 / 25.349 ms), so other captures
-holding the lock do not cause it. The lock does not keep other processes, such as a browser, off the GPU. Hard-edged `Traced` (`6.397 ms`) sits with `Maps`, so the soft penumbra carries
-the added span. Its passes and the forward pass that reads them grow, and so do passes that do no
-penumbra work. Per-pass timestamps in penumbra frames therefore overlap concurrent GPU work and do not
-attribute the cost; the span is the wall-clock figure. The penumbra-on span is larger than at
-`e2df3ab888` (720p 11.530 → 15.946 ms) while `Maps` and hard `Traced` are unchanged; the cause is not
-yet found. Treat the penumbra as the expensive part of the opt-in on this Mac: the governor turns it
-off at its third tier.
+Every paired difference exceeds the 25% tripwire. Hard-edged `Traced` (`7.090 ms`) sits with `Maps`, so
+the soft penumbra carries the added span. At 720p its four visibility passes take about 1.7 ms, and
+`synthetic forward opaque`, which reads their result and traces the rim and motion-class rays, takes
+10.8 ms against 4.5 ms hard-edged and 2.6–2.9 ms under `Maps` (14.1 ms at 1080p). That pass rose from
+8.5 ms in the previous record when the motion classes landed. Passes that do no penumbra work also measure
+longer in penumbra frames, so per-pass timestamps there overlap concurrent GPU work and only indicate where
+the cost lies; the span is the wall-clock figure. The lock does not keep other processes, such as a browser,
+off the GPU. Treat the penumbra as the expensive part of the opt-in on this Mac: the governor turns it off at
+its third tier.
 
 On this Mac's built-in 120 Hz panel (`bf671c6ad`, capture-off 1920×1080 window on the exit route, governor
 off, OS-reported presented times, load average 4–7 with the owner's Codex and Chrome sessions running), the
