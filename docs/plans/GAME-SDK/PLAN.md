@@ -119,23 +119,25 @@
 
 [Design](DESIGN.md#the-rules-check-refuses-process-local-state-and-each-refusal-is-tested-wp46)
 
-## WP30 Code changes reload within seconds while preserving the world
+## WP30 Code changes reload within seconds while preserving the world: done
 
-## WP90 Agents see code, shader, content and asset edits in seconds
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP30-review.md)
 
-[Design](DESIGN.md#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93)
+## WP90 Agents see code, shader, content and asset edits in seconds: done
 
-## WP91 Replays trace one input across UI, rules and screen state
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP90-review.md)
 
-[Design](DESIGN.md#tracing-one-input-through-a-replay-wp91-and-wp92)
+## WP91 Replays trace one input across UI, rules and screen state: done
 
-## WP92 CLI and MCP trace inputs with submitted pixel diffs
+[Item checks](../../../.orchestrate/evidence/GAME-SDK/WP91/README.md)
 
-[Design](DESIGN.md#tracing-one-input-through-a-replay-wp91-and-wp92)
+## WP92 CLI and MCP trace inputs with submitted pixel diffs: done
 
-## WP86 Two outside projects try painting and sampling ground
+[Review](../../../.orchestrate/evidence/GAME-SDK/WP92-review.md)
 
-[Design](DESIGN.md#authoring-surface-layers)
+## WP26 Friends join by invite code and reclaim dropped seats
+
+## WP27 Export Mac, web, Xcode and Linux host builds
 
 ## WP47 Structural edits cannot alias components in the next rule
 
@@ -159,6 +161,10 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP56 Levels draw every tile within the limit and reject overflow
 
+## WP86 Two outside projects try painting and sampling ground
+
+[Design](DESIGN.md#authoring-surface-layers)
+
 ## WP57 Two outside programs try the proposed terrain and camera API
 
 [External terrain and capture](DESIGN.md#external-terrain-and-capture) governs WP57–WP73. Start the landscape proof driver.
@@ -179,10 +185,6 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 
 ## WP65 Hardware Chrome captures the same bare ground and camera marks
 
-## WP87 An outside game paints ground and samples its own surface layers
-
-[Design](DESIGN.md#authoring-surface-layers)
-
 ## WP74 Two outside agents try the inspection and edit commands
 
 [Inspect, replay and change an external scene](DESIGN.md#inspect-replay-and-change-an-external-scene) governs WP74–WP82. Extend WP57’s driver.
@@ -190,6 +192,28 @@ WP47 to WP56: [the code review's fixes](DESIGN.md#the-code-reviews-engine-fixes-
 ## WP75 A clean project discovers what each target accepts
 
 ## WP76 A maker previews a cook and finds what a material changes
+
+## WP25 A standalone SDK book includes playable games and llms.txt
+
+Ask the lead to commission WP25.3’s fresh reader.
+
+## WP4 A 3D game runs with sky, moving models and sliders on Mac and Chrome
+
+Reuse WP62–WP65.
+
+## WP14 Mac hosts a responsive 3D match with Chrome
+
+## WP16 A headless character climbs steps and stops at walls
+
+Extend WP60.
+
+## WP17 A third-person character stands on the rendered terrain on Mac and Chrome
+
+Reuse WP59.
+
+## WP87 An outside game paints ground and samples its own surface layers
+
+[Design](DESIGN.md#authoring-surface-layers)
 
 ## WP66 A survey cooks one bounded flowing river reach
 
@@ -240,29 +264,12 @@ Repeat [the crossing](DESIGN.md#grounded-instances-on-return) on real WP84 admis
 
 ## WP82 An agent measures a cut, returns to the site and restores the tree
 
-## WP4 A 3D game runs with sky, moving models and sliders on Mac and Chrome
-
-Reuse WP62–WP65.
-
-## WP14 Mac hosts a responsive 3D match with Chrome
-
-## WP16 A headless character climbs steps and stops at walls
-
-Extend WP60.
-
-## WP17 A third-person character stands on the rendered terrain on Mac and Chrome
-
-Reuse WP59.
-
 ## WP35 Three games demonstrate navigation, herd movement and foot planting
 
-Gets items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai). Needs NAVIGATION WP7,
-NPC WP2 and ANIMATION WP2.
+WP35 to WP41 and WP44 get items after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai).
+[What each needs](DESIGN.md#the-work-packages).
 
 ## WP36 Three games demonstrate decisions, memory, turn-taking and distant sleep
-
-Gets items after track 10's approval. Needs NPC WP6,
-WP11 and WP12 and ANIMATION WP8.
 
 ## WP37 Spawned solids block movement until despawn
 
@@ -275,16 +282,6 @@ WP11 and WP12 and ANIMATION WP8.
 ## WP41 A two-legged character moves by motion matching, waves and reaches
 
 ## WP44 Games support double and triple speed and a day clock
-
-Gets items after track 10's approval. Needs WP36 and NPC WP6.
-
-## WP26 Friends join by invite code and reclaim dropped seats
-
-## WP27 Export Mac, web, Xcode and Linux host builds
-
-## WP25 A standalone SDK book includes playable games and llms.txt
-
-Ask the lead to commission WP25.3’s fresh reader.
 
 ## WP8 A newcomer builds 2D, 3D and online games from the book
 

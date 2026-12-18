@@ -2075,31 +2075,104 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP86",
-      "name": "Two outside projects try painting and sampling ground",
+      "id": "WP26",
+      "name": "Friends play one match found by an invite code, and a player who drops comes back to their seat",
       "status": "not_started",
+      "quality_bar": "Among Us and Jackbox room codes paired with Steam one-click invite links: the eight-character code is large enough to read aloud across a room, opening a copied invite link drops a browser friend straight into the match, reloading a tab rejoins the same seat and score within grace, and every service failure states plain next steps.",
       "depends_on": [
-        "GATE-TIME:WP47",
-        "TEST-SUPPORT:WP9",
-        "PLATFORM-RUNTIME-MAC:WP12",
-        "REPO-RULES:WP6",
-        "SIM-2D:WP4",
-        "WATERS:WP41",
-        "CLOUDS:WP48",
-        "MESH-SHADING:WP4",
-        "MATCH-HOSTING:WP8",
-        "CONTENT-LOOP:WP12"
+        "MATCH-HOSTING:WP1"
       ],
-      "quality_bar": "The WP57 single-import standard and WGSL accepted by the portable validator.",
       "items": [
         {
-          "id": "WP86.1",
-          "statement": "Compile two independent clients against disposable signatures. One declares three layers with wetness and a default. The other branches on two equal-roughness surfaces sharing a local key, reads a missing layer and returns changed colour, normal and roughness. Validate the hook against the proposed prelude. Log both sources and friction for planner review.",
-          "check": "python3 scripts/sdk_surface_layers.py sketch cpu",
+          "id": "WP26.1",
+          "statement": "In TestMatch against an in-test match service: Host yields an eight-character code and two peers join by it; a code for another rule-set identity is refused before opening a link with the lobby's build-mismatch words; restarting inside grace rejoins the same seat and score by the code alone, and restarting after grace joins as a new stay; a two-seat game seats two and refuses a third as full with the lobby's words while a four-seat game seats the third; every service refusal renders its own lobby line, while an unreachable service or unreadable non-JSON answer renders the lobby's unreadable-answer line and succeeds when pressed again once the service answers; a game with no service named still hosts and joins by ticket; invite.link() formats <page>#<code> keeping the page's path when .page(url) is configured and returns None (with the copy button copying the code) when omitted; and startup refuses a non-absolute .page(..) URL or one containing a fragment. Guard: merge-tier CPU invite-service and lobby rehearsals.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_invites::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP26.2",
+          "statement": "thrum serve started with the launch contract's three values binds the assigned port, writes its single report line with ticket and rule-set identity, exits after the empty time when nobody joins, stays up while its sole player is away longer than the empty time and less than grace and reseats them on return, delivers the session's stopped reason to seated peers and exits within five seconds when standard input closes (including when standard output was closed first), self-stops with the stopped reason no earlier than the longest time and exits within five seconds even with standard input held open and a peer connected throughout, and keeps saves strictly in memory under the contract so three sequential and concurrent contract hosts in a folder pre-populated by a hand-run thrum serve each offer Start alone, share nothing another saved, and leave the on-disk slot file byte-for-byte unchanged so a subsequent hand-run thrum serve still offers Continue from it. Guard: merge-tier process and contract lifecycle tests.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^serve_contract::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP26.3",
+          "statement": "Function on ios-sim alongside Mac and Chrome: with MATCH-HOSTING's service running at one loopback address and the game's Chrome build served at another configured as .page(..), hosting from a Mac window puts the invite link on the Mac clipboard; opening that clipboard link verbatim in Chrome loads the game's page and joins the match with matching code and roster; launching the simulator app with the invite URL joins the third seat; and all three step for ten minutes through TRANSPORT's relay under A0 conditions, with the Chrome tab reloaded once mid-run returning to its seat and score and every machine's confirmed digests equal throughout. Record: ten-minute three-target relay trace, clipboard link, Chrome reload seat-recovery row and digest log.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP26/check.py three-target-relay",
+          "lock": "simulator",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP26.4",
+          "statement": "In Chrome against the cross-origin match service, the lobby's copy button writes the exact invite link to the browser clipboard; when slow senders hold all of the service's unfinished-request slots, opening the invite link in Chrome shows the lobby's unreadable-answer line (never the busy line) while a Mac window joining by the same code shows the busy line, and pressing Join again in Chrome once slots free joins the match. Record: Chrome clipboard readback, slow-sender saturation trace, and lobby captures for code display, finding, build mismatch, match full, busy and unreadable answer.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP26/check.py lobby-and-busy",
+          "lock": "chrome",
+          "inspect": "First, of the whole: would the invite-code lobby and its status feedback pass in a shipped party or co-op game such as Among Us or Jackbox? 1. Is the eight-character invite code displayed large and high-contrast enough to read aloud at a glance, alongside a clear copy action? 2. Do the finding, build-mismatch, match-full, busy (on Mac) and unreadable-answer (in cross-origin Chrome under total saturation) states each explain plainly what happened and let the player retry where retrying can succeed?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP27",
+      "name": "A game is exported as a Mac app, a website folder, an Xcode project and a Linux host",
+      "status": "not_started",
+      "quality_bar": "Godot 4 export templates and itch.io web builds: each export runs standalone with the source folder and engine checkout unreachable, carries zero dev-link code, serves and plays audio cleanly from a non-root URL path, and drops its Linux host folder unedited into the match-hosting container package.",
+      "depends_on": [
+        "MATCH-HOSTING:WP2"
+      ],
+      "items": [
+        {
+          "id": "WP27.1",
+          "statement": "thrum export refuses a game whose thrum check fails or whose asset catalog is stale, naming the command to fix each, and configures every export target (--mac, --web, --ios and --server) as a release build without dev so its resolved Cargo closure excludes dev-link dependencies. Built outside the merge tier for a game that thrum run builds with dev, all four release exports contain no dev-link protocol code or local source/checkout paths in their binaries or bundles, and record each artifact's byte size. Guard: merge-tier export refusal and --no-dev build-plan/closure checks. Record: four-target release artifact symbol/path scan and byte-size table.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^export_guards::/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-artifacts",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "ask": "Can both clients express these cases using only the catalog, public SDK and documented WGSL declarations?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP27.2",
+          "statement": "Copied into an isolated directory with the game's folder and engine checkout unreachable, the --mac .app bundle opens and steers cleanly, and the --web folder served by a plain static server under a non-root URL subpath loads in Chrome, steers cleanly, and plays a cooked WP18 sound through Chrome's sound output (verified via its output tap) from relative asset paths. Record: isolated .app and non-root Chrome traces, Chrome output tap, T2 captures and recorded export sizes.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-mac-web",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP27.3",
+          "statement": "Function only on ios-sim: copied into an isolated directory with the game's folder and engine checkout unreachable, the --ios Xcode project builds via xcodebuild for the iPhone simulator, installs and launches on ios-sim, renders cooked assets and steers from scripted touch input. Record: xcodebuild log, bundle listing and simulator T2 capture.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-ios",
+          "lock": "simulator",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP27.4",
+          "statement": "With the game naming the non-root static URL of its --web export as .page(..), the --server export's host/ folder is placed unedited into MATCH-HOSTING's operator package in an isolated directory and started under its Linux container recipe; hosting a match from the isolated Mac .app bundle copies the non-root invite link, opening that link verbatim in Chrome loads the exported web game and joins the Linux-hosted match, and host, Mac app and Chrome step to equal confirmed digests; and the book's export and hosting chapter passes the book guards. Record: container package listing, three-peer confirmed digests and book compile result.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-server && python3 scripts/test_sdk_guides.py --compile",
+          "lock": "chrome",
+          "target": "stand_in:linux-host",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
@@ -2358,6 +2431,39 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP86",
+      "name": "Two outside projects try painting and sampling ground",
+      "status": "not_started",
+      "depends_on": [
+        "GATE-TIME:WP47",
+        "TEST-SUPPORT:WP9",
+        "PLATFORM-RUNTIME-MAC:WP12",
+        "REPO-RULES:WP6",
+        "SIM-2D:WP4",
+        "WATERS:WP41",
+        "CLOUDS:WP48",
+        "MESH-SHADING:WP4",
+        "MATCH-HOSTING:WP8",
+        "CONTENT-LOOP:WP12"
+      ],
+      "quality_bar": "The WP57 single-import standard and WGSL accepted by the portable validator.",
+      "items": [
+        {
+          "id": "WP86.1",
+          "statement": "Compile two independent clients against disposable signatures. One declares three layers with wetness and a default. The other branches on two equal-roughness surfaces sharing a local key, reads a missing layer and returns changed colour, normal and roughness. Validate the hook against the proposed prelude. Log both sources and friction for planner review.",
+          "check": "python3 scripts/sdk_surface_layers.py sketch cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "ask": "Can both clients express these cases using only the catalog, public SDK and documented WGSL declarations?",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
       "id": "WP57",
       "name": "Two outside programs try the proposed terrain and camera API",
       "status": "not_started",
@@ -2554,51 +2660,6 @@
       "failed_reviews_with_repeat": 0
     },
     {
-      "id": "WP87",
-      "name": "An outside game paints ground and samples its own surface layers",
-      "status": "not_started",
-      "depends_on": [
-        "TERRAIN:WP4"
-      ],
-      "quality_bar": "Red Dead Redemption 2 mountain riverbanks for material scale, separation and continuity in motion. Apply the TERRAIN route cost tripwire.",
-      "items": [
-        {
-          "id": "WP87.1",
-          "statement": "Ship the v1 source guide and both WP86 examples against the installed SDK. Cook a partial tile and four-layer limit. Exercise each documented refusal, optional omission, order change and paint-only edit. Verify diagnostic location, prior publication, appearance invalidation, solid reuse and unchanged rule digest.",
-          "check": "python3 scripts/sdk_surface_layers.py catalog cpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
-        },
-        {
-          "id": "WP87.2",
-          "statement": "From an independent project cook and capture the uniform bank through the installed commands. Compare default and custom output at the same marks. Verify each equal-roughness surface selects its own layer after reordering and recooking one source. Record whole-set texture peaks and frame upload totals within the trial limits.",
-          "check": "python3 scripts/sdk_surface_layers.py outside mac",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "lock": "gpu",
-          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and tile crossing? 4. Does the overlook retain the broad patches without a visible repeat grid?",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP87.3",
-          "statement": "From an independent project cook and capture the uniform bank through the installed commands. Compare default and custom output at the same marks. Verify each equal-roughness surface selects its own layer after reordering and recooking one source. Record whole-set texture peaks and frame upload totals within the trial limits.",
-          "check": "python3 scripts/sdk_surface_layers.py outside web",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "lock": "chrome",
-          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and tile crossing? 4. Does the overlook retain the broad patches without a visible repeat grid?",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
       "id": "WP74",
       "name": "Two outside agents try the inspection and edit commands",
       "status": "not_started",
@@ -2675,6 +2736,337 @@
       ],
       "depends_on": [
         "CONTENT-LOOP:WP12"
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP25",
+      "name": "A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt",
+      "status": "not_started",
+      "quality_bar": "The Rust Programming Language book, MDN interactive pages and Stripe's llms.txt documentation: one standalone static site with zero links into internal engine plans or designs, Rockfall and Skylark playable right inside their tutorial chapters, and complete generated llms.txt / llms-full.txt files kept current by check-docs.",
+      "items": [
+        {
+          "id": "WP25.1",
+          "statement": "The book under docs/sdk/ builds into a standalone site folder with the generated API reference beside it; every chapter's code blocks compile and every command is an accepted thrum command; the link guard refuses any link into docs/plans/ or docs/design/ (with a planted control); each of seam ruling 15's engine guides (docs/SPRITE-SHEETS.md, docs/SPRITE-SCENES.md, docs/GAME-INTERFACE.md, docs/SOUND.md, docs/SIM3D.md, docs/SESSION.md, docs/SIM2D-RULES.md and docs/TRANSPORT.md) plus docs/MATCH-HOSTING.md opens with the line sending a game maker to the book and README.md's game-maker path goes to the book alone; llms.txt lists every book page once and llms-full.txt equals the generated reference with staleness refused in ./dev check-docs; and every template's AGENTS.md points to the book, llms.txt, llms-full.txt and thrum mcp. Guard: book build, compile, link, entry-point and staleness checks in test_sdk_guides.py and check-docs.",
+          "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Book.test_standalone_book && python3 scripts/test_sdk_guides.py --compile && ./dev check-docs",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP25.2",
+          "statement": "Served by a plain static server from an isolated copy of the built book folder, the book site opens in Chrome with working navigation across chapters and the API reference, and embeds the --web exports of Rockfall and Skylark directly inside their pages where both start, render on hardware WebGPU and respond to player input. Record: static book build manifest, Chrome navigation check, and page + T2 captures of embedded Rockfall and Skylark in play.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP25/check.py playable-book",
+          "lock": "chrome",
+          "inspect": "First, of the whole: would the built book site and its embedded playable games pass alongside The Rust Book and MDN's interactive guides? 1. Are the table of contents, prose, code blocks and API reference links clean and readable at desktop and narrow widths, with zero broken links or references to internal engine plans? 2. Do Rockfall and Skylark load cleanly inside their book pages and steer smoothly in Chrome without layout clipping or page-scroll capture bugs?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP25.3",
+          "statement": "In an isolated folder with no engine checkout, a separate fresh agent session commissioned by the lead reads only the built book folder (including llms.txt and llms-full.txt) and uses the installed thrum tool to create a new 2D game (not Rockfall, Skylark or the crowd) and then implement a requested gameplay change from the book alone; the resulting game passes thrum check, builds, passes its headless TestGame test and produces an offscreen thrum shot image.",
+          "ask": "The fresh agent is a separate session commissioned by the lead for this item, never the builder and not you. From the retained lead-commissioned transcript and file-access log: did the agent stay strictly within the built book site, the template generated by thrum new and the installed thrum commands, without opening crates/, tools/, docs/design/ or docs/plans/? Any outside read fails the item. Then rerun thrum check, cargo test and thrum shot on the retained game yourself: do both the initial game and the requested change pass and match the prompt? If a book command or API the record used has changed since the run's commit, return could_not_judge and name it so the lead commissions a fresh run.",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP4",
+      "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
+      "status": "not_started",
+      "depends_on": [
+        "APPLE-PRESENTATION:WP8",
+        "APPLE-PRESENTATION:WP9",
+        "APPLE-PRESENTATION:WP10",
+        "APPLE-PRESENTATION:WP11",
+        "APPLE-PRESENTATION:WP12",
+        "RAY-TRACING:WP6",
+        "MESH-SHADING:WP3",
+        "CONTENT-LOOP:WP2",
+        "COOKED-DRAW:WP1",
+        "ATMOSPHERE:WP5",
+        "CREATOR:WP2"
+      ],
+      "quality_bar": "Worked example B sets the authoring API, the steerable ball and the two ways to turn the granite rock. The existing starter, stone circle at dawn and lighthouse set the subjects, materials and controls. The showcase sets the finished look with the engine defaults. Judge daylight and the low Sun by the coherent sky, directional light and cast shadows of Red Dead Redemption 2.",
+      "items": [
+        {
+          "id": "WP4.1",
+          "statement": "An orbiting Camera3d follows the player's character. A frame function changes the distance through Screen<Camera3d> and the next change of yaw still orbits at the new distance. After players.face, a later rule in that tick reads the requested heading. A frame sampled before the turn contributes only the intervening mouse delta. The rig cuts to the corrected heading on the picture that first shows that tick. Guard: one character, known headings and explicit samples of rule and camera poses.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^orbit_camera::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.3",
+          "statement": "At spawn, two entities can select different cooked meshes by name. Their Models use entity rows, while scene.place draws the same textured Model through the cooked placement path without creating an entity. Changed rows carry both ticks' poses within the existing instance-row size. The identity-turn, unit-scale, untextured row retains its existing placement and shading. Guard: extract a standing placement and two entities with different named meshes. Change one entity's transform and read its mesh, material and adjacent poses from the changed rows. The stationary placement still has no entity. Record: compare the row layout and legacy defaults with the pre-change revision.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^model_rows::/)' --no-tests=fail",
+          "ask": "Follow the entity from the catalog and mesh arena to the main pass (positions and normals), shadow caster, camera and shadow culls, motion vectors and enabled ray instances. At a fraction strictly between endpoints, how do these consumers agree on a shorter-way turn across angle wrap and linear position and scale? Check how a rotated, enlarged rock intersecting the edge of the view or shadow volume survives culling. What supplies motion history after a dropped submission? Identify the legacy path and compare the packed row sizes. Where does the stationary placement get its mesh and material?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.4",
+          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Mac panel, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
+          "inspect": "First, of the whole: would these lit 3D scenes, low-Sun skies and cast shadows pass in a shipped game of this kind, against Red Dead Redemption 2 and the V1 showcase? Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.5",
+          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play --web runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Chrome page, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
+          "inspect": "First, of the whole: would these lit 3D scenes, low-Sun skies and cast shadows pass in a shipped game of this kind, against Red Dead Redemption 2 and the V1 showcase? Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.6",
+          "statement": "The 3d template generates a game with thrum-engine as its only engine crate and the tool's pinned revision, and an installed thrum tool outside the checkout runs thrum new --template 3d whose generated game passes thrum check, builds and passes its tests as written. The book's 3D scene chapter teaches Transform3d, Model, stationary placements, Camera3d, Sky and settings, and its code blocks and commands pass the book guards. Guard: merge-tier CLI 3d template manifest/file test and book compile guard. Record: outside-checkout installed-tool 3d template check, build and test run.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::.*3d/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP4/check.py template-3d && python3 scripts/test_sdk_guides.py --compile",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.7",
+          "statement": "For 3D scenes (Camera3d and Model): (a) thrum check validates a 3D scene's declared ShaderAsset against COOKED-DRAW's cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface prelude with naga, accepting valid hooks and refusing invalid WGSL with file:line:column diagnostics; and (b) WP91's Stage 3 CPU semantic screen diff in crates/thrum (--features dev) reports Camera3d pose/projection before -> after and extracted 3D Models (both moving entity rows and stationary scene.place placements) added, removed or moved between T - 1 and T at fraction 1.0 with world and projected screen bounds, preserving bit-identical tick digests and zero idle trace allocations or world clones. Guard: merge-tier CPU 3D shader-hook validation and Stage-3 3D semantic screen-diff tests in thrum-cli::it and thrum-engine::it.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^change_and_see_3d::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^input_trace_3d::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.8",
+          "statement": "On mac-metal under thrum mcp (across offscreen and leased mac-metal), starting a 3D SDK game with a cooked Model and Camera3d: (a) editing a 3D Scene::shader assets/*.wgsl cooked_surface hook and calling reload promotes the replacement pipeline through COOKED-DRAW's MaterialReload at a frame boundary with 0 Cargo units compiled, changing submitted Model pixels in the very next T2 picture while tick count and world digest stay identical, whereas an injected WGSL error returns file:line:column while keeping the prior cooked_surface pipeline drawing; and (b) calling trace_input with pictures=true on a tick that moves a Model or orbits Camera3d pairs Stage 3's projected 3D Model bounds with the T - 1 vs T T2 submitted pixel-diff bounding box. Record: Mac 3D cooked_surface live-reload and 3D input-trace receipts and T2 submitted pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP4/check.py loop-and-trace-mac",
+          "ask": "On mac-metal, does a 3D Scene::shader edit promote through MaterialReload (cooked_surface) with 0 Cargo compiles and change the first post-reload T2 picture without altering tick count or world digest, and does trace_input include 3D Camera3d and Model bounds alongside the T2 pixel diff?",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP4.9",
+          "statement": "In hardware Chrome WebGPU under thrum mcp (chrome-webgpu), starting the same 3D SDK game with a cooked Model and Camera3d: (a) editing the 3D Scene::shader assets/*.wgsl cooked_surface hook and calling reload promotes through MaterialReload in Chrome with 0 Rust/wasm units compiled, changing submitted WebGPU Model pixels in the next picture while tick count and world digest stay identical, and an injected WGSL error reports file:line:column while keeping the prior pipeline drawing; and (b) trace_input with pictures=true on the Model-move tick matches Mac's Stage 2/3 diffs and committed tick digest alongside paired T - 1 and T WebGPU T2 captures. Record: Chrome WebGPU 3D cooked_surface live-reload and 3D input-trace receipts and submitted pictures.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP4/check.py loop-and-trace-web",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP14",
+      "name": "A small 3D game is hosted on the Mac and joined from Chrome, and each player's own character answers at once",
+      "status": "not_started",
+      "quality_bar": "Rocket League and Super Mario 3D World online play: each player's own 3D ball rolls and leaves the ground immediately on input before host confirmation arrives, peers' hops and cast shadows read smoothly at full height on every screen, and confirmed world digests match across Mac and Chrome.",
+      "items": [
+        {
+          "id": "WP14.1",
+          "statement": "Example B's 3D game with its hop, .multiplayer(..) and the standard lobby is hosted on the Mac and joined from Chrome and a second Mac process: a late joiner's ball appears on the host's screen, the joiner's own ball rolls and leaves the ground on their screen ahead of host confirmation, another player's hop is seen at its height and orientation on each screen, and all three processes agree on roster, Transform3d poses and confirmed digests. Record: three-peer match traces and T2 fixed and realtime captures in motion on mac-metal and chrome-webgpu.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP14/check.py match-3d",
+          "lock": "chrome",
+          "inspect": "First, of the whole: would this 3D online match in motion on Mac and Chrome pass for responsive local prediction and coherent peer motion against Rocket League or Super Mario 3D World? 1. On the joining Chrome screen under link delay, does the local player's ball begin rolling and rising into its hop before the host's confirmed tick arrives, without rubber-band snapping? 2. Do the host and peer views show all three balls and their cast shadows under one sky, with another player's hop clearly off the ground at peak height?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP16",
+      "name": "A 3D character walks over hills, climbs steps and is stopped by walls, proved with no window",
+      "status": "not_started",
+      "quality_bar": "Super Mario Odyssey and The Legend of Zelda: Breath of the Wild kinematic ground feel proved headless over SIM-3D: slopes, steps, downhill snap, triangle meshes and heightfields step deterministically in portable numbers with identical digests across Mac, Chrome and the iPhone simulator.",
+      "depends_on": [
+        "SIM-3D:WP5"
+      ],
+      "items": [
+        {
+          "id": "WP16.1",
+          "statement": "With no window over SIM-3D, Collider3d, Space3d, Level3d and LevelMut3d prove the 3D counterparts of WP2.2, WP2.12 and WP12: overlaps, rays and sweep_sphere (covering approaching, initially touching and initially penetrating spheres with mover_position, depth, normal and remaining_motion) across colliders and fixed level geometry on two layers with no entity created for the level; Level3d::move_shape moving a capsule over Terrain::from_heights walks slopes under max_slope and stops on steeper ones, climbs steps under step_up and stops on taller ones, holds to a descending slope under snap_down without pulling down while rising, reports hit.surface for Floor, Wall and Ceiling, and records climbed-step legs via follow so motion_of(..).sweep() meets them as it meets a slide; a terrain on one layer and an added box on another answer ray, sweep_sphere, move_shape and ground_height on either layer alone and on both together; add makes solid collision from a model's triangles while place stops nothing; remove and marks hold across rewind; and a terrain and level built from a content record in an enter function match across rewind, replay and late join. Guard: merge-tier headless 3D space and level tests.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^space3d::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^level3d::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.2",
+          "statement": "In a rehearsed TestMatch of Example G's rules, a late joiner's predicted controller runs walk ahead against the cooked terrain and solid level pieces, agrees with confirmed host steps while the ground stands, and reconciles cleanly when the host removes a piece beneath them, leaving confirmed Transform3d poses and digests equal across host and guests. Guard: merge-tier CPU 3D prediction rehearsal.",
+          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_walk_3d::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.3",
+          "statement": "A scripted 3D walk over Terrain::from_heights hills, slopes, steps, a solid triangle-mesh piece and a removed obstacle produces identical checkpoint and final world digests on mac-metal and chrome-webgpu. Record: Mac and Chrome 3D walk conformance digests.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP16/check.py conformance-web",
+          "lock": "chrome",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.4",
+          "statement": "Function only on ios-sim: the same scripted 3D walk runs on the iPhone simulator and produces the exact checkpoint and final world digests recorded on mac-metal and chrome-webgpu. Record: iPhone simulator 3D walk conformance digests.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP16/check.py conformance-ios",
+          "lock": "simulator",
+          "target": "ios-sim",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP16.5",
+          "statement": "In crates/thrum (--features dev), tracing a replay tick T where rules mutate a 3D level through LevelMut3d (loading a terrain/level record, adding a solid model piece, placing a decorative piece and removing a marked piece) reports each LevelMut3d piece edit in that rule's isolated Stage 2 Signature-scoped world diff across Program's post-rule barrier (and placed/added 3D level pieces in Stage 3's semantic screen diff), commits the bit-identical world digest as uninstrumented play_recording at tick T, and allocates or clones nothing during uninstrumented ticks 0..T - 1. Guard: merge-tier CPU LevelMut3d input-trace diff tests in thrum-engine::it.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^input_trace_level3d::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP17",
+      "name": "A third-person 3D game on the Mac and in Chrome stands on the ground it draws",
+      "status": "not_started",
+      "quality_bar": "The Legend of Zelda: Breath of the Wild and Super Mario Odyssey third-person traversal: the character's feet plant on the drawn terrain ridges and steps without floating or sinking, the pitching camera boom shortens smoothly before hillsides and walls without clipping through geometry, and solid-shape edits wait honestly for restart while texture edits redraw live.",
+      "items": [
+        {
+          "id": "WP17.1",
+          "statement": "In headless tests, game.steer drives an Aim action and clamps pitch within its declared limits; invert_y on an Aim pitches up when off and down when on for the same scripted right-stick and mouse push within pitch limits while leaving yaw unchanged, persists across restart, and fails to compile when applied to a Heading; and Camera3d's pitching boom shortens in front of Level3d terrain and walls between target and eye and lengthens again once clear. Guard: merge-tier CPU Aim, camera-boom and compile-error tests.",
+          "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^aim_camera::/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP17.2",
+          "statement": "On mac-metal, cooking produces a terrain's drawn mesh and SIM-3D heightfield from one height image and metadata file. Example G walks its pilgrim over a ridge with feet meeting the drawn ground, draws both an added solid model (which stops the pilgrim) and a placed decorative model (which stops nothing), and pitches its camera boom while shortening against a hillside and wall and lengthening again. On the 3D starter's second page, the granite rock stops the ball alone and in WP14's match. With the ball resting on the rock under thrum run --mac, saving a taller rock mesh keeps the old rock drawn, keeps the ball at its resting height, and names the waiting asset in the console and panel; restarted, the taller rock draws and the ball rests on its new top; saving a rock texture edit alone redraws live with the ball's resting height unchanged. Record: T2 fixed and realtime captures of Example G, starter collision solo and in match, and live solid-versus-texture edit captures and diagnostics.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP17/check.py space3d-mac",
+          "lock": "gpu",
+          "inspect": "First, of the whole: would Example G's third-person walk over lit hills and obstacles and its camera follow pass in a shipped 3D game against Breath of the Wild or Super Mario Odyssey? 1. Across the walk up and over the ridge, do the pilgrim's feet meet the drawn ground without visibly floating above or sinking into the slope? 2. Does the solid added prop visibly stop the pilgrim (and the rock stop the starter's ball), while the camera boom pulls in smoothly before the hillside and wall without clipping inside either surface and lengthens back when clear? 3. After saving the taller rock mesh live, does the drawn rock stay at its old height with the panel notice legible, then draw taller with the ball resting on the new top after restart, while the texture-only edit appears live on the resting rock?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP17.3",
+          "statement": "In Chrome under thrum run --web, Example G and the 3D starter's second page draw and stand on the same single-source terrain and solid models, pitch and shorten the camera boom against hillsides and walls without clipping, and stop the ball on the rock both solo and in a match joined to Mac. Record: Chrome T2 fixed and realtime captures and match digests.",
+          "check": "python3 .orchestrate/evidence/GAME-SDK/WP17/check.py space3d-chrome",
+          "lock": "chrome",
+          "inspect": "First, of the whole: would Example G's third-person walk, lit terrain and collision-avoiding camera in Chrome pass against Breath of the Wild or Super Mario Odyssey? 1. Do the pilgrim's feet track the drawn ridge and stop cleanly against the added model on hardware WebGPU? 2. Does the pitching boom pull in cleanly before the hillside and wall without seeing inside the geometry, and does the rock stop the starter's ball both solo and in the match?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP17.4",
+          "statement": "The book's 3D space and camera chapter teaches Collider3d, Space3d, Level3d, single-source Terrain assets, solid add versus decorative place, Aim, invert_y, camera-boom obstacle avoidance and why solid-shape edits wait for restart; docs/SIM3D.md opens with the line sending game makers to the book; and every code block, link and command passes the book guards. Guard: SDK book link, entry-point and compile checks.",
+          "check": "grep -q 'sdk/' docs/SIM3D.md && python3 scripts/test_sdk_guides.py --compile",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP87",
+      "name": "An outside game paints ground and samples its own surface layers",
+      "status": "not_started",
+      "depends_on": [
+        "TERRAIN:WP4"
+      ],
+      "quality_bar": "Red Dead Redemption 2 mountain riverbanks for material scale, separation and continuity in motion. Apply the TERRAIN route cost tripwire.",
+      "items": [
+        {
+          "id": "WP87.1",
+          "statement": "Ship the v1 source guide and both WP86 examples against the installed SDK. Cook a partial tile and four-layer limit. Exercise each documented refusal, optional omission, order change and paint-only edit. Verify diagnostic location, prior publication, appearance invalidation, solid reuse and unchanged rule digest.",
+          "check": "python3 scripts/sdk_surface_layers.py catalog cpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP87.2",
+          "statement": "From an independent project cook and capture the uniform bank through the installed commands. Compare default and custom output at the same marks. Verify each equal-roughness surface selects its own layer after reordering and recooking one source. Record whole-set texture peaks and frame upload totals within the trial limits.",
+          "check": "python3 scripts/sdk_surface_layers.py outside mac",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "gpu",
+          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and tile crossing? 4. Does the overlook retain the broad patches without a visible repeat grid?",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP87.3",
+          "statement": "From an independent project cook and capture the uniform bank through the installed commands. Compare default and custom output at the same marks. Verify each equal-roughness surface selects its own layer after reordering and recooking one source. Record whole-set texture peaks and frame upload totals within the trial limits.",
+          "check": "python3 scripts/sdk_surface_layers.py outside web",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "lock": "chrome",
+          "inspect": "Watch the out-and-back at normal speed and step the joins. 1. Does the whole bank read like a Red Dead Redemption 2 riverbank? 2. At 50 cm do grains and grazing highlights distinguish gravel from wet loam? 3. At eye height do marks stay anchored without sparkle, seams or gloss jumps on the steep turn and tile crossing? 4. Does the overlook retain the broad patches without a visible repeat grid?",
+          "verdict": "",
+          "review": ""
+        }
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
@@ -3296,398 +3688,6 @@
         "CONTENT-LOOP:WP19"
       ],
       "park_reason": "Release after WP79\u2013WP81 and linked VEGETATION, shadow and reflected-view invalidation deliveries.",
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP4",
-      "name": "A small 3D game with the sky, the Sun, textured models that move and tuning sliders runs on the Mac and in Chrome",
-      "status": "not_started",
-      "depends_on": [
-        "APPLE-PRESENTATION:WP8",
-        "APPLE-PRESENTATION:WP9",
-        "APPLE-PRESENTATION:WP10",
-        "APPLE-PRESENTATION:WP11",
-        "APPLE-PRESENTATION:WP12",
-        "RAY-TRACING:WP6",
-        "MESH-SHADING:WP3",
-        "CONTENT-LOOP:WP2",
-        "COOKED-DRAW:WP1",
-        "ATMOSPHERE:WP5",
-        "CREATOR:WP2"
-      ],
-      "quality_bar": "Worked example B sets the authoring API, the steerable ball and the two ways to turn the granite rock. The existing starter, stone circle at dawn and lighthouse set the subjects, materials and controls. The showcase sets the finished look with the engine defaults. Judge daylight and the low Sun by the coherent sky, directional light and cast shadows of Red Dead Redemption 2.",
-      "items": [
-        {
-          "id": "WP4.1",
-          "statement": "An orbiting Camera3d follows the player's character. A frame function changes the distance through Screen<Camera3d> and the next change of yaw still orbits at the new distance. After players.face, a later rule in that tick reads the requested heading. A frame sampled before the turn contributes only the intervening mouse delta. The rig cuts to the corrected heading on the picture that first shows that tick. Guard: one character, known headings and explicit samples of rule and camera poses.",
-          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^orbit_camera::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.3",
-          "statement": "At spawn, two entities can select different cooked meshes by name. Their Models use entity rows, while scene.place draws the same textured Model through the cooked placement path without creating an entity. Changed rows carry both ticks' poses within the existing instance-row size. The identity-turn, unit-scale, untextured row retains its existing placement and shading. Guard: extract a standing placement and two entities with different named meshes. Change one entity's transform and read its mesh, material and adjacent poses from the changed rows. The stationary placement still has no entity. Record: compare the row layout and legacy defaults with the pre-change revision.",
-          "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^model_rows::/)' --no-tests=fail",
-          "ask": "Follow the entity from the catalog and mesh arena to the main pass (positions and normals), shadow caster, camera and shadow culls, motion vectors and enabled ray instances. At a fraction strictly between endpoints, how do these consumers agree on a shorter-way turn across angle wrap and linear position and scale? Check how a rotated, enlarged rock intersecting the edge of the view or shadow volume survives culling. What supplies motion history after a dropped submission? Identify the legacy path and compare the packed row sizes. Where does the stationary placement get its mesh and material?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.4",
-          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Mac panel, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
-          "inspect": "First, of the whole: would these lit 3D scenes, low-Sun skies and cast shadows pass in a shipped game of this kind, against Red Dead Redemption 2 and the V1 showcase? Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.5",
-          "statement": "Each kit game uses thrum as its only engine crate. From its folder, cargo play --web runs the starter, stones and lighthouse through thrum. Steer example B's ball with keys. Change the Sun and open the profiler in the Chrome page, and load authored Sun values from a parameter file. An edit to the rock's texture appears on its moving entity without restarting. With the camera and Sun fixed, isolate the rule turn, the still rock and the decorative turn on the same cooked granite mesh. Record: T2 fixed intermediate fractions with their published transforms, a short realtime steering and turning sequence with frame times and load, and a submitted view of each placement scene. Keep the panel values alongside the engine views.",
-          "inspect": "First, of the whole: would these lit 3D scenes, low-Sun skies and cast shadows pass in a shipped game of this kind, against Red Dead Redemption 2 and the V1 showcase? Review the sequence at normal play speed before its fixed checkpoints. 1. Do the ball, textured rock and ground read as solid objects under one sky as the player steers and the camera follows? 2. With turn alone at a low tick rate, do two pictures strictly between the same adjacent ticks show distinct intermediate orientations, lit faces and cast shadow turning together? With both turns removed, is the rock still? 3. With only turn_rock active and the camera and Sun fixed, compare two submitted pictures at distinct decorative angles. Do the lit granite faces and the outline of the shadow on the ground both follow the turn while the recorded world Transform3d stays fixed? 4. Are the standing and fallen stones distinct at dawn, and are the lighthouse bands and lit lantern visible against the shore? 5. Do sunlight and shadows respond to the Sun controls, and does the edited texture follow the moving surface?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.6",
-          "statement": "The 3d template generates a game with thrum-engine as its only engine crate and the tool's pinned revision, and an installed thrum tool outside the checkout runs thrum new --template 3d whose generated game passes thrum check, builds and passes its tests as written. The book's 3D scene chapter teaches Transform3d, Model, stationary placements, Camera3d, Sky and settings, and its code blocks and commands pass the book guards. Guard: merge-tier CLI 3d template manifest/file test and book compile guard. Record: outside-checkout installed-tool 3d template check, build and test run.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^templates::.*3d/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP4/check.py template-3d && python3 scripts/test_sdk_guides.py --compile",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.7",
-          "statement": "For 3D scenes (Camera3d and Model): (a) thrum check validates a 3D scene's declared ShaderAsset against COOKED-DRAW's cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface prelude with naga, accepting valid hooks and refusing invalid WGSL with file:line:column diagnostics; and (b) WP91's Stage 3 CPU semantic screen diff in crates/thrum (--features dev) reports Camera3d pose/projection before -> after and extracted 3D Models (both moving entity rows and stationary scene.place placements) added, removed or moved between T - 1 and T at fraction 1.0 with world and projected screen bounds, preserving bit-identical tick digests and zero idle trace allocations or world clones. Guard: merge-tier CPU 3D shader-hook validation and Stage-3 3D semantic screen-diff tests in thrum-cli::it and thrum-engine::it.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^change_and_see_3d::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^input_trace_3d::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.8",
-          "statement": "On mac-metal under thrum mcp (across offscreen and leased mac-metal), starting a 3D SDK game with a cooked Model and Camera3d: (a) editing a 3D Scene::shader assets/*.wgsl cooked_surface hook and calling reload promotes the replacement pipeline through COOKED-DRAW's MaterialReload at a frame boundary with 0 Cargo units compiled, changing submitted Model pixels in the very next T2 picture while tick count and world digest stay identical, whereas an injected WGSL error returns file:line:column while keeping the prior cooked_surface pipeline drawing; and (b) calling trace_input with pictures=true on a tick that moves a Model or orbits Camera3d pairs Stage 3's projected 3D Model bounds with the T - 1 vs T T2 submitted pixel-diff bounding box. Record: Mac 3D cooked_surface live-reload and 3D input-trace receipts and T2 submitted pictures.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP4/check.py loop-and-trace-mac",
-          "ask": "On mac-metal, does a 3D Scene::shader edit promote through MaterialReload (cooked_surface) with 0 Cargo compiles and change the first post-reload T2 picture without altering tick count or world digest, and does trace_input include 3D Camera3d and Model bounds alongside the T2 pixel diff?",
-          "lock": "gpu",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP4.9",
-          "statement": "In hardware Chrome WebGPU under thrum mcp (chrome-webgpu), starting the same 3D SDK game with a cooked Model and Camera3d: (a) editing the 3D Scene::shader assets/*.wgsl cooked_surface hook and calling reload promotes through MaterialReload in Chrome with 0 Rust/wasm units compiled, changing submitted WebGPU Model pixels in the next picture while tick count and world digest stay identical, and an injected WGSL error reports file:line:column while keeping the prior pipeline drawing; and (b) trace_input with pictures=true on the Model-move tick matches Mac's Stage 2/3 diffs and committed tick digest alongside paired T - 1 and T WebGPU T2 captures. Record: Chrome WebGPU 3D cooked_surface live-reload and 3D input-trace receipts and submitted pictures.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP4/check.py loop-and-trace-web",
-          "lock": "chrome",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP14",
-      "name": "A small 3D game is hosted on the Mac and joined from Chrome, and each player's own character answers at once",
-      "status": "not_started",
-      "quality_bar": "Rocket League and Super Mario 3D World online play: each player's own 3D ball rolls and leaves the ground immediately on input before host confirmation arrives, peers' hops and cast shadows read smoothly at full height on every screen, and confirmed world digests match across Mac and Chrome.",
-      "items": [
-        {
-          "id": "WP14.1",
-          "statement": "Example B's 3D game with its hop, .multiplayer(..) and the standard lobby is hosted on the Mac and joined from Chrome and a second Mac process: a late joiner's ball appears on the host's screen, the joiner's own ball rolls and leaves the ground on their screen ahead of host confirmation, another player's hop is seen at its height and orientation on each screen, and all three processes agree on roster, Transform3d poses and confirmed digests. Record: three-peer match traces and T2 fixed and realtime captures in motion on mac-metal and chrome-webgpu.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP14/check.py match-3d",
-          "lock": "chrome",
-          "inspect": "First, of the whole: would this 3D online match in motion on Mac and Chrome pass for responsive local prediction and coherent peer motion against Rocket League or Super Mario 3D World? 1. On the joining Chrome screen under link delay, does the local player's ball begin rolling and rising into its hop before the host's confirmed tick arrives, without rubber-band snapping? 2. Do the host and peer views show all three balls and their cast shadows under one sky, with another player's hop clearly off the ground at peak height?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP16",
-      "name": "A 3D character walks over hills, climbs steps and is stopped by walls, proved with no window",
-      "status": "not_started",
-      "quality_bar": "Super Mario Odyssey and The Legend of Zelda: Breath of the Wild kinematic ground feel proved headless over SIM-3D: slopes, steps, downhill snap, triangle meshes and heightfields step deterministically in portable numbers with identical digests across Mac, Chrome and the iPhone simulator.",
-      "depends_on": [
-        "SIM-3D:WP5"
-      ],
-      "items": [
-        {
-          "id": "WP16.1",
-          "statement": "With no window over SIM-3D, Collider3d, Space3d, Level3d and LevelMut3d prove the 3D counterparts of WP2.2, WP2.12 and WP12: overlaps, rays and sweep_sphere (covering approaching, initially touching and initially penetrating spheres with mover_position, depth, normal and remaining_motion) across colliders and fixed level geometry on two layers with no entity created for the level; Level3d::move_shape moving a capsule over Terrain::from_heights walks slopes under max_slope and stops on steeper ones, climbs steps under step_up and stops on taller ones, holds to a descending slope under snap_down without pulling down while rising, reports hit.surface for Floor, Wall and Ceiling, and records climbed-step legs via follow so motion_of(..).sweep() meets them as it meets a slide; a terrain on one layer and an added box on another answer ray, sweep_sphere, move_shape and ground_height on either layer alone and on both together; add makes solid collision from a model's triangles while place stops nothing; remove and marks hold across rewind; and a terrain and level built from a content record in an enter function match across rewind, replay and late join. Guard: merge-tier headless 3D space and level tests.",
-          "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^space3d::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^level3d::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP16.2",
-          "statement": "In a rehearsed TestMatch of Example G's rules, a late joiner's predicted controller runs walk ahead against the cooked terrain and solid level pieces, agrees with confirmed host steps while the ground stands, and reconciles cleanly when the host removes a piece beneath them, leaving confirmed Transform3d poses and digests equal across host and guests. Guard: merge-tier CPU 3D prediction rehearsal.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_walk_3d::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP16.3",
-          "statement": "A scripted 3D walk over Terrain::from_heights hills, slopes, steps, a solid triangle-mesh piece and a removed obstacle produces identical checkpoint and final world digests on mac-metal and chrome-webgpu. Record: Mac and Chrome 3D walk conformance digests.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP16/check.py conformance-web",
-          "lock": "chrome",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP16.4",
-          "statement": "Function only on ios-sim: the same scripted 3D walk runs on the iPhone simulator and produces the exact checkpoint and final world digests recorded on mac-metal and chrome-webgpu. Record: iPhone simulator 3D walk conformance digests.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP16/check.py conformance-ios",
-          "lock": "simulator",
-          "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP16.5",
-          "statement": "In crates/thrum (--features dev), tracing a replay tick T where rules mutate a 3D level through LevelMut3d (loading a terrain/level record, adding a solid model piece, placing a decorative piece and removing a marked piece) reports each LevelMut3d piece edit in that rule's isolated Stage 2 Signature-scoped world diff across Program's post-rule barrier (and placed/added 3D level pieces in Stage 3's semantic screen diff), commits the bit-identical world digest as uninstrumented play_recording at tick T, and allocates or clones nothing during uninstrumented ticks 0..T - 1. Guard: merge-tier CPU LevelMut3d input-trace diff tests in thrum-engine::it.",
-          "check": "cargo nextest run --locked --offline -p thrum-engine --features dev --test it -E 'test(/^input_trace_level3d::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP17",
-      "name": "A third-person 3D game on the Mac and in Chrome stands on the ground it draws",
-      "status": "not_started",
-      "quality_bar": "The Legend of Zelda: Breath of the Wild and Super Mario Odyssey third-person traversal: the character's feet plant on the drawn terrain ridges and steps without floating or sinking, the pitching camera boom shortens smoothly before hillsides and walls without clipping through geometry, and solid-shape edits wait honestly for restart while texture edits redraw live.",
-      "items": [
-        {
-          "id": "WP17.1",
-          "statement": "In headless tests, game.steer drives an Aim action and clamps pitch within its declared limits; invert_y on an Aim pitches up when off and down when on for the same scripted right-stick and mouse push within pitch limits while leaving yaw unchanged, persists across restart, and fails to compile when applied to a Heading; and Camera3d's pitching boom shortens in front of Level3d terrain and walls between target and eye and lengthens again once clear. Guard: merge-tier CPU Aim, camera-boom and compile-error tests.",
-          "check": "cargo nextest run --locked --offline -p thrum-engine --test it -E 'test(/^aim_camera::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
-        },
-        {
-          "id": "WP17.2",
-          "statement": "On mac-metal, cooking produces a terrain's drawn mesh and SIM-3D heightfield from one height image and metadata file. Example G walks its pilgrim over a ridge with feet meeting the drawn ground, draws both an added solid model (which stops the pilgrim) and a placed decorative model (which stops nothing), and pitches its camera boom while shortening against a hillside and wall and lengthening again. On the 3D starter's second page, the granite rock stops the ball alone and in WP14's match. With the ball resting on the rock under thrum run --mac, saving a taller rock mesh keeps the old rock drawn, keeps the ball at its resting height, and names the waiting asset in the console and panel; restarted, the taller rock draws and the ball rests on its new top; saving a rock texture edit alone redraws live with the ball's resting height unchanged. Record: T2 fixed and realtime captures of Example G, starter collision solo and in match, and live solid-versus-texture edit captures and diagnostics.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP17/check.py space3d-mac",
-          "lock": "gpu",
-          "inspect": "First, of the whole: would Example G's third-person walk over lit hills and obstacles and its camera follow pass in a shipped 3D game against Breath of the Wild or Super Mario Odyssey? 1. Across the walk up and over the ridge, do the pilgrim's feet meet the drawn ground without visibly floating above or sinking into the slope? 2. Does the solid added prop visibly stop the pilgrim (and the rock stop the starter's ball), while the camera boom pulls in smoothly before the hillside and wall without clipping inside either surface and lengthens back when clear? 3. After saving the taller rock mesh live, does the drawn rock stay at its old height with the panel notice legible, then draw taller with the ball resting on the new top after restart, while the texture-only edit appears live on the resting rock?",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP17.3",
-          "statement": "In Chrome under thrum run --web, Example G and the 3D starter's second page draw and stand on the same single-source terrain and solid models, pitch and shorten the camera boom against hillsides and walls without clipping, and stop the ball on the rock both solo and in a match joined to Mac. Record: Chrome T2 fixed and realtime captures and match digests.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP17/check.py space3d-chrome",
-          "lock": "chrome",
-          "inspect": "First, of the whole: would Example G's third-person walk, lit terrain and collision-avoiding camera in Chrome pass against Breath of the Wild or Super Mario Odyssey? 1. Do the pilgrim's feet track the drawn ridge and stop cleanly against the added model on hardware WebGPU? 2. Does the pitching boom pull in cleanly before the hillside and wall without seeing inside the geometry, and does the rock stop the starter's ball both solo and in the match?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP17.4",
-          "statement": "The book's 3D space and camera chapter teaches Collider3d, Space3d, Level3d, single-source Terrain assets, solid add versus decorative place, Aim, invert_y, camera-boom obstacle avoidance and why solid-shape edits wait for restart; docs/SIM3D.md opens with the line sending game makers to the book; and every code block, link and command passes the book guards. Guard: SDK book link, entry-point and compile checks.",
-          "check": "grep -q 'sdk/' docs/SIM3D.md && python3 scripts/test_sdk_guides.py --compile",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP26",
-      "name": "Friends play one match found by an invite code, and a player who drops comes back to their seat",
-      "status": "not_started",
-      "quality_bar": "Among Us and Jackbox room codes paired with Steam one-click invite links: the eight-character code is large enough to read aloud across a room, opening a copied invite link drops a browser friend straight into the match, reloading a tab rejoins the same seat and score within grace, and every service failure states plain next steps.",
-      "depends_on": [
-        "MATCH-HOSTING:WP1"
-      ],
-      "items": [
-        {
-          "id": "WP26.1",
-          "statement": "In TestMatch against an in-test match service: Host yields an eight-character code and two peers join by it; a code for another rule-set identity is refused before opening a link with the lobby's build-mismatch words; restarting inside grace rejoins the same seat and score by the code alone, and restarting after grace joins as a new stay; a two-seat game seats two and refuses a third as full with the lobby's words while a four-seat game seats the third; every service refusal renders its own lobby line, while an unreachable service or unreadable non-JSON answer renders the lobby's unreadable-answer line and succeeds when pressed again once the service answers; a game with no service named still hosts and joins by ticket; invite.link() formats <page>#<code> keeping the page's path when .page(url) is configured and returns None (with the copy button copying the code) when omitted; and startup refuses a non-absolute .page(..) URL or one containing a fragment. Guard: merge-tier CPU invite-service and lobby rehearsals.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^match_invites::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
-        },
-        {
-          "id": "WP26.2",
-          "statement": "thrum serve started with the launch contract's three values binds the assigned port, writes its single report line with ticket and rule-set identity, exits after the empty time when nobody joins, stays up while its sole player is away longer than the empty time and less than grace and reseats them on return, delivers the session's stopped reason to seated peers and exits within five seconds when standard input closes (including when standard output was closed first), self-stops with the stopped reason no earlier than the longest time and exits within five seconds even with standard input held open and a peer connected throughout, and keeps saves strictly in memory under the contract so three sequential and concurrent contract hosts in a folder pre-populated by a hand-run thrum serve each offer Start alone, share nothing another saved, and leave the on-disk slot file byte-for-byte unchanged so a subsequent hand-run thrum serve still offers Continue from it. Guard: merge-tier process and contract lifecycle tests.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^serve_contract::/)' --no-tests=fail",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
-        },
-        {
-          "id": "WP26.3",
-          "statement": "Function on ios-sim alongside Mac and Chrome: with MATCH-HOSTING's service running at one loopback address and the game's Chrome build served at another configured as .page(..), hosting from a Mac window puts the invite link on the Mac clipboard; opening that clipboard link verbatim in Chrome loads the game's page and joins the match with matching code and roster; launching the simulator app with the invite URL joins the third seat; and all three step for ten minutes through TRANSPORT's relay under A0 conditions, with the Chrome tab reloaded once mid-run returning to its seat and score and every machine's confirmed digests equal throughout. Record: ten-minute three-target relay trace, clipboard link, Chrome reload seat-recovery row and digest log.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP26/check.py three-target-relay",
-          "lock": "simulator",
-          "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": ""
-        },
-        {
-          "id": "WP26.4",
-          "statement": "In Chrome against the cross-origin match service, the lobby's copy button writes the exact invite link to the browser clipboard; when slow senders hold all of the service's unfinished-request slots, opening the invite link in Chrome shows the lobby's unreadable-answer line (never the busy line) while a Mac window joining by the same code shows the busy line, and pressing Join again in Chrome once slots free joins the match. Record: Chrome clipboard readback, slow-sender saturation trace, and lobby captures for code display, finding, build mismatch, match full, busy and unreadable answer.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP26/check.py lobby-and-busy",
-          "lock": "chrome",
-          "inspect": "First, of the whole: would the invite-code lobby and its status feedback pass in a shipped party or co-op game such as Among Us or Jackbox? 1. Is the eight-character invite code displayed large and high-contrast enough to read aloud at a glance, alongside a clear copy action? 2. Do the finding, build-mismatch, match-full, busy (on Mac) and unreadable-answer (in cross-origin Chrome under total saturation) states each explain plainly what happened and let the player retry where retrying can succeed?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP27",
-      "name": "A game is exported as a Mac app, a website folder, an Xcode project and a Linux host",
-      "status": "not_started",
-      "quality_bar": "Godot 4 export templates and itch.io web builds: each export runs standalone with the source folder and engine checkout unreachable, carries zero dev-link code, serves and plays audio cleanly from a non-root URL path, and drops its Linux host folder unedited into the match-hosting container package.",
-      "depends_on": [
-        "MATCH-HOSTING:WP2"
-      ],
-      "items": [
-        {
-          "id": "WP27.1",
-          "statement": "thrum export refuses a game whose thrum check fails or whose asset catalog is stale, naming the command to fix each, and configures every export target (--mac, --web, --ios and --server) as a release build without dev so its resolved Cargo closure excludes dev-link dependencies. Built outside the merge tier for a game that thrum run builds with dev, all four release exports contain no dev-link protocol code or local source/checkout paths in their binaries or bundles, and record each artifact's byte size. Guard: merge-tier export refusal and --no-dev build-plan/closure checks. Record: four-target release artifact symbol/path scan and byte-size table.",
-          "check": "cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^export_guards::/)' --no-tests=fail && python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-artifacts",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP27.2",
-          "statement": "Copied into an isolated directory with the game's folder and engine checkout unreachable, the --mac .app bundle opens and steers cleanly, and the --web folder served by a plain static server under a non-root URL subpath loads in Chrome, steers cleanly, and plays a cooked WP18 sound through Chrome's sound output (verified via its output tap) from relative asset paths. Record: isolated .app and non-root Chrome traces, Chrome output tap, T2 captures and recorded export sizes.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-mac-web",
-          "lock": "chrome",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP27.3",
-          "statement": "Function only on ios-sim: copied into an isolated directory with the game's folder and engine checkout unreachable, the --ios Xcode project builds via xcodebuild for the iPhone simulator, installs and launches on ios-sim, renders cooked assets and steers from scripted touch input. Record: xcodebuild log, bundle listing and simulator T2 capture.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-ios",
-          "lock": "simulator",
-          "target": "ios-sim",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP27.4",
-          "statement": "With the game naming the non-root static URL of its --web export as .page(..), the --server export's host/ folder is placed unedited into MATCH-HOSTING's operator package in an isolated directory and started under its Linux container recipe; hosting a match from the isolated Mac .app bundle copies the non-root invite link, opening that link verbatim in Chrome loads the exported web game and joins the Linux-hosted match, and host, Mac app and Chrome step to equal confirmed digests; and the book's export and hosting chapter passes the book guards. Record: container package listing, three-peer confirmed digests and book compile result.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP27/check.py export-server && python3 scripts/test_sdk_guides.py --compile",
-          "lock": "chrome",
-          "target": "stand_in:linux-host",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
-    },
-    {
-      "id": "WP25",
-      "name": "A game maker reads one book that stands on its own, with the kit games playable in it and llms.txt",
-      "status": "not_started",
-      "quality_bar": "The Rust Programming Language book, MDN interactive pages and Stripe's llms.txt documentation: one standalone static site with zero links into internal engine plans or designs, Rockfall and Skylark playable right inside their tutorial chapters, and complete generated llms.txt / llms-full.txt files kept current by check-docs.",
-      "items": [
-        {
-          "id": "WP25.1",
-          "statement": "The book under docs/sdk/ builds into a standalone site folder with the generated API reference beside it; every chapter's code blocks compile and every command is an accepted thrum command; the link guard refuses any link into docs/plans/ or docs/design/ (with a planted control); each of seam ruling 15's engine guides (docs/SPRITE-SHEETS.md, docs/SPRITE-SCENES.md, docs/GAME-INTERFACE.md, docs/SOUND.md, docs/SIM3D.md, docs/SESSION.md, docs/SIM2D-RULES.md and docs/TRANSPORT.md) plus docs/MATCH-HOSTING.md opens with the line sending a game maker to the book and README.md's game-maker path goes to the book alone; llms.txt lists every book page once and llms-full.txt equals the generated reference with staleness refused in ./dev check-docs; and every template's AGENTS.md points to the book, llms.txt, llms-full.txt and thrum mcp. Guard: book build, compile, link, entry-point and staleness checks in test_sdk_guides.py and check-docs.",
-          "check": "PYTHONPATH=scripts python3 -m unittest test_sdk_guides.Book.test_standalone_book && python3 scripts/test_sdk_guides.py --compile && ./dev check-docs",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP25.2",
-          "statement": "Served by a plain static server from an isolated copy of the built book folder, the book site opens in Chrome with working navigation across chapters and the API reference, and embeds the --web exports of Rockfall and Skylark directly inside their pages where both start, render on hardware WebGPU and respond to player input. Record: static book build manifest, Chrome navigation check, and page + T2 captures of embedded Rockfall and Skylark in play.",
-          "check": "python3 .orchestrate/evidence/GAME-SDK/WP25/check.py playable-book",
-          "lock": "chrome",
-          "inspect": "First, of the whole: would the built book site and its embedded playable games pass alongside The Rust Book and MDN's interactive guides? 1. Are the table of contents, prose, code blocks and API reference links clean and readable at desktop and narrow widths, with zero broken links or references to internal engine plans? 2. Do Rockfall and Skylark load cleanly inside their book pages and steer smoothly in Chrome without layout clipping or page-scroll capture bugs?",
-          "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        },
-        {
-          "id": "WP25.3",
-          "statement": "In an isolated folder with no engine checkout, a separate fresh agent session commissioned by the lead reads only the built book folder (including llms.txt and llms-full.txt) and uses the installed thrum tool to create a new 2D game (not Rockfall, Skylark or the crowd) and then implement a requested gameplay change from the book alone; the resulting game passes thrum check, builds, passes its headless TestGame test and produces an offscreen thrum shot image.",
-          "ask": "The fresh agent is a separate session commissioned by the lead for this item, never the builder and not you. From the retained lead-commissioned transcript and file-access log: did the agent stay strictly within the built book site, the template generated by thrum new and the installed thrum commands, without opening crates/, tools/, docs/design/ or docs/plans/? Any outside read fails the item. Then rerun thrum check, cargo test and thrum shot on the retained game yourself: do both the initial game and the requested change pass and match the prompt? If a book command or API the record used has changed since the run's commit, return could_not_judge and name it so the lead commissions a fresh run.",
-          "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
-        }
-      ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
     },

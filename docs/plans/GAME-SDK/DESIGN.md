@@ -6791,13 +6791,36 @@ measurement or a collapse:
 
 ## The work packages
 
-The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface immediately after round one. WP57–WP65 then WP87 lead feature delivery after the repairs. WP88 follows WP84. [The plan](PLAN.md) names each and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. [The plan](PLAN.md) names each in build order, last changed on 18 December 2026 as set out below, and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
 [the extension map](#the-extension-map), or a part of
 [what the first outside game asked for](#what-the-first-outside-game-asked-for), only where this table gives
 it one.
+
+**Reordered on 18 December 2026, so that work which can start is not queued behind work that waits.** The
+owner: "Let's get everything moving that we can, like the export." A module builds its work packages in order,
+and the head of the queue, WP86, was waiting on `WATERS:WP41`. The open work packages now run in four groups,
+each in the order it had:
+
+1. **Export.** WP26, then WP27, because WP27.4 joins the exported host by WP26's invite link. Everything else
+   they use is Done: WP5, WP7 and WP18 here, `MATCH-HOSTING:WP1` for the match service and `MATCH-HOSTING:WP2`
+   for the operator's package and its Linux recipe.
+2. **Work with nothing unfinished ahead of it.** The review fixes, WP47–WP56. WP86, which waits only on
+   `WATERS:WP41` (In Progress on 18 December) and stays ahead of WP57 because `CONTENT-LOOP:WP23` waits on it.
+   Bare ground, WP57–WP65. Discovery and preflight, WP74–WP76. The book, WP25, which embeds WP27's web exports
+   and needs no 3D chapter.
+3. **Work that waits on another module's open work package.** WP4 on `RAY-TRACING:WP6`, with WP14, WP16 and
+   WP17 behind it, then WP87 on `TERRAIN:WP4`.
+4. **Work over the river, cloud and mist providers.** On 18 December `RIVERS`, `CLOUDS`, `ATMOSPHERE` and
+   `WATERS` beyond its WP41 are held for the owner's own sessions. The reach, weather, planting and route-cost
+   packages, WP66–WP73 and WP77, draw and judge what those modules provide, so they come after the groups
+   above, followed as before by WP78, WP83, WP84, WP88 and WP89, which build on them. Their own `depends_on`
+   are unchanged, so they start when the queue reaches them.
+
+The book judged whole, the sittings, the showcase and the close (WP8, WP93, WP19, WP9 and WP10) stay last. The
+reorder changed no item, bar or `depends_on`.
 
 **Reordered on 2 December 2026, for the first outside game** (O9, O12). That game is 2D, so WP23 to WP32 are
 new and the 3D work packages (WP4, WP14, WP16 and WP17) follow the 2D and online ones. Its next milestone is
@@ -6813,10 +6836,10 @@ WP4.2, which moved to WP28.1.
 
 **4 December, the next outside game.** The earlier SDK work through WP7 keeps its place. WP15 supplies the
 pad adapter. WP18 uses the live Mac, Chrome and simulator shells after WP7. Its exported-site proof
-belongs with WP27, which still waits for hosted play. The 3D foundations WP4, WP14, WP16 and WP17
-precede WP26 in the outline. WP4 sits unparked after the valley packages with all its recorded `depends_on` waits intact. This orders the earlier SDK
-promises so the post-exit [racer work](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) can reuse
-them while MATCH-HOSTING is held. SPLIT-SCREEN WP4 integrates the public SDK's camera, level and
+belongs with WP27, which follows hosted play (WP26). The 3D foundations WP4, WP14, WP16 and WP17
+preceded WP26 until 18 December 2026. WP4 is unparked, with all its recorded `depends_on` waits intact. This ordered the earlier SDK
+promises so the post-exit [racer work](../ARCHITECTURE.md#track-9-the-engine-for-the-racer) could reuse
+them while MATCH-HOSTING was held. SPLIT-SCREEN WP4 integrates the public SDK's camera, level and
 frame-function interfaces with the region and guided-move providers. Its WP5 implements view-local shake on the
 existing rig and exposes optional motion blur. GAME-SDK retains its single-camera defaults.
 
@@ -6877,7 +6900,7 @@ each capture by its own two ticks and fraction.
 | WP57–WP84 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built, plus 3D `Scene::shader` live reload (`cooked_surface` over `COOKED-DRAW`'s `MaterialReload`) and 3D `Camera3d`/`Model` Stage 3 input-trace presentation diffs. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
-| WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, a 3D character run ahead against the level in a rehearsed match, and `LevelMut3d` piece edits in Stage 2/3 input-trace diffs | `SIM-3D`, whose work packages are Done |
+| WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, a 3D character run ahead against the level in a rehearsed match, and `LevelMut3d` piece edits in Stage 2/3 input-trace diffs | `SIM-3D`, whose work packages are Done. Its own WP60 for the ground queries it extends, and WP4 for the 3D screen diff WP16.5 extends |
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |
 | WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. The exported web game plays WP18's sound from a relative path | Its own WP7, WP18 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
