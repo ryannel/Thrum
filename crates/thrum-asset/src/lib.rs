@@ -44,9 +44,9 @@ mod sheet;
 mod store;
 
 pub use bytes::ProductBytes;
-pub use error::{AssetError, Unavailable};
 #[cfg(target_arch = "wasm32")]
 pub use error::BrowserTransportError;
+pub use error::{AssetError, Unavailable};
 pub use font::{FontProduct, FontStrike};
 pub use hash::ContentHash;
 pub use head::Head;

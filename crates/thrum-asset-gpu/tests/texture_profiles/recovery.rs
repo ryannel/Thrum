@@ -36,7 +36,10 @@ impl Drawn<'_> {
             stats.drawn_placements[0].detail_normal,
             Some((hash(DETAIL), profile))
         );
-        assert!(stats.max_frame_copy_bytes <= UPLOAD_BUDGET, "upload cap held");
+        assert!(
+            stats.max_frame_copy_bytes <= UPLOAD_BUDGET,
+            "upload cap held"
+        );
         let swap = stats.swaps.last().expect("swap");
         assert_eq!(swap.texture_profile, Some(profile));
         drop(stats);
@@ -59,7 +62,10 @@ fn replace(running: &mut Running, old: &Opened, next: &Opened) {
         .host
         .publish_device(&mut candidate)
         .expect("publish device");
-    assert!(running.lease.offered().is_none(), "no old lease survives loss");
+    assert!(
+        running.lease.offered().is_none(),
+        "no old lease survives loss"
+    );
 }
 
 /// Draw `frames` frames on the new device while its feed holds bytes for another device
@@ -125,7 +131,12 @@ fn restage(running: &mut Running, device: u64, generation: u64, fresh: u64) -> u
 }
 
 /// Bytes a fresh host uploads for this device's choice, from nothing.
-fn fresh_upload(gpu: &thrum_test_support::Gpu, fixture: &Fixture, compressed: bool, removed: F) -> u64 {
+fn fresh_upload(
+    gpu: &thrum_test_support::Gpu,
+    fixture: &Fixture,
+    compressed: bool,
+    removed: F,
+) -> u64 {
     let opened = open(gpu, 1, compressed, removed);
     let mut client = fixture.client();
     let (_, source) = remote(fetch_for(&mut client, &choice(&opened, None)));
@@ -167,8 +178,16 @@ fn texture_profiles_recovery_replaces_variants_at_a_fixed_head() {
     let bc = choice(&bc_device, None);
     assert_eq!(bc.textures(), [Bc, Portable]);
     assert!(feed.try_publish(fetch_for(&mut client, &bc)));
-    assert!(!feed.try_publish(late), "the late generation 1 response is refused");
-    restage(&mut running, 2, head.generation, fresh_upload(&gpu, &fixture, true, ASTC));
+    assert!(
+        !feed.try_publish(late),
+        "the late generation 1 response is refused"
+    );
+    restage(
+        &mut running,
+        2,
+        head.generation,
+        fresh_upload(&gpu, &fixture, true, ASTC),
+    );
     drawn.assert(&running, 2, Bc);
 
     // Generation 3 is prepared and abandoned: its bytes reach the feed but never draw.

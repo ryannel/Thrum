@@ -1270,7 +1270,11 @@ impl CookedAssets {
                 self.config.fault.clone(),
             ),
             config: self.config.clone(),
-            choice: profile_choice(generation, features, self.config.texture_preference.as_deref()),
+            choice: profile_choice(
+                generation,
+                features,
+                self.config.texture_preference.as_deref(),
+            ),
             stats: Arc::clone(&self.stats),
         }
     }

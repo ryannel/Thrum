@@ -31,10 +31,7 @@ fn adapter_limits() -> wgpu::Limits {
     }
 }
 
-fn plan(
-    recipe: &DeviceRecipe<'_>,
-    offered: F,
-) -> Result<(F, wgpu::Limits), HardwareLaunchError> {
+fn plan(recipe: &DeviceRecipe<'_>, offered: F) -> Result<(F, wgpu::Limits), HardwareLaunchError> {
     recipe
         .plan_offer(offered, adapter_limits())
         .map(|(descriptor, _)| (descriptor.required_features, descriptor.required_limits))
@@ -141,7 +138,10 @@ fn texture_compression_restrictions_apply_after_the_offer() {
         },
         both,
     );
-    assert!(matches!(refused, Err(HardwareLaunchError::InvalidRestriction)));
+    assert!(matches!(
+        refused,
+        Err(HardwareLaunchError::InvalidRestriction)
+    ));
     // Sliced 3D BC and unrelated features stay native only.
     let (features, _) = opted(&DeviceRestriction::default()).expect("plain");
     assert!(!features.intersects(

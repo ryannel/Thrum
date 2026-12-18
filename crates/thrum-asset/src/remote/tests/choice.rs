@@ -12,7 +12,11 @@ const NAMES: [(&str, ProductKind, &[Profile]); 6] = [
     ("textures/astc", ProductKind::Texture, &[Portable, Astc]),
     ("textures/bc", ProductKind::Texture, &[Portable, Bc]),
     ("textures/portable", ProductKind::Texture, &[Portable]),
-    ("textures/compressed-only", ProductKind::Texture, &[Bc, Astc]),
+    (
+        "textures/compressed-only",
+        ProductKind::Texture,
+        &[Bc, Astc],
+    ),
 ];
 
 fn bytes(name: &str, profile: Profile, revision: u8) -> Vec<u8> {
@@ -55,8 +59,7 @@ fn choices(generation: u64) -> Vec<(ProfileChoice, Vec<Profile>)> {
             .filter_map(|(on, profile)| on.then_some(profile))
             .collect();
         out.push((default, expected));
-        let explicit =
-            ProfileChoice::new(generation, astc, bc, false, Some(&[Bc, Bc, Astc, Bc]));
+        let explicit = ProfileChoice::new(generation, astc, bc, false, Some(&[Bc, Bc, Astc, Bc]));
         let expected = [(bc, Bc), (astc, Astc), (true, Portable)]
             .into_iter()
             .filter_map(|(on, profile)| on.then_some(profile))
@@ -95,7 +98,9 @@ fn profile_choice_fetched_hashes_agree_with_resolution_on_a_mixed_manifest() {
         for (name, kind, _) in NAMES {
             let profiles = choice.profiles(kind);
             let winner = first_cooked(name, profiles);
-            let resolved = generation.resolve(name, profiles).map(|entry| entry.product);
+            let resolved = generation
+                .resolve(name, profiles)
+                .map(|entry| entry.product);
             assert_eq!(resolved, winner, "{name} under {choice:?}");
             if let Some(winner) = winner {
                 expected.push(format!("/cas/{winner}"));
@@ -105,7 +110,10 @@ fn profile_choice_fetched_hashes_agree_with_resolution_on_a_mixed_manifest() {
         assert_eq!(log.remove(0), "/head");
         log.sort();
         expected.sort();
-        assert_eq!(log, expected, "exactly one variant per name under {choice:?}");
+        assert_eq!(
+            log, expected,
+            "exactly one variant per name under {choice:?}"
+        );
     }
 }
 
@@ -117,7 +125,13 @@ fn profile_choice_replacement_re_resolves_at_unchanged_head() {
     let astc = ProfileChoice::new(1, true, false, false, None);
     client.choose(&astc);
     let first = block_on(client.poll()).unwrap().unwrap();
-    assert_eq!(first.resolve("textures/all", astc.textures()).unwrap().profile, Astc);
+    assert_eq!(
+        first
+            .resolve("textures/all", astc.textures())
+            .unwrap()
+            .profile,
+        Astc
+    );
     server.take_log();
     // The device answers nothing new: without a choice the client long-polls.
     server.publish("/head?after=1", 9, 1, manifest_hash);
@@ -150,6 +164,9 @@ fn profile_choice_replacement_re_resolves_at_unchanged_head() {
         previous = replaced;
     }
     let older = ProfileChoice::new(3, true, true, false, None);
-    assert!(!client.choose(&older), "an older device generation cannot choose");
+    assert!(
+        !client.choose(&older),
+        "an older device generation cannot choose"
+    );
     assert_eq!(client.choice().map(ProfileChoice::generation), Some(4));
 }

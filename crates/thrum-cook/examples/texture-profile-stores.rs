@@ -40,8 +40,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let manifest = cas.store().load_manifest(&head)?;
     let mut hashes = Vec::new();
     for profile in Profile::ALL {
-        let entry = manifest.resolve(BASE, &[profile]).ok_or("missing variant")?;
-        hashes.push(format!("\"{}\":\"{}\"", profile.name(), entry.product.to_hex()));
+        let entry = manifest
+            .resolve(BASE, &[profile])
+            .ok_or("missing variant")?;
+        hashes.push(format!(
+            "\"{}\":\"{}\"",
+            profile.name(),
+            entry.product.to_hex()
+        ));
     }
     let mut stores = vec![format!("\"full\":{}", head.generation)];
     for (name, only) in [("astc", Profile::AppleAstc), ("bc", Profile::DesktopBc)] {

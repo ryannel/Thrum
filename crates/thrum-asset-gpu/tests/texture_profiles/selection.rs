@@ -27,17 +27,27 @@ fn texture_profiles_selection_binds_the_fetched_variant_for_every_offer() {
         ("ASTC only", true, BC, None, &[Astc, Portable]),
         ("BC only", true, ASTC, None, &[Bc, Portable]),
         ("both", true, F::empty(), None, &[Astc, Bc, Portable]),
-        ("both, BC first", true, F::empty(), Some(&[Bc, Bc, Astc]), &[Bc, Astc, Portable]),
-        ("ASTC only, BC first", true, BC, Some(&[Bc, Astc]), &[Astc, Portable]),
+        (
+            "both, BC first",
+            true,
+            F::empty(),
+            Some(&[Bc, Bc, Astc]),
+            &[Bc, Astc, Portable],
+        ),
+        (
+            "ASTC only, BC first",
+            true,
+            BC,
+            Some(&[Bc, Astc]),
+            &[Astc, Portable],
+        ),
     ];
     let every_variant: Vec<_> = [MESH, BASE, DETAIL, LEAF]
         .into_iter()
         .flat_map(|name| Profile::ALL.map(|profile| fixture.hash(mixed, name, &[profile])))
         .flatten()
         .collect();
-    for (generation, (case, compressed, removed, preference, expected)) in
-        (1..).zip(cases)
-    {
+    for (generation, (case, compressed, removed, preference, expected)) in (1..).zip(cases) {
         let opened = open(&gpu, generation, compressed, removed);
         // The ready point: ordered profiles from the enabled device, before any fetch.
         let chosen = choice(&opened, preference);
@@ -48,16 +58,21 @@ fn texture_profiles_selection_binds_the_fetched_variant_for_every_offer() {
         let generation_fetched = poll(&mut client);
         assert_eq!(generation_fetched.head(), mixed);
         assert_eq!(generation_fetched.choice(), Some(&chosen));
-        let winners: Vec<_> = [(MESH, &[Portable][..]), (BASE, expected), (DETAIL, expected), (LEAF, expected)]
-            .into_iter()
-            .map(|(name, profiles)| {
-                let entry = generation_fetched
-                    .manifest()
-                    .resolve(name, profiles)
-                    .expect("a variant");
-                (name, entry.product, entry.profile)
-            })
-            .collect();
+        let winners: Vec<_> = [
+            (MESH, &[Portable][..]),
+            (BASE, expected),
+            (DETAIL, expected),
+            (LEAF, expected),
+        ]
+        .into_iter()
+        .map(|(name, profiles)| {
+            let entry = generation_fetched
+                .manifest()
+                .resolve(name, profiles)
+                .expect("a variant");
+            (name, entry.product, entry.profile)
+        })
+        .collect();
         assert_eq!(
             fetched(&generation_fetched, &every_variant),
             winners.iter().map(|(_, hash, _)| *hash).collect(),
@@ -75,15 +90,35 @@ fn texture_profiles_selection_binds_the_fetched_variant_for_every_offer() {
         let drawn = &stats.drawn_placements[0];
         assert_eq!(drawn.mesh, winners[0].1);
         assert_eq!(drawn.base_colour, base.1, "{case}: base colour");
-        assert_eq!(drawn.detail_normal, Some((detail.1, detail.2)), "{case}: detail");
-        assert_eq!(stats.swaps.last().and_then(|swap| swap.texture_profile), Some(base.2));
+        assert_eq!(
+            drawn.detail_normal,
+            Some((detail.1, detail.2)),
+            "{case}: detail"
+        );
+        assert_eq!(
+            stats.swaps.last().and_then(|swap| swap.texture_profile),
+            Some(base.2)
+        );
         drop(stats);
         let lent = running.lease.offered().expect("lease");
         let product = &lent.products[0];
-        assert_eq!((product.hash, product.profile), (leaf.1, leaf.2), "{case}: lease");
+        assert_eq!(
+            (product.hash, product.profile),
+            (leaf.1, leaf.2),
+            "{case}: lease"
+        );
         assert_eq!(product.device_generation, generation);
-        assert_eq!(product.texture.format(), format(leaf.2), "{case}: resident format");
-        assert!(opened.device.features().contains(product.texture.format().required_features()));
+        assert_eq!(
+            product.texture.format(),
+            format(leaf.2),
+            "{case}: resident format"
+        );
+        assert!(
+            opened
+                .device
+                .features()
+                .contains(product.texture.format().required_features())
+        );
         eprintln!(
             "{case}: enabled {:?}; textures {:?}; base {:?}, detail {:?}, leaf {:?}",
             opened.device.features() & (ASTC | BC),

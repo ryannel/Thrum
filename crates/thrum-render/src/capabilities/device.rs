@@ -63,8 +63,8 @@ pub struct DeviceRecipe<'a> {
 
 /// The 2D compressed-texture families a portable request may opt into. Sliced 3D BC stays
 /// native only.
-pub const PORTABLE_TEXTURE_COMPRESSION: wgpu::Features = wgpu::Features::TEXTURE_COMPRESSION_ASTC
-    .union(wgpu::Features::TEXTURE_COMPRESSION_BC);
+pub const PORTABLE_TEXTURE_COMPRESSION: wgpu::Features =
+    wgpu::Features::TEXTURE_COMPRESSION_ASTC.union(wgpu::Features::TEXTURE_COMPRESSION_BC);
 
 impl Default for DeviceRecipe<'_> {
     fn default() -> Self {
@@ -213,10 +213,8 @@ impl DeviceRecipe<'_> {
         acquire_adapter: &mut impl AsyncFnMut() -> Result<wgpu::Adapter, wgpu::RequestAdapterError>,
         adjust: &impl Fn(&mut wgpu::DeviceDescriptor<'static>),
         compressing: &std::cell::Cell<bool>,
-    ) -> Result<
-        (wgpu::Adapter, wgpu::Device, wgpu::Queue, DeviceCapabilities),
-        HardwareLaunchError,
-    > {
+    ) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue, DeviceCapabilities), HardwareLaunchError>
+    {
         DeviceCapabilities::open_planned_generation(
             async || acquire_adapter().await,
             self.generation,

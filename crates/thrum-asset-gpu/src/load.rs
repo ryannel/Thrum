@@ -597,7 +597,12 @@ impl Loader {
 
     /// A typed refusal for a logical name no tried profile supplied. The loader's report keeps
     /// it, typed, beside the failure text.
-    pub(crate) fn unavailable(&self, reader: &'static str, name: &str, attempts: &[Profile]) -> AssetError {
+    pub(crate) fn unavailable(
+        &self,
+        reader: &'static str,
+        name: &str,
+        attempts: &[Profile],
+    ) -> AssetError {
         let unavailable = thrum_asset::Unavailable {
             reader,
             name: name.to_owned(),
@@ -613,7 +618,9 @@ impl Loader {
     /// or another profile choice. It never publishes, and is not a loader failure.
     pub(crate) fn refuse_choice(&self, choice: Option<&thrum_asset::ProfileChoice>) {
         if let Ok(mut stats) = self.stats.lock() {
-            stats.refused_choices.push(choice.map(thrum_asset::ProfileChoice::generation));
+            stats
+                .refused_choices
+                .push(choice.map(thrum_asset::ProfileChoice::generation));
         }
     }
 
@@ -868,7 +875,9 @@ impl Loader {
         if let Some(placement) = &self.config.volume {
             let entry = source
                 .resolve(&placement.name, self.choice.volumes())
-                .ok_or_else(|| self.unavailable("volume", &placement.name, self.choice.volumes()))?;
+                .ok_or_else(|| {
+                    self.unavailable("volume", &placement.name, self.choice.volumes())
+                })?;
             volume_profile = Some(entry.profile);
             let product =
                 self.open_texture(source, confirmed, &entry.product, ProductKind::Volume)?;
@@ -914,7 +923,11 @@ impl Loader {
                 )))
             })?;
             let portable_hash = source.portable_hash(&request.name).ok_or_else(|| {
-                self.unavailable("lease portable companion", &request.name, &[Profile::Portable])
+                self.unavailable(
+                    "lease portable companion",
+                    &request.name,
+                    &[Profile::Portable],
+                )
             })?;
             opened
                 .leased
@@ -1091,9 +1104,9 @@ impl Loader {
         let mut placements = Vec::with_capacity(self.config.skinned.len());
         let mut skins = HashMap::<SkinHashes, Arc<SkinResident>>::new();
         let hash = |name: &str, kind, profiles: &[Profile]| {
-            let entry = source.resolve(name, profiles).ok_or_else(|| {
-                self.unavailable("cooked skin", name, profiles).to_string()
-            })?;
+            let entry = source
+                .resolve(name, profiles)
+                .ok_or_else(|| self.unavailable("cooked skin", name, profiles).to_string())?;
             if entry.kind == kind {
                 Ok(entry.product)
             } else {
@@ -1201,9 +1214,9 @@ impl Loader {
         let entry = source
             .resolve(name, self.choice.textures())
             .ok_or_else(|| self.unavailable("row base colour", name, self.choice.textures()))?;
-        let portable = source.resolve(name, &[Profile::Portable]).ok_or_else(|| {
-            self.unavailable("row opacity companion", name, &[Profile::Portable])
-        })?;
+        let portable = source
+            .resolve(name, &[Profile::Portable])
+            .ok_or_else(|| self.unavailable("row opacity companion", name, &[Profile::Portable]))?;
         if entry.kind != ProductKind::Texture || portable.kind != ProductKind::Texture {
             return Err(AssetError::Malformed("expected a 2D colour texture"));
         }

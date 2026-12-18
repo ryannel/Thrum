@@ -118,15 +118,18 @@ fn texture_compression_option_on_metal_and_one_clean_retry() {
         offered.contains(PORTABLE_TEXTURE_COMPRESSION),
         "this Mac offers ASTC and BC: {offered:?}"
     );
-    let open = |recipe: &DeviceRecipe<'_>, adjust: &dyn Fn(&mut wgpu::DeviceDescriptor<'static>)| {
+    let open = |recipe: &DeviceRecipe<'_>,
+                adjust: &dyn Fn(&mut wgpu::DeviceDescriptor<'static>)| {
         let mut admitted = Some(gpu.adapter.clone());
         pollster::block_on(recipe.open_from(
-            async || match admitted.take() {
-                Some(adapter) => Ok(adapter),
-                None => {
-                    gpu.instance
-                        .request_adapter(&wgpu::RequestAdapterOptions::default())
-                        .await
+            async || {
+                match admitted.take() {
+                    Some(adapter) => Ok(adapter),
+                    None => {
+                        gpu.instance
+                            .request_adapter(&wgpu::RequestAdapterOptions::default())
+                            .await
+                    }
                 }
             },
             |_| {},
@@ -136,7 +139,11 @@ fn texture_compression_option_on_metal_and_one_clean_retry() {
     let timing = offered & (F::TIMESTAMP_QUERY | F::MAPPABLE_PRIMARY_BUFFERS);
     for (compressed_textures, restriction, expected) in [
         (false, DeviceRestriction::default(), timing),
-        (true, DeviceRestriction::default(), timing | PORTABLE_TEXTURE_COMPRESSION),
+        (
+            true,
+            DeviceRestriction::default(),
+            timing | PORTABLE_TEXTURE_COMPRESSION,
+        ),
         (
             true,
             DeviceRestriction {
@@ -195,7 +202,11 @@ fn texture_compression_option_on_metal_and_one_clean_retry() {
         ..Default::default()
     };
     let opened = open(&portable, &fail_compressed).expect("clean portable retry");
-    assert_eq!(opened.capabilities.features(), timing, "nothing attempted is advertised");
+    assert_eq!(
+        opened.capabilities.features(),
+        timing,
+        "nothing attempted is advertised"
+    );
     assert_eq!(
         attempts.take(),
         [timing | PORTABLE_TEXTURE_COMPRESSION, timing],

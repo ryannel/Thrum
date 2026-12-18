@@ -312,7 +312,9 @@ pub fn publish_edited(
     use thrum_asset::ContentHash;
     use thrum_asset::layout::{MANIFEST_MAGIC, ManifestMeta, ManifestRecord, manifest_tag};
     if generation <= head.generation {
-        return Err(std::io::Error::other("an edited manifest needs a newer generation"));
+        return Err(std::io::Error::other(
+            "an edited manifest needs a newer generation",
+        ));
     }
     let manifest = cas
         .store()

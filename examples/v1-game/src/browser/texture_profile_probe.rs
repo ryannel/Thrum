@@ -218,14 +218,17 @@ pub async fn qualify_texture_profiles(
     }
     let snapshot = stats.lock().map_err(error)?;
     let lent = lease.offered();
-    let leased = lent.as_ref().and_then(|set| set.products.first()).map(|product| {
-        serde_json::json!({
-            "hash": product.hash.to_hex(),
-            "profile": product.profile.name(),
-            "format": format!("{:?}", product.texture.format()),
-            "device_generation": product.device_generation,
-        })
-    });
+    let leased = lent
+        .as_ref()
+        .and_then(|set| set.products.first())
+        .map(|product| {
+            serde_json::json!({
+                "hash": product.hash.to_hex(),
+                "profile": product.profile.name(),
+                "format": format!("{:?}", product.texture.format()),
+                "device_generation": product.device_generation,
+            })
+        });
     let report = serde_json::json!({
         "adapter": {
             "name": adapter.name,

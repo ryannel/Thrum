@@ -12,8 +12,8 @@ use std::{
 
 use crate::static_scene::{Source, World};
 use thrum_asset::{
-    AssetError, AssetStore, ContentHash, DevClient, Fetch, FetchReply, Head, ProductBytes,
-    Profile, ProfileChoice, RemoteGeneration,
+    AssetError, AssetStore, ContentHash, DevClient, Fetch, FetchReply, Head, ProductBytes, Profile,
+    ProfileChoice, RemoteGeneration,
 };
 use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedDrawPath, CookedSource, CookedStats, LeaseRequest,
@@ -213,13 +213,15 @@ pub(super) fn recipe_open(gpu: &Gpu, recipe: &DeviceRecipe<'_>) -> Opened {
     let fresh = gpu.fresh_adapter();
     let mut admitted = Some(fresh.adapter.clone());
     let opened = pollster::block_on(recipe.open_from(
-        async || match admitted.take() {
-            Some(adapter) => Ok(adapter),
-            None => {
-                fresh
-                    .instance
-                    .request_adapter(&wgpu::RequestAdapterOptions::default())
-                    .await
+        async || {
+            match admitted.take() {
+                Some(adapter) => Ok(adapter),
+                None => {
+                    fresh
+                        .instance
+                        .request_adapter(&wgpu::RequestAdapterOptions::default())
+                        .await
+                }
             }
         },
         |_| {},
@@ -386,7 +388,10 @@ impl Running {
 }
 
 /// Hashes a generation holds.
-pub(super) fn fetched(generation: &RemoteGeneration, candidates: &[ContentHash]) -> HashSet<ContentHash> {
+pub(super) fn fetched(
+    generation: &RemoteGeneration,
+    candidates: &[ContentHash],
+) -> HashSet<ContentHash> {
     candidates
         .iter()
         .copied()

@@ -159,7 +159,8 @@ impl<F: Fetch> DevClient<F> {
             ProductKind::Font,
             ProductKind::Volume,
         ] {
-            self.preferences.insert(kind, choice.profiles(kind).to_vec());
+            self.preferences
+                .insert(kind, choice.profiles(kind).to_vec());
         }
         self.choice = Some(choice.clone());
         self.reresolve = true;

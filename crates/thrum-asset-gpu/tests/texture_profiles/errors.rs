@@ -133,7 +133,11 @@ fn refuse(fed: &mut Fed, running: &mut Running, case: &Case, order: &[Profile]) 
 fn assert_retained(fed: &Fed, running: &mut Running) {
     running.frames(3);
     let stats = running.stats();
-    assert_eq!(stats.drawn, Some(fed.fixture.original.generation), "prior set live");
+    assert_eq!(
+        stats.drawn,
+        Some(fed.fixture.original.generation),
+        "prior set live"
+    );
     assert_eq!(stats.indexed_direct_draws, 1, "the placement still draws");
     drop(stats);
     let lent = running.lease.offered().expect("prior lease");
@@ -159,8 +163,15 @@ fn omissions(kind: Kind, test: &str) {
     fed.deliver(head);
     let report = running.until_failed(head.generation);
     assert!(!report.contains("unavailable"), "{report}");
-    assert!(report.contains("KTX2") || report.contains("malformed"), "{report}");
-    assert_eq!(running.stats().unavailable, before, "corruption is not a miss");
+    assert!(
+        report.contains("KTX2") || report.contains("malformed"),
+        "{report}"
+    );
+    assert_eq!(
+        running.stats().unavailable,
+        before,
+        "corruption is not a miss"
+    );
     assert_retained(&fed, &mut running);
 
     if let Some(feed) = &fed.feed {
@@ -170,7 +181,10 @@ fn omissions(kind: Kind, test: &str) {
         fed.fixture.tampered.lock().expect("tamper").insert(hash);
         let error = pollster::block_on(fed.client.poll()).expect_err("refused fetch");
         assert!(matches!(error, AssetError::HashMismatch), "{error}");
-        assert_eq!(feed.generation().map(|g| g.head().generation), Some(head.generation - 1));
+        assert_eq!(
+            feed.generation().map(|g| g.head().generation),
+            Some(head.generation - 1)
+        );
         assert_retained(&fed, &mut running);
     }
 
@@ -204,9 +218,12 @@ fn texture_profiles_errors_refuse_a_compressed_only_texture_on_a_portable_device
     };
     for kind in [Kind::Local, Kind::Remote] {
         let (opened, mut fed, mut running) = start(&gpu, kind, false, test);
-        assert!(!opened.device.features().intersects(
-            F::TEXTURE_COMPRESSION_ASTC | F::TEXTURE_COMPRESSION_BC
-        ));
+        assert!(
+            !opened
+                .device
+                .features()
+                .intersects(F::TEXTURE_COMPRESSION_ASTC | F::TEXTURE_COMPRESSION_BC)
+        );
         let case = Case {
             removed: &[(BASE, Some(Portable))],
             reader: "base colour",
