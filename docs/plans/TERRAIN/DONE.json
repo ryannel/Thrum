@@ -147,7 +147,7 @@
     {
       "id": "WP5",
       "name": "A client can locate the triangles drawn across a tile edge",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -167,24 +167,24 @@
           "id": "WP5.1",
           "statement": "Compare the two public callers against the independent decoded triangle scan on the four-tile fixture at all six locations in the design. Exercise both detail directions, edge-only changes and reordered tiles. Require a real fine versus coarse difference and invariant gameplay samples. Guard: small CPU selection and coverage tests in ./dev check.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP5/faces.log",
           "check": "python3 .orchestrate/evidence/TERRAIN/WP5/verify.py faces"
         },
         {
           "id": "WP5.2",
           "statement": "Verify partial, outside, replaced, evicted and returned pages, reused slots and discarded submissions. Require correct required and resident generations, no mixed result and no accepted history advance on discard. Check stable index reuse and local change counts. Guard: page lifecycle tests in ./dev check. Record: index bytes and visits.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP5/pages.log",
           "check": "python3 .orchestrate/evidence/TERRAIN/WP5/verify.py pages"
         },
         {
           "id": "WP5.3",
           "statement": "The public reader follows the draw selection on a device-free path.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TERRAIN/WP5/README.md",
           "ask": "Do the trial draw and footprint clients use the same final connectivity, positions and page lifetime as WP1, including a neighbour restitched without changing its level?",
           "verdict": "",
           "review": ""
@@ -269,7 +269,7 @@
         },
         {
           "id": "WP3.3",
-          "statement": "In the river file solved on the WP3 bed, at the binding's default gauge, the chart's loss is above 40 W/m\u00b2 somewhere on every cross-section of the riffle's steps and below 24 W/m\u00b2 at every wet sample of the pool; no chart ends in a brink; and the folded-bank and waterline checks of WP2.3 pass on the new root. Guard: CPU reads of the pinned river file and valley binding.",
+          "statement": "In the river file solved on the WP3 bed, at the binding's default gauge, the chart's loss is above 40 W/m² somewhere on every cross-section of the riffle's steps and below 24 W/m² at every wet sample of the pool; no chart ends in a brink; and the folded-bank and waterline checks of WP2.3 pass on the new root. Guard: CPU reads of the pinned river file and valley binding.",
           "target": "mac-metal",
           "check": "rg -q 'mod terrain_riffle;' examples/v1-game/tests/it.rs && cargo nextest run --locked --offline -p v1-game --test it -E 'test(/^terrain_riffle::/) | test(/^terrain_bank::/)' --no-tests=fail",
           "builder_result": "open",
