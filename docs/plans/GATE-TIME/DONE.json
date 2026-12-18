@@ -1961,7 +1961,7 @@
     {
       "id": "WP50",
       "name": "Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved",
-      "status": "not_started",
+      "status": "blocked",
       "quality_bar": "As careful as a test-suite reduction in a well-kept engine such as Bevy or wgpu: the run gets shorter, every assertion that was made is still made somewhere that runs, and anyone can see where.",
       "items": [
         {
@@ -1986,7 +1986,17 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews_with_repeat": 0,
+      "blocked": {
+        "reason": "needs_context",
+        "what": "a planner must either add CPU conversions of at least nine existing GPU cases to WP50, or let a planned cut raise the `device-tests` cap; then `305a007a7` merges as it is.",
+        "work": {
+          "commit": "80d1dc37e0bd15a5bbf5c19b0f9bb94519aa4bd3",
+          "branch": "build/gate-time-444af146",
+          "pushed": true
+        },
+        "handoff": ".orchestrate/evidence/GATE-TIME/WP50-handoff.md"
+      }
     },
     {
       "id": "WP41",
