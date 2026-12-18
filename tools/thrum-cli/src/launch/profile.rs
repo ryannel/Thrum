@@ -53,15 +53,22 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
 // Never retry a game diagnostic or the handoff to an active game.
 pub(super) fn build<T>(mut compile: impl FnMut(bool) -> Result<T>) -> Result<T> {
     match compile(true) {
-        Err(why)
-            if why
-                .to_string()
-                .starts_with("error: multiple package overrides in profile ") =>
-        {
-            compile(false)
-        }
+        Err(why) if profile_conflict(&why.to_string()) => compile(false),
         result => result,
     }
+}
+
+fn profile_conflict(message: &str) -> bool {
+    // Cargo may print manifest warnings or cache waits first. Require its
+    // list of conflicting specs too. A compile_error! can have the same title.
+    let mut lines = message
+        .lines()
+        .skip_while(|line| !line.starts_with("error"));
+    lines.next().is_some_and(|line| {
+        line.starts_with("error: multiple package overrides in profile `dev` match package ")
+    }) && lines
+        .next()
+        .is_some_and(|line| line.starts_with("found package specs: "))
 }
 
 #[cfg(test)]
@@ -107,18 +114,28 @@ mod tests {
         let result = build(|tuned| {
             attempts.push(tuned);
             if tuned {
-                return Err("error: multiple package overrides in profile `dev` match package `miniz_oxide`".into());
+                return Err(concat!(
+                    "warning: Cargo.toml: unused manifest key: package.other\n",
+                    "    Blocking waiting for file lock on package cache\n",
+                    "error: multiple package overrides in profile `dev` match package `miniz_oxide v0.9.1`\n",
+                    "found package specs: miniz_oxide, registry+example#miniz_oxide@0.9.1\n",
+                ).into());
             }
             Ok(7)
         });
         assert_eq!(result.unwrap(), 7);
         assert_eq!(attempts, [true, false]);
-        attempts.clear();
-        let result = build(|tuned| {
-            attempts.push(tuned);
-            Err::<(), _>("error[E0425]: cannot find value".into())
-        });
-        assert!(result.is_err());
-        assert_eq!(attempts, [true]);
+        for error in [
+            "error[E0425]: cannot find value",
+            "error: multiple package overrides in profile `dev` match package `foo`\n --> src/lib.rs:5:1",
+        ] {
+            attempts.clear();
+            let result = build(|tuned| {
+                attempts.push(tuned);
+                Err::<(), _>(error.into())
+            });
+            assert!(result.is_err());
+            assert_eq!(attempts, [true]);
+        }
     }
 }
