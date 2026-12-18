@@ -1,0 +1,4 @@
+#!/bin/sh
+if [ "$1" = --version ]; then echo "wasm-bindgen 0.2.129"; exit 0; fi
+printf '%s\n' "$*" > "$THRUM_FIXTURE/bound"
+exit 55

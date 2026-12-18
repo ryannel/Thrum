@@ -5,7 +5,7 @@
 fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
     use super::{Scratch, use_test_host};
     use serde_json::Value;
-    use std::{fs, os::unix::fs::PermissionsExt as _, path::Path, process::Command};
+    use std::{fs, os::unix::fs::symlink, path::Path, process::Command};
 
     let game = Scratch::new(env!("CARGO_PKG_VERSION"), env!("THRUM_TOOL_REVISION"));
     let root = &game.0;
@@ -62,22 +62,16 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
     );
     assert!(!root.join("target/sdk").exists());
     fs::create_dir_all(&version).unwrap();
-    fs::copy(bin.join("wasm-bindgen"), &local).unwrap();
+    // Keep both executables stable. The assertion is about selecting the
+    // installed version, not loading a newly written program on every run.
+    symlink(bin.join("wasm-bindgen"), &local).unwrap();
     assert!(
         launch(false).contains("--root"),
         "check the version inside the folder"
     );
     assert!(!root.join("target/sdk").exists());
-    fs::write(
-        &local,
-        br#"#!/bin/sh
-if [ "$1" = --version ]; then echo "wasm-bindgen 0.2.129"; exit 0; fi
-printf '%s\n' "$*" > "$THRUM_FIXTURE/bound"
-exit 55
-"#,
-    )
-    .unwrap();
-    fs::set_permissions(&local, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_file(&local).unwrap();
+    symlink(bin.join("wasm-bindgen-locked"), &local).unwrap();
     let last = launch(false);
     assert!(last.contains("wasm-bindgen refused"), "{last}");
     let flags = fs::read_to_string(root.join("bound")).unwrap();

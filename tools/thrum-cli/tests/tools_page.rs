@@ -38,21 +38,14 @@ fn tools_opens_the_running_loopback_address() {
     use std::{
         io::{BufRead as _, BufReader, Write as _},
         net::{Ipv4Addr, TcpListener},
-        os::unix::fs::PermissionsExt as _,
     };
     let folder = Folder::new("attached");
     let health = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let socket = health.local_addr().unwrap();
     let address = format!("http://{socket}");
     fs::write(folder.0.join("target/.thrum-tools"), &address).unwrap();
-    let opener = folder.0.join("opener");
+    let opener = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin/open-tools");
     let opened = folder.0.join("opened");
-    fs::write(
-        &opener,
-        "#!/bin/sh\nprintf '%s\\n' \"$1\" >\"$THRUM_TOOLS_TEST_OPENED\"\n",
-    )
-    .unwrap();
-    fs::set_permissions(&opener, fs::Permissions::from_mode(0o700)).unwrap();
     let server = std::thread::spawn(move || {
         let (mut client, _) = health.accept().unwrap();
         let mut first = String::new();
