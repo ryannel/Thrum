@@ -742,7 +742,7 @@
     {
       "id": "WP6",
       "name": "A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps",
-      "status": "blocked",
+      "status": "in_progress",
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0,
       "depends_on": [
@@ -840,20 +840,7 @@
           "verdict": "",
           "review": ""
         }
-      ],
-      "blocked": {
-        "reason": "needs_access",
-        "items": [
-          "WP6.5"
-        ],
-        "what": "WP6.5 needs the Mac's built-in display awake for one attended sitting. In it, run the capture-off exit route twice on the built-in panel with the release build of 8a00212cd, recording the presented interval the OS reports for every frame. Run 1 uses `THRUM_RAY_TRACED_SHADOWS=on`. Run 2 adds `THRUM_LAMP_SHADOWS=on THRUM_AMBIENT_OCCLUSION=traced:1`. The steps and the expected 120 Hz misses with the soft Sun shadow edges on are in the handoff file. The sitting stays with the lead.",
-        "work": {
-          "commit": "8a00212cdf9017a21438ea686de75917e3d81326",
-          "branch": "build/ray-tracing",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/RAY-TRACING/WP6-handoff.md"
-      }
+      ]
     }
   ]
 }
