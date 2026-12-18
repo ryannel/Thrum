@@ -329,6 +329,26 @@ def parse_window_report(stdout):
     return line, fields
 
 
+def _launch_cases(binary, base_env, cases, results):
+    from background_launch import virtual_display
+
+    with virtual_display(base_env) as (display_env, _receipt):
+        for name, extra in cases:
+            env = dict(display_env, **extra)
+            proc = subprocess.run(
+                [str(binary.resolve())],
+                cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                timeout=120,
+            )
+            if proc.returncode != 0:
+                raise ValueError(f"launch case {name!r} failed (exit {proc.returncode}):\n{proc.stdout}")
+            raw_line, fields = parse_window_report(proc.stdout)
+            presented = int(fields.get("presented", "0"))
+            if presented < 1:
+                raise ValueError(f"launch case {name!r} presented 0 frames: {raw_line}")
+            results[name] = {"env": extra, "fields": fields, "report": raw_line}
+
+
 def launch_proof(binary, store):
     ensure_release_binary(binary)
     ensure_exit_store(store)
@@ -351,30 +371,21 @@ def launch_proof(binary, store):
         ("opt-in-device-retry", {"THRUM_RAY_TRACED_SHADOWS": "on", "THRUM_WINDOW_DEVICE_FAULT": "fail-first-device"}),
         ("no-selection", {}),
     ]
-    from background_launch import virtual_display
-
     # A sleeping panel stops the shared virtual display's display link too, and
-    # a window then never draws (presented=0, display_link_callbacks=0). Wake
-    # the display for these short launches without holding it awake.
+    # a window then never draws (presented=0, display_link_callbacks=0). Hold a
+    # user-activity assertion for these short launches only, and release it as
+    # soon as the last case ends.
+    awake = None
     if sys.platform == "darwin" and shutil.which("caffeinate"):
-        subprocess.run(["caffeinate", "-u", "-t", "3"], check=False)
+        awake = subprocess.Popen(["caffeinate", "-u", "-t", str(120 * len(cases))])
 
     results = {}
-    with virtual_display(base_env) as (display_env, _receipt):
-        for name, extra in cases:
-            env = dict(display_env, **extra)
-            proc = subprocess.run(
-                [str(binary.resolve())],
-                cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                timeout=120,
-            )
-            if proc.returncode != 0:
-                raise ValueError(f"launch case {name!r} failed (exit {proc.returncode}):\n{proc.stdout}")
-            raw_line, fields = parse_window_report(proc.stdout)
-            presented = int(fields.get("presented", "0"))
-            if presented < 1:
-                raise ValueError(f"launch case {name!r} presented 0 frames: {raw_line}")
-            results[name] = {"env": extra, "fields": fields, "report": raw_line}
+    try:
+        _launch_cases(binary, base_env, cases, results)
+    finally:
+        if awake is not None:
+            awake.terminate()
+            awake.wait()
 
     base = results["no-selection"]["fields"]
     assert base["recipe"] == "Ok(Portable)", base

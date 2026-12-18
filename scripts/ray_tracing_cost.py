@@ -740,7 +740,32 @@ def check_record(path):
         raise FileNotFoundError(f"retained opt-in record missing: {target}")
     record = json.loads(target.read_text())
     validate_opt_in_record(record)
+    require_current_revision(record["revision"])
     print(f"ray_tracing_cost check passed: {target} (revision {record['revision'][:10]}, 8 paired + 4 extra runs)")
+
+
+# The record times these sources: the structure build and the traced passes,
+# including the soft Sun forward pass. A record taken before their last change
+# describes passes the checkout no longer runs.
+TIMED_SOURCES = (
+    "crates/thrum-render/src/synthetic/raytrace.rs",
+    "crates/thrum-render/src/synthetic/raytrace",
+)
+
+
+def require_current_revision(revision):
+    last = command("git", "log", "-1", "--format=%H", "--", *TIMED_SOURCES)
+    if not last:
+        return
+    contained = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", last, revision], cwd=ROOT,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ).returncode == 0
+    if not contained:
+        raise AssertionError(
+            f"opt-in record revision {revision[:10]} predates {last[:10]}, the last change to the "
+            f"traced sources it times; take the record again on this checkout"
+        )
 
 
 def main():
