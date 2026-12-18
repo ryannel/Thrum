@@ -93,7 +93,9 @@ def prepare(mode, work, output):
     builds.unlink(missing_ok=True)
     lease_build.prebuild([tool, "run"], game, env, builds)
     # The windowless host the service starts: build it by running one short contract host.
-    contract = dict(env, THRUM_HOST_BIND=f"127.0.0.1:{free_port(socket.SOCK_DGRAM)}",
+    # The service's hosts cook and build in a folder of their own: a running window holds its store.
+    contract = dict(env, CARGO_TARGET_DIR=str(work / "serve-target"), CARGO_BUILD_BUILD_DIR=str(work / "serve-target"),
+                    THRUM_HOST_BIND=f"127.0.0.1:{free_port(socket.SOCK_DGRAM)}",
                     THRUM_HOST_EMPTY_SECONDS="1", THRUM_HOST_LONGEST_SECONDS="30")
     # Input held open: a contract host whose input is closed stops before it reports.
     with log.open("a") as sink:
@@ -242,7 +244,8 @@ def services(stack, state, output, **limits):
     relays.mkdir(exist_ok=True)
     trace = output / "host-trace.jsonl"
     page_origin = state["page"].split(PAGE_PATH)[0]
-    service_env = dict(env, THRUM_MATCH_LISTEN=f"127.0.0.1:{listen_port}", THRUM_MATCH_BIND_IP="127.0.0.1",
+    service_env = dict(env, CARGO_TARGET_DIR=str(work / "serve-target"), CARGO_BUILD_BUILD_DIR=str(work / "serve-target"),
+                       THRUM_MATCH_LISTEN=f"127.0.0.1:{listen_port}", THRUM_MATCH_BIND_IP="127.0.0.1",
                        THRUM_MATCH_PUBLIC_IP="127.0.0.1", THRUM_MATCH_HOST=sys.executable,
                        THRUM_MATCH_PORTS=free_range(8), THRUM_MATCH_ORIGINS=page_origin,
                        THRUM_MATCH_EMPTY_SECONDS="300", THRUM_MATCH_LONGEST_SECONDS="3600",
