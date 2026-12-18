@@ -202,6 +202,21 @@ def measure(folder, target, settings, seconds, scale, recipe):
     return {**identity, 'load': saved['load'], **row}
 
 
+def fixed_passage(name):
+    """Allow stationary observations. The budget runner sets playback to 1×."""
+    station, *flags = name.split('.')
+    if not re.fullmatch('[a-z]+', station):
+        return False
+    seen = set()
+    for flag in flags:
+        token = re.fullmatch(r'(seed|at)[0-9]+', flag)
+        kind = token[1] if token else flag
+        if not (token or flag in ('across', 'damp', 'broken')) or kind in seen:
+            return False
+        seen.add(kind)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', required=True, choices=['metal', 'chrome'])
@@ -219,8 +234,8 @@ def main():
         parser.error('forced reconstruction recipes require Metal')
     for mode in options.mode or MODES:
         for case in options.passage or CASES:
-            if not re.fullmatch(r'[a-z]+(?:\.at[0-9]+)?', case):
-                parser.error('expected a fixed weather station and optional start age')
+            if not fixed_passage(case):
+                parser.error('expected a fixed station, optional weather conditions and start age')
             for preset in options.quality or PRESETS:
                 for arm, _ in ARMS:
                     row = measure(options.output, options.target, (mode, case + '.rate1', preset, arm),

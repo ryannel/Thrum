@@ -25,7 +25,10 @@ retreat in both views. Keep the damp inflow control. The dawn walk and
 launch now take the local bank along the reflected path. Retain the
 uniform panel check and watch the bright return within three degrees
 of the Sun for changes of direction. Judge the shoulders behind the
-boat at normal speed and retain the unstirred control. Measure play cadence and the separate costs of ground light,
+boat at normal speed and retain the unstirred control. The trajectory
+test covers a second body crossing the same wake 0.6 seconds later.
+Compare a sustained turn and a second hull in the moving view.
+Measure play cadence and the separate costs of ground light,
 near density, air integration, clouds and water on Metal and Chrome.
 Keep the existing paired weather tests and independent ground checks.
 

@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from weather_budget import analyse
+from weather_budget import analyse, fixed_passage
 
 
 class BudgetTests(unittest.TestCase):
@@ -19,6 +19,14 @@ class BudgetTests(unittest.TestCase):
             frames=[sample(i) for i in [4, 5, 6, 7]],
             storage='unique textures/nominal bytes=(4, 500)\nunique textures/nominal bytes=(4, 700)',
             cloud_resources=[['light', 100], ['noise', 200]])
+
+    def test_stationary_observations_keep_the_budget_clock_and_one_start(self):
+        for case in ('squall.at758', 'crossing', 'drift.across', 'hollow.broken.across.at47736',
+                     'hollow.damp.broken.seed39.at420'):
+            self.assertTrue(fixed_passage(case))
+        for case in ('hollow.at', 'drift.walk', 'hollow.rate60', 'hollow.seed1.seed3',
+                     'hollow.at47000.at10', 'hollow..at400', '../crossing', 'fog/shore'):
+            self.assertFalse(fixed_passage(case))
 
     def test_separates_late_requests_dropped_views_and_long_gaps(self):
         result = analyse(self.record)

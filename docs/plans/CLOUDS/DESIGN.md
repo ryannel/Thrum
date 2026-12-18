@@ -4681,9 +4681,18 @@ use the curl of half the cross product of axial impulse and offset,
 weighted by a quartic in squared distance. This gives a forward core
 and a return flow. Near the surface a second stream function turns
 air down the centre and up at the sides. Reflect both at the local
-tangent plane to cancel normal motion. Sample moisture at the displaced
-point. This approximation neglects the slope of that plane and feedback
-from one wake into another.
+tangent plane to cancel normal motion.
+
+Sum these curls **before** following the air backwards. A single
+straight step across a turning flow can cross the surface and sample a
+parcel twice. Integrate the combined impulse over a normalized interval
+in two half steps of fourth-order Runge–Kutta. Evaluate the replacement
+rate at all the same points with the same weights. This approximates a
+volume-preserving flow on the wet side of the boundary. It assumes
+the surface is locally flat and neglects feedback into the wakes.
+Overlapping bodies with large impulses can still exceed the accuracy
+of this bounded integration. Test the volume change of a small box
+through the core, both rolling shoulders and the contact plane.
 
 As an eddy grows from width `w0` to `w`, the original core occupies
 `(w0/w)²` of its cross section. Accumulate the negative logarithm of
@@ -4722,16 +4731,21 @@ would need 3.84 million cells, 30.72 MB for one four-channel half
 precision field, and several sweeps per tick. Instead keep samples
 of the displaced air spaced by 0.85 body radius along each path.
 The CPU bounds the history at 96 samples for the whole field, about
-12 KiB at capacity, and allocates it only when disturbed. Age the
-samples once per transport step. A section at 4.7 m/s with a radius
+21 KiB at capacity, and allocates it only when disturbed. Keep each
+release with its derived kernel. Recompute the kernel when the release
+grows and once per transport step as it ages. Repeated probes along
+one path then share the square root, logarithm and exponential. A section at 4.7 m/s with a radius
 of 0.76 m produces 7.3 samples per second and retains about 38.
 Retire the least remaining lifetime first on overflow and count it.
 
 Bound the GPU work by the wet part of the layer and the footprint
 of the wake. An 8 × 8 grid of bit masks excludes distant samples. The
 row and grid use the existing bindings. A disturbed frame uploads the
-same 5,648 byte grid at every quality. An undisturbed one skips it. Even 38 kernels at every near sample would cost over
-21 million evaluations in one view. Track the cost of the empty,
+same 5,648 byte grid at every quality. An undisturbed one skips it.
+Stop the first time a half step starts outside the disturbance. A
+point inside both steps needs eight traversals of the local mask.
+Even 38 kernels at every near sample would cost over 21 million
+evaluations per traversal in one view. Track the cost of the empty,
 rolling and disturbed layer separately on Metal and portable WebGPU.
 Keep air motion independent of display settings and history resets.
 

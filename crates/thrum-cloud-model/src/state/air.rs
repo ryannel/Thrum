@@ -7,6 +7,7 @@ use crate::{Error, smooth};
 
 #[cfg(test)]
 mod tests;
+mod trace;
 
 /// One solid's motion during the last committed weather step.
 /// Approximate a complex body by non-overlapping sections with distinct ids.
@@ -115,7 +116,9 @@ impl AirWake {
 pub(super) struct Air {
     elapsed: f64,
     pub(super) history: [f64; 2],
-    samples: Vec<Sample>,
+    // Keep each release with the kernel prepared at its committed age.
+    // Probing successive points on one trajectory only reads the kernels.
+    samples: Vec<(Sample, AirWake)>,
     displaced: u64,
 }
 
@@ -205,9 +208,13 @@ impl Air {
         }
         self.history = [age, run];
         self.elapsed = elapsed;
-        self.samples.retain_mut(|sample| {
+        self.samples.retain_mut(|(sample, wake)| {
             sample.age += elapsed;
-            sample.age < sample.lifetime
+            if sample.age >= sample.lifetime {
+                return false;
+            }
+            *wake = sample.wake();
+            true
         });
         Ok(())
     }
@@ -222,12 +229,15 @@ impl Air {
                 .samples
                 .iter()
                 .enumerate()
-                .min_by(|(_, a), (_, b)| (a.lifetime - a.age).total_cmp(&(b.lifetime - b.age)))
+                .min_by(|(_, (a, _)), (_, (b, _))| {
+                    (a.lifetime - a.age).total_cmp(&(b.lifetime - b.age))
+                })
                 .expect("full wake");
             self.samples.remove(index);
             self.displaced = self.displaced.saturating_add(1);
         }
-        self.samples.push(sample);
+        let wake = sample.wake();
+        self.samples.push((sample, wake));
         self.samples.len() - 1
     }
 }
@@ -276,7 +286,7 @@ impl State {
             .air
             .samples
             .iter()
-            .any(|a| a.id == motion.id && a.tick == tick)
+            .any(|(a, _)| a.id == motion.id && a.tick == tick)
         {
             return Err(Error::Overlap);
         }
@@ -285,7 +295,7 @@ impl State {
             .air
             .samples
             .iter()
-            .rposition(|a| a.joins(tick, motion, start, direction));
+            .rposition(|(a, _)| a.joins(tick, motion, start, direction));
         let lifetime = (6. * r.sqrt()).min(12.);
         let mut along = 0.;
         while along < distance {
@@ -303,7 +313,7 @@ impl State {
                     lifetime,
                 })
             });
-            let sample = &mut self.air.samples[index];
+            let (sample, wake) = &mut self.air.samples[index];
             let finish = (along + (sample.spacing() - sample.length)).min(distance);
             let length = finish - along;
             let share = length / (sample.length + length);
@@ -319,17 +329,18 @@ impl State {
             sample.speed += share * (speed - sample.speed);
             sample.age += share * (age - sample.age);
             sample.tick = tick;
+            *wake = sample.wake();
             along = finish;
         }
         self.air
             .samples
-            .retain(|sample| sample.age < sample.lifetime);
+            .retain(|(sample, _)| sample.age < sample.lifetime);
         Ok(())
     }
 
     /// Compact air-relative samples for the committed weather, in insertion order.
     pub fn air_wakes(&self) -> impl ExactSizeIterator<Item = AirWake> + '_ {
-        self.air.samples.iter().map(Sample::wake)
+        self.air.samples.iter().map(|(_, wake)| *wake)
     }
 
     /// Number of live samples retired early under capacity pressure.

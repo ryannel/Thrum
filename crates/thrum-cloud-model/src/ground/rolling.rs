@@ -89,13 +89,8 @@ pub(super) fn condensed(
         };
     }
     let at = [air[0], point[1], air[1]];
-    let mut shift = [0.; 3];
-    let mut renewal = 0.;
-    for wake in state.air_wakes() {
-        let (d, rate) = wake.disturb(at, surface);
-        renewal += rate;
-        shift = std::array::from_fn(|i| shift[i] + d[i]);
-    }
+    let shift = state.mist_shift(at, surface);
+    let renewal = shift[3];
     let y = (v - shift[1] / depth).max(0.);
     let (shear, thermal) = match parcel {
         Some(local) => (local.shear, local.convective),

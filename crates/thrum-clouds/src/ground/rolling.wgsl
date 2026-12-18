@@ -25,7 +25,7 @@ fn mist_kernel(d: vec3<f32>, drag: vec3<f32>, across: vec2<f32>, down: f32) -> v
     return vec4(axial + vortex, f);
 }
 
-fn mist_shift(at: vec3<f32>, surface: f32) -> vec4<f32> {
+fn mist_impulse(at: vec3<f32>, surface: f32) -> vec4<f32> {
     let grid = ground_frame.air.origin_scale;
     let tile = (at.xz - grid.xy) * grid.zw;
     if any(tile < vec2(0.0)) || any(tile >= vec2(f32(MIST_SIDE))) { return vec4(0.0); }
@@ -54,6 +54,29 @@ fn mist_shift(at: vec3<f32>, surface: f32) -> vec4<f32> {
         }
     }
     return shift;
+}
+
+// Fourth-order backtrace of the integrated curl. Use the same path for
+// replacement by outside air. One kernel traversal per stage keeps the
+// instruction count of the shared density function small.
+fn mist_shift(at: vec3<f32>, surface: f32) -> vec4<f32> {
+    var sum = vec4(0.0);
+    var stage = vec3(0.0);
+    var delta = vec4(0.0);
+    for (var i=0u; i<8u; i++) {
+        let q = i & 3u;
+        let p = at - (sum.xyz + stage);
+        let impulse = mist_impulse(vec3(p.x,max(surface,p.y),p.z),surface);
+        if q == 0u && all(impulse == vec4(0.0)) { break; }
+        delta += select(2.0,1.0,q==0u || q==3u)*impulse;
+        stage = select(0.25,0.5,q==2u)*impulse.xyz;
+        if q == 3u {
+            sum += delta / 12.0;
+            stage = vec3(0.0);
+            delta = vec4(0.0);
+        }
+    }
+    return sum;
 }
 
 // Diagonal split of the same cross-flow roll as the weather sampler.

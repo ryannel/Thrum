@@ -508,6 +508,7 @@ of recipe, scale, duration or revision.
 ```sh
 python3 scripts/weather_budget.py --target metal --output tmp/sky/live
 python3 scripts/weather_budget.py --target chrome --output tmp/sky/live
+python3 scripts/weather_budget.py --target metal --passage hollow.broken.across.at47736 --passage crossing.across --scale 50 --output tmp/mist/live
 python3 scripts/weather_budget.py --target metal --scale 50 --recipe apple-tile --passage closing.at20100 --quality high --mode cadence --output tmp/sky/apple
 ```
 
