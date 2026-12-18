@@ -659,7 +659,7 @@
     {
       "id": "WP24",
       "name": "Browser games can choose textures for the opened device",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -682,16 +682,18 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/selection.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md (ask answered there: one ProfileChoice feeds DevClient::choose and the loader)",
           "ask": "Do the download choice and loader use one generation-bound calculation from enabled features and effective preferences?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
         },
         {
           "id": "WP24.2",
           "statement": "At fixed HEAD replace ASTC with BC, then Portable, then another Portable generation. Delay an old response and abandon a candidate. Assert only active generations supply choices, new variants load without an edit, stale bytes never publish and no old lease survives loss. Verify complete restaging under the configured upload cap.",
           "check": "python3 scripts/check_texture_profiles.py recovery",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/recovery.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md"
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
         },
         {
           "id": "WP24.3",
@@ -699,7 +701,9 @@
           "check": "python3 scripts/check_texture_profiles.py errors",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/errors.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md"
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/errors.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
         },
         {
           "id": "WP24.4",
@@ -708,11 +712,20 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/chrome.log and .orchestrate/evidence/CONTENT-LOOP/WP24/browser.json on 1943e79c2 (hardware Chrome, Apple M3 Max); summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md",
-          "lock": "chrome"
+          "lock": "chrome",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "replacement-stalls-with-entity-rows",
+          "item": "WP24.2",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP23",

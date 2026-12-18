@@ -1236,7 +1236,43 @@
     },
     "WP24": {
       "definitions": "dbf040494c6344543f49718db67b6d3f049bb53a217aae28d14dc45ac12220d0",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "9c3b52e4db07f9d0901ce80ab0830618ad49128c",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md",
+          "items": {
+            "WP24.1": "pass",
+            "WP24.2": "fail",
+            "WP24.3": "pass",
+            "WP24.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "replacement-stalls-with-entity-rows",
+              "item": "WP24.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP24 fails. The opt-in request, the single profile choice, the named refusals and the hardware-Chrome proof all hold: WP24.1, WP24.3 and WP24.4 pass, and I reran all four checks green on this commit. But the device replacement path stalls for good when the scene has a cooked entity row (or a skinned placement). After ASTC\u2192BC replacement at an unchanged HEAD, the new device's fetch is never staged and nothing ever draws again, with no error. This breaks WP24.2's \"new variants load without an edit\" and the design's Replace rule. The WP24.2 check misses it because its scene has no row.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 144893,
+            "cached": 5847352,
+            "output": 31220,
+            "cost_usd": 2.952582,
+            "turns": 1
+          },
+          "at": "2026-12-18T15:17:22Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) now draws and wa",
