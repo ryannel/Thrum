@@ -16,6 +16,139 @@ const LAST_TICK: u64 = if cfg!(debug_assertions) { 460 } else { 1_930 };
 /// Snap-turn starts and ends, and the cut, with their neighbours.
 const EVENTS: [u64; 7] = [301, 421, 901, 1021, 1501, 1621, 1801];
 
+/// One case's share of the mixed-mesh flythrough: ticks `first..=last`, and
+/// the fewest views it must compare. A case that starts after tick 1 steps the
+/// world through every earlier tick without rendering, so its first frame shows
+/// the world the uninterrupted flythrough has there.
+pub(super) struct Span {
+    pub(super) first: u64,
+    pub(super) last: u64,
+    pub(super) floor: u32,
+}
+
+/// The mixed-mesh flythrough cut into cases that each fit one GPU hold: every
+/// tick from 1 to 1,930 once, each event's three views in one case at least 30
+/// driven ticks after its first frame, and the floors adding up to 79, every
+/// scheduled view, where the uncut case required 75.
+pub(super) const MIXED_SPANS: [Span; 10] = [
+    Span {
+        first: 1,
+        last: 200,
+        floor: 7,
+    },
+    Span {
+        first: 201,
+        last: 360,
+        floor: 7,
+    },
+    Span {
+        first: 361,
+        last: 560,
+        floor: 9,
+    },
+    Span {
+        first: 561,
+        last: 760,
+        floor: 7,
+    },
+    Span {
+        first: 761,
+        last: 960,
+        floor: 8,
+    },
+    Span {
+        first: 961,
+        last: 1_160,
+        floor: 9,
+    },
+    Span {
+        first: 1_161,
+        last: 1_360,
+        floor: 7,
+    },
+    Span {
+        first: 1_361,
+        last: 1_560,
+        floor: 8,
+    },
+    Span {
+        first: 1_561,
+        last: 1_760,
+        floor: 9,
+    },
+    Span {
+        first: 1_761,
+        last: 1_930,
+        floor: 8,
+    },
+];
+
+/// Driven ticks a case renders before any event view, so Occlusion meets each
+/// turn and the cut with history behind it.
+const EVENT_LEAD: u64 = 30;
+/// Scheduled views the uncut case required.
+const UNCUT_FLOOR: u32 = 75;
+
+const fn scheduled(tick: u64) -> bool {
+    if tick % 30 == 1 {
+        return true;
+    }
+    let mut index = 0;
+    while index < EVENTS.len() {
+        if tick + 1 >= EVENTS[index] && tick <= EVENTS[index] + 1 {
+            return true;
+        }
+        index += 1;
+    }
+    false
+}
+
+/// Fails the build if the spans stop covering the release path or keeping
+/// what the uncut case proved.
+const _: () = {
+    let mut next = 1;
+    let mut floors = 0;
+    let mut index = 0;
+    while index < MIXED_SPANS.len() {
+        let span = &MIXED_SPANS[index];
+        assert!(
+            span.first == next && span.last >= span.first,
+            "spans cover each tick once"
+        );
+        let mut views = 0;
+        let mut tick = span.first;
+        while tick <= span.last {
+            if scheduled(tick) {
+                views += 1;
+            }
+            tick += 1;
+        }
+        assert!(
+            span.floor == views,
+            "a floor counts every scheduled view of its span"
+        );
+        let mut event = 0;
+        while event < EVENTS.len() {
+            let (before, after) = (EVENTS[event] - 1, EVENTS[event] + 1);
+            if before <= span.last && after >= span.first {
+                assert!(
+                    before >= span.first + EVENT_LEAD && after <= span.last,
+                    "an event's views lie in one span, after its lead"
+                );
+            }
+            event += 1;
+        }
+        floors += span.floor;
+        next = span.last + 1;
+        index += 1;
+    }
+    assert!(next == 1_931, "the spans end at tick 1,930");
+    assert!(
+        floors >= UNCUT_FLOOR,
+        "the floors add up to the uncut case's"
+    );
+};
+
 fn sampled(tick: u64, full: bool) -> bool {
     full || tick % 30 == 1
         || EVENTS
@@ -41,12 +174,32 @@ fn write_ppm(path: &std::path::Path, rgba: &[u8], extent: [u32; 2]) {
 }
 
 pub(super) fn fly(test: &str, field_meshes: bool, with_occlusion: bool) {
+    let expected = if cfg!(debug_assertions) {
+        20
+    } else {
+        UNCUT_FLOOR
+    };
+    let span = Span {
+        first: 1,
+        last: LAST_TICK,
+        floor: expected,
+    };
+    fly_span(test, field_meshes, with_occlusion, &span);
+}
+
+/// One case of the mixed-mesh field's Direct, Frustum and Occlusion
+/// flythrough, over `MIXED_SPANS[index]`.
+pub(super) fn fly_mixed(test: &str, index: usize) {
+    fly_span(test, true, true, &MIXED_SPANS[index]);
+}
+
+fn fly_span(test: &str, field_meshes: bool, with_occlusion: bool, span: &Span) {
     let Some(gpu) = thrum_test_support::gpu(test, None) else {
         return;
     };
     let tick = std::cell::Cell::new(0);
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        fly_inner(&gpu, field_meshes, with_occlusion, &tick);
+        fly_inner(&gpu, field_meshes, with_occlusion, span, &tick);
     }));
     if let Err(payload) = result {
         failure::panic_record(field_meshes, with_occlusion, tick.get(), &*payload);
@@ -62,8 +215,10 @@ fn fly_inner(
     gpu: &thrum_test_support::Gpu,
     field_meshes: bool,
     with_occlusion: bool,
+    span: &Span,
     progress: &std::cell::Cell<u64>,
 ) {
+    let started = std::time::Instant::now();
     let full = std::env::var_os("THRUM_FIELD_FULL_PATH").is_some();
     let sequence = std::env::var_os("THRUM_FIELD_SEQUENCE").map(std::path::PathBuf::from);
     let adapter = gpu.adapter.get_info();
@@ -145,7 +300,24 @@ fn fly_inner(
         let extent = [640, 360];
         let mut compared = 0;
         let mut observed = vec![failure::FrameObservation::default(); hosts.len()];
-        for tick in 1..=LAST_TICK {
+        // A later case reaches its first tick through the world's own
+        // fixed-step updates at the same callback times, with no view.
+        for tick in 1..span.first {
+            progress.set(tick);
+            let now = Duration::from_nanos(tick * TICK_NS + 1);
+            for host in &mut hosts {
+                let report = host
+                    .advance_without_rendering(now)
+                    .expect("field world update");
+                assert_eq!(report.tick, tick, "one world tick per callback");
+                assert_eq!(
+                    report.completed_ticks, 1,
+                    "tick {tick} updated the world once"
+                );
+                assert!(!report.submitted, "no view before the case's first tick");
+            }
+        }
+        for tick in span.first..=span.last {
             progress.set(tick);
             let now = Duration::from_nanos(tick * TICK_NS + 1);
             let (mut frustum_drawn, mut occlusion_drawn) = (None, None);
@@ -240,14 +412,15 @@ fn fly_inner(
             }
             compared += 1;
         }
-        let expected = if cfg!(debug_assertions) { 20 } else { 75 };
-        assert!(compared >= expected, "{compared} frames compared");
+        assert!(compared >= span.floor, "{compared} frames compared");
         let (drawn, active) = fewest.expect("Frustum counts");
+        let (first, last) = (span.first, span.last);
         eprintln!(
-            "{LAST_TICK} ticks retired in each mode; {compared} frames compared; \
+            "ticks {first} to {last} retired in each mode; {compared} frames compared; \
              Frustum drew {drawn} of {active} at its fewest; \
              {uncounted} culled frames retired before their count; Occlusion drew at most half \
-             of Frustum on {halved} of {paired} paired ticks"
+             of Frustum on {halved} of {paired} paired ticks; {:.1} s",
+            started.elapsed().as_secs_f64()
         );
         // It hides work: equality cannot pass unculled.
         assert!(
