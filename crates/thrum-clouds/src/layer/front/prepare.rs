@@ -1,6 +1,6 @@
 use super::super as layer;
 use super::grid::{Bins, Parameters, SIZE};
-use super::{FILL, Gpu, Kernel, LIGHT, OVERLAY, SHADOW, Sky, grid};
+use super::{FILL, Gpu, Kernel, OVERLAY, Sky, grid, lighting::Lighting};
 use crate::noise::{Noise, SHAPE_SIZE};
 use thrum_render::{
     binding,
@@ -12,7 +12,12 @@ use wgpu::{
     TextureViewDimension as View,
 };
 
-fn buffer(device: &DeviceSite, name: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+pub(super) fn buffer(
+    device: &DeviceSite,
+    name: &str,
+    size: u64,
+    usage: wgpu::BufferUsages,
+) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(name),
         size,
@@ -61,21 +66,21 @@ fn volume(
     })
 }
 
-fn tex(binding: u32, view: &wgpu::TextureView) -> Entry<'_> {
+pub(super) fn tex(binding: u32, view: &wgpu::TextureView) -> Entry<'_> {
     Entry {
         binding,
         resource: Resource::TextureView(view),
     }
 }
 
-fn buf(binding: u32, b: &wgpu::Buffer) -> Entry<'_> {
+pub(super) fn buf(binding: u32, b: &wgpu::Buffer) -> Entry<'_> {
     Entry {
         binding,
         resource: b.as_entire_binding(),
     }
 }
 
-fn sampler(binding: u32, s: &wgpu::Sampler) -> Entry<'_> {
+pub(super) fn sampler(binding: u32, s: &wgpu::Sampler) -> Entry<'_> {
     Entry {
         binding,
         resource: Resource::Sampler(s),
@@ -94,6 +99,17 @@ fn kernel(
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
+    compiled(device, label, entry, &module, groups, entries)
+}
+
+pub(super) fn compiled(
+    device: &DeviceSite,
+    label: &str,
+    entry: &str,
+    module: &wgpu::ShaderModule,
+    groups: &[Option<&wgpu::BindGroupLayout>],
+    entries: &[Entry<'_>],
+) -> Kernel {
     let layout = (!groups.is_empty()).then(|| {
         device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(label),
@@ -104,7 +120,7 @@ fn kernel(
     let pipeline = device.compute(&wgpu::ComputePipelineDescriptor {
         label: Some(label),
         layout: layout.as_deref(),
-        module: &module,
+        module,
         entry_point: Some(entry),
         compilation_options: wgpu::PipelineCompilationOptions::default(),
         cache: None,
@@ -146,56 +162,6 @@ pub(super) fn view_source(environment: &str, overlay: bool) -> String {
         main,
     ]
     .join("\n")
-}
-
-fn propagate(
-    device: &DeviceSite,
-    params: &wgpu::Buffer,
-    mid: &wgpu::TextureView,
-    lit: &wgpu::TextureView,
-    layers: [&wgpu::TextureView; 3],
-    filter: &wgpu::Sampler,
-    repeat: &wgpu::Sampler,
-    ground: &wgpu::Texture,
-) -> (Kernel, Kernel) {
-    let light_source = grid::lighting_shader();
-    let ground = ground.create_view(&wgpu::TextureViewDescriptor::default());
-    let light = kernel(
-        device,
-        LIGHT,
-        "illuminate",
-        &light_source,
-        &[],
-        &[
-            buf(0, params),
-            tex(1, mid),
-            sampler(2, filter),
-            tex(3, lit),
-            tex(5, layers[0]),
-            sampler(6, repeat),
-            tex(7, layers[1]),
-            tex(8, &ground),
-            tex(9, layers[2]),
-        ],
-    );
-    let shadow = kernel(
-        device,
-        SHADOW,
-        "shadow",
-        &light_source,
-        &[],
-        &[
-            buf(0, params),
-            tex(1, mid),
-            sampler(2, filter),
-            tex(5, layers[0]),
-            sampler(6, repeat),
-            tex(9, layers[2]),
-            tex(4, &ground),
-        ],
-    );
-
-    (light, shadow)
 }
 
 pub(super) fn compose_source() -> String {
@@ -273,15 +239,15 @@ fn compose(
 fn field_kernels(
     device: &DeviceSite,
     params: &wgpu::Buffer,
-    parcels: &wgpu::Buffer,
-    [indices, columns]: [&wgpu::Buffer; 2],
+    [parcels, indices, columns]: [&wgpu::Buffer; 3],
     field: [&wgpu::TextureView; 2],
     air: [&wgpu::TextureView; 3],
     noise: &Noise,
     ground: &wgpu::Texture,
-) -> (Kernel, Kernel, Kernel, wgpu::Sampler) {
-    let [mid, lit] = field;
-    let [shallow, bright, ice] = air;
+    storm: bool,
+) -> (Kernel, Lighting, Kernel, wgpu::Sampler) {
+    let mid = field[0];
+    let shallow = air[0];
     let filter = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("cloud field"),
         mag_filter: wgpu::FilterMode::Linear,
@@ -305,15 +271,14 @@ fn field_kernels(
             buf(7, columns),
         ],
     );
-    let (light, shadow) = propagate(
+    let (light, shadow) = Lighting::prepare(
         device,
         params,
-        mid,
-        lit,
-        [shallow, bright, ice],
-        &filter,
-        &noise.sampler,
+        field,
+        air,
+        [&filter, &noise.sampler],
         ground,
+        storm,
     );
 
     (fill, light, shadow, filter)
@@ -418,12 +383,12 @@ impl Sky {
         let (fill, light, shadow, filter) = field_kernels(
             device,
             &params,
-            &parcels,
-            [&indices, &columns],
+            [&parcels, &indices, &columns],
             [&mid, &lit],
             [&shallow, &bright, &releases],
             &noise,
             &ground,
+            self.source.has_cold_pool() && !self.source.has_deck(),
         );
         let input = layer::declaration(layer::TRACE, AfterOpaqueKind::Compute, Vec::new())
             .input_layout(device);

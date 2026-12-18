@@ -1,6 +1,8 @@
 //! Production cloud transport against Beer, slab and free-flight references.
 use wgpu::util::DeviceExt;
 
+mod diffusion;
+
 const QUERY: &str = r"
 @group(0) @binding(0) var<storage,read> inputs:array<vec4<f32>>;
 @group(0) @binding(1) var<storage,read_write> outputs:array<vec4<f32>>;
@@ -80,6 +82,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     check_ground_return(&device, &queue);
     check_dusk_precision(&device, &queue);
     check_horizon_paths(&device, &queue);
+    diffusion::check(&device, &queue);
 }
 
 fn observe(

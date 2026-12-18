@@ -2,6 +2,7 @@
 //! A model sample supplies all views, lighting and ground optical depth.
 mod graph;
 mod grid;
+mod lighting;
 mod optics;
 pub use optics::front_extinction;
 mod prepare;
@@ -124,7 +125,7 @@ struct Gpu {
     shallow_lighting: wgpu::Texture,
     ice: wgpu::Texture,
     fill: Kernel,
-    light: Kernel,
+    light: lighting::Lighting,
     shadow: Kernel,
     trace: Kernel,
     faces: wgpu::BindGroup,
@@ -156,7 +157,7 @@ impl Sky {
     ) -> Result<Self, crate::Error> {
         let quality=QualitySettings::new(vec![QualityKnob{
             name:"cloud front quality".into(),
-            effect:"Cloud layer sample spacing and resolution, from economy through balanced to fine",
+            effect:"Cloud sample spacing, resolution and storm light scattering, from economy through balanced to fine",
             value:2,
             range:0..=2,
             invalidation:QualityInvalidation::EffectHistory,
@@ -275,7 +276,15 @@ impl SceneContribution for Sky {
         let groups = [w / 8, h / 4, d / 4 + extra];
         let (kernel, groups) = match index {
             0 => (&gpu.fill, groups),
-            2 => (&gpu.light, groups),
+            2 => {
+                let diffuse = gpu.report.quality == 2
+                    && gpu.bins.line_count > 0
+                    && frame
+                        .environment
+                        .is_none_or(|e| e.true_sun.toward_sun[1] > -0.10);
+                gpu.light.encode(pass, groups, diffuse);
+                return;
+            }
             1 => (
                 &gpu.shadow,
                 [
@@ -351,7 +360,7 @@ impl Gpu {
                 * u64::from(t.depth_or_array_layers())
                 * stride
         };
-        vec![
+        let mut resources = vec![
             ("front condensate".into(), bytes(&self.density, 4)),
             ("near rain lighting".into(), self.shower_light.size()),
             ("cirrus releases".into(), bytes(&self.ice, 4)),
@@ -379,7 +388,11 @@ impl Gpu {
                 "front view and field parameters".into(),
                 self.params.size() + self.view.size(),
             ),
-        ]
+        ];
+        if let Some(cells) = self.light.scratch() {
+            resources.push(("storm diffusion".into(), cells.size()));
+        }
+        resources
     }
     #[expect(
         clippy::cast_possible_truncation,

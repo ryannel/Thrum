@@ -110,18 +110,33 @@ impl Gpu {
                 write(ground),
             ],
         ));
-        graph.passes.push(compute(
-            LIGHT,
-            vec![
-                params.clone(),
-                read(bank),
-                read(shallow),
-                read(ground),
-                read(ice),
-                write(lit),
-                write(bright),
-            ],
-        ));
+        let mut light = vec![
+            params.clone(),
+            read(bank),
+            read(shallow),
+            read(ground),
+            read(ice),
+            write(lit),
+            write(bright),
+        ];
+        if let Some(cells) = self.light.scratch() {
+            // Allocated once. A solve overwrites every cell before
+            // reading it, including after a quality change.
+            let i = graph.resources.len();
+            graph.resources.push((
+                D::Buffer {
+                    bytes: cells.size(),
+                    usage: cells.usage(),
+                },
+                S::Persistent {
+                    owner: i as u64,
+                    epoch: self.generation,
+                    initialized: true,
+                },
+            ));
+            light.push(access(i, A::StorageReadWrite, cells.size()));
+        }
+        graph.passes.push(compute(LIGHT, light));
         graph.sun_paths.push(SunPathResources {
             optical_depth: ground,
             mapping: mapping.resource,

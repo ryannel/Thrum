@@ -785,6 +785,53 @@ depths, recording partition error and the residual in the energy sum.
 This checks the closure before volume sampling, local variation and
 exposure. It cannot certify the shape or lighting of an individual storm.
 
+On Fine, solve also for light crossing a finite storm from the side.
+Use the [diffusion approximation for cloud interiors](https://esdpubs.nasa.gov/sgpubs/content/Multiple_Scattering_in_Clouds_Insights_from_Three-Dimensional_Diffusion_P1_Theory).
+Keep direct light, forward lobes, diffuse sky, ground return and the
+shadow at the ground separate. For diffuse sunlight use the angular
+integral Φ and flux **F**. Write **s** for the direction to the Sun,
+σ for the local cloud extinction and κ = σ(1 − *g*). With B above,
+the two moment equations in each cell are
+
+- ∇ · **F** = κ (1 + *g*) B,
+- **F** = −∇Φ / (3κ) − *g* B **s**.
+
+Integrate across each half cell of length Δ/2 along the face normal.
+Use resistance *r* = √(¼ + (1.5 κ Δ)²) to limit transfer across
+thin cells. From cell *i* to *j*, take the difference Φᵢ − Φⱼ,
+subtract (**s** · **n**) (*rᵢ gᵢ Bᵢ* + *rⱼ gⱼ Bⱼ*) and divide by
+*rᵢ* + *rⱼ*. Both sides exchange equal and opposite fluxes. At a
+cloud boundary use *rⱼ* = 2 and zero incoming light. Clear gaps stop
+this approximation, which can miss illumination from detached clouds.
+
+Start from the slab fluxes using the bisector normal and the reduced
+distance *b* above. Initialise Φ to 2*m*(U + D) times the vertical
+escape factor. Use three red and black Gauss–Seidel sweeps with
+relaxation 1.5. Each dispatch updates one colour from its six face
+neighbours. In one final read estimate Φ from the flux balance and
+recover **F** from opposite face differences. This is a fixed budget.
+Long paths still depend on the initial slab estimate.
+
+Limit |**F**| to Φ. The diffuse phase has mean cosine *g′* = *g* / (1 + *g*).
+Separate a forward flux *f* = max(0, −**s** · **F**) √B. Put *f g′* / *g*²
+units of the angular integral into the lobe with mean cosine *g*². Give
+the remaining integral and the remaining first moment to a linear
+distribution, limiting its slope for non-negative radiance. Evaluate it
+towards the common eye of the view and reflection cube. Write one
+mass-weighted source into the existing volume. The Metal transport
+test checks the flux at free and interior faces with unequal cell sizes
+and integrates the directional source over both hemispheres.
+
+Reserve eight bytes per storm cell (13.125 MiB) at preparation to
+support quality changes. One word keeps the other lighting channels
+and the ice fraction. The other holds κ and *g* B as bytes and Φ
+with 12 fractional bits. Rebuild the entire initial field on each solve.
+The six half-grid dispatches and final evaluation visit four full grids
+in total, with six neighbouring word reads per active cell per visit.
+Skip them below Fine, in an empty bank, at night and when the buffer
+exceeds the device limits. Those paths and periodic layers use the
+slab directly. Sources without a storm reserve no diffusion storage.
+
 The volume and the view use the same smooth liquid extinction curve. A perturbation
 by broad billows opens pockets before computing light. Warp the small-scale texture
 on all three axes and reduce the variation inside dense cores. These choices cost

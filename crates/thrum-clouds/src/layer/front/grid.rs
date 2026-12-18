@@ -506,6 +506,8 @@ pub(super) fn shader() -> String {
 pub(super) fn lighting_shader() -> String {
     shader()
         + thrum_render::atmosphere::GPU_CLOUD_SECTION_SHADER_SOURCE
+        + include_str!("moments.wgsl")
+        + include_str!("diffusion.wgsl")
         + include_str!("light.wgsl")
         + include_str!("deck_shadow.wgsl")
 }

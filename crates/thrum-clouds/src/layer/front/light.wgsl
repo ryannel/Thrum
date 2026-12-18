@@ -217,8 +217,7 @@ fn ground_access(point:vec3<f32>,sky:f32,g:f32)->vec2<f32> {
                          +reflected_lobe(point,vec2(-1.0,1.0),sky,g));
 }
 
-@compute @workgroup_size(8,4,4)
-fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
+fn light_cell(id:vec3<u32>, solve:bool)->FluxCell {
     let size=textureDimensions(light_field);
     let shallow=id.z>=size.z;
     var at=id;
@@ -227,7 +226,7 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     if shallow {
         let other=textureDimensions(air_mass);
         at=air_id(id,size,other);
-        if at.z>=other.z {return;}
+        if at.z>=other.z {return FluxCell();}
         c.x=textureLoad(air_mass,at,0).r;
         // The density tiles. The incident light also sees the finite
         // storm at this world position in the nearest period.
@@ -248,6 +247,8 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     let rain=c.z*(1.0-water);
     let mass=water+rain;
     var diffuse=0.0;
+    var state=0u;
+    var crystals=0.0;
     var reflected=0.0;
     if mass>0.0 {
         let path=towards_light(point,storm.sun.xyz);
@@ -277,7 +278,14 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
             let local=WATER_SIGMA*medium.x*SUN_OFFSET*path_scale(storm);
             let toward=tau+high+local;
             let away=away_from_sun(point,-storm.sun.xyz);
-            diffuse=solar_diffuse(toward,away,sky.y,max(storm.sun.y,0.0),storm.overturn.z<1.0,g);
+            let h=max(storm.sun.y,0.0);
+            let interior=all(id>vec3(0u)) && all(id+vec3(1u)<size);
+            if solve && !shallow && medium.x>0.0 && interior {
+                state=initial_light(toward,away,sky.y,h,g,medium.x);
+                crystals=medium.y;
+            }else{
+                diffuse=solar_diffuse(toward,away,sky.y,h,storm.overturn.z<1.0,g);
+            }
         }
     }
     // Filter the light weighted by the local mass. Clear neighbours must
@@ -285,8 +293,22 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
     let span=solar_span(storm.sun.y,storm.overturn.z>=1.0);
     let solar=store_diffuse(diffuse,water,span,at);
     let result=vec4(solar,beam*mass,access*mass,reflected);
-    if shallow {textureStore(air_light,at,result);}
-    else {textureStore(light_field,at,result);}
+    if shallow {
+        textureStore(air_light,at,result);
+    }else if solve {
+        // Red is still free in the active cells. Keep the ice
+        // fraction here until the final directional evaluation.
+        let data=vec4(select(solar,crystals,state!=0u),result.yzw);
+        return FluxCell(pack4x8unorm(data),state);
+    }else{
+        textureStore(light_field,at,result);
+    }
+    return FluxCell();
+}
+
+@compute @workgroup_size(8,4,4)
+fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
+    _=light_cell(id,false);
 }
 
 @compute @workgroup_size(8,8)
