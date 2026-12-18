@@ -1961,7 +1961,7 @@
     {
       "id": "WP50",
       "name": "Each case of the mixed-mesh field flythrough on main finishes within ten minutes on the GPU, and the cases still prove what the one case proved",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As careful as a test-suite reduction in a well-kept engine such as Bevy or wgpu: the run gets shorter, every assertion that was made is still made somewhere that runs, and anyone can see where.",
       "items": [
         {
@@ -1971,8 +1971,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.1-comparison.md, .orchestrate/evidence/GATE-TIME/WP50/runs-v2/",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP50-review.md"
         },
         {
           "id": "WP50.2",
@@ -1981,8 +1981,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.2-holds.md, case-times-v2.log, ledger-rows-v2.jsonl, runs-v2/ (measured at 655f5b282)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP50-review.md"
         },
         {
           "id": "WP50.3",
@@ -1991,8 +1991,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP50/wp50.3-case-cut.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GATE-TIME/WP50-review.md"
         }
       ],
       "failed_reviews": 0,

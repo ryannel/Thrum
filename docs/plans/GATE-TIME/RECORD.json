@@ -4723,7 +4723,35 @@
     },
     "WP50": {
       "definitions": "1184bb049cade8460ab358b616b4100d8b62986eac55675964b6fc71fa24ed38",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "d5d3b522cf979349834df10596c343d28a110ef2",
+          "review": ".orchestrate/evidence/GATE-TIME/WP50-review.md",
+          "items": {
+            "WP50.1": "pass",
+            "WP50.2": "pass",
+            "WP50.3": "pass"
+          },
+          "summary": "WP50 passes. The ten mixed-mesh cases together make every assertion the uncut case made at `58e93a703`. The field is prepared the same way, every tick from 1 to 1,930 is covered and all 79 scheduled views are compared byte for byte. The build itself checks the cut. My own runs at the claimed commit, alone under `lock gpu`, passed in holds of 268 s and 177 s. The case-cut count counts the cut once, leaves the ratchet unchanged, and its nine fixtures and the tree's record check out.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 140195,
+            "cached": 7668463,
+            "output": 32278,
+            "cost_usd": 3.300221,
+            "turns": 1
+          },
+          "at": "2026-12-18T19:15:25Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "GATE-TIME WP50 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP50-handoff.md; work on build/gate-time-444af146 at ",
@@ -4757,6 +4785,13 @@
           "turns": 10,
           "cost_usd": 3.743237
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "d5d3b522cf979349834df10596c343d28a110ef2",
+        "review": ".orchestrate/evidence/GATE-TIME/WP50-review.md",
+        "checked": "2ce6b0f9c0372989bb9b3c129cd65c52e9f7f2e2",
+        "at": "2026-12-18T19:15:25Z"
       }
     }
   },
