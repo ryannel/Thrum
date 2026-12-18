@@ -3904,3 +3904,12 @@ xtask::bin/xtask	pass_record::tests::pass_record_keeps_no_entry_for_a_failed_sto
 xtask::bin/xtask	pass_record::tests::pass_record_entry_from_one_worktree_is_read_from_another_after_the_first_is_removed	cpu	workspace	tools/xtask/src/pass_record/tests.rs
 xtask::bin/xtask	pass_record::tests::pass_record_entry_that_cannot_be_parsed_is_absent	cpu	workspace	tools/xtask/src/pass_record/tests.rs
 xtask::bin/xtask	pass_record::tests::pass_record_checkout_that_differs_from_main_takes_its_change_from_the_merge_base	cpu	workspace	tools/xtask/src/pass_record/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_docs_only_change_ends_at_once_for_the_device_commands_and_narrows_check_all	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_guard_script_or_profile_change_ends_device_commands_and_runs_its_controls	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_rust_file_shared_input_or_unruled_path_runs_everything	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_without_an_entry_for_the_command_runs_everything	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_entries_of_another_command_or_of_the_test_command_are_not_used	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_failure_leaves_a_record_and_no_entry_and_unjudged_leaves_neither	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_ancestor_with_its_own_entry_runs_everything_while_a_descendant_failed	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_ancestor_without_an_entry_runs_everything_while_a_descendant_failed	cpu	workspace	tools/xtask/src/since_pass/tests.rs
+xtask::bin/xtask	since_pass::tests::since_pass_commit_off_the_failing_line_uses_the_pass_record	cpu	workspace	tools/xtask/src/since_pass/tests.rs

@@ -95,8 +95,12 @@ fn nothing_line(command: MainCommand, judged: &Judged, why: &str) -> String {
             whence,
             paths,
         } => format!(
-            "nothing new to judge: the {} paths that {whence} {why}; `./dev {}` passed on that ancestor {from}, so it exits 0 and builds nothing",
-            paths.len(),
+            "nothing new to judge: the {} that {whence} {why}; `./dev {}` passed on that ancestor {from}, so it exits 0 and builds nothing",
+            if paths.len() == 1 {
+                "1 path".to_owned()
+            } else {
+                format!("{} paths", paths.len())
+            },
             command.shown()
         ),
         Judged::Whole(_) => unreachable!("a whole run is never nothing to judge"),
