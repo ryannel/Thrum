@@ -23,7 +23,36 @@
   "work_packages": {
     "WP2": {
       "definitions": "6462372ba51de28b1e20e2627a8562c85e625014ec11cceb6a00698f6df9e5e2",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "98ad7fa8fbeb80d2fee706e48008734409d376eb",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md",
+          "items": {
+            "WP2.1": "pass",
+            "WP2.2": "pass",
+            "WP2.3": "pass",
+            "WP2.4": "pass"
+          },
+          "summary": "WP2 passes. On hardware Chrome under heavy machine load I saw the fix work: a completed render now frees its frame slot at the next poll, and its optional timestamp report moves to separate storage, or is counted as `ReportCapacity` when that storage is full. In my six-arm Chrome run, every occupied callback had both renders still outstanding. In the delayed-map controls the profiler recovered from the first new submission with space. The engine test fails when the release rule is disabled, and native timing and capture tests still pass. The findings below are all Suggestions.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 148047,
+            "cached": 5311110,
+            "output": 33652,
+            "cost_usd": 2.91923,
+            "turns": 1
+          },
+          "at": "2026-12-18T16:18:14Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for chang",
@@ -57,6 +86,13 @@
           "turns": 9,
           "cost_usd": 13.62073
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "98ad7fa8fbeb80d2fee706e48008734409d376eb",
+        "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md",
+        "checked": "c93f3d4538f73fcc044b895dfaa3881c2d68e634",
+        "at": "2026-12-18T16:18:14Z"
       }
     },
     "WP3": {

@@ -4,7 +4,7 @@
     {
       "id": "WP2",
       "name": "Chrome submits the next frame as soon as a frame slot is safe to reuse",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "WATERS:WP41",
         "CLOUDS:WP48",
@@ -23,8 +23,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/comparison.md (WP2.1 section): matched baseline traces at 5f3f30077, Chrome 159 headless, metal-3, exit scene 1920x1080, 2 rounds x 5 arms in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/compare/baseline-r*/. With timing off (draw counts off or on) every occupied callback had both renders outstanding; with timing on 73-94% found a completed render held for its timestamp map (collection-to-release 16.7 ms); light control cut GPU span 26.0->21.3 ms and genuine occupancy but not held-for-report skips. Queue (submit->onSubmittedWorkDone 26-38 ms), host poll CPU <=0.2 ms p95 and GPU timed span reported separately.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md"
         },
         {
           "id": "WP2.2",
@@ -33,8 +33,8 @@
           "target": "stand_in:chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/wp2.2-check.log: item check on 5e67b9460, device test web_frame_admission_releases_completed_targets_and_refuses_stale_completions listed and passing on Metal; it runs three hosts: an outstanding render holds its target until completion, delayed reports never hold targets and recover through ReportCapacity, and a stale completion cannot release a replacement render.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md"
         },
         {
           "id": "WP2.3",
@@ -44,8 +44,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/check-runs/20261218-162742/check.json: check.py on 5e67b9460 (also passed on 6d65cb267, check-runs/20261218-154854), Chrome 159 headless metal-3, six arms (draw x timing, delayed-map control with draw off and on): pass, 0 avoidable occupied callbacks, callbacks reconciled, every stored report delivered once in order with matching generation/submission/timings or a traced refusal (Repeated with raw pair, ReportCapacity with refused reservation); controls show 110-119 fresh samples before the hold, 89-90 capacity refusals during it and delivery from submissions 389/402 to the end.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md"
         },
         {
           "id": "WP2.4",
@@ -54,8 +54,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2/comparison.md: interleaved baseline 5f3f30077 vs fix 6d65cb267, 2 rounds, under load. Timing-on arms: avoidable occupied callbacks 89/114.5/95.5 -> 0, collection-to-release 16.7 -> 0.1 ms, presented/s 45.9->52.4, 42.9->50.7, 48.1->51.1, samples per timed submission 0.90/0.93/0.99 -> 0.99 each, GPU span unchanged, refusals counted. Native default unchanged (browser-only policy); thrum-render lib 396 GPU tests incl. capture and native timing pass on 4b352b38b.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP2-review.md"
         }
       ],
       "failed_reviews": 0,
