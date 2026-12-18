@@ -370,6 +370,8 @@ thrum-cli	launch::profile::tests::only_the_encoder_and_web_sdk_edges_are_tuned	c
 thrum-cli	launch::profile::tests::respect_custom_package_profiles_without_retrying_a_rust_error	cpu	workspace	tools/thrum-cli/src/launch/profile.rs
 thrum-cli	launch::web::candidate::tests::a_tab_handoff_waits_for_the_replacement_to_attach	cpu	workspace	tools/thrum-cli/src/launch/web/candidate.rs
 thrum-cli	launch::web::dev_entry::tests::only_a_plain_forwarder_can_use_the_single_library_build	cpu	workspace	tools/thrum-cli/src/launch/web/dev_entry.rs
+thrum-cli	mcp::experiment::recorded::tests::button_and_opposite_axes_retain_their_offsets_durations_seat_and_map	cpu	workspace	tools/thrum-cli/src/mcp/experiment/recorded.rs
+thrum-cli	mcp::experiment::recorded::tests::never_guess_a_partial_hold_an_analogue_turn_or_multiple_edges	cpu	workspace	tools/thrum-cli/src/mcp/experiment/recorded.rs
 thrum-cli	mcp::experiment::tests::interleave_controls_and_steps_without_shifting_the_read_or_picture	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
 thrum-cli	mcp::experiment::tests::pairs_and_pin_keep_a_chosen_result_until_replaced_or_the_start_changes	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
 thrum-cli	mcp::experiment::tests::refuse_bad_schedules_before_any_step_or_reload	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs

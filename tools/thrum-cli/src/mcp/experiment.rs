@@ -1,6 +1,8 @@
 //! Repeat real tool input on the paused game. The only history of worlds
 //! is TestGame's undo window. This client retains a plan and one comparison.
 mod plan;
+mod recorded;
+pub(super) use recorded::recorded_plan;
 #[cfg(test)]
 mod tests;
 use self::plan::Plan;

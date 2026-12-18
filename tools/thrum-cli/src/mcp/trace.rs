@@ -96,7 +96,11 @@ impl Session<'_> {
                 "Start or attach to a solo game with recording.inspect before requesting a range.",
             ));
         }
-        self.wire("trace_range", json!({"tick":tick,"ticks":ticks}))
+        let mut reply = self.wire("trace_range", json!({"tick":tick,"ticks":ticks}))?;
+        if let Some(plan) = super::experiment::recorded_plan(&reply["result"]) {
+            reply["result"]["experiment"] = plan;
+        }
+        Ok(reply)
     }
 
     fn trace_run(&mut self, query: &Value) -> Result<Value> {

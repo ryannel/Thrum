@@ -165,6 +165,12 @@ short key tap can begin and end between ticks.
 
 - `result.start` is the tick and digest just before the turn. `initial`
   gives the controls already held then, keyed by seat and full map name.
+- If present, pass `result.experiment` straight to `experiment` after
+  rewinding to that start. It shows the last tick. Replace `frames` to
+  see the turn unfold. The plan covers complete button holds and digital
+  steering from neutral. Check the replay against the live picture before
+  editing. Partial holds, multiple presses, analogue controls and turns
+  beyond the plan limits can return just the trace.
 - Each entry in `changes` has an `at` offset and an `actions` list.
   Each action gives its map `path`, `before` and `after`. Unchanged maps
   retain their previous values. `digests[at]` covers every tick, including
