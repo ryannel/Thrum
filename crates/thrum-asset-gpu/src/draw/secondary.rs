@@ -80,18 +80,25 @@ impl SecondaryCull {
         })
     }
 
-    pub(super) fn admits(&self, set: &ResidentSet) -> bool {
+    /// Whether every placement a secondary view draws fits this cull. Coarse surface levels
+    /// (`membership` above zero) draw in no secondary view.
+    pub(super) fn admits(&self, set: &ResidentSet, membership: &[Option<usize>]) -> bool {
         let max_bytes = self
             .limits
             .max_buffer_size
             .min(self.limits.max_storage_buffer_binding_size);
-        set.meshes.iter().all(|placed| {
-            let mesh = &placed.mesh;
-            mesh.ranges.is_some()
-                && u64::from(mesh.meshlet_count.max(1)) * DRAW_ARGS_BYTES <= max_bytes
-                && mesh.meshlet_count.div_ceil(64)
-                    <= self.limits.max_compute_workgroups_per_dimension
-        })
+        let auxiliary = |index: &usize| membership[*index].is_none_or(|level| level == 0);
+        set.meshes
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| auxiliary(index))
+            .all(|(_, placed)| {
+                let mesh = &placed.mesh;
+                mesh.ranges.is_some()
+                    && u64::from(mesh.meshlet_count.max(1)) * DRAW_ARGS_BYTES <= max_bytes
+                    && mesh.meshlet_count.div_ceil(64)
+                        <= self.limits.max_compute_workgroups_per_dimension
+            })
     }
 }
 
@@ -123,7 +130,7 @@ impl Pipelines {
         pass.set_pipeline(&cull.pipeline);
         for view in views {
             let [x, y, z, _] = view.record.camera;
-            for mesh in &bound.meshes {
+            for mesh in bound.meshes.iter().filter(|mesh| mesh.view.auxiliary) {
                 self.cull_mesh(
                     pass,
                     mesh,
@@ -144,7 +151,7 @@ impl Pipelines {
     ) {
         if bound.has_rigid_meshes() {
             pass.set_pipeline(&meshes.unwrap_or(&self.mesh).secondary[index]);
-            for mesh in bound.meshes.iter().filter(|mesh| mesh.auxiliary) {
+            for mesh in bound.meshes.iter().filter(|mesh| mesh.view.auxiliary) {
                 mesh.bind_draw(pass);
                 mesh.draw(pass, mesh.secondary.get(index));
             }
@@ -196,7 +203,8 @@ impl Bound {
     pub(crate) fn view_path(&self) -> CookedDrawPath {
         if self
             .meshes
-            .first()
+            .iter()
+            .find(|mesh| mesh.view.auxiliary)
             .is_some_and(|mesh| !mesh.secondary.is_empty())
         {
             CookedDrawPath::Indirect

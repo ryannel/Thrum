@@ -209,3 +209,87 @@ fn detail_scale_and_strength_validate_independently() {
         ));
     }
 }
+
+fn levels_config(
+    draw_path: crate::CookedDrawPath,
+    meshes: Vec<MeshPlacement>,
+    lods: Vec<crate::MeshLod>,
+) -> crate::CookedConfig {
+    let mut config = crate::CookedConfig::new(std::path::PathBuf::from("store"), meshes);
+    config.draw_path = draw_path;
+    config.mesh_lods = lods;
+    config
+}
+
+fn surface(levels: Vec<(usize, f32)>) -> crate::MeshLod {
+    crate::MeshLod {
+        levels,
+        min: [-1.0; 3],
+        max: [1.0; 3],
+        pixel_error: 1.0,
+    }
+}
+
+fn levels_fault(config: crate::CookedConfig) -> Option<PlacementFault> {
+    crate::CookedAssets::new(config)
+        .err()
+        .map(|error| error.fault)
+}
+
+#[test]
+fn single_level_lod_surfaces_validate_on_every_indexed_path_and_bad_levels_still_fail() {
+    use crate::CookedDrawPath::{Auto, Direct, Indirect, MeshStages};
+    let meshes = || vec![rock(), rock(), rock()];
+    for path in [Auto, Indirect, Direct] {
+        let single = vec![surface(vec![(0, 0.0)]), surface(vec![(1, 0.0), (2, 2.0)])];
+        assert_eq!(
+            levels_fault(levels_config(path, meshes(), single)),
+            None,
+            "{path:?}"
+        );
+        let bad = [
+            vec![surface(Vec::new())],
+            vec![surface(vec![(0, 0.5)])],
+            vec![surface(vec![(0, 0.0), (1, 2.0), (2, 2.0)])],
+            vec![surface(vec![(0, 0.0), (1, 3.0), (2, 2.0)])],
+            vec![surface(vec![(0, 0.0), (1, f32::INFINITY)])],
+            vec![surface(vec![(0, 0.0)]), surface(vec![(0, 0.0)])],
+            vec![surface(vec![(0, 0.0), (0, 1.0)])],
+            vec![surface(vec![(3, 0.0)])],
+        ];
+        for lods in bad {
+            assert_eq!(
+                levels_fault(levels_config(path, meshes(), lods.clone())),
+                Some(PlacementFault::InvalidLevels),
+                "{path:?} {lods:?}"
+            );
+        }
+        let plants = crate::FoliageBatch {
+            wind_mask: "textures/mask".into(),
+            wind: [0.0; 2],
+            cutout: true,
+            instances: vec![crate::FoliageInstance {
+                id: 1,
+                root: [0.0; 3],
+                scale: 1.0,
+                yaw_degrees: 0.0,
+            }],
+        };
+        assert_eq!(
+            levels_fault(levels_config(
+                path,
+                vec![rock().foliage(plants)],
+                vec![surface(vec![(0, 0.0)])],
+            )),
+            Some(PlacementFault::InvalidLevels)
+        );
+    }
+    assert_eq!(
+        levels_fault(levels_config(
+            MeshStages,
+            meshes(),
+            vec![surface(vec![(0, 0.0)])]
+        )),
+        Some(PlacementFault::InvalidLevels)
+    );
+}

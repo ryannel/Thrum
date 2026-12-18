@@ -277,6 +277,16 @@ pub enum FoliageCulling {
     Bypassed,
 }
 
+/// Whether rigid placements outside the main view skip their main-view work.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RigidCulling {
+    /// Skip main-view draws and meshlet culls for placements outside the view (the default).
+    #[default]
+    Enabled,
+    /// Diagnostic control: submit every selected rigid placement to the main view.
+    Bypassed,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum FoliageCoverageReplay {
     Disabled,
@@ -316,6 +326,9 @@ pub struct CookedConfig {
     pub foliage_wind: Option<FoliageWind>,
     /// Diagnostic switch that bypasses foliage frustum and caster culling for boundary witnesses.
     pub foliage_culling: FoliageCulling,
+    /// Diagnostic switch that submits off-camera rigid placements to the main view, as an
+    /// unculled control for the same framing.
+    pub rigid_culling: RigidCulling,
     /// Far-crown octahedral impostor batches, sharing leased colour/data atlases across views.
     pub crown_impostors: Vec<CrownImpostorBatch>,
     sheet_leases: std::collections::BTreeSet<String>,
@@ -328,7 +341,8 @@ pub struct CookedConfig {
     pub pinned: Option<thrum_asset::Head>,
     /// Meshes to draw, each with its texture, transform and material.
     pub meshes: Vec<MeshPlacement>,
-    /// Optional seam-compatible alternative surfaces, drawn with the direct indexed path.
+    /// Optional surfaces of one or more seam-compatible levels, on the `Auto`, `Indirect` or
+    /// `Direct` path. Only the finest level casts Sun shadows and draws in secondary views.
     pub mesh_lods: Vec<MeshLod>,
     /// Ground page identity, neighbours and stitches of each entry of `mesh_lods`, in the same
     /// order. Empty: each surface is page `index` with no neighbours or stitches.
@@ -381,6 +395,7 @@ impl CookedConfig {
             foliage_coverage: FoliageCoverageReplay::Disabled,
             foliage_wind: None,
             foliage_culling: FoliageCulling::Enabled,
+            rigid_culling: RigidCulling::Enabled,
             crown_impostors: Vec::new(),
             sheet_leases: std::collections::BTreeSet::new(),
             font_leases: std::collections::BTreeSet::new(),
@@ -640,6 +655,17 @@ pub struct CookedStats {
     /// The ground selection the last successful submission drew, which ground readers pin.
     /// A discarded frame leaves it unchanged.
     pub ground_selection: Option<Arc<ground::GroundSelection>>,
+    /// Rigid placements and selected surface levels the latest submitted frame drew in the main
+    /// view. Placements outside the view still cast Sun shadows and draw in secondary views.
+    pub submitted_rigid_meshes: usize,
+    /// Rigid placements and selected surface levels the latest submitted frame left out of the
+    /// main view because their placed bounds miss it.
+    pub culled_rigid_meshes: usize,
+    /// Triangles of [`Self::submitted_rigid_meshes`], before any meshlet culling.
+    pub submitted_rigid_triangles: u64,
+    /// Meshlet cull dispatches the latest submitted frame recorded for the main view. Secondary
+    /// view culls are not included.
+    pub main_meshlet_cull_dispatches: usize,
     /// Bytes of level-specific instance history records written for the last submitted frame.
     pub mesh_lod_history_upload_bytes: u64,
     /// Logical material, instance and texture bytes in the preloaded direct-level set.
@@ -715,6 +741,7 @@ struct Live {
     secondary_views: Vec<thrum_render::contribution::SecondaryViewFrame>,
     animation: AnimationStats,
     skin_compute_dispatches: std::cell::Cell<usize>,
+    main_cull_dispatches: std::cell::Cell<usize>,
     skin_main_draws: std::cell::Cell<usize>,
     skin_secondary_draws: std::cell::Cell<usize>,
     skin_main_shadow_draws: std::cell::Cell<usize>,
@@ -886,6 +913,14 @@ impl Live {
         }
     }
 
+    /// Commit the drawn set's main-view rigid work and this frame's main cull dispatches.
+    fn record_main_view(&self, stats: &mut CookedStats) {
+        let rigid = self.drawn().map(draw::Bound::rigid_main_view);
+        rigid
+            .unwrap_or_default()
+            .record(stats, self.main_cull_dispatches.get());
+    }
+
     fn culls(&self) -> bool {
         self.drawn()
             .is_some_and(|bound| bound.culls(&self.secondary_views))
@@ -909,6 +944,7 @@ impl Live {
 
     fn reset_skin_counters(&self) {
         self.skin_compute_dispatches.set(0);
+        self.main_cull_dispatches.set(0);
         self.skin_main_draws.set(0);
         self.skin_secondary_draws.set(0);
         self.skin_main_shadow_draws.set(0);
@@ -1059,7 +1095,7 @@ impl CookedAssets {
             let mut used = vec![false; config.meshes.len()];
             let layout = ground::valid_layout(&config.mesh_lods, &config.ground_layout);
             for (surface, group) in config.mesh_lods.iter().enumerate() {
-                if config.draw_path != CookedDrawPath::Direct
+                if config.draw_path == CookedDrawPath::MeshStages
                     || !layout
                     || !group.valid()
                     || group
@@ -1277,6 +1313,7 @@ impl CookedAssets {
             secondary_count,
             animation: AnimationStats::default(),
             skin_compute_dispatches: std::cell::Cell::new(0),
+            main_cull_dispatches: std::cell::Cell::new(0),
             skin_main_draws: std::cell::Cell::new(0),
             skin_secondary_draws: std::cell::Cell::new(0),
             skin_main_shadow_draws: std::cell::Cell::new(0),
@@ -1950,7 +1987,7 @@ impl SceneContribution for CookedAssets {
                     history_reset: frame.history_reset || tentative.material,
                     ..*frame
                 };
-                bound.select_lods(&frame);
+                bound.select_views(&frame, self.config.rigid_culling);
                 live.draw_pipelines().history(bound, &frame)
             });
         if let Some(tentative) = live.tentative.as_mut() {
@@ -1993,7 +2030,9 @@ impl SceneContribution for CookedAssets {
                     .set(live.skin_compute_dispatches.get() + dispatched);
                 skin.select_far(&bound.skins, pass);
             }
-            live.draw_pipelines().cull(bound, pass, frame);
+            let culled = live.draw_pipelines().cull(bound, pass, frame);
+            live.main_cull_dispatches
+                .set(live.main_cull_dispatches.get() + culled);
             live.draw_pipelines()
                 .cull_views(bound, pass, &live.secondary_views);
         }
@@ -2153,6 +2192,7 @@ impl SceneContribution for CookedAssets {
             if let Some(bound) = live.drawn() {
                 bound.report_lods(&mut stats.mesh_lods);
             }
+            live.record_main_view(&mut stats);
             stats.mesh_stage_draws = stages;
             stats.indexed_indirect_draws = indirect;
             stats.indexed_direct_draws = direct;

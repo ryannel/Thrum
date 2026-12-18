@@ -19,7 +19,7 @@ pub struct MeshLod {
 
 impl MeshLod {
     pub(crate) fn valid(&self) -> bool {
-        self.levels.len() > 1
+        !self.levels.is_empty()
             && self.levels.first().is_some_and(|&(_, error)| error == 0.0)
             && self.levels.windows(2).all(|pair| pair[0].1 < pair[1].1)
             && self.levels.iter().all(|&(_, error)| error.is_finite())
@@ -32,28 +32,67 @@ impl MeshLod {
             && self.pixel_error > 0.0
     }
 
-    pub(crate) fn select(&self, frame: &ContributionFrame) -> (usize, bool) {
+    pub(crate) fn select(&self, frame: &ContributionFrame, view: &ViewVolume) -> (usize, bool) {
         let min = Vec3::from_array(self.min);
         let max = Vec3::from_array(self.max);
         let camera = Vec3::from_array(frame.camera);
         let distance = (camera - camera.clamp(min, max)).length();
-        // Raster jitter must not move a tile across a level or visibility boundary.
-        let projection = Mat4::from_cols_array_2d(&frame.unjittered_view_proj);
-        let [x, y, z, w] = std::array::from_fn(|row| projection.row(row));
-        let focal = y.truncate().length() * frame.render_extent[1] as f32 * 0.5;
-        let inside = [w + x, w - x, w + y, w - y, z, w - z]
-            .into_iter()
-            .all(|plane| inside_plane(plane, min, max));
         let limit = self.pixel_error * distance;
         let level = self
             .levels
             .iter()
-            .rposition(|&(_, error)| error * focal <= limit);
-        (level.unwrap_or(0), inside)
+            .rposition(|&(_, error)| error * view.focal <= limit);
+        (level.unwrap_or(0), view.contains(min, max))
     }
 }
 
-fn inside_plane(plane: Vec4, min: Vec3, max: Vec3) -> bool {
+/// The deterministic main-view clip volume for one frame.
+///
+/// It comes from the unjittered projection, so raster jitter never moves a placement across a
+/// level or visibility boundary. Its four side planes are widened by more than the largest
+/// sub-pixel Halton offset, so a jittered raster never clips a visible edge pixel and the result
+/// is the same for every jitter phase of a stationary camera.
+pub(crate) struct ViewVolume {
+    planes: [Vec4; 6],
+    focal: f32,
+}
+
+/// The side-plane margin, in clip-space `w` units, on each axis. Halton offsets stay within half
+/// a pixel, `1 / extent` in clip space; the margin is at least that and never less than
+/// `1 / 160` and `1 / 90`, so it is constant across every jitter phase.
+pub(crate) fn jitter_margin(extent: [u32; 2]) -> [f32; 2] {
+    [(extent[0], 160.0_f32), (extent[1], 90.0)]
+        .map(|(pixels, floor)| (1.0 / pixels.max(1) as f32).max(1.0 / floor))
+}
+
+impl ViewVolume {
+    pub(crate) fn new(frame: &ContributionFrame) -> Self {
+        let projection = Mat4::from_cols_array_2d(&frame.unjittered_view_proj);
+        let [x, y, z, w] = std::array::from_fn(|row| projection.row(row));
+        let [pad_x, pad_y] = jitter_margin(frame.render_extent);
+        let focal = y.truncate().length() * frame.render_extent[1] as f32 * 0.5;
+        Self {
+            planes: [
+                (1.0 + pad_x) * w + x,
+                (1.0 + pad_x) * w - x,
+                (1.0 + pad_y) * w + y,
+                (1.0 + pad_y) * w - y,
+                z,
+                w - z,
+            ],
+            focal,
+        }
+    }
+
+    /// Whether any part of the world-space box can reach the view.
+    pub(crate) fn contains(&self, min: Vec3, max: Vec3) -> bool {
+        self.planes
+            .iter()
+            .all(|&plane| inside_plane(plane, min, max))
+    }
+}
+
+pub(crate) fn inside_plane(plane: Vec4, min: Vec3, max: Vec3) -> bool {
     let n = plane.truncate();
     let far = n.max(Vec3::ZERO).dot(max) + n.min(Vec3::ZERO).dot(min);
     let tolerance =
@@ -114,15 +153,16 @@ mod tests {
             generation: 1,
             history_reset: false,
         };
+        let select = |frame: &ContributionFrame| lod.select(frame, &ViewVolume::new(frame));
         assert!(lod.valid());
-        assert_eq!(lod.select(&frame), (2, true));
+        assert_eq!(select(&frame), (2, true));
         frame.camera[2] = -250.0;
-        assert_eq!(lod.select(&frame), (1, true));
+        assert_eq!(select(&frame), (1, true));
         frame.camera[2] = -5.0;
-        assert_eq!(lod.select(&frame), (0, true));
+        assert_eq!(select(&frame), (0, true));
         frame.camera[2] = -250.0;
-        assert_eq!(lod.select(&frame), (1, true));
+        assert_eq!(select(&frame), (1, true));
         frame.unjittered_view_proj = Mat4::from_translation(Vec3::X * 5.0).to_cols_array_2d();
-        assert_eq!(lod.select(&frame), (1, false));
+        assert_eq!(select(&frame), (1, false));
     }
 }

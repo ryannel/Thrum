@@ -196,7 +196,10 @@ impl GroundSelector {
         generations: &[u64],
     ) -> &Arc<GroundSelection> {
         self.levels.clear();
-        self.levels.extend(lods.iter().map(|lod| lod.select(frame)));
+        // The jitter-safe main view volume, shared with ungrouped rigid placements.
+        let view = crate::lod::ViewVolume::new(frame);
+        self.levels
+            .extend(lods.iter().map(|lod| lod.select(frame, &view)));
         let mut levels = std::mem::take(&mut self.levels);
         self.resolve(lods, layout, publication, generations, &levels);
         std::mem::swap(&mut self.levels, &mut levels);

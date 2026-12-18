@@ -1285,15 +1285,32 @@ impl SkyGame {
         initial: Option<(&str, &str)>,
         textures: &[&str],
     ) -> Result<(Self, thrum_asset_gpu::ProductLease), CookedSetupError> {
-        let (game, lease, _) = self.with_cooked_draws(
-            meshes,
-            Vec::new(),
-            false,
-            thrum_asset_gpu::SkinningRequest::Auto,
-            initial,
-            textures,
-        )?;
+        let (game, lease, _) = self.with_cooked_draws(meshes, initial, |config| {
+            config.leased = textures
+                .iter()
+                .map(|name| thrum_asset_gpu::LeaseRequest {
+                    name: (*name).into(),
+                    dimension: wgpu::TextureDimension::D2,
+                })
+                .collect();
+        })?;
         Ok((game, lease))
+    }
+
+    /// Draw cooked meshes with an optional initial WGSL material hook, after `configure`
+    /// adjusts the cooked settings, for example to add selectable surfaces
+    /// ([`CookedConfig::mesh_lods`]) or request a draw path. Returns the shared observations.
+    ///
+    /// # Errors
+    /// Returns the same asset and placement errors as [Self::with_meshes].
+    pub fn with_cooked_scene(
+        self,
+        meshes: Vec<MeshPlacement>,
+        initial: Option<(&str, &str)>,
+        configure: impl FnOnce(&mut CookedConfig),
+    ) -> Result<(Self, Arc<Mutex<CookedStats>>), CookedSetupError> {
+        let (game, _, stats) = self.with_cooked_draws(meshes, initial, configure)?;
+        Ok((game, stats))
     }
 
     /// Draw skinned and static meshes from one cooked publication. The animation observations
@@ -1326,19 +1343,19 @@ impl SkyGame {
         isolate_skin_draw: bool,
         skinning: thrum_asset_gpu::SkinningRequest,
     ) -> Result<(Self, Arc<Mutex<CookedStats>>), CookedSetupError> {
-        let (game, _, stats) =
-            self.with_cooked_draws(meshes, skins, isolate_skin_draw, skinning, None, &[])?;
+        let (game, _, stats) = self.with_cooked_draws(meshes, None, |config| {
+            config.skinned = skins;
+            config.skinning = skinning;
+            config.isolate_skin_draw = isolate_skin_draw;
+        })?;
         Ok((game, stats))
     }
 
     fn with_cooked_draws(
         self,
         meshes: Vec<MeshPlacement>,
-        skins: Vec<SkinnedPlacement>,
-        isolate_skin_draw: bool,
-        skinning: thrum_asset_gpu::SkinningRequest,
         initial: Option<(&str, &str)>,
-        textures: &[&str],
+        configure: impl FnOnce(&mut CookedConfig),
     ) -> Result<(Self, thrum_asset_gpu::ProductLease, Arc<Mutex<CookedStats>>), CookedSetupError>
     {
         #[cfg(not(target_arch = "wasm32"))]
@@ -1356,16 +1373,7 @@ impl SkyGame {
             .join(", ");
         let status_names = names.clone();
         let mut config = CookedConfig::new(source, meshes);
-        config.skinned = skins;
-        config.skinning = skinning;
-        config.isolate_skin_draw = isolate_skin_draw;
-        config.leased = textures
-            .iter()
-            .map(|name| thrum_asset_gpu::LeaseRequest {
-                name: (*name).into(),
-                dimension: wgpu::TextureDimension::D2,
-            })
-            .collect();
+        configure(&mut config);
         let assets = CookedAssets::new(config).map_err(CookedSetupError::Placement)?;
         let lease = assets.lease();
         let stats = assets.stats();

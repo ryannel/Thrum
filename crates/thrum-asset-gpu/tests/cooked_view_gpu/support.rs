@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 use thrum_asset_gpu::{
-    CookedAssets, CookedConfig, CookedDrawPath, Drawn, MeshPlacement, await_drawn,
+    CookedAssets, CookedConfig, CookedDrawPath, Drawn, MeshPlacement, RigidCulling, await_drawn,
 };
 use thrum_core::{
     WorldEpoch,
@@ -123,8 +123,22 @@ pub(super) struct Fixture<'a> {
     pub(super) queue: &'a wgpu::Queue,
 }
 
+/// Scene and main-view culling variations on the shared placements.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Arm {
+    pub(super) culling: RigidCulling,
+    /// Add a rock above and behind the large one, whose Sun shadow falls on it.
+    pub(super) overhead: bool,
+}
+
 pub(super) struct Observation {
     pub(super) pixels: Vec<[f32; 8]>,
+    /// Rigid placements the main view submitted and culled.
+    pub(super) rigid: [usize; 2],
+    /// Main forward draws: mesh-stage, indexed indirect and indexed direct.
+    pub(super) main_draws: usize,
+    /// Main-view meshlet cull dispatches.
+    pub(super) main_culls: usize,
     pub(super) path: CookedDrawPath,
     pub(super) secondary: Vec<(usize, CookedDrawPath)>,
     pub(super) attachment_pipelines: Option<u64>,
@@ -132,6 +146,16 @@ pub(super) struct Observation {
 
 impl Fixture<'_> {
     pub(super) fn draw(&self, view: &SyntheticView, side: u32, witness: Witness) -> Observation {
+        self.draw_arm(view, side, witness, Arm::default())
+    }
+
+    pub(super) fn draw_arm(
+        &self,
+        view: &SyntheticView,
+        side: u32,
+        witness: Witness,
+        arm: Arm,
+    ) -> Observation {
         let mut scene = SyntheticScene::grid(1).expect("scene");
         scene.view = *view;
         scene.sun_shadows = true;
@@ -167,8 +191,17 @@ impl Fixture<'_> {
                     .on_ground(),
             );
         }
+        if arm.overhead {
+            placements.push(
+                MeshPlacement::new("meshes/rock", "textures/white")
+                    .at([0.0, 4.0, 3.0])
+                    .scale(0.75),
+            );
+        }
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
-        let cooked = CookedAssets::new(CookedConfig::new(path, placements)).expect("cooked");
+        let mut config = CookedConfig::new(path, placements);
+        config.rigid_culling = arm.culling;
+        let cooked = CookedAssets::new(config).expect("cooked");
         let stats = cooked.stats();
         let output = Arc::new(Mutex::new(None));
         let before = host.pipeline_creation_count();
@@ -203,6 +236,11 @@ impl Fixture<'_> {
         let stats = stats.lock().expect("stats");
         Observation {
             pixels,
+            rigid: [stats.submitted_rigid_meshes, stats.culled_rigid_meshes],
+            main_draws: stats.mesh_stage_draws
+                + stats.indexed_indirect_draws
+                + stats.indexed_direct_draws,
+            main_culls: stats.main_meshlet_cull_dispatches,
             path: stats.draw_path.expect("path"),
             secondary: stats.secondary_draw_paths.clone(),
             attachment_pipelines,

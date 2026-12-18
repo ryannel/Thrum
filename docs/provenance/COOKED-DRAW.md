@@ -26,3 +26,11 @@ adds it to two scales of offset plates. The joints turn and end within the tile.
 Height derivatives wrap at the texture boundary at a two metre reference repeat.
 The chart uses linear RGB with flat encoded as (128, 128, 255), green toward +V.
 The runtime placement can change metres per repeat without recooking or changing strength.
+
+## Cooked basin
+
+`examples/cooked-basin/assets` holds byte-for-byte copies of the mirror example's
+`meshes/post`, `meshes/rock`, `meshes/ground` and `textures/white`. The post and ground come
+from `examples/mirror/generate_meshes.py`. The rock and white texture are the lighthouse
+example's originals, which the mirror example copied. The basin uses them unchanged and needs
+no download.

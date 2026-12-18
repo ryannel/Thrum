@@ -176,6 +176,11 @@ thrum-asset-gpu	foliage::placement::tests::clearing_mask_and_exclusion_band_pres
 thrum-asset-gpu	draw::foliage::tests::wind_samples_the_committed_interval_and_rejects_a_different_timeline	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
 thrum-asset-gpu	draw::tests::a_cloud_shadowed_cooked_volume_keeps_the_sky_when_empty_and_darkens_it_when_dense	device	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
 thrum-asset-gpu	draw::tests::placed_material_keeps_legacy_lanes_when_detail_is_neutral	cpu	workspace	crates/thrum-asset-gpu/src/draw/tests.rs
+thrum-asset-gpu	draw::main_view::tests::off_camera_static_history_survives_frustum_exit_and_reentry	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
+thrum-asset-gpu	draw::main_view::tests::off_camera_static_multi_level_history_resets_only_on_a_level_swap	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
+thrum-asset-gpu	draw::main_view::tests::off_camera_static_placements_skip_the_main_view_and_keep_auxiliary_work	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
+thrum-asset-gpu	draw::main_view::tests::off_camera_static_visibility_is_constant_across_halton_phases_and_keeps_jittered_edges	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
+thrum-asset-gpu	draw::main_view::tests::single_level_lod_scenes_keep_secondary_mirror_culling	cpu	workspace	crates/thrum-asset-gpu/src/draw/main_view/tests.rs
 thrum-asset-gpu	draw_path_tests::only_known_indirect_support_selects_indirect	cpu	workspace	crates/thrum-asset-gpu/src/lib.rs
 thrum-asset-gpu	drawn::tests::a_drawn_generation_other_than_the_wanted_one_keeps_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
 thrum-asset-gpu	drawn::tests::a_failed_probe_ends_the_wait_without_drawing	cpu	workspace	crates/thrum-asset-gpu/src/drawn.rs
@@ -207,6 +212,7 @@ thrum-asset-gpu	placement::tests::finite_axes_turn_however_long_or_short	cpu	wor
 thrum-asset-gpu	placement::tests::finite_transforms_too_large_to_derive_from_are_refused	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
 thrum-asset-gpu	placement::tests::non_rigid_transforms_are_refused_by_name_and_cause	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
 thrum-asset-gpu	placement::tests::resting_placements_put_the_lowest_vertex_at_their_height	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
+thrum-asset-gpu	placement::tests::single_level_lod_surfaces_validate_on_every_indexed_path_and_bad_levels_still_fail	cpu	workspace	crates/thrum-asset-gpu/src/placement/tests.rs
 thrum-asset-gpu	skin::draw::requests::tests::requests_rollback_on_unsubmitted_frame_reset_on_seek_and_drop_out_of_frustum	cpu	workspace	crates/thrum-asset-gpu/src/skin/draw/requests.rs
 thrum-asset-gpu	skin::draw::tests::far_args_usage_omits_indirect_on_direct_path	cpu	workspace	crates/thrum-asset-gpu/src/skin/draw/tests.rs
 thrum-asset-gpu	skin::draw::tests::palette_layout_matches_wgsl	cpu	workspace	crates/thrum-asset-gpu/src/skin/draw/tests.rs

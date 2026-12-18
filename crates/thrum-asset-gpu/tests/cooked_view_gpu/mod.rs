@@ -3,8 +3,8 @@ mod foliage_casters;
 mod material_reload;
 mod support;
 
-use support::{Fixture, Witness};
-use thrum_asset_gpu::CookedDrawPath;
+use support::{Arm, Fixture, Witness};
+use thrum_asset_gpu::{CookedDrawPath, RigidCulling};
 use thrum_render::{
     capabilities::DeviceCapabilities,
     contribution::{SecondaryViewRequest, ViewAir, ViewClipPlane},
@@ -60,13 +60,28 @@ fn prove_path(
             32,
             Witness::Main,
         );
+        let control = fixture.draw_arm(&main, 64, Witness::View(Box::new(requested)), UNCULLED);
         let actual = fixture.draw(&main, 64, Witness::View(Box::new(requested)));
+        // The main view faces away: no main-view draw or cull, the same mirror pixels.
+        assert_eq!(actual.rigid, [0, 4]);
+        assert_eq!((actual.main_draws, actual.main_culls), (0, 0));
+        assert_eq!(control.rigid, [4, 0]);
+        assert_eq!(
+            control.main_culls,
+            if path == CookedDrawPath::Indirect {
+                4
+            } else {
+                0
+            }
+        );
+        assert_eq!(control.pixels, actual.pixels, "{cascades} cascades");
         assert_eq!(actual.path, path);
         assert_eq!(expected.path, path);
         assert_eq!(actual.secondary, [(0, path)]);
         assert_eq!(expected.secondary, []);
         compare(&expected.pixels, &actual.pixels);
     }
+    off_camera_casters_shade_the_view(&fixture, path);
     let clip = ViewClipPlane::new([0.0, 1.0, 0.0, -50.0]).expect("plane");
     let clipped =
         SecondaryViewRequest::new(&camera, [32, 32], Some(clip), ViewAir::Camera).expect("clip");
@@ -104,6 +119,61 @@ fn prove_path(
     assert!(
         away.pixels.iter().all(|pixel| pixel[4] == 0.0),
         "secondary frustum faces away"
+    );
+}
+
+const UNCULLED: Arm = Arm {
+    culling: RigidCulling::Bypassed,
+    overhead: false,
+};
+
+/// A rock above and behind the framing shades the visible one with its Sun shadow, while the
+/// main view culls it and the two rocks to the sides.
+#[expect(
+    clippy::print_stderr,
+    reason = "report the shaded pixel count in evidence"
+)]
+fn off_camera_casters_shade_the_view(fixture: &Fixture<'_>, path: CookedDrawPath) {
+    let view = support::camera([0.0, 1.2, -4.0], [0.0, 0.2, 0.0])
+        .with_sun_shadow_profile(1, 128.0)
+        .expect("profile");
+    let overhead = Arm {
+        overhead: true,
+        ..Arm::default()
+    };
+    let culled = fixture.draw_arm(&view, 64, Witness::Main, overhead);
+    let control = fixture.draw_arm(
+        &view,
+        64,
+        Witness::Main,
+        Arm {
+            overhead: true,
+            ..UNCULLED
+        },
+    );
+    let open = fixture.draw(&view, 64, Witness::Main);
+    assert_eq!(culled.rigid, [2, 3]);
+    assert_eq!(control.rigid, [5, 0]);
+    assert_eq!(open.rigid, [2, 2]);
+    assert_eq!(
+        culled.main_culls,
+        if path == CookedDrawPath::Indirect {
+            2
+        } else {
+            0
+        }
+    );
+    assert_eq!(culled.pixels, control.pixels, "culled casters still shade");
+    let shaded = culled
+        .pixels
+        .iter()
+        .zip(&open.pixels)
+        .filter(|(with, without)| with[4] > 0.0 && with[..3] != without[..3])
+        .count();
+    eprintln!("{path:?}: {shaded} pixels shaded by the off-camera caster");
+    assert!(
+        shaded > 20,
+        "the off-camera caster's shadow reaches the view"
     );
 }
 

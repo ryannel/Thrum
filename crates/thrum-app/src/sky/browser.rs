@@ -378,6 +378,21 @@ impl BrowserScene {
         if let Some(stats) = &self.page.game.cooked_stats
             && let Ok(guard) = stats.lock()
         {
+            let _ = write!(
+                out,
+                ",\"cooked\":{{\"draw_path\":\"{:?}\",\"mesh_stage_draws\":{},\"indexed_indirect_draws\":{},\"indexed_direct_draws\":{},\"submitted_rigid_meshes\":{},\"culled_rigid_meshes\":{},\"submitted_rigid_triangles\":{},\"main_meshlet_cull_dispatches\":{},\"meshlet_compute_cull\":{},\"secondary_views\":{},\"history\":{}}}",
+                guard.draw_path,
+                guard.mesh_stage_draws,
+                guard.indexed_indirect_draws,
+                guard.indexed_direct_draws,
+                guard.submitted_rigid_meshes,
+                guard.culled_rigid_meshes,
+                guard.submitted_rigid_triangles,
+                guard.main_meshlet_cull_dispatches,
+                guard.meshlet_compute_cull,
+                guard.secondary_draw_paths.len(),
+                guard.last_frame_history.unwrap_or(false),
+            );
             let a = guard.animation;
             let path = a.skinning_path.map_or("none", |p| p.as_str());
             let _ = write!(
