@@ -22,7 +22,7 @@ use winit::{
 
 use super::UserEvent;
 
-pub(super) const PREFERRED_REFRESH_HZ: f32 = 120.0;
+const PREFERRED_REFRESH_HZ: f32 = 120.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct FrameRateRequest {
@@ -36,7 +36,7 @@ impl FrameRateRequest {
         self.fixed.then(|| 1.0 / f64::from(self.preferred))
     }
 
-    pub(super) fn resolve(
+    fn resolve(
         panel_hz: f32,
         fullscreen: bool,
         override_rate: Option<crate::MacFrameRate>,
@@ -218,6 +218,36 @@ impl FirstSubmission {
 }
 
 impl<G: super::WindowGame + 'static> super::App<G> {
+    pub(super) fn panel_hz(&self) -> f32 {
+        self.refresh_period.map_or(PREFERRED_REFRESH_HZ, |period| {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "AppKit's requested rate is f32"
+            )]
+            let rate = (1.0 / period) as f32;
+            rate
+        })
+    }
+
+    pub(super) fn refresh_monitor_period(&mut self) {
+        self.refresh_period = self
+            .window
+            .as_ref()
+            .and_then(|window| window.current_monitor())
+            .and_then(|monitor| monitor.refresh_rate_millihertz())
+            .filter(|&rate| rate > 0)
+            .map(|rate| 1000.0 / f64::from(rate));
+        let rate = FrameRateRequest::resolve(
+            self.panel_hz(),
+            self.output_mode.fullscreen(),
+            self.config.mac_frame_rate,
+        );
+        if let Some(link) = &self.display_link {
+            link.set_rate(rate);
+        }
+        self.frame_rate = Some(rate);
+    }
+
     pub(super) fn check_first_submission(
         &mut self,
         now: Duration,
@@ -307,7 +337,7 @@ impl ViewDisplayLink {
         Ok(owner)
     }
 
-    pub(super) fn set_rate(&self, rate: FrameRateRequest) {
+    fn set_rate(&self, rate: FrameRateRequest) {
         let range = CAFrameRateRange {
             minimum: if rate.fixed {
                 rate.preferred

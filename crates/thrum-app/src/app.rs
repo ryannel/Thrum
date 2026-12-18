@@ -255,37 +255,6 @@ impl<G: WindowGame + 'static> App<G> {
         Ok(())
     }
 
-    fn panel_hz(&self) -> f32 {
-        self.refresh_period
-            .map_or(display_link::PREFERRED_REFRESH_HZ, |period| {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "AppKit's requested rate is f32"
-                )]
-                let rate = (1.0 / period) as f32;
-                rate
-            })
-    }
-
-    fn refresh_monitor_period(&mut self) {
-        self.refresh_period = self
-            .window
-            .as_ref()
-            .and_then(|window| window.current_monitor())
-            .and_then(|monitor| monitor.refresh_rate_millihertz())
-            .filter(|&rate| rate > 0)
-            .map(|rate| 1000.0 / f64::from(rate));
-        let rate = FrameRateRequest::resolve(
-            self.panel_hz(),
-            self.output_mode.fullscreen(),
-            self.config.mac_frame_rate,
-        );
-        if let Some(link) = &self.display_link {
-            link.set_rate(rate);
-        }
-        self.frame_rate = Some(rate);
-    }
-
     fn output_record(&mut self, row: &serde_json::Value) -> Result<(), String> {
         use std::io::Write as _;
         if let Some(file) = &mut self.output_log {
