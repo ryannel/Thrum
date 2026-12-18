@@ -781,3 +781,13 @@
   on the tip the list holds no `not-run` or `held-for-failure` line, and against the real plans an owner-less,
   unknown or Done owner fails while an open one and a plain long line pass.
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP47/record.md).
+- 2026-12-18 WP39 built. The pass record is `tools/xtask/src/pass_record.rs`: entries `check/<tree>.json` in
+  `thrum-pass-record/` under Git's common directory, written only after a plain `./dev check` exits 0 with the
+  checkout clean and committed (status empty, every index entry plain) when the check starts, before its
+  selection, and again at its end; `check-all` and `--replay` neither read nor write it. A checkout equal to main
+  takes its change from the nearest ancestor with an entry (2000 commits searched), runs nothing when its own tree
+  has one, and runs whole with the reason when none is in reach; `./dev selection` shows the same. Verified: the
+  nine `pass_record` scratch-repository tests cover the item's nine cases; the real test command at `eb50e379a`
+  wrote that commit's tree entry from merge verification's own checkout. Not verified: a check on main's tip in the
+  script's main-branch checkout, which first happens after this merge.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP39/record.md).

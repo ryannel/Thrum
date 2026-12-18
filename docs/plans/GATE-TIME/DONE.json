@@ -1894,7 +1894,7 @@
     {
       "id": "WP39",
       "name": "A check on a checkout that matches main judges only what no passing check has covered, where it ran the whole workspace",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As careful as a build cache that is trusted for correctness: an entry exists only for a clean pass, and a missing or unreadable entry costs time, never a wrong verdict.",
       "items": [
         {
@@ -1902,16 +1902,16 @@
           "statement": "The pass record holds one entry for each run of the test command that exited 0 on a clean committed tree, and `./dev check` on a checkout that does not differ from main uses it. Scratch repositories show: (1) the tip's own tree has an entry: no step runs, the output names the entry, exit 0; (2) the nearest ancestor with an entry is two commits back and those commits change only files under `docs/plans/`: the check selects as for that change and runs no Rust test; (3) the commits since that ancestor change a package: its tests and its dependents' are selected; (4) they change a shared input: the whole workspace; (5) no ancestor within the search has an entry: the whole workspace, with the reason printed; (6) a run that fails, a run stopped by a signal and a run on a tree with an uncommitted or untracked file each leave no entry; (7) an entry written from one worktree is read from another, and after the first is removed; (8) an entry that cannot be parsed is treated as absent; (9) a checkout that differs from main takes its change from the merge base, as before, whatever the record holds. Guard: tests in xtask whose names contain `pass_record`, run in `./dev check`.",
           "check": "rustup run stable cargo nextest run --locked --offline -p xtask --no-tests=fail -E 'test(/pass_record/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP39/record.md"
         },
         {
           "id": "WP39.2",
           "statement": "Every write of a pass entry follows a run of the whole command the entry names that exited 0 on a tree with no uncommitted or untracked change, and nothing but the record's own code writes the store. `ORCHESTRATE.md`'s paragraph on the risk the selection accepts and the matching paragraph of `CONTRIBUTING.md` say that a check on main's tip judges what differs from its nearest passing ancestor, that a test failing on main outside a merge's selection no longer fails other modules' Ready for Review, and that `workspace-tests` is where such a test is found.",
           "ask": "Trace every place the pass record is written. Can a run that failed, was stopped, exited 75, ran with a flag that narrows it, or ran on a tree with uncommitted or untracked changes leave an entry that a later run trusts? Can an entry for one command be read as another's? Do `ORCHESTRATE.md` and `CONTRIBUTING.md` state the changed risk as the design does?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP39/record.md",
           "verdict": "",
           "review": ""
         }
