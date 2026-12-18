@@ -1979,8 +1979,8 @@
           "statement": "One run on this Mac of `./dev gpu-tests --workspace`, started as the settings line starts it and through the installed orchestrate script, exits 0 or 75. The script's lock ledger shows its `gpu` holds beginning after the run's last build step ended, and no hold longer than the thirty-minute hold limit. Record: the run's log and the ledger lines for it, in the evidence folder.",
           "ask": "Match the run's log to the lock ledger by time: did every `gpu` hold begin after the last build step ended and end when the device pass ended? Was any hold over thirty minutes? If the run exited 75, does the log give the reason, and is it one the design allows?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GATE-TIME/WP41/record.md",
           "verdict": "",
           "review": ""
         }
