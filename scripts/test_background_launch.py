@@ -1941,6 +1941,35 @@ for name in ("dep", "game"):
             self.assertEqual([row["subcommand"] for row in summary["first_builds_in_lease"]], ["check", "build"])
             self.assertEqual([row["compiled"] for row in summary["rebuilds_in_lease"]], [["dep", "game"]])
 
+    def test_two_part_prebuild_waits_for_the_rules_result_only_when_agreed(self):
+        import lease_build
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, env, tool = self._lease_build_rig(tmp)
+            log = tmp / "joined.jsonl"
+            proof = tmp / "checked"
+            tool[-1] = """
+import os, pathlib, subprocess, sys
+key = "THRUM_LEASE_BUILD_JOIN"
+assert os.environ[key] == "offer"
+ack = str(os.getpid()) if sys.argv[2] != "other" else str(os.getppid())
+cmd = [pathlib.Path(os.environ["RUSTC"]).with_name("cargo"), "build", "--lib",
+       "--target-dir", "target/thrum-mac-reload", "--message-format=json"]
+subprocess.run(cmd, check=True, env=dict(os.environ, **{key: ack}))
+if sys.argv[2] == "fail":
+    sys.exit("rules failed after the library build")
+pathlib.Path(sys.argv[1]).touch()
+"""
+            with self.assertRaisesRegex(RuntimeError, "rules failed after the library build"):
+                lease_build.prebuild([*tool, proof, "fail"], tmp, env, log)
+            self.assertFalse(proof.exists())
+            fallback = lease_build.prebuild([*tool, proof, "other"], tmp, env, log)
+            self.assertFalse(fallback.get("joined"))
+            self.assertFalse(proof.exists())
+            joined = lease_build.prebuild([*tool, proof, "ok"], tmp, env, log)
+            self.assertTrue(joined["joined"])
+            self.assertTrue(proof.exists())
+            self.assertNotIn(lease_build.JOIN, lease_build.guard(dict(env, THRUM_LEASE_BUILD_JOIN="offer"), log))
+
     def test_two_part_game_prebuild_stops_at_the_game_library_only(self):
         import lease_build
         with tempfile.TemporaryDirectory() as tmp:

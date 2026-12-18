@@ -380,6 +380,7 @@ thrum-cli	mcp::tests::only_a_picture_moves_png_bytes_to_image_content	cpu	worksp
 thrum-cli	mcp::trace::pixels::tests::submitted_pairs_measure_alpha_and_preserve_other_probes	cpu	workspace	tools/thrum-cli/src/mcp/trace/pixels.rs
 thrum-cli	mcp::trace::tests::text_trace_names_the_input_reader_and_its_isolated_write	cpu	workspace	tools/thrum-cli/src/mcp/trace.rs
 thrum-cli	rules::tests::rules_refusal_syntax_before_expansion	cpu	workspace	tools/thrum-cli/src/rules.rs
+thrum-cli	tests::only_a_cooperating_prebuild_can_share_the_default_job_budget	cpu	workspace	tools/thrum-cli/src/lib.rs
 thrum-cli	tools_page::broker::tests::expire_keeps_mcp_and_mcp_attach_watches_alive_past_lease	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli	tools_page::broker::tests::watcher_observation_cannot_outlive_the_reader_or_the_deadline	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs
 thrum-cli	tools_page::broker::tests::watcher_observation_ends_only_on_its_own_receipt	cpu	workspace	tools/thrum-cli/src/tools_page/broker.rs

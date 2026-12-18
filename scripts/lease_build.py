@@ -6,8 +6,9 @@ a build. `thrum run` and MCP's `start` build the game before they open its windo
 build-only command. So:
 
 * `prebuild(command, ...)` runs the exact `thrum` command a leased step will run, before the lease, and
-  stops it the moment its game build finishes, before it opens anything. The leased run's build is then
-  fresh, whatever arguments, features, digest and environment the tool chose.
+  stops it once its game build finishes, before it opens anything. A two-part Mac tool that acknowledges
+  our offer waits for its concurrent rules check and returns by itself without starting a game. The leased
+  run's build is then fresh, whatever arguments, features, digest and environment the tool chose.
 * `guard(env, log)` returns the environment for the leased run. Every cargo build it starts is checked:
   until the run's first game build has finished, a cargo invocation that compiles anything is stopped and
   fails, so a site that forgot to build first fails instead of holding the display through a compile.
@@ -35,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Outside the checkout, which a sandboxed tool (scripts/sdk_publish_ready.py) may not read.
 SHIMS = Path("/private/tmp") / f"thrum-lease-build-{os.getuid()}" / hashlib.sha256(str(ROOT).encode()).hexdigest()[:12]
 MODE, LOG = "THRUM_LEASE_BUILD_MODE", "THRUM_LEASE_BUILD_LOG"
+JOIN = "THRUM_LEASE_BUILD_JOIN"
 REAL_RUSTC, REAL_CARGO = "THRUM_LEASE_BUILD_RUSTC", "THRUM_LEASE_BUILD_CARGO"
 BUILDS = {"build", "run", "test", "check", "rustc", "rustdoc", "doc", "bench"}
 REFUSED_EXIT = 101
@@ -72,6 +74,9 @@ def shim_env(env, mode, log):
     if not cargo.exists():
         cargo = Path(shutil.which("cargo", path=env.get("PATH")) or "cargo")
     shims = _shims()
+    env.pop(JOIN, None)
+    if mode == "prebuild":
+        env[JOIN] = "offer"
     path = [part for part in env.get("PATH", os.defpath).split(os.pathsep) if part and Path(part) != shims]
     env.update({REAL_RUSTC: rustc, REAL_CARGO: str(cargo), MODE: mode, LOG: str(Path(log).resolve()),
                 "RUSTC": str(shims / "rustc"), "PATH": os.pathsep.join([str(shims), *path])})
@@ -110,9 +115,10 @@ def prebuild(command, cwd, env, log, *, output=None, timeout=1800):
                 os.killpg(child.pid, signal.SIGKILL)
                 child.wait()
     built = [row for row in rows(log)[before:] if row.get("event") == "prebuilt"]
-    if not built:
+    if not built or (built[-1].get("joined") and child.returncode):
         tail = output.read_text()[-3000:]
-        raise RuntimeError(f"prebuild of {command} finished no game build (exit {child.returncode}):\n{tail}")
+        why = "failed after the game build" if built else "finished no game build"
+        raise RuntimeError(f"prebuild of {command} {why} (exit {child.returncode}):\n{tail}")
     return built[-1]
 
 
@@ -166,6 +172,7 @@ def _append(log, row):
 def cargo(args):
     """The cargo shim: run the real cargo, and record, stop or refuse its build."""
     real, mode, log = os.environ[REAL_CARGO], os.environ.get(MODE), os.environ.get(LOG)
+    join = os.environ.pop(JOIN, None)
     # The shim beside this script has served its purpose once Cargo reaches us.
     # thrum-build-id tracks RUSTC. Passing our forwarding path would invalidate
     # the simulation crates on every switch between a window and offscreen.
@@ -215,8 +222,13 @@ def cargo(args):
               file=sys.stderr, flush=True)
         sys.exit(REFUSED_EXIT)
     if mode == "prebuild" and _game_build(row):
-        # The game is built: stop the tool before it opens anything.
+        # A two-part tool may need to finish a concurrent rules check. Only
+        # that direct parent can accept the offer for its own game library.
         row["event"] = "prebuilt"
+        if join == str(parent) and "--lib" in args and "--bin" not in args:
+            row["joined"] = True
+            _append(log, row)
+            sys.exit(0)
         _append(log, row)
         os.kill(parent, signal.SIGKILL)
         sys.exit(0)

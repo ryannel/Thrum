@@ -23,6 +23,17 @@ use crate::{
     source, tools_page,
 };
 
+/// The lease helper will wait for this command to exit. Build only the
+/// two independent Cargo targets. A real launch still verifies the game
+/// library and publishes its own receipt before opening the window.
+pub(crate) fn prebuild(cargo: &Cargo<'_>, command: &GameCommand, output: &Path) -> Result<()> {
+    let live = live::Live::new(cargo, command, output)?;
+    crate::rules::warm::build(cargo, output, || {
+        mac_reload::prebuild(cargo, &live.accepted)
+    })?;
+    live.verify_start()
+}
+
 pub(crate) fn run(
     cargo: &Cargo<'_>,
     command: &GameCommand,

@@ -23,6 +23,14 @@ use args::{Action, GameCommand, Mode};
 pub use catalog::asset_catalog;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+#[derive(Default, Debug, PartialEq, Eq)]
+enum BuildSchedule {
+    #[default]
+    Automatic,
+    Sequential,
+    WindowPrebuild,
+}
+
 /// Process inputs for the command pipeline.
 #[derive(Default)]
 pub struct ProcessEnvironment {
@@ -31,7 +39,7 @@ pub struct ProcessEnvironment {
     fixture: Option<std::ffi::OsString>,
     registry: Option<std::ffi::OsString>,
     web_debug_names: bool,
-    scheduled: bool,
+    schedule: BuildSchedule,
     cargo_home: Option<std::path::PathBuf>,
     browser: tools_page::Browser,
     ios: launch::ios::IosEnvironment,
@@ -48,6 +56,8 @@ impl ProcessEnvironment {
     ) -> Self {
         let mut selected = Self::default();
         let mut default_cargo_home = None;
+        let mut lease = None;
+        let mut join_offered = false;
         let mut background = None;
         let mut automation = false;
         let (mut tap, mut tap_seconds) = (None, None);
@@ -60,11 +70,11 @@ impl ProcessEnvironment {
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
                 Some("THRUM_REGISTRY") => selected.registry = Some(value),
                 Some("THRUM_WEB_DEBUG_NAMES") => selected.web_debug_names = value == "1",
-                // A caller can own the job budget. The window lease's
-                // prebuild also stops the process at the first game build.
-                Some("CARGO_BUILD_JOBS" | "CARGO_MAKEFLAGS" | "THRUM_LEASE_BUILD_MODE") => {
-                    selected.scheduled = true;
+                Some("CARGO_BUILD_JOBS" | "CARGO_MAKEFLAGS") => {
+                    selected.schedule = BuildSchedule::Sequential;
                 }
+                Some("THRUM_LEASE_BUILD_MODE") => lease = Some(value),
+                Some("THRUM_LEASE_BUILD_JOIN") => join_offered = value == "offer",
                 Some("THRUM_BROWSER") => selected.browser.program = Some(value),
                 Some("THRUM_BACKGROUND") => background = Some(value == "1"),
                 Some("THRUM_IOS_DEVICE") => selected.ios.device = value.into_string().ok(),
@@ -87,6 +97,17 @@ impl ProcessEnvironment {
             }
         }
         selected.cargo_home = selected.cargo_home.or(default_cargo_home);
+        // An older prebuild kills the tool at the first game build. Overlap
+        // the rules check only if the helper can wait for both results.
+        if let Some(mode) = lease
+            && selected.schedule == BuildSchedule::Automatic
+        {
+            selected.schedule = if mode == "prebuild" && join_offered {
+                BuildSchedule::WindowPrebuild
+            } else {
+                BuildSchedule::Sequential
+            };
+        }
         selected.browser.unattended = background.unwrap_or(automation);
         if let Some(tap) = tap {
             selected.sound_tap = vec!["--thrum-sound-tap".into(), tap];
@@ -201,6 +222,10 @@ fn dispatch(
                     )?;
                 }
                 Ok(())
+            } else if environment.schedule == BuildSchedule::WindowPrebuild
+                && cargo.launch_jobs.is_some()
+            {
+                launch::prebuild(cargo, command, output)
             } else {
                 launch::run(
                     cargo,
@@ -269,7 +294,12 @@ fn prepared_game<T>(
         compiler,
         path,
     };
-    if !environment.scheduled {
+    let parallel = match environment.schedule {
+        BuildSchedule::Automatic => true,
+        BuildSchedule::Sequential => false,
+        BuildSchedule::WindowPrebuild => command.mode == Mode::Mac && !command.mcp,
+    };
+    if parallel {
         cargo.launch_jobs = launch::startup_jobs(&cargo, command);
     }
     ready(&cargo, &output, backend)
@@ -293,4 +323,31 @@ fn prepared_path(
             .chain(path.into_iter().flat_map(std::env::split_paths)),
     )
     .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BuildSchedule, ProcessEnvironment};
+
+    #[test]
+    fn only_a_cooperating_prebuild_can_share_the_default_job_budget() {
+        let schedule = |settings: &[(&str, &str)]| {
+            ProcessEnvironment::from_vars(settings.iter().map(|&(k, v)| (k.into(), v.into())))
+                .schedule
+        };
+        let offer = ("THRUM_LEASE_BUILD_JOIN", "offer");
+        let prebuild = ("THRUM_LEASE_BUILD_MODE", "prebuild");
+        let lease = ("THRUM_LEASE_BUILD_MODE", "lease");
+        assert_eq!(schedule(&[]), BuildSchedule::Automatic);
+        assert_eq!(schedule(&[offer]), BuildSchedule::Automatic);
+        assert_eq!(schedule(&[prebuild, offer]), BuildSchedule::WindowPrebuild);
+        assert_eq!(schedule(&[prebuild]), BuildSchedule::Sequential);
+        assert_eq!(schedule(&[offer, lease]), BuildSchedule::Sequential);
+        for budget in [("CARGO_BUILD_JOBS", "3"), ("CARGO_MAKEFLAGS", "-j")] {
+            assert_eq!(
+                schedule(&[prebuild, budget, offer]),
+                BuildSchedule::Sequential
+            );
+        }
+    }
 }

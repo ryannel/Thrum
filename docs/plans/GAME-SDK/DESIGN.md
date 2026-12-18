@@ -9199,9 +9199,19 @@ On a first solo launch, the isolated rules check, native game or startup
 probe and Web compilation have separate target directories. Where there
 are at least two jobs per build, divide available parallelism between
 them. Keep the usual sequential startup for a caller with
-`CARGO_BUILD_JOBS` or `CARGO_MAKEFLAGS` and for the guarded window lease
-and its prebuild. Verify the source and run the actual startup check
-before publishing a pass. A warm save keeps the usual Cargo job budget.
+`CARGO_BUILD_JOBS` or `CARGO_MAKEFLAGS` and for the guarded window lease.
+Verify the source and run the actual startup check before publishing a
+pass. A warm save keeps the usual Cargo job budget.
+
+Before a lease, [the build helper](../../../scripts/lease_build.py)
+can offer to wait for both the rules check and the Mac game library.
+The CLI accepts only for a solo two-part window prebuild with room for
+both tasks. It identifies itself to the helper on its own library build,
+waits for the rules result, checks the selected source and exits without
+starting a host. Either failure refuses the prebuild. The separate rules
+package stays locked from invalidation through compilation. An older
+helper or tool keeps the original sequence and stops at the game build.
+The first build in the lease must still be fresh.
 
 Cargo can resolve a new game to a different `wasm-bindgen` release from an
 existing one. Keep the matching executable on `PATH` first. Otherwise, check

@@ -149,13 +149,29 @@ pub(super) fn build_parts(
     super::profile::build(|tuned| compile(cargo, session, generation, edition, tuned))
 }
 
-fn compile(
-    cargo: &Cargo<'_>,
-    session: &Session,
-    generation: u64,
-    edition: &Edition,
-    tuned: bool,
-) -> Result<MacParts> {
+pub(super) fn prebuild(cargo: &Cargo<'_>, edition: &Edition) -> Result<()> {
+    super::profile::build(|tuned| {
+        let mut build = library_build(cargo, edition, tuned)?;
+        // Acknowledge the offer only on our own game build. The helper
+        // still checks every first build inside the subsequent lease.
+        build
+            .command
+            .env("THRUM_LEASE_BUILD_JOIN", std::process::id().to_string());
+        messages(&mut build.command)?;
+        Ok(())
+    })
+}
+
+struct LibraryBuild {
+    command: Command,
+    target_dir: PathBuf,
+    lib_name: String,
+    // Keep a separate rules package locked from invalidation through
+    // Cargo's build, including when a prebuild returns before linking.
+    package: Option<fs::File>,
+}
+
+fn library_build(cargo: &Cargo<'_>, edition: &Edition, tuned: bool) -> Result<LibraryBuild> {
     let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-mac-reload");
     fs::create_dir_all(&target_dir)?;
     let wrapper = ensure_wrapper(&target_dir)?;
@@ -194,10 +210,30 @@ fn compile(
         ])
         .env("CARGO_BUILD_PIPELINING", "false")
         .env("RUSTC_WRAPPER", &wrapper);
-    let _package =
+    let package =
         super::package::Output::Mac.configure(cargo, Some(&edition.inputs), &mut build)?;
     crate::rules::warm::dev_inputs(cargo, &mut build, Some(&edition.inputs.game));
+    Ok(LibraryBuild {
+        command: build,
+        target_dir,
+        lib_name,
+        package,
+    })
+}
 
+fn compile(
+    cargo: &Cargo<'_>,
+    session: &Session,
+    generation: u64,
+    edition: &Edition,
+    tuned: bool,
+) -> Result<MacParts> {
+    let LibraryBuild {
+        command: mut build,
+        target_dir,
+        lib_name,
+        package: _package,
+    } = library_build(cargo, edition, tuned)?;
     // Both toolchain queries are independent of game compilation. Refresh
     // them on every save, outside the serial path to a loaded library.
     let (artifacts, compiler, sysroot_libdir) = std::thread::scope(|scope| -> Result<_> {
