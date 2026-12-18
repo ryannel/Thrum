@@ -146,7 +146,7 @@ def main():
     parser.add_argument('--view', action='append', help='repeat to select several variants')
     parser.add_argument('--target', choices=['metal', 'chrome', 'both'], default='both')
     parser.add_argument('--fps', type=int, choices=[10, 12, 15, 20, 30, 60], default=20,
-                        help='time-lapse frequency, walks use 30')
+                        help='time-lapse frequency, moving cameras use 30')
     parser.add_argument('--quality', choices=['low', 'medium', 'high', 'ultra'], default='high')
     parser.add_argument('--full', action='store_true', help='2560 by 1440')
     parser.add_argument('--output', type=Path)
@@ -177,7 +177,8 @@ def main():
     for case in cases:
         pair = {} if args.review else None
         for target in targets:
-            job = argparse.Namespace(**case, target=target, fps=30 if case['passage'].endswith('.walk') else args.fps,
+            moving = any(part in ('walk', 'follow', 'pair') for part in case['passage'].split('.'))
+            job = argparse.Namespace(**case, target=target, fps=30 if moving else args.fps,
                                      full=args.full, off=False, quality=args.quality)
             job.output = args.output.resolve() / job.passage / target
             if not args.verify and not job.output.exists():

@@ -52,13 +52,13 @@ fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
     let lake = scene.survey.map.lock().unwrap();
     let boat = scene.launch.as_mut().unwrap();
     let dt = 1. / 60.;
-    let start = boat.step(0, dt, &lake);
+    let start = boat.step(0, dt, &lake)[0].unwrap();
     assert_eq!(start.from, start.to);
     assert!(start.radius > 0.9 && start.radius < 1.);
     let mut last = start;
     let mut first: Option<AirMotion> = None;
     for tick in 1..=600 {
-        let swept = boat.step(tick, dt, &lake);
+        let swept = boat.step(tick, dt, &lake)[0].unwrap();
         assert_eq!(last.to, swept.from);
         assert!((swept.to[2] - swept.from[2]).abs() < 0.15);
         assert!(swept.to[1] > 0. && swept.to[1] < 2.);
@@ -75,8 +75,103 @@ fn the_crossing_keeps_the_same_lake_and_only_withholds_the_air_disturbance() {
     assert_eq!(undisturbed.air_wakes().len(), 0);
     assert_eq!(state.ground(), undisturbed.ground());
     assert_eq!(state.travel(), undisturbed.travel());
-    assert_eq!(start, boat.step(0, dt, &lake));
-    assert_eq!(first, Some(boat.step(1, dt, &lake)));
+    assert_eq!([Some(start), None], boat.step(0, dt, &lake));
+    assert_eq!([first, None], boat.step(1, dt, &lake));
+}
+
+#[test]
+fn the_second_launch_crosses_a_drifting_wake_after_the_lead_turns() {
+    use crate::shore::{Site, weather_walk};
+    use glam::DVec2;
+    let take = "crossing.pair".parse::<Passage>().unwrap();
+    let control = "crossing.pair.control".parse::<Passage>().unwrap();
+    let (_, mut state) = take.weather().unwrap();
+    let (_, mut quiet) = control.weather().unwrap();
+    let ground = take.mist_ground().unwrap();
+    let mut scene = weather_walk(Site::Lake, take).unwrap();
+    let lake = scene.survey.map.lock().unwrap();
+    let launch = scene.launch.as_mut().unwrap();
+    let dt = std::time::Duration::from_nanos(16_666_667).as_secs_f64();
+    let start = launch.step(0, dt, &lake);
+    let horiz = |[x, _, z]: [f64; 3]| DVec2::new(x, z);
+    let mut track = Vec::new();
+    let mut crossed = false;
+    let mut peak = 0;
+    for tick in 1..=960 {
+        let sweeps = launch.step(tick, dt, &lake);
+        let [a, b] = sweeps.map(Option::unwrap);
+        assert_ne!(a.id, b.id);
+        for (case, model) in [(take, &mut state), (control, &mut quiet)] {
+            case.advance_mist(model, &ground, tick, dt, [a, b], None)
+                .unwrap();
+        }
+        let (lead, second) = (horiz(a.to), horiz(b.to));
+        assert!(lead.distance(second) > 5.5, "two hulls at tick {tick}");
+        let travel = DVec2::from_array(state.travel());
+        // Require an encounter with air left behind at least a second
+        // earlier. Test in the moving air frame, allowing for wind.
+        for point in track.iter().rev().skip(60).take(120) {
+            crossed |= (second - travel).distance(*point) < 0.15;
+        }
+        track.push(lead - travel);
+        peak = peak.max(state.air_wakes().len());
+        assert_eq!(quiet.air_wakes().len(), 0);
+        if tick == 600 {
+            assert!(lead.x > 35. && lead.y.abs() < 5.);
+            assert!(second.y < -13. && (second.x - 14.).abs() < 0.5);
+            assert!(crossed);
+        }
+    }
+    assert!(peak > 60);
+    assert_eq!(state.displaced_air_wakes(), 0);
+    assert_eq!(state.ground(), quiet.ground());
+    assert_eq!(start, launch.step(0, dt, &lake));
+}
+
+#[test]
+fn the_launch_camera_uses_the_same_sweep_and_display_phase_in_both_runs() {
+    for case in [
+        "mist.follow",
+        "drift.follow",
+        "crossing.follow.walk",
+        "crossing.across.follow",
+        "crossing.follow.rate2",
+        "crossing.follow.follow",
+        "crossing.follow.pair",
+        "crossing.pair.walk",
+        "crossing.pair.pair",
+        "mist.pair",
+    ] {
+        assert!(case.parse::<Passage>().is_err(), "{case}");
+    }
+    let mut trials = ["crossing.follow", "crossing.follow.control"].map(|name| {
+        let take = name.parse::<Passage>().unwrap();
+        let (_, weather) = take.weather().unwrap();
+        (take.survey().unwrap(), weather)
+    });
+    let dt = std::time::Duration::from_nanos(16_666_667).as_secs_f64();
+    let eye = |tick, alpha, survey: &super::Survey| {
+        glam::Vec3::from_array(survey.sky(tick, alpha).camera.position)
+    };
+    let start = eye(0, 0., &trials[0].0);
+    let mut previous = start;
+    for tick in 1..=600 {
+        for (view, weather) in &mut trials {
+            view.step(weather, tick, dt).unwrap();
+        }
+        let [(view, _), (still, _)] = &trials;
+        let front = eye(tick, 1., view);
+        let middle = eye(tick, 0.5, view);
+        assert!(previous.distance(eye(tick, 0., view)) < 1e-5);
+        assert!(front.distance(previous) < 0.15);
+        assert!(previous.lerp(front, 0.5).distance(middle) < 0.001);
+        assert_eq!(view.sky(tick, 0.5), still.sky(tick, 0.5));
+        previous = front;
+    }
+    assert!(start.z - previous.z > 36.);
+    assert!(start.z - previous.z < 44.);
+    assert!(trials[0].1.air_wakes().len() > 0);
+    assert_eq!(trials[1].1.air_wakes().len(), 0);
 }
 
 #[test]

@@ -5,7 +5,7 @@
 use bytemuck::{Pod, Zeroable};
 use thrum_cloud_model::{AirWake, State};
 
-const SIDE: usize = 8;
+const SIDE: usize = 24;
 const LANES: usize = AirWake::LIMIT.div_ceil(u32::BITS as usize);
 const _: () = assert!(LANES <= 4);
 
@@ -71,10 +71,21 @@ impl AirGrid {
         for (i, wake) in self.wakes[..n].iter().enumerate() {
             let span = AirWake::SUPPORT as f32 / wake.drag_inverse[3];
             let [x, _, z, _] = wake.centre_radius;
+            // Cull corners of the square around the support disk as well.
+            // Work in tile coordinates to keep the subtractions local.
+            let gap = |axis: usize, cell: usize, centre: f32| {
+                let t = (centre - lo[axis]) * scale[axis] - cell as f32;
+                (-t).max(t - 1.).max(0.) / scale[axis]
+            };
             let tile = |a: usize, p: f32| (((p - lo[a]) * scale[a]) as usize).min(SIDE - 1);
             for row in tile(1, z - span)..=tile(1, z + span) {
+                let dz = gap(1, row, z);
+                let reach = span * span - dz * dz;
                 for column in tile(0, x - span)..=tile(0, x + span) {
-                    self.masks[row * SIDE + column][i / 32] |= 1 << (i % 32);
+                    let dx = gap(0, column, x);
+                    if dx * dx <= reach {
+                        self.masks[row * SIDE + column][i / 32] |= 1 << (i % 32);
+                    }
                 }
             }
         }

@@ -64,6 +64,10 @@ struct GroundFrame {
     air: AirGrid,
 }
 
+// GroundFrame shares one uniform binding with all the active wake
+// kernels. Keep the complete record within the portable WebGPU limit.
+const _: () = assert!(size_of::<GroundFrame>() <= 16_384);
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct GroundRow {
@@ -257,6 +261,9 @@ impl GroundField {
             .saturating_mul(size_of::<GroundRecord>());
         if row_bytes == 0 {
             return Err(Error::Unsupported("Ground requires at least one fog row"));
+        }
+        if size_of::<GroundFrame>() as u64 > limits.max_uniform_buffer_binding_size {
+            return Err(Error::DeviceLimit("cloud ground frame"));
         }
         if row_bytes as u64 > limits.max_storage_buffer_binding_size {
             return Err(Error::DeviceLimit("cloud fog table storage"));

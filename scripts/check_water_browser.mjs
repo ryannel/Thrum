@@ -3012,7 +3012,16 @@ try {
   result.passed=true;
 }catch(error){failure=error;result.passed=false;result.error=String(error);}
 finally{
-  if(cdp){try{await cdp.call('Browser.close');}catch{}cdp.socket.close();}chrome?.kill();
+  if (cdp?.socket.readyState === WebSocket.OPEN) {
+    // The reply only acknowledges shutdown. Killing Chrome at that point
+    // can leave the network service writing into a capture being removed.
+    // The connection can also close before an acknowledgement arrives.
+    void cdp.call('Browser.close').catch(() => {});
+    await until(() => chrome.exitCode !== null || chrome.signalCode !== null,
+      'Chrome exit after capture', 10000).catch(() => {});
+  }
+  cdp?.socket.close();
+  if (chrome?.exitCode === null && chrome.signalCode === null) chrome.kill();
   if(motionExport)await motionExport.close();
   keepAwake?.kill();
   try{process.kill(-command.pid,'SIGTERM');}catch{}await log.close();

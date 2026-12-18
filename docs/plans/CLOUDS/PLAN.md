@@ -7,31 +7,35 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 [the seam rulings](../ARCHITECTURE.md#seam-rulings-for-clouds) and
 [Exact baselines](../ARCHITECTURE.md#exact-baselines).
 
-## Mist at walking height
+## Next session on water, air and light
 
-The [lake and hollow](../../CAPTURE.md#weather-passages) compare live
-water and heat exchange with controls, wind shifts shared with the waves,
-two seeds over water, a moving observer and both views of the launch. Match
-submitted extinction bounds and wake counts to the [rolling ground layer](DESIGN.md#rolling-ground-mist-and-passing-bodies).
-The [broken sky](DESIGN.md#heat-under-broken-cloud) now tests a moving
-cloud shadow, the ground's heat response and the lag before the island
-emerges. Keep the full solar input control with the same visible clouds.
-The evening take includes the onset. Check the morning in real time
-and at accelerated weather speed. Check the [resolved openings](DESIGN.md#resolving-the-shallow-cloud-above-the-bank)
-above the bank in motion, including repeated spacing of the larger
-thermals. Keep the independent check on clearing time.
-Keep the comparison across days of wind travel. For the mapped wind
-shift, compare the measured transit at 15, 32 and 55 m with the visible
-retreat in both views. Keep the damp inflow control. The dawn walk and
-launch now take the local bank along the reflected path. Retain the
-uniform panel check and watch the bright return within three degrees
-of the Sun for changes of direction. Judge the shoulders behind the
-boat at normal speed and retain the unstirred control. The trajectory
-test covers a second body crossing the same wake 0.6 seconds later.
-Compare a sustained turn and a second hull in the moving view.
-Measure play cadence and the separate costs of ground light,
-near density, air integration, clouds and water on Metal and Chrome.
-Keep the existing paired weather tests and independent ground checks.
+Start at the waterline in [the two-launch crossing](../../CAPTURE.md#weather-passages).
+It exposes three problems together. The stern appears high in the turn,
+the direct Sun flattens the mist, and the complete view has missed 30 fps
+under load. Use one continuous shot to tell which change helps the player.
+
+1. Reproduce `crossing.pair` and its air control on Metal and Chrome.
+   Follow seconds 5–8 from the bow through the turn. Keep a second
+   run with `.solar`. Measure [play](../../CAPTURE.md#weather-in-play)
+   from the fixed `crossing.across` view with capture off. Separate
+   submission, completion and GPU passes. Keep the [water cost
+   tripwire](../WATERS/PLAN.md#current-delivery-and-remaining-work).
+2. At the same tick compare the six incident-wave stations, hull pose
+   and visible water beside the transom. Separate self pressure, the
+   travelling wake and trim before changing the coupling. Keep replay
+   independent of render cadence. Check foam, reflection and refraction
+   at contact from both boats.
+3. Follow the [returning light](DESIGN.md#light-returning-from-water)
+   from sky through mist to water. Check the reflected path near the
+   Sun, then linear radiance, metering and display highlights separately.
+   Preserve dusk, cloud shade and the moonless walk. Repeat at play speed
+   in `hollow.at47000.walk` and on the coast in `squall.at1270.walk`.
+
+Keep the [ground checks](DESIGN.md#rolling-ground-mist-and-passing-bodies).
+Compare damp and dry inflow at 15, 32 and 55 m, cloud shadow and full
+heating at the hollow, and rolling mist after days of wind. Watch the
+[low deck](DESIGN.md#resolving-the-shallow-cloud-above-the-bank) for
+repeated spacing. Keep the fixed-clock films separate from play cadence.
 
 ## Next comparison across weather types
 

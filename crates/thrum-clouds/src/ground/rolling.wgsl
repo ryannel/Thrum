@@ -10,19 +10,25 @@ struct MistGrid {
     wakes: array<MistWake, MIST_CAPACITY>,
 }
 
-fn mist_kernel(d: vec3<f32>, drag: vec3<f32>, across: vec2<f32>, down: f32) -> vec4<f32> {
-    let r2 = dot(d,d);
-    let extent = MIST_SUPPORT * MIST_SUPPORT;
-    if r2 >= extent { return vec4(0.0); }
-    let shape = 1.0 - r2 / extent;
-    let cube = shape * shape * shape;
-    let f = cube * shape;
-    let df = (-4.0 / extent) * cube;
-    let axial = drag * f + df * (r2 * drag - dot(drag,d) * d);
+// The wake and its image have the same horizontal coordinates. Pair
+// their vertical coordinates and evaluate the two curls together.
+fn mist_kernel(d: vec3<f32>, image: f32, drag: vec3<f32>, across: vec2<f32>,
+               down: f32, renewal: f32) -> vec4<f32> {
+    let y = vec2(d.y,image);
+    let r2 = dot(d.xz,d.xz) + y*y;
+    let extent = MIST_SUPPORT*MIST_SUPPORT;
+    let shape = max(vec2(0.0),1.0 - r2/extent);
+    let cube = shape*shape*shape;
+    let f = cube*shape;
+    let df = (-4.0/extent)*cube;
+    let along = dot(drag.xz,d.xz) + drag.y*y;
+    let forward = f + df*r2;
+    let radial = -df*along;
     let t = dot(across,d.xz);
-    let side = down * 2.0 * df * t * d.y;
-    let vortex = vec3(across.x * side, -down * (f + 2.0*df*t*t), across.y * side);
-    return vec4(axial + vortex, f);
+    let axial = drag.xz*(forward.x+forward.y) + d.xz*(radial.x+radial.y);
+    let horizontal = axial + across*(2.0*down*t*dot(df,y));
+    let vertical = drag.y*forward + radial*y - down*(f + 2.0*t*t*df);
+    return vec4(horizontal.x,vertical.x-vertical.y,horizontal.y,renewal*(f.x+f.y));
 }
 
 fn mist_impulse(at: vec3<f32>, surface: f32) -> vec4<f32> {
@@ -43,13 +49,9 @@ fn mist_impulse(at: vec3<f32>, surface: f32) -> vec4<f32> {
             let inverse = wake.drag_inverse.w;
             let coord = (at - wake.centre_radius.xyz) * inverse;
             let down = wake.circulation.z * (1.0 - ground_cubic(0.5*(h*inverse - 1.0)));
-            var roll = mist_kernel(coord, wake.drag_inverse.xyz, wake.circulation.xy, down);
             let image = (surface - at.y - h) * inverse;
-            if image > -MIST_SUPPORT {
-                let mirror = vec3(coord.x, image, coord.z);
-                roll += vec4(1.0,-1.0,1.0,1.0) * mist_kernel(mirror, wake.drag_inverse.xyz, wake.circulation.xy, down);
-            }
-            roll.w *= wake.circulation.w;
+            let roll = mist_kernel(coord,image,wake.drag_inverse.xyz,
+                                   wake.circulation.xy,down,wake.circulation.w);
             shift += roll * ground_cubic(1.0 + above);
         }
     }
@@ -83,9 +85,16 @@ fn mist_shift(at: vec3<f32>, surface: f32) -> vec4<f32> {
 fn mist_roll(x: f32, y: f32, phase: f32, strength: f32) -> vec2<f32> {
     var a = x + y + phase;
     var b = x - y + phase;
-    a += 0.5 * strength * sin(3.14159265 * b);
-    b += strength * sin(3.14159265 * a);
-    a += 0.5 * strength * sin(3.14159265 * b);
+    // Consecutive differences in cos(iπ/7). Match ground::rolling::roll.
+    const outer = 0.09903113209758085;
+    const second = 0.27747906604368555;
+    a += outer * strength * sin(3.14159265 * b);
+    b += second * strength * sin(3.14159265 * a);
+    a += (0.5 - outer) * strength * sin(3.14159265 * b);
+    b += (1.0 - 2.0 * second) * strength * sin(3.14159265 * a);
+    a += (0.5 - outer) * strength * sin(3.14159265 * b);
+    b += second * strength * sin(3.14159265 * a);
+    a += outer * strength * sin(3.14159265 * b);
     return vec2(0.5 * (a + b) - phase, 0.5 * (a - b));
 }
 

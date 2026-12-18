@@ -305,6 +305,10 @@ fn catalogue() -> Result<()> {
                     ("seed", ".seed39", 16),
                     ("across", ".across", 9),
                     ("still", ".across.control", 9),
+                    ("follow", ".follow", 9),
+                    ("follow-control", ".follow.control", 9),
+                    ("pair", ".pair", 12),
+                    ("pair-control", ".pair.control", 12),
                 ],
                 "mist" => &[
                     ("fixed", "", 22),

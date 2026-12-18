@@ -385,6 +385,17 @@ Use the same clock, seed, quality and solar option in both.
 
 Use `crossing.across` and `crossing.across.control` for nine seconds
 beside the launch. Both views keep the boat and its pressure waves.
+For a camera aboard the launch run `crossing.follow` and
+`crossing.follow.control` for nine seconds. Look for air opening
+behind the cabin and closing as the wake drifts away.
+
+Run `crossing.pair` and `crossing.pair.control` for twelve seconds.
+The leading boat turns across the bow of the second. At six to seven
+seconds watch the second boat reach the disturbed air as the camera
+turns astern. The control retains the water response and omits both
+sweeps through the air. Append `.solar` to both for a moving Sun.
+The battery samples the mounted views at 30 Hz. For a paired review
+select `--event crossing --view pair --view pair-control` on each target.
 
 In these cases the battery compares the ground extinction bound
 (in 1/m) and the wake count from the upload with an independent replay.

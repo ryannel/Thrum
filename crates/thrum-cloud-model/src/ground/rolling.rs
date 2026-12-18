@@ -53,12 +53,21 @@ impl Ground {
 // Phase depends only on the cross coordinate and the turnover clock.
 fn roll(x: f64, y: f64, phase: f64, strength: f64) -> (f64, f64) {
     use std::f64::consts::PI;
+    // Uneven steps limit the vertical error at the two walls where
+    // the shears must cancel. Use consecutive cosine differences at
+    // iπ/7, i = 0..7. The odd and even steps each sum to one.
+    const OUTER: f64 = 0.099_031_132_097_580_85;
+    const SECOND: f64 = 0.277_479_066_043_685_55;
     let mut a = x + y + phase;
     let mut b = x - y + phase;
     let shear = |q: f64| strength * (PI * q).sin();
-    a += 0.5 * shear(b);
-    b += shear(a);
-    a += 0.5 * shear(b);
+    a += OUTER * shear(b);
+    b += SECOND * shear(a);
+    a += (0.5 - OUTER) * shear(b);
+    b += (1. - 2. * SECOND) * shear(a);
+    a += (0.5 - OUTER) * shear(b);
+    b += SECOND * shear(a);
+    a += OUTER * shear(b);
     (f64::midpoint(a, b) - phase, f64::midpoint(a, -b))
 }
 
@@ -144,5 +153,52 @@ pub(super) fn condensed(
         wet * retained
     } else {
         (1. - row.noise) * (1. - v.cbrt()) + row.noise * wet * retained
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::roll;
+    use std::f64::consts::PI;
+
+    // Integrate the unsplit velocity in horizontal and vertical
+    // coordinates. The stream function is proportional to sin(πx)sin(πy).
+    fn reference(mut x: f64, mut y: f64, step: f64) -> (f64, f64) {
+        let v = |x: f64, y: f64| {
+            let (s, c) = (PI * x).sin_cos();
+            let (t, d) = (PI * y).sin_cos();
+            (s * d, -c * t)
+        };
+        let dt = step / 64.;
+        for _ in 0..64 {
+            let (u, w) = v(x, y);
+            let (a, b) = v(x + 0.5 * dt * u, y + 0.5 * dt * w);
+            x += dt * a;
+            y += dt * b;
+        }
+        (x, y)
+    }
+
+    #[test]
+    fn rolls_respect_the_surface_and_match_the_unsplit_flow() {
+        // Normalised shear and buoyant speed combine to at most
+        // hypot(1, 0.12/0.14). Include opposed shear and both walls.
+        for amount in [-0.86, 0.6, 1., 1.32] {
+            let strength = amount / PI;
+            let phase = -0.37;
+            for i in 0..80 {
+                let x = f64::from(i) / 40.;
+                for j in 0..=24 {
+                    let y = f64::from(j) / 24.;
+                    let (u, v) = roll(x, y, phase, strength);
+                    if j == 0 || j == 24 {
+                        assert!((v - y).abs() < 0.0002, "wall at {x} {y} is now {v}");
+                    }
+                    let (s, t) = reference(x + phase, y, strength);
+                    let error = (u + phase - s).hypot(v - t);
+                    assert!(error < 0.0033, "roll misses by {error} at {x} {y}");
+                }
+            }
+        }
     }
 }

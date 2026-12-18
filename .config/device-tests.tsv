@@ -556,6 +556,7 @@ thrum-cloud-model	ground::exchange::tests::steam_forms_from_a_warm_surface_and_d
 thrum-cloud-model	ground::exchange::tests::the_cold_pool_needs_a_clear_calm_night_and_evaporates_after_sunrise	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::the_shared_inverse_closes_moisture_and_respects_both_sides_of_saturation	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::the_shear_keeps_its_history_when_the_wind_veers_and_the_view_changes	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::rolling::tests::rolls_respect_the_surface_and_match_the_unsplit_flow	cpu	workspace	crates/thrum-cloud-model/src/ground/rolling.rs
 thrum-cloud-model	state::air::tests::bounded_history_survives_turns_stops_and_capacity_pressure	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::crossing_wakes_carry_moisture_along_the_combined_path	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::oblique_motion_has_a_continuous_return_flow	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
@@ -3027,9 +3028,11 @@ water-scene	clouds::passage::tests::the_elevated_moist_layer_condenses_across_a_
 water-scene	clouds::passage::tests::the_ice_supply_moves_with_the_mean_wind_while_crystals_fall_through_shear	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_lake_and_hollow_do_not_need_a_fog_timeline	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_land_heating_opens_more_streets_inland_under_the_same_wind	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_launch_camera_uses_the_same_sweep_and_display_phase_in_both_runs	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_other_bank_keeps_solar_time_and_only_extra_humidity_brings_forward_condensation	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_passage_is_unambiguous_and_the_walk_runs_in_real_time	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_same_shower_reaches_only_one_station	cpu	workspace	examples/water/src/clouds/passage/tests.rs
+water-scene	clouds::passage::tests::the_second_launch_crosses_a_drifting_wake_after_the_lead_turns	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_survey_turns_the_camera_and_follows_the_sun_without_moving_the_air	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_tower_changes_phase_without_losing_its_occupied_volume	cpu	workspace	examples/water/src/clouds/passage/tests.rs
 water-scene	clouds::passage::tests::the_two_lighting_references_are_stationary_at_fixed_sun	cpu	workspace	examples/water/src/clouds/passage/tests.rs

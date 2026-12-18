@@ -46,6 +46,8 @@ enum Observer {
     Fixed,
     Trail,
     Across,
+    Follow,
+    Pair,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -91,6 +93,12 @@ impl FromStr for Passage {
             match part {
                 "control" if !control => control = true,
                 "walk" if observer == Observer::Fixed => observer = Observer::Trail,
+                "follow" if observer == Observer::Fixed && event == Event::Crossing => {
+                    observer = Observer::Follow;
+                }
+                "pair" if observer == Observer::Fixed && event == Event::Crossing => {
+                    observer = Observer::Pair;
+                }
                 "solar" if !solar => solar = true,
                 "broken" if matches!(event, Event::Hollow { broken: false }) => {
                     event = Event::Hollow { broken: true };
@@ -253,6 +261,14 @@ impl Passage {
 
     pub(crate) fn across(self) -> bool {
         self.observer == Observer::Across
+    }
+
+    pub(crate) fn following(self) -> bool {
+        matches!(self.observer, Observer::Follow | Observer::Pair)
+    }
+
+    pub(crate) fn paired_launches(self) -> bool {
+        self.observer == Observer::Pair
     }
 
     pub(crate) fn crossing(self) -> bool {
@@ -554,11 +570,15 @@ impl Passage {
     )]
     pub(crate) fn view(self, eye: [f32; 3], elapsed: f64, tick: u64, sky: &mut Sky) {
         let (bearing, pitch, sun, azimuth, hour) = self.lookout();
-        let (pan, tilt) = if self.walking() {
-            let ease = |at: f64, over: f64| {
-                let t = ((elapsed - at) / over).clamp(0.0, 1.0) as f32;
-                t * t * (3.0 - 2.0 * t)
-            };
+        let ease = |at: f64, over: f64| {
+            let t = ((elapsed - at) / over).clamp(0.0, 1.0) as f32;
+            t * t * (3.0 - 2.0 * t)
+        };
+        let (pan, tilt) = if self.paired_launches() {
+            // Look over the bow into the crossing, then astern along the
+            // air trail once the second hull has passed through it.
+            (180. * ease(3.2, 6.4), 0.)
+        } else if self.walking() {
             let turn = ease(3.0, 5.5) - ease(11.0, 6.0);
             if matches!(self.event, Event::Veil { .. } | Event::Winds) {
                 (-80.0 * turn, (78.0 - pitch) * turn)
@@ -590,6 +610,7 @@ impl Passage {
         let fov = match self.event {
             Event::Winds => 78.0,
             Event::Tower => 55.0,
+            Event::Crossing if self.paired_launches() => 60.,
             Event::Crossing | Event::Drift | Event::Mist => 54.0,
             Event::Veil { .. } | Event::Ridge { .. } => 71.0,
             _ => 59.0,

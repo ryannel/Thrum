@@ -199,6 +199,10 @@ const label = s => {
   if (s.view === 'control') return shows[s.event][2];
   if (s.event === 'crossing' && s.view === 'across') return 'Abeam at 1×';
   if (s.event === 'crossing' && s.view === 'still') return 'Abeam · undisturbed';
+  if (s.event === 'crossing' && s.view === 'follow') return 'Under way at 1×';
+  if (s.event === 'crossing' && s.view === 'follow-control') return 'Under way · undisturbed';
+  if (s.event === 'crossing' && s.view === 'pair') return 'Through another wake';
+  if (s.event === 'crossing' && s.view === 'pair-control') return 'Two launches · undisturbed';
   if (s.event === 'drift' && s.view === 'across') return 'Across the wind';
   if (s.event === 'drift' && s.view === 'still') return 'Across the wind · cool, damp air';
   if (s.event === 'hollow' && s.view === 'night') return 'After dark';

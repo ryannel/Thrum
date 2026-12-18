@@ -13,10 +13,33 @@ pub(crate) struct Launch {
     foam: foam::Input,
 }
 
-fn underway() -> Body {
-    let mut launch = Body::new(0, Hull::Craft, [8.8, 21.], 0., std::f64::consts::FRAC_PI_2);
-    launch.velocity = -4.7 * DVec3::Z;
+fn course(id: u32) -> ([f64; 2], f64) {
+    if id == 0 {
+        ([8.8, 21.], 4.7)
+    } else {
+        ([14., 29.], 4.5)
+    }
+}
+
+fn underway(id: u32) -> Body {
+    let (release, speed) = course(id);
+    let mut launch = Body::new(id, Hull::Craft, release, 0., std::f64::consts::FRAC_PI_2);
+    launch.velocity = -speed * DVec3::Z;
     launch
+}
+
+fn helm(launch: &Body, paired: bool, seconds: f64) -> DVec3 {
+    let (_, speed) = course(launch.id);
+    // Steer the lead launch out across the bow of its companion. Apply
+    // the command to the motor. The hull still has to make the turn.
+    let (axis, remaining) = if paired && launch.id == 0 {
+        let q = ((seconds - 1.8) / 3.4).clamp(0., 1.);
+        let (x, z) = (q * std::f64::consts::FRAC_PI_2).sin_cos();
+        (DVec3::new(x, 0., -z), 56. - launch.position.x)
+    } else {
+        (-DVec3::Z, launch.position.z + 21.)
+    };
+    axis * (remaining * 1.1).clamp(0., speed)
 }
 
 fn centre(body: &Body) -> [f64; 3] {
@@ -30,8 +53,13 @@ impl Launch {
         field: Field,
         waves: interaction::Mailbox,
         foam: foam::Input,
+        paired: bool,
     ) -> (Self, Box<dyn thrum_render::contribution::SceneContribution>) {
-        let (craft, draw) = CraftAndFloats::new(vec![underway()], water.optics_bodies());
+        let mut bodies = vec![underway(0)];
+        if paired {
+            bodies.push(underway(1));
+        }
+        let (craft, draw) = CraftAndFloats::new(bodies, water.optics_bodies());
         (
             Self {
                 craft,
@@ -43,37 +71,66 @@ impl Launch {
         )
     }
 
-    pub(crate) fn step(&mut self, tick: u64, dt: f64, lake: &Map) -> AirMotion {
+    // Mount a stabilised camera on the hull. Use the same two simulation
+    // endpoints and the same interpolation as the draw contribution.
+    pub(crate) fn lookout(&self) -> impl Fn(f32) -> [f32; 3] + use<> {
+        let fleet = std::sync::Arc::clone(&self.craft.fleet);
+        move |alpha| {
+            let fleet = fleet.lock().expect("launch");
+            let i = fleet.current.len() - 1;
+            let (last, now) = (&fleet.previous[i], &fleet.current[i]);
+            let t = f64::from(alpha);
+            let position = last.position.lerp(now.position, t);
+            let attitude = last.rotation.slerp(now.rotation, t);
+            let mount = if i == 0 {
+                DVec3::new(-1.30, now.draft() + 1.35, -1.20)
+            } else {
+                DVec3::new(1.35, now.draft() + 1.35, 1.08)
+            };
+            (position + attitude * mount).as_vec3().to_array()
+        }
+    }
+
+    pub(crate) fn step(&mut self, tick: u64, dt: f64, lake: &Map) -> [Option<AirMotion>; 2] {
         let mut fleet = self.craft.fleet.lock().expect("launch");
         fleet.tick = tick;
-        if tick == 0 {
-            fleet.current[0] = underway();
-        }
-        let previous = fleet.current[0];
-        fleet.previous[0] = previous;
-        let launch = &mut fleet.current[0];
-        if tick != 0 {
-            // Ease off before the far bank. Resolve each station against
-            // the incident waves at the simulation clock so matched
-            // controls also work with sparse or absent GPU submissions.
-            launch.propulsion = -DVec3::Z * ((launch.position.z + 21.) * 1.1).clamp(0., 4.7);
-            launch.advance(dt, |_, point| {
-                let xz = [point.x, point.z];
-                let surface = lake
-                    .surface(&self.field, xz, tick as f64 * dt)
-                    .expect("lake crossing");
-                (surface, lake.bed().height(xz))
+        let paired = fleet.current.len() == 2;
+        let mut sweeps = [None; 2];
+        let seconds = tick as f64 * dt;
+        for (i, sweep) in sweeps.iter_mut().enumerate().take(fleet.current.len()) {
+            if tick == 0 {
+                fleet.current[i] = underway(fleet.current[i].id);
+            }
+            let previous = fleet.current[i];
+            fleet.previous[i] = previous;
+            let launch = &mut fleet.current[i];
+            if tick != 0 {
+                // Both arms sample the incident waves at the simulation
+                // clock, independent of GPU submissions or a headless replay.
+                launch.propulsion = helm(launch, paired, seconds);
+                launch.advance(dt, |_, point| {
+                    let xz = [point.x, point.z];
+                    let surface = lake
+                        .surface(&self.field, xz, seconds)
+                        .expect("lake crossing");
+                    (surface, lake.bed().height(xz))
+                });
+            }
+            *sweep = Some(AirMotion {
+                id: u64::from(launch.id),
+                from: centre(&previous),
+                to: centre(launch),
+                // 2.0 × 0.75 m topsides and 1.3 × 1.1 m cabin.
+                radius: ((2.0 * 0.75 + 1.3 * 1.1) / std::f64::consts::PI).sqrt(),
             });
         }
-        self.waves
-            .post_bodies(tick, Some(launch.id), vec![pressure(launch)]);
-        self.foam.post(tick, [foam_hull(launch)]);
-        AirMotion {
-            id: u64::from(launch.id),
-            from: centre(&previous),
-            to: centre(launch),
-            // 2.0 × 0.75 m topsides and 1.3 × 1.1 m cabin.
-            radius: ((2.0 * 0.75 + 1.3 * 1.1) / std::f64::consts::PI).sqrt(),
-        }
+        let bodies = &fleet.current;
+        self.waves.post_bodies(
+            tick,
+            bodies.last().map(|b| b.id),
+            bodies.iter().map(pressure).collect(),
+        );
+        self.foam.post(tick, bodies.iter().map(foam_hull));
+        sweeps
     }
 }

@@ -40,13 +40,14 @@ impl Motion {
             .map(|turn| turn.at(endpoint, step, &self.lake.lock().expect("wind over lake")))
     }
 
-    fn sweep(&mut self, take: Passage, tick: u64, dt: f64) -> Option<AirMotion> {
+    fn sweep(&mut self, take: Passage, tick: u64, dt: f64) -> [Option<AirMotion>; 2] {
         if let Some(boat) = &mut self.launch {
-            return Some(boat.step(tick, dt, &self.lake.lock().expect("launch")));
+            return boat.step(tick, dt, &self.lake.lock().expect("launch"));
         }
-        take.walking().then(|| {
+        let walker = take.walking().then(|| {
             crate::shore::weather_walker(take, tick, &self.lake.lock().expect("lake trail"))
-        })
+        });
+        [walker, None]
     }
 
     fn model(&self, take: Passage) -> Result<GroundConfig, Box<dyn Error>> {
@@ -88,6 +89,13 @@ impl Local {
         })
     }
 
+    pub(super) fn lookout(&self) -> Option<impl Fn(f32) -> [f32; 3] + use<>> {
+        self.motion
+            .launch
+            .as_ref()
+            .map(crate::floating::Launch::lookout)
+    }
+
     pub(super) fn radiation(&self) -> Option<thrum_cloud_model::GroundRadiation> {
         self.motion.meter.as_ref()?.radiation()
     }
@@ -120,7 +128,7 @@ impl Local {
             &self.config.fog,
             tick,
             dt,
-            body,
+            body.into_iter().flatten(),
             self.motion.meter.as_mut(),
         )
     }
@@ -213,6 +221,8 @@ impl Passage {
     pub(super) fn mist_view(self) -> (f32, f32, f32, f32, f32) {
         if self.inlet() {
             let (bearing, pitch) = match (self.across(), self.event) {
+                (_, Event::Crossing) if self.paired_launches() => (-24., -8.),
+                (_, Event::Crossing) if self.following() => (154.00, -9.00),
                 (true, Event::Crossing) => (137., -3.),
                 (true, Event::Drift) => (-3., -4.),
                 _ => (19., -3.),
@@ -347,7 +357,7 @@ impl Passage {
         ground: &Ground,
         tick: u64,
         dt: f64,
-        motion: Option<AirMotion>,
+        motion: impl IntoIterator<Item = AirMotion>,
         meter: Option<&mut Station>,
     ) -> Result<(), WeatherError> {
         let seconds = f64::from(self.start) + tick as f64 * f64::from(self.rate) / 60.;
@@ -356,8 +366,10 @@ impl Passage {
         } else {
             state.step_day(tick, dt, self.elevation(seconds), ground)?;
         }
-        if let Some(body) = motion.filter(|_| !(self.crossing() && self.control)) {
-            state.stir_air(body)?;
+        if !(self.crossing() && self.control) {
+            for body in motion {
+                state.stir_air(body)?;
+            }
         }
         Ok(())
     }
@@ -414,7 +426,7 @@ impl Passage {
                         &model,
                         tick,
                         step.as_secs_f64(),
-                        motion,
+                        motion.into_iter().flatten(),
                         mover.meter.as_mut(),
                     )
                     .expect("local atmosphere");

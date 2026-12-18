@@ -4690,9 +4690,12 @@ and vertical shears. Each component depends on the other two coordinates.
 For live surface air split a
 [Taylor-Green roll](https://www.iist.ac.in/sites/default/files/2025-06/taylor_green.pdf#page=1)
 into two shears in diagonal coordinates. Each depends only on the other
-coordinate. Compose half a step, a full step and a half step. This
-preserves area in each vertical plane. Phase may vary along the third
-axis. Use the filtered wind shear and convective speed fraction for
+coordinate. Alternate seven shears with weights
+`cos(iπ/7) − cos((i+1)π/7)` for `i = 0…6`. The two sets of weights
+each sum to one. The symmetric composition preserves area and limits
+the drift across the bottom and top of the layer. Check both walls
+and the interior against 64 midpoint steps of the coupled flow.
+Phase may vary along the third axis. Use the filtered wind shear and convective speed fraction for
 the strength. These are short displacements of the moisture field.
 
 The broad moisture field turns over more slowly than the detail. For a
@@ -4780,15 +4783,32 @@ of 0.76 m produces 7.3 samples per second and retains about 38.
 Retire the least remaining lifetime first on overflow and count it.
 
 Bound the GPU work by the wet part of the layer and the footprint
-of the wake. An 8 × 8 grid of bit masks excludes distant samples. The
-row and grid use the existing bindings. A disturbed frame uploads the
-same 5,648 byte grid at every quality. An undisturbed one skips it.
+of the wake. Each bit in the 24 × 24 grid marks a kernel whose
+horizontal support disk reaches that tile. Visit set bits in release
+order. Pair the real and reflected heights in one kernel evaluation.
+A disturbed frame uploads the same 13,840 byte grid at every quality.
+The complete uniform uses 13,904 bytes of the portable 16 KiB limit.
+An undisturbed frame writes only the 64 byte header.
 Stop the first time a half step starts outside the disturbance. A
 point inside both steps needs eight traversals of the local mask.
 Even 38 kernels at every near sample would cost over 21 million
 evaluations per traversal in one view. Track the cost of the empty,
 rolling and disturbed layer separately on Metal and portable WebGPU.
 Keep air motion independent of display settings and history resets.
+
+#### Passing through a wake
+
+In `crossing.follow` a stabilised camera rides the launch. In
+`crossing.pair` it rides the second launch and looks back as the first
+turns across its course. Both the headless sightline and the rendered
+camera use the hull pose at the display phase. On each simulation tick
+the six stations on each launch sample the incident lake. The craft
+supply pressure and foam to one water patch and a swept cabin section
+each to the air. The control withholds only the air sweeps. It retains
+both hulls, their pressure waves and the same view. The test checks
+separation, intersection with the older wake in moving air, capacity
+and reset. The hulls do not sample the rendered interaction wake in
+this comparison. Check contact against the final surface separately.
 
 #### Long travel
 

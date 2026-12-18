@@ -856,10 +856,16 @@ fn from_map(
             .interaction_mailbox()
             .ok_or("missing interaction waves")?;
         // One writer owns water contact in each take.
-        if passage.is_some_and(crate::clouds::passage::Passage::crossing) {
+        if let Some(pass) = passage.filter(|p| p.crossing()) {
             (
                 None,
-                Some(crate::floating::Launch::new(&water, field, waves, foam)),
+                Some(crate::floating::Launch::new(
+                    &water,
+                    field,
+                    waves,
+                    foam,
+                    pass.paired_launches(),
+                )),
             )
         } else {
             (
@@ -884,6 +890,10 @@ fn from_map(
         // The fixed camera observes the real shore without a second, invisible
         // walker kicking up waves. The walking view follows the normal trail.
         state.lock().map_err(|_| "shore walk")?.follow(pass);
+        let lookout = launch
+            .as_ref()
+            .filter(|_| pass.following())
+            .map(|(craft, _)| craft.lookout());
         SkyGame::new(panel, initial, |_, sky| {
             sky.temporal_inputs = true;
             sky.exposure_compensation_ev = 0.0;
@@ -891,7 +901,11 @@ fn from_map(
         .with_endpoint_sky(move |endpoint, alpha, sky| {
             let mut walk = *path.lock().expect("walk");
             walk.seconds = pass.elapsed(endpoint.tick, alpha);
-            let eye = walk.camera(site, &bed, &clearance).position;
+            let eye = if let Some(camera) = &lookout {
+                camera(alpha)
+            } else {
+                walk.camera(site, &bed, &clearance).position
+            };
             pass.view(eye, walk.seconds, endpoint.tick, sky);
         })
     } else {

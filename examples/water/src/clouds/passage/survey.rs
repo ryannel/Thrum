@@ -7,7 +7,7 @@ use crate::floating::Landscape;
 pub struct Survey {
     passage: Passage,
     local: Option<super::mist::Local>,
-    eye: Box<dyn Fn(f64) -> [f32; 3]>,
+    eye: Box<dyn Fn(f64, f32) -> [f32; 3]>,
     /// Near landmark, shoulder and far landmark, in local world metres.
     pub landmarks: [[f32; 3]; 3],
 }
@@ -26,7 +26,7 @@ impl Passage {
     }
 
     pub(crate) fn elapsed(self, tick: u64, alpha: f32) -> f64 {
-        if self.walking() {
+        if self.walking() || self.paired_launches() {
             ((tick as f64 + f64::from(alpha) - 1.0) / 60.0).clamp(0., 20.)
         } else {
             0.
@@ -43,13 +43,23 @@ impl Passage {
     )]
     pub fn survey(self) -> Result<Survey, Box<dyn Error>> {
         if let Some(site) = self.site() {
+            let local = self
+                .local_mist()
+                .then(|| super::mist::Local::new(self))
+                .transpose()?;
             return Ok(Survey {
                 passage: self,
-                local: self
-                    .local_mist()
-                    .then(|| super::mist::Local::new(self))
-                    .transpose()?,
-                eye: Box::new(crate::shore::weather_eye(site, self)?),
+                eye: if self.following() {
+                    let camera = local
+                        .as_ref()
+                        .and_then(super::mist::Local::lookout)
+                        .ok_or("missing launch for observer")?;
+                    Box::new(move |_, alpha| camera(alpha))
+                } else {
+                    let eye = crate::shore::weather_eye(site, self)?;
+                    Box::new(move |elapsed, _| eye(elapsed))
+                },
+                local,
                 landmarks: Landscape::weather_landmarks(site),
             });
         }
@@ -63,7 +73,7 @@ impl Passage {
         Ok(Survey {
             passage: self,
             local: None,
-            eye: Box::new(|elapsed| pass::eye(elapsed as f32)),
+            eye: Box::new(|elapsed, _| pass::eye(elapsed as f32)),
             landmarks,
         })
     }
@@ -129,10 +139,12 @@ impl Survey {
     }
 
     /// Camera and Sun at the presentation endpoint and interpolation fraction.
+    /// A launch observer follows the most recent pair of poses. Step
+    /// the survey through this endpoint before sampling a moving hull.
     #[must_use]
     pub fn sky(&self, tick: u64, alpha: f32) -> Sky {
         let elapsed = self.passage.elapsed(tick, alpha);
-        let eye = (self.eye)(elapsed);
+        let eye = (self.eye)(elapsed, alpha);
         let mut sky = Sky {
             temporal_inputs: true,
             exposure_compensation_ev: 0.0,
