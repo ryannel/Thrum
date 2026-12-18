@@ -140,21 +140,9 @@
   - Must Fix 1. Defined the occlusion-only `orm_textures` channel contract across the [`CREATOR` WP7 seam](DESIGN.md#material-occlusion-on-cooked-surfaces-creator-wp7-seam) (with [`CREATOR` WP7](../CREATOR/DESIGN.md#ambient-and-material-occlusion-on-skygame-wp7), [`ATMOSPHERE`](../ATMOSPHERE/DESIGN.md#cooked-surface-material-occlusion-seam) and [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact)): `MeshPlacement::occlusion_texture(name)` accepts ordinary greyscale cooked `*.linear.png` occlusion maps (`R = G = B = ao`), reads `orm.r` as material occlusion, and sets bit 0 of `MaterialRecord.flags[0]` (`(material.flags.x & 1u) != 0u`, preserved by `cooked_hooked_material`), while `material_lighting.wgsl` and `wetness.rs` gate `orm.gb` with `select(orm.gb, vec2(1.0), (material.flags.x & 1u) != 0u)` so surface roughness, metalness, direct Sun and local lights stay unchanged under C08 across dry, wet, secondary, ambient-receiver, hooked and `FoliageBatch` paths. Updated `CREATOR` WP7.1 and WP7.2 to test the flag and prove an ordinary greyscale cooked occlusion map on direct Sun roughness/metalness.
   - Took Suggestion 1 in WP8's design notes (`Bound::draw_counts` and `Bound::meshlets` sum dynamically over visible main-view meshes by actual draw path; `SecondaryCull::admits`, `mesh.secondary`, `Bound::view_path` and `Pipelines::cull_views` filter to `mesh.auxiliary` matching `draw_view`) and Suggestion 2 in `PLAN.md` (registering WP8.1's new `thrum-asset-gpu` unit/integration tests as `cpu` rows in `.config/device-tests.tsv`).
 - 2026-12-15 Planner (design only, from [`CREATOR` design review](../../../.orchestrate/evidence/CREATOR/design-review.md) Suggestion 2): noted in [the `CREATOR` WP7 material-occlusion seam](DESIGN.md#material-occlusion-on-cooked-surfaces-creator-wp7-seam) that `CREATOR` WP7 forwards `MeshPlacement::occlusion` and `occlusion_texture` through `SkinnedPlacement` (`ResidentSkin` and `Pipelines::bind_skins`) alongside rigid placements and `FoliageBatch`es. No `COOKED-DRAW` work package or item changed.
-- 2026-12-18 WP8 built and merged (b5f70e81f); WP8.2's paired cost tripwire is still open.
-  - Verified on Mac Metal and hardware Chrome WebGPU, Auto/Indirect and Direct, on the new
-    `examples/cooked-basin` scene (12 pillars, half single-level `MeshLod` surfaces, a mirror pool
-    and a low Sun). Off-camera placements get no main-view or ambient-receiver draws and no main
-    meshlet cull dispatches: 4, 3 and 8 of 19 placements drawn, 462, 26 and 510 of 1490 triangles.
-    The fixed stills are byte-identical to the `RigidCulling::Bypassed` control. Realtime walks
-    kept valid motion history on every frame across 61–64 crossings, and I inspected them. The
-    extended `cooked_view_gpu` Metal case shows a culled caster shading 2191 pixels on both paths.
-  - Integration with TERRAIN WP5: surface level and visibility come from the shared ground
-    selection, now using the same jitter-margin view volume. A surface member keeps motion history
-    while it stays selected, even when it was off-screen, rather than resetting on any hidden
-    frame. This follows the WP8 contract and TERRAIN's "resume rigid correspondence" rule.
-  - New outside this module: `thrum-app` `SkyGame::with_cooked_scene`, a `cooked` block in Chrome
-    `timing_info`, the `RigidCulling` setting and four `CookedStats` main-view fields.
-  - Not established: the capture-off cost of culling. The quiet window has not opened yet. An
-    unpaired Chrome trial measured 7.10 ms culled against 7.50 ms unculled (median queue completion).
-  - Seen, not changed: a thin light seam inside overlapping Sun shadows, identical in the control.
-  [Evidence](../../../.orchestrate/evidence/COOKED-DRAW/WP8/)
+- 2026-12-18 WP8 merged (b5f70e81f). Verified on Mac Metal and Chrome, Auto/Indirect and Direct:
+  off-camera placements cost no main-view work, stills match the unculled control exactly, walks keep
+  motion history, and an off-screen caster still shades. Surfaces follow TERRAIN WP5's ground selection;
+  a member keeps history while it stays selected. New API: `SkyGame::with_cooked_scene`, `RigidCulling`,
+  four `CookedStats` fields. Not yet established: the quiet capture-off cost tripwire.
+  [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP8/summary.md)
