@@ -659,7 +659,7 @@
     {
       "id": "WP24",
       "name": "Browser games can choose textures for the opened device",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
