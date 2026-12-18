@@ -220,7 +220,7 @@
     {
       "id": "WP8",
       "name": "Static meshes outside the camera cost no main-view work while keeping shadows and reflections",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -241,8 +241,8 @@
           "statement": "Single-level MeshLod surfaces (levels == [(index, 0.0)]) validate at CookedAssets::new and report in CookedStats.mesh_lods while empty levels, nonzero finest errors, non-increasing multi-level errors, foliage indices and duplicate placements still fail with PlacementFault::InvalidLevels. Non-empty mesh_lods are accepted on CookedDrawPath::Auto, Indirect and Direct without disabling secondary mirror culling on Indirect. Ungrouped static MeshPlacements and single-level MeshLods derive world-space view bounds from cooked rest bounds and rigid transforms independently of casts_shadows, test visibility against the deterministic unjittered_view_proj clip volume with conservative sub-pixel Halton jitter side-plane margins (constant across all 32 Halton phases), mark off-camera placements invisible in main-view statistics (submitted_rigid_meshes, culled_rigid_meshes and submitted_rigid_triangles), keep auxiliary state active for Sun casters, mirror secondary views and ray-tracing instances, and retain valid C07 motion history across frustum exit and re-entry whenever topology did not swap. Guard: fast device-free unit and placement tests in thrum-asset-gpu under ./dev check.",
           "check": "rustup run stable cargo nextest run --locked --offline -p thrum-asset-gpu --lib --test it --no-tests=fail -E 'test(/off_camera_static|single_level_lod/)'",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": "mac-metal, b5f70e81f: the check selects 6 tests (draw::main_view off_camera_static_* and single_level_lod_* plus the placement single-level validation case); 6 passed."
         },
         {
           "id": "WP8.2",
@@ -258,16 +258,16 @@
           "statement": "Panning and walking past off-camera shadow-casting and mirror-reflected static structures on mac-metal keeps shadows, reflections and entering edges seamless.",
           "target": "mac-metal",
           "inspect": "On mac-metal, watch the T2 realtime free-exploration walk and camera pan across the Thrum-owned pillar-and-basin scene and inspect full-resolution T2 fixed stills with the structures just off-screen and straddling the screen edge (alongside the unculled control). 1. Seen in motion, does free exploration in every direction read with the solidity and continuity of Horizon Forbidden West, with off-screen structures grounding the space through their shadows and water reflections? 2. While pillars and rocks sit completely outside the camera view, do their Sun shadows across the visible floor and their reflections in the water basin remain intact and steady? 3. As the camera pans and walks so those static meshes enter and leave every screen edge under temporal reconstruction, do silhouettes cross the border cleanly without a one-frame pop, edge clipping, ghosting or reactive flash?",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP8/review/mac-auto-walk.mp4, mac-direct-walk.mp4 and mac-auto-sheet.png (lossless T2 realtime walks, b5f70e81f) beside the fixed stills in .orchestrate/evidence/COOKED-DRAW/WP8/mac/*/fixed: off-screen pillars keep unbroken shadows across the floor and stay reflected in the pool; entering edges show no pop, gap or flicker at the 64 crossings; stills byte-identical to the unculled control."
         },
         {
           "id": "WP8.4",
           "statement": "Panning and walking past off-camera shadow-casting and mirror-reflected static structures on chrome-webgpu keeps shadows, reflections and entering edges seamless.",
           "target": "chrome-webgpu",
           "inspect": "On chrome-webgpu, watch the T2 realtime free-exploration walk and camera pan across the Thrum-owned pillar-and-basin scene and inspect full-resolution T2 fixed stills with the structures just off-screen and straddling the screen edge (alongside the unculled control). 1. Seen in motion, does free exploration in every direction read with the solidity and continuity of Horizon Forbidden West, with off-screen structures grounding the space through their shadows and water reflections? 2. While pillars and rocks sit completely outside the camera view, do their Sun shadows across the visible floor and their reflections in the water basin remain intact and steady? 3. As the camera pans and walks so those static meshes enter and leave every screen edge under temporal reconstruction, do silhouettes cross the border cleanly without a one-frame pop, edge clipping, ghosting or reactive flash?",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/COOKED-DRAW/WP8/review/chrome-auto-walk.mp4, chrome-direct-walk.mp4 and chrome-auto-sheet.png (lossless hardware Chrome WebGPU T2 realtime walks, b5f70e81f) beside the fixed stills in .orchestrate/evidence/COOKED-DRAW/WP8/chrome/fixed: shadows and reflections of off-screen structures stay continuous; entering edges show no pop or flicker across 61 crossings; stills byte-identical to the unculled control."
         }
       ],
       "failed_reviews": 0,
