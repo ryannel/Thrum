@@ -211,6 +211,9 @@ pub struct Host<W: World, Codec> {
     staging: FutureInputWindow<W::Action>,
     axes: [[f32; 3]; SLOTS],
     neutral: u8,
+    /// Seats a returning connection took over from a link not yet seen closed, with the
+    /// taking connection's epoch; the older link is released at the end of the receive pass.
+    superseded: [Option<u64>; SLOTS],
     sets: VecDeque<StoredSet>,
     spare: Vec<Vec<u8>>,
     packet: Vec<u8>,
@@ -296,6 +299,7 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             staging,
             axes: [[0.0; 3]; SLOTS],
             neutral: 0,
+            superseded: [None; SLOTS],
             sets: VecDeque::with_capacity(usize::from(settings.backlog)),
             spare: Vec::new(),
             packet: Vec::with_capacity(RELIABLE_LIMIT),
@@ -739,6 +743,9 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
     fn receive(&mut self, now: u64) {
         let mut peers = std::mem::take(&mut self.peers);
         for peer in &mut peers {
+            if self.release_superseded(peer, now) {
+                continue;
+            }
             if self.observe_close(peer) {
                 self.detach(peer, false);
                 peer.deadline = now;
@@ -772,8 +779,26 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
                 }
             }
         }
+        for peer in &mut peers {
+            self.release_superseded(peer, now);
+        }
+        self.superseded = [None; SLOTS];
         peers.retain(|peer| peer.deadline > now);
         self.peers = peers;
+    }
+
+    /// Close an older link whose seat a returning connection with the seat's token took.
+    /// The seat already moved to the returning connection, so it is not touched here.
+    fn release_superseded(&mut self, peer: &mut Peer<W::Action>, now: u64) -> bool {
+        let Some(slot) = peer.slot else { return false };
+        if self.superseded[slot].is_none_or(|epoch| epoch == peer.connection.epoch) {
+            return false;
+        }
+        peer.slot = None;
+        peer.close(wire::TIMEOUT_CLOSE);
+        peer.deadline = now;
+        self.observe_removal(peer);
+        true
     }
 
     fn observe_close(&mut self, peer: &Peer<W::Action>) -> bool {
@@ -879,6 +904,25 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             peer.terminal(Some(reason as u8), now, self.settings);
             return Some(());
         }
+        // The seat's own token on a new connection while the old link still looks present
+        // (a reloaded page, a restarted app): that link is gone, so the seat steps away now
+        // and this connection returns to it, rather than waiting out the old link's timeout.
+        let taken_over = token.and_then(|token| {
+            self.owners[..self.player_limit]
+                .iter()
+                .position(|owner| matches!(owner, Slot::Present(held) if *held == token))
+        });
+        if let Some(slot) = taken_over {
+            let bit = 1 << slot;
+            self.neutral |= bit;
+            self.events.away |= bit;
+            self.events.back &= !bit;
+            self.owners[slot] = Slot::Away {
+                token: token.expect("matched a token"),
+                until: self.world.tick() + 1 + u64::from(self.settings.grace),
+                returning: false,
+            };
+        }
         let returning = self.owners.iter().enumerate().position(|(slot, owner)| {
             matches!(*owner, Slot::Away { token: credential, returning: false, until }
                 if Some(credential) == token && self.world.tick() < until && (self.roster.away | self.events.away) & (1 << slot) != 0)
@@ -915,6 +959,9 @@ impl<W: World, Codec: ActionWire<W::Action>> Host<W, Codec> {
             id: self.id,
             epoch: self.epoch,
         };
+        if taken_over == Some(slot) {
+            self.superseded[slot] = Some(self.epoch);
+        }
         self.baseline(peer, now);
         Some(())
     }

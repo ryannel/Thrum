@@ -176,3 +176,46 @@ fn drive(game: &mut Match, tick: u64) {
         }
     }
 }
+
+#[test]
+fn a_returning_token_takes_its_seat_from_a_link_the_host_still_sees_open() {
+    let settings = Settings {
+        grace: 42,
+        held_expiry: 30,
+        ..Settings::default()
+    };
+    let mut game = Match::with_settings(local(), 2, None, false, settings);
+    game.ready();
+    drive(&mut game, 34);
+    let slot = game.clients[1].slot().expect("joined slot");
+    let bit = 1 << slot;
+    let token = game.clients[1].token().expect("issued token");
+    assert!(game.host.ready(slot));
+    // A reloaded page: the old link has not closed as far as the host can tell.
+    game.add_token(Rule::Add, PROTOCOL, Some(token));
+    drive(&mut game, 80);
+    assert_eq!(game.clients[2].slot(), Some(slot));
+    assert!(game.clients[2].token() == Some(token));
+    assert!(game.host.ready(slot));
+    assert_eq!(game.host.roster().away, 0);
+    assert!(matches!(
+        game.clients[1].state(),
+        ClientState::Closed(CloseReason::Peer(_))
+    ));
+    let authority = game.host.world().roster_log();
+    let away = authority
+        .iter()
+        .find(|row| row.events.away & bit != 0)
+        .expect("the seat stepped away");
+    let back = authority
+        .iter()
+        .find(|row| row.events.back & bit != 0)
+        .expect("the seat came back");
+    assert!(back.tick >= away.tick);
+    assert_eq!(away.heroes[slot], back.heroes[slot]);
+    assert!(authority.iter().all(|row| row.events.left & bit == 0));
+    println!(
+        "token returned to seat {slot}: away at {}, back at {}",
+        away.tick, back.tick
+    );
+}
