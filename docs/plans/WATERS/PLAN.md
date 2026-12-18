@@ -8,7 +8,14 @@
 Use [Water in play](DESIGN.md#water-in-play-16-december-2026) and
 [the scene controls](../../../examples/water/README.md#walks-and-the-dock).
 
-1. Review WP41 first. Preserve every dependent module and disposition.
+1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
+   Begin the [waterline comparison](../CLOUDS/PLAN.md#next-session-on-water-air-and-light)
+   with the original speed and pressure footprint. In a Metal development
+   run of `crossing.pair.solar` the median height on the centreline 7 cm
+   behind the lead transom was 0.77 m below lake level between 5 and 7.5 s.
+   The interaction term accounts for nearly all of it. The hull followed
+   the incident waves. Measure the travelling trough separately from the
+   static displacement before feeding an answer back to the hull.
 2. Compare tap flight and drain stops at several heights on both devices.
    Check asymmetric flooding through bottom contact, exposed ports, wake, moving
    reflection and submerged pilings during a slow pan.
@@ -161,7 +168,7 @@ Apply the [candidate and stop rule](DESIGN.md#gale-crests-and-whitewater-wp30) b
 
 ## WP41 A water cost tripwire that trips is answered by what its builder found, and never by the script
 
-This check can be reviewed independently of WP36. Content Loop, Game SDK, Terrain,
+The [review](RECORD.json) passed independently of WP36. Content Loop, Game SDK, Terrain,
 Vegetation and Platform Runtime Web use WP41 as their dependency. WP37.1 uses the same
 command line.
 [Design](DESIGN.md#a-cost-tripwire-that-trips-is-answered-by-the-builder-not-by-the-script-wp41)

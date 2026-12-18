@@ -15,7 +15,9 @@ extend the island checks. The two sources of evidence are independent of any out
   receipts from the same clock, including dry, limited and disabled bands.
 - WP17 needs an eye-height inspection of the moving stock, reflected banks, bed light and
   partly immersed rocks both stationary and through a pan. Inspect a full flood and recession
-  from the Alder bank. Repeat under a cloud shadow and compare the refracted rock contours
+  from the Alder bank. Use this as the river check for the [waterline
+  comparison](../CLOUDS/PLAN.md#next-session-on-water-air-and-light).
+  Repeat under a cloud shadow and compare the refracted rock contours
   and glints against the clear pass with identical flow. Compare the surface integral of the columns with admitted and delivered
   volume at intermediate gauges. Follow a wading crossing with and without contact.
 - WP18 has both surveys, a CPU guard and a paired Metal recorder. Run the entire
