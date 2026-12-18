@@ -573,7 +573,7 @@ fn warmup_checkpoint<G: Game>(
     // Under heavy machine load, content can become resident late in the wall-time
     // warmup and restart the view's history. A take may ask for this many steady
     // history frames before the still, whatever the wall time.
-    let steady_history = match std::env::var("THRUM_CAPTURE_SETTLE_HISTORY") {
+    let steady_history = match crate::content::launch_value("THRUM_CAPTURE_SETTLE_HISTORY") {
         Ok(frames) => frames
             .parse::<u64>()
             .map_err(|_| "THRUM_CAPTURE_SETTLE_HISTORY must be a frame count".to_owned())?,
