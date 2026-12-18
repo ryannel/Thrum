@@ -406,7 +406,35 @@
     },
     "WP5": {
       "definitions": "575391fce70e3ecd968de6f8e3ff65c6b5459ac0a8603ebb5bfb3fdbcd09ed26",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "0730d54948f5e08dd945d6f420cb8ee940e46e4d",
+          "review": ".orchestrate/evidence/TERRAIN/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass"
+          },
+          "summary": "PASS. The cooked draw now chooses each tile's level and neighbour stitch through one immutable `GroundSelection`, publishes it only on a submitted frame, and the device-free `GroundReader` answers point and footprint queries on exactly the faces that selection names. I confirmed this on Metal with my own probe, which drove the real cooked draw: the triangles it submitted matched the published selection on every view, including restitched neighbours. Dense independent scans found no disagreement. The findings below are all Suggestions. The weakest is that the item's \"invariant gameplay samples\" are computed by the test's own function, which proves nothing. Independence holds anyway, because of how the code is built.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 189592,
+            "cached": 12362285,
+            "output": 53374,
+            "cost_usd": 5.055985,
+            "turns": 1
+          },
+          "at": "2026-12-18T13:27:15Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "A capability for the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one)",
@@ -442,6 +470,13 @@
           "cost_usd": 8.771843,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "0730d54948f5e08dd945d6f420cb8ee940e46e4d",
+        "review": ".orchestrate/evidence/TERRAIN/WP5-review.md",
+        "checked": "6847e9555054225f020a007802471ede017810e4",
+        "at": "2026-12-18T13:27:15Z"
       }
     }
   },

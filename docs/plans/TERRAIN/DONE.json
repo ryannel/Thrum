@@ -147,7 +147,7 @@
     {
       "id": "WP5",
       "name": "A client can locate the triangles drawn across a tile edge",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -169,7 +169,9 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP5/faces.log",
-          "check": "python3 .orchestrate/evidence/TERRAIN/WP5/verify.py faces"
+          "check": "python3 .orchestrate/evidence/TERRAIN/WP5/verify.py faces",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TERRAIN/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -177,7 +179,9 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP5/pages.log",
-          "check": "python3 .orchestrate/evidence/TERRAIN/WP5/verify.py pages"
+          "check": "python3 .orchestrate/evidence/TERRAIN/WP5/verify.py pages",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TERRAIN/WP5-review.md"
         },
         {
           "id": "WP5.3",
@@ -186,8 +190,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/TERRAIN/WP5/README.md",
           "ask": "Do the trial draw and footprint clients use the same final connectivity, positions and page lifetime as WP1, including a neighbour restitched without changing its level?",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/TERRAIN/WP5-review.md"
         }
       ],
       "failed_reviews": 0,
