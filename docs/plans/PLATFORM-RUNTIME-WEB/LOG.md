@@ -88,3 +88,15 @@
   public API over it is not planned yet and needs its planner. WP2 and WP3 are unchanged. Not taken as scope:
   the WP2 review's suggestions (the check's undelivered-submission gap, samples dropped behind a delayed
   report, the native eviction preference). Its fourth, the unexplained `Repeated` refusals, is in WP3's trace.
+
+- 2026-12-18 WP3 built. Verified in Chrome 159 (Apple `metal-3`) with matched traces: with no Sun casters every
+  submission was refused `Inverted` on the first Sun pass, because a pass that only clears writes no valid timestamp
+  pair on Apple Metal. The Sun recorder now records such a pass as *cleared* with no queries, and validation accepts
+  it only in place of an expected Sun layer. Every case then fed fresh GPU costs to the governor (WP3.1-WP3.3). The
+  admission trace names the refused pass and records governor observations. Detail: the evidence folder's WP3 handoff.
+- 2026-12-18 WP3 design conflict: DESIGN.md says a clear-only timed pass "still owes its pair". Hardware contradicts
+  it; a planner should amend the rule. Probable, not verified: a GPU-culled caster draw culled to zero keeps its pair.
+  The change is in `synthetic.rs::shadow`, which calls ATMOSPHERE's `shadow.rs`; `shadow.rs` is unchanged.
+- 2026-12-18 WP3.3 documented exclusion: Chrome's 65,536 ns timestamp quantum can put a batch's first pass on the
+  previous submission's last counter. The engine refuses it as `Repeated`, with no governor credit. Probable: WP2's
+  duplicate. The check admits at most 2% of these. Verified: one such refusal in the passing run at 52d4f0384.

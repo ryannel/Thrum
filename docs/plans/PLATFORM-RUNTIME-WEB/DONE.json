@@ -73,16 +73,16 @@
           "statement": "The engine reproducer identifies where GPU feedback first disappears with zero casters and demonstrates why the repair restores it. Record: matched Chrome traces before and after.",
           "ask": "Do the traces and production path explain the first lost sample by submission, distinguish an omitted pass from an empty draw and preserve WP2\u2019s bounded slot reuse without forcing shadow work?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/WP3.1-analysis.md: matched Chrome 159 headless traces (apple metal-3, timestamps on, governor on, profiler off) at c7ff834b4, before = recorder hunk reverted (.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/repro/before.patch), in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/matched/{before,after}.json, summarised in matched/analysis.json. Before: first lost sample is submission 261 (first zero-caster submission), refused Inverted on 'synthetic Sun shadow near' with its raw pair; all 90 zero-caster submissions refused, 0 governor observations. After: 629/629 measured, 0 refusals, zero case 0 timed + 20 cleared Sun passes. Omitted-pass host measured in both runs (no Sun pass in graph or cleared list). WP2 slots and <=3 stored reports unchanged; no draws or queries added."
         },
         {
           "id": "WP3.2",
           "statement": "Valid populated, clear-only and omitted shadow layouts yield the measured remaining work across a layout change with delayed collection. Missing required pairs, duplicates and stale generations cannot supply GPU feedback. Guard: small CPU regression in the render library.",
           "check": "sh -c 'cargo test --locked -p thrum-render --lib shadow_timing_feedback -- --list | grep \"shadow_timing_feedback.*: test\" && cargo test --locked -p thrum-render --lib shadow_timing_feedback'",
           "target": "stand_in:chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/wp3.2-tests.txt: the check command at c7ff834b4 lists and passes 4 shadow_timing_feedback tests (populated/clear-only/omitted sums, layout change with delayed collection, missing/duplicated/misplaced pairs, stale-generation cleared pass)."
         },
         {
           "id": "WP3.3",
@@ -90,8 +90,8 @@
           "check": "python3 .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/check.py",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP3/proof/summary.json (run: proof/run.json): check.py passed at c7ff834b4 (clean tree), Chrome 159 headless, apple metal-3, timestamp-query. Every steady case (full, partial, zero, restored, shade, unshaded, omitted) had 43-45 fresh admitted Gpu governor observations per half from distinct submissions; submitted = published = observed for both hosts, 0 refusals, 0 layout refusals, each observation equal to its own submission's validated sum; a previous-case report was in flight at every case change including into and out of shade."
         }
       ],
       "failed_reviews": 0,

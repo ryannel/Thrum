@@ -104,7 +104,7 @@ impl SceneSource<SourceTick> for ProofSource {
                     self.case.placement
                 };
                 if on {
-                    let slot = slot as u32;
+                    let slot = u32::try_from(slot).expect("four proof slots");
                     sink.push(slot, 1, u128::from(slot) + 1, position.map(f64::from), 1);
                 }
             }
@@ -150,7 +150,8 @@ fn proof_scene(sun_shadows: bool) -> Result<SyntheticScene, JsValue> {
         .iter()
         .enumerate()
         .map(|(slot, (position, scale))| {
-            let mut record = InstanceRecord::identity(slot as u32, 1);
+            let mut record =
+                InstanceRecord::identity(u32::try_from(slot).expect("four proof slots"), 1);
             for axis in 0..3 {
                 record.current[axis][axis] = scale[axis];
                 record.normal[axis][axis] = scale[axis].recip();
@@ -437,7 +438,7 @@ async fn proof_host(
     Ok(host)
 }
 
-fn host_json(host: &mut FrameHost<StillWorld, ProofSource>, governed: bool, run: Run) -> Value {
+fn host_json(host: &mut FrameHost<StillWorld, ProofSource>, governed: bool, run: &Run) -> Value {
     let (events, dropped) = host.take_admission_trace().unwrap_or_default();
     json!({
         "governed": governed,
@@ -489,11 +490,12 @@ pub async fn run_shadow_feedback_proof(
             continue;
         }
         let understory = Rc::new(Cell::new(true));
-        let mut host = proof_host(&capabilities, &queue, sun_shadows, understory.clone()).await?;
+        let mut host =
+            proof_host(&capabilities, &queue, sun_shadows, Rc::clone(&understory)).await?;
         let governed = host.enable_governor(display);
         host.trace_admission(40_000);
         let run = run_cases(&mut host, &device, &understory, &cases, frames).await?;
-        let mut record = host_json(&mut host, governed, run);
+        let mut record = host_json(&mut host, governed, &run);
         record["sun_shadows"] = json!(sun_shadows);
         record["cases"] = json!(cases);
         hosts.push(record);
