@@ -27,6 +27,8 @@ fn ambient_contact(input: VertexOutput) -> f32 {
         }
     }
     if weight_sum > 1e-4 { return clamp(sum / weight_sum, 0.0, 1.0); }
+    // Screen-space occlusion keeps its retained behaviour: a pixel with no tap on its surface is open.
+    if !AMBIENT_TRACED { return 1.0; }
     // No bilinear tap lies on this surface. That happens along silhouettes and
     // contacts at a reduced extent, where the nearest samples are the occluder's.
     // Take the closest-depth tap of the 4x4 neighbourhood instead of reporting

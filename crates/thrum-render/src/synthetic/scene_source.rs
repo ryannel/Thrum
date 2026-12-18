@@ -490,7 +490,8 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
             )
         };
         format!(
-            "{source}\nconst AMBIENT_SHADOWED_AIR: bool = {air_shadow};\n{transmission}\n{closure}{}{}{}{}",
+            "{source}\nconst AMBIENT_SHADOWED_AIR: bool = {air_shadow};\nconst AMBIENT_TRACED: bool = {};\n{transmission}\n{closure}{}{}{}{}",
+            variant.occlusion == Some(AmbientOcclusionMethod::Traced),
             wgsl!("synthetic/forward/ambient_output.wgsl"),
             wgsl!("synthetic/raytrace/ambient_common.wgsl"),
             wgsl!("synthetic/raytrace/ambient_forward.wgsl"),
