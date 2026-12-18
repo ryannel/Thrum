@@ -385,6 +385,18 @@ player, which rules write and each machine saves for its own player alone. Defin
 
 Proposed: the planner chose the name, to say whose a save is.
 
+### Profile choice
+
+The ordered texture and volume profiles one device generation's loader can sample,
+worked out once from the device's enabled features and the game's preferences (`thrum_asset::ProfileChoice`).
+The download choice and the loader read the same value, and a fetch made for another device generation is refused.
+Not the game SDK's player [profile](#profile). Defined in
+[CONTENT-LOOP's design](CONTENT-LOOP/DESIGN.md#browser-texture-selection-wp24).
+
+- **Source** — the builder's term; the cooker's profiles are its "texture profiles".
+
+Proposed: the CONTENT-LOOP WP24 builder chose it, to name the one value both download and residency use.
+
 ### Extension map
 
 The part of [the game SDK's design](GAME-SDK/DESIGN.md#the-extension-map) that says how each feature the SDK

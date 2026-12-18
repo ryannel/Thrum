@@ -166,6 +166,9 @@ thrum-asset	remote::tests::generations_never_go_backwards_within_an_epoch	cpu	wo
 thrum-asset	remote::tests::head_statuses_are_classified	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
 thrum-asset	remote::tests::tampered_bytes_are_refused_and_the_resident_generation_stays	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
 thrum-asset	remote::tests::urls_are_built_from_a_checked_origin	cpu	workspace	crates/thrum-asset/src/remote/tests.rs
+thrum-asset	remote::tests::choice::profile_choice_fetched_hashes_agree_with_resolution_on_a_mixed_manifest	cpu	workspace	crates/thrum-asset/src/remote/tests/choice.rs
+thrum-asset	remote::tests::choice::profile_choice_orders_enabled_formats_and_explicit_preferences	cpu	workspace	crates/thrum-asset/src/remote/tests/choice.rs
+thrum-asset	remote::tests::choice::profile_choice_replacement_re_resolves_at_unchanged_head	cpu	workspace	crates/thrum-asset/src/remote/tests/choice.rs
 thrum-asset-gpu	draw::foliage::impostor::tests::impostor_uniform_layout_matches_wgsl	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage/impostor.rs
 thrum-asset-gpu	draw::foliage::tests::caster_runs_keep_only_instances_reaching_the_cascade	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
 thrum-asset-gpu	draw::foliage::tests::independently_seeded_roots_retain_distinct_phases	cpu	workspace	crates/thrum-asset-gpu/src/draw/foliage.rs
@@ -263,6 +266,11 @@ thrum-asset-gpu::it	wgsl_records::changed_record_layout_is_refused	cpu	feature:t
 thrum-asset-gpu::it	wgsl_records::changed_renderer_material_layout_is_refused	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/wgsl_records.rs
 thrum-asset-gpu::it	wgsl_records::every_owned_bound_record_has_a_pod_layout	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/wgsl_records.rs
 thrum-asset-gpu::it	wgsl_records::material_upload_matches_the_renderers_actual_declaration	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/wgsl_records.rs
+thrum-asset-gpu::it	texture_profiles::errors::texture_profiles_errors_name_the_missing_product_from_a_local_store	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/errors.rs
+thrum-asset-gpu::it	texture_profiles::errors::texture_profiles_errors_name_the_missing_product_from_a_remote_feed	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/errors.rs
+thrum-asset-gpu::it	texture_profiles::errors::texture_profiles_errors_refuse_a_compressed_only_texture_on_a_portable_device	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/errors.rs
+thrum-asset-gpu::it	texture_profiles::recovery::texture_profiles_recovery_replaces_variants_at_a_fixed_head	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/recovery.rs
+thrum-asset-gpu::it	texture_profiles::selection::texture_profiles_selection_binds_the_fetched_variant_for_every_offer	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/selection.rs
 thrum-asset::dev_server_wasm	loads_a_publication_then_long_polls_the_next_one	cpu	target:wasm32-unknown-unknown	crates/thrum-asset/tests/dev_server_wasm.rs
 thrum-asset::error_types	browser::fetch_and_body_failures_preserve_the_original_javascript_value	cpu	target:wasm32-unknown-unknown	crates/thrum-asset/tests/error_types/browser.rs
 thrum-asset::error_types	io_refusal_retains_its_source	cpu	workspace	crates/thrum-asset/tests/error_types.rs
@@ -1972,6 +1980,7 @@ thrum-render::culling_selection	capability_record_selects_the_prepared_path	devi
 thrum-render::culling_temporal	culled_modes_equal_direct_over_full_temporal_cycle	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/culling_temporal.rs
 thrum-render::device_fault	metal_watch_records_validation_and_loss_and_a_fresh_generation_submits	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/device_fault.rs
 thrum-render::device_recipe	native_portable_and_restricted_devices_on_metal	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/device_recipe.rs
+thrum-render::device_recipe	texture_compression_option_on_metal_and_one_clean_retry	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/device_recipe.rs
 thrum-render::driven_world_observer	frame_host_samples_the_driver_at_each_display_target	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/driven_world_observer.rs
 thrum-render::dynamic_scale	drawn_rectangle_protects_reconstruction_inputs_and_motion	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/dynamic_scale.rs
 thrum-render::dynamic_scale	scale_steps_create_no_gpu_objects	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/dynamic_scale.rs
@@ -3645,6 +3654,8 @@ thrum-cook::it	leg_geometry::empty_rig_has_no_root	cpu	workspace	crates/thrum-co
 thrum-render	synthetic::preparation::light_group_binding::collision_names_both_owners	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
 thrum-render	synthetic::preparation::light_group_binding::layout_and_shaders_match_table	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
 thrum-render	synthetic::preparation::light_group_binding::view_volume_with_all_providers_stays_within_webgpu_texture_limit	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/preparation/light_group_binding.rs
+thrum-render	capabilities::device::tests::texture_compression_request_bits_for_every_offer_and_option	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/device/tests.rs
+thrum-render	capabilities::device::tests::texture_compression_restrictions_apply_after_the_offer	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/capabilities/device/tests.rs
 thrum-npc::it	pass_order::standard_order_lists_all_nine_passes_with_needs_and_reasons	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
 thrum-npc::it	pass_order::standard_order_and_valid_subsets_are_accepted	cpu	workspace	crates/thrum-npc/tests/pass_order.rs
 thrum-npc::it	pass_order::every_swapped_neighbouring_pair_is_refused_unless_marked_on_purpose	cpu	workspace	crates/thrum-npc/tests/pass_order.rs

@@ -166,8 +166,8 @@ fn texture_profiles_recovery_replaces_variants_at_a_fixed_head() {
     assert_refused(&mut running, Some(1), 4);
     let bc = choice(&bc_device, None);
     assert_eq!(bc.textures(), [Bc, Portable]);
-    assert!(feed.publish(fetch_for(&mut client, &bc)));
-    assert!(!feed.publish(late), "the late generation 1 response is refused");
+    assert!(feed.try_publish(fetch_for(&mut client, &bc)));
+    assert!(!feed.try_publish(late), "the late generation 1 response is refused");
     restage(&mut running, 2, head.generation, fresh_upload(&gpu, &fixture, true, ASTC));
     drawn.assert(&running, 2, Bc);
 
@@ -177,7 +177,7 @@ fn texture_profiles_recovery_replaces_variants_at_a_fixed_head() {
     let candidate =
         pollster::block_on(inputs.prepare(&abandoned.capabilities, &abandoned.queue, None))
             .expect("abandoned candidate");
-    assert!(feed.publish(fetch_for(&mut client, &choice(&abandoned, None))));
+    assert!(feed.try_publish(fetch_for(&mut client, &choice(&abandoned, None))));
     drop(candidate);
     running.frames(4);
     assert_eq!(running.stats().refused_choices.last(), Some(&Some(3)));
@@ -207,5 +207,5 @@ fn texture_profiles_recovery_replaces_variants_at_a_fixed_head() {
 }
 
 fn publish(feed: &RemoteFeed, generation: RemoteGeneration) {
-    assert!(feed.publish(generation));
+    assert!(feed.try_publish(generation));
 }

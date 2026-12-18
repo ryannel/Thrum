@@ -27,6 +27,10 @@ pub use nav_store::{CookedNavStore, fetch_cooked_nav_store};
 mod sprites;
 #[cfg(feature = "proving")]
 mod submitted_capture;
+#[cfg(feature = "proving")]
+mod texture_profile_probe;
+#[cfg(feature = "proving")]
+pub use texture_profile_probe::qualify_texture_profiles;
 
 use std::{
     cell::RefCell,

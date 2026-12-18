@@ -162,8 +162,14 @@ impl RemoteFeed {
 
     /// Replace the newest generation; the contribution stages it at its next upload. A
     /// generation fetched for an older device generation than the newest one held (a late
-    /// response from before a device replacement) is refused and returns `false`.
-    pub fn publish(&self, generation: RemoteGeneration) -> bool {
+    /// response from before a device replacement) is refused, as [`Self::try_publish`] says.
+    pub fn publish(&self, generation: RemoteGeneration) {
+        self.try_publish(generation);
+    }
+
+    /// [`Self::publish`], returning `false` when the generation was refused because it was
+    /// fetched for an older device generation than the newest one held.
+    pub fn try_publish(&self, generation: RemoteGeneration) -> bool {
         let Ok(mut latest) = self.0.lock() else {
             return false;
         };
@@ -511,6 +517,8 @@ pub struct SwapRecord {
     pub texture_profile: Option<Profile>,
     /// Volume profile drawn.
     pub volume_profile: Option<Profile>,
+    /// Resident format of each placement's base colour, in placement order.
+    pub base_colour_formats: Vec<wgpu::TextureFormat>,
 }
 
 /// Selected cooked-mesh recording mechanism for this device generation.
@@ -2364,6 +2372,11 @@ impl SceneContribution for CookedAssets {
                     upload_frames: pending.frames,
                     texture_profile: set.texture_profile,
                     volume_profile: set.volume_profile,
+                    base_colour_formats: set
+                        .meshes
+                        .iter()
+                        .map(|placed| placed.base_colour.texture.format())
+                        .collect(),
                 });
             }
             if let Some(rows) = &self.config.rows

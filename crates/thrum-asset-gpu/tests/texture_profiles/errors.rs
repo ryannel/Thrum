@@ -96,7 +96,7 @@ impl Fed {
         if let Some(feed) = &self.feed {
             let generation = poll(&mut self.client);
             assert_eq!(generation.head(), head);
-            assert!(feed.publish(generation));
+            assert!(feed.try_publish(generation));
         }
     }
 }
