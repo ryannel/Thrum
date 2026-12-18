@@ -9161,6 +9161,15 @@ wait, with the usual 15-second minimum. A newly owned Mac window allows
 45 seconds after connection. An attachment failure releases that observer
 and leaves its owner alone.
 
+Status can arrive while a leased Mac window is still hidden. Confirm
+the first picture as well. If the window becomes visible but has never
+submitted a frame, the private Mac shell gives its display link one
+second to respond. A callback restarts that interval, including one
+queued for delivery. Hiding the window cancels the interval. After a
+full second of visible silence the shell can reconnect the link once
+on the same view. It keeps the target and requested frame rate. This
+does not wake a display, reopen the window or change a foreground run.
+
 The native host has up to 90 seconds to confirm a new library. Chrome can
 switch editions and then lose the replacement page's confirmation. On
 either platform keep unconfirmed code separate from a known rejection.
