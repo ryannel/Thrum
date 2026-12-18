@@ -1,5 +1,6 @@
-"""Local scheduler drill and partition proof for hourly `gpu-tests` (GATE-TIME WP29), and the
-own bound of each main-branch line: `gpu-tests` and `workspace-tests` (GATE-TIME WP40)."""
+"""Local scheduler drill and partition proof for hourly `gpu-tests` (GATE-TIME WP29), the
+own bound of each main-branch line: `gpu-tests` and `workspace-tests` (GATE-TIME WP40), and the
+GPU slot the device commands take themselves, with no lock on their lines (GATE-TIME WP41)."""
 import importlib.util
 import json
 import os
@@ -45,6 +46,12 @@ def load_orchestrate():
         return module
     except PermissionError:
         return None
+
+
+def slot_wait(command):
+    """The seconds a line's command lets its GPU slot requests wait (GATE-TIME WP41)."""
+    value = command.split("THRUM_GPU_SLOT_WAIT_SECS=", 1)[1].split()[0]
+    return float(value)
 
 
 def git(cwd, *args):
@@ -95,10 +102,21 @@ class GpuTestsScheduleTest(unittest.TestCase):
         # budget for a GPU-only regression, and the complementary CPU partition every four hours.
         self.assertGreater(gpu["every_s"], 0.0)
         self.assertLessEqual(gpu["every_s"], 7200.0)
-        self.assertEqual(gpu["locks"], ["gpu"])
+        # GATE-TIME WP41: the line takes no lock and asks the command to take its own GPU slot,
+        # only around its device pass, with a wait the timeout leaves room for.
+        self.assertEqual(gpu["locks"], [])
         self.assertGreaterEqual(gpu["timeout_s"], 1800.0)
+        self.assertIn("THRUM_GPU_SLOT=take THRUM_GPU_SLOT_WAIT_SECS=", gpu["command"])
         self.assertIn("./dev gpu-tests --workspace", gpu["command"])
         self.assertIn("exit 75", gpu["command"])
+        self.assertLess(slot_wait(gpu["command"]), gpu["timeout_s"])
+
+        self.assertIn("long-tests", checks)
+        long = checks["long-tests"]
+        self.assertEqual(long["locks"], [])
+        self.assertIn("THRUM_GPU_SLOT=take THRUM_GPU_SLOT_WAIT_SECS=", long["command"])
+        self.assertIn("./dev long-tests", long["command"])
+        self.assertLess(slot_wait(long["command"]), long["timeout_s"])
 
         self.assertGreater(cpu["every_s"], 0.0)
         self.assertLessEqual(cpu["every_s"], 14400.0)
@@ -142,13 +160,17 @@ class GpuTestsScheduleTest(unittest.TestCase):
                 "- **Merge:** local",
                 "- **Branch:** main",
                 "- **Shared resources:** gpu: 2",
-                f"- **Main-branch check gpu-tests:** `{gpu_cmd}`; every 1h; lock gpu; timeout 30m",
+                f"- **Main-branch check gpu-tests:** `{gpu_cmd}`; every 1h; timeout 45m",
                 "- **Main-branch check workspace-tests:** `./dev check-all`; every 1h; timeout 60m",
                 "",
             ])
             mock_dev = """#!/usr/bin/env bash
 set -euo pipefail
 if [[ "${1:-}" == "gpu-tests" && "${2:-}" == "--workspace" ]]; then
+  if [[ "${THRUM_GPU_SLOT:-}" != "take" ]]; then
+    echo "gpu-tests: the settings line did not ask for its own GPU slot" >&2
+    exit 1
+  fi
   if [[ "${THRUM_GPU_AVAILABLE:-1}" == "0" ]]; then
     echo "gpu-tests: required GPU device unavailable; withholding pass" >&2
     exit 75
@@ -170,6 +192,7 @@ exit 0
                 "docs/plans/RENDER/DONE.json": json.dumps({"module": "RENDER", "work_packages": []}),
                 "docs/plans/SEA/DONE.json": json.dumps({"module": "SEA", "work_packages": []}),
                 "tools/xtask/src/main.rs": "fn main() {}\n",
+                "tools/xtask/src/gpu_slot.rs": "const SLOT_ENV: &str = \"THRUM_GPU_SLOT\";\n",
                 "dev": mock_dev,
                 "state.txt": "pass\n",
             })

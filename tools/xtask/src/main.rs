@@ -14,6 +14,7 @@ mod check_schedule;
 #[cfg(target_os = "macos")]
 mod cross_target;
 mod device_tests;
+mod gpu_slot;
 mod harness;
 mod load_verdict;
 mod long_build;
@@ -604,11 +605,9 @@ fn feature_test_command(entry: &FeatureTests) -> Command {
 /// A GPU is required: without one the command is unjudged (exit 75). Any failed line fails the
 /// command after the other lines have run. A feature-line case its time limit stopped runs once
 /// more, alone, after every line; stopped again on a busy Mac it leaves the command unjudged
-/// (GATE-TIME WP37). The ignored long tests have no limit and are not run again.
-#[expect(
-    clippy::print_stderr,
-    reason = "the main-branch check's log names each binary listed as not run"
-)]
+/// (GATE-TIME WP37). The ignored long tests have no limit and are not run again. Everything is
+/// built first; run as the main-branch check, each binary or line with a device case then holds a
+/// GPU slot of its own (GATE-TIME WP41).
 fn long_tests(root: &Path) -> Result<u8, Box<dyn Error>> {
     // GATE-TIME WP40: nothing new to judge since the nearest passing ancestor ends here.
     let judged = since_pass::judged(root, since_pass::MainCommand::LongTests);
@@ -622,21 +621,22 @@ fn long_tests(root: &Path) -> Result<u8, Box<dyn Error>> {
                 .map_err(|error| error.to_string())
         },
     );
-    match decision {
-        since_pass::Decision::Nothing(line) => {
-            writeln!(std::io::stdout().lock(), "{line}")?;
-            return Ok(0);
-        }
-        since_pass::Decision::Everything(why) => {
-            writeln!(
-                std::io::stdout().lock(),
-                "long-tests: every listed binary and feature line, because {why}"
-            )?;
-        }
-        since_pass::Decision::Narrowed(_) => {
-            return Err("long-tests never narrows its run".into());
-        }
-    }
+    // GATE-TIME WP41: as the main-branch check it takes its own GPU slot for each device line.
+    gpu_slot::decided(
+        "long-tests",
+        "every listed binary and feature line",
+        decision,
+        || gpu_slot::Slot::from_env(root, true),
+        long_tests_with,
+    )
+}
+
+/// `./dev long-tests` once it runs everything, with its GPU slot.
+#[expect(
+    clippy::print_stderr,
+    reason = "the main-branch check's log names each binary listed as not run"
+)]
+fn long_tests_with(slot: &mut gpu_slot::Slot) -> Result<u8, Box<dyn Error>> {
     require_nextest()?;
     let list = read_main_tier_list()?;
     if let Some(code) =
@@ -644,67 +644,124 @@ fn long_tests(root: &Path) -> Result<u8, Box<dyn Error>> {
     {
         return Ok(code);
     }
-    let mut failed = Vec::new();
     let inventory = device_tests::Inventory::read(Path::new("."))?;
-    long_build::prepare(&list, &inventory, &mut failed)?;
     let junit = Path::new(NEXTEST_STORE).join("main-tier").join("junit.xml");
-    let mut stopped = Vec::new();
-    for (index, entry) in list.features.iter().enumerate() {
-        let cases = entry.device_cases(&inventory);
-        if cases.is_empty() {
-            continue;
-        }
-        match std::fs::remove_file(&junit) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
-            _ => {}
-        }
-        let code = feature_test_command(entry)
-            .args(device_tests::nextest_filter_args(&cases))
-            .status()
-            .map(|status| status.code())
-            .map_err(|error| error.to_string());
-        let report = std::fs::read_to_string(&junit).ok();
-        match feature_line(index, code, report.as_deref(), &cases) {
-            Ok(line) => stopped.extend(line),
-            Err(error) => failed.push(format!(
-                "{} with {} ({error})",
-                entry.package,
-                entry.features.join(",")
-            )),
-        }
-    }
+    let run = long_build::run_lines(
+        &list,
+        &inventory,
+        slot,
+        &mut CargoLongSteps {
+            list: &list,
+            junit: &junit,
+        },
+    )?;
     for binary in &list.not_run {
         eprintln!(
             "not run: {binary}, listed as not run in .config/long-tests.txt with its failure"
         );
     }
-    let mut rerun = load_verdict::NextestRerun {
-        junit,
-        command: |case: &load_verdict::Stopped| {
-            let mut command = feature_test_command(&list.features[case.run]);
-            command.args([
-                "-E",
-                &load_verdict::exact_filter(&case.name),
-                "--test-threads",
-                "1",
-            ]);
-            Ok(command)
-        },
-    };
-    let (verdict, lines) = judge_long_tests(
-        &failed,
-        stopped,
-        &mut rerun,
-        &mut load_verdict::MacProbe::new(),
-    )?;
     let mut out = std::io::stdout().lock();
-    for line in lines {
+    for line in &run.lines {
         writeln!(out, "{line}")?;
     }
-    if !failed.is_empty() {
-        return Err(format!("long tests failed: {}", failed.join(", ")).into());
+    for why in &run.unjudged {
+        writeln!(out, "long-tests unjudged: {why}")?;
     }
-    Ok(verdict.exit_code())
+    if !run.failed.is_empty() {
+        return Err(format!("long tests failed: {}", run.failed.join(", ")).into());
+    }
+    Ok(run.exit_code())
+}
+
+/// The steps of `./dev long-tests` with Cargo and cargo-nextest.
+struct CargoLongSteps<'a> {
+    list: &'a MainTierList,
+    junit: &'a Path,
+}
+
+impl long_build::LongSteps for CargoLongSteps<'_> {
+    fn build(
+        &mut self,
+        list: &MainTierList,
+        inventory: &device_tests::Inventory,
+        failed: &mut Vec<String>,
+    ) -> TaskResult {
+        long_build::prepare(list, inventory, failed)
+    }
+
+    fn binary(
+        &mut self,
+        entry: &LongTestBinary,
+        watch: &gpu_slot::Watch<'_>,
+    ) -> Result<Option<String>, Box<dyn Error>> {
+        let mut command = main_tier_cargo();
+        command.args(long_build::long_test_args(entry));
+        command.args(["--", "--ignored"]);
+        let mut child = gpu_slot::spawn_group(&mut command)?;
+        Ok(match watch.wait(&mut child)? {
+            Ok(status) if status.success() => None,
+            Ok(_) => Some(format!("{} {}", entry.package, entry.binary)),
+            Err(why) => {
+                writeln!(
+                    std::io::stdout().lock(),
+                    "long-tests: {} {}: {why}",
+                    entry.package,
+                    entry.binary
+                )?;
+                None
+            }
+        })
+    }
+
+    fn feature(
+        &mut self,
+        index: usize,
+        entry: &FeatureTests,
+        cases: &[device_tests::TestCase],
+        watch: &gpu_slot::Watch<'_>,
+    ) -> Result<Vec<load_verdict::Stopped>, String> {
+        match std::fs::remove_file(self.junit) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(error.to_string());
+            }
+            _ => {}
+        }
+        let mut command = feature_test_command(entry);
+        command.args(device_tests::nextest_filter_args(cases));
+        let code = gpu_slot::spawn_group(&mut command)
+            .and_then(|mut child| watch.wait(&mut child))
+            .map_err(|error| error.to_string())?
+            .map(|status| status.code());
+        let report = std::fs::read_to_string(self.junit).ok();
+        feature_line(index, code, report.as_deref(), cases)
+    }
+
+    fn judge(
+        &mut self,
+        failed: &[String],
+        stopped: Vec<load_verdict::Stopped>,
+    ) -> Result<(load_verdict::Verdict, Vec<String>), Box<dyn Error>> {
+        let list = self.list;
+        let mut rerun = load_verdict::NextestRerun {
+            junit: self.junit.to_path_buf(),
+            command: |case: &load_verdict::Stopped| {
+                let mut command = feature_test_command(&list.features[case.run]);
+                command.args([
+                    "-E",
+                    &load_verdict::exact_filter(&case.name),
+                    "--test-threads",
+                    "1",
+                ]);
+                Ok(command)
+            },
+        };
+        judge_long_tests(
+            failed,
+            stopped,
+            &mut rerun,
+            &mut load_verdict::MacProbe::new(),
+        )
+    }
 }
 
 /// The `main-tier` profile's limit in `.config/nextest.toml`, which the retry keeps.
@@ -1837,7 +1894,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         && command == "gpu-tests"
     {
         // GATE-TIME WP40: only the whole main-branch run keeps a pass entry and failure record.
-        if matches!(rest, [flag] if flag == "--workspace") {
+        if device_tests::is_main_form(rest) {
             return since_pass::recorded(&root, since_pass::MainCommand::GpuWorkspace, || {
                 device_tests::run_workspace(&root, rest)
             });

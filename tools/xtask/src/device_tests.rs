@@ -990,20 +990,28 @@ impl VariantRun {
     }
 }
 
-fn execute_manifest(
+/// The SDK sprite fixture the ignored sprite case reads, prepared before any device case runs,
+/// with the seconds it took.
+fn prepare_setup(
     root: &Path,
-    store: &Path,
     manifest: &DispatchManifest,
-    workspace_args: Vec<String>,
-) -> Result<Executed, Box<dyn Error>> {
-    let exec_started = Instant::now();
+) -> Result<(Option<PathBuf>, f64), Box<dyn Error>> {
     let setup_started = Instant::now();
     let sprite_output = if manifest.ignored_sdk_sprite.is_empty() {
         None
     } else {
         Some(short::prepare_sdk_sprite_fixture(root)?)
     };
-    let setup_seconds = setup_started.elapsed().as_secs_f64();
+    Ok((sprite_output, setup_started.elapsed().as_secs_f64()))
+}
+
+fn execute_manifest(
+    store: &Path,
+    manifest: &DispatchManifest,
+    workspace_args: Vec<String>,
+    (sprite_output, setup_seconds): (Option<PathBuf>, f64),
+) -> Result<Executed, Box<dyn Error>> {
+    let exec_started = Instant::now();
 
     let mut totals = RunTotals {
         all_ok: true,
@@ -1076,7 +1084,8 @@ fn execute_manifest(
         )?;
     }
 
-    let execution_seconds = exec_started.elapsed().as_secs_f64();
+    // Setup through last assertion, as before the setup moved ahead of the slot (GATE-TIME WP41).
+    let execution_seconds = setup_seconds + exec_started.elapsed().as_secs_f64();
     Ok((totals, runs, setup_seconds, execution_seconds))
 }
 
@@ -1094,7 +1103,7 @@ fn admission_wait_seconds() -> f64 {
 /// `./dev gpu-tests --workspace` as the main-branch check (GATE-TIME WP40): it ends at once,
 /// building nothing, when nothing it runs is reached since its nearest passing ancestor.
 pub(crate) fn run_workspace(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
-    use crate::since_pass::{self, Decision, MainCommand};
+    use crate::since_pass::{self, MainCommand};
     let judged = since_pass::judged(root, MainCommand::GpuWorkspace);
     let decision =
         since_pass::device_decision(MainCommand::GpuWorkspace, &judged, Graph::read, || {
@@ -1102,22 +1111,32 @@ pub(crate) fn run_workspace(root: &Path, args: &[String]) -> Result<u8, Box<dyn 
                 .map(|inventory| since_pass::device_case_packages(&inventory))
                 .map_err(|error| error.to_string())
         });
-    let mut out = std::io::stdout().lock();
-    match decision {
-        Decision::Nothing(line) => {
-            writeln!(out, "{line}")?;
-            return Ok(0);
-        }
-        Decision::Everything(why) => {
-            writeln!(out, "gpu-tests: every workspace device case, because {why}")?;
-        }
-        Decision::Narrowed(_) => return Err("gpu-tests never narrows its run".into()),
-    }
-    drop(out);
-    run(root, args)
+    // GATE-TIME WP41: as the main-branch check it takes its own GPU slot for its device pass.
+    crate::gpu_slot::decided(
+        "gpu-tests",
+        "every workspace device case",
+        decision,
+        || crate::gpu_slot::Slot::from_env(root, true),
+        |slot| run_with(root, args, slot),
+    )
 }
 
+/// Whether `./dev gpu-tests` with `args` is the main-branch check's form, the only one that
+/// keeps a pass entry and may take its own GPU slot (GATE-TIME WP40, WP41).
+pub(crate) fn is_main_form(args: &[String]) -> bool {
+    matches!(args, [flag] if flag == "--workspace")
+}
+
+/// Entry point for `./dev gpu-tests` run by a builder: it takes no GPU slot of its own.
 pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
+    run_with(root, args, &mut crate::gpu_slot::Slot::NotOwn)
+}
+
+fn run_with(
+    root: &Path,
+    args: &[String],
+    slot: &mut crate::gpu_slot::Slot,
+) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
     let options = parse_cli(args)?;
     let graph = Graph::read()?;
@@ -1158,13 +1177,47 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
 
     crate::require_nextest()?;
     let admission_seconds = admission_wait_seconds();
-    let build_started = Instant::now();
-    let args = prebuild_manifest(&manifest, options.workspace.then_some(&inventory))?;
-    let build_seconds = build_started.elapsed().as_secs_f64();
+    // GATE-TIME WP41: everything is built and set up before the device pass asks for a slot.
+    let build = || -> Result<_, Box<dyn Error>> {
+        let build_started = Instant::now();
+        let args = prebuild_manifest(&manifest, options.workspace.then_some(&inventory))?;
+        let build_seconds = build_started.elapsed().as_secs_f64();
+        Ok((args, build_seconds, prepare_setup(root, &manifest)?))
+    };
+    crate::gpu_slot::build_then_device(
+        slot,
+        "the gpu-tests device pass",
+        build,
+        |(args, build_seconds, setup), _watch| {
+            device_pass(
+                root,
+                &graph,
+                &options,
+                &manifest,
+                started,
+                (admission_seconds, build_seconds),
+                args,
+                setup,
+            )
+        },
+    )
+}
 
+/// The device pass of `./dev gpu-tests`: every selected device case, the retries, the verdict
+/// lines and the proof record.
+fn device_pass(
+    root: &Path,
+    graph: &Graph,
+    options: &CliOptions,
+    manifest: &DispatchManifest,
+    started: Instant,
+    (admission_seconds, build_seconds): (f64, f64),
+    args: Vec<String>,
+    setup: (Option<PathBuf>, f64),
+) -> Result<u8, Box<dyn Error>> {
     let store = root.join(NEXTEST_STORE);
     let (mut totals, runs, setup_seconds, execution_seconds) =
-        execute_manifest(root, &store, &manifest, args)?;
+        execute_manifest(&store, manifest, args, setup)?;
     let mut rerun = NextestRerun {
         junit: store.join("gpu-tests").join("junit.xml"),
         command: |case: &Stopped| runs[case.run].alone(&store, case),
@@ -1225,11 +1278,11 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
         };
         proof::write_proof_record(
             root,
-            &graph,
+            graph,
             record_path,
             options.module.as_deref(),
             &options.item_proofs,
-            &manifest,
+            manifest,
             &totals.verdicts,
             timing,
             totals.all_ok,
