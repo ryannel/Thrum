@@ -221,6 +221,11 @@ changes device requirement, or changes the build in which it runs. Classify by w
 does through helpers and subprocesses, not by its name or target. A device case uses one slot even if
 multiple configurations execute it. A CPU conversion lowers the ceiling after
 `python3 scripts/shape_rules.py tighten`. An edit to the stored count cannot raise an earlier low.
+A case cut, one long device case replaced by several that each fit one GPU hold, counts once, as the case it
+replaced, when [the cut list](../../../../.config/device-test-cuts.tsv) records it. The record names the
+binary, the cut case, a done-when item with an `ask` that compares the cases with the cut case, and two or
+more cases, each a registered long device case of a binary in the main-tier list, in no other record; the cut
+case is no longer registered. The guard refuses any other record, and the cases still need their inventory rows.
 Use `python3 scripts/device_tests.py discover tmp/device-inventory` and then
 `python3 scripts/device_tests.py verify tmp/device-inventory` on the Mac to reconcile with the actual
 harnesses when changing a test configuration. The ordinary repository guard checks source anchors

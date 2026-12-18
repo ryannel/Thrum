@@ -216,6 +216,128 @@ class Ratchet(unittest.TestCase):
             self.commit()
             self.assertEqual(self.check(), [])
 
+    # A case cut (GATE-TIME WP50.3): one long device case replaced by several, recorded in the cut list.
+    CUT_ROW = "engine::it\tpublication\tGATE-TIME/WP50.1\t{}"
+    LONG = "ignored:workspace, long:engine:it:release"
+
+    def _long_cases(self, *cases, cut=(), item=None, extra=()):
+        """Long device cases of `engine::it`, plus `extra` (name, requirement, variants), and cut rows."""
+        self.write("crates/engine/tests/it.rs", "\n".join(
+            [f'#[test]\n#[ignore = "long: frames"]\nfn {name}() {{ open_device(); }}' for name in cases]
+            + [f"#[test]\nfn {name}() {{ open_device(); }}" for name, _, _ in extra]))
+        self.write(shapes.device_tests.INVENTORY, "\n".join(
+            [f"engine::it\t{name}\tdevice\t{self.LONG}\tcrates/engine/tests/it.rs" for name in cases]
+            + [f"engine::it\t{name}\t{requirement}\t{variants}\tcrates/engine/tests/it.rs"
+               for name, requirement, variants in extra]))
+        self.write(shapes.device_tests.PATHS, "# no script or doc device paths\n")
+        self.write(".config/long-tests.txt", "engine it release\n")
+        ask = {"id": "WP50.1", "statement": "s", "ask": "Do the cases prove what the cut case proved?"}
+        self.write("docs/plans/GATE-TIME/DONE.json", json.dumps(
+            {"work_packages": [{"id": "WP50", "status": "in_progress", "items": [item or ask]}]}))
+        cuts = shapes.device_tests.CUTS
+        if cut:
+            self.write(cuts, "# fixture cut list\n" + "".join(row + "\n" for row in cut))
+        elif (self.root / cuts).exists():
+            (self.root / cuts).unlink()
+
+    def _register_long_case(self):
+        baseline_path = self.root / shapes.BASELINE
+        previously = json.loads(baseline_path.read_text())
+        # Neither the device rule nor the main-tier list was registered before.
+        del previously["rules"]["device-tests"], previously["rules"]["main-tier"]
+        shapes.save_baseline(baseline_path, previously)
+        self.git("add", ".")
+        self.git("commit", "--amend", "--no-edit", "-q")
+        self._long_cases("publication")
+        self.assertEqual(self.tighten(), [])
+        self.commit()
+        # The landing that cuts a main-tier case raises the `main-tier` rule's version.
+        version, section, remedy = shapes.RULES["main-tier"]
+        raised = patch.dict(shapes.RULES, {"main-tier": (version + 1, section, remedy)})
+        raised.start()
+        self.addCleanup(raised.stop)
+
+    def _cut(self, *cases):
+        return [self.CUT_ROW.format(case) for case in cases]
+
+    def _device_total(self):
+        return sum(shapes.inventory(self.root)[0]["rules"]["device-tests"]["files"].values())
+
+    def _refusal(self, why):
+        refused = "\n".join(self.check())
+        self.assertIn(why, refused)
+        self.assertIn(shapes.device_tests.CUTS, refused)
+
+    def test_case_cut_recorded_counts_as_the_case_it_replaced(self):
+        self._register_long_case()
+        parts = ("publication_ticks_1_to_10", "publication_ticks_11_to_20", "publication_ticks_21_to_30")
+        self._long_cases(*parts, cut=self._cut(*parts))
+        self.assertEqual(self._device_total(), 1)
+        self.assertEqual(self.tighten(), [])
+        self.commit()
+        self.assertEqual(self.check(), [])
+        self.assertEqual(self._device_total(), 1)
+
+    def test_case_cut_unrecorded_counts_each_case_and_is_refused(self):
+        self._register_long_case()
+        parts = ("publication_ticks_1_to_10", "publication_ticks_11_to_20", "publication_ticks_21_to_30")
+        self._long_cases(*parts)
+        self.assertEqual(self._device_total(), 3)
+        self.assertIn("device-tests: total 3 exceeds historical low 1", "\n".join(self.tighten()))
+
+    def test_case_cut_beside_a_new_unrecorded_device_case_is_refused(self):
+        self._register_long_case()
+        parts = ("publication_ticks_1_to_15", "publication_ticks_16_to_30")
+        self._long_cases(*parts, cut=self._cut(*parts), extra=[("new_publication", "device", "workspace")])
+        self.assertIn("device-tests: total 2 exceeds historical low 1", "\n".join(self.tighten()))
+
+    def test_case_cut_refuses_a_case_that_is_not_a_registered_device_case(self):
+        self._register_long_case()
+        parts = ("publication_ticks_1_to_15", "publication_ticks_16_to_30")
+        self._long_cases(*parts, cut=self._cut(*parts, "publication_ticks_31_to_40"))
+        self._refusal("publication_ticks_31_to_40 is not a registered device case of engine::it")
+        # A CPU case is registered but is not a device case either.
+        self._long_cases(*parts, cut=self._cut(*parts, "parse_layout"),
+                         extra=[("parse_layout", "cpu", "workspace")])
+        self._refusal("parse_layout is not a registered device case of engine::it")
+
+    def test_case_cut_refuses_a_case_that_is_not_a_main_tier_long_test(self):
+        self._register_long_case()
+        parts = ("publication_ticks_1_to_15", "publication_ticks_16_to_30")
+        self._long_cases(*parts, cut=self._cut(*parts, "publication_on_merge"),
+                         extra=[("publication_on_merge", "device", "workspace")])
+        self._refusal("publication_on_merge is not a long test of a main-tier binary")
+
+    def test_case_cut_refuses_fewer_than_two_cases(self):
+        self._register_long_case()
+        self._long_cases("publication_ticks_1_to_30", cut=self._cut("publication_ticks_1_to_30"))
+        self._refusal("lists fewer than two cases")
+
+    def test_case_cut_refuses_a_cut_case_that_is_still_registered(self):
+        self._register_long_case()
+        parts = ("publication", "publication_ticks_16_to_30")
+        self._long_cases(*parts, cut=self._cut(*parts))
+        self._refusal("the cut case is still registered in engine::it")
+
+    def test_case_cut_refuses_a_case_in_two_records(self):
+        self._register_long_case()
+        parts = ("publication_ticks_1_to_15", "publication_ticks_16_to_30", "replay_ticks_1_to_30")
+        other = "engine::it\treplay\tGATE-TIME/WP50.1\t{}"
+        self._long_cases(*parts, cut=self._cut(*parts[:2])
+                         + [other.format(parts[2]), other.format(parts[1])])
+        self._refusal("publication_ticks_16_to_30 is in another record too")
+
+    def test_case_cut_refuses_an_item_missing_from_the_plans_or_without_an_ask(self):
+        self._register_long_case()
+        parts = ("publication_ticks_1_to_15", "publication_ticks_16_to_30")
+        self._long_cases(*parts, cut=[f"engine::it\tpublication\tGATE-TIME/WP99.1\t{case}" for case in parts])
+        self._refusal("item GATE-TIME/WP99.1 is in no done-when file under docs/plans")
+        self._long_cases(*parts, cut=[f"engine::it\tpublication\tELSEWHERE/WP50.1\t{case}" for case in parts])
+        self._refusal("item ELSEWHERE/WP50.1 is in no done-when file under docs/plans")
+        self._long_cases(*parts, cut=self._cut(*parts),
+                         item={"id": "WP50.1", "statement": "s", "check": "true"})
+        self._refusal("item GATE-TIME/WP50.1 has no ask")
+
 
 if __name__ == "__main__":
     unittest.main()

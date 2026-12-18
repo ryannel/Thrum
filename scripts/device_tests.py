@@ -20,6 +20,7 @@ from shape_matchers import mask, main_tier_lines, test_targets
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ".config/device-tests.tsv"
 PATHS = ".config/device-test-paths.tsv"
+CUTS = ".config/device-test-cuts.tsv"
 RULE = "device-tests"
 DRAW_BINARY = "v1-game::cooked_assets_gpu"
 DRAW_TESTS = ".config/draw-probe-tests.txt"
@@ -200,6 +201,57 @@ def select(entries, variant, *, device):
     return {key[1:] for key, entry in entries.items() if key[0] == variant and entry[0] == device}
 
 
+def cuts(root, paths, entries):
+    """The case cuts, as {(binary, case): record}, and the refusals of their records.
+
+    A record is the rows of the cut list that share a binary and a cut case. Its cases count
+    as the one device case they replaced; a refused record counts each case.
+    """
+    if CUTS not in paths:
+        return {}, []
+    records, errors = {}, []
+    for line, (binary, cut, item, case) in rows(root, CUTS, 4):
+        record = records.setdefault((binary, cut), {"item": item, "line": line, "cases": []})
+        if record["item"] != item:
+            errors.append((CUTS, line, f"cut of {binary} {cut} names two items"))
+        record["cases"].append((case, line))
+    device = {key[1:] for key, entry in entries.items() if entry[0]}
+    long = {key[1:] for key, entry in entries.items() if entry[0] and key[0].startswith("long:")}
+    registered = {key[1:] for key in entries}
+    plans = {}
+    seen, counted = {}, {}
+    for (binary, cut), record in records.items():
+        line, label = record["line"], f"cut of {binary} {cut}"
+        refused = []
+        names = [case for case, _ in record["cases"]]
+        if len(set(names)) < 2:
+            refused.append(f"{label} lists fewer than two cases")
+        if (binary, cut) in registered:
+            refused.append(f"{label}: the cut case is still registered in {binary}")
+        for case, case_line in record["cases"]:
+            if (binary, case) not in device:
+                refused.append(f"{label}: {case} is not a registered device case of {binary}")
+            elif (binary, case) not in long:
+                refused.append(f"{label}: {case} is not a long test of a main-tier binary")
+            other = seen.setdefault((binary, case), (binary, cut))
+            if other != (binary, cut) or names.count(case) > 1:
+                refused.append(f"{label}: {case} is in another record too")
+        module, _, item_id = record["item"].partition("/")
+        if module not in plans:
+            done = root / "docs/plans" / module / "DONE.json"
+            plans[module] = json.loads(done.read_text()) if module and done.is_file() else {}
+        found = [item for work_package in plans[module].get("work_packages", [])
+                 for item in work_package.get("items", []) if item.get("id") == item_id]
+        if not item_id or not found:
+            refused.append(f"{label}: item {record['item']} is in no done-when file under docs/plans")
+        elif not any(item.get("ask") for item in found):
+            refused.append(f"{label}: item {record['item']} has no ask")
+        errors += [(CUTS, line, why) for why in dict.fromkeys(refused)]
+        if not refused:
+            counted.update({(binary, case): (binary, cut) for case in names})
+    return counted, errors
+
+
 def guard(root, paths, manifests):
     """Check the registry against source without compiling anything at merge."""
     if INVENTORY not in paths:
@@ -212,6 +264,8 @@ def guard(root, paths, manifests):
         configs = configurations(root)
         draw_cases = configs["draw-probe"][2]
         entries = load(root)
+        cut_of, refused = cuts(root, paths, entries)
+        errors += refused
         used, counted = set(), set()
         packages = {folder: manifest["package"]["name"] for folder, manifest in manifests.items()}
         targets = {f"{package}::{binary}" for package, binary, *_ in test_targets(root, paths, manifests)}
@@ -243,9 +297,11 @@ def guard(root, paths, manifests):
                 if ((base.startswith("long:") and kind != "long")
                     or (not base.startswith("long:") and variant.startswith("ignored:") != bool(kind))):
                     errors.append((INVENTORY, line, f"ignore classification disagrees with source for {label}"))
-            if device and (binary, case) not in counted:
+            # The cases of a recorded cut count as the one device case they replaced.
+            key = cut_of.get((binary, case), (binary, case))
+            if device and key not in counted:
                 sites.append((anchor[0], position))
-                counted.add((binary, case))
+                counted.add(key)
         if "v1-game" in packages.values():
             if not draw_cases:
                 errors.append((DRAW_TESTS, 1, "draw-probe case list is missing"))

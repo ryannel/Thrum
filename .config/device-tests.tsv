@@ -1,6 +1,6 @@
 # Nextest binary ID	Fully qualified case	Requirement	Configurations	Rust source anchor
 # "ignored:" lists harness presence, not an automatic execution. "target:..." is outside the scheduled Mac harnesses.
-# The workspace rule counts each (binary ID, case) that requires a device, once.
+# The workspace rule counts each (binary ID, case) that requires a device, once; the cases of a cut recorded in device-test-cuts.tsv count once together.
 crowd-2d-run::it	input_route::every_wire_value_and_both_sides_of_every_rounding_boundary	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
 crowd-2d-run::it	input_route::local_and_codec_frames_commit_the_retained_slice	cpu	workspace	examples/crowd-2d-run/tests/input_route.rs
 crowd-2d::it	swept_hit::crossing_whole_enemy_hits_while_endpoint_misses	cpu	workspace	examples/crowd-2d/tests/swept_hit.rs
