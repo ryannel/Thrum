@@ -139,6 +139,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
     let datum=vec3(camera.x,storm.origin.y,camera.z);
     // Near sunrise the upper part of a low cloud can already be in
     // daylight while fog at the shore is still in the Earth's shadow.
+    let ground_sun=lower*ground_beam_share(environment_cloud_sun(datum),
+        storm.sun.y,ambient.projected);
+    let ground_sky=lower-ground_sun;
     let low_height=select(550.0,min(550.0,0.5*storm.deck.w),storm.deck.w>0.0);
     let low_sun=environment_cloud_sun(datum+vec3(0.0,low_height,0.0));
     let mid_sun=environment_cloud_sun(datum+vec3(0.0,3700.0,0.0));
@@ -307,8 +310,10 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let response=mix(liquid_response,ice_response,ice);
             let span=solar_span(storm.sun.y,storm.overturn.z>=1.0);
             let diffuse=span*solar_field/field.r;
+            let reflected=ground_sun*bounce
+                         +ground_sky*diffuse_transmission(skylight,ray.y);
             lit_cloud=solar*(solar_beam(beam_path,g,response)+diffuse)
-                        +ambient.projected*skylight+lower*((1.0-skylight)*bounce);
+                        +ambient.projected*skylight+reflected*(1.0-skylight);
         }
         if rain>0.001 {
             // Follow the same sloping characteristic as the deposited

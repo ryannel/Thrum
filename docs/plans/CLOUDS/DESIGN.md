@@ -788,12 +788,31 @@ and reduce contrast with distance fallen. Long bright gaps traced back to the sa
 opening at the top otherwise look like rays of sunlight.
 
 The [light returning from below](https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-cloud-component-in-unreal-engine)
-uses the lower hemisphere of ATMOSPHERE's clear-sky chart. Sample the shared Sun
-optical depth at the ground footprints, with softer attenuation for a diffuse
-return. Account for intervening cloud by probing the density on the way down.
-At the edge of the Sun map, blend into the diffuse access estimate for that
-cell. This uses the atmosphere model's ground reflectance. Local surface colour
-and a reflected image of the terrain do not enter this estimate.
+uses the lower hemisphere of ATMOSPHERE's clear-sky chart. Estimate the
+colour of its beam and sky contributions per channel using the direct
+horizontal irradiance and the projected skylight. The latter is stored
+as irradiance divided by π. Apply the softened shared Sun shadow at
+the ground footprint only to the beam part. At the edge of the Sun map,
+blend into the diffuse access estimate for that cell. With the Sun below
+the horizon the beam contribution vanishes.
+
+Estimate the sky transmission to the ground from the directional sky
+response S above. One mean free path from the near boundary, take
+*d* ≈ μ for an upward ray. Then S ≈ (1 + 1.5 μ) / (X + Y), so the
+transmission 2 / (X + Y) is approximately 2 S / (1 + 1.5 μ).
+For a downward ray exchange S and 1 − S and reverse μ. Fold both
+estimates about one for a continuous transition at the horizon, giving
+1 − |2 S − 1 − 1.5 μ| / (1 + 1.5 |μ|). Weight the returning ground
+light by 1 − S for the trip back through the cloud. The Metal slab
+test estimates both trips with independent flux and directional
+integrals and checks the first ground return against the shader.
+
+This estimate adds arithmetic per ray and lit step and one air
+transmittance lookup per lit ray at the storm datum. It reuses the
+existing light field. It assumes the
+same layer on both paths and uses the atmosphere model's ground
+reflectance. It omits further bounces between ground and cloud,
+local surface colour and a reflected image of the terrain.
 
 Build the Sun map before lighting the volumes. The RGBA8 lighting
 cell carries diffuse solar radiance, beam, sky response and illumination

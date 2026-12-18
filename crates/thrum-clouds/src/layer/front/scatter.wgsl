@@ -113,6 +113,23 @@ fn layer_response(mean:f32,g:f32,mu:f32)->f32{
     return saturate(mean+1.5*g*mu*inverse);
 }
 
+// Incoming light at the ground has a beam and a diffuse part. Only
+// the former follows the direct shadow as the Sun sets.
+fn ground_beam_share(beam:vec3<f32>,cosine:f32,projected:vec3<f32>)->vec3<f32>{
+    let horizontal=max(vec3(0.0),beam)*max(0.0,cosine);
+    let diffuse=max(vec3(0.0),projected)*3.14159265;
+    return horizontal/max(vec3(1e-8),horizontal+diffuse);
+}
+
+// Infer diffuse transmission from the directional sky fraction. At
+// one mean free path from the near boundary the angular response
+// S = (1 + 1.5 mu) / (X + Y) for an upward ray. Mirror the estimate
+// for a downward ray and join the two slopes across the horizon.
+fn diffuse_transmission(sky:f32,mu:f32)->f32{
+    let slope=1.5*mu;
+    return saturate(1.0-abs(2.0*sky-1.0-slope)/(1.0+abs(slope)));
+}
+
 // Integrate two zenith rings with six uniformly spaced azimuths.
 // Each argument sums three symmetric pairs, one reading per pair.
 // The scattered field sees the mean radiance. A unit-radiance sky

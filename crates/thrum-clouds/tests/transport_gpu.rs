@@ -76,6 +76,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     check_sky_moments(&device, &queue);
     check_freezing(&device, &queue);
     check_solar_slab(&device, &queue);
+    check_ground_return(&device, &queue);
     check_dusk_precision(&device, &queue);
     check_horizon_paths(&device, &queue);
 }
@@ -215,7 +216,12 @@ fn main(@builtin(global_invocation_id) id:vec3<u32>){
     let low=3.0*(p.x+p.y*SKY_LOW);
     let high=3.0*(p.x+p.y*SKY_HIGH);
     let light=sky_moments(vec3(low),vec3(high));
-    result[id.x]=vec4(light.mean.x,light.projected.x,0.0,0.0);
+    let beam=vec3(3.14159265,2.0*3.14159265,3.0*3.14159265);
+    let at_night=ground_beam_share(beam,-0.01,light.projected);
+    let tangent=ground_beam_share(beam,0.0,light.projected);
+    let day=ground_beam_share(beam,0.5,vec3(1.0));
+    result[id.x]=vec4(light.mean.x,light.projected.x,length(at_night)+length(tangent),
+                     length(day-vec3(1.0/3.0,0.5,0.6)));
 }
 "
     );
@@ -228,6 +234,7 @@ fn main(@builtin(global_invocation_id) id:vec3<u32>){
     assert_eq!(actual.len(), cases.len());
     for ([_, _, mean, projected], row) in cases.into_iter().zip(actual) {
         assert!((row[0] - mean).abs() < 1e-6 && (row[1] - projected).abs() < 1e-6);
+        assert!(row[2].abs() < 1e-6 && row[3].abs() < 1e-6);
     }
 }
 
@@ -427,7 +434,7 @@ fn main(@builtin(global_invocation_id) id:vec3<u32>){
 
 // Independent free-flight reference. Only the vertical coordinate
 // and direction cosine matter in an infinite plane-parallel layer.
-fn reflected_fraction(depth: f32, sun: f32, ice: bool) -> f64 {
+fn reflected_fraction(depth: f32, sun: Option<f32>, ice: bool) -> f64 {
     const COUNT: u32 = 16_384;
     let mut bits = 0x5c46_6935_a05b_cbad_u64;
     let mut random = || {
@@ -440,7 +447,9 @@ fn reflected_fraction(depth: f32, sun: f32, ice: bool) -> f64 {
     let mut top = 0_u32;
     for _ in 0..COUNT {
         let mut z = 0.;
-        let mut v = f64::from(sun);
+        // For a unit diffuse sky sample the incident flux, proportional
+        // to the cosine of incidence. A direct beam fixes this direction.
+        let mut v = sun.map_or_else(|| random().sqrt(), f64::from);
         loop {
             z -= v * random().ln();
             if z <= 0. || z >= f64::from(depth) {
@@ -498,7 +507,7 @@ fn check_solar_slab(device: &wgpu::Device, queue: &wgpu::Queue) {
         };
         let reflected = estimate(0);
         let transmitted = estimate(1) + f64::from(-depth / sun).exp();
-        let reference = reflected_fraction(depth, sun, ice);
+        let reference = reflected_fraction(depth, Some(sun), ice);
         let residual = (reflected + transmitted - 1.).abs();
         // Incident energy units. The two-stream approximation has
         // a separate partition error even when its total is one.
@@ -517,5 +526,68 @@ fn check_solar_slab(device: &wgpu::Device, queue: &wgpu::Queue) {
             (deep - escape).abs() < 0.095 && (layer - escape).abs() < 0.095,
             "ice {ice}, cosine {sun}, depth {depth}, sky {deep}, layer {layer}, expected {escape}"
         );
+    }
+}
+
+// The first ground return under a diffuse sky needs two independent
+// trips through the cloud. The sky lights the ground with the
+// transmitted flux. By reversibility the fraction of light arriving
+// from the ground in the view is the reversed beam's reflectance.
+fn check_ground_return(device: &wgpu::Device, queue: &wgpu::Queue) {
+    const RAYS: u16 = 64;
+    let source = concat!(
+        include_str!("../src/layer/front/scatter.wgsl"),
+        r"
+@group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
+@group(0) @binding(1) var<storage,read_write> result:array<vec4<f32>>;
+fn ground(s:f32,mu:f32)->f32{
+    return (1.0-s)*diffuse_transmission(s,mu);
+}
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id:vec3<u32>){
+    let sample=cases[id.x];
+    let t=abs(sample.x);
+    let h=sample.y;
+    let g=select(WATER_G,ICE_G,sample.x<0.0);
+    let loss=1.0-exp(-t/h);
+    let d=-h*log(1.0-sample.z*loss);
+    let upper=resistance(t-d,g);
+    let lower=resistance(d,g);
+    let s=sky_response(upper,lower,g,h);
+    let a=layer_response(sky_response(upper,lower,g,0.0),g,h);
+    result[id.x]=loss*vec4(ground(s,h),ground(a,h),ground(1.-s,-h),ground(1.-a,-h));
+}
+"
+    );
+    let mut cases = Vec::new();
+    let mut samples = Vec::new();
+    for ice in [false, true] {
+        for depth in [2_f32, 8., 32., 64.] {
+            let flux = 1. - reflected_fraction(depth, None, ice);
+            for h in [0.25_f32, 0.5, 1.0] {
+                let r = reflected_fraction(depth, Some(h), ice);
+                let unscattered = f64::from(-depth / h).exp();
+                cases.push((depth, h, ice, [flux * r, flux * (1. - r - unscattered)]));
+                for i in 0..RAYS {
+                    let u = (f32::from(i) + 0.5) / f32::from(RAYS);
+                    samples.push([if ice { -depth } else { depth }, h, u, 0.]);
+                }
+            }
+        }
+    }
+    let actual = observe(device, queue, source.to_owned(), &samples);
+    assert_eq!(actual.len(), cases.len() * usize::from(RAYS));
+    for ((depth, h, ice, reference), rows) in cases
+        .into_iter()
+        .zip(actual.chunks_exact(usize::from(RAYS)))
+    {
+        for k in 0..4 {
+            let value = rows.iter().map(|row| f64::from(row[k])).sum::<f64>() / f64::from(RAYS);
+            let expected = reference[k / 2];
+            assert!(
+                (value - expected).abs() < 0.095,
+                "ice {ice} depth {depth} cosine {h} case {k} return {value} expected {expected}"
+            );
+        }
     }
 }
