@@ -127,7 +127,7 @@ pub(super) struct Fixture<'a> {
 #[derive(Clone, Copy, Default)]
 pub(super) struct Arm {
     pub(super) culling: RigidCulling,
-    /// Add a rock above and behind the large one, whose Sun shadow falls on it.
+    /// Add a rock high on the Sun side of the large one, whose Sun shadow falls on its lit face.
     pub(super) overhead: bool,
 }
 
@@ -194,7 +194,7 @@ impl Fixture<'_> {
         if arm.overhead {
             placements.push(
                 MeshPlacement::new("meshes/rock", "textures/white")
-                    .at([0.0, 4.0, 3.0])
+                    .at([0.0, 4.6, 3.8])
                     .scale(0.75),
             );
         }
