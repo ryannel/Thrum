@@ -575,7 +575,9 @@ impl Gpu {
             profile,
             active,
         );
+        let [offset, gradient, cap] = sample.map_or([0.; 3], FrontFrame::freezing_profile);
         let params = Parameters {
+            freezing: [offset as f32, gradient as f32, cap as f32, 0.],
             levels: profile.levels(),
             plume,
             deck,

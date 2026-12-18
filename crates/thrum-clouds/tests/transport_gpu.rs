@@ -74,6 +74,7 @@ fn known_slabs_conserve_and_compose_once_at_coarse_and_fine_steps() {
     }
     assert_eq!(actual.last(), Some(&[1.0, 0.0, 0.2, 0.0]));
     check_sky_moments(&device, &queue);
+    check_freezing(&device, &queue);
     check_solar_slab(&device, &queue);
     check_dusk_precision(&device, &queue);
     check_horizon_paths(&device, &queue);
@@ -152,9 +153,54 @@ fn observe(
         .collect()
 }
 
-// Round the production source to the same eight bits as both lighting
-// volumes. Check the ensemble as well as a point. Rows of a uniform
-// deck used to jump together as the Sun crossed three degrees.
+fn check_freezing(device: &wgpu::Device, queue: &wgpu::Queue) {
+    // At -19 C half of the same volume is ice. Its optical weight
+    // differs from both its volume and the moving outflow fraction.
+    let source = concat!(
+        include_str!("../src/layer/front/scatter.wgsl"),
+        r"
+@group(0) @binding(0) var<storage,read> cases:array<vec4<f32>>;
+@group(0) @binding(1) var<storage,read_write> result:array<vec4<f32>>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id:vec3<u32>){
+    let c=cases[id.x];
+    let f=vec3(-19.0/38.0,9.5/38000.0,c.w);
+    result[id.x]=vec4(mixed_extinction(c.x,c.y,c.z,f,0.00405/0.03),0.);
+}
+"
+    );
+    let cases = [
+        [0., 1., 0., 9000.],
+        [2000., 0.5, 0., 9000.],
+        [4000., 1., 0., 9000.],
+        [6000., 1., 0., 9000.],
+        [8000., 1., 0., 4000.],
+        [4000., 0.2, 0.135, 9000.],
+        [4000., 0., 0.07, 9000.],
+        [4000., 0., 0., 9000.],
+    ];
+    let actual = observe(device, queue, source.to_owned(), &cases);
+    assert_eq!(actual.len(), cases.len());
+    for ([h, cloud, outflow, cap], row) in cases.into_iter().zip(actual) {
+        let t = ((9.5 * h.min(cap) * 0.001 - 19.) / 38.).clamp(0., 1.);
+        let fraction = t * t * (3. - 2. * t);
+        let ice = cloud * fraction * 0.135;
+        let total = (cloud * (1. - fraction) + ice).max(outflow);
+        let frozen = ice.max(outflow);
+        let expected = [
+            total,
+            frozen / total.max(1e-6),
+            (total - frozen) / cloud.max(1e-6),
+        ];
+        for (x, y) in row.into_iter().zip(expected) {
+            assert!(
+                (x - y).abs() < 1e-5,
+                "height {h} m, got {row:?}, expected {expected:?}"
+            );
+        }
+    }
+}
+
 fn check_sky_moments(device: &wgpu::Device, queue: &wgpu::Queue) {
     // The same lookup serves two different integrals. A bright horizon
     // has little projected area on the upper boundary of a cloud.
@@ -185,6 +231,9 @@ fn main(@builtin(global_invocation_id) id:vec3<u32>){
     }
 }
 
+// Round the production source to the same eight bits as both lighting
+// volumes. Check the ensemble as well as a point. Rows of a uniform
+// deck used to jump together as the Sun crossed three degrees.
 fn check_dusk_precision(device: &wgpu::Device, queue: &wgpu::Queue) {
     const COLUMNS: usize = 16 * 16;
     let source = concat!(

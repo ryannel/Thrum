@@ -455,6 +455,32 @@ fn coarse_extinction_distinguishes_air_ice_and_rain_without_mutating_the_field()
 }
 
 #[test]
+fn the_tower_changes_phase_without_losing_its_occupied_volume() {
+    let field = at("tower.at1200");
+    let [x, y, z] = field.origin();
+    let [nx, nz] = field.normal();
+    let mut mixed = false;
+    for p in field
+        .parcels()
+        .iter()
+        .filter(|p| p.phase == Condensate::Cloud)
+    {
+        let [a, b, c] = p.centre;
+        let point = [x + nz * a + nx * c, y + b, z - nx * a + nz * c];
+        let ([q, anvil, rain], _) = field.constituents(point).unwrap();
+        if rain > 0. || anvil > 0. || q <= 0.112 {
+            continue;
+        }
+        let f = field.frozen_fraction(point[1]).unwrap();
+        mixed |= f > 0.1 && f < 0.9;
+        let u = ((q - 0.112) / (0.58 - 0.112)).clamp(0., 1.);
+        let expected = u * u * (3. - 2. * u) * (0.030 * (1. - f) + 0.00405 * f);
+        assert!((thrum_clouds::front_extinction(&field, point).unwrap() - expected).abs() < 1e-10);
+    }
+    assert!(mixed);
+}
+
+#[test]
 fn the_unbroken_deck_intercepts_even_a_tangent_ray() {
     // At sea level an exactly horizontal ray first sees this deck
     // about 89 km away. Use the independent spherical height here.

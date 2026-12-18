@@ -1,3 +1,16 @@
+// Split the condensed water after computing its occupied fraction.
+// A change of phase alone must never open a hole at the liquid edge.
+// Return extinction relative to liquid, its ice share and the fraction
+// of the convective source that still contributes liquid extinction.
+fn mixed_extinction(height:f32, water:f32, anvil:f32, f:vec3<f32>,ratio:f32)->vec3<f32>{
+    let frozen=smoothstep(0.0,1.0,f.x+f.y*clamp(height,0.0,f.z));
+    let ice=ratio*frozen*water;
+    let amount=max(anvil,water*(1.0-frozen)+ice);
+    let crystals=max(anvil,ice);
+    let liquid=max(0.0,amount-crystals)/max(1e-6,water);
+    return vec3(amount,crystals/max(1e-6,amount),liquid);
+}
+
 // Solar scattering per unit beam irradiance. The primary lobe sees
 // the full extinction. A second, broader lobe carries the rest of the
 // delta-scaled beam. Its mean cosine is that of two deflections.

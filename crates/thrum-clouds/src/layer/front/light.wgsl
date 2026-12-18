@@ -26,9 +26,9 @@ fn ice_shadow(point:vec3<f32>, count:u32, before:f32) -> f32 {
     return weight*step*storm.lag.z/storm.upper.w;
 }
 
-fn coarse_sigma(sample: vec3<f32>) -> f32 {
+fn coarse_sigma(sample: vec3<f32>,height:f32) -> f32 {
     let amount = max(sample.r, sample.g*ICE_WEIGHT);
-    let cloud=max(liquid_extinction(sample.r),ice_extinction(sample.g));
+    let cloud=mixed_extinction(height,liquid_extinction(sample.r),ice_extinction(sample.g),storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA).x;
     return WATER_SIGMA * cloud + sample.b * (1.0-amount) * RAIN_SIGMA;
 }
 
@@ -54,7 +54,7 @@ fn field_sigma(point:vec3<f32>)->f32{
         let water=thermal.x+correction*edge*(2.0-edge);
         values.x=max(values.x,saturate(water));
     }
-    return coarse_sigma(values);
+    return coarse_sigma(values,point.y);
 }
 
 // The opposite boundary sets the escape fraction on the lit face.
@@ -251,9 +251,8 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
         var high=0.0;
         if tau<42.0 {high=ice_shadow(point,3u,0.0);}
         beam=exp(-BEAM_RATE*(tau+high));
-        let cold=ice_extinction(c.y);
-        let liquid=liquid_extinction(c.x);
-        let g=mix(WATER_G,ICE_G,cold/max(1e-6,max(cold,liquid)));
+        let medium=mixed_extinction(point.y,liquid_extinction(c.x),ice_extinction(c.y),storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA);
+        let g=mix(WATER_G,ICE_G,medium.y);
         let sky=sky_access(point,g);
         access=1.0/sky.x;
         if water>0.0 {
@@ -271,7 +270,7 @@ fn illuminate(@builtin(global_invocation_id) id:vec3<u32>) {
             reflected=water*down.y;
         }
         if water>0.0 && storm.sun.y> -0.10 {
-            let local=WATER_SIGMA*max(cold,liquid)*SUN_OFFSET*path_scale(storm);
+            let local=WATER_SIGMA*medium.x*SUN_OFFSET*path_scale(storm);
             let toward=tau+high+local;
             let away=away_from_sun(point,-storm.sun.xyz);
             diffuse=solar_diffuse(toward,away,sky.y,max(storm.sun.y,0.0),storm.overturn.z<1.0,g);

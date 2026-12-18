@@ -17,6 +17,7 @@ struct FrontParams {
     lift: vec4<f32>,      // eye in line axes, thermal travel, top of filtered rain
     occupied:array<vec4<f32>,2>, // bank bounds, w = path scale and local eye height
     levels: vec4<f32>, // heights, or (-focus, ice base, ice top, ceiling) for a section
+    freezing: vec4<f32>, // ambient deficit at datum, gradient, cap height
 }
 // The same sheared column is used for viewing and for attenuation of
 // sunlight. Sample a crystal's release point at its earlier release time.

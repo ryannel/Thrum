@@ -18,17 +18,18 @@ const ICE_WEIGHT: f64 = 0.68;
 const UPPER_NORMALIZATION: f64 = 1.5;
 
 /// Coarse frontal extinction per metre at a world-space point. Includes
-/// both sources of ice and the suspended rain in open air. A reference
+/// convective and outflow ice, the high veil and airborne rain. A reference
 /// for light transport, with no visibility or water delivery authority.
 ///
 /// # Errors
 /// Returns the point query's error for a non-finite coordinate.
 pub fn front_extinction(frame: &FrontFrame, point: [f64; 3]) -> Result<f64, Error> {
-    let ([liquid, ice, rain], crystals) = frame.constituents(point)?;
-    let t = ((liquid - LIQUID_EDGE) / (LIQUID_CORE - LIQUID_EDGE)).clamp(0., 1.);
-    let cloud = WATER_SIGMA * t * t * (3. - 2. * t);
+    let ([water, ice, rain], crystals) = frame.constituents(point)?;
+    let t = ((water - LIQUID_EDGE) / (LIQUID_CORE - LIQUID_EDGE)).clamp(0., 1.);
+    let frozen = frame.frozen_fraction(point[1])?;
+    let cloud = (WATER_SIGMA + (ICE_SIGMA - WATER_SIGMA) * frozen) * t * t * (3. - 2. * t);
     let anvil = ICE_SIGMA * ice * (ICE_TAIL + (1. - ICE_TAIL) * ice);
-    let drops = f64::from(super::shower::EXTINCTION) * rain * (1. - liquid.max(ice * ICE_WEIGHT));
+    let drops = f64::from(super::shower::EXTINCTION) * rain * (1. - water.max(ice * ICE_WEIGHT));
     let high = frame.cirrus().map_or(0., |layer| {
         UPPER_NORMALIZATION * crystals * layer.optical_depth() / layer.depth()
     });

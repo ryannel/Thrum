@@ -108,7 +108,7 @@ class WeatherTests(unittest.TestCase):
                                sample(2, rain, ice), sample(3, dry, ice)], 3)
         self.assertEqual(storm['columns'][2], [[0, 0, 464], [0, 400, 0]])
         self.assertEqual(storm['cues'], [[10, 'Liquid forms'], [20, 'Liquid clears'],
-                                         [20, 'Anvil ice forms'], [20, 'Rain forms'],
+                                         [20, 'Ice forms'], [20, 'Rain forms'],
                                          [30, 'Rain clears']])
         with self.assertRaisesRegex(ValueError, 'profile'):
             storm_profile([sample(0, dry, dry), sample(1, dry, [0, 1.1, 0])], 3)

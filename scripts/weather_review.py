@@ -69,7 +69,7 @@ def storm_profile(samples, step):
         profiles.append(profile)
         active = [any(row[i] for row in profile) for i in range(3)]
         if previous is not None:
-            for i, phase in enumerate(('Liquid', 'Anvil ice', 'Rain')):
+            for i, phase in enumerate(('Liquid', 'Ice', 'Rain')):
                 if active[i] != previous[i]:
                     cues.append([sample['tick'] // step, phase + (' forms' if active[i] else ' clears')])
         previous = active

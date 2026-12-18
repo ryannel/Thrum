@@ -278,6 +278,7 @@ pub(super) struct Parameters {
     pub lift: [f32; 4],
     pub occupied: [[f32; 4]; 2],
     pub levels: [f32; 4],
+    pub freezing: [f32; 4],
 }
 
 /// Prefix offsets, a final sentinel, then masks for the storm and ordinary
@@ -1108,7 +1109,8 @@ fn environment_cloud_sun(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
             overturn,
             lift,
             occupied,
-            levels
+            levels,
+            freezing
         );
         let parcel = layout!(SourceParcel, centre, inverse, composition, drift);
         for (source, uses_field) in [

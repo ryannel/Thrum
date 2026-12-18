@@ -367,9 +367,14 @@ populations share the feeder's growth and decay, and the ascent limits their hei
 Small lobes move in the returning parcel frame and broader variation moves with the sheared air.
 These are reduced kinematics. There is no stored vortex field or measured mixing rate.
 
-The cool upper outflow spreads with shear only if ascent reaches the cap. A warm cap
-produces no ice. Between 0 and −38 °C the upper source increases smoothly, an approximation
-of [mixed-phase conditions](https://ntrs.nasa.gov/api/citations/20200005088/downloads/20200005088.pdf#page=4).
+The sounding sets the frozen fraction throughout the rising cloud. Its ambient
+temperature decreases from the ground datum to the cap, then holds. Use the same
+smoothstep from 0 to −38 °C at each height and at the cap. This approximates
+[mixed-phase conditions](https://ntrs.nasa.gov/api/citations/20200005088/downloads/20200005088.pdf#page=4).
+[Satellite tracking](https://doi.org/10.1029/2019JD032146) shows why a single
+glaciation temperature would be inadequate. The estimate omits differences in
+nucleation, parcel temperature and supersaturation. The upper outflow spreads
+with shear only if ascent reaches the cap. A warm cap produces no outflow ice.
 
 Use the final speed *w* and the mixed core radius *a* at the cap, excluding
 the moist fringe. Start the ice 0.32 feeder radii outside this core.
@@ -399,8 +404,9 @@ time. Using the full drift for this stretch produced straight streaks even witho
 shear. The target is the fibrous structure in the [WMO description of
 Cumulonimbus capillatus](https://cloudatlas.wmo.int/en/species-cumulonimbus-capillatus-cb-cap.html).
 The deposit and both ray paths share that wind and the sloping rain trajectories.
-The ray reads the phase weights and resolves ice above its lowest support. A liquid
-tower can protrude through the streaked anvil without inheriting that texture.
+The ray follows each source separately. A rising head can already be frozen
+when it protrudes through the streaked anvil. Only the spread outflow inherits
+the anvil texture and motion. The frozen part of a head travels with the head.
 Precipitation requires
 a deep column, a formation delay and time to fall below the base.
 Drops fall at 7 m/s relative to the air. The shaft tilts from the release point to the landing
@@ -567,9 +573,20 @@ trade-wind cumulus](https://doi.org/10.1029/2009GL038257) show how radius
 and dilution vary within real clouds. The parcel model does not resolve
 the droplet spectrum. Keep the assumed water content out of the rain budget.
 
+For convective water, apply the occupancy curve to the whole condensate
+before dividing its extinction between droplets and ice. For frozen fraction
+*f*, the dense limit is 0.030 × (1 − *f*) + 0.00405 × *f* per metre.
+Thresholding both shares independently would clear holes in a mixed cloud.
+Weight scattering by each share of the extinction. The ice fraction by
+volume and its contribution to optical depth differ even at equal volumes.
+The CPU sight line, the shadow, the Sun and sky paths, the reflection and
+the main ray all use one profile. Its three values fit in one additional
+uniform vector. This needs no extra texture reads or density channel.
+
 In the separate anvil volume use an extinction coefficient of
 0.00405 × *q* × (0.12 + 0.88 × *q*) per metre for ice fraction *q*. Take
-the greater of liquid and ice extinction where they overlap. This reduced
+the greater of tower and anvil extinction where they overlap. Count
+the greater of the two ice contributions once. This reduced
 model leaves a thin tail as the anvil spreads. In the previous version, using
 the liquid threshold for sparse ice and adding noise to its concentration
 left a bright, regularly interrupted fringe on decaying lobes. Multiply
@@ -1474,7 +1491,11 @@ On the coast the last two are at 536 and 783 m. The two sides of a
 projected shadow can have different arrival times.
 
 The vertical probe records separate connected ranges of liquid, ice and
-precipitation, together with the local and peak concentrations. Its 30 m
+precipitation, together with the local and peak concentrations. In a storm
+the ice range includes both the frozen part of the updraft and the anvil.
+The survey reports counts of convective, spreading and raining supports
+separately. A first ice reading can precede the first spreading support.
+The vertical probe's 30 m
 sample spacing shrinks with a shallow deck. The two light paths integrate
 coarse extinction to the eye and to the Sun by midpoint quadrature.
 The Sun ray stops at 90 km, or 300 km for extensive fields. In those

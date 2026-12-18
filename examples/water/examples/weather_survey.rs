@@ -264,7 +264,7 @@ fn main() -> Result<()> {
         }
     }
     let record = json!({"passage":name,"step_s":STEP,"forcing":describe(take),
-        "order":["liquid","ice","rain"],"stride":stride,"samples":samples});
+        "order":["liquid","ice","rain"],"parcel_order":["cloud","anvil","rain"],"stride":stride,"samples":samples});
     serde_json::to_writer(std::io::stdout().lock(), &record)?;
     Ok(())
 }

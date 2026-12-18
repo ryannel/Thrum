@@ -128,7 +128,7 @@ fn section_shadow(uv:vec2<f32>)->vec4<f32>{
         let next=deck_distance(end-f32(i+1u)*delta,k);
         let step=max(0.0,last-next);
         let p=along_ray(origin,ray,0.5*(last+next),curve);
-        let sigma=coarse_sigma(textureSampleLevel(bank,linear_clamp,frontal_uv(p,storm),0.0).rgb);
+        let sigma=coarse_sigma(textureSampleLevel(bank,linear_clamp,frontal_uv(p,storm),0.0).rgb,p.y);
         // Shift to the first non-empty interval. A small distant
         // bank can otherwise lose its third moment to cancellation.
         if k>0.0 && moments.x==0.0 && sigma>0.0 {anchor=last;}

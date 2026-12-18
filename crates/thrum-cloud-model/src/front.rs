@@ -47,10 +47,15 @@ impl Sounding {
         (self.temperature - self.dew_point) * ascent::METRES_PER_K
     }
 
+    fn freezing(self) -> [f64; 3] {
+        // Normalize the ambient temperature deficit over the range
+        // from the melting point to homogeneous freezing at -38 C.
+        [-self.temperature / 38., self.lapse_rate / 38_000., self.cap]
+    }
+
     fn frozen_cap(self) -> f64 {
-        // A warm inversion can stop ascent without producing ice.
-        // Use a continuous mixed-phase range down to -38 C.
-        smooth((self.lapse_rate * self.cap * 0.001 - self.temperature) / 38.0)
+        let [base, gradient, cap] = self.freezing();
+        smooth(base + gradient * cap)
     }
 }
 
@@ -124,7 +129,7 @@ struct Flank {
 /// extinction is never a surface mass flux.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Condensate {
-    /// Convective water cloud, including shallow outflow cloud.
+    /// Convective condensate, including mixed-phase towers and shallow outflow.
     Cloud,
     /// Spread outflow at the stable cap.
     Ice,
@@ -162,6 +167,7 @@ pub struct Parcel {
 /// storage when sampling repeatedly. No reference is kept to a mutable world.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FrontFrame {
+    freezing: [f64; 3],
     layer: MixedLayer,
     ice: Cirrus,
     deck: Deck,
@@ -458,6 +464,7 @@ impl Front {
     /// The geometry and concentrations implied by the committed weather.
     pub fn frame(&self, state: &State) -> FrontFrame {
         let mut frame = FrontFrame {
+            freezing: [0.; 3],
             layer: MixedLayer::default(),
             ice: Cirrus::default(),
             deck: Deck::default(),
@@ -481,6 +488,11 @@ impl Front {
             z + dz + nz * self.speed * time,
         ];
         frame.normal = self.normal;
+        frame.freezing = if self.has_cold_pool() {
+            self.air.freezing()
+        } else {
+            [0.; 3]
+        };
         self.sample_layer(state, &mut frame.layer);
         self.sample_ice(state, &mut frame.ice);
         self.sample_deck(state, &mut frame.deck);
@@ -529,12 +541,41 @@ impl FrontFrame {
         (!self.deck.columns().is_empty()).then_some(&self.deck)
     }
 
+    /// Ambient freezing profile of convective cloud in the line frame.
+    /// The first two values give the temperature deficit in units of
+    /// 38 K at the datum and its change per metre. The third is the
+    /// cap height above datum. Apply smoothstep from 0 to 1 to the
+    /// deficit to estimate the frozen share. A separate deck or ice
+    /// sheet retains its own phase.
+    pub fn freezing_profile(&self) -> [f64; 3] {
+        self.freezing
+    }
+
+    /// Frozen fraction of the convective source at a world height in metres.
+    /// Spreading ice and the separate high veil keep their own phase.
+    ///
+    /// # Errors
+    /// Refuses a non-finite height.
+    pub fn frozen_fraction(&self, height: f64) -> Result<f64, Error> {
+        if !height.is_finite() {
+            return Err(Error::Invalid);
+        }
+        let [base, gradient, cap] = self.freezing;
+        let y = (height - self.origin[1]).clamp(0., cap);
+        Ok(smooth(base + gradient * y))
+    }
+
+    fn phases(&self, [water, anvil, rain]: [f64; 3], y: f64) -> Result<[f64; 3], Error> {
+        let frozen = self.frozen_fraction(y)? * water;
+        Ok([water - frozen, anvil.max(frozen), rain])
+    }
+
     /// Active supports in the deep front only. A clear or expired line has none.
     pub fn parcels(&self) -> &[Parcel] {
         &self.parcels
     }
 
-    /// Horizontal maxima of convective liquid, outflow ice and falling rain
+    /// Horizontal maxima of convective liquid, ice and falling rain
     /// at a world height in metres. Only the deep front's parcels contribute.
     /// The three maxima can be kilometres apart.
     ///
@@ -556,10 +597,12 @@ impl FrontFrame {
             let i = p.phase as usize;
             peaks[i] = peaks[i].max(peak);
         }
-        Ok(peaks)
+        // Phase varies only with height, so taking the horizontal
+        // maximum commutes with the split and union of the two sources.
+        self.phases(peaks, height)
     }
 
-    /// Coarse cloud, ice and airborne rain concentrations at a world-space point,
+    /// Coarse liquid, ice and airborne rain concentrations at a world-space point,
     /// each in [0,1]. Overlapping lobes of the same constituent form a union.
     ///
     /// # Errors
@@ -567,12 +610,13 @@ impl FrontFrame {
     pub fn concentrations(&self, world: [f64; 3]) -> Result<[f64; 3], Error> {
         let (mut value, crystals) = self.constituents(world)?;
         value[1] = value[1].max(crystals);
-        Ok(value)
+        self.phases(value, world[1])
     }
 
-    /// Liquid, outflow ice and precipitation, plus the separate fraction of
-    /// crystals from the upper supply. The two kinds of ice have different
-    /// optical coefficients even when they occupy the same space.
+    /// Cloud, outflow ice and precipitation, plus the separate fraction of
+    /// crystals from the upper supply. The first entry is convective
+    /// water before the phase split, or stratified cloud. This lets
+    /// optics apply the occupancy threshold once across the transition.
     ///
     /// # Errors
     /// Refuses non-finite coordinates.

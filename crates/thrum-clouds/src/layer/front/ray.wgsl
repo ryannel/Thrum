@@ -221,7 +221,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         let direct=min(1.0,field.g/support);
         let sky_view=min(1.0,field.b/support);
         var cloud_mass=0.0;
-        var ice=0.0;
+        var outflow=0.0;
         var lit_cloud=vec3(0.0);
         // Skip the liquid work in clear and rain-only samples.
         // Never cull thin ice or change the rain step.
@@ -248,9 +248,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
             let small=textureSampleLevel(billows,periodic_filter,uvw/3120.0,lod.y);
             let breakup=liquid_variation(large.r,small);
             var liquid=field.r;
-            var frozen=0.0;
+            var anvil=0.0;
             if can_freeze {
-                // Liquid towers can protrude through the spreading ice.
+                // The updraft can protrude through the spreading ice.
                 liquid=min(liquid,parts.r);
                 if parts.g>0.0 {
                     let extent=length(ice_axes(ray,storm.outflow.xy))*span;
@@ -261,14 +261,16 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                     // the travel across the layer. The vertical scale
                     // spans the depth of a typical aging sheet.
                     let trail=smoothstep(0.20,0.80,mix(strand.r,strand.g,0.8));
-                    frozen=ice_extinction(parts.g)*2.0*trail;
+                    anvil=ice_extinction(parts.g)*2.0*trail;
                 }
             }
             let detail=(EDGE_GAIN-0.61*smoothstep(0.40,0.80,liquid))
                       *smoothstep(EDGE_START,EDGE_END,liquid)*select(storm.overturn.y,1.0,thermal);
             let water_mass=cloud_density(liquid,breakup,detail);
-            cloud_mass=max(water_mass,frozen);
-            ice=frozen/max(1e-6,cloud_mass);
+            let medium=mixed_extinction(p.y,water_mass,anvil,storm.freezing.xyz,ICE_SIGMA/WATER_SIGMA);
+            cloud_mass=medium.x;
+            let ice=medium.y;
+            outflow=anvil/max(1e-6,cloud_mass);
             var beam_path=direct;
             let g=mix(WATER_G,ICE_G,ice);
             var skylight=sky_view;
@@ -280,7 +282,9 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
                 // The broad calculation already includes the local column.
                 // Replace its optical thickness by the directed neighbour's
                 // value. This ratio is one in a homogeneous medium.
-                let sigma=WATER_SIGMA*(1.0-ice)*scale;
+                // Vary the liquid part only. The relative optical
+                // coefficient of ice is much smaller than that of water.
+                let sigma=WATER_SIGMA*medium.z*scale;
                 // Estimate unresolved diffuse attenuation about the mean of
                 // the filtered path density and the local water sample.
                 let broad=0.5*(liquid_extinction(liquid)+water_mass);
@@ -341,7 +345,7 @@ fn storm_trace(camera:vec3<f32>, direction:vec3<f32>, limit:f32, offset:f32, coa
         total.thermal+=select(0.0,removed,thermal);
         // The anvil continues with the air at the cap when the line
         // runs ahead of it. Only its removed light follows that motion.
-        total.ice+=removed*(1.0-rain_share)*ice;
+        total.ice+=removed*(1.0-rain_share)*outflow;
     }
     total.distance=weight/max(1e-8,1.0-total.transmission);
     return total;

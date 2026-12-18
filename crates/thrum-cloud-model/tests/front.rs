@@ -482,6 +482,57 @@ fn the_formation_and_decay_of_the_bank_are_continuous_across_a_tick() {
 }
 
 #[test]
+fn the_sounding_freezes_the_same_updraft_progressively_above_its_own_datum() {
+    let source = Front::isolated(
+        33,
+        AIR,
+        ColdPool {
+            origin: [0., 180., -21_000.],
+            ..POOL
+        },
+    )
+    .unwrap()
+    .with_local_trigger(0.)
+    .unwrap();
+    let weather = state(1200.);
+    let mut field = source.frame(&weather);
+    let [x, y, z] = field.origin();
+    assert!(field.frozen_fraction(f64::NAN).is_err());
+    for (degrees, expected) in [(7., 0.), (0., 0.), (-19., 0.5), (-38., 1.)] {
+        let h = y + 1000. * (AIR.temperature - degrees) / AIR.lapse_rate;
+        assert!((field.frozen_fraction(h).unwrap() - expected).abs() < 1e-12);
+    }
+    let mut sampled = [false; 3];
+    for p in field
+        .parcels()
+        .iter()
+        .filter(|p| p.phase == Condensate::Cloud)
+    {
+        let [a, b, c] = p.centre;
+        let point = [x + a, y + b, z + c];
+        let ([cloud, anvil, rain], _) = field.constituents(point).unwrap();
+        let [liquid, ice, drops] = field.concentrations(point).unwrap();
+        let f = field.frozen_fraction(y + b).unwrap();
+        assert!((liquid - cloud * (1. - f)).abs() < 1e-10);
+        assert!((ice - anvil.max(f * cloud)).abs() < 1e-10);
+        assert!((rain - drops).abs() < 1e-10);
+        if cloud > 0.1 {
+            sampled[usize::from(f > 0.) + usize::from(f >= 1.)] = true;
+        }
+    }
+    assert!(sampled.into_iter().all(|v| v), "{sampled:?}");
+    // A caller can reuse a frame for another front, including a deck
+    // with an independent prescribed phase.
+    Front::stratified(33, AIR)
+        .unwrap()
+        .sample_into(&weather, &mut field);
+    assert_eq!(field.freezing_profile(), [0.; 3]);
+    let capped = Front::isolated(33, Sounding { cap: 2100., ..AIR }, POOL).unwrap();
+    capped.sample_into(&weather, &mut field);
+    assert_eq!(field.frozen_fraction(12_000.).unwrap(), 0.);
+}
+
+#[test]
 fn a_warm_inversion_can_stop_ascent_without_freezing_the_outflow() {
     let shallow = Front::new(39, Sounding { cap: 1950.0, ..AIR }, POOL).unwrap();
     let bank = shallow.frame(&state(850.0));
