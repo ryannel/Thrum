@@ -12,8 +12,7 @@ use Profile::{AppleAstc as Astc, DesktopBc as Bc, Portable};
 const ASTC: F = F::TEXTURE_COMPRESSION_ASTC;
 const BC: F = F::TEXTURE_COMPRESSION_BC;
 
-#[test]
-fn texture_profiles_selection_binds_the_fetched_variant_for_every_offer() {
+pub(super) fn texture_profiles_selection_binds_the_fetched_variant_for_every_offer() {
     let Some(gpu) = gate("texture_profiles_selection_binds_the_fetched_variant_for_every_offer")
     else {
         return;

@@ -16,17 +16,20 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 
 
-def env():
+def env(wasm=False):
     values = dict(os.environ, THRUM_REQUIRE_GPU="1")
+    if not wasm:
+        return values
+    # The Wasm target is installed for rustup's stable toolchain, not a rustc found earlier on PATH.
     rustc = subprocess.run(["rustup", "which", "rustc", "--toolchain", "stable"], capture_output=True, text=True)
     if rustc.returncode == 0:
         values["RUSTC"] = rustc.stdout.strip()
     return values
 
 
-def run(command, **kwargs):
+def run(command, wasm=False, **kwargs):
     print("+", " ".join(str(part) for part in command), flush=True)
-    subprocess.run(command, cwd=REPO, env=env(), check=True, **kwargs)
+    subprocess.run(command, cwd=REPO, env=env(wasm), check=True, **kwargs)
 
 
 def test(package, target, filter_):
@@ -37,16 +40,16 @@ def test(package, target, filter_):
 SUITES = {
     "selection": [
         ("thrum-render", "lib", "texture_compression"),
-        ("thrum-render", "device_recipe", "texture_compression"),
+        ("thrum-render", "device_recipe", "native_portable_and_restricted_devices_on_metal"),
         ("thrum-asset", "lib", "profile_choice_orders"),
         ("thrum-asset", "lib", "profile_choice_fetched"),
-        ("thrum-asset-gpu", "it", "texture_profiles::selection"),
+        ("thrum-asset-gpu", "it", "texture_profiles::"),
     ],
     "recovery": [
         ("thrum-asset", "lib", "profile_choice_replacement"),
-        ("thrum-asset-gpu", "it", "texture_profiles::recovery"),
+        ("thrum-asset-gpu", "it", "texture_profiles::"),
     ],
-    "errors": [("thrum-asset-gpu", "it", "texture_profiles::errors")],
+    "errors": [("thrum-asset-gpu", "it", "texture_profiles::")],
 }
 
 
@@ -61,7 +64,7 @@ def chrome(output):
         cwd=REPO, env=env(), check=True, capture_output=True, text=True,
     ).stdout
     (stores / "fixture.json").write_text(json.dumps(json.loads(fixture), indent=2) + "\n")
-    run(["sh", "examples/v1-game/web/build.sh", "--proving"])
+    run(["sh", "examples/v1-game/web/build.sh", "--proving"], wasm=True)
     run(["node", "scripts/texture_profiles_browser.mjs", "target/v1-game-web-proving", str(stores), str(output)])
     shutil.rmtree(stores / "source", ignore_errors=True)
 

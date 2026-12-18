@@ -211,23 +211,7 @@ pub(super) fn open(
 
 pub(super) fn recipe_open(gpu: &Gpu, recipe: &DeviceRecipe<'_>) -> Opened {
     let fresh = gpu.fresh_adapter();
-    let mut admitted = Some(fresh.adapter.clone());
-    let opened = pollster::block_on(recipe.open_from(
-        async || {
-            match admitted.take() {
-                Some(adapter) => Ok(adapter),
-                None => {
-                    fresh
-                        .instance
-                        .request_adapter(&wgpu::RequestAdapterOptions::default())
-                        .await
-                }
-            }
-        },
-        |_| {},
-        |_| {},
-    ))
-    .expect("recipe device");
+    let opened = fresh.open_recipe(recipe, |_| {}).expect("recipe device");
     Opened {
         gpu: fresh,
         device: opened.device,

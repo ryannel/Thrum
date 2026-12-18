@@ -333,13 +333,27 @@ impl Gpu {
             hardware: requests,
             ..Default::default()
         };
-        let mut admitted = Some(self.adapter.clone());
         let thrum_render::capabilities::OpenedDevice {
             device,
             queue,
             capabilities,
             ..
-        } = pollster::block_on(recipe.open_from(
+        } = self.open_recipe(&recipe, adjust)?;
+        Ok((device, queue, capabilities))
+    }
+
+    /// Open any recipe on this admitted adapter; a retry asks the instance for a fresh one.
+    /// `adjust` runs on each attempt's descriptor, so a test can make an attempt fail.
+    ///
+    /// # Errors
+    /// Reports registry admission or device creation failures.
+    pub fn open_recipe(
+        &self,
+        recipe: &DeviceRecipe<'_>,
+        adjust: impl Fn(&mut wgpu::DeviceDescriptor<'static>),
+    ) -> Result<thrum_render::capabilities::OpenedDevice, HardwareLaunchError> {
+        let mut admitted = Some(self.adapter.clone());
+        pollster::block_on(recipe.open_from(
             async || {
                 if let Some(adapter) = admitted.take() {
                     return Ok(adapter);
@@ -350,8 +364,7 @@ impl Gpu {
             },
             |_| {},
             adjust,
-        ))?;
-        Ok((device, queue, capabilities))
+        ))
     }
 }
 

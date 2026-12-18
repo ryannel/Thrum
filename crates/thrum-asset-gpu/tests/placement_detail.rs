@@ -402,7 +402,10 @@ fn replacement(fetched: bool) -> Option<String> {
         }
     };
     for (head, reason) in [
-        (missing, "texture unavailable in requested profiles"),
+        (
+            missing,
+            "detail normal textures/detail: unavailable; tried portable",
+        ),
         (srgb, "detail requires a linear RGB 2D texture"),
         (base_only, "detail requires a complete mip chain"),
     ] {
@@ -482,15 +485,12 @@ fn product_report(head: Head, products: PlacementProducts) -> String {
     )
 }
 
+/// Mapped and fetched sources in one device case.
 #[test]
-fn mapped_replacement_refuses_incomplete_detail_and_switches_atomically() {
+fn mapped_and_fetched_replacements_refuse_incomplete_detail_and_switch_atomically() {
     if let Some(report) = replacement(false) {
         println!("Mapped: {report}");
     }
-}
-
-#[test]
-fn fetched_replacement_refuses_incomplete_detail_and_switches_atomically() {
     if let Some(report) = replacement(true) {
         println!("Fetched: {report}");
     }

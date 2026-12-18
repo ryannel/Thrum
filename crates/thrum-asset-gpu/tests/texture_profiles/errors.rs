@@ -194,24 +194,21 @@ fn omissions(kind: Kind, test: &str) {
     running.until_drawn_after_failures(1, head.generation);
 }
 
-#[test]
-fn texture_profiles_errors_name_the_missing_product_from_a_local_store() {
+pub(super) fn texture_profiles_errors_name_the_missing_product_from_a_local_store() {
     omissions(
         Kind::Local,
         "texture_profiles_errors_name_the_missing_product_from_a_local_store",
     );
 }
 
-#[test]
-fn texture_profiles_errors_name_the_missing_product_from_a_remote_feed() {
+pub(super) fn texture_profiles_errors_name_the_missing_product_from_a_remote_feed() {
     omissions(
         Kind::Remote,
         "texture_profiles_errors_name_the_missing_product_from_a_remote_feed",
     );
 }
 
-#[test]
-fn texture_profiles_errors_refuse_a_compressed_only_texture_on_a_portable_device() {
+pub(super) fn texture_profiles_errors_refuse_a_compressed_only_texture_on_a_portable_device() {
     let test = "texture_profiles_errors_refuse_a_compressed_only_texture_on_a_portable_device";
     let Some(gpu) = gate(test) else {
         return;

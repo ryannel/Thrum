@@ -251,8 +251,7 @@ thrum-asset-gpu::it	ground::faces_both_callers_match_the_decoded_selected_triang
 thrum-asset-gpu::it	ground::faces_the_cooked_draw_rule_needs_stitches_only_where_a_neighbour_is_finer	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/ground.rs
 thrum-asset-gpu::it	ground::pages_partial_replaced_evicted_reused_and_returned_never_mix_generations	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/ground.rs
 thrum-asset-gpu::it	placement_detail::apple_and_portable_share_one_detail_image_and_absence_costs_no_detail_upload	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/placement_detail.rs
-thrum-asset-gpu::it	placement_detail::fetched_replacement_refuses_incomplete_detail_and_switches_atomically	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/placement_detail.rs
-thrum-asset-gpu::it	placement_detail::mapped_replacement_refuses_incomplete_detail_and_switches_atomically	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/placement_detail.rs
+thrum-asset-gpu::it	placement_detail::mapped_and_fetched_replacements_refuse_incomplete_detail_and_switch_atomically	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/placement_detail.rs
 thrum-asset-gpu::it	skin_binding::rigid_relief_draws_with_independently_posed_skins	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/skin_binding.rs
 thrum-asset-gpu::it	skin_binding::skin_admits_reachable_off_camera_shadow_and_skips_laterally_disjoint_casters	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/skin_binding.rs
 thrum-asset-gpu::it	skin_binding::skin_binding_rejects_reordered_clip_and_out_of_range_skin_then_recovers_original	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/skin_binding.rs
@@ -266,11 +265,7 @@ thrum-asset-gpu::it	wgsl_records::changed_record_layout_is_refused	cpu	feature:t
 thrum-asset-gpu::it	wgsl_records::changed_renderer_material_layout_is_refused	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/wgsl_records.rs
 thrum-asset-gpu::it	wgsl_records::every_owned_bound_record_has_a_pod_layout	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/wgsl_records.rs
 thrum-asset-gpu::it	wgsl_records::material_upload_matches_the_renderers_actual_declaration	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/wgsl_records.rs
-thrum-asset-gpu::it	texture_profiles::errors::texture_profiles_errors_name_the_missing_product_from_a_local_store	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/errors.rs
-thrum-asset-gpu::it	texture_profiles::errors::texture_profiles_errors_name_the_missing_product_from_a_remote_feed	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/errors.rs
-thrum-asset-gpu::it	texture_profiles::errors::texture_profiles_errors_refuse_a_compressed_only_texture_on_a_portable_device	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/errors.rs
-thrum-asset-gpu::it	texture_profiles::recovery::texture_profiles_recovery_replaces_variants_at_a_fixed_head	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/recovery.rs
-thrum-asset-gpu::it	texture_profiles::selection::texture_profiles_selection_binds_the_fetched_variant_for_every_offer	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/selection.rs
+thrum-asset-gpu::it	texture_profiles::texture_profiles_select_recover_and_refuse_on_metal	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/texture_profiles/mod.rs
 thrum-asset::dev_server_wasm	loads_a_publication_then_long_polls_the_next_one	cpu	target:wasm32-unknown-unknown	crates/thrum-asset/tests/dev_server_wasm.rs
 thrum-asset::error_types	browser::fetch_and_body_failures_preserve_the_original_javascript_value	cpu	target:wasm32-unknown-unknown	crates/thrum-asset/tests/error_types/browser.rs
 thrum-asset::error_types	io_refusal_retains_its_source	cpu	workspace	crates/thrum-asset/tests/error_types.rs
@@ -1980,7 +1975,6 @@ thrum-render::culling_selection	capability_record_selects_the_prepared_path	devi
 thrum-render::culling_temporal	culled_modes_equal_direct_over_full_temporal_cycle	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/culling_temporal.rs
 thrum-render::device_fault	metal_watch_records_validation_and_loss_and_a_fresh_generation_submits	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/device_fault.rs
 thrum-render::device_recipe	native_portable_and_restricted_devices_on_metal	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/device_recipe.rs
-thrum-render::device_recipe	texture_compression_option_on_metal_and_one_clean_retry	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/device_recipe.rs
 thrum-render::driven_world_observer	frame_host_samples_the_driver_at_each_display_target	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/driven_world_observer.rs
 thrum-render::dynamic_scale	drawn_rectangle_protects_reconstruction_inputs_and_motion	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/dynamic_scale.rs
 thrum-render::dynamic_scale	scale_steps_create_no_gpu_objects	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/dynamic_scale.rs

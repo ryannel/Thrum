@@ -94,12 +94,12 @@ fn native_portable_and_restricted_devices_on_metal() {
             ));
         }
     });
+    texture_compression_option_on_metal_and_one_clean_retry(&gpu);
 }
 
 /// WP24: a portable request opts into the adapter's 2D compression, and optional compression
-/// alone never prevents opening.
-#[test]
-fn texture_compression_option_on_metal_and_one_clean_retry() {
+/// alone never prevents opening. Run by the Metal case above, so it holds no device slot.
+fn texture_compression_option_on_metal_and_one_clean_retry(gpu: &thrum_test_support::Gpu) {
     use std::cell::RefCell;
     use thrum_render::capabilities::{
         DeviceProfile, DeviceRecipe, DeviceRestriction, HardwareLaunchError,
@@ -107,12 +107,6 @@ fn texture_compression_option_on_metal_and_one_clean_retry() {
     };
     use wgpu::Features as F;
 
-    let Some(gpu) = thrum_test_support::gpu(
-        "texture_compression_option_on_metal_and_one_clean_retry",
-        Some(wgpu::Backend::Metal),
-    ) else {
-        return;
-    };
     let offered = gpu.adapter.features();
     assert!(
         offered.contains(PORTABLE_TEXTURE_COMPRESSION),
@@ -120,21 +114,7 @@ fn texture_compression_option_on_metal_and_one_clean_retry() {
     );
     let open = |recipe: &DeviceRecipe<'_>,
                 adjust: &dyn Fn(&mut wgpu::DeviceDescriptor<'static>)| {
-        let mut admitted = Some(gpu.adapter.clone());
-        pollster::block_on(recipe.open_from(
-            async || {
-                match admitted.take() {
-                    Some(adapter) => Ok(adapter),
-                    None => {
-                        gpu.instance
-                            .request_adapter(&wgpu::RequestAdapterOptions::default())
-                            .await
-                    }
-                }
-            },
-            |_| {},
-            adjust,
-        ))
+        gpu.open_recipe(recipe, adjust)
     };
     let timing = offered & (F::TIMESTAMP_QUERY | F::MAPPABLE_PRIMARY_BUFFERS);
     for (compressed_textures, restriction, expected) in [

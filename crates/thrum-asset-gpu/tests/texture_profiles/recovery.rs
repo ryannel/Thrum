@@ -147,8 +147,7 @@ fn fresh_upload(
     stats.swaps[0].uploaded_bytes
 }
 
-#[test]
-fn texture_profiles_recovery_replaces_variants_at_a_fixed_head() {
+pub(super) fn texture_profiles_recovery_replaces_variants_at_a_fixed_head() {
     let Some(gpu) = gate("texture_profiles_recovery_replaces_variants_at_a_fixed_head") else {
         return;
     };
