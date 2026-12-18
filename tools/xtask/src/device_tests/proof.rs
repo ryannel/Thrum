@@ -16,7 +16,7 @@ use crate::selection::{Graph, SHARED_INPUTS, package_inputs};
 /// Additional GPU-proof configuration inputs beyond [`SHARED_INPUTS`] (which already includes
 /// `tools/xtask/`, Cargo manifests, toolchain and Nextest config). Tier lists left `SHARED_INPUTS`
 /// in WP48 but remain hashed by `--check-proof`.
-const GPU_CONFIG_INPUTS: &[&str] = &[
+pub(crate) const GPU_CONFIG_INPUTS: &[&str] = &[
     ".config/device-tests.tsv",
     ".config/draw-probe-tests.txt",
     ".config/shared-gpu-checks.tsv",

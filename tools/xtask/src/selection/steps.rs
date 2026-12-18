@@ -5,7 +5,7 @@
 //! file. The three Clippy steps and scoped test build run for a change that reaches a
 //! package. The 2D and SDK guards follow package reads, script inputs and configuration.
 //! A shared input selects every merge step. An unknown path or an unavailable diff also
-//! selects every package for fast CPU tests. Hourly workspace-tests adds doctests and
+//! selects every package for fast CPU tests. Workspace-tests on main adds doctests and
 //! guard controls. A new read by a guard belongs in [`GUARDS`].
 
 use std::{collections::BTreeMap, path::Path};

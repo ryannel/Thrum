@@ -87,7 +87,7 @@ const SDK_FIXTURE_EDGES: &[Edge] = &[
     },
 ];
 
-fn declared_edges() -> impl Iterator<Item = &'static Edge> {
+pub(crate) fn declared_edges() -> impl Iterator<Item = &'static Edge> {
     DECLARED_EDGES.iter().chain(SDK_FIXTURE_EDGES)
 }
 
@@ -618,7 +618,7 @@ fn under(path: &str, folder: &str) -> bool {
 }
 
 /// Whether `path` matches a rule's name, where a name that ends in `/` is a folder.
-pub(super) fn matches(path: &str, rule: &str) -> bool {
+pub(crate) fn matches(path: &str, rule: &str) -> bool {
     match rule.strip_suffix('/') {
         Some(folder) => under(path, folder),
         None => path == rule,
@@ -930,7 +930,7 @@ pub(crate) struct CheckSelection {
     pub(crate) lines: Vec<String>,
 }
 
-const MAIN_ONLY: &str = "Hourly workspace-tests runs SDK fixtures, feature cases, doctests, refusal controls, external game rules, exact-baseline, cache, admission, merge-window and display-host drills. The reference guard still runs here.";
+const MAIN_ONLY: &str = "Workspace-tests on main runs SDK fixtures, feature cases, doctests, refusal controls, external game rules, exact-baseline, cache, admission, merge-window and display-host drills. The reference guard still runs here.";
 
 impl CheckSelection {
     /// The selection for what a check on this checkout judges (GATE-TIME WP39), or the pass entry
@@ -1010,7 +1010,7 @@ impl CheckSelection {
                 ));
             }
             lines.push(format!(
-                "Merge CPU packages [{}]. Hourly workspace-tests covers downstream packages too.",
+                "Merge CPU packages [{}]. Workspace-tests on main covers downstream packages too.",
                 names.iter().cloned().collect::<Vec<_>>().join(", ")
             ));
         } else {

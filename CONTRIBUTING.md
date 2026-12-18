@@ -13,7 +13,7 @@ fingerprints after revision changes; the check therefore does not reuse that que
 | --- | --- |
 | `./dev help` | List implemented contributor commands |
 | `./dev check` | Before every merge, run repository guards, selected build and lint steps, selected CPU script suites and fast CPU tests of changed packages and declared readers. See [the tiers](ORCHESTRATE.md#test-tiers). |
-| `./dev check-all` | The same with every workspace and feature-line CPU test and every CPU script suite, whatever changed; the main-branch check `workspace-tests` runs it on main after merges, at most once an hour (without a GPU lock) |
+| `./dev check-all` | The same with every workspace and feature-line CPU test and every CPU script suite, whatever changed; the main-branch check `workspace-tests` runs it on main after merges, at most every four hours (without a GPU lock). From GATE-TIME WP40 a change since its nearest passing ancestor that reaches no package, shared input or test list runs only what `./dev check` runs for it, plus the touched guards' controls |
 | `./dev long-tests` | The main tier from `.config/long-tests.txt`, with a GPU required. Runs ignored long tests one binary at a time through Cargo and non-ignored feature-line device tests one case per process through cargo-nextest 0.9.150 or newer |
 | `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <package>`) or the under-one-minute shared render/GPU crate check (`--short`, from `.config/shared-gpu-checks.tsv`) outside merge admission, with `--record` / `--check-proof` for pre-review proof reuse |
 | `./dev selection` | What `./dev check` would select for this checkout's change, and why |
@@ -147,8 +147,8 @@ is how to work with them.
 | Command | When it runs | What it runs | How long it takes |
 | --- | --- | --- | --- |
 | `./dev check` | Before every merge via `THRUM_MERGE_VERIFY=1 ./dev check`, and by hand | CPU guards, applicable lints and script suites, fast CPU tests of changed packages and declared readers. On macOS, when the change compiles Rust, `type-check, windows` type-checks every workspace target for `x86_64-pc-windows-msvc` (warnings allowed), so an Apple-only or Unix-only item in un-gated code fails before merge | Target about five minutes for a typical Rust change, p90 below ten minutes over a day |
-| `./dev check-all` | Hourly on main after merges (`workspace-tests`) | Every workspace and feature CPU case, every CPU script suite, refusal controls and doctests. A second stop under load with no other fault returns 75 (unjudged). | Check the scheduled attempts for the current load, including the first attempt |
-| `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`) | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | Measure build, setup and execution separately. A cold build can exhaust the 30-minute schedule limit. |
+| `./dev check-all` | Every four hours on main after merges (`workspace-tests`) | Every workspace and feature CPU case, every CPU script suite, refusal controls and doctests. A second stop under load with no other fault returns 75 (unjudged). | Check the scheduled attempts for the current load, including the first attempt |
+| `./dev gpu-tests --workspace` | On main after merges, at most once an hour (`gpu-tests`); a GPU-only regression is found within about two hours | Every displaced fast device test and the game's draw-probe pass from `.config/device-tests.tsv` under the shared `gpu` lock. A case stopped by its 60-second guard runs once more alone. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a case stopped twice on a busy Mac or an unavailable device | Measure build, setup and execution separately. A cold build can exhaust the 30-minute schedule limit. |
 | `./dev long-tests` | On main after merges, at most every four hours (`long-tests`) | Ignored long tests use their listed build, with overflow checks on in release. Non-ignored feature-line device tests use the debug build and Nextest's `main-tier` profile, with a 120-second limit per case; a case it stops runs once more alone after every line. A GPU is required. Exits 0 on a pass, 1 on a fault and 75 (unjudged) for a feature-line case stopped twice on a busy Mac or an unavailable device | The ignored binaries run one at a time. Include build time and all attempts when comparing with the 90-minute schedule limit. |
 | `bash scripts/check_cross_target.sh` | On main after merges, at most every four hours (`cross-target`) | A type-check, with nothing linked, of every target of every workspace package for Linux and Windows (warnings allowed; Windows is already type-checked before each merge that compiles Rust on macOS, so Linux is what this adds); and Clippy with warnings denied, each in its own Cargo invocation, for the iPhone (`thrum-app`, `thrum-engine`, `v1-game-ios` on `aarch64-apple-ios` and `aarch64-apple-ios-sim`), the game's shipped Mac feature set (`v1-game` and `thrum-app` libraries and binaries, so the renderer has neither `creation-counters` nor `test-support`) and `thrum-render` with `creation-counters` but not `pinned-metal`. `--list` names every configuration | About three and a half minutes warm and six from cold, on this Mac under builder load |
 
@@ -170,8 +170,8 @@ dependency disabled. `./dev play` and the default Cargo build enable it.
 
 Both CPU checks forbid device acquisition with `THRUM_FORBID_GPU=1`. Nextest lists each selected build
 including ignored cases. The check compares exact names and ignored flags with the inventory and the
-selected CPU cases with the run report. Missing, unexpected or duplicate results fail. Hourly
-`workspace-tests` includes the full downstream graph, CLI and prediction sound setup groups, doctests,
+selected CPU cases with the run report. Missing, unexpected or duplicate results fail.
+`workspace-tests`, every four hours, includes the full downstream graph, CLI and prediction sound setup groups, doctests,
 additional CPU cases on all feature lines, the 2D and SDK refusal controls, and all CPU script suites including
 `test_game_rules.py`, `test_exact_baselines.py`, `test_merge_verify.py`, `test_module_build_cache.py`,
 `test_merge_window.py` and `test_verification_admission.py`. It runs the whole synthetic display suite.
@@ -188,16 +188,16 @@ Wasm, native and feature lints precede the 2D and SDK probes. Both SDK guards us
 rustdoc wrapper to request JSON only in the rustdoc child. Their Cargo dependencies can stay
 in the normal build directory.
 
-The hourly jobs share Cargo's workspace feature graph. They select test targets by name before
+The main-branch jobs share Cargo's workspace feature graph. They select test targets by name before
 linking. `gpu-tests` lists and checks target names with device cases and `workspace-tests` covers
 all remaining names, plus shared CPU targets and new or empty targets. Each compares the discovered
 names and ignored flags to the same inventory. `./dev long-tests` lists every feature build with
-a device case and checks the exact device results. The hourly CPU job lists every other feature
+a device case and checks the exact device results. The CPU job on main lists every other feature
 build. For mixed builds it lists the targets with additional CPU cases, keeping the complete
 listing if the line specifies no target names. The default of eight compiler jobs for scheduled
 checks can split into five for release soaks and three for debug feature discovery. The device
 tests wait for all release soaks and listings. A merge that needs all packages uses the same
-CPU target names as the hourly listing. This includes a control on a checkout equal to main.
+CPU target names as the main-branch listing. This includes a control on a checkout equal to main.
 
 [The case inventory](.config/device-tests.tsv) classifies device use by exact test case and build, not by
 test names. When adding, renaming or moving a test or changing where it runs, update its inventory row.
@@ -242,7 +242,7 @@ Keep its activation marker intact.
 **How it selects.** The change is every path that differs from the merge base with `origin/main`, including
 uncommitted and untracked paths. A changed file in a package, including Markdown, selects that package's
 fast CPU tests. Declared readers also run. Dependency reach still determines device proof reuse and the
-inputs of guards and suites. Hourly `workspace-tests` covers the downstream packages. Outside every package, Markdown and
+inputs of guards and suites. `workspace-tests`, every four hours, covers the downstream packages. Outside every package, Markdown and
 files under `docs/` or the root `tests/fixtures/` select only the tests a declared edge names for them. If you
 add a Rust test reading `docs/`, `tests/fixtures/` or another package's files, add its edge to
 `tools/xtask/src/selection.rs` in the same landing; `./dev check` runs the undeclared-read guard in preflight
@@ -259,20 +259,32 @@ inputs are the root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `clippy.t
 `tools/xtask/` and `.config/nextest.toml`. A path with no rule or a checkout with no merge base selects
 every package for fast CPU tests. Run `./dev selection` to see the dependency reach,
 selected steps and merge CPU packages. To check a proposed path, pipe one path per line to
-`./dev selection --paths`. A read assembled at run time can escape the literal guard. The hourly
-workspace run covers it, so allow one interval plus admission and runtime for detection.
+`./dev selection --paths`. A read assembled at run time can escape the literal guard. The workspace
+run every four hours covers it, so allow one interval plus admission and runtime for detection.
 
 **The pass record.** Every `./dev check` that exits 0 on a clean committed tree, with no uncommitted or
 untracked path, writes one entry, keyed by the command and the tree, in
 `$(git rev-parse --git-common-dir)/thrum-pass-record/`. Every worktree, merge verification's own checkout and
-the main-branch checks share it. A failed, stopped or unjudged run, `--replay` and `./dev check-all` write
+the main-branch checks share it. A failed, stopped or unjudged run and `--replay` write
 none, and an entry that cannot be read counts as absent. A check on a checkout that does not differ from main
 judges only what differs from its nearest ancestor with an entry, searching 2000 commits back, and runs nothing
 when the tip's own tree has one, printing the entry it relied on. With no entry in reach it runs the whole
 workspace and says why. A checkout that differs from main still takes its change from the merge base. So a
 check on main's tip judges what differs from its nearest passing ancestor: a test failing on main outside a
-merge's selection no longer fails other modules' Ready for Review, and hourly `workspace-tests` is where such a
+merge's selection no longer fails other modules' Ready for Review, and `workspace-tests`, every four hours, is where such a
 test is found. Deleting the folder is safe: every command then runs whole once.
+
+From GATE-TIME WP40 the three main-branch commands, `./dev gpu-tests --workspace`, `./dev long-tests` and
+`./dev check-all`, keep entries of their own in the same store and judge what differs from their own nearest
+passing ancestor, whatever main is. When that change reaches no package, no shared input and none of the test
+lists in `.config/` they read, `gpu-tests --workspace` and `long-tests` exit 0 at once, build nothing and name
+the ancestor, and `check-all` runs only the steps `./dev check` runs for the change plus the refusal controls of a
+guard whose inputs it touches, and no Rust test. Otherwise each runs everything, as before; no main-branch check
+selects by package. A run of one of them that fails leaves a failure record beside the store,
+`thrum-failure-record/<command>/<commit>.json`. While it is in force, a run of that command on the failing commit
+or on an ancestor of it takes nothing from the pass record and runs whole, so a confirming run on the last passing
+commit really runs; a pass on the failing commit or a descendant of it drops the record. An unjudged run (exit 75)
+leaves neither.
 
 **Tests run side by side.** Each test runs in a process of its own, as many at once as the machine has cores,
 across every test binary. So a test can't rely on another test having run first, or on a static it shares with
@@ -367,7 +379,7 @@ not side by side as the check runs them.
 
 On this Mac, broad `./dev check` and `./dev check-all` commands queue in arrival order within each
 caller worktree, before Cargo bootstrap. Checks in independent worktrees can overlap, including a
-configured merge and the hourly whole-workspace check. The detached Cargo cache has its own exclusive
+configured merge and the whole-workspace check on main. The detached Cargo cache has its own exclusive
 lease. A configured merge that finds it busy checks in its caller worktree, and both configured merges
 share the same 14 units of test capacity. A checkout stays leased through its last delegated test,
 even if the driver exits. Admission time counts toward the command's elapsed time, not a test's

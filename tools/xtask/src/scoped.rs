@@ -1,6 +1,6 @@
 //! Build the packages that own changed inputs and their declared readers.
 //! The full reverse dependency closure still drives lint and GPU selection.
-//! Hourly workspace-tests checks the unified graph and all additional CPU cases.
+//! Workspace-tests on main checks the unified graph and all additional CPU cases.
 
 mod workspace;
 pub(super) use workspace::{cpu_build, list_workspace_cpu, list_workspace_gpu};
@@ -38,7 +38,7 @@ pub(super) fn packages(graph: &Graph, paths: &[String]) -> Option<BTreeSet<Strin
 }
 
 /// Follow the SDK setup declarations across all the package's binaries.
-/// These cases run in full with their setup scripts in hourly workspace-tests.
+/// These cases run in full with their setup scripts in workspace-tests on main.
 pub(super) fn retain_fast(cases: &mut Vec<TestCase>) -> TaskResult {
     if cases.is_empty() {
         return Ok(());
@@ -160,7 +160,7 @@ pub(super) fn run(
     if cases.is_empty() {
         writeln!(
             std::io::stdout().lock(),
-            "No fast CPU cases in the selected packages. Hourly workspace-tests verifies every harness."
+            "No fast CPU cases in the selected packages. Workspace-tests on main verifies every harness."
         )?;
         return Ok(());
     }

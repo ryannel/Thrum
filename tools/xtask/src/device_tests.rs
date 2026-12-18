@@ -1091,6 +1091,32 @@ fn admission_wait_seconds() -> f64 {
 /// Entry point for `./dev gpu-tests`. Returns a process exit code (`0` pass, `1` failure,
 /// `75` unjudged when the required GPU device is unavailable or a case was stopped twice on a busy
 /// Mac, GATE-TIME WP37).
+/// `./dev gpu-tests --workspace` as the main-branch check (GATE-TIME WP40): it ends at once,
+/// building nothing, when nothing it runs is reached since its nearest passing ancestor.
+pub(crate) fn run_workspace(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
+    use crate::since_pass::{self, Decision, MainCommand};
+    let judged = since_pass::judged(root, MainCommand::GpuWorkspace);
+    let decision =
+        since_pass::device_decision(MainCommand::GpuWorkspace, &judged, Graph::read, || {
+            Inventory::read(root)
+                .map(|inventory| since_pass::device_case_packages(&inventory))
+                .map_err(|error| error.to_string())
+        });
+    let mut out = std::io::stdout().lock();
+    match decision {
+        Decision::Nothing(line) => {
+            writeln!(out, "{line}")?;
+            return Ok(0);
+        }
+        Decision::Everything(why) => {
+            writeln!(out, "gpu-tests: every workspace device case, because {why}")?;
+        }
+        Decision::Narrowed(_) => return Err("gpu-tests never narrows its run".into()),
+    }
+    drop(out);
+    run(root, args)
+}
+
 pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
     let options = parse_cli(args)?;

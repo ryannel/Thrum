@@ -13,6 +13,13 @@
 //! its change from the merge base, whatever the record holds. A checkout equal to main takes what
 //! differs from its nearest ancestor with an entry, runs nothing when its own tree has one, and runs
 //! the whole workspace when no ancestor within [`SEARCH`] commits has one.
+//!
+//! GATE-TIME WP40: the three main-branch commands, `./dev gpu-tests --workspace`, `./dev long-tests`
+//! and `./dev check-all`, each keep entries of their own and judge what differs from their nearest
+//! passing ancestor ([`since_pass`]), whatever main is. A run of one of them that exits neither 0 nor
+//! 75 leaves the failure record: `thrum-failure-record/<command>/<commit>.json`, beside the store.
+//! While one is in force, a run of that command on its commit or on any ancestor of it takes nothing
+//! from the pass record. A pass of the command on the failing commit or a descendant of it drops it.
 
 use std::{
     io::Write as _,
@@ -24,12 +31,16 @@ use crate::selection::{self, git, nul_paths};
 /// The folder in Git's common directory that holds the store.
 const STORE: &str = "thrum-pass-record";
 
+/// The folder in Git's common directory that holds the failure record (GATE-TIME WP40).
+const FAILURES: &str = "thrum-failure-record";
+
 /// How many ancestors a checkout equal to main searches for an entry. Main takes about 200
 /// commits a day, so this reaches back about ten days.
 pub(crate) const SEARCH: usize = 2000;
 
-/// The command an entry is for, or `None` for a run that writes and reads no entry: `check-all`
-/// (whose use of the record is WP40's), and a run narrowed by `--replay`.
+/// The command an entry is for, or `None` for a run that writes and reads no entry here:
+/// `check-all`, which keeps its own through [`Recording::start_main`] (GATE-TIME WP40), and a run
+/// narrowed by `--replay`.
 pub(crate) fn command(all: bool, replay: Option<&str>) -> Option<&'static str> {
     (!all && replay.is_none()).then_some("check")
 }
@@ -45,6 +56,19 @@ pub(crate) fn store(dir: &Path) -> Result<PathBuf, String> {
         return Err("Git names no common directory".to_owned());
     }
     Ok(Path::new(&common).join(STORE))
+}
+
+/// The failure record shared by every worktree of the repository at `dir`.
+pub(crate) fn failure_store(dir: &Path) -> Result<PathBuf, String> {
+    store(dir).map(|store| store.with_file_name(FAILURES))
+}
+
+/// How a command is typed, for the lines that name it.
+fn shown(command: &str) -> &str {
+    match command {
+        "gpu-tests-workspace" => "gpu-tests --workspace",
+        other => other,
+    }
 }
 
 /// One pass entry: `command` exited 0 on `commit`, whose tree is `tree`.
@@ -170,6 +194,8 @@ fn write(store: &Path, command: &str, clean: &CleanTree) -> Result<PathBuf, Stri
 pub(crate) struct Recording {
     command: &'static str,
     before: Option<CleanTree>,
+    /// The commit a failure is recorded at, for the main-branch commands only (GATE-TIME WP40).
+    failures: Option<String>,
 }
 
 impl Recording {
@@ -178,27 +204,69 @@ impl Recording {
         command.map(|command| Self {
             command,
             before: CleanTree::read(dir),
+            failures: None,
         })
+    }
+
+    /// As [`start`](Self::start), for a main-branch command, whose run that exits 1 leaves the
+    /// failure record at the commit checked out now.
+    pub(crate) fn start_main(dir: &Path, command: &'static str) -> Self {
+        Self {
+            command,
+            before: CleanTree::read(dir),
+            failures: head(dir),
+        }
     }
 
     /// Writes the pass entry only when `code` is 0 and the checkout was clean and committed, on
     /// the same commit, both at [`start`](Self::start) and now. A failure to write is reported and
     /// changes nothing about the run's own exit code.
     pub(crate) fn finish(self, dir: &Path, code: u8) {
-        if code != 0 {
+        let command = self.command;
+        if code == 75 {
             return;
         }
-        let command = self.command;
+        if code != 0 {
+            if let Some(commit) = &self.failures {
+                let line = match failure_store(dir)
+                    .and_then(|failures| write_failure(&failures, command, commit))
+                {
+                    Ok(path) => format!(
+                        "failure record: `./dev {}` failed on {}; until it passes there or on a descendant, a run on that commit or an ancestor of it runs whole (record {})",
+                        shown(command),
+                        short(commit),
+                        path.display()
+                    ),
+                    Err(error) => {
+                        format!("failure record: the record could not be written ({error})")
+                    }
+                };
+                drop(writeln!(std::io::stdout().lock(), "{line}"));
+            }
+            return;
+        }
+        if self.failures.is_some()
+            && let Some(before) = &self.before
+        {
+            clear_failures(dir, command, &before.commit);
+        }
         let line = match self.before {
             None => format!(
-                "pass record: no entry for `./dev {command}`, because the tree had uncommitted or untracked changes"
+                "pass record: no entry for `./dev {}`, because the tree had uncommitted or untracked changes",
+                shown(command)
             ),
             Some(before) if CleanTree::read(dir).as_ref() != Some(&before) => format!(
-                "pass record: no entry for `./dev {command}`, because the checkout changed while it ran"
+                "pass record: no entry for `./dev {}`, because the checkout changed while it ran",
+                shown(command)
             ),
-            Some(before) => match store(dir).and_then(|store| write(&store, command, &before)) {
+            Some(before) => match store(dir).and_then(|store| {
+                // An entry the tree already has is kept as it was (GATE-TIME WP40).
+                read(&store, command, &before.tree)
+                    .map_or_else(|| write(&store, command, &before), |entry| Ok(entry.path))
+            }) {
                 Ok(path) => format!(
-                    "pass record: `./dev {command}` passed on {} (tree {}); entry {}",
+                    "pass record: `./dev {}` passed on {} (tree {}); entry {}",
+                    shown(command),
                     short(&before.commit),
                     short(&before.tree),
                     path.display()
@@ -301,6 +369,156 @@ pub(crate) fn judged(dir: &Path, main: &str, command: &str) -> Judged {
     Judged::Whole(format!(
         "this checkout equals {main} and none of its last {SEARCH} commits has a pass entry for `./dev {command}`"
     ))
+}
+
+/// What a main-branch command judges on the checkout at `dir` (GATE-TIME WP40): what differs
+/// from its nearest ancestor with a pass entry for `command`, whatever main is. Nothing runs when
+/// nothing differs from that ancestor. The whole command runs when a failure of `command` is
+/// recorded at this commit or a descendant of it, or when no ancestor within [`SEARCH`] commits
+/// has an entry.
+pub(crate) fn since_pass(dir: &Path, command: &str) -> Judged {
+    let shown = shown(command);
+    let Some(head) = head(dir) else {
+        return Judged::Whole("the checked-out commit cannot be read".to_owned());
+    };
+    let store = match store(dir) {
+        Ok(store) => store,
+        Err(why) => return Judged::Whole(format!("the pass record cannot be found ({why})")),
+    };
+    if let Some((failed, path)) = failure_in_force(dir, command, &head) {
+        let which = if failed == head {
+            "this commit".to_owned()
+        } else {
+            format!(
+                "{}, a descendant of this commit {}",
+                short(&failed),
+                short(&head)
+            )
+        };
+        return Judged::Whole(format!(
+            "`./dev {shown}` failed on {which} (failure record {}), so this run takes nothing from the pass record",
+            path.display()
+        ));
+    }
+    let count = SEARCH.to_string();
+    let Ok(log) = git(dir, &["log", "--format=%H %T", "-n", &count, &head, "--"]) else {
+        return Judged::Whole("the checkout's history cannot be read".to_owned());
+    };
+    let log = String::from_utf8_lossy(&log);
+    for (position, line) in log.lines().enumerate() {
+        let Some((commit, tree)) = line.split_once(' ') else {
+            continue;
+        };
+        let Some(entry) = read(&store, command, tree) else {
+            continue;
+        };
+        let paths = match changed_since(dir, commit) {
+            Ok(paths) => paths,
+            Err(why) => return Judged::Whole(why),
+        };
+        if paths.is_empty() {
+            return Judged::Passed(entry);
+        }
+        let whence = format!(
+            "differ from {}, the nearest ancestor with a pass entry for `./dev {shown}` ({position} commits back; entry {})",
+            short(commit),
+            entry.path.display()
+        );
+        return Judged::Change {
+            from: commit.to_owned(),
+            whence,
+            paths,
+        };
+    }
+    Judged::Whole(format!(
+        "none of the checkout's last {SEARCH} commits has a pass entry for `./dev {shown}`"
+    ))
+}
+
+/// The commit checked out, or `None` when Git cannot say.
+fn head(dir: &Path) -> Option<String> {
+    git(dir, &["rev-parse", "--verify", "HEAD^{commit}"])
+        .ok()
+        .map(|out| String::from_utf8_lossy(&out).trim().to_owned())
+        .filter(|id| object_id(id))
+}
+
+/// Whether `ancestor` is `commit` or an ancestor of it; `None` when Git cannot say, as for a
+/// commit this repository does not hold.
+fn is_ancestor(dir: &Path, ancestor: &str, commit: &str) -> Option<bool> {
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["merge-base", "--is-ancestor", ancestor, commit])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .ok()?;
+    match status.code() {
+        Some(0) => Some(true),
+        Some(1) => Some(false),
+        _ => None,
+    }
+}
+
+/// The failure records of `command`: each failing commit and its record's path.
+fn failures(dir: &Path, command: &str) -> Vec<(String, PathBuf)> {
+    let Ok(folder) = failure_store(dir).map(|failures| failures.join(command)) else {
+        return Vec::new();
+    };
+    let Ok(read) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(String, PathBuf)> = read
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let path = entry.path();
+            let commit = path
+                .file_name()?
+                .to_str()?
+                .strip_suffix(".json")?
+                .to_owned();
+            object_id(&commit).then_some((commit, path))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// The failure record of `command` in force at `head`: one at `head` or at a descendant of it.
+fn failure_in_force(dir: &Path, command: &str, head: &str) -> Option<(String, PathBuf)> {
+    failures(dir, command)
+        .into_iter()
+        .find(|(failed, _)| is_ancestor(dir, head, failed) == Some(true))
+}
+
+/// Records that `command` failed on `commit`, atomically.
+fn write_failure(failures: &Path, command: &str, commit: &str) -> Result<PathBuf, String> {
+    if !command_name(command) || !object_id(commit) {
+        return Err(format!("{command:?} on {commit:?} cannot be recorded"));
+    }
+    let folder = failures.join(command);
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let path = folder.join(format!("{commit}.json"));
+    let text = serde_json::json!({ "command": command, "commit": commit }).to_string();
+    let temporary = folder.join(format!(".{commit}.{}.tmp", std::process::id()));
+    let written =
+        std::fs::write(&temporary, text).and_then(|()| std::fs::rename(&temporary, &path));
+    if let Err(error) = written {
+        drop(std::fs::remove_file(&temporary));
+        return Err(error.to_string());
+    }
+    Ok(path)
+}
+
+/// Drops the failure records of `command` that a pass on `commit` answers: those at `commit` or at
+/// an ancestor of it. A record whose commit Git cannot place is kept.
+fn clear_failures(dir: &Path, command: &str, commit: &str) {
+    for (failed, path) in failures(dir, command) {
+        if is_ancestor(dir, &failed, commit) == Some(true) {
+            drop(std::fs::remove_file(path));
+        }
+    }
 }
 
 /// Every path that differs between the checkout and `commit`, untracked paths included.

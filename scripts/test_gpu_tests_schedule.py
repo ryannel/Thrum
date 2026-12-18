@@ -1,4 +1,5 @@
-"""Local scheduler drill and partition proof for hourly `gpu-tests` (GATE-TIME WP29)."""
+"""Local scheduler drill and partition proof for hourly `gpu-tests` (GATE-TIME WP29), and the
+own bound of each main-branch line: `gpu-tests` and `workspace-tests` (GATE-TIME WP40)."""
 import importlib.util
 import json
 import os
@@ -89,8 +90,9 @@ class GpuTestsScheduleTest(unittest.TestCase):
 
         gpu = checks["gpu-tests"]
         cpu = checks["workspace-tests"]
-        # The cadence is the lead's to tune for load (ORCHESTRATE.md); the device suite and its
-        # complementary CPU partition run on the same one, no longer apart than two hours.
+        # The cadence is the lead's to tune for load (ORCHESTRATE.md), within each line's own bound
+        # (GATE-TIME WP40): the device suite no further apart than two hours, the owner's detection
+        # budget for a GPU-only regression, and the complementary CPU partition every four hours.
         self.assertGreater(gpu["every_s"], 0.0)
         self.assertLessEqual(gpu["every_s"], 7200.0)
         self.assertEqual(gpu["locks"], ["gpu"])
@@ -98,7 +100,8 @@ class GpuTestsScheduleTest(unittest.TestCase):
         self.assertIn("./dev gpu-tests --workspace", gpu["command"])
         self.assertIn("exit 75", gpu["command"])
 
-        self.assertEqual(cpu["every_s"], gpu["every_s"])
+        self.assertGreater(cpu["every_s"], 0.0)
+        self.assertLessEqual(cpu["every_s"], 14400.0)
         self.assertEqual(cpu["locks"], [])
         self.assertEqual(cpu["command"], "./dev check-all")
 

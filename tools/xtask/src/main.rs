@@ -26,6 +26,7 @@ mod nextest;
 mod pass_record;
 mod scoped;
 mod selection;
+mod since_pass;
 
 use nextest::{
     PoolWidth, Rerun, RerunLimit, SLOW_TEST_SECONDS, TestTime, first_pass_times, junit_times,
@@ -469,6 +470,17 @@ struct MainTierList {
     not_run: Vec<String>,
 }
 
+impl MainTierList {
+    /// Every package the list runs a case of: its long-test binaries' and its feature lines'.
+    fn packages(&self) -> BTreeSet<String> {
+        self.long
+            .iter()
+            .map(|binary| binary.package.clone())
+            .chain(self.features.iter().map(|line| line.package.clone()))
+            .collect()
+    }
+}
+
 fn main_tier_list(text: &str) -> Result<MainTierList, String> {
     let mut list = MainTierList {
         long: Vec::new(),
@@ -597,7 +609,34 @@ fn feature_test_command(entry: &FeatureTests) -> Command {
     clippy::print_stderr,
     reason = "the main-branch check's log names each binary listed as not run"
 )]
-fn long_tests() -> Result<u8, Box<dyn Error>> {
+fn long_tests(root: &Path) -> Result<u8, Box<dyn Error>> {
+    // GATE-TIME WP40: nothing new to judge since the nearest passing ancestor ends here.
+    let judged = since_pass::judged(root, since_pass::MainCommand::LongTests);
+    let decision = since_pass::device_decision(
+        since_pass::MainCommand::LongTests,
+        &judged,
+        selection::Graph::read,
+        || {
+            read_main_tier_list()
+                .map(|list| list.packages())
+                .map_err(|error| error.to_string())
+        },
+    );
+    match decision {
+        since_pass::Decision::Nothing(line) => {
+            writeln!(std::io::stdout().lock(), "{line}")?;
+            return Ok(0);
+        }
+        since_pass::Decision::Everything(why) => {
+            writeln!(
+                std::io::stdout().lock(),
+                "long-tests: every listed binary and feature line, because {why}"
+            )?;
+        }
+        since_pass::Decision::Narrowed(_) => {
+            return Err("long-tests never narrows its run".into());
+        }
+    }
     require_nextest()?;
     let list = read_main_tier_list()?;
     if let Some(code) =
@@ -1236,6 +1275,9 @@ const DRAW_PROBE_TESTS: &str = ".config/draw-probe-tests.txt";
 /// slowest tests. With `all`, as `./dev check-all`, every test binary of the
 /// workspace runs. A known merge change runs fast CPU cases in the owning packages and declared readers.
 fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Error>> {
+    if all && replay.is_none() {
+        return since_pass::recorded(root, since_pass::MainCommand::CheckAll, || check_all(root));
+    }
     // GATE-TIME WP39: only a whole, plain `./dev check` reads or writes the pass record. The
     // checkout is read before the selection, so the entry names the tree the selection judged.
     let command = pass_record::command(all, replay);
@@ -1254,11 +1296,44 @@ fn check(root: &Path, all: bool, replay: Option<&str>) -> Result<u8, Box<dyn Err
         },
         None => None,
     };
-    let code = run_check(root, all, replay, chosen)?;
+    let code = run_check(root, all, replay, chosen, false)?;
     if let Some(recording) = recording {
         recording.finish(root, code);
     }
     Ok(code)
+}
+
+/// `./dev check-all` on main (GATE-TIME WP40): nothing when nothing new is to be judged since its
+/// nearest passing ancestor, the steps `./dev check` runs plus the touched guards' controls for a
+/// change that reaches no Rust, and everything otherwise.
+fn check_all(root: &Path) -> Result<u8, Box<dyn Error>> {
+    let judged = since_pass::judged(root, since_pass::MainCommand::CheckAll);
+    let decision = since_pass::check_all_decision(root, &judged, selection::Graph::read, |paths| {
+        selection::suites::script_closures(root, paths, &selection::CheckSelection::script_roots())
+            .map_err(|error| error.to_string())
+    });
+    match decision {
+        since_pass::Decision::Nothing(line) => {
+            writeln!(std::io::stdout().lock(), "{line}")?;
+            Ok(0)
+        }
+        since_pass::Decision::Narrowed(chosen) => {
+            writeln!(
+                std::io::stdout().lock(),
+                "check-all: the change since the nearest passing ancestor reaches no package and no \
+                 shared input, so this run takes the steps `./dev check` runs for it, the touched \
+                 guards' controls, and no Rust test"
+            )?;
+            run_check(root, false, None, Some(*chosen), true)
+        }
+        since_pass::Decision::Everything(why) => {
+            writeln!(
+                std::io::stdout().lock(),
+                "check-all: every test and every step, because {why}"
+            )?;
+            run_check(root, true, None, None, false)
+        }
+    }
 }
 
 /// The steps of `./dev check`, on `chosen` when the caller has already selected for the checkout.
@@ -1267,6 +1342,7 @@ fn run_check(
     all: bool,
     replay: Option<&str>,
     mut checkout: Option<selection::CheckSelection>,
+    narrowed: bool,
 ) -> Result<u8, Box<dyn Error>> {
     let started = std::time::Instant::now();
     require_nextest()?;
@@ -1348,14 +1424,20 @@ fn run_check(
                 } else {
                     check_schedule::OnFailure::ReportAll
                 },
-                &|step| chosen.steps.runs_step_for(step, all),
+                &|step| {
+                    if narrowed {
+                        since_pass::narrowed_runs(&chosen.steps, step)
+                    } else {
+                        chosen.steps.runs_step_for(step, all)
+                    }
+                },
                 |step, record| {
                     run_check_step(
                         step,
                         record,
                         &store,
                         chosen,
-                        all,
+                        (all, all || narrowed),
                         &inventory,
                         &cpu_cases,
                     )
@@ -1451,7 +1533,7 @@ fn run_check_step(
     record: &mut CheckRecord,
     store: &Path,
     chosen: &selection::CheckSelection,
-    all: bool,
+    (all, run_controls): (bool, bool),
     inventory: &device_tests::Inventory,
     cpu_cases: &[device_tests::TestCase],
 ) -> TaskResult {
@@ -1462,16 +1544,16 @@ fn run_check_step(
         Step::Profile2d => guard(
             &chosen.steps,
             "scripts/sim2d_profile.py",
-            Part::Profile2dCheck,
-            Part::Profile2dControls,
+            (Part::Profile2dCheck, Part::Profile2dControls),
             all,
+            run_controls,
         ),
         Step::SdkSurface => guard(
             &chosen.steps,
             "scripts/sdk_surface.py",
-            Part::SdkSurfaceCheck,
-            Part::SdkSurfaceControls,
+            (Part::SdkSurfaceCheck, Part::SdkSurfaceControls),
             all,
+            run_controls,
         ),
         Step::SdkGuides => python_cpu_only(&["scripts/test_sdk_guides.py", "--compile"]),
         Step::ExactBaseline => python_cpu_only(&["scripts/exact_baselines.py", "guard"]),
@@ -1532,13 +1614,16 @@ fn run_check_step(
 
 /// Actions a guard step dispatches for `steps`. Refusal-fixture controls run only in
 /// `./dev check-all` on main (`run_controls == true`), never in `./dev check` (GATE-TIME WP48).
+/// The 2D profile guard's whole check runs in the whole `./dev check-all` (`main_check`); a
+/// narrowed one runs the merge's check, as `./dev check` does (GATE-TIME WP40).
 fn guard_actions(
     steps: &selection::steps::Selection,
     check: selection::steps::Part,
     controls: selection::steps::Part,
+    main_check: bool,
     run_controls: bool,
 ) -> Vec<(selection::steps::Part, &'static str, bool)> {
-    let action = if check == selection::steps::Part::Profile2dCheck && !run_controls {
+    let action = if check == selection::steps::Part::Profile2dCheck && !main_check {
         "check-merge"
     } else {
         "check"
@@ -1553,11 +1638,11 @@ fn guard_actions(
 fn guard(
     steps: &selection::steps::Selection,
     script: &str,
-    check: selection::steps::Part,
-    controls: selection::steps::Part,
+    (check, controls): (selection::steps::Part, selection::steps::Part),
+    main_check: bool,
     run_controls: bool,
 ) -> TaskResult {
-    for (part, action, active) in guard_actions(steps, check, controls, run_controls) {
+    for (part, action, active) in guard_actions(steps, check, controls, main_check, run_controls) {
         if active {
             python_cpu_only(&[script, action])?;
         } else if action == "controls" && !run_controls {
@@ -1751,6 +1836,12 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
     if let [command, rest @ ..] = args.as_slice()
         && command == "gpu-tests"
     {
+        // GATE-TIME WP40: only the whole main-branch run keeps a pass entry and failure record.
+        if matches!(rest, [flag] if flag == "--workspace") {
+            return since_pass::recorded(&root, since_pass::MainCommand::GpuWorkspace, || {
+                device_tests::run_workspace(&root, rest)
+            });
+        }
         return device_tests::run(&root, rest);
     }
     let valid_args = match args.as_slice() {
@@ -1775,7 +1866,11 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
             python(&["scripts/repo_check.py"])?;
             python(&["scripts/test_sdk_guides.py", "--compile"])?;
         }
-        "long-tests" => return long_tests(),
+        "long-tests" => {
+            return since_pass::recorded(&root, since_pass::MainCommand::LongTests, || {
+                long_tests(&root)
+            });
+        }
         "refresh-design-hashes" => python(&["scripts/design_hashes.py", "--write"])?,
         "fmt" => cargo(&["fmt", "--all"])?,
         "starter" if args.get(1).map(String::as_str) == Some("--web") => {
@@ -2708,14 +2803,14 @@ mod load_verdict_tests {
                 (Part::Profile2dCheck, Part::Profile2dControls),
                 (Part::SdkSurfaceCheck, Part::SdkSurfaceControls),
             ] {
-                let merge = super::guard_actions(selection, check, controls, false);
+                let merge = super::guard_actions(selection, check, controls, false, false);
                 assert!(
                     !merge
                         .iter()
                         .any(|(_, action, active)| *action == "controls" && *active),
                     "merge check must never dispatch controls: {merge:?}"
                 );
-                let main = super::guard_actions(selection, check, controls, true);
+                let main = super::guard_actions(selection, check, controls, true, true);
                 let action = if check == Part::Profile2dCheck {
                     "check-merge"
                 } else {
