@@ -91,7 +91,9 @@ def prepare(mode, work, output):
     run(log, [tool, "check"], game, env)
     builds = output / "lease-builds.jsonl"
     builds.unlink(missing_ok=True)
-    lease_build.prebuild([tool, "run"], game, env, builds)
+    # Mac windows run the game as one program (`--record`), as a shipped game runs. The edit-mode
+    # reload host, as a match guest, is never seated (recorded in GAME-SDK's LOG, 18 Dec 2026).
+    lease_build.prebuild([tool, "run", "--record", work / "prebuild.run"], game, env, builds)
     # The windowless host the service starts: build it by running one short contract host.
     # The service's hosts cook and build in a folder of their own: a running window holds its store.
     contract = dict(env, CARGO_TARGET_DIR=str(work / "serve-target"), CARGO_BUILD_BUILD_DIR=str(work / "serve-target"),
@@ -125,7 +127,7 @@ def prepare(mode, work, output):
         edit(other / "src/rules.rs", "interval: seconds(0.24)", "interval: seconds(0.25)")
         other_env = dict(env, CARGO_TARGET_DIR=str(work / "other-target"),
                          CARGO_BUILD_BUILD_DIR=str(work / "other-target"))
-        lease_build.prebuild([tool, "run"], other, other_env, builds)
+        lease_build.prebuild([tool, "run", "--record", work / "prebuild-other.run"], other, other_env, builds)
     matches = ROOT / "target/sdk-invite/release/thrum-matches"
     run(log, ["cargo", "build", "--locked", "--offline", "--release", "-p", "thrum-matches", "--bin",
               "thrum-matches", "--target-dir", ROOT / "target/sdk-invite"], ROOT)
@@ -312,13 +314,15 @@ class Browser:
         return reply
 
 
-def mac_window(stack, state, log, folder, env):
+def mac_window(stack, state, log, folder, env, *args):
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir()
     (folder / "slots").mkdir()
     witness = folder / "pid.txt"
-    child = stack.enter_context(window_process(log, ["/usr/bin/caffeinate", "-di", state["tool"], "run",
+    recording = folder.with_suffix(".run")
+    child = stack.enter_context(window_process(log, ["/usr/bin/caffeinate", "-di", state["tool"], "run", *args,
+        "--record", recording,
         "--proof-window", folder, "--slot-directory", folder / "slots", "--window-witness", witness],
         env.get("THRUM_GAME", state["game"]), env, witness))
     ready_window(log, folder, child)

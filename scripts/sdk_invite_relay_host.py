@@ -27,6 +27,8 @@ def free_udp_port(host):
 
 
 def main():
+    if os.environ.get("THRUM_INVITE_NO_RELAY"):
+        os.execvp(sys.argv[1], sys.argv[1:])
     bind = os.environ["THRUM_HOST_BIND"]
     host, port = bind.rsplit(":", 1)
     folder = Path(os.environ.get("THRUM_INVITE_RELAY_DIR", "."))
