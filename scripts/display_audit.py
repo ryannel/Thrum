@@ -17,6 +17,11 @@ it is given, and decides by what each checkout's code can do, not by recognising
   looser than those of the checkout the audit runs from: a larger budget or a higher threshold is
   named, as is a value that is computed rather than written as a number.
 
+- **The pointer guard.** Its leases must start the pointer guard (PLATFORM-RUNTIME-MAC WP19): its
+  ``scripts/pointer_guard.py`` exists and its lease, ``virtual_display`` in ``scripts/background_launch.py``,
+  calls ``start_pointer_guard``. A checkout whose leases start none leaves the owner's pointer free to slide onto
+  the shared display.
+
 A checkout with no creator passes. The audit reads files and changes none. It exits 1 when it names
 any checkout, and 0 otherwise.
 """
@@ -129,7 +134,23 @@ def host_findings(checkout, protocol, gate=None):
                         "the creation")
     if _function(tree, "serve", "Host") is not None and re.search(r"\bIDLE\b", path.read_text()):
         findings.append("its display host removes the display after an idle time")
+    findings.extend(guard_findings(checkout))
     return findings
+
+
+def guard_findings(checkout):
+    """Why the checkout's leases start no pointer guard."""
+    launcher = checkout / "scripts/background_launch.py"
+    if not (checkout / "scripts/pointer_guard.py").exists():
+        return ["its leases start no pointer guard: it has no scripts/pointer_guard.py"]
+    try:
+        lease = _function(ast.parse(launcher.read_text()), "virtual_display")
+    except (OSError, SyntaxError, ValueError):
+        lease = None
+    if lease is None or "start_pointer_guard" not in _calls(lease):
+        return ["its leases start no pointer guard: scripts/background_launch.py's lease does not call "
+                "start_pointer_guard"]
+    return []
 
 
 def creator_findings(source):

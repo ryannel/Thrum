@@ -30,6 +30,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import background_launch  # noqa: E402
 import covered_window  # noqa: E402
 import display_host  # noqa: E402
+import pointer_guard  # noqa: E402
 
 FAKE_ID = 4242
 KNOWN_UUID = "C3BD1722-E9CE-4CD4-9ACC-4115902043E2"
@@ -163,6 +164,10 @@ background_launch._host_command = lambda binary: [sys.executable, os.path.join(h
     '--binary', str(binary), '--state', str(state), '--checkout', 'test-host-checkout']
 if 'TEST_AREA_WAIT' in os.environ:
     background_launch.AREA_WAIT = float(os.environ['TEST_AREA_WAIT'])
+if 'TEST_GUARD_FAIL' in os.environ:
+    def _no_guard():
+        raise OSError('injected pointer guard failure')
+    background_launch._guard_module = _no_guard
 # The budget and threshold this lease's checkout states to the host.
 if 'TEST_LEASE_BUDGET' in os.environ:
     display_host.gate_values = lambda: {'budget': int(os.environ['TEST_LEASE_BUDGET']),
@@ -367,6 +372,8 @@ class Rig:
                 pids |= {record.get("pid"), record.get("grandchild")}
             except (ValueError, AttributeError):
                 pass
+        _, guard = pointer_guard.lock_owner(self.state / "pointer-guard")
+        pids.add(guard)
         for pid in filter(None, pids):
             try:
                 os.kill(pid, signal.SIGKILL)
@@ -2185,6 +2192,374 @@ class CoveredWindowTests(unittest.TestCase):
         text = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
         self.assertIn(covered_window.RECORD, text)
         self.assertIn(f"outcome is `{record['outcome']}`", text)
+
+
+BUILTIN = {"id": 1, "rect": [0, 0, 1728, 1117], "shared": False, "main": True, "mirrors": 0, "builtin": True}
+SHARED_AT = lambda x, y: {"id": FAKE_ID, "rect": [x, y, 3456, 2234], "shared": True, "main": False, "mirrors": 0,
+                          "builtin": False}
+# The owner's arrangements the guard covers, each with the shared display where macOS put it: sharing an edge.
+GUARD_CONFIGS = {
+    "built-in screen alone": ([BUILTIN], (1728, 0)),
+    "external display to the right": ([BUILTIN, {"id": 2, "rect": [1728, 0, 2560, 1440], "shared": False,
+                                                 "main": False, "mirrors": 0, "builtin": False}], (4288, 0)),
+    "external display above": ([BUILTIN, {"id": 2, "rect": [-416, -1440, 2560, 1440], "shared": False,
+                                          "main": False, "mirrors": 0, "builtin": False}], (1728, 0)),
+    "Screen Sharing Virtual Display only": ([{"id": 3, "rect": [0, 0, 1920, 1080], "shared": False, "main": True,
+                                              "mirrors": 0, "builtin": False}], (1920, 0)),
+}
+LEASED_ENV = {"THRUM_VIRTUAL_DISPLAY_ID": str(FAKE_ID), "THRUM_DISPLAY": "Thrum Shared Display#area=1:0,0,1728,1117"}
+
+
+class PointerGuardTests(unittest.TestCase):
+    """WP19: the pointer guard, with the display list, window list, pointer and clock faked in a state folder of
+    the test's own, so no test moves a real display or the real pointer."""
+
+    def world(self, owners, shared_at, **extra):
+        state = Path(tempfile.mkdtemp(prefix="wp19-", dir="/tmp")) / "pointer-guard"
+        state.mkdir()
+        self.addCleanup(shutil.rmtree, state.parent, True)
+        world = {"displays": [dict(row, rect=list(row["rect"])) for row in owners] + [SHARED_AT(*shared_at)],
+                 "pointer": [100, 100], "buttons": 0, "windows": [], "environments": {}, **extra}
+        pointer_guard.paths(state)["world"].write_text(json.dumps(world))
+        system = pointer_guard.system_for(state)
+        self.assertIsInstance(system, pointer_guard.FileWorld)
+        return state, system
+
+    def edit(self, state, **changes):
+        path = pointer_guard.paths(state)["world"]
+        world = json.loads(path.read_text())
+        world.update(changes)
+        path.write_text(json.dumps(world))
+
+    def guard(self, system, state):
+        clock = [1000.0]
+        return pointer_guard.Guard(system, state, clock=lambda: clock[0]), clock
+
+    def run_for(self, guard, clock, seconds):
+        end = clock[0] + seconds
+        while clock[0] < end:
+            if not guard.step():
+                return False
+            clock[0] += pointer_guard.POINTER_POLL
+        return True
+
+    def events(self, state, kind):
+        path = pointer_guard.paths(state)["events"]
+        rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return [row for row in rows if row["event"] == kind]
+
+    def owners_and_shared(self, system):
+        shared, owners, _ = pointer_guard.split(system.displays())
+        return shared, owners
+
+    def place(self, config):
+        owners, at = GUARD_CONFIGS[config]
+        state, system = self.world(owners, at)
+        guard, clock = self.guard(system, state)
+        self.run_for(guard, clock, 2)
+        return state, system, guard, clock
+
+    def assert_corner(self, system, owners_before):
+        shared, owners = self.owners_and_shared(system)
+        rects = [row["rect"] for row in owners]
+        self.assertEqual(pointer_guard.arrangement(shared["rect"], rects)["touch"], "corner", (shared, rects))
+        self.assertEqual([(row["id"], row["rect"], row["main"], row["mirrors"]) for row in owners],
+                         [(row["id"], list(row["rect"]), row["main"], row["mirrors"]) for row in owners_before])
+        return shared, owners
+
+    def test_pointer_guard_1_places_the_shared_display_at_one_corner_moving_no_owner_display(self):
+        for config, (owners, _) in GUARD_CONFIGS.items():
+            with self.subTest(config=config):
+                state, system, guard, _ = self.place(config)
+                shared, _ = self.assert_corner(system, owners)
+                places = self.events(state, "place")
+                self.assertEqual(len(places), 1, places)
+                self.assertEqual(places[0]["display"], FAKE_ID)
+                self.assertEqual(guard.report["placement"]["shared_edge_points"], 0)
+                self.assertIsNone(guard.report["refusal"])
+
+    def test_pointer_guard_2_waits_while_a_run_window_is_on_the_shared_display(self):
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        game = {"pid": 501, "layer": 0, "rect": [1800, 50, 640, 360]}
+        finder = {"pid": 502, "layer": 0, "rect": [1779, 81, 920, 602]}
+        menu = {"pid": 503, "layer": 24, "rect": [1728, 0, 3456, 30]}
+        state, system = self.world(owners, at, windows=[game, finder, menu],
+                                   environments={"501": LEASED_ENV, "502": {}, "503": {}})
+        guard, clock = self.guard(system, state)
+        self.run_for(guard, clock, 30)
+        self.assertEqual(self.events(state, "place"), [])
+        self.assertEqual(guard.report["waiting_for"], [501])
+        self.assertEqual(system.displays()[-1]["rect"][:2], list(at))
+        # An owner's window and the menu bar do not hold the display; the run's window going lets it move.
+        self.edit(state, windows=[finder, menu])
+        self.run_for(guard, clock, 6)
+        self.assertEqual(len(self.events(state, "place")), 1)
+        self.assert_corner(system, owners)
+        self.assertEqual(guard.report["waiting_for"], [])
+        # A window whose owner's environment cannot be read is treated as a run's.
+        self.assertTrue(pointer_guard.run_window(game, lambda pid: None))
+
+    def test_pointer_guard_3_places_again_after_a_reconfiguration_shares_an_edge(self):
+        state, system, guard, clock = self.place("built-in screen alone")
+        world = json.loads(pointer_guard.paths(state)["world"].read_text())
+        external = {"id": 2, "rect": [1728, 0, 2560, 1440], "shared": False, "main": False, "mirrors": 0,
+                    "builtin": False}
+        world["displays"].insert(1, external)  # Plugged in: it now overlaps and shares edges with the shared display.
+        world["displays"][-1]["rect"][:2] = [4288, 0]
+        pointer_guard.paths(state)["world"].write_text(json.dumps(world))
+        self.run_for(guard, clock, 6)
+        self.assertEqual(len(self.events(state, "place")), 2)
+        self.assert_corner(system, [BUILTIN, external])
+
+    def test_pointer_guard_4_a_refused_placement_is_recorded_left_alone_and_the_pointer_still_returns(self):
+        for mode, reason in (("refuse", "error"), ("snap", "macOS kept another arrangement"),
+                             ("move-owner", "an owner's display moved")):
+            with self.subTest(mode=mode):
+                owners, at = GUARD_CONFIGS["external display to the right"]
+                state, system = self.world(owners, at, place=mode)
+                guard, clock = self.guard(system, state)
+                self.run_for(guard, clock, 30)
+                self.assertEqual(len(self.events(state, "place")), 1, "a refusal is not retried in a loop")
+                self.assertIn(reason, guard.report["refusal"]["reason"])
+                status = json.loads(pointer_guard.paths(state)["status"].read_text())
+                self.assertEqual(status["refusal"], guard.report["refusal"])
+                shared, owners_now = self.owners_and_shared(system)
+                self.edit(state, pointer=[shared["rect"][0] + 500, shared["rect"][1] + 500])
+                self.run_for(guard, clock, 1)
+                point = system.pointer()
+                self.assertTrue(any(pointer_guard.inside(point, row["rect"]) for row in owners_now), point)
+
+    def test_pointer_guard_5_a_pointer_on_the_shared_display_is_back_within_one_second(self):
+        for config in GUARD_CONFIGS:
+            state, system, guard, clock = self.place(config)
+            shared, owners = self.owners_and_shared(system)
+            x, y, w, h = shared["rect"]
+            areas = [(x + ax + aw / 2, y + ay + ah / 2) for ax, ay, aw, ah in display_host.AREAS]
+            (cx, cy), = [tuple(point) for point in guard.report["placement"]["corner_points"]]
+            near = (cx + (1 if cx == x else -1), cy + (1 if cy == y else -1))
+            far = (x + w - 1 if cx == x else x, y + h - 1 if cy == y else y)
+            for point in [*areas, near, far]:
+                for buttons in (0, 1):
+                    with self.subTest(config=config, point=point, buttons=buttons):
+                        self.edit(state, pointer=list(point), buttons=buttons)
+                        self.run_for(guard, clock, 1.0)
+                        now = system.pointer()
+                        self.assertTrue(any(pointer_guard.inside(now, row["rect"]) for row in owners), now)
+                        self.assertEqual(self.events(state, "warp")[-1]["buttons"], buttons)
+
+    def test_pointer_guard_6_a_pointer_on_an_owner_display_is_never_moved(self):
+        for config in GUARD_CONFIGS:
+            state, system, guard, clock = self.place(config)
+            for touched in (False, True):  # Before any placement too: a fresh guard on an edge arrangement.
+                _, owners = self.owners_and_shared(system)
+                for row in owners:
+                    x, y, w, h = row["rect"]
+                    for point in ((x + w / 2, y + h / 2), (x, y), (x + w - 1, y), (x, y + h - 1),
+                                  (x + w - 1, y + h - 1), (x + w / 2, y), (x + w / 2, y + h - 1), (x, y + h / 2),
+                                  (x + w - 1, y + h / 2), (x + w - 0.01, y + h - 0.01)):
+                        with self.subTest(config=config, display=row["id"], point=point):
+                            self.edit(state, pointer=list(point))
+                            self.run_for(guard, clock, 1.5)
+                            self.assertEqual(tuple(system.pointer()), tuple(point))
+                self.assertEqual(self.events(state, "warp"), [])
+                if not touched:
+                    owners_, at = GUARD_CONFIGS[config]
+                    state, system = self.world(owners_, at, place="refuse")
+                    guard, clock = self.guard(system, state)
+
+    def test_pointer_guard_7_starts_only_with_the_display_online_and_exits_when_it_goes(self):
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        state, system = self.world(owners, at)
+        self.edit(state, displays=[BUILTIN])
+        self.assertEqual(pointer_guard.run(state), 0)
+        self.assertEqual(pointer_guard.lock_owner(state), (False, None))
+        self.assertEqual(pointer_guard.ensure(state)["pointer_guard"], "not started")
+        self.edit(state, displays=[BUILTIN, SHARED_AT(*at)])
+        guard = subprocess.Popen(pointer_guard.command(state), stdin=subprocess.DEVNULL, start_new_session=True)
+        self.addCleanup(lambda: guard.poll() is None and guard.kill())
+        until(lambda: pointer_guard.lock_owner(state)[0], "the guard running")
+        until(lambda: self.events(state, "place"), "the guard placing the display")
+        self.edit(state, displays=[BUILTIN])
+        gone = time.monotonic()
+        self.assertEqual(guard.wait(timeout=30), 0)
+        self.assertLess(time.monotonic() - gone, 30)
+        self.assertEqual(json.loads(pointer_guard.paths(state)["status"].read_text())["outcome"], "display_gone")
+        # A private state folder with no faked world touches nothing real and starts nothing.
+        bare = state.parent / "bare"
+        self.assertIsNone(pointer_guard.system_for(bare))
+        self.assertEqual(pointer_guard.ensure(bare)["pointer_guard"], "not started")
+
+    def test_pointer_guard_7_returns_a_real_time_pointer_within_one_second(self):
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        state, system = self.world(owners, at)
+        guard = subprocess.Popen(pointer_guard.command(state), stdin=subprocess.DEVNULL, start_new_session=True)
+        self.addCleanup(lambda: guard.poll() is None and guard.kill())
+        until(lambda: self.events(state, "place"), "the guard placing the display")
+        time.sleep(1.2)
+        shared, _ = self.owners_and_shared(system)
+        for buttons in (0, 1):
+            self.edit(state, pointer=[shared["rect"][0] + 900, shared["rect"][1] + 600], buttons=buttons)
+            moved = time.monotonic()
+            until(lambda: pointer_guard.inside(system.pointer(), BUILTIN["rect"]), "the pointer back", seconds=1.0)
+            self.assertLess(time.monotonic() - moved, 1.0)
+        guard.terminate()
+        guard.wait(timeout=10)
+
+    def test_pointer_guard_8_three_starts_leave_one_guard(self):
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        state, _ = self.world(owners, at)
+        procs = [subprocess.Popen(pointer_guard.command(state), stdin=subprocess.DEVNULL, start_new_session=True)
+                 for _ in range(3)]
+        self.addCleanup(lambda: [proc.kill() for proc in procs if proc.poll() is None])
+        until(lambda: sum(proc.poll() is not None for proc in procs) == 2, "two starts to lose the race")
+        self.assertEqual(sorted(proc.returncode for proc in procs if proc.poll() is not None),
+                         [pointer_guard.LOST_RACE_EXIT] * 2)
+        survivor, = [proc for proc in procs if proc.poll() is None]
+        self.assertEqual(pointer_guard.lock_owner(state), (True, survivor.pid))
+        self.assertEqual(pointer_guard.ensure(state), {"pointer_guard": "running", "pid": survivor.pid})
+        # Three ensures together also leave one.
+        survivor.kill()
+        survivor.wait()
+        rows = [pointer_guard.ensure(state) for _ in range(3)]
+        until(lambda: pointer_guard.lock_owner(state)[0], "one guard")
+        time.sleep(1)
+        live = [row["pid"] for row in rows if row.get("pid") and alive(row["pid"])]
+        self.assertEqual(live, [pointer_guard.lock_owner(state)[1]])
+        os.kill(live[0], signal.SIGKILL)
+
+    def guarded_rig(self, **env):
+        rig = Rig(self, **env)
+        guard_state = rig.state / "pointer-guard"
+        guard_state.mkdir(parents=True)
+        owners, at = GUARD_CONFIGS["built-in screen alone"]
+        world = {"displays": [BUILTIN, SHARED_AT(*at)], "pointer": [100, 100], "windows": [], "environments": {}}
+        pointer_guard.paths(guard_state)["world"].write_text(json.dumps(world))
+        return rig, guard_state
+
+    def test_pointer_guard_8_a_lease_and_the_status_command_start_one_and_a_failed_start_is_reported(self):
+        rig, guard_state = self.guarded_rig()
+        first = rig.launch("first")
+        first.ready()
+        first.held()
+        held, pid = until(lambda: pointer_guard.lock_owner(guard_state)[0] and pointer_guard.lock_owner(guard_state),
+                          "the lease's guard")
+        self.assertNotIn("pointer_guard_failed", first.text())
+        second = rig.launch("second")
+        second.ready()
+        second.held()
+        self.assertEqual(pointer_guard.lock_owner(guard_state), (True, pid), "a second lease starts no second guard")
+        os.kill(pid, signal.SIGKILL)
+        until(lambda: not pointer_guard.lock_owner(guard_state)[0], "the guard gone")
+        report = rig.report()["pointer_guard"]
+        self.assertEqual(report["start"]["pointer_guard"], "started")
+        until(lambda: pointer_guard.lock_owner(guard_state)[0], "the status command's guard")
+        for run in (first, second):
+            run.release()
+            self.assertEqual(run.wait(), 0, run.text())
+        # A lease whose guard cannot start goes on and says so.
+        failing, failing_state = self.guarded_rig(TEST_GUARD_FAIL="1")
+        run = failing.launch("lease")
+        run.ready()
+        run.held()
+        run.release()
+        self.assertEqual(run.wait(), 0, run.text())
+        row = run.row("pointer_guard_failed")
+        self.assertIn("injected pointer guard failure", row["reason"])
+        self.assertFalse(pointer_guard.lock_owner(failing_state)[0])
+
+    def test_pointer_guard_9_killing_the_guard_leaves_the_host_display_and_leases(self):
+        rig, guard_state = self.guarded_rig()
+        first = rig.launch("first")
+        lease = first.ready()
+        first.held()
+        _, pid = until(lambda: pointer_guard.lock_owner(guard_state)[0] and pointer_guard.lock_owner(guard_state),
+                       "the guard")
+        before = rig.status()
+        os.kill(pid, signal.SIGKILL)
+        until(lambda: not alive(pid), "the guard killed")
+        time.sleep(1)
+        after = rig.status()
+        self.assertIsNotNone(after, "the host is still serving")
+        self.assertEqual((after["display_id"], after["areas"]), (before["display_id"], before["areas"]))
+        self.assertEqual(after["areas"][lease["area"] - 1]["state"], "held")
+        self.assertIsNone(first.proc.poll())
+        self.assertEqual(len(rig.events("create")), 1)
+        second = rig.launch("second")
+        second.ready()
+        second.held()
+        _, again = until(lambda: pointer_guard.lock_owner(guard_state)[0] and pointer_guard.lock_owner(guard_state),
+                         "the next lease's guard")
+        self.assertNotEqual(again, pid)
+        for run in (first, second):
+            run.release()
+            self.assertEqual(run.wait(), 0, run.text())
+
+    def test_pointer_guard_10_the_status_command_reports_the_guard_and_placement(self):
+        rig, guard_state = self.guarded_rig()
+        report = rig.report()["pointer_guard"]
+        self.assertEqual(report["start"]["pointer_guard"], "started")
+        until(lambda: self.events(guard_state, "place"), "the placement")
+        time.sleep(0.5)
+        report = rig.report()["pointer_guard"]
+        self.assertTrue(report["running"])
+        self.assertEqual(report["start"]["pointer_guard"], "running")
+        self.assertEqual(report["placement"]["touch"], "corner")
+        self.assertEqual(report["placement"]["shared"][:2], [1728, 1117])
+        self.assertIsNone(report["refusal"])
+        os.kill(report["pid"], signal.SIGKILL)
+        world = json.loads(pointer_guard.paths(guard_state)["world"].read_text())
+        world["displays"] = [BUILTIN]
+        pointer_guard.paths(guard_state)["world"].write_text(json.dumps(world))
+        report = rig.report()["pointer_guard"]
+        self.assertFalse(report["running"])
+        self.assertEqual(report["placement"], {"online": False})
+        self.assertEqual(report["start"]["pointer_guard"], "not started")
+
+    def test_pointer_guard_11_the_audit_names_a_checkout_whose_leases_start_no_guard(self):
+        launcher = (SCRIPTS_DIR / "background_launch.py").read_text()
+        self.assertEqual(launcher.count("        start_pointer_guard()\n"), 1)
+        with tempfile.TemporaryDirectory(prefix="wp19-audit-") as directory:
+            paths = {}
+            for name in ("current", "no-guard-script", "lease-starts-none"):
+                checkout = Path(directory) / name
+                shutil.copytree(SCRIPTS_DIR, checkout / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+                paths[name] = checkout
+            (paths["no-guard-script"] / "scripts/pointer_guard.py").unlink()
+            (paths["lease-starts-none"] / "scripts/background_launch.py").write_text(
+                launcher.replace("        start_pointer_guard()\n", ""))
+            result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "display_host.py"), "audit", "--only", "--json",
+                                     *map(str, paths.values())], capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        rows = {Path(row["path"]).name: row for row in map(json.loads, result.stdout.splitlines())}
+        self.assertEqual((rows["current"]["verdict"], rows["current"]["findings"]), ("pass", []))
+        for name in ("no-guard-script", "lease-starts-none"):
+            self.assertEqual(rows[name]["verdict"], "named", rows[name])
+            self.assertTrue(any("start no pointer guard" in text for text in rows[name]["findings"]), rows[name])
+
+    def test_pointer_guard_documented(self):
+        capture = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
+        for phrase in ("scripts/pointer_guard.py", "meets the owner's displays at one corner point",
+                       "moved to the nearest point of the owner's screens within a second",
+                       "a pointer on an owner's screen is never moved", "Its `pointer_guard` part says whether a pointer guard is running",
+                       "names a checkout whose leases start no pointer guard"):
+            self.assertIn(phrase, capture)
+        agents = " ".join((SCRIPTS_DIR.parent / "AGENTS.md").read_text().split())
+        self.assertIn("whose pointer guard keeps the owner's pointer off it", agents)
+
+    def test_pointer_guard_uses_no_grant_and_reaches_nothing_of_the_host(self):
+        source = (SCRIPTS_DIR / "pointer_guard.py").read_text()
+        code = "\n".join(line for line in source.splitlines() if not line.lstrip().startswith("#"))
+        code = re.sub(r'"""(.*?)"""', "", code, flags=re.S)
+        for forbidden in ("CGEventTapCreate", "CGEventPost", "AXIsProcessTrusted", "AXUIElement", "CGDisplayCreateImage",
+                          "CGWindowListCreateImage", "ScreenCaptureKit", "CGRequestScreenCaptureAccess",
+                          "CGPreflight", "IOHIDRequestAccess", "IOPMAssertion", "caffeinate", "NSWindow", "AppKit",
+                          "display_host", "socket", "CGDisplaySetDisplayMode", "CGConfigureDisplayMirrorOfDisplay",
+                          "CGConfigureDisplayWithDisplayMode", "kill("):
+            with self.subTest(call=forbidden):
+                self.assertNotIn(forbidden, code)
+        self.assertEqual(code.count("CGConfigureDisplayOrigin(config"), 1)
+        self.assertEqual(code.count("self.system.place("), 1)
+        self.assertEqual(code.count("self.system.warp("), 1)
 
 
 class SystemReportTests(unittest.TestCase):

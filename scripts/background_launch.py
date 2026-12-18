@@ -233,6 +233,36 @@ def state_directory():
     return _host_module().state_directory()
 
 
+GUARD_SCRIPT = Path(__file__).with_name("pointer_guard.py")
+
+
+def _guard_module():
+    """The pointer guard, loaded from this checkout whatever ``sys.path`` holds."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pointer_guard", GUARD_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def guard_state():
+    """The pointer guard's folder: inside the display host's state folder, sharing no file or lock with it."""
+    return state_directory() / "pointer-guard"
+
+
+def start_pointer_guard():
+    """Start the pointer guard when none runs. A lease never waits on it or fails because of it: a guard that
+    cannot start is reported on stderr and the lease goes on."""
+    try:
+        row = _guard_module().ensure(guard_state())
+    except Exception as failure:  # noqa: BLE001 - nothing about the guard may end a lease
+        row = {"pointer_guard": "failed", "reason": f"{type(failure).__name__}: {failure}"}
+    if row.get("pointer_guard") == "failed":
+        print(json.dumps({"result": "pointer_guard_failed", **row,
+                          "note": "The lease goes on without a pointer guard."}), file=sys.stderr, flush=True)
+    return row
+
+
 AREA_MARK = "#area="
 
 
@@ -539,6 +569,7 @@ def virtual_display(base=None, *, existing=False, limit=None):
         child.update(THRUM_DISPLAY=ready["selector"], THRUM_BACKGROUND="1",
                      **{VIRTUAL_ID: str(ready["display_id"]), DEADLINE: f"{lease_deadline:.3f}"})
         print(json.dumps(ready), file=sys.stderr, flush=True)
+        start_pointer_guard()
         if hasattr(helper.stdout, "fileno"):
             watch = _HelperWatch(helper, main_thread)
         yield child, ready

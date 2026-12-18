@@ -2087,14 +2087,181 @@ def covered(output, observer, program, stage):
             "outcome": covered_window.decide(sets)}
 
 
+POINTER_EVIDENCE = ROOT / ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/pointer"
+POINTER_PLACE_WAIT = 5 * 60
+POINTER_RETURN_S = 1.0
+POINTER_QUIET_S = 60
+POINTER_CPU_S = 0.6
+POINTER_FRAMES = 900
+
+
+def _guard():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pointer_guard", ROOT / "scripts/pointer_guard.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def cpu_seconds(pid):
+    """A process's processor time (user and system), from ps, to the hundredth of a second."""
+    text = subprocess.run(["/bin/ps", "-o", "time=", "-p", str(pid)], capture_output=True, encoding="utf-8",
+                          errors="replace").stdout.strip()
+    assert text, f"process {pid} is gone"
+    seconds = 0.0
+    for part in text.replace("-", ":").split(":"):
+        seconds = seconds * 60 + float(part)
+    return seconds
+
+
+def warp(point):
+    """Move the system pointer once (CGWarpMouseCursorPosition): the arm's one move and its move back."""
+    import ctypes
+    cg = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+
+    class Point(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+    cg.CGWarpMouseCursorPosition.argtypes = [Point]
+    cg.CGWarpMouseCursorPosition.restype = ctypes.c_int32
+    assert cg.CGWarpMouseCursorPosition(Point(*point)) == 0
+    cg.CGAssociateMouseAndMouseCursorPosition(True)
+
+
+def pointer_placed(guard, started, output):
+    """Part 1: the shared display at one corner, or placed as the guard's recorded refusal says, within five
+    minutes of the arm's start. The arm holds no lease while it waits."""
+    samples = []
+    while True:
+        report = guard.report()
+        samples.append({"t": round(time.time() - started, 1), **{key: report.get(key) for key in
+                        ("running", "pid", "placement", "refusal", "waiting_for")}})
+        placement = report.get("placement") or {}
+        refusal = report.get("refusal")
+        if report["running"] and placement.get("touch") == "corner":
+            return report, samples, "corner"
+        if report["running"] and refusal and refusal.get("got") == placement.get("shared", [None])[:2]:
+            return report, samples, "refused"
+        if time.time() - started > POINTER_PLACE_WAIT:
+            (output / "placement-samples.json").write_text(json.dumps(samples, indent=1) + "\n")
+            raise AssertionError(f"{background_launch._host_module().SHARED_NAME} stayed busy or unplaced for "
+                                 f"{POINTER_PLACE_WAIT} s: run windows of processes {report.get('waiting_for')} "
+                                 f"were on it; placement {placement}; refusal {refusal}")
+        time.sleep(2)
+
+
+def pointer(output, observer, program, stage):
+    """WP19.2: the pointer guard on the live Mac, on whichever display host runs. Stops no host; starts one only
+    through an ordinary lease; moves the owner's pointer once to a leased game window and puts it back."""
+    started = time.time()
+    guard = _guard()
+    host_at_start = background_launch.host_status() is not None
+    creations_before = creation_count()
+    initial = screens(observer)
+    before = front(observer)
+    # The first lease: an ordinary one, which starts the guard when none runs.
+    first = subprocess.run([sys.executable, ROOT / "scripts/background_launch.py", "--record", output / "first-lease.json",
+                            "--limit", "60", "--", "/usr/bin/true"], cwd=ROOT, env=clean_env(), capture_output=True,
+                           text=True, timeout=background_launch.AREA_WAIT + 60)
+    (output / "first-lease.log").write_text(first.stderr)
+    assert first.returncode == 0, first.stderr
+    assert "pointer_guard_failed" not in first.stderr, first.stderr
+    running = wait(lambda: guard.lock_owner(guard.state_directory())[0] and guard.lock_owner(guard.state_directory()),
+                   "the pointer guard after the first lease", seconds=10)
+    guard_pid = running[1]
+    report, samples, how = pointer_placed(guard, started, output)
+    (output / "placement-samples.json").write_text(json.dumps(samples, indent=1) + "\n")
+    placed = {"how": how, "seconds_after_start": round(time.time() - started, 1), "report": report}
+
+    # Part 2 and 3: one ordinary game in a leased run area; the pointer moved once to its centre.
+    shutil.copy2(program, output / "match-proof")
+    # THRUM_FRAMES ends the game by itself, as the native arm's games end, a few seconds after the move.
+    game = covered_game(output / "game" / "a" / "b", "pointer", 32, clean_env(THRUM_FRAMES=str(POINTER_FRAMES)),
+                        leased=True)
+    try:
+        row = wait(lambda: game["journal"].events("first_submission"), "the game's first submission", seconds=120)[0]
+        window = game["journal"].events("game")[0]
+        game["pid"] = row["pid"]
+        time.sleep(1.0)
+        now_screens = screens(observer)
+        main = next(row for row in now_screens if row["main"])
+        shared_screen = next(row for row in now_screens if row["id"] == window["display"])
+        assert shared_screen["shared"], ("the game is not on the shared display", window, now_screens)
+        fx, fy, fw, fh = window["frame"]
+        centre = (fx + fw / 2, main["frame"][1] + main["frame"][3] - (fy + fh / 2))
+        watch_log = output / "pointer-watch.jsonl"
+        with process([observer, "pointer-watch", 4, guard_pid], watch_log):
+            watch = sockets.Log(watch_log)
+            wait(lambda: watch.events("ready"), "the pointer observer")
+            time.sleep(1.0)
+            origin = watch.events("pointer")[-1]
+            moved_at = time.time()
+            warp(centre)
+            shared_id = shared_screen["id"]
+
+            def returned():
+                rows = [row for row in watch.events("pointer") if row["unix"] >= moved_at]
+                seen = next((i for i, row in enumerate(rows) if row["display"] == shared_id), None)
+                return seen is not None and next((row for row in rows[seen:] if row["display"] not in (0, shared_id)),
+                                                 None)
+            # Put the pointer back as soon as the observer sees it returned, so an owner using the mouse loses
+            # it for as short a time as the guard allows.
+            try:
+                back = wait(returned, "the pointer back on an owner's display", seconds=3)
+            finally:
+                put_back_at = time.time()
+                warp((origin["x"], origin["y"]))
+            time.sleep(1.0)
+        exit_code = game["run"].wait(timeout=180)
+    finally:
+        if game["run"].poll() is None:
+            stop_game(game)
+    rows = watch.events("pointer")
+    after = [row for row in rows if moved_at <= row["unix"] < put_back_at]
+    on_shared = [row for row in after if row["display"] == shared_id]
+    returned_s = back["unix"] - moved_at
+    assert on_shared, ("the observer never saw the pointer on the shared display", after[:40])
+    assert returned_s <= POINTER_RETURN_S, (returned_s, after[:40])
+    final = next(row for row in rows if row["unix"] > put_back_at + 0.02)
+    assert (round(final["x"]), round(final["y"])) == (round(origin["x"]), round(origin["y"])), (origin, final)
+    assert all(row["owner_windows"] == 0 for row in rows), "the pointer guard owns a window"
+    presents = [t + (r["unix"] - r["elapsed"]) for r in profile_rows(game["dest"]) for t in r["presents"]]
+    buckets = [sum(moved_at - 2.5 + 0.5 * i <= t < moved_at - 2.0 + 0.5 * i for t in presents) for i in range(10)]
+    assert all(buckets), ("the game stopped submitting around the move", buckets)
+    assert exit_code == 0, (exit_code, (game["dest"] / "game.log").read_text()[-2000:])
+    after_front = front(observer)
+    same_front = {key: before[key] for key in ("front", "front_app", "front_window")} == \
+        {key: after_front[key] for key in ("front", "front_app", "front_window")}
+    assert same_front, (before, after_front)
+
+    # Part 5: one quiet minute, in which the arm moves nothing.
+    cpu0 = cpu_seconds(guard_pid)
+    time.sleep(POINTER_QUIET_S)
+    cpu = round(cpu_seconds(guard_pid) - cpu0, 2)
+    assertions = owned_assertions([guard_pid])
+    assert cpu < POINTER_CPU_S, cpu
+    assert not assertions, assertions
+    creations_after = creation_count()
+    rose = creations_after - creations_before
+    assert rose <= (0 if host_at_start else 1), (creations_before, creations_after, host_at_start)
+    return {"screens": initial, "screen_sharing": any(row["name"] == background_launch.SCREEN_SHARING_DISPLAY_NAME
+                                                      for row in initial),
+            "guard_pid": guard_pid, "placement": placed, "game": {"window": window, "lease": json.loads(
+                (game["dest"] / "lease.json").read_text()), "exit": exit_code, "presents_per_half_second": buckets},
+            "pointer": {"origin": origin, "moved_to": centre, "moved_at": moved_at, "seen_on_shared": len(on_shared),
+                        "back": back, "returned_s": round(returned_s, 3), "put_back_at": put_back_at, "final": final},
+            "front_before": before, "front_after": after_front, "guard_cpu_s_per_minute": cpu,
+            "guard_assertions": assertions, "creations": [creations_before, creations_after],
+            "host_running_at_start": host_at_start, "guard_report_after": guard.report()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arm", choices=("native", "displays", "launchers", "match", "lifetime", "unavailable",
-                                        "bounded", "shared", "kept", "covered"))
+                                        "bounded", "shared", "kept", "covered", "pointer"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     root = {"bounded": BOUNDED_EVIDENCE, "shared": SHARED_EVIDENCE, "kept": KEPT_EVIDENCE,
-            "covered": COVERED_EVIDENCE}.get(args.arm,
+            "covered": COVERED_EVIDENCE, "pointer": POINTER_EVIDENCE}.get(args.arm,
                                                                                              EVIDENCE / args.arm)
     output = (args.output or root / time.strftime("%Y%m%d-%H%M%S")).absolute()
     output.mkdir(parents=True, exist_ok=False)
@@ -2107,7 +2274,7 @@ def main():
         all_screens = screens(observer)
         assert all_screens, "No live AppKit screens"
         program = stage / "match-proof"
-        if args.arm in {"native", "displays", "lifetime", "bounded", "shared", "kept", "covered"}:
+        if args.arm in {"native", "displays", "lifetime", "bounded", "shared", "kept", "covered", "pointer"}:
             metadata["match_artifact_sha256"] = session_windowed.build(sockets.MAC, program)
         if args.arm == "covered":
             # Opens unattended windows behind the owner's on the built-in screen and one leased control;
@@ -2132,6 +2299,13 @@ def main():
             fixture.write_text(json.dumps(record, indent=1) + "\n")
             print(os.path.relpath(output, ROOT))
             print(f"outcome: {result['outcome']}")
+            return
+        if args.arm == "pointer":
+            # Stops no host and starts one only through an ordinary lease; moves the owner's pointer once.
+            result = pointer(output, observer, program, stage)
+            summary = {**metadata, **result, "result": "pass", "arm": args.arm}
+            (output / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
+            print(os.path.relpath(output, ROOT))
             return
         if args.arm == "kept":
             # Never kills or stops the host and never wakes the display; part 4 lets the panel sleep.

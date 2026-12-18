@@ -90,6 +90,26 @@ if arguments.count == 2 && arguments[0] == "image" {
           "distinct_colours": colours.count, "blank": colours.count <= 1, "digest": String(digest, radix: 16)])
     exit(0)
 }
+// The pointer, in window-server points from the main display's top-left, and the display under it, every 10 ms
+// for SECONDS, with the number of windows a given process owns on any display. It reads; it moves nothing.
+if arguments.count == 3 && arguments[0] == "pointer-watch", let seconds = Double(arguments[1]),
+   let owner = Int32(arguments[2]) {
+    let end = Date().addingTimeInterval(seconds)
+    emit(["event": "ready", "unix": Date().timeIntervalSince1970])
+    while Date() < end {
+        let event = CGEvent(source: nil)
+        let point = event?.location ?? .zero
+        var display: CGDirectDisplayID = 0
+        var count: UInt32 = 0
+        CGGetDisplaysWithPoint(point, 1, &display, &count)
+        let all = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+        let owned = all.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == owner }.count
+        emit(["event": "pointer", "unix": Date().timeIntervalSince1970, "x": point.x, "y": point.y,
+              "display": count > 0 ? Int(display) : 0, "owner_windows": owned])
+        Thread.sleep(forTimeInterval: 0.01)
+    }
+    exit(0)
+}
 if arguments == ["console"] {
     let session = CGSessionCopyCurrentDictionary() as? [String: Any]
     let locked = session?["CGSSessionScreenIsLocked"] as? Bool == true

@@ -1084,12 +1084,27 @@ def _ask(state, op, timeout=10):
 
 
 def status_command(state):
-    """The running host's report, or the boot's record when no host is running."""
+    """The running host's report, or the boot's record when no host is running, with the pointer guard's."""
     report = _ask(state, "status")
     if report is None:
         report = {"result": "status", "host_pid": None, **record_status(state)}
+    report["pointer_guard"] = _pointer_guard(state)
     print(json.dumps(report, indent=1))
     return 0
+
+
+def _pointer_guard(state):
+    """Start the pointer guard (scripts/pointer_guard.py) if the display is online and none runs, and report it.
+    The guard is a process of its own; the host never starts, reaches or waits on it."""
+    import importlib.util
+    try:
+        spec = importlib.util.spec_from_file_location("pointer_guard", Path(__file__).with_name("pointer_guard.py"))
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        where = state / "pointer-guard"
+        return guard.report(where, started=guard.ensure(where))
+    except Exception as failure:  # noqa: BLE001 - the guard never fails the status command
+        return {"running": None, "error": f"{type(failure).__name__}: {failure}"}
 
 
 def stop_command(state):

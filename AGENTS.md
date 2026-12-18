@@ -25,7 +25,8 @@ Use the agreed terms in [the glossary](docs/plans/GLOSSARY.md) in code, document
   publishing or irreversible actions, and continue with unblocked work meanwhile.
 - For unattended Mac windows use `python3 scripts/background_launch.py -- cargo run --locked -p v1-game`
   or pass your own native command after `--`. The wrapper leases one run area of the shared virtual
-  display, which a per-user display host creates and keeps until logout or restart; it waits when every area is
+  display, which a per-user display host creates and keeps until logout or restart, and whose pointer guard keeps
+  the owner's pointer off it; it waits when every area is
   held, and ends the run after 30 minutes (`--limit SECONDS` for less) or when its launching shell exits. A boot
   may create the display five times (the display creation budget), and the host refuses a creation while the
   ColorSync daemons are overloaded (the load gate): the lease exits 75 naming the reason; the remedy is a restart,

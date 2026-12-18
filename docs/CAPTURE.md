@@ -70,6 +70,22 @@ daemons for profiles for the rest of the boot, so the host never removes the dis
 it keeps it, holding no sleep assertion and doing no periodic work, until the user logs out, the Mac restarts,
 the host is killed or the stop command ends it. A boot in which nothing goes wrong creates the display once.
 
+**The pointer guard keeps the owner's pointer off the display.** The shared display is an extended display that
+nothing on the owner's screens shows, so a pointer that slid onto it was lost. `scripts/pointer_guard.py` is one
+small per-user process, separate from the host: any lease, and the status command, start it when the shared
+display is online and none runs, and it exits when the display leaves the display list. It shares no process,
+lock or connection with the host, holds no assertion and shows no window, so a fault in it cannot end the host or
+spend a creation, and a lease never waits on it or fails because of it (a lease whose guard cannot start says so
+in a `pointer_guard_failed` row and goes on). It does two things. It moves the shared display, never an owner's
+display, the main display or mirroring, so that the display meets the owner's displays at one corner point and
+shares no length of edge with any of them; it chooses the main display's bottom-right corner, else the first free
+one of bottom-left, top-right and top-left, and places the display only while no leased run's window is on it and
+again after a reconfiguration leaves an edge shared. macOS keeps that corner-only arrangement (measured on 18
+December 2026). A placement macOS refuses is recorded and left alone until the arrangement changes. And a pointer
+that still gets onto the shared display is moved to the nearest point of the owner's screens within a second,
+button held or not; a pointer on an owner's screen is never moved. It needs no Accessibility, Input Monitoring or
+Screen Recording grant. Its state is in `pointer-guard/` inside the host's folder.
+
 **The display creation budget and the load gate.** Before each creation the host counts it in the boot's
 creation record (`creations.json` in the same folder, keyed by the kernel's boot session UUID) and refuses once five
 creations have been made this boot; a record it cannot read counts as a spent budget. It also reads how busy
@@ -106,7 +122,10 @@ and the host log's path. Nothing a lease states raises either limit. The status 
 threshold in force and where each came from.
 
 - `python3 scripts/display_host.py status` gives the boot's creation count, the budget, the last reading and
-  threshold, and the running host's process, display, areas, and the checkout and commit it started from.
+  threshold, and the running host's process, display, areas, and the checkout and commit it started from. Its
+  `pointer_guard` part says whether a pointer guard is running (starting one if the display is online and none
+  is), how the shared display is placed (`touch` is `corner` when it meets the owner's displays at one point), any
+  recorded refusal, and how many times the guard has returned the pointer.
 - `python3 scripts/display_host.py stop` ends the host and removes the display, only when no lease is held; the
   next lease then spends one creation. A running host keeps the code it started with: a lease from a checkout
   with another protocol is refused naming this command, and nothing replaces a host automatically. No check or
@@ -115,7 +134,8 @@ threshold in force and where each came from.
   repository, and any path given (pass scratch clones by path), whose code can create a virtual display other
   than through a display host speaking the current protocol. It also reads each host's budget and threshold:
   the audit compares them with its own checkout's and names a larger budget, a higher threshold, or a value that
-  is not a literal number. It reads files, changes none and exits 1 when it names any.
+  is not a literal number, and names a checkout whose leases start no pointer guard. It reads files, changes none
+  and exits 1 when it names any.
 
 **A builder whose checkout the audit names takes `main` before it opens a window.** A checkout from before the
 shared display creates a display per run, and one from the first shared-display build creates one each time its
