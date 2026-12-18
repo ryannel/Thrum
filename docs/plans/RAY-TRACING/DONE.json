@@ -790,7 +790,7 @@
           "inspect": "One capture pass on the final build, shared with WP6.3, with the capture's own report of the resolved recipe, of every ray request and of the occlusion method, and the names of the frame's passes, beside the frames: `fixed` stills at the route's stops at noon, at a low Sun, at dusk and at night, and `realtime` sequences of the route with the numbered frames WP4.4 and WP5.5 ask for, judged by those items' lists. The report names traced as the occlusion method, and the frame's pass names hold none of the screen-space occlusion passes that WP6.3's session records. How dark a contact is beside WP6.3's frames is not judged.",
           "target": "mac-metal",
           "builder_result": "open",
-          "evidence": "",
+          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/lists/README.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md"
         },

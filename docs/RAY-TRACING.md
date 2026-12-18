@@ -55,6 +55,9 @@ duration of a scene preparation:
 | Traced geometry view | `ray_structure = true` | `false` | `THRUM_TRACED_VIEW=on` |
 | Traced reflection view / radiance at a hit | `ray_hit_radiance = true` or `SceneContribution::requests_ray_hit_radiance()` | `false` | `THRUM_TRACED_VIEW=reflection` |
 
+`THRUM_SUN_SHADOW_METHOD` and `THRUM_SUN_PENUMBRA` are read only by the proving build (`--features proving`), as is
+`THRUM_WINDOW_DEVICE_FAULT`, the fault the fallback proof injects. Other builds take the single launch setting below.
+
 ### Single launch setting in `v1-game`
 
 To turn ray-traced soft Sun shadows on for this Mac with one setting and no recipe named:
@@ -273,8 +276,8 @@ Radiance at a hit (diagnostic primary-ray `ray traced reflection view` pass in t
 | 640×360 | Hit radiance, Sun shadow off | 0.232 | 4.331 | 6.275 |
 
 Every paired difference exceeds the 25% tripwire. An investigation pair on the same build with the
-GPU lock held alone repeats it (720p Maps 8.918 / 6.316 ms, Traced 23.293 / 25.349 ms), so other GPU
-work does not cause it. Hard-edged `Traced` (`6.397 ms`) sits with `Maps`, so the soft penumbra carries
+GPU lock held alone repeats it (720p Maps 8.918 / 6.316 ms, Traced 23.293 / 25.349 ms), so other captures
+holding the lock do not cause it. The lock does not keep other processes, such as a browser, off the GPU. Hard-edged `Traced` (`6.397 ms`) sits with `Maps`, so the soft penumbra carries
 the added span. Its passes and the forward pass that reads them grow, and so do passes that do no
 penumbra work. Per-pass timestamps in penumbra frames therefore overlap concurrent GPU work and do not
 attribute the cost; the span is the wall-clock figure. The penumbra-on span is larger than at
@@ -289,8 +292,8 @@ ambient occlusion gives 33.3 ms (31 Hz mean). About 85% of the missed refreshes 
 means the GPU has not yet retired the earlier frames; frame CPU is 4.8 ms at p50. A Metal system trace of
 penumbra frames shows where the GPU time goes. `synthetic forward opaque`, which reads the soft Sun visibility,
 takes about 8 ms per frame; the visibility trace takes about 1 ms. Chrome's GPU process was busier than the
-game over the trace. The penumbra's cost is therefore in the forward pass, and some of the span's growth since
-`e2df3ab888` is contention. Neither configuration holds 120 Hz without the governor (`THRUM_GOVERNOR=on`),
+game over the trace. The penumbra's cost is therefore in the forward pass. Because other processes shared the GPU during the
+trace, part of the span's growth since `e2df3ab888` may be contention; this one trace cannot say how much. Neither configuration holds 120 Hz without the governor (`THRUM_GOVERNOR=on`),
 which lowers render scale and then steps the ray tiers above.
 
 ## Limits

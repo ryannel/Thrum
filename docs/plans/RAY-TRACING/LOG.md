@@ -352,3 +352,10 @@
   Chrome's GPU process busier than the game. Probably true, not proven: part of the span's growth since
   `e2df3ab888` is shared-GPU contention.
   [WP6.5 sitting](../../../.orchestrate/evidence/RAY-TRACING/WP6/WP6.5-sitting/README.md)
+- 2026-12-18 WP6.4 second round. Every list WP6.4 names was captured with every effect on, on `3361f36d0`. That
+  build stands the ambient proof block 0.9 m tall, so its darkening shows while it is out of view. WP3.2, WP3.5,
+  WP4.2, WP4.3, WP4.5, WP4.6, WP5.3, WP5.4 and WP5.5 pass. WP5.4 is measured by an exact rotation map. WP5.5 uses
+  tick-matched takes without the block, in view and off screen. WP4.4 fails: the fast caster's soft shadow trails
+  the hard Traced and Maps shadows by a median of 1.4 frames, and the opt-in shows the same. The cause is open; it
+  lies in WP4's soft Sun path. Traced occlusion is ruled out, and so is the forward pass's endpoint rule.
+  [WP6.4 record](../../../.orchestrate/evidence/RAY-TRACING/WP6/lists/README.md)
