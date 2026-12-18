@@ -742,9 +742,9 @@
     {
       "id": "WP6",
       "name": "A person turns ray-traced shadows on for this Mac with one launch setting, the record shows how the valley looks with them and what they cost beside shadow maps, and where rays cannot run the same launch draws shadow maps",
-      "status": "ready_for_review",
-      "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
+      "status": "in_progress",
+      "failed_reviews": 3,
+      "failed_reviews_with_repeat": 2,
       "depends_on": [
         "SHOWCASE:WP8",
         "ATMOSPHERE:WP14"
@@ -759,7 +759,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/WP6.1-opt-in-record.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md"
         },
         {
@@ -781,7 +781,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/captures/README.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md"
         },
         {
@@ -789,8 +789,8 @@
           "statement": "On the final build with every effect on together, the opt-in selection with lamp shadows and traced ambient occlusion added through their own selections, the populated valley passes the lists of WP3.2, WP3.5, WP4.2 to WP4.6, WP5.3, WP5.4 and WP5.5, and the effects agree: a surface in a traced shadow is not also lit by the Sun through the history, and occlusion does not darken a shadow's edge twice. Traced occlusion takes the screen-space method's place: the capture's report names traced as the occlusion method, and the frame's passes hold no screen-space occlusion pass. The record states the result for each list under the settings the capture's report gives, apart from WP6.3's, and gives none of it as the opt-in's.",
           "inspect": "One capture pass on the final build, shared with WP6.3, with the capture's own report of the resolved recipe, of every ray request and of the occlusion method, and the names of the frame's passes, beside the frames: `fixed` stills at the route's stops at noon, at a low Sun, at dusk and at night, and `realtime` sequences of the route with the numbered frames WP4.4 and WP5.5 ask for, judged by those items' lists. The report names traced as the occlusion method, and the frame's pass names hold none of the screen-space occlusion passes that WP6.3's session records. How dark a contact is beside WP6.3's frames is not judged.",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/RAY-TRACING/WP6/lists/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md"
         },
@@ -843,19 +843,9 @@
       ],
       "findings": [
         {
-          "name": "Drifting balloon shadows flicker a ring under the opt-in",
-          "item": "WP6.3",
-          "repeat": false
-        },
-        {
-          "name": "Drifting balloon shadows flicker a ring under every effect",
+          "name": "Fast caster's soft shadow fades and breaks up at the Mac's real frame rate",
           "item": "WP6.4",
-          "different": "The earlier WP6.4 failure was a record claiming lists its session never captured; that is resolved. This is a product defect the third round's moved-bit rule introduced: moving casters' penumbrae are replaced by today's five-ray share, which draws a pale ring and stepped bands that switch on and off from frame to frame.",
-          "repeat": false
-        },
-        {
-          "name": "WP6.1 opt-in record predates the final build's soft Sun pass",
-          "item": "WP6.1",
+          "different": "The earlier WP6.4 failures were a record claiming lists its session never captured and the drifting-balloon ring; both are resolved. This is WP4.4's low fast caster: at about two ticks a frame, the rate the opt-in really runs at on this Mac (WP6.5: 28-31 Hz in a 1080p window), its soft shadow keeps about 60% of the hard shadow's darkness, falls to a faint broken streak in some frames, and trails its hard shadow. The builder's one-tick-a-frame takes, with the GPU held alone, do not show it.",
           "repeat": false
         }
       ]

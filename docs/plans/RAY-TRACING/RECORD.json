@@ -1091,7 +1091,7 @@
         {
           "verdict": "fail",
           "commit": "8959acb522a3ac601676d4deebc88b7108baa00a",
-          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review-2.md",
           "items": {
             "WP6.1": "fail",
             "WP6.2": "pass",
@@ -1137,6 +1137,46 @@
             "turns": 1
           },
           "at": "2026-12-18T09:17:14Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "48e3372c99ece852fe2a799ce1a2d91f0f65fbff",
+          "review": ".orchestrate/evidence/RAY-TRACING/WP6-review.md",
+          "items": {
+            "WP6.1": "pass",
+            "WP6.2": "pass",
+            "WP6.3": "pass",
+            "WP6.4": "fail",
+            "WP6.5": "pass",
+            "WP6.6": "pass",
+            "WP6.7": "pass",
+            "WP6.8": "pass"
+          },
+          "findings": [
+            {
+              "name": "Fast caster's soft shadow fades and breaks up at the Mac's real frame rate",
+              "item": "WP6.4",
+              "different": "The earlier WP6.4 failures were a record claiming lists its session never captured and the drifting-balloon ring; both are resolved. This is WP4.4's low fast caster: at about two ticks a frame, the rate the opt-in really runs at on this Mac (WP6.5: 28-31 Hz in a 1080p window), its soft shadow keeps about 60% of the hard shadow's darkness, falls to a faint broken streak in some frames, and trails its hard shadow. The builder's one-tick-a-frame takes, with the GPU held alone, do not show it.",
+              "repeat": false
+            }
+          ],
+          "summary": "**FAIL.** The ring is fixed. Drifting balloon shadows are smooth at native size under the opt-in and under every effect, at the balloons stop and along the route, and the opt-in record has been retaken on the final pass. WP6.1 and WP6.3 now pass. WP6.4 still fails, for a new reason: WP4.4's low fast caster. At the frame rate the opt-in really runs at on this Mac (about two 60 Hz ticks per frame; WP6.5 measured 28\u201331 Hz), its soft shadow keeps only about 60% of the hard shadow's darkness. In some frames it is a faint broken streak trailing the hard one. The builder judged it only at one tick per frame, with the GPU held alone.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 237381,
+            "cached": 18619533,
+            "output": 66274,
+            "cost_usd": 6.947507,
+            "turns": 1
+          },
+          "at": "2026-12-18T14:18:34Z"
         }
       ],
       "authorised": {
