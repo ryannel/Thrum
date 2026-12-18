@@ -255,13 +255,17 @@ def services(stack, state, output, **limits):
                        THRUM_MATCH_PUBLIC_IP="127.0.0.1", THRUM_MATCH_HOST=sys.executable,
                        THRUM_MATCH_PORTS=free_range(8), THRUM_MATCH_ORIGINS=page_origin,
                        THRUM_MATCH_EMPTY_SECONDS="300", THRUM_MATCH_LONGEST_SECONDS="3600",
-                       THRUM_MATCH_REPORT_MS="120000", THRUM_MATCH_HOST_LOGS="true",
+                       THRUM_MATCH_HOST_LOGS="true",
                        THRUM_MATCH_REQUEST_LOGS="true", THRUM_INVITE_RELAY_DIR=str(relays),
                        **{f"THRUM_MATCH_{name.upper()}": str(value) for name, value in limits.items()})
     service_log = output / "match-service.log"
     service_log.unlink(missing_ok=True)
-    stack.enter_context(process(service_log, [state["matches"], ROOT / "scripts/sdk_invite_relay_host.py", tool,
-                                              "serve", "--match-trace", trace], game, service_env))
+    # The service runs the windowless host the prepare stage built through `thrum serve`, as an operator
+    # runs an exported host: `thrum serve` checks and builds before each start, too slow for a player's wait.
+    host = work / "serve-target/debug" / game.name
+    stack.enter_context(process(service_log, [state["matches"], ROOT / "scripts/sdk_invite_relay_host.py", host,
+                                              "--thrum-serve", "127.0.0.1:0", "--thrum-match-trace", trace],
+                                game, service_env))
     wait_for(lambda: _listening(listen_port), "match service", timeout=30)
     return {"web": upstream, "trace": trace, "hold": hold, "listen_port": listen_port, "relays": relays}
 

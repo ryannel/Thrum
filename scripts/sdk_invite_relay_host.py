@@ -2,7 +2,8 @@
 """Proof-only match-service host: runs a contract host behind TRANSPORT's A0 relay.
 
 The match service starts this program as its host with the launch contract's three values. It
-starts the real host (its arguments) on another loopback port, puts `transport_relay.py` on the
+starts the real host (its arguments: the game's built windowless host, as an operator runs an exported
+one) on another loopback port, passing the contract as the launch options `thrum serve` would pass, puts `transport_relay.py` on the
 port the service assigned, and reports the real host's ticket readdressed to that port. Every
 player then reaches the match through the relay's A0 conditions, while the service, the contract
 and the host are unchanged. Closing this program's input closes the real host's input.
@@ -26,17 +27,22 @@ def free_udp_port(host):
         return probe.getsockname()[1]
 
 
+def contract_options(bind):
+    return ["--thrum-host-bind", bind,
+            "--thrum-host-empty-seconds", os.environ["THRUM_HOST_EMPTY_SECONDS"],
+            "--thrum-host-longest-seconds", os.environ["THRUM_HOST_LONGEST_SECONDS"]]
+
+
 def main():
-    if os.environ.get("THRUM_INVITE_NO_RELAY"):
-        os.execvp(sys.argv[1], sys.argv[1:])
     bind = os.environ["THRUM_HOST_BIND"]
+    if os.environ.get("THRUM_INVITE_NO_RELAY"):
+        os.execvp(sys.argv[1], sys.argv[1:] + contract_options(bind))
     host, port = bind.rsplit(":", 1)
     folder = Path(os.environ.get("THRUM_INVITE_RELAY_DIR", "."))
     folder.mkdir(parents=True, exist_ok=True)
     stamp = f"{port}-{os.getpid()}"
     inner = f"{host}:{free_udp_port(host)}"
-    child = subprocess.Popen(sys.argv[1:], env=dict(os.environ, THRUM_HOST_BIND=inner),
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    child = subprocess.Popen(sys.argv[1:] + contract_options(inner), stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     relay_log = folder / f"relay-{stamp}.jsonl"
     relay = subprocess.Popen(
         [sys.executable, SCRIPTS / "transport_relay.py", "--host", inner, "--listen", bind,
