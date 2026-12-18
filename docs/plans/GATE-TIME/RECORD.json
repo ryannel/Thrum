@@ -18,7 +18,10 @@
       "output": 35323,
       "turns": 1
     },
-    "at": "2026-12-14T21:14:28Z"
+    "at": "2026-12-14T21:14:28Z",
+    "items_owed": [
+      "WP50"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -4135,7 +4138,7 @@
       }
     },
     "WP41": {
-      "definitions": "c0c05df95dcdb917e50aba6f67e9c992efd119ffcf374895fc3872947ed89456",
+      "definitions": "6af5c1d6940c6376dbe74cf803760963220f4706d63143100f1026fbdd86134a",
       "reviews": [
         {
           "verdict": "fail",
@@ -4172,37 +4175,8 @@
       ],
       "authorised": {
         "by": "plan",
-        "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 1 Must Fi",
-        "at": "2026-12-12T08:32:58Z"
-      },
-      "ready_for_review": {
-        "commit": "7be53df5026ea378aade62f8e547184dddb126a6",
-        "checked": "7be53df5026ea378aade62f8e547184dddb126a6",
-        "at": "2026-12-18T10:57:52Z",
-        "host": "claude",
-        "model": "claude-opus-5-5",
-        "effort": "medium",
-        "observed": {
-          "model": "claude-opus-5-5"
-        },
-        "cli": "2.1.319 (Claude Code)",
-        "path": "headless",
-        "usage": {
-          "input": 227708,
-          "cached": 17865548,
-          "output": 6816,
-          "incomplete_turns": 1,
-          "turns": 2,
-          "cost_usd": 7.302018
-        },
-        "session_usage": {
-          "input": 227708,
-          "cached": 17865548,
-          "output": 6816,
-          "incomplete_turns": 1,
-          "turns": 2,
-          "cost_usd": 7.302018
-        }
+        "task": "GATE-TIME WP41 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP41-handoff.md, work on build/gate-time at 5cd962f4f",
+        "at": "2026-12-18T12:36:57Z"
       }
     },
     "WP42": {
@@ -4746,6 +4720,15 @@
         "checked": "27fcf1835e6e48e03c3ef286798e24fdfbf2c369",
         "at": "2026-12-18T08:09:12Z"
       }
+    },
+    "WP50": {
+      "definitions": "50cd55ba6c0b3f7992942b565caae7e22d9275bfd40b4d1e415c3e0b449bef5f",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "GATE-TIME WP41 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP41-handoff.md, work on build/gate-time at 5cd962f4f",
+        "at": "2026-12-18T12:36:57Z"
+      }
     }
   },
   "tasks": [
@@ -4939,11 +4922,15 @@
     {
       "task": "The design review of GATE-TIME at .orchestrate/evidence/GATE-TIME/design-review.md asked for changes, with its 4 Must Fix findings.",
       "at": "2026-12-14T21:09:11Z"
+    },
+    {
+      "task": "GATE-TIME WP41 is blocked (handoff .orchestrate/evidence/GATE-TIME/WP41-handoff.md, work on build/gate-time at 5cd962f4f3c1). Two needs: (1) CULLING's test mixed_mesh_occlusion_matches_bucket_direct_through_first_cut runs over 30 minutes alone, past the lock hold limit; the lead prefers the test made shorter or split over raising the limit, so add a CULLING work package (or a GATE-TIME one if it owns test tiers) that keeps what the test proves in a shorter run, and make WP41 depend on it. (2) Reword WP41.1(3) to allow one slot per device case, if the builder's reasoning in the handoff holds.",
+      "at": "2026-12-18T12:36:57Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-14T21:09:11Z"
+    "host": "claude",
+    "at": "2026-12-18T12:36:57Z"
   },
   "design_history": [
     {
