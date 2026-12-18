@@ -296,8 +296,8 @@ fault it leaves unguarded before a merge written beside it, and only `./dev long
 needs a plan's done-when item that asks for it, and no shortened copy of it stays in the merge tier.
 When a test is held out for failure, a planner writes its open fix package before the line lands.
 A `not-run` entry carries `owner=<MODULE>:WP<n>`. A long line for a failure carries
-`# held-for-failure owner=<MODULE>:WP<n>` and the fault. Both checks reject a missing or Done owner.
-Duration alone needs no failure marker.
+`# held-for-failure owner=<MODULE>:WP<n>` and the fault. `./dev check-docs` fails either line when it names no
+work package, one its module's done-when file does not hold, or one that is Done. A test held for its length alone keeps its plain line.
 
 **A test proves its behaviour on the smallest world that shows it, and tests logic without a device.** The world
 is the grid, valley, cooked store, count of entities, ticks or frames the test builds to run on. Use the

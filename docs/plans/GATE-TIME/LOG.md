@@ -775,3 +775,9 @@
   scratch Mac-only helper called from an un-gated test failed `./dev check` in `type-check, windows` while host
   `cargo check` passed. Not measured: the cold Windows step inside a merge under load.
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP49/record.md).
+- 2026-12-18 WP47: the held-out rule had already landed in `6cabcd1bb` (`check_held_out` in `scripts/repo_check.py`,
+  its `held_out` cases, the list's header, ORCHESTRATE.md and CONTRIBUTING.md); this landing states the
+  CONTRIBUTING sentence as the design does (missing, unknown or Done work package). Verified: the item check passes;
+  on the tip the list holds no `not-run` or `held-for-failure` line, and against the real plans an owner-less,
+  unknown or Done owner fails while an open one and a plain long line pass.
+  [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP47/record.md).
