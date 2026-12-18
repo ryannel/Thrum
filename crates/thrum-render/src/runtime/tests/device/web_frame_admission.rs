@@ -69,8 +69,15 @@ async fn timed_host(test_gpu: &thrum_test_support::Gpu) -> Host {
     host
 }
 
+/// One device test, three hosts: the WP2.2 admission cases.
 #[test]
-fn web_frame_admission_outstanding_render_holds_its_target_until_completion() {
+fn web_frame_admission_releases_completed_targets_and_refuses_stale_completions() {
+    outstanding_render_holds_its_target_until_completion();
+    delayed_reports_never_hold_targets_and_recover();
+    stale_completion_cannot_release_a_replacement_render();
+}
+
+fn outstanding_render_holds_its_target_until_completion() {
     let Some(test_gpu) = thrum_test_support::gpu("web frame admission", Some(wgpu::Backend::Metal))
     else {
         return;
@@ -125,8 +132,7 @@ fn web_frame_admission_outstanding_render_holds_its_target_until_completion() {
     });
 }
 
-#[test]
-fn web_frame_admission_delayed_reports_never_hold_targets_and_recover() {
+fn delayed_reports_never_hold_targets_and_recover() {
     let Some(test_gpu) = thrum_test_support::gpu("web delayed reports", Some(wgpu::Backend::Metal))
     else {
         return;
@@ -196,8 +202,7 @@ fn web_frame_admission_delayed_reports_never_hold_targets_and_recover() {
     });
 }
 
-#[test]
-fn web_frame_admission_stale_completion_cannot_release_a_replacement_render() {
+fn stale_completion_cannot_release_a_replacement_render() {
     let Some(test_gpu) =
         thrum_test_support::gpu("web stale completion", Some(wgpu::Backend::Metal))
     else {

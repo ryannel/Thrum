@@ -1527,7 +1527,12 @@ fn finish_capture<W: FrameWorld, V: SceneSource<W::Page>>(
 }
 
 #[test]
-fn gpu_pending_capture_is_caller_owned_and_retired_with_its_generation() {
+fn gpu_pending_capture_is_caller_owned_retired_and_refused_by_another_device() {
+    pending_capture_is_caller_owned_and_retired_with_its_generation();
+    pending_capture_is_refused_by_another_device_with_the_same_generation();
+}
+
+fn pending_capture_is_caller_owned_and_retired_with_its_generation() {
     pollster::block_on(async {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let Some(test_gpu) = thrum_test_support::gpu_on(
@@ -1592,8 +1597,7 @@ fn gpu_pending_capture_is_caller_owned_and_retired_with_its_generation() {
     });
 }
 
-#[test]
-fn gpu_pending_capture_is_refused_by_another_device_with_the_same_generation() {
+fn pending_capture_is_refused_by_another_device_with_the_same_generation() {
     pollster::block_on(async {
         let recorder_instance =
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());

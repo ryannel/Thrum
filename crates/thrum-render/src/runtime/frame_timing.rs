@@ -1,8 +1,9 @@
 //! Frame-slot ownership and publication of delayed GPU timestamp batches.
 
+use super::completion::{pop_report_before_pending, retain_sample};
 use super::{
     AdmissionEvent, FrameHost, FrameSample, FrameSlot, FrameTarget, FrameTimingBatch, FrameWorld,
-    IN_FLIGHT, PreparedRenderer, SceneSource, SlotState, pop_report_before_pending, retain_sample,
+    IN_FLIGHT, PreparedRenderer, SceneSource, SlotState,
 };
 use std::sync::Arc;
 

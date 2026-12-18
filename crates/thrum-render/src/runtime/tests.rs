@@ -9,7 +9,8 @@ mod submitted_capture;
 #[cfg(not(target_arch = "wasm32"))]
 mod without_rendering;
 
-use super::{COMPLETED_REPORTS, FrameSample, IN_FLIGHT, pop_report_before_pending, retain_sample};
+use super::completion::{pop_report_before_pending, retain_sample};
+use super::{COMPLETED_REPORTS, FrameSample, IN_FLIGHT};
 use std::{collections::VecDeque, time::Duration};
 
 use super::{FrameConfig, FrameHost, FrameWorld, SceneFrame, SceneSource};
