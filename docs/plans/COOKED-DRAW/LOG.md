@@ -146,3 +146,11 @@
   a member keeps history while it stays selected. New API: `SkyGame::with_cooked_scene`, `RigidCulling`,
   four `CookedStats` fields. Not yet established: the quiet capture-off cost tripwire.
   [Summary](../../../.orchestrate/evidence/COOKED-DRAW/WP8/summary.md)
+- 2026-12-18 Lead: “The project's performance policy is a tripwire that catches a real regression, not a gate that a busy shared machine's noise can fail. Rewrite WP8.2's cost part so it can pass or fail on a real difference here, and say whether it still needs a quiet window.”
+  WP8.2's cost tripwire now compares each arm's best repeat at its 10th-percentile frame, over at least four
+  order-balanced repeats, against 1.25 times the control plus 0.1 ms, recorded under load with no quiet
+  window. 1.25 is the performance policy's 25%; 0.1 ms is one step of Chrome's timer. The builder's rule was a
+  median within 1.10 times plus 0.1 ms, a number no plan gave, and medians of identical arms moved 20–70% under
+  load while their 10th percentiles moved 5–18%. On the retained balanced Mac records (two repeats) culled
+  and control differ by 7% or less on all six comparisons under the new rule. WP8.2's other claims and the
+  design are unchanged. [Handoff](../../../.orchestrate/evidence/COOKED-DRAW/WP8-handoff.md)

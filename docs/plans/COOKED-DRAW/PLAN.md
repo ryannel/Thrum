@@ -39,6 +39,22 @@ adding a workspace device-test entry, and prove a Thrum-owned scene on Mac Metal
 Chrome WebGPU across `Indirect` and `Direct`. Keep private diagnostic inputs out of qualification
 and Git.
 
+The code is merged (b5f70e81f) and `build/cooked-draw` at 9b34fadba holds the rest; only WP8.2's
+cost tripwire is unrecorded. [The handoff](../../../.orchestrate/evidence/COOKED-DRAW/WP8-handoff.md)
+says how the scene is served and the arms are run.
+
+- **No quiet window.** Record the repeats under the `gpu` lock for the Mac arms and the `chrome`
+  lock for the Chrome arms while other builders work, and don't end `BLOCKED` asking for a quiet
+  machine. Load only adds time, so the fast end of a repeat is what the code can do, and a cost
+  that culling really adds lifts it in every repeat; the tripwire compares that, not medians.
+- **Chrome needs animation frames**, which stop when the display sleeps. Wake the display as
+  AGENTS.md says for a stalled run and hold it for the Chrome arms only. A run without frames is a
+  missing measurement to record again, not a result.
+- **The verifier** in the working folder still applies the earlier median rule to the first run's
+  records. Change it to WP8.2's rule and leave its other claims as they are.
+- **A culled arm that fails twice** is a real cost: find it, starting with the per-frame cull and
+  uniform work on the `Indirect` path, before recording again.
+
 ## WP7 A game can read one sampled texture total across cooked draws
 
 Take this after WP8, [round one](../ARCHITECTURE.md#river-bend-priority)
