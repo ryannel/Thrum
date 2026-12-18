@@ -259,6 +259,55 @@ mod tests {
     use super::*;
 
     #[test]
+    fn only_the_current_browser_can_join_validation() -> Result<()> {
+        use std::{
+            io::{Read as _, Write as _},
+            net::TcpStream,
+        };
+        let current = Edition {
+            pending: Some(Pending {
+                number: 8,
+                root: PathBuf::new(),
+                result: None,
+            }),
+            outcome: None,
+            generation: 7,
+            root: PathBuf::new(),
+            page: String::new(),
+            replay: None,
+            resume: None,
+            handoff: None,
+            latest: None,
+            sound: None,
+        };
+        let bridge = Bridge::default();
+        let server = Server::start(current, Some(bridge.clone()), false)?;
+        let poll = |generation: u64| -> io::Result<String> {
+            let address = &server.address;
+            let mut socket = TcpStream::connect(address.trim_start_matches("http://"))?;
+            socket.set_read_timeout(Some(Duration::from_secs(5)))?;
+            write!(
+                socket,
+                "POST /dev?generation={generation} HTTP/1.1\r\nOrigin: {address}\r\nContent-Length: 0\r\n\r\n"
+            )?;
+            let mut reply = String::new();
+            socket.read_to_string(&mut reply)?;
+            Ok(reply)
+        };
+        let stale = poll(6)?;
+        assert!(stale.starts_with("HTTP/1.1 409 Conflict"));
+        assert!(stale.contains("\r\nX-Thrum-Generation: 7\r\n"));
+        assert!(!bridge.ready());
+        let active = poll(7)?;
+        assert!(active.starts_with("HTTP/1.1 200 OK"));
+        assert!(active.ends_with("\r\nX-Thrum-Generation: check-8\r\n\r\n"));
+        assert!(bridge.ready());
+        server.edition.lock().expect("game server edition").pending = None;
+        assert!(poll(7)?.contains("\r\nX-Thrum-Generation: 7\r\n"));
+        Ok(())
+    }
+
+    #[test]
     fn a_tab_handoff_waits_for_the_replacement_to_attach() {
         let bridge = Bridge::default();
         assert_eq!(bridge.exchange(&[]), "");

@@ -73,31 +73,42 @@ window.thrumReportEntry = (record, warning) => {
         body: JSON.stringify({record, warning})
     }));
 };
-let candidate, checking;
+let candidate, checking, reloading = false;
+let lastReport = -Infinity;
+async function follow(update) {
+    if (!update || reloading) return;
+    if (update.startsWith("check-")) {
+        if (update === checking) return;
+        candidate?.remove();
+        checking = update;
+        candidate = document.createElement("iframe");
+        candidate.hidden = true;
+        candidate.src = "./__thrum/candidate/?generation=" + update.slice(6);
+        document.body.append(candidate);
+        return;
+    }
+    candidate?.remove();
+    candidate = checking = undefined;
+    if (Number(update) !== generation) {
+        reloading = true;
+        try {
+            await entryQueue;
+            location.reload();
+        } catch { reloading = false; }
+    }
+}
 async function edition() {
+    // A connected game's regular exchanges already tell us when to check
+    // and when to reload. Keep polling during startup and if the link stalls.
+    const started = performance.now();
     try {
-        const response = await fetch("./generation", {cache: "no-store"});
-        const update = response.ok ? await response.text() : "";
-        if (update.startsWith("check-")) {
-            if (update !== checking) {
-                candidate?.remove();
-                checking = update;
-                candidate = document.createElement("iframe");
-                candidate.hidden = true;
-                candidate.src = "./__thrum/candidate/?generation=" + update.slice(6);
-                document.body.append(candidate);
-            }
-        } else {
-            candidate?.remove();
-            candidate = checking = undefined;
-            if (update && Number(update) !== generation) {
-                await entryQueue;
-                location.reload();
-                return;
-            }
+        if (started - lastReport >= 100) {
+            const response = await fetch("./generation", {cache: "no-store"});
+            const update = response.ok ? await response.text() : "";
+            if (lastReport < started) await follow(update);
         }
     } catch {}
-    setTimeout(edition, checking ? 20 : 100);
+    if (!reloading) setTimeout(edition, checking ? 20 : 100);
 }
 edition();
 // The game's own server relays the same dev link used by the native game.
@@ -120,10 +131,17 @@ if (window.thrumToolsUrl) {
                     body: window.thrum.exchangeDev(incoming),
                 });
                 incoming = report.ok ? await report.text() : "";
+                const update = report.headers.get("X-Thrum-Generation");
+                if (update) {
+                    lastReport = performance.now();
+                    await follow(update);
+                }
             }
         } catch { incoming = ""; }
         // Consume queued input now. Poll at the usual rate when idle.
-        setTimeout(exchangeDev, incoming ? 0 : 15);
+        if (reloading) return;
+        if (incoming) void exchangeDev();
+        else setTimeout(exchangeDev, 15);
     }
     exchangeDev();
 }

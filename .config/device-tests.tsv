@@ -369,6 +369,7 @@ thrum-cli	launch::live::tests::reload_keeps_compiler_findings_addressable	cpu	wo
 thrum-cli	launch::profile::tests::only_the_encoder_and_web_sdk_edges_are_tuned	cpu	workspace	tools/thrum-cli/src/launch/profile.rs
 thrum-cli	launch::profile::tests::respect_custom_package_profiles_without_retrying_a_rust_error	cpu	workspace	tools/thrum-cli/src/launch/profile.rs
 thrum-cli	launch::web::candidate::tests::a_tab_handoff_waits_for_the_replacement_to_attach	cpu	workspace	tools/thrum-cli/src/launch/web/candidate.rs
+thrum-cli	launch::web::candidate::tests::only_the_current_browser_can_join_validation	cpu	workspace	tools/thrum-cli/src/launch/web/candidate.rs
 thrum-cli	launch::web::dev_entry::tests::only_a_plain_forwarder_can_use_the_single_library_build	cpu	workspace	tools/thrum-cli/src/launch/web/dev_entry.rs
 thrum-cli	mcp::experiment::recorded::tests::button_and_opposite_axes_retain_their_offsets_durations_seat_and_map	cpu	workspace	tools/thrum-cli/src/mcp/experiment/recorded.rs
 thrum-cli	mcp::experiment::recorded::tests::never_guess_a_partial_hold_an_analogue_turn_or_multiple_edges	cpu	workspace	tools/thrum-cli/src/mcp/experiment/recorded.rs

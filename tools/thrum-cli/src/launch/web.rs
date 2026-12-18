@@ -452,18 +452,29 @@ fn respond(
         // Compare and exchange under the same lock as reset. An old tab's
         // final exchange cannot attach the next generation or steal its poll.
         let current = edition.lock().expect("game server edition");
-        if generation != Some(current.generation) {
-            drop(current);
-            return response(
-                reader.get_mut(),
+        let (status, update, result) = if generation == Some(current.generation) {
+            (
+                "200 OK",
+                current.generation_message(),
+                tools.exchange(&bytes),
+            )
+        } else {
+            // A stale tab must catch up with the live page. Only that page
+            // should take part in validating a subsequent candidate.
+            (
                 "409 Conflict",
-                "text/plain",
-                b"Game was replaced",
-            );
-        }
-        let result = tools.exchange(&bytes);
+                current.generation.to_string(),
+                "Game was replaced".into(),
+            )
+        };
         drop(current);
-        return response(reader.get_mut(), "200 OK", "text/plain", result.as_bytes());
+        return reply(
+            reader.get_mut(),
+            status,
+            "text/plain",
+            result.as_bytes(),
+            Some(&update),
+        );
     }
     drop(reader);
     let edition = edition.lock().expect("game server edition");
@@ -633,11 +644,25 @@ fn bindgen_snippet(path: &str) -> bool {
 }
 
 fn response(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) -> io::Result<()> {
-    write!(
-        socket,
-        "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nContent-Length: {}\r\n\r\n",
+    reply(socket, status, mime, body, None)
+}
+
+fn reply(
+    socket: &mut TcpStream,
+    status: &str,
+    mime: &str,
+    body: &[u8],
+    update: Option<&str>,
+) -> io::Result<()> {
+    let mut header = format!(
+        "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nContent-Length: {}\r\n",
         body.len()
-    )?;
+    );
+    if let Some(update) = update {
+        write!(header, "X-Thrum-Generation: {update}\r\n").expect("write to string");
+    }
+    header.push_str("\r\n");
+    socket.write_all(header.as_bytes())?;
     socket.write_all(body)?;
     socket.shutdown(Shutdown::Write)
 }
