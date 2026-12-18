@@ -503,6 +503,10 @@ pub(super) fn shader() -> String {
     )
 }
 
+pub(super) fn fill_shader() -> String {
+    shader() + include_str!("mixing.wgsl") + include_str!("fill.wgsl")
+}
+
 pub(super) fn lighting_shader() -> String {
     shader()
         + thrum_render::atmosphere::GPU_CLOUD_SECTION_SHADER_SOURCE
@@ -1130,7 +1134,7 @@ fn environment_cloud_sun(world: vec3<f32>) -> vec3<f32> { return vec3(1.0); }
         );
         let parcel = layout!(SourceParcel, centre, inverse, composition, drift);
         for (source, uses_field) in [
-            (shader() + include_str!("fill.wgsl"), true),
+            (fill_shader(), true),
             (lighting_shader(), true),
             (view_source(environment, false), true),
             (view_source(environment, true), true),

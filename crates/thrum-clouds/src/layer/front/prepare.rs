@@ -258,7 +258,7 @@ fn field_kernels(
         device,
         FILL,
         "deposit",
-        &(grid::shader() + include_str!("fill.wgsl")),
+        &grid::fill_shader(),
         &[],
         &[
             buf(0, params),

@@ -118,34 +118,35 @@ fn deposit(@builtin(global_invocation_id) id: vec3<u32>) {
             }
             let centre=p.centre.xyz+p.drift.xyz*clamp(p.composition.w-point.y*p.drift.w,0.0,1.0);
             let v=(point-centre)*p.inverse.xyz;
-            var local=p.composition.xyz*(floor_fade*max(0.0,1.0-dot(v,v)));
+            let profile=max(0.0,1.0-dot(v,v));
+            var local=p.composition.xyz*(floor_fade*profile);
             if local.x>0.0 {
-                // Carry the smaller lobes up, over and back with their own
-                // parcel. Keep the coordinate along the line continuous.
-                let offset=vec3(point.x,point.yz-centre.yz);
-                let gust=textureSampleLevel(billows,periodic_filter,offset/8400.0,0.0);
-                local.x=clamp(local.x+0.32*smoothstep(0.0,0.25,local.x)*(gust.a-0.50),0.0,1.0);
+                // Transport the unresolved folds halfway between the rising
+                // parcel and the air around it. Reflect in a diagonal plane
+                // to decorrelate them from the fine billows on the view ray.
+                let origin=0.5*(advect_billows(point,storm)+(point-centre));
+                let offset=origin-vec3(dot(origin,vec3(2.0/3.0)));
+                let cell=storm.span.xyz/vec3<f32>(size);
+                let width=length(cell)*f32(textureDimensions(billows,0).x)/3.0;
+                let lod=max(0.0,log2(width/8400.0));
+                let gust=textureSampleLevel(billows,periodic_filter,offset/8400.0,lod);
+                let rank=smoothstep(0.10,0.82,gust.r);
+                local.x=p.composition.x*floor_fade*wet_profile(profile,rank);
             }
             mixture=max(mixture,local);
         }
     }
-    // Mixed layers, extensive decks and the ridge already
-    // carry variations in lift. Moving a column across the
-    // liquid thresholds twice erases the sunlight gaps.
-    if mixture.x>0.0 && storm.levels.x>=0.0 && storm.overturn.w<=0.0 && storm.overturn.z<=1.0 {
+    // A continuous deck gets its variation here. Storms already
+    // mixed their moist air before combining the individual parcels.
+    if mixture.x>0.0 && storm.deck.w>0.0 && storm.levels.x>=0.0 && storm.overturn.w<=0.0 && storm.overturn.z<=1.0 {
         let flow=advect_billows(point,storm);
         let mass=textureSampleLevel(billows,periodic_filter,flow/(18400.0*path_scale(storm)),0.0);
         let variation=0.6*mass.r+0.4*mass.a-0.50;
-        if storm.deck.w>0.0 {
-            // Column lift already sets the saturated and clear parts
-            // of a deck. Let overturning vary the transition without
-            // moving a sample through either extinction threshold.
-            let room=max(0.0,min(mixture.x-LIQUID_EDGE,LIQUID_CORE-mixture.x));
-            mixture.x+=2.0*storm.overturn.y*room*variation;
-        } else {
-            let support=smoothstep(0.0,0.30,mixture.x);
-            mixture.x=clamp(mixture.x+0.84*storm.overturn.y*support*variation,0.0,1.0);
-        }
+        // Column lift already sets the saturated and clear parts
+        // of a deck. Let overturning vary the transition without
+        // moving a sample through either extinction threshold.
+        let room=max(0.0,min(mixture.x-LIQUID_EDGE,LIQUID_CORE-mixture.x));
+        mixture.x+=2.0*storm.overturn.y*room*variation;
     }
     if mixture.y>0.0 {
         // The large clumps travel with the upper air. Shear only

@@ -899,6 +899,35 @@ views](../../../.orchestrate/evidence/CLOUDS/sky-16/relief-20a.png) at the same
 weather times before and after this change in density, before narrowing the primary
 lobe. A bright strip in backlight and rounded tops still need attention.
 
+For a rising parcel, transport an unresolved fold with the mean of
+the parcel displacement and that of the surrounding air. Reflect
+the resulting coordinate in the plane normal to (1,1,1) before
+sampling the 8.4 km periodic field. This separates these folds from
+the ones on the view ray without changing lengths. Set the filter
+footprint to a third of the cell diagonal. Convert the combined
+octaves into an approximate uniform rank *u* with a smoothstep
+from 0.10 to 0.82. This fit to the noise distribution is approximate
+and filtering narrows that distribution.
+
+Let *p* = 1 − |**v**|² inside the parcel in its own coordinates.
+Model variable dilution by blending the probabilities of all three,
+at least two, or at least one of three independent volumes being
+wet. Each volume has probability *p*. Their respective probabilities
+are *p*³, 3*p*² − 2*p*³ and 1 − (1 − *p*)³. Use weights (1 − *u*)²,
+2*u*(1 − *u*) and *u*². Each has uniform mean ⅓, so the mixture
+returns *p* on average under uniform ranks. For any rank it increases
+from zero at the boundary to one at the centre, with no change to the
+peak or the fade at the base. This bounds the variation in a dying
+parcel by the remaining supply. Overlap, spatial filtering and the
+nonlinear extinction curve still change the integrated optical depth.
+
+The GPU evaluates the polynomial with the existing texture read on
+each occupied support. Take the strongest local contribution once,
+before light transport. This removes a second perturbation and a
+texture read per occupied voxel from isolated storms. Continuous decks
+retain their wind-driven variation between the extinction thresholds.
+The point query reports the smooth profile before unresolved mixing.
+
 For deep convection on Fine, start the cached beam at 245 m. The
 first 55 m were already local. Remove the first 190 m step from the
 cached beam alone. Keep it in the diffuse solution. Store 1 / (1 + τ)
