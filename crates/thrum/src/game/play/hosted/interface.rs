@@ -6,7 +6,7 @@ use thrum_render::sprite::{EmbeddedSheet, NamedSheet, SpriteRect, SpriteRow};
 use thrum_ui::{
     Alignment, Anchor, Axis, Button, ButtonState, Contact, Elision, Event, Font, Image,
     InputLayout, InterfaceConfig, Node, NodeId, NodeKind, PaintInputs, PaintList, Routed, Router,
-    Scope, Size, SizeRule, Text, TextOptions, Tree, TreeError, Viewport,
+    Scope, Size, SizeRule, Text, TextOptions, TextRun, Tree, TreeError, Viewport,
 };
 
 use crate::{
@@ -89,6 +89,7 @@ const SECONDARY: [f32; 4] = [0.61, 0.73, 0.84, 1.0];
 // Separate rounding of ascent and descent must fit at every cooked scale.
 const TITLE_HEIGHT: f64 = 36.0;
 const TEXT_HEIGHT: f64 = 23.0;
+const EDGE_MARGIN: f64 = 14.0;
 const WHITE: Image = Image {
     sheet: 0,
     frame: 0,
@@ -320,7 +321,9 @@ impl Display {
     ) -> Result<PaintList, TreeError> {
         let (scale, insets) = self.scale_and_insets();
         let mut keys = HashMap::new();
-        let same = same_structure(&self.description, description) && self.touch_overlay == touch;
+        let same = same_structure(&self.description, description, |value, title, width| {
+            text_lines(&self.font, value, title, width)
+        }) && self.touch_overlay == touch;
         let modal = description.iter().any(|group| group.place == Place::Modal);
         let new_tree = if self.tree.is_none() || !same {
             let mut root = Node::new(ROOT, NodeKind::Overlay);
@@ -491,12 +494,12 @@ impl Display {
         let mut panel = Node::new(self.id(Identity::Group(index, 0)), NodeKind::Overlay);
         panel.anchor = placement(group.place);
         let gap = if modal { 10.0 } else { 6.0 };
+        let inner = inner_width(group.place);
         let height = group
             .elements
             .iter()
             .map(|value| match value {
-                Element::Text(_, true) => TITLE_HEIGHT,
-                Element::Text(_, false) => TEXT_HEIGHT,
+                Element::Text(value, title) => text_height(&self.font, value, *title, inner),
                 Element::Bar(_) => 7.0,
                 Element::Prompt(_) => PROMPT_HEIGHT,
                 Element::Control(control) if control.detail.is_some() => 64.0,
@@ -507,12 +510,15 @@ impl Display {
                 .map(|_| gap)
                 .sum::<f64>()
             + if modal { 36.0 } else { 16.0 };
+        let width = if modal { 348.0 } else { 214.0 };
+        // A panel at the right or bottom edge keeps the same margin as one at the left or top.
+        let [margin_x, margin_y] = end_margins(group.place);
         panel.size = [
-            Size::fixed(if modal { 348.0 } else { 214.0 }),
-            Size::fixed(height),
+            Size::fixed(width + margin_x),
+            Size::fixed(height + margin_y),
         ];
         let mut background = Node::new(self.id(Identity::Group(index, 1)), NodeKind::Fill(SURFACE));
-        background.size = full();
+        background.size = [Size::fixed(width), Size::fixed(height)];
         panel.children.push(background);
         let mut column = Node::new(
             self.id(Identity::Group(index, 2)),
@@ -522,24 +528,20 @@ impl Display {
                 align: Anchor::Start,
             },
         );
-        column.size[0] = panel.size[0];
+        column.size[0] = Size::fixed(width);
         column.padding = if modal {
             [20.0, 18.0, 20.0, 18.0]
         } else {
             [12.0, 8.0, 12.0, 8.0]
         };
-        let inner = if modal { 308.0 } else { 190.0 };
         for (element, value) in group.elements.iter().enumerate() {
             match value {
                 Element::Text(value, title) => {
                     let id = self.id(Identity::Element(index, element));
-                    column.children.push(text(
-                        id,
-                        value,
-                        if *title { 24.0 } else { 16.0 },
-                        inner,
-                        INK,
-                    ));
+                    let mut line = text(id, value, if *title { 24.0 } else { 16.0 }, inner, INK);
+                    // Longer text wraps onto as many lines as it needs, so a message is read whole.
+                    line.size[1] = Size::fixed(text_height(&self.font, value, *title, inner));
+                    column.children.push(line);
                 }
                 Element::Bar(fraction) => {
                     let mut bar = Node::new(
@@ -957,16 +959,72 @@ fn placement(place: Place) -> [Anchor; 2] {
         TopRight,
     };
     let across = match place {
-        TopLeft | Left | BottomLeft => Anchor::Point(14.0),
+        TopLeft | Left | BottomLeft => Anchor::Point(EDGE_MARGIN),
         TopRight | Right | BottomRight => Anchor::End,
         TopCenter | Center | Modal | BottomCenter => Anchor::Centre,
     };
     let down = match place {
-        TopLeft | TopRight | TopCenter => Anchor::Point(14.0),
+        TopLeft | TopRight | TopCenter => Anchor::Point(EDGE_MARGIN),
         BottomLeft | BottomCenter | BottomRight => Anchor::End,
         Left | Center | Right | Modal => Anchor::Centre,
     };
     [across, down]
+}
+
+/// Width of a group's column inside its padding.
+fn inner_width(place: Place) -> f64 {
+    if place == Place::Modal { 308.0 } else { 190.0 }
+}
+
+/// Space left outside a panel placed against the right or bottom edge.
+fn end_margins(place: Place) -> [f64; 2] {
+    use Place::{BottomCenter, BottomLeft, BottomRight, Right, TopRight};
+    [
+        if matches!(place, TopRight | Right | BottomRight) {
+            EDGE_MARGIN
+        } else {
+            0.0
+        },
+        if matches!(place, BottomLeft | BottomCenter | BottomRight) {
+            EDGE_MARGIN
+        } else {
+            0.0
+        },
+    ]
+}
+
+/// Lines the text takes when it wraps at the column width.
+fn text_lines(font: &FontProduct, value: &str, title: bool, width: f64) -> usize {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "column widths are small positive points"
+    )]
+    let width = width as u32;
+    let options = TextOptions {
+        points: if title { 24.0 } else { 16.0 },
+        scale: 1,
+        extent: [width, 1 << 16],
+        alignment: Alignment::Left,
+        wrap: true,
+        elision: Elision::End,
+        tabular_digits: true,
+        outlined: false,
+    };
+    let height = |value: &str| TextRun::new(font, value, options).map(|run| run.size()[1]);
+    match (height(value), height("A")) {
+        (Ok(all), Ok(one)) if one > 0 && !value.is_empty() => {
+            usize::try_from((all + one / 2) / one).unwrap_or(1).max(1)
+        }
+        _ => 1,
+    }
+}
+
+fn text_height(font: &FontProduct, value: &str, title: bool, width: f64) -> f64 {
+    let line = if title { TITLE_HEIGHT } else { TEXT_HEIGHT };
+    #[expect(clippy::cast_precision_loss, reason = "a handful of lines")]
+    let lines = text_lines(font, value, title, width) as f64;
+    line * lines
 }
 
 fn full() -> [Size; 2] {
@@ -1004,9 +1062,15 @@ fn text(id: NodeId, value: &str, points: f32, width: f64, tint: [f32; 4]) -> Nod
     node
 }
 
-fn same_structure(before: &[Group], after: &[Group]) -> bool {
+/// Whether the interface keeps its tree: the same groups, elements and lines of text.
+fn same_structure(
+    before: &[Group],
+    after: &[Group],
+    lines: impl Fn(&str, bool, f64) -> usize,
+) -> bool {
     before.len() == after.len()
         && before.iter().zip(after).all(|(old, new)| {
+            let width = inner_width(new.place);
             old.place == new.place
                 && old.elements.len() == new.elements.len()
                 && old
@@ -1014,7 +1078,9 @@ fn same_structure(before: &[Group], after: &[Group]) -> bool {
                     .iter()
                     .zip(&new.elements)
                     .all(|(old, new)| match (old, new) {
-                        (Element::Text(_, a), Element::Text(_, b)) => a == b,
+                        (Element::Text(old, a), Element::Text(new, b)) => {
+                            a == b && (old == new || lines(old, *a, width) == lines(new, *b, width))
+                        }
                         (Element::Bar(_), Element::Bar(_)) => true,
                         (Element::Prompt(a), Element::Prompt(b)) => a == b,
                         (Element::Control(a), Element::Control(b)) => {
@@ -1164,7 +1230,22 @@ fn touch_shapes_sheet() -> EmbeddedSheet {
 
 #[cfg(all(test, feature = "dev"))]
 mod tests {
-    use super::{Display, OutputMetrics};
+    use super::{Display, OutputMetrics, Place, inner_width, text_lines};
+
+    #[test]
+    fn a_long_message_wraps_onto_lines_and_a_short_one_keeps_one() {
+        let display = Display::new().expect("interface");
+        let width = inner_width(Place::Center);
+        let lines = |value| text_lines(&display.font, value, false, width);
+        assert_eq!(lines("Lobby"), 1);
+        assert_eq!(lines("The match is full."), 1);
+        for message in [
+            "This match runs a different build of the game.",
+            "The match service is busy. Try again shortly.",
+        ] {
+            assert!((2..=3).contains(&lines(message)), "{message}: {}", lines(message));
+        }
+    }
 
     #[test]
     fn reload_keeps_window_points_and_insets_even_after_a_ui_free_game() {
