@@ -217,6 +217,17 @@ impl Slot {
     pub(crate) fn from_env(root: &Path, main: bool) -> Result<Self, String> {
         let asked = env::var(SLOT_ENV).ok();
         let wait = env::var(WAIT_ENV).ok();
+        if let Some(named) = env::var_os("ORCHESTRATE_SCRIPT").filter(|named| !named.is_empty())
+            && main
+            && asked.as_deref() == Some(TAKE)
+            && !Path::new(&named).is_file()
+        {
+            return Err(format!(
+                "the orchestrate script's `lock` command cannot be reached: ORCHESTRATE_SCRIPT names {}, \
+                 which is not a file",
+                Path::new(&named).display()
+            ));
+        }
         let script = find_script(
             env::var_os("ORCHESTRATE_SCRIPT").map(PathBuf::from),
             env::var_os("HOME").map(PathBuf::from).as_deref(),
@@ -257,8 +268,8 @@ impl Slot {
                 .map_err(|_| format!("{WAIT_ENV}={text:?} is not a whole number of seconds"))?,
         };
         let script = script.ok_or_else(|| {
-            "the orchestrate script's `lock` command cannot be reached: ORCHESTRATE_SCRIPT names no \
-             file and no installed copy was found"
+            "the orchestrate script's `lock` command cannot be reached: ORCHESTRATE_SCRIPT is not set \
+             and no installed copy was found"
                 .to_owned()
         })?;
         Ok(Self::Take {
@@ -450,10 +461,33 @@ pub(crate) fn build_then_device<B>(
     what: &str,
     build: impl FnOnce() -> Result<B, Box<dyn Error>>,
     device: impl FnOnce(B, &Watch<'_>) -> Result<u8, Box<dyn Error>>,
+    on_lost: impl Fn() + Sync,
 ) -> Result<u8, Box<dyn Error>> {
     let built = build()?;
     say(&format!("gpu slot: every build step ended at {}", stamp()));
-    match slot.hold(what, Need::Device, |watch| device(built, watch))? {
+    let held = slot.hold(what, Need::Device, |watch| {
+        // While the device pass runs, a slot that ends under it stops it within a second.
+        let done = std::sync::atomic::AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                    if watch.lost() {
+                        say(&format!(
+                            "gpu slot: the slot for {what} ended under it at {}; stopping its device cases",
+                            stamp()
+                        ));
+                        on_lost();
+                        return;
+                    }
+                    thread::sleep(Duration::from_millis(250));
+                }
+            });
+            let code = device(built, watch);
+            done.store(true, std::sync::atomic::Ordering::Relaxed);
+            code
+        })
+    })?;
+    match held {
         Held::Ran(code) => code,
         Held::Cut(code, why) => {
             let code = code?;
@@ -467,6 +501,30 @@ pub(crate) fn build_then_device<B>(
             Ok(EXIT_UNJUDGED)
         }
     }
+}
+
+/// What `./dev gpu-tests` does when its slot ends under its device pass: it ends the processes it
+/// started (cargo-nextest, which ends its test processes) and exits 75, as the run is unjudged.
+pub(crate) fn stop_children_and_exit() {
+    #[cfg(unix)]
+    {
+        let parent = std::process::id().to_string();
+        drop(
+            Command::new("pkill")
+                .args(["-TERM", "-P", &parent])
+                .status(),
+        );
+        thread::sleep(Duration::from_secs(3));
+        drop(
+            Command::new("pkill")
+                .args(["-KILL", "-P", &parent])
+                .status(),
+        );
+    }
+    say(&format!(
+        "gpu slot: device cases stopped; unjudged (exit {EXIT_UNJUDGED})"
+    ));
+    std::process::exit(i32::from(EXIT_UNJUDGED));
 }
 
 #[cfg(test)]
