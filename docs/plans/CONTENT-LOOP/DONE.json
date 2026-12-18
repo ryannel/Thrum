@@ -679,8 +679,8 @@
           "statement": "Exercise neither, ASTC only, BC only and both with the option off and on, feature removal, narrower enabled features, optional request failure and explicit preferences. Assert exact requested bits, unchanged native and portable limits, ordered live profiles before fetch and agreement between fetched hashes and loader choices on a mixed manifest.",
           "check": "python3 scripts/check_texture_profiles.py selection",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/selection.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md (ask answered there: one ProfileChoice feeds DevClient::choose and the loader)",
           "ask": "Do the download choice and loader use one generation-bound calculation from enabled features and effective preferences?",
           "verdict": "",
           "review": ""
@@ -690,24 +690,24 @@
           "statement": "At fixed HEAD replace ASTC with BC, then Portable, then another Portable generation. Delay an old response and abandon a candidate. Assert only active generations supply choices, new variants load without an edit, stale bytes never publish and no old lease survives loss. Verify complete restaging under the configured upload cap.",
           "check": "python3 scripts/check_texture_profiles.py recovery",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/recovery.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md"
         },
         {
           "id": "WP24.3",
           "statement": "On local and remote sources omit a mesh, base colour, detail, row opacity companion and leased texture in turn. Include a compressed-only texture on a portable device. Assert the exact logical name and ordered attempts in the error and displayed report, distinguish corrupt bytes and retain a live prior set on failed edit.",
           "check": "python3 scripts/check_texture_profiles.py errors",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/errors.log on 1943e79c2; summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md"
         },
         {
           "id": "WP24.4",
           "statement": "Open the portable recipe in hardware Chrome with the option on and off. Require a supported compressed format on the proof device. For each offered ASTC or BC format isolate it with restrictions, load a matching compressed-only placement and verify the fetched hash, resident format and sampled colour from a submitted draw. Remove both features and verify RGBA8 fallback and refusal of the compressed-only feed. Reject software and missing draws.",
           "check": "python3 scripts/check_texture_profiles.py chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/chrome.log and .orchestrate/evidence/CONTENT-LOOP/WP24/browser.json on 1943e79c2 (hardware Chrome, Apple M3 Max); summary .orchestrate/evidence/CONTENT-LOOP/WP24/summary.md",
           "lock": "chrome"
         }
       ],
