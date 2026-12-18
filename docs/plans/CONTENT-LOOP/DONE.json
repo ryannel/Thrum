@@ -659,7 +659,7 @@
     {
       "id": "WP24",
       "name": "Browser games can choose textures for the opened device",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -692,7 +692,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP24/recovery.log on 3684d25bb (placement, entity row and skinned scenes; edit during loss); repair of review Must Fix 1 with a counter-run that stalls without it: .orchestrate/evidence/CONTENT-LOOP/WP24/repair/summary.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/CONTENT-LOOP/WP24-review.md"
         },
         {
@@ -718,14 +718,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "replacement-stalls-with-entity-rows",
-          "item": "WP24.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP23",
