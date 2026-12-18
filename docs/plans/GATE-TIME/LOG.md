@@ -811,3 +811,8 @@
   settings-line runs whose ledger holds began after the last build step. Risk for the lead: `v1-game
   field_occlusion_gpu` ran 1,350–2,612 s this week, so its one-binary hold can reach the 30-minute limit (unjudged).
   [Evidence record](../../../.orchestrate/evidence/GATE-TIME/WP41/record.md).
+- 2026-12-18 WP41 after review: blocked. Verified: `v1-game field_occlusion_gpu`'s case
+  `mixed_mesh_occlusion_matches_bucket_direct_through_first_cut`, run alone under `lock gpu`, was stopped by the
+  30-minute hold limit (the other case took 125 s), so no per-binary or per-case hold keeps it judged. Needs CULLING
+  to shorten or split it, or the lead to raise the hold limit. Per-case holds and the review's two suggestions are
+  on `build/gate-time`, unmerged. [Handoff](../../../.orchestrate/evidence/GATE-TIME/WP41-handoff.md).
