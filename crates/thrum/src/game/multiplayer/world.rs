@@ -182,6 +182,7 @@ impl MatchWorld {
         world.game.screen.session.state = match role {
             Role::Listen => super::SessionState::Hosting {
                 ticket: None,
+                invite: None,
                 players: world.game.players().count(),
             },
             Role::Headless => super::SessionState::Playing,

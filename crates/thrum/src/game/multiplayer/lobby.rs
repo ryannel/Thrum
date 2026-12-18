@@ -276,7 +276,9 @@ fn picture(
     if let super::SessionState::Closed { reason } = session.state() {
         ui.title("Lobby");
         ui.text(reason);
-        if session.can_retry() && ui.button("Try again").clicked() {
+        if let Some(label) = session.retry_label()
+            && ui.button(label).clicked()
+        {
             session.retry();
         }
         if ui.button("Back").pressed_by(LobbyKeys::BACK).clicked() {
@@ -306,7 +308,11 @@ fn picture(
             panel.paste_prompt = true;
         }
         if panel.paste_prompt {
-            ui.text("Paste the host's ticket.");
+            ui.text(if session.has_service() {
+                "Paste the invite code or open the invite link."
+            } else {
+                "Paste the host's ticket."
+            });
         }
         if ui
             .button("Play alone")
@@ -358,13 +364,25 @@ fn roster(ui: &mut Ui<'_>, players: Players<'_>, panel: &Panel) {
 }
 
 fn match_actions(ui: &mut Ui<'_>, panel: &mut Panel, session: &super::Session<'_>) {
-    #[cfg(not(all(feature = "play", target_os = "macos")))]
-    let _ = session;
-    #[cfg(all(feature = "play", target_os = "macos"))]
-    if let super::SessionState::Hosting {
+    if let Some(invite) = session.invite() {
+        // Large enough to read aloud across a room.
+        ui.text("Invite code");
+        ui.title(invite.code());
+        let copy = match (session.ticket_copy_result(), invite.link().is_some()) {
+            (Some(true), true) => "Invite link copied.",
+            (Some(true), false) => "Invite code copied.",
+            (Some(false), _) => "Copy failed. Retry",
+            (None, true) => "Copy invite link",
+            (None, false) => "Copy invite code",
+        };
+        if ui.button(copy).pressed_by(LobbyKeys::COPY_TICKET).clicked() {
+            session.copy_ticket(invite.shared());
+        }
+    } else if let super::SessionState::Hosting {
         ticket: Some(ticket),
         ..
     } = session.state()
+        && cfg!(all(feature = "play", target_os = "macos"))
     {
         let copy = match session.ticket_copy_result() {
             Some(true) => "Match ticket copied.",
@@ -402,7 +420,7 @@ fn match_actions(ui: &mut Ui<'_>, panel: &mut Panel, session: &super::Session<'_
 pub(super) const fn refusal_message(reason: Refusal) -> &'static str {
     match reason {
         Refusal::Full => "The match is full.",
-        Refusal::RuleSet => "Different rule set.",
+        Refusal::RuleSet => super::service::BUILD_MISMATCH,
         Refusal::Protocol => "Different match protocol.",
     }
 }

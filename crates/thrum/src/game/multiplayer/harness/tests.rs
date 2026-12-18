@@ -521,3 +521,5 @@ mod profiles;
 mod prediction;
 
 mod sound;
+
+mod invites;

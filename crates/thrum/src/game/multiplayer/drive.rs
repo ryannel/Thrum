@@ -127,6 +127,15 @@ pub(super) fn advance_replica(
         ClientState::Closed(reason) => SessionState::Closed {
             reason: format!("The match connection closed ({reason:?})."),
         },
+        ClientState::Playing | ClientState::Behind
+            if replica.world().game.screen.session.hosted =>
+        {
+            SessionState::Hosting {
+                ticket: None,
+                invite: replica.world().game.screen.session.invite.clone(),
+                players: replica.world().game.players().count(),
+            }
+        }
         ClientState::Playing | ClientState::Behind => SessionState::Playing,
         ClientState::Connecting | ClientState::Negotiating => SessionState::Joining {
             progress: "Contacting the host",
@@ -135,7 +144,9 @@ pub(super) fn advance_replica(
             progress: "Receiving the match",
         },
     };
+    let token = replica.token();
     let world = replica.world_mut();
+    world.game.keep_stay(token);
     world.game.screen.session.state = status;
     world.game.screen.outbox_closed = closed;
     if closed {

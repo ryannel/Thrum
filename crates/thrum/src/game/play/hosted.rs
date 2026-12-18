@@ -1455,7 +1455,10 @@ impl FrameWorld for World {
                     #[cfg(feature = "multiplayer")]
                     if let thrum_ui::Event::Text(text, thrum_ui::TextSource::Paste) = &event
                         && game.screen.session.enabled
-                        && (text.trim().starts_with("listen/") || text.trim().starts_with("serve/"))
+                        && (text.trim().starts_with("listen/")
+                            || text.trim().starts_with("serve/")
+                            || (game.screen.session.service.is_some()
+                                && crate::game::multiplayer::service::code_in(text).is_some()))
                     {
                         *game.screen.session.dropped_ticket.get_mut() =
                             Some(text.trim().to_owned());
@@ -1941,6 +1944,15 @@ impl Source {
         #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
         if let Some(ticket) = game.screen.session.ticket_copy.get_mut().take() {
             self.ticket_clipboard.lock().expect("ticket clipboard").copy = Some(ticket);
+        }
+        #[cfg(all(feature = "ui", feature = "multiplayer", target_arch = "wasm32"))]
+        {
+            if let Some(written) = super::web::take_copy_result() {
+                game.screen.session.ticket_copy_result = Some(written);
+            }
+            if let Some(text) = game.screen.session.ticket_copy.get_mut().take() {
+                super::web::copy_text(&text);
+            }
         }
         let (camera, followed_character) = game.camera_for_picture(&page, alpha, dt, entering);
         let (density, exact) = camera.bounds(extent);

@@ -3,20 +3,27 @@ use std::{ops::RangeInclusive, sync::Arc};
 use super::{Description, Game, NewGame};
 use crate::{Error, Result, Seconds, seconds};
 
+#[cfg(any(feature = "play", test))]
+pub(super) mod courier;
 mod drive;
 mod harness;
 pub(super) mod identity;
-#[cfg(any(target_os = "macos", all(feature = "play", target_arch = "wasm32")))]
+#[cfg(any(
+    target_os = "macos",
+    all(feature = "play", any(target_arch = "wasm32", target_os = "ios"))
+))]
 pub(super) mod live;
 pub(crate) mod lobby;
 pub(crate) mod prediction;
 pub(crate) mod screen;
+pub(crate) mod service;
 mod world;
 
-pub use harness::{Link, Peer, TestMatch, TestMatchSetup};
+pub use harness::{Link, Peer, TestMatch, TestMatchSetup, TestService};
 pub use lobby::{HostPanel, Lobby, StandardLobby};
 pub use prediction::MatchPose;
 pub use screen::{Session, SessionState};
+pub use service::Invite;
 
 /// Which players may ask to pause a match.
 ///
@@ -61,6 +68,8 @@ pub struct Multiplayer {
     players: RangeInclusive<usize>,
     pub(super) pausing: Pausing,
     grace: Seconds,
+    service: Option<String>,
+    page: Option<String>,
 }
 
 impl Multiplayer {
@@ -78,7 +87,41 @@ impl Multiplayer {
             players,
             pausing: Pausing::Nobody,
             grace: seconds(30),
+            service: None,
+            page: None,
         }
+    }
+
+    /// Name the match service where this game's matches are found. Its lobby then
+    /// hosts by asking the service and joins by invite code. The address is no part
+    /// of the rule-set identity and no rule can see it.
+    ///
+    /// ```
+    /// let _ = thrum::Multiplayer::players(2..=4).service("https://matches.example.org");
+    /// ```
+    pub fn service(mut self, address: impl Into<String>) -> Self {
+        self.service = Some(address.into());
+        self
+    }
+
+    /// Name the whole public address of this game's web build, path included. The
+    /// invite link is this address with the invite code as its fragment.
+    ///
+    /// ```
+    /// let _ = thrum::Multiplayer::players(2..=4)
+    ///     .service("https://matches.example.org")
+    ///     .page("https://play.example.org/games/swarm/");
+    /// ```
+    pub fn page(mut self, address: impl Into<String>) -> Self {
+        self.page = Some(address.into());
+        self
+    }
+
+    pub(in crate::game) fn service_line(&self) -> Option<service::Line> {
+        self.service.as_ref().map(|service| service::Line {
+            service: service.trim_end_matches('/').to_owned(),
+            page: self.page.clone(),
+        })
     }
 
     /// Choose which players can ask to pause the match. The default is nobody.
@@ -113,6 +156,18 @@ impl Multiplayer {
                 "match player range must be within 1..=4",
             ));
         }
+        self.validate_addresses(game)
+    }
+
+    pub(super) fn validate_addresses(&self, game: &Description) -> Result {
+        let address = |what: &str, address: &Option<String>, page: bool| {
+            address.as_deref().map_or(Ok(()), |address| {
+                service::check_address(what, address, page)
+                    .map_err(|why| Error::invalid(&game.name, why))
+            })
+        };
+        address("match service", &self.service, false)?;
+        address("game page", &self.page, true)?;
         Ok(())
     }
 }
@@ -253,7 +308,10 @@ impl super::TestGame {
         self.character(self.my_player()?)
     }
 
-    #[cfg(any(target_os = "macos", all(feature = "play", target_arch = "wasm32")))]
+    #[cfg(any(
+        target_os = "macos",
+        all(feature = "play", any(target_arch = "wasm32", target_os = "ios"))
+    ))]
     pub(super) fn match_witness(&self) -> Option<serde_json::Value> {
         self.match_screen?;
         let players = self.players();

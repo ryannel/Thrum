@@ -9,9 +9,25 @@ use crate::{
 
 impl RunningGame {
     pub(super) fn apply_screen_request(&mut self, now: u64) -> Result {
-        match self.screen.session.intent.get_mut().take() {
+        self.receive_service_reply(now)?;
+        let intent = self.screen.session.intent.get_mut().take();
+        if let Some(intent) = &intent
+            && matches!(self, Self::Solo(_) | Self::Guest(_))
+            && self.screen.session.courier.is_none()
+            && let Some(asking) = self.service_asking(intent)
+        {
+            // A game that names a match service hosts and joins by code through it.
+            self.screen.session.courier = Some(super::super::courier::Courier::send(asking));
+            return Ok(());
+        }
+        match intent {
             None => Ok(()),
-            Some(Intent::Leave) => self.return_home(now),
+            Some(Intent::Leave) => {
+                self.screen.session.courier = None;
+                self.screen.session.last_ask = None;
+                self.return_home(now)
+            }
+            Some(Intent::Host) if self.screen.session.service.is_some() => Ok(()),
             Some(Intent::Host) => {
                 #[cfg(target_os = "macos")]
                 if let Self::Solo(game) = self
@@ -26,11 +42,50 @@ impl RunningGame {
                 }
                 Ok(())
             }
-            Some(Intent::Join(text)) => self.join_from_screen(text, now),
+            Some(Intent::Join(text)) => self.join_from_screen(text, now, None),
         }
     }
 
-    fn join_from_screen(&mut self, text: String, now: u64) -> Result {
+    /// Join the match the service found, or leave the lobby showing why it found none.
+    fn receive_service_reply(&mut self, now: u64) -> Result {
+        let Some(reply) = self
+            .screen
+            .session
+            .courier
+            .as_ref()
+            .and_then(super::super::courier::Courier::poll)
+        else {
+            return Ok(());
+        };
+        let courier = self.screen.session.courier.take().expect("polled courier");
+        let reply = reply
+            .as_ref()
+            .map(|(status, body)| (*status, body.as_slice()));
+        let Some(found) = self.service_answered(&courier.asking, reply) else {
+            self.screen.outbox_closed = true;
+            return Ok(());
+        };
+        let (invite, hosted, last_ask) = (
+            self.screen.session.invite.clone(),
+            self.screen.session.hosted,
+            self.screen.session.last_ask.clone(),
+        );
+        self.join_from_screen(found.ticket, now, found.token)?;
+        let session = &mut self.screen.session;
+        session.invite = invite;
+        session.hosted = hosted;
+        if matches!(session.state, SessionState::Closed { .. }) {
+            session.last_ask = last_ask;
+        }
+        Ok(())
+    }
+
+    fn join_from_screen(
+        &mut self,
+        text: String,
+        now: u64,
+        token: Option<thrum_network::session::PlayerToken>,
+    ) -> Result {
         let ticket = MatchTicket::read(text.trim())
             .and_then(|ticket| guest_link(&ticket.carrier).map(|link| (ticket, link)));
         match ticket {
@@ -39,6 +94,9 @@ impl RunningGame {
                 if let Some(identity) = self.match_identity {
                     self.save_session_home(mode_identity(identity, ticket.windowed))?;
                     *self = Self::join_link(self.take_solo(), identity, &ticket, link, now);
+                    if let (Some(token), Self::Guest(guest)) = (token, &mut *self) {
+                        guest.return_with(token);
+                    }
                 }
             }
             Err(error) => {
@@ -77,11 +135,10 @@ impl RunningGame {
         };
         game.screen.session.state = SessionState::Alone;
         game.screen.session.last_ticket = None;
-        #[cfg(target_os = "macos")]
-        {
-            *game.screen.session.ticket_copy.get_mut() = None;
-            game.screen.session.ticket_copy_result = None;
-        }
+        game.screen.session.invite = None;
+        game.screen.session.hosted = false;
+        *game.screen.session.ticket_copy.get_mut() = None;
+        game.screen.session.ticket_copy_result = None;
         game.screen.outbox_closed = false;
         *self = Self::Solo(game);
         Ok(())

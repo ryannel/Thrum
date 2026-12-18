@@ -17,6 +17,8 @@ pub enum SessionState {
     Hosting {
         /// Ticket to share after the carrier is ready.
         ticket: Option<String>,
+        /// The invite of a match the game's match service started for this screen.
+        invite: Option<super::Invite>,
         /// Number of occupied seats.
         players: usize,
     },
@@ -34,6 +36,7 @@ pub enum SessionState {
     },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::game) enum Intent {
     Host,
     Join(String),
@@ -47,9 +50,20 @@ pub(crate) struct ScreenSession {
     pub(in crate::game) intent: RefCell<Option<Intent>>,
     pub(in crate::game) dropped_ticket: RefCell<Option<String>>,
     pub(in crate::game) last_ticket: Option<String>,
-    #[cfg(all(feature = "play", target_os = "macos"))]
+    /// The game's match service and the rule-set identity it is asked with.
+    pub(in crate::game) service: Option<(super::service::Line, String)>,
+    /// The invite of the match this screen found through the service.
+    pub(in crate::game) invite: Option<super::Invite>,
+    /// The service request a failed Host or Join asks again.
+    pub(in crate::game) last_ask: Option<Intent>,
+    /// Whether the service started this screen's match at its Host.
+    pub(in crate::game) hosted: bool,
+    /// The token of the stay last kept in this machine's storage.
+    pub(in crate::game) kept_token: Option<[u8; 16]>,
+    /// The request to the match service in flight for this screen.
+    #[cfg(feature = "play")]
+    pub(in crate::game) courier: Option<super::courier::Courier>,
     pub(in crate::game) ticket_copy: RefCell<Option<String>>,
-    #[cfg(all(feature = "play", target_os = "macos"))]
     pub(in crate::game) ticket_copy_result: Option<bool>,
     #[cfg(feature = "play")]
     pub(in crate::game) home: Option<(u64, Vec<u8>)>,
@@ -65,14 +79,34 @@ pub(crate) struct ScreenSession {
 pub struct Session<'a>(&'a ScreenSession);
 
 impl Session<'_> {
-    #[cfg(all(feature = "play", target_os = "macos"))]
     pub(super) fn copy_ticket(&self, ticket: &str) {
         self.0.ticket_copy.borrow_mut().replace(ticket.to_owned());
     }
 
-    #[cfg(all(feature = "play", target_os = "macos"))]
     pub(super) const fn ticket_copy_result(&self) -> Option<bool> {
         self.0.ticket_copy_result
+    }
+
+    /// The invite of the match this screen hosted or joined through the game's match service.
+    ///
+    /// ```
+    /// fn code(session: thrum::Session<'_>) -> Option<String> {
+    ///     session.invite().map(|invite| invite.code().to_owned())
+    /// }
+    /// ```
+    pub fn invite(&self) -> Option<&super::Invite> {
+        match self.state() {
+            SessionState::Hosting {
+                invite: Some(invite),
+                ..
+            } => Some(invite),
+            SessionState::Hosting { .. } | SessionState::Playing => self.0.invite.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub(super) fn has_service(&self) -> bool {
+        self.0.service.is_some()
     }
 
     /// Read the local screen's current connection state.
@@ -84,13 +118,16 @@ impl Session<'_> {
         &self.0.state
     }
 
-    /// Whether this screen can open a local listen host.
+    /// Whether this screen can host: a Mac opens a local listen host, and any
+    /// target asks the game's match service when the game names one.
     ///
     /// ```
     /// fn check(session: thrum::Session<'_>) -> bool { session.can_host() }
     /// ```
     pub fn can_host(&self) -> bool {
-        cfg!(target_os = "macos") && self.0.enabled && *self.state() == SessionState::Alone
+        (cfg!(target_os = "macos") || self.0.service.is_some())
+            && self.0.enabled
+            && *self.state() == SessionState::Alone
     }
 
     /// Ask the platform to open the match.
@@ -104,7 +141,8 @@ impl Session<'_> {
         }
     }
 
-    /// Ask to join using the complete ticket shared by a host.
+    /// Ask to join using the complete ticket shared by a host, or an invite code or
+    /// invite link when the game names a match service.
     ///
     /// ```
     /// fn connect(mut session: thrum::Session<'_>, ticket: &str) { session.join(ticket); }
@@ -149,13 +187,26 @@ impl Session<'_> {
     }
 
     pub(super) fn retry(&mut self) {
-        if let Some(ticket) = &self.0.last_ticket {
-            self.join(ticket.clone());
+        match self.0.last_ask.clone() {
+            Some(Intent::Host) if self.0.enabled => {
+                self.0.intent.borrow_mut().get_or_insert(Intent::Host);
+            }
+            Some(Intent::Join(text)) => self.join(text),
+            _ => {
+                if let Some(ticket) = &self.0.last_ticket {
+                    self.join(ticket.clone());
+                }
+            }
         }
     }
 
-    pub(super) fn can_retry(&self) -> bool {
-        self.0.last_ticket.is_some()
+    /// The label of the lobby's button that asks again.
+    pub(super) fn retry_label(&self) -> Option<&'static str> {
+        match self.0.last_ask {
+            Some(Intent::Host) => Some("Host again"),
+            Some(Intent::Join(_)) => Some("Join again"),
+            _ => self.0.last_ticket.is_some().then_some("Try again"),
+        }
     }
 }
 

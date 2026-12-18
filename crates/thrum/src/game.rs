@@ -39,8 +39,8 @@ mod input;
 pub(crate) mod multiplayer;
 #[cfg(feature = "multiplayer")]
 pub use multiplayer::{
-    HostPanel, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, Session, SessionState,
-    StandardLobby, TestMatch, TestMatchSetup,
+    HostPanel, Invite, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, Session, SessionState,
+    StandardLobby, TestMatch, TestMatchSetup, TestService,
 };
 pub(crate) mod recording;
 pub use recording::Recording;
@@ -311,6 +311,11 @@ impl Game {
         history_ticks: NonZeroUsize,
         entry: &restart::Entry,
     ) -> Result<TestGame> {
+        // The service and page addresses are refused at startup on every target.
+        #[cfg(feature = "multiplayer")]
+        if let Some(options) = &self.description.multiplayer {
+            options.validate_addresses(&self.description)?;
+        }
         #[cfg(feature = "multiplayer")]
         let match_declaration = self
             .description
@@ -774,6 +779,12 @@ impl Game {
         #[cfg(feature = "multiplayer")]
         {
             game.screen.session.enabled = game.multiplayer.is_some();
+            game.screen.session.service = game
+                .multiplayer
+                .as_ref()
+                .and_then(Multiplayer::service_line)
+                .zip(game.match_identity)
+                .map(|(line, identity)| (line, multiplayer::service::rule_set_hex(identity)));
         }
         if installed_image {
             for setting in &game.local_settings {

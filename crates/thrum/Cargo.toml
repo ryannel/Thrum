@@ -63,7 +63,7 @@ js-sys = { version = "0.3.106", optional = true }
 thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, features = ["browser"], optional = true }
 wasm-bindgen = { version = "0.2.129", optional = true }
 wasm-bindgen-futures = { version = "0.4.79", optional = true }
-web-sys = { version = "0.3.106", features = ["HtmlCanvasElement", "Document", "Window"], optional = true }
+web-sys = { version = "0.3.106", features = ["HtmlCanvasElement", "Document", "Window", "Location", "RequestInit", "Response"], optional = true }
 web-time = { version = "1.1.0", optional = true }
 
 
@@ -138,6 +138,15 @@ doc = false
 [[bin]]
 name = "sdk-fixture-retired-parent"
 path = "test-fixtures/retired_parent.rs"
+test = false
+bench = false
+doc = false
+
+# thrum-cli's launch contract tests host this game as `thrum serve` builds it.
+[[bin]]
+name = "sdk-fixture-serve-contract"
+path = "test-fixtures/serve_contract.rs"
+required-features = ["multiplayer"]
 test = false
 bench = false
 doc = false

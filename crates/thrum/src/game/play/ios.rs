@@ -25,6 +25,9 @@ struct IosLaunchOptions {
     witness_path: Option<PathBuf>,
     script_path: Option<PathBuf>,
     warning_out: Option<PathBuf>,
+    /// An invite link, invite code or match ticket the app opens at launch.
+    #[cfg(feature = "multiplayer")]
+    join: Option<String>,
     #[cfg(feature = "sound")]
     sound_tap: Option<PathBuf>,
     #[cfg(feature = "sound")]
@@ -67,6 +70,10 @@ impl IosLaunchOptions {
                     options.sound_tap_seconds = args
                         .next()
                         .and_then(|value| value.to_str().and_then(|value| value.parse().ok()));
+                }
+                #[cfg(feature = "multiplayer")]
+                Some("--thrum-join") => {
+                    options.join = args.next().and_then(|v| v.into_string().ok());
                 }
                 Some("--thrum-ios-touch-script") => {
                     options.script_path = args.next().map(PathBuf::from);
@@ -364,6 +371,11 @@ pub(super) fn launch(mut game: Game) -> Result {
         game.use_settings_file(path)?;
     }
     game.screen.input.touch.visible = true;
+    // The lobby joins by what the app was opened with, as it does a pasted invite.
+    #[cfg(feature = "multiplayer")]
+    if let Some(join) = options.join.clone() {
+        *game.screen.session.dropped_ticket.get_mut() = Some(join);
+    }
 
     #[cfg(feature = "dev")]
     if let Some(address) = options.dev_link {

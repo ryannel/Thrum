@@ -244,6 +244,17 @@ impl Storage {
         matches!(self.backend, Backend::Replay)
     }
 
+    /// Keep bytes in a slot of the target's storage and in memory. A failed write
+    /// is reported in the slot's status and the bytes are still kept in memory.
+    #[cfg(feature = "multiplayer")]
+    pub(crate) fn keep_bytes(&mut self, slot: Slot, bytes: Vec<u8>) {
+        let bytes = SlotBytes(bytes);
+        if let Err(error) = self.backend.write(slot, &bytes) {
+            self.fail(slot.name(), error.to_string());
+        }
+        self.fixtures.insert(slot.name().to_owned(), bytes);
+    }
+
     pub(crate) fn slot_bytes(&self, slot: Slot) -> Result<Option<SlotBytes>> {
         slot.check()?;
         if let Some(bytes) = self.fixtures.get(slot.name()) {

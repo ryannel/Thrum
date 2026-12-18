@@ -149,6 +149,10 @@ pub(super) fn launch(game: Game) -> Result {
             if is_touch_viewport(&window) {
                 game.screen.input.touch.visible = true;
             }
+            #[cfg(feature = "multiplayer")]
+            if !live {
+                open_invite(&window, &mut game);
+            }
             assets.verify(&game).map_err(js)?;
             if let Some(browser) = bindings {
                 game.use_bindings_browser(browser.clone());
@@ -414,7 +418,10 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         let state = Rc::clone(&page);
         let paste = Closure::<dyn FnMut(String) -> bool>::new(move |text: String| {
             let ticket = text.trim();
-            if !ticket.starts_with("listen/") && !ticket.starts_with("serve/") {
+            if !ticket.starts_with("listen/")
+                && !ticket.starts_with("serve/")
+                && super::super::multiplayer::service::code_in(ticket).is_none()
+            {
                 return false;
             }
             state
@@ -647,5 +654,60 @@ impl super::hosted::PadRoute for WebPad {
         set(&effect, "strongMagnitude", &JsValue::from(pulse.strength));
         set(&effect, "weakMagnitude", &JsValue::from(pulse.strength));
         let _played = play.call2(&actuator, &"dual-rumble".into(), &effect);
+    }
+}
+
+#[cfg(all(feature = "ui", feature = "multiplayer"))]
+thread_local! {
+    static COPIED: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether the last copy reached the browser's clipboard, once it has finished.
+#[cfg(all(feature = "ui", feature = "multiplayer"))]
+pub(super) fn take_copy_result() -> Option<bool> {
+    COPIED.with(std::cell::Cell::take)
+}
+
+/// Write text to the browser's clipboard through `navigator.clipboard.writeText`.
+#[cfg(all(feature = "ui", feature = "multiplayer"))]
+pub(super) fn copy_text(text: &str) {
+    use wasm_bindgen::JsCast as _;
+    let write = || -> Option<js_sys::Promise> {
+        let window = web_sys::window()?;
+        let clipboard = Reflect::get(
+            &Reflect::get(&window, &"navigator".into()).ok()?,
+            &"clipboard".into(),
+        )
+        .ok()?;
+        let write = Reflect::get(&clipboard, &"writeText".into())
+            .ok()?
+            .dyn_into::<js_sys::Function>()
+            .ok()?;
+        write
+            .call1(&clipboard, &JsValue::from_str(text))
+            .ok()?
+            .dyn_into::<js_sys::Promise>()
+            .ok()
+    };
+    let Some(promise) = write() else {
+        COPIED.with(|copied| copied.set(Some(false)));
+        return;
+    };
+    wasm_bindgen_futures::spawn_local(async move {
+        let written = wasm_bindgen_futures::JsFuture::from(promise).await.is_ok();
+        COPIED.with(|copied| copied.set(Some(written)));
+    });
+}
+
+/// An invite link opens the game's page with the code as its fragment. A reload keeps
+/// the fragment, so the page asks for the same match again and returns to its kept seat
+/// within the grace.
+#[cfg(feature = "multiplayer")]
+fn open_invite(window: &web_sys::Window, game: &mut crate::TestGame) {
+    if game.screen.session.service.is_some()
+        && let Ok(fragment) = window.location().hash()
+        && super::super::multiplayer::service::code_in(&fragment).is_some()
+    {
+        *game.screen.session.dropped_ticket.get_mut() = Some(fragment);
     }
 }

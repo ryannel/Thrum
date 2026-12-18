@@ -30,6 +30,10 @@ use crate::{Error, TestGame};
 #[cfg(feature = "play")]
 use crate::input::frame::session::Sample;
 
+#[cfg(all(target_os = "macos", not(feature = "play")))]
+mod contract;
+#[cfg(target_os = "macos")]
+mod peer;
 #[cfg(feature = "play")]
 mod screen;
 
@@ -77,6 +81,10 @@ pub(in crate::game) struct Listen {
     started: bool,
     ticket_announced: bool,
     windowed: bool,
+    /// Under the launch contract: the rule-set identity the report gives with the ticket.
+    report: Option<String>,
+    /// Links handed to the session, until it lets each go.
+    links: Vec<u64>,
 }
 
 #[cfg(feature = "play")]
@@ -160,10 +168,19 @@ impl RunningGame {
             started: false,
             ticket_announced: false,
             windowed,
+            report: None,
+            links: Vec::new(),
         })))
     }
 
     #[cfg(feature = "play")]
+    #[cfg_attr(
+        target_os = "ios",
+        expect(
+            dead_code,
+            reason = "the simulator joins from its lobby, not at launch"
+        )
+    )]
     pub(in crate::game) fn join(
         mut game: TestGame,
         identity: RuleSetIdentity,
@@ -261,7 +278,7 @@ impl RunningGame {
 fn guest_link(ticket: &Ticket) -> Result<thrum_transport::Link> {
     #[cfg(target_arch = "wasm32")]
     use thrum_transport::browser::connect;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     use thrum_transport::native::connect;
     connect(ticket, Profile::default()).map_err(drive::link_error)
 }
@@ -298,6 +315,12 @@ impl Guest {
             returning: None,
             retry_at: 0,
         }
+    }
+
+    /// Ask for the seat of a stay this machine kept from an earlier run.
+    pub(super) fn return_with(&mut self, token: thrum_network::session::PlayerToken) {
+        let session = self.session.take().expect("guest session");
+        self.session = Some(session.with_token(token));
     }
 
     pub(super) fn session(&self) -> &super::prediction::Replica {
@@ -425,12 +448,19 @@ impl Listen {
         if !self.ticket_announced
             && let Some(ticket) = self.carrier.ticket()
         {
+            #[cfg(not(feature = "play"))]
+            if let Some(rule_set) = &self.report {
+                contract::report(&ticket, rule_set);
+            }
             let mode = if self.windowed { "listen" } else { "serve" };
             let ticket = format!("{mode}/{ticket}");
-            writeln!(std::io::stdout().lock(), "Match ticket {ticket}")
-                .map_err(drive::link_error)?;
+            if self.report.is_none() {
+                writeln!(std::io::stdout().lock(), "Match ticket {ticket}")
+                    .map_err(drive::link_error)?;
+            }
             self.session.world_mut().game.screen.session.state = super::SessionState::Hosting {
                 ticket: Some(ticket),
+                invite: None,
                 players: self.session.world().game.players().count(),
             };
             self.ticket_announced = true;
@@ -455,6 +485,8 @@ impl Listen {
             if self.session.connect(link.clone(), now).is_err() {
                 link.close(0);
             } else {
+                // Under the launch contract, a stop waits until the session lets each link go.
+                self.links.extend(self.report.is_some().then(|| link.id()));
                 #[cfg(feature = "dev")]
                 self.conditioned.push((link.id(), driver));
             }
@@ -583,6 +615,11 @@ impl Game {
     /// Run this game's windowless match. A match ticket is printed once the carrier opens.
     /// Enable the `multiplayer` feature and disable the game's renderer feature for this binary.
     ///
+    /// Started by a match service with `THRUM_HOST_BIND`, `THRUM_HOST_EMPTY_SECONDS` and
+    /// `THRUM_HOST_LONGEST_SECONDS`, it keeps the launch contract instead: it binds that address,
+    /// reports its ticket and rule-set identity as its first line of JSON, keeps its saves in
+    /// memory, and ends itself when its input closes, after the empty time and at the longest time.
+    ///
     /// # Errors
     /// The rules were not checked, the match could not open, or an authority tick was refused.
     ///
@@ -599,11 +636,26 @@ impl Game {
             .ok_or_else(|| Error::invalid("match host", "the game has no checked rules module"))?
             .package();
         let options = ServeOptions::from_args(std::env::args_os().skip(1))?;
-        self.description.save_setup.backend = native_saves(package, options.slots);
-        let address = options.address;
-        let game = self.start_live_match(false, true)?;
+        let contract = contract::LaunchContract::from_env()?;
+        // A contract host reads no slot and writes none: its saves end with its process.
+        self.description.save_setup.backend = if contract.is_some() {
+            crate::save::Backend::Memory
+        } else {
+            native_saves(package, options.slots)
+        };
+        let address = contract
+            .as_ref()
+            .map_or(options.address, |contract| contract.bind);
+        // Nor is its lobby handed a save, and so it prints no line about one before its report.
+        let game = self.start_live_match(false, contract.is_none())?;
+        let mut watch = contract.map(contract::Watch::start);
         let identity = game.match_identity()?;
         let mut running = RunningGame::listen(game, identity, address, false)?;
+        if watch.is_some()
+            && let RunningGame::Listen(host) = &mut running
+        {
+            host.report = Some(super::service::rule_set_hex(mode_identity(identity, false)));
+        }
         let mut trace = options
             .trace
             .map(std::fs::File::create)
@@ -618,6 +670,12 @@ impl Game {
                 && let Some(row) = running.match_witness()
             {
                 writeln!(trace, "{row}").map_err(drive::link_error)?;
+            }
+            if let Some(watch) = &mut watch
+                && let RunningGame::Listen(host) = &mut running
+                && watch.exit(host, started.elapsed())
+            {
+                return Ok(());
             }
             std::thread::sleep(Duration::from_millis(1));
         }

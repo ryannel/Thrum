@@ -90,6 +90,7 @@ pub struct TestMatchSetup {
     host: TestSetup,
     shared_fixtures: Vec<crate::content::Fixture>,
     scene: Option<ValueRef>,
+    service: Option<TestService>,
 }
 
 impl TestMatchSetup {
@@ -214,6 +215,8 @@ impl TestMatchSetup {
     }
 
     fn boot(self, headless: bool) -> Result<TestMatch> {
+        // The service's hosts have no window.
+        let headless = headless || self.service.is_some();
         let mut game = self.host.game;
         game.require_multiplayer()?;
         game.require_rules_module()?;
@@ -233,6 +236,9 @@ impl TestMatchSetup {
             },
         )?;
         let identity = game.match_identity()?;
+        if let Some(service) = &self.service {
+            served::open(service, identity);
+        }
         let settings = Settings::default();
         let world = MatchWorld::new(
             game,
@@ -258,6 +264,8 @@ impl TestMatchSetup {
             history_ticks: self.host.history_ticks,
             endpoints: VecDeque::new(),
             refused: None,
+            service: self.service,
+            attempt: None,
         })
     }
 }
@@ -283,11 +291,14 @@ pub struct TestMatch {
     history_ticks: NonZeroUsize,
     endpoints: VecDeque<(u64, u64)>,
     refused: Option<Guest>,
+    service: Option<TestService>,
+    attempt: Option<served::Attempt>,
 }
 
 type Replica = super::prediction::Replica;
 
 struct Guest {
+    factory: fn() -> Game,
     replica: Replica,
     link: thrum_transport::Link,
     carrier: Memory,
@@ -328,6 +339,7 @@ impl TestMatch {
             host: factory().test_setup(),
             shared_fixtures: Vec::new(),
             scene: None,
+            service: None,
         }
     }
 
@@ -358,7 +370,7 @@ impl TestMatch {
     /// fn join(table: &mut thrum::TestMatch) -> thrum::Result<thrum::Peer> { table.join(thrum::Link::default()) }
     /// ```
     pub fn join(&mut self, link: Link) -> Result<Peer> {
-        let new = self.connect(link, None, Vec::new())?;
+        let new = self.connect(self.factory, link, None, Vec::new())?;
         let peer = Peer(self.peers.len());
         self.peers.push(new);
         self.refused = None;
@@ -392,7 +404,12 @@ impl TestMatch {
         self.disconnect(peer);
         let guest = &self.peers[peer.0];
         let held = guest.replica.world().game.storage.local_profile_fixtures();
-        let new = self.connect(guest.conditions.clone(), guest.replica.token(), held)?;
+        let new = self.connect(
+            guest.factory,
+            guest.conditions.clone(),
+            guest.replica.token(),
+            held,
+        )?;
         self.peers[peer.0] = new;
         self.hello(peer)
     }
@@ -547,11 +564,12 @@ impl TestMatch {
 
     fn connect(
         &mut self,
+        factory: fn() -> Game,
         conditions: Link,
         token: Option<PlayerToken>,
         held: Vec<(Slot, crate::save::SlotBytes)>,
     ) -> Result<Guest> {
-        let mut setup = (self.factory)().test_setup();
+        let mut setup = factory().test_setup();
         for bytes in &conditions.profiles {
             setup.add_profile_fixture(
                 bytes
@@ -598,6 +616,7 @@ impl TestMatch {
             replica = replica.with_token(token);
         }
         Ok(Guest {
+            factory,
             replica,
             link,
             carrier,
@@ -705,6 +724,9 @@ fn refusal(reason: Refusal) -> Error {
         "Return to the lobby and try another match.",
     )
 }
+
+mod served;
+pub use served::TestService;
 
 #[cfg(test)]
 mod tests;
