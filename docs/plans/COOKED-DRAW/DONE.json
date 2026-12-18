@@ -220,7 +220,7 @@
     {
       "id": "WP8",
       "name": "Static meshes outside the camera cost no main-view work while keeping shadows and reflections",
-      "status": "blocked",
+      "status": "in_progress",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
@@ -271,17 +271,7 @@
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP8.2's first cost run was confounded by the machine drifting over the run, and the balanced rerun needs one more long-drain quiet window (`lock quiet --wait 35m -- tmp/wp8/cost2.sh`, about 10 minutes of measurement) that only the lead can approve.",
-        "work": {
-          "commit": "f88ab618413790fa5d49a0dc260c37c9079ad32e",
-          "branch": "build/cooked-draw",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/COOKED-DRAW/WP8-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP7",
