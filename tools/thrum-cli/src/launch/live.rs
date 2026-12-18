@@ -83,6 +83,7 @@ impl Live {
             assets: &self.assets,
             legacy: None,
             structured_findings: true,
+            launch_jobs: None,
             web: self.web.clone(),
             compiler: self.compiler.clone(),
             path: self.path.clone(),

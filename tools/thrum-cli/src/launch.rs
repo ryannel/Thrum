@@ -172,6 +172,17 @@ impl AgentGame {
     }
 }
 
+/// Split one machine's default capacity between independent startup
+/// builds. Keep small machines and other commands on Cargo's usual path.
+pub(super) fn startup_jobs(cargo: &Cargo<'_>, command: &GameCommand) -> Option<usize> {
+    if !editor(cargo, command) || !development(cargo, command) {
+        return None;
+    }
+    let lanes = if command.mode == Mode::Web { 3 } else { 2 };
+    let jobs = thread::available_parallelism().ok()?.get() / lanes;
+    (jobs >= 2).then_some(jobs)
+}
+
 fn editor(cargo: &Cargo<'_>, command: &GameCommand) -> bool {
     command.bind.is_none()
         && command.join.is_none()
@@ -213,6 +224,22 @@ fn launch_game(
         .transpose()?;
     let edition = live.as_ref().map(|live| &live.accepted);
     let executable = || {
+        if is_web
+            && let Some(edition) = edition
+            && cargo.launch_jobs.is_some()
+        {
+            return crate::rules::warm::start_web(cargo, output, &edition.inputs, || {
+                game_binary(
+                    cargo,
+                    "",
+                    Mode::Web,
+                    true,
+                    !command.web_debug_names,
+                    Some(edition),
+                )
+                .map(|(path, _)| path)
+            });
+        }
         let digest =
             crate::rules::check_saved(cargo, output, edition.map(|edition| &edition.inputs))?;
         game_binary(

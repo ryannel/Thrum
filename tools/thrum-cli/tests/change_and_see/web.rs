@@ -24,7 +24,16 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
     let version = home.join("thrum/web/0.2.129/bin");
     let local = version.join("wasm-bindgen");
     let launch = |debug_names: bool| {
-        let reply = Command::new(env!("CARGO_BIN_EXE_thrum"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_thrum"));
+        command
+            .env_remove("CARGO_MAKEFLAGS")
+            .env_remove("THRUM_LEASE_BUILD_MODE");
+        if debug_names {
+            command.env("CARGO_BUILD_JOBS", "1");
+        } else {
+            command.env_remove("CARGO_BUILD_JOBS");
+        }
+        let reply = command
             .args(["run", "--web"])
             .current_dir(root)
             .env("THRUM_FIXTURE", root)
@@ -74,6 +83,18 @@ exit 55
     let flags = fs::read_to_string(root.join("bound")).unwrap();
     assert!(flags.contains("--target web") && flags.contains("--remove-name-section"));
     let commands = fs::read_to_string(root.join("commands")).unwrap();
+    let jobs = std::thread::available_parallelism().unwrap().get() / 3;
+    if jobs >= 2 {
+        let expected = format!("--jobs={jobs}");
+        for build in ["clippy", "--crate-type rlib", "--crate-type=cdylib"] {
+            assert!(
+                commands
+                    .lines()
+                    .any(|line| line.contains(build) && line.contains(&expected)),
+                "{build} did not share the launch budget: {commands}"
+            );
+        }
+    }
     assert_eq!(
         commands
             .lines()
@@ -126,6 +147,7 @@ exit 55
         .find(|cmd| cmd.contains("--crate-type=cdylib"))
         .unwrap();
     assert!(!compile.contains("profile.dev.package.thrum-engine.opt-level"));
+    assert!(!commands.contains("--jobs"), "{commands}");
     assert!(!compile.contains("debuginfo") && !compile.contains("strip="));
     let flags = fs::read_to_string(root.join("bound")).unwrap();
     assert!(!flags.contains("--remove-name-section"));

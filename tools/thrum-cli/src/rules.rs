@@ -29,6 +29,7 @@ pub(crate) struct Cargo<'a> {
     pub(crate) assets: &'a Assets,
     pub(crate) legacy: Option<&'a Path>,
     pub(crate) structured_findings: bool,
+    pub(crate) launch_jobs: Option<usize>,
     pub(crate) web: Option<crate::web_tool::Tool>,
     pub(crate) compiler: std::ffi::OsString,
     pub(crate) path: Option<std::ffi::OsString>,
@@ -63,6 +64,11 @@ impl Cargo<'_> {
             .current_dir(self.directory)
             .arg(subcommand)
             .env("RUSTC", &self.compiler);
+        if let Some(jobs) = self.launch_jobs
+            && matches!(subcommand, "build" | "rustc" | "clippy")
+        {
+            command.arg(format!("--jobs={jobs}"));
+        }
         if let Some(path) = &self.path {
             command.env("PATH", path);
         }
@@ -127,12 +133,26 @@ pub(crate) fn check_saved(
     let digest = selection.digest.clone();
     let expected = selection.expected.clone();
     selection.isolate(cargo, output)?;
+    let probe = build_probe(cargo, output, inputs)?;
+    validate_probe(cargo, &probe, &expected, &digest)?;
+    check::publish(cargo, &digest)?;
+    Ok(digest)
+}
+
+fn build_probe(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    inputs: Option<&package::Inputs>,
+) -> Result<std::path::PathBuf> {
     let target = target(cargo.game)?;
-    let root = Path::new(text(target, "src_path")?);
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
-    let probe = probe::build(cargo, target, &probe_dir, inputs)?;
-    let result = probe::run(cargo, &probe, false)?;
+    probe::build(cargo, target, &probe_dir, inputs)
+}
+
+fn validate_probe(cargo: &Cargo<'_>, probe: &Path, expected: &str, digest: &str) -> Result<()> {
+    let root = Path::new(text(target(cargo.game)?, "src_path")?);
+    let result = probe::run(cargo, probe, false)?;
     let (declared, compiled) = result.trim_end().split_once('\n').unwrap_or((&result, ""));
     if declared != expected {
         return Err(format!("{}: checked rules need a matching rules module declaration. Add .add(rules_module!({expected})).", root.display()).into());
@@ -142,9 +162,8 @@ pub(crate) fn check_saved(
             "checked rules do not match the compiled digest. Run thrum check again.".into(),
         );
     }
-    probe::run(cargo, &probe, true)?;
-    check::publish(cargo, &digest)?;
-    Ok(digest)
+    probe::run(cargo, probe, true)?;
+    Ok(())
 }
 
 fn validate_package(package: &Value) -> Result<()> {

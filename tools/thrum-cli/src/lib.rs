@@ -31,6 +31,7 @@ pub struct ProcessEnvironment {
     fixture: Option<std::ffi::OsString>,
     registry: Option<std::ffi::OsString>,
     web_debug_names: bool,
+    scheduled: bool,
     cargo_home: Option<std::path::PathBuf>,
     browser: tools_page::Browser,
     ios: launch::ios::IosEnvironment,
@@ -57,6 +58,11 @@ impl ProcessEnvironment {
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
                 Some("THRUM_REGISTRY") => selected.registry = Some(value),
                 Some("THRUM_WEB_DEBUG_NAMES") => selected.web_debug_names = value == "1",
+                // A caller can own the job budget. The window lease's
+                // prebuild also stops the process at the first game build.
+                Some("CARGO_BUILD_JOBS" | "CARGO_MAKEFLAGS" | "THRUM_LEASE_BUILD_MODE") => {
+                    selected.scheduled = true;
+                }
                 Some("THRUM_BROWSER") => selected.browser.program = Some(value),
                 Some("THRUM_BACKGROUND") => background = Some(value == "1"),
                 Some("THRUM_IOS_DEVICE") => selected.ios.device = value.into_string().ok(),
@@ -233,17 +239,21 @@ fn prepared_game<T>(
         command.json,
         legacy.and(environment.fixture.clone()),
     )?;
-    let cargo = rules::Cargo {
+    let mut cargo = rules::Cargo {
         directory,
         game,
         metadata: &metadata,
         assets: &assets,
         legacy,
         structured_findings: command.mcp,
+        launch_jobs: None,
         web,
         compiler,
         path,
     };
+    if !environment.scheduled {
+        cargo.launch_jobs = launch::startup_jobs(&cargo, command);
+    }
     ready(&cargo, &output, backend)
 }
 

@@ -47,14 +47,21 @@ fn ms(started: Instant) -> f64 {
     started.elapsed().as_secs_f64() * 1000.0
 }
 
-/// A prebuild can end immediately after the game library is built. Finish
-/// isolation first so no unfinished Clippy work is left behind at that point.
+/// A prebuild can end immediately after the game library is built. In
+/// that case finish isolation first. Otherwise, when there is room, use
+/// the same concurrent compilation and verification as for a live save.
 pub(crate) fn start<T>(
     cargo: &Cargo<'_>,
     output: &Path,
     compile: impl FnOnce() -> Result<T>,
     preflight: impl FnOnce(&T, &Value) -> Result<()>,
 ) -> Result<T> {
+    if cargo.launch_jobs.is_some() {
+        let candidate = build(cargo, output, compile)?;
+        preflight(&candidate.built, &candidate.pass)?;
+        candidate.accepted(cargo)?;
+        return Ok(candidate.built);
+    }
     let selection = check::Selection::read(cargo, output)?;
     let pass = selection.candidate();
     selection.isolate(cargo, output)?;
@@ -63,6 +70,37 @@ pub(crate) fn start<T>(
     preflight(&built, &pass)?;
     check::publish(cargo, pass["digest"].as_str().expect("checked digest"))?;
     Ok(built)
+}
+
+/// Clippy, the host probe and the browser build use different Cargo
+/// directories. Only compile concurrently. Run the probe and publish the
+/// startup receipt after isolation, both builds and source verification.
+pub(crate) fn start_web<T>(
+    cargo: &Cargo<'_>,
+    output: &Path,
+    inputs: &super::package::Inputs,
+    compile: impl FnOnce() -> Result<T>,
+) -> Result<T> {
+    let candidate = build(cargo, output, || {
+        thread::scope(|scope| {
+            let host = scope.spawn(|| {
+                super::build_probe(cargo, output, Some(inputs)).map_err(|why| why.to_string())
+            });
+            let browser = compile();
+            let probe = host
+                .join()
+                .map_err(|_| "the host build did not complete")??;
+            Ok((probe, browser?))
+        })
+    })?;
+    super::validate_probe(
+        cargo,
+        &candidate.built.0,
+        super::text(&candidate.pass, "module")?,
+        super::text(&candidate.pass, "digest")?,
+    )?;
+    candidate.accepted(cargo)?;
+    Ok(candidate.built.1)
 }
 
 pub(crate) fn build<T>(
