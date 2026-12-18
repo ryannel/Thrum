@@ -353,6 +353,12 @@ def launch_proof(binary, store):
     ]
     from background_launch import virtual_display
 
+    # A sleeping panel stops the shared virtual display's display link too, and
+    # a window then never draws (presented=0, display_link_callbacks=0). Wake
+    # the display for these short launches without holding it awake.
+    if sys.platform == "darwin" and shutil.which("caffeinate"):
+        subprocess.run(["caffeinate", "-u", "-t", "3"], check=False)
+
     results = {}
     with virtual_display(base_env) as (display_env, _receipt):
         for name, extra in cases:
