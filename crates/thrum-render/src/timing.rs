@@ -417,9 +417,11 @@ pub(crate) struct FrameCounters {
     latest: u64,
     newest_submission: u64,
     overlapping_pairs: HashMap<[u64; 2], u64>,
-    pair: u32,
-    /// Pass index and earlier submission of the last repeated pair.
+    pub(crate) pair: u32,
+    /// Pass index and earlier submission of the first repeated pair, the
+    /// batch's repeated pairs and its pairs.
     pub(crate) last_repeat: Option<(u32, u64)>,
+    pub(crate) repeats: u32,
 }
 
 impl FrameCounters {
@@ -457,7 +459,8 @@ impl FrameCounters {
             .copied()
             .filter(|previous| *previous != order)
         {
-            self.last_repeat = Some((index, previous));
+            self.repeats += 1;
+            self.last_repeat.get_or_insert((index, previous));
             return Err(TimingError::InvalidTimestamp {
                 reason: TimingRefusal::Repeated,
                 start,
@@ -1101,6 +1104,7 @@ impl GpuTimings {
             return Ok(None);
         };
         counters.pair = 0;
+        counters.repeats = 0;
         Self::collect(enabled, |start, end| {
             counters.observe(order, floor, start, end)
         })

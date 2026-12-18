@@ -263,9 +263,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 refused_pair.as_mut(),
                 self.frame_counters.last_repeat.take(),
             ) {
-                // A pair repeated from an earlier submission: record which
-                // pass and which submission in place of the floor.
-                pair[2] = (u64::from(index) << 48) | previous;
+                // A pair repeated from an earlier submission: in place of the
+                // floor, the first repeated pass, how many of the batch's
+                // pairs repeated, and the earlier submission.
+                let counters = &self.frame_counters;
+                pair[2] = (u64::from(index) << 48)
+                    | (u64::from(counters.repeats.min(0xff)) << 40)
+                    | (u64::from(counters.pair.min(0xff)) << 32)
+                    | (previous & 0xffff_ffff);
             }
             let sample = if deferred {
                 let sample = slot
