@@ -3,25 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "421161f31b28f319f1e24fddedf13bf0ebaa83c4",
-    "hash": "5a55e55a70ced74e14225cba57aa89f01dd057aa43772bd6cac51ab218b2b86b",
+    "commit": "f87617069f3133a6128fdc7849717a66317f8f9f",
+    "hash": "9aa38cf96eba3471c377032c8046a2d262da75cce7532897872444bf62694ea8",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
+    "host": "claude",
+    "model": "claude-opus-5-5",
     "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "claude-opus-5-5"
+    },
+    "cli": "2.1.319 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 3807490,
-      "output": 35323,
+      "input": 63209,
+      "cached": 833350,
+      "output": 9296,
+      "cost_usd": 0.858142,
       "turns": 1
     },
-    "at": "2026-12-14T21:14:28Z",
-    "items_owed": [
-      "WP50"
-    ]
+    "at": "2026-12-18T12:39:03Z"
   },
   "work_packages": {
     "WP1": {
@@ -6023,6 +6023,29 @@
         "turns": 1
       },
       "at": "2026-12-14T20:52:52Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review-45.md",
+      "commit": "421161f31b28f319f1e24fddedf13bf0ebaa83c4",
+      "hash": "5a55e55a70ced74e14225cba57aa89f01dd057aa43772bd6cac51ab218b2b86b",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 3807490,
+        "output": 35323,
+        "turns": 1
+      },
+      "at": "2026-12-14T21:14:28Z",
+      "items_owed": [
+        "WP50"
+      ]
     }
   ]
 }
