@@ -1798,7 +1798,7 @@
     {
       "id": "WP48",
       "name": "Guard refusal controls move to main, and merge selection stops at one dev-dependency hop and active Cargo features",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "As disciplined as a dependency graph Cargo itself would draw: the merge check runs only what a change can compile or read, and refusal-fixture self-tests run on main rather than holding the merge queue.",
       "items": [
         {
@@ -1828,19 +1828,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GATE-TIME/WP48/record.md#shape-1-one-line-change-in-cratesthrum-rendersrcatmospheremodelrs (18 Dec re-record: warm-up then timed run per side in one clone/target; BEFORE 9a6792d21 pair-before-shape1.log 73 Compiling lines, 52 packages, 1,015.4 s; AFTER c19344a29 pair-after-shape1.log 61 Compiling lines, 34 packages, no 2D profile guard or test_game_rules.py, 651.9 s); Shape 2 pair and cache-cleanup-verify.log unchanged",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md"
         }
       ],
       "failed_reviews": 2,
-      "failed_reviews_with_repeat": 1,
-      "findings": [
-        {
-          "name": "Shape 1 timing pair compares a cold before-run with a warm after-run",
-          "item": "WP48.3",
-          "repeat": true
-        }
-      ]
+      "failed_reviews_with_repeat": 1
     },
     {
       "id": "WP49",

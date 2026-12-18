@@ -4352,7 +4352,7 @@
         {
           "verdict": "fail",
           "commit": "4bcf467664f2147850536db3f46370a55492a22f",
-          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review-2.md",
           "items": {
             "WP48.1": "pass",
             "WP48.2": "pass",
@@ -4382,6 +4382,33 @@
             "turns": 1
           },
           "at": "2026-12-18T05:51:33Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "93e70b6654c164be8e7c716aae0a45f70ac61ead",
+          "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md",
+          "items": {
+            "WP48.1": "pass",
+            "WP48.2": "pass",
+            "WP48.3": "pass"
+          },
+          "summary": "WP48 passes. The earlier Must Fix is resolved: both sides of the re-recorded Shape 1 pair were timed in the same scratch clone and `target/`, each after an untimed warm-up of the same change. The timed `BEFORE` compiled 73 lines (31 crates) and the timed `AFTER` 61 (28 crates), and neither rebuilt `wgpu`, `naga`, `syn` or the other heavy crates. `AFTER` runs no `2D profile guard` and no `test_game_rules.py`, selects 34 packages, and is faster than both warm `BEFORE` runs. `WP48.1` and `WP48.2` still pass. The code they cover hasn't changed since review 2, and my live selection probes at this commit behave as the items say. One Suggestion: the evidence record overstates the size of the Shape 1 drop.",
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-5"
+          },
+          "cli": "2.1.319 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 77076,
+            "cached": 1557839,
+            "output": 14558,
+            "cost_usd": 1.219144,
+            "turns": 1
+          },
+          "at": "2026-12-18T07:37:15Z"
         }
       ],
       "authorised": {
@@ -4415,6 +4442,13 @@
           "cost_usd": 1.722065,
           "turns": 1
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "93e70b6654c164be8e7c716aae0a45f70ac61ead",
+        "review": ".orchestrate/evidence/GATE-TIME/WP48-review.md",
+        "checked": "5ffeb851ca0da5be917b1f3cc3e5566bb3f3e083",
+        "at": "2026-12-18T07:37:15Z"
       }
     },
     "WP49": {
