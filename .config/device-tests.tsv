@@ -552,6 +552,7 @@ thrum-cloud-model	ground::exchange::tests::rejected_radiation_leaves_the_air_and
 thrum-cloud-model	ground::exchange::tests::rising_mist_spreads_the_same_water_over_a_deeper_layer	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::steam_forms_from_a_warm_surface_and_drifts_away_under_drier_air	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::the_cold_pool_needs_a_clear_calm_night_and_evaporates_after_sunrise	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
+thrum-cloud-model	ground::exchange::tests::the_shared_inverse_closes_moisture_and_respects_both_sides_of_saturation	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	ground::exchange::tests::the_shear_keeps_its_history_when_the_wind_veers_and_the_view_changes	cpu	workspace	crates/thrum-cloud-model/src/ground/exchange/tests.rs
 thrum-cloud-model	state::air::tests::bounded_history_survives_turns_stops_and_capacity_pressure	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs
 thrum-cloud-model	state::air::tests::crossing_wakes_carry_moisture_along_the_combined_path	cpu	workspace	crates/thrum-cloud-model/src/state/air/tests.rs

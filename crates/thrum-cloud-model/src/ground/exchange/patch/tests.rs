@@ -76,7 +76,7 @@ fn oblique_transport_conserves_both_stores_until_they_reach_an_edge() {
             assert_eq!(cell.high, base);
             assert!((base.dry..=top.dry).contains(&cell.low.dry));
             assert!((base.total..=top.total).contains(&cell.low.total));
-            sum[0] += cell.low.dry + super::K * cell.low.total;
+            sum[0] += cell.low.dry + super::super::K * cell.low.total;
             sum[1] += cell.low.total;
         }
         sum

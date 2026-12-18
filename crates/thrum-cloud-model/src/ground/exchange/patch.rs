@@ -5,11 +5,12 @@
 //! generates heat and vapour. Keep a single shear and overturning phase
 //! for coherent rolls across cell boundaries.
 
-use super::{CP, Cooling, Error, Fog, G, GroundState, K, MistSample, MistSurface, Mix, moisture};
+use super::{
+    CP, Cooling, Error, Fog, G, GroundState, MistSample, MistSurface, Mix, moisture, phase,
+};
 use crate::Surface;
 use std::sync::Arc;
 
-mod phase;
 #[cfg(test)]
 mod tests;
 mod travel;

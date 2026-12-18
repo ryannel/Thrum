@@ -4447,8 +4447,13 @@ Both are linear under mixing. Together they conserve moist enthalpy in
 the constant-pressure approximation. Solve for a nonnegative amount of
 liquid that leaves the vapour at saturation after latent heating.
 Evaporate all liquid if the mixture would still be dry. Use the same
-saturation curve as the storm. This costs up to 30 bisections per
-active exchange per weather tick, independent of resolution. Report the
+saturation curve as the storm. Start with the shared inverse of
+saturated enthalpy described below. Write the balance residual as
+`q_total - L - q_sat(T_dry + K L)`. Its negative reciprocal slope is
+`dT/dh = 1 - K dq_sat/dh`, where `h` is moist enthalpy divided by heat
+capacity. Take the slope from the same two knots as the initial
+estimate of liquid. For one reservoir evaluate the pressure law twice
+to correct that estimate after the initial dry test. Report the
 local temperature, vapour ratio, suspended water and sensible heat flux.
 Use that flux for the overturning speed. When heat and water exchange
 are disabled the caller can still set the flux.
@@ -4591,7 +4596,9 @@ At the same pressure, saturated enthalpy in temperature units is
 mixed-phase pressure function. Look up the saturation mixing ratio at
 a spacing of 1/32 K of enthalpy divided by specific heat. This replaces
 a root solve in each cell. Test the liquid content and temperature
-against the parcel solver. Phase adjustment follows transport. The
+against the corrected parcel solver. Compare the latter with an
+independent bracketed solve across the legal temperature range,
+including both sides of saturation. Phase adjustment follows transport. The
 wind can bring moist air ashore. An island interrupts the supply.
 
 `surface_air` reports area means and a liquid-weighted response for
@@ -4710,8 +4717,12 @@ For a wet row on a weather tick, locate the clearing fraction in
 20 bisections. Evaluate the equilibrium at a quarter and three quarters
 of that fraction. The endpoints and those two values give a cubic in
 the fraction of outside air. Share its coefficients between headless
-and device consumers. This adds at most 80 bisections per wet row
-per tick. Each active sample evaluates the cubic with two coefficients.
+and device consumers. The 20 sign checks use the same enthalpy
+table. Within `1e-8` kg/kg of the threshold a single reservoir checks
+saturation directly. This interval covers over ten times the largest
+interpolation error in the temperature sweep. The two intermediate
+parcels use the same equilibrium solver as their parent. Each active
+sample evaluates the cubic with two coefficients.
 The weather parcel remains a regional reservoir. The local disturbance
 dies as the wake is advected and dissipates.
 

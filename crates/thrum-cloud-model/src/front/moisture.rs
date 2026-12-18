@@ -12,16 +12,19 @@ pub(crate) const KELVIN: f64 = 273.15;
 pub(crate) fn vapour(t: f64) -> f64 {
     let t = t.max(110.);
     let ln = t.ln();
-    let ice = (9.550_426 - 5723.265 / t + 3.530_68 * ln - 0.007_283_32 * t).exp();
+    let ice = || (9.550_426 - 5723.265 / t + 3.530_68 * ln - 0.007_283_32 * t).exp();
     if t <= KELVIN - FREEZING_RANGE {
-        return ice;
+        return ice();
     }
     let water = (54.842_763 - 6763.22 / t - 4.21 * ln
         + 0.000_367 * t
         + (0.0415 * (t - 218.8)).tanh() * (53.878 - 1331.22 / t - 9.445_23 * ln + 0.014_025 * t))
         .exp();
+    if t >= KELVIN {
+        return water;
+    }
     let f = crate::smooth((KELVIN - t) / FREEZING_RANGE);
-    water + f * (ice - water)
+    water + f * (ice() - water)
 }
 
 fn mixing_ratio(e: f64, p: f64) -> f64 {

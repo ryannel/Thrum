@@ -411,3 +411,45 @@ fn rejected_radiation_leaves_the_air_and_cold_reservoir_alone() {
         assert_eq!(state, original);
     }
 }
+
+#[test]
+fn the_shared_inverse_closes_moisture_and_respects_both_sides_of_saturation() {
+    // Includes the coldest cooled land, the ice transition and the
+    // hottest legal water. Use a separate bracketed solve as reference.
+    let mut worst = 0_f64;
+    let mut sign_error = 0_f64;
+    for i in -800..=900 {
+        let dry = f64::from(i) * 0.05;
+        let saturation = moisture::saturated_ratio(dry);
+        let max = moisture::saturated_ratio(45.);
+        for excess in [-1e-6, -1e-10, 0., 1e-11, 1e-7, 1e-5, 0.0004, 0.005, 0.08] {
+            let total = (saturation + excess).clamp(0., max);
+            let parcel = Mix { dry, total };
+            assert_eq!(super::phase::cloudy(parcel), total > saturation);
+            let balanced = parcel.adjust();
+            let mut lo = 0.;
+            let mut hi = ((45. - dry) / K).min(total);
+            for _ in 0..52 {
+                let at = f64::midpoint(lo, hi);
+                if at + moisture::saturated_ratio(dry + K * at) < total {
+                    lo = at;
+                } else {
+                    hi = at;
+                }
+            }
+            worst = worst.max(((total - balanced.vapour) - lo).abs());
+            if total <= saturation {
+                assert_eq!(balanced.liquid_water, 0.);
+            }
+        }
+        let sat = Mix {
+            dry,
+            total: saturation,
+        };
+        sign_error = sign_error.max(super::phase::estimate(sat).0.abs());
+    }
+    assert!(
+        worst < 1e-14 && sign_error < 1e-9,
+        "liquid {worst}, threshold {sign_error}"
+    );
+}

@@ -1,4 +1,4 @@
-//! Fast equilibrium for a patch. Moist enthalpy per cp is h = dry +
+//! Equilibrium for a local parcel and its surrounding patch. Moist enthalpy per cp is h = dry +
 //! K q_total. In saturated air it is also T + K q_sat(T), a strictly
 //! increasing function of T. Invert that curve once, at fixed pressure.
 
@@ -40,12 +40,50 @@ static SATURATION: LazyLock<Box<[f64]>> = LazyLock::new(|| {
     clippy::cast_sign_loss,
     reason = "nonnegative bounded saturation index"
 )]
-fn liquid(parcel: Mix) -> f64 {
+pub(super) fn estimate(parcel: Mix) -> (f64, f64) {
     let h = parcel.dry + K * parcel.total;
     let x = ((h - FIRST) * PER_DEGREE).clamp(0., LAST as f64);
     let i = (x as usize).min(LAST - 1);
-    let q = SATURATION[i] + (x - i as f64) * (SATURATION[i + 1] - SATURATION[i]);
-    (parcel.total - q).max(0.)
+    let knots = &*SATURATION;
+    let dq = knots[i + 1] - knots[i];
+    let q = knots[i] + (x - i as f64) * dq;
+    // dT/dh = 1 - K dq/dh. This is also the reciprocal slope of
+    // L + q_sat(dry + K L) as a function of liquid mixing ratio L.
+    (parcel.total - q, 1. - K * PER_DEGREE * dq)
+}
+
+fn liquid(parcel: Mix) -> f64 {
+    estimate(parcel).0.max(0.)
+}
+
+/// The sign of q_total - q_sat(h) distinguishes the two phases.
+/// Around saturation use the direct test. The guard interval exceeds
+/// the largest interpolation error over the legal temperature range.
+pub(super) fn cloudy(parcel: Mix) -> bool {
+    let residual = estimate(parcel).0;
+    if residual.abs() < 1e-8 {
+        parcel.total > moisture::saturated_ratio(parcel.dry)
+    } else {
+        residual > 0.
+    }
+}
+
+/// For a single reservoir recover the balance at full precision. The
+/// adjacent knots give a good slope for both corrections. Re-evaluate
+/// the residual against the storm's pressure law each time.
+pub(super) fn balance(parcel: Mix) -> f64 {
+    let excess = parcel.total - moisture::saturated_ratio(parcel.dry);
+    if excess <= 0. {
+        return 0.;
+    }
+    let bound = excess.min((45. - parcel.dry).max(0.) / K);
+    let (guess, inverse) = estimate(parcel);
+    let mut liquid = guess.clamp(0., bound);
+    for _ in 0..2 {
+        let residual = parcel.total - liquid - moisture::saturated_ratio(parcel.dry + K * liquid);
+        liquid = (liquid + inverse * residual).clamp(0., bound);
+    }
+    liquid
 }
 
 pub(super) fn resolve(parcel: Mix, outside: Mix) -> MistSample {

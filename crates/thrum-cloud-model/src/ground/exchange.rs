@@ -6,6 +6,7 @@ use super::{Affinity, Fog, Ground, GroundState};
 use crate::{Error, Sounding, front::moisture};
 
 mod patch;
+mod phase;
 #[cfg(test)]
 mod tests;
 pub use patch::MistPatch;
@@ -70,23 +71,7 @@ impl Mix {
     }
 
     fn adjust(self) -> MistSample {
-        // Find liquid L with L + qsat(T_l + L_v L / cp) = q_total.
-        // The left side is monotone. Keep temperature in the interval
-        // spanned by valid inputs even when the air changes abruptly.
-        let mut liquid = 0.;
-        let excess = self.total - moisture::saturated_ratio(self.dry);
-        if excess > 0. {
-            let mut hi = excess.min((45. - self.dry) / K);
-            for _ in 0..30 {
-                let mid = f64::midpoint(liquid, hi);
-                if mid + moisture::saturated_ratio(self.dry + K * mid) < self.total {
-                    liquid = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-        }
-        self.condensed(liquid)
+        self.condensed(phase::balance(self))
     }
 
     fn condensed(self, liquid: f64) -> MistSample {
@@ -110,12 +95,7 @@ impl MistSample {
     // clear mixture, then fit a cubic through the original, two intermediate
     // and clear parcels. This keeps phase changes off the sampling path.
     fn entrainment(&mut self, local: Mix, air: Mix) {
-        self.fit(
-            local,
-            air,
-            |p| p.total > moisture::saturated_ratio(p.dry),
-            |p| p.adjust().liquid_water,
-        );
+        self.fit(local, air, phase::cloudy, |p| p.adjust().liquid_water);
     }
 
     fn fit(
